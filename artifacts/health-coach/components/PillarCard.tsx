@@ -12,11 +12,13 @@ export function PillarCard({
   score,
   onPress,
   compact = false,
+  status,
 }: {
   pillarKey: PillarKey;
   score: number;
   onPress?: () => void;
   compact?: boolean;
+  status?: string;
 }) {
   const c = useColors();
   const meta = PILLAR_META[pillarKey];
@@ -47,10 +49,16 @@ export function PillarCard({
       <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 16, color: c.ink, marginTop: 10 }}>
         {meta.label}
       </Text>
-      {!compact ? (
-        <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary, marginTop: 2 }}>
-          {meta.tagline}
-        </Text>
+      <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary, marginTop: 2 }}>
+        {meta.tagline}
+      </Text>
+      {status ? (
+        <View style={styles.statusRow}>
+          <View style={[styles.statusDot, { backgroundColor: color }]} />
+          <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.secondary }} numberOfLines={1}>
+            {status}
+          </Text>
+        </View>
       ) : null}
       <View style={{ marginTop: 12 }}>
         <ProgressBar value={score} color={color} />
@@ -80,5 +88,16 @@ const styles = StyleSheet.create({
     borderRadius: 11,
     alignItems: "center",
     justifyContent: "center",
+  },
+  statusRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 8,
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
 });

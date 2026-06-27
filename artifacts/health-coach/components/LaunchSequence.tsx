@@ -82,7 +82,7 @@ export function LaunchSequence() {
           <LogoFull width={210} color={c.ink} />
         </Animated.View>
         <Text style={{ fontFamily: "Inter_500Medium", fontSize: 14, color: c.secondary, marginTop: 18 }}>
-          Dein tägliches Health Command Center
+          Dein tägliches Gesundheits-Cockpit
         </Text>
       </Animated.View>
     </Animated.View>

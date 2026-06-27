@@ -1,5 +1,6 @@
 import { Feather } from "@expo/vector-icons";
-import React, { useRef, useState } from "react";
+import { useLocalSearchParams } from "expo-router";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Platform,
   Pressable,
@@ -25,8 +26,18 @@ export default function CoachScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const { score, coachMessages, addCoachMessage } = useFoodLoop();
+  const { intent } = useLocalSearchParams<{ intent?: string }>();
   const [input, setInput] = useState("");
   const scrollRef = useRef<ScrollView>(null);
+  const inputRef = useRef<TextInput>(null);
+
+  // "Coach fragen" deep-links here with intent=ask and opens the keyboard.
+  useEffect(() => {
+    if (intent === "ask") {
+      const t = setTimeout(() => inputRef.current?.focus(), 350);
+      return () => clearTimeout(t);
+    }
+  }, [intent]);
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
   const bottomPad = Platform.OS === "web" ? 34 : insets.bottom;
@@ -142,6 +153,7 @@ export default function CoachScreen() {
       >
         <View style={[styles.inputWrap, { backgroundColor: c.surface, borderColor: c.border }]}>
           <TextInput
+            ref={inputRef}
             value={input}
             onChangeText={setInput}
             placeholder="Frag deinen Coach…"

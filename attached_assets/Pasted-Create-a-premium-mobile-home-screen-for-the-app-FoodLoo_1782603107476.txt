@@ -1,0 +1,125 @@
+Create a premium mobile home screen for the app “FoodLoop” using React Native / Expo.
+
+FoodLoop is Europe’s Health Super App. It is not just a nutrition app, food waste app, or tracker. It is a Daily Health Command Center that turns fragmented health data into one daily decision point.
+
+The central product idea:
+FoodLoop combines Fuel, Move, Recover, and Mind into one AI health profile. The main daily habit is the Biological Score, a 0–100 score that users check every morning. The AI Coach then tells the user what to do, buy, book, recover from, or avoid today.
+
+Design direction:
+
+* Premium European health-tech design
+* Clean, minimal, high-end iOS look
+* Mostly white/light background with strong black typography
+* Use fresh green as the main accent color
+* Rounded cards, subtle shadows, clean spacing
+* Investor-demo quality
+* Should feel like a mix of WHOOP, Apple Health, Superhuman, and a premium fintech app
+* Do not make it look like a basic recipe app
+
+Home screen structure:
+
+1. Top header
+
+* Greeting: “Good morning, Benedikt”
+* Subtitle: “Your Daily Health Command Center”
+* Show current time/day: “07:12 AM · Monday”
+* Add a profile circle on the right
+* Add a notification icon
+
+2. Main Biological Score card
+    Create a large premium hero card at the top.
+    Content:
+
+* Title: “Biological Score”
+* Big score: “61/100”
+* Status: “Recovery is low”
+* Short explanation:
+    “Sleep quality dropped. HRV is below baseline. Yesterday’s training load was high.”
+* Add a circular progress/ring indicator if possible
+* Add 4 mini indicators inside or below the card:
+    * Fuel: 74
+    * Move: 58
+    * Recover: 42
+    * Mind: 67
+* Use green for positive values, amber/orange for warning values, and subtle grey for neutral states
+
+3. AI Coach recommendation card
+    Below the score, create a card titled:
+    “AI Coach”
+    Content:
+    “Replace HIIT with mobility or Zone 2 today. Prioritize hydration, eat earlier, and do a 10-minute breathing protocol before sleep.”
+    Add a primary button:
+    “Start today’s plan”
+    Add a secondary button:
+    “Ask Coach”
+4. Four health pillar cards
+    Create a 2x2 grid with the four pillars:
+
+* Fuel
+    Subtitle: “Nutrition, timing, macros”
+    Status: “Protein target open”
+* Move
+    Subtitle: “Training load, VO2max, activity”
+    Status: “Avoid high intensity”
+* Recover
+    Subtitle: “Sleep, HRV, resting HR”
+    Status: “Needs attention”
+* Mind
+    Subtitle: “Stress, focus, check-ins”
+    Status: “Stable”
+
+Each card should have an icon, small score, and pressable behavior.
+
+5. Action layer section
+    Add a section titled:
+    “Recommended Actions”
+    Create 3 horizontal action cards:
+
+* “Book Mobility Class”
+    Text: “Best recovery action today”
+    Button: “Connect”
+* “Recovery Protocol”
+    Text: “Magnesium + earlier dinner”
+    Button: “Shop”
+* “Log Check-In”
+    Text: “Tell FoodLoop how you feel”
+    Button: “Check in”
+
+This section should show that FoodLoop turns health context into real actions and transactions.
+
+6. Feedback loop card
+    Add a small insight card:
+    Title: “Your Health Graph is learning”
+    Text:
+    “Every check-in, workout, meal, sleep signal, and action improves tomorrow’s score.”
+    Add a mini flow:
+    Data → Score → Coach → Action → Outcome → Better Score
+7. Bottom navigation
+    Create a premium bottom tab navigation with 5 tabs:
+
+* Home
+* Score
+* Coach
+* Connect
+* Profile
+
+Home should be active.
+
+Technical requirements:
+
+* Use React Native / Expo components
+* Use dummy data for now
+* Use lucide-react-native or Expo vector icons
+* Make the layout responsive for iPhone screens
+* Use reusable components: ScoreCard, CoachCard, PillarCard, ActionCard, BottomNav
+* Add comments in the code so the structure is easy to understand
+* All cards should be pressable
+* Do not connect real APIs yet
+* Keep the code clean and easy to extend later
+
+Important:
+The home screen must clearly communicate FoodLoop’s core positioning:
+“Daily Biological Score → AI Coach → Action → Transaction → Better Score.”
+
+Do not focus mainly on recipes or shopping lists. The first impression must be:
+FoodLoop is the health operating system for Europe.
