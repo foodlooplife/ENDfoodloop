@@ -3,6 +3,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import React from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { DriverCard } from "@/components/DriverCard";
@@ -35,6 +36,17 @@ export default function TodayScreen() {
   const pillarKeys: PillarKey[] = ["recover", "move", "fuel", "mind"];
   const topDrivers = score.drivers.slice(0, 3);
 
+  const pillarColor: Record<PillarKey, string> = {
+    recover: c.recover,
+    move: c.move,
+    fuel: c.fuel,
+    mind: c.mind,
+  };
+  const orbPillars = pillarKeys.map((k) => ({
+    color: pillarColor[k],
+    value: score.pillars[k].score,
+  }));
+
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
       <ScrollView
@@ -60,15 +72,21 @@ export default function TodayScreen() {
         </View>
 
         {/* Hero score */}
-        <Pressable onPress={() => router.push("/score-detail")}>
-          <LinearGradient
-            colors={[c.surface, c.backgroundAlt]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={[styles.hero, { borderColor: c.border, borderRadius: c.radiusLg }]}
-          >
-            <ScoreRing value={score.total} category={score.category} size={210} />
-            <View style={styles.heroFooter}>
+        <Animated.View entering={FadeInDown.delay(40).duration(520)}>
+          <Pressable onPress={() => router.push("/score-detail")}>
+            <LinearGradient
+              colors={[c.surface, c.backgroundAlt]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={[styles.hero, { borderColor: c.border, borderRadius: c.radiusLg }]}
+            >
+              <ScoreRing
+                value={score.total}
+                category={score.category}
+                size={210}
+                pillars={orbPillars}
+              />
+              <View style={styles.heroFooter}>
               <View style={styles.confidence}>
                 <Feather name="shield" size={13} color={c.tertiary} />
                 <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.tertiary }}>
@@ -82,11 +100,13 @@ export default function TodayScreen() {
                 <Feather name="chevron-right" size={15} color={c.indigo} />
               </View>
             </View>
-          </LinearGradient>
-        </Pressable>
+            </LinearGradient>
+          </Pressable>
+        </Animated.View>
 
         {/* Daily check-in CTA */}
         <View style={{ height: 14 }} />
+        <Animated.View entering={FadeInDown.delay(110).duration(520)}>
         <Card
           onPress={() => router.push("/checkin")}
           style={{
@@ -110,9 +130,11 @@ export default function TodayScreen() {
           </View>
           <Feather name="chevron-right" size={20} color={c.tertiary} />
         </Card>
+        </Animated.View>
 
         {/* Pillars 2x2 */}
         <View style={{ height: 24 }} />
+        <Animated.View entering={FadeInDown.delay(180).duration(520)}>
         <SectionHeader
           title="Deine Pillars"
           action="Alle"
@@ -140,18 +162,22 @@ export default function TodayScreen() {
             />
           ))}
         </View>
+        </Animated.View>
 
         {/* Top drivers */}
         <View style={{ height: 28 }} />
+        <Animated.View entering={FadeInDown.delay(250).duration(520)}>
         <SectionHeader title="Wichtigste Treiber" />
         <View style={{ gap: 12 }}>
           {topDrivers.map((d) => (
             <DriverCard key={d.metricKey} driver={d} />
           ))}
         </View>
+        </Animated.View>
 
         {/* Coach nudge */}
         <View style={{ height: 28 }} />
+        <Animated.View entering={FadeInDown.delay(320).duration(520)}>
         <Card
           onPress={() => router.push("/(tabs)/coach")}
           style={{ backgroundColor: c.ink }}
@@ -171,9 +197,11 @@ export default function TodayScreen() {
             <Feather name="arrow-up-right" size={20} color="#fff" />
           </View>
         </Card>
+        </Animated.View>
 
         {/* Plan */}
         <View style={{ height: 28 }} />
+        <Animated.View entering={FadeInDown.delay(390).duration(520)}>
         <SectionHeader title="Heutiger Plan" />
         <PlanTimeline plan={plan} onToggle={togglePlanAction} />
 
@@ -183,6 +211,7 @@ export default function TodayScreen() {
           {PILLAR_META.fuel.label} {Math.round(score.pillars.fuel.score)} ·{" "}
           {PILLAR_META.mind.label} {Math.round(score.pillars.mind.score)}
         </Text>
+        </Animated.View>
       </ScrollView>
     </View>
   );

@@ -1,18 +1,29 @@
 import React, { useEffect } from "react";
-import { Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import Animated, {
-  useAnimatedProps,
-  useSharedValue,
-  withTiming,
   Easing,
+  interpolate,
+  useAnimatedProps,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withTiming,
 } from "react-native-reanimated";
-import Svg, { Circle, Defs, LinearGradient, Stop } from "react-native-svg";
+import Svg, {
+  Circle,
+  Defs,
+  LinearGradient,
+  RadialGradient,
+  Stop,
+} from "react-native-svg";
 
 import { useColors } from "@/hooks/useColors";
 import { categoryInterpretation, categoryLabelDE } from "@/lib/scoreEngine";
 import { ScoreCategory } from "@/lib/types";
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+
+export type OrbPillar = { color: string; value: number };
 
 function colorForCategory(cat: ScoreCategory, c: ReturnType<typeof useColors>) {
   switch (cat) {
@@ -35,48 +46,110 @@ export function ScoreRing({
   size = 220,
   stroke = 16,
   showInterpretation = true,
+  pillars,
 }: {
   value: number;
   category: ScoreCategory;
   size?: number;
   stroke?: number;
   showInterpretation?: boolean;
+  /** Optional pillar data; renders slowly-orbiting particles around the orb. */
+  pillars?: OrbPillar[];
 }) {
   const c = useColors();
+  const v = Math.max(0, Math.min(100, value));
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
-  const progress = useSharedValue(0);
+  const accent = colorForCategory(category, c);
 
+  const defaultPillars: OrbPillar[] = [
+    { color: c.recover, value: 60 },
+    { color: c.move, value: 60 },
+    { color: c.fuel, value: 60 },
+    { color: c.mind, value: 60 },
+  ];
+  const orbPillars = pillars && pillars.length ? pillars : defaultPillars;
+
+  // Ring sweep.
+  const progress = useSharedValue(0);
   useEffect(() => {
-    progress.value = withTiming(value / 100, {
+    progress.value = withTiming(v / 100, {
       duration: 1100,
       easing: Easing.out(Easing.cubic),
     });
-  }, [value, progress]);
-
+  }, [v, progress]);
   const animatedProps = useAnimatedProps(() => ({
     strokeDashoffset: circumference * (1 - progress.value),
   }));
 
+  // Reactive breathing glow — lower score breathes slower & dimmer, higher
+  // score is brighter & more stable (per the V2 "data-reactivity" spec).
+  const pulse = useSharedValue(0);
+  const baseOpacity = 0.3 + (v / 100) * 0.2;
+  const pulseDuration = 2900 - (v / 100) * 1100;
+  useEffect(() => {
+    pulse.value = withRepeat(
+      withTiming(1, { duration: pulseDuration, easing: Easing.inOut(Easing.sin) }),
+      -1,
+      true,
+    );
+  }, [pulse, pulseDuration]);
+  const glowStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(pulse.value, [0, 1], [baseOpacity, baseOpacity + 0.12]),
+    transform: [{ scale: interpolate(pulse.value, [0, 1], [0.95, 1.06]) }],
+  }));
+
+  // Slow orbital rotation of the pillar particles.
+  const spin = useSharedValue(0);
+  useEffect(() => {
+    spin.value = withRepeat(
+      withTiming(360, { duration: 30000, easing: Easing.linear }),
+      -1,
+      false,
+    );
+  }, [spin]);
+  const orbitStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${spin.value}deg` }],
+  }));
+
+  // JS counter for the headline number (avoids reanimated text bridging).
   const [shown, setShown] = React.useState(0);
   useEffect(() => {
-    // simple JS counter to avoid reanimated text bridging complexity
     let raf: number;
     const start = Date.now();
     const tick = () => {
       const t = Math.min(1, (Date.now() - start) / 1100);
       const eased = 1 - Math.pow(1 - t, 3);
-      setShown(Math.round(value * eased));
+      setShown(Math.round(v * eased));
       if (t < 1) raf = requestAnimationFrame(tick);
     };
     tick();
     return () => cancelAnimationFrame(raf);
-  }, [value]);
+  }, [v]);
 
-  const accent = colorForCategory(category, c);
+  const center = size / 2;
+  const orbitRadius = radius;
 
   return (
-    <View style={{ alignItems: "center", justifyContent: "center" }}>
+    <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
+      {/* Volumetric glow */}
+      <Animated.View
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }, glowStyle]}
+      >
+        <Svg width={size} height={size}>
+          <Defs>
+            <RadialGradient id="orbGlow" cx="50%" cy="50%" r="50%">
+              <Stop offset="0" stopColor={accent} stopOpacity={0.55} />
+              <Stop offset="0.6" stopColor={accent} stopOpacity={0.18} />
+              <Stop offset="1" stopColor={accent} stopOpacity={0} />
+            </RadialGradient>
+          </Defs>
+          <Circle cx={center} cy={center} r={center} fill="url(#orbGlow)" />
+        </Svg>
+      </Animated.View>
+
+      {/* Ring */}
       <Svg width={size} height={size}>
         <Defs>
           <LinearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
@@ -85,16 +158,16 @@ export function ScoreRing({
           </LinearGradient>
         </Defs>
         <Circle
-          cx={size / 2}
-          cy={size / 2}
+          cx={center}
+          cy={center}
           r={radius}
           stroke={c.surfaceSunken}
           strokeWidth={stroke}
           fill="none"
         />
         <AnimatedCircle
-          cx={size / 2}
-          cy={size / 2}
+          cx={center}
+          cy={center}
           r={radius}
           stroke="url(#ringGrad)"
           strokeWidth={stroke}
@@ -102,9 +175,42 @@ export function ScoreRing({
           fill="none"
           strokeDasharray={circumference}
           animatedProps={animatedProps}
-          transform={`rotate(-90 ${size / 2} ${size / 2})`}
+          transform={`rotate(-90 ${center} ${center})`}
         />
       </Svg>
+
+      {/* Orbiting pillar particles */}
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, orbitStyle]}>
+        {orbPillars.map((p, i) => {
+          const angle = (i / orbPillars.length) * Math.PI * 2 - Math.PI / 2;
+          const dotR = 4 + (Math.max(0, Math.min(100, p.value)) / 100) * 3.5;
+          const x = center + orbitRadius * Math.cos(angle);
+          const y = center + orbitRadius * Math.sin(angle);
+          return (
+            <View
+              key={i}
+              style={{
+                position: "absolute",
+                left: x - dotR,
+                top: y - dotR,
+                width: dotR * 2,
+                height: dotR * 2,
+                borderRadius: dotR,
+                backgroundColor: p.color,
+                borderWidth: 2,
+                borderColor: "#fff",
+                shadowColor: p.color,
+                shadowOpacity: 0.5,
+                shadowRadius: 6,
+                shadowOffset: { width: 0, height: 0 },
+                elevation: 3,
+              }}
+            />
+          );
+        })}
+      </Animated.View>
+
+      {/* Headline */}
       <View style={{ position: "absolute", alignItems: "center" }}>
         <Text style={{ fontFamily: "Inter_700Bold", fontSize: size * 0.3, color: c.ink, letterSpacing: -1 }}>
           {shown}

@@ -24,7 +24,7 @@ FoodLoop is a premium native Expo (iOS) AI Health Super App. It turns daily heal
 - `lib/recommendations.ts` — ranking + daily plan builder.
 - `lib/coach.ts` — AI Coach context builder, safety layer, deterministic structured response generator.
 - `context/FoodLoopContext.tsx` — central state, recompute, AsyncStorage persistence.
-- `components/` — `ScoreRing`, `PillarCard`, `DriverCard`, `PlanTimeline`, `ui.tsx` (Card, Badge, ProgressBar, buttons).
+- `components/` — `ScoreRing` (cinematic "VolumetricScoreOrb": breathing glow reactive to score + slow-orbiting pillar particles + count-up/ring sweep; optional `pillars` prop), `LaunchSequence` (cold-start wordmark over drifting gradient light field, fades in then unmounts), `PillarCard`, `DriverCard`, `PlanTimeline`, `ui.tsx` (Card, Badge, ProgressBar, buttons; `tapFeedback()` haptics + press-scale polish).
 - `app/(tabs)/` — `index` (Today), `coach`, `pillars`, `discover`, `community`, `profile`. Stack: `app/score-detail.tsx`, `app/pillar/[key].tsx`, `app/onboarding.tsx`, `app/investor.tsx`, `app/checkin.tsx` (modal), `app/wallet.tsx`, `app/corporate.tsx`.
 - Onboarding is gated in `app/(tabs)/_layout.tsx` (`!hydrated → null`, `!onboarded → <Redirect href="/onboarding"/>`); `onboarding.tsx` redirects back to tabs once onboarded. Reset via Profile → "Demo & Mehr".
 
@@ -35,6 +35,7 @@ FoodLoop is a premium native Expo (iOS) AI Health Super App. It turns daily heal
 - **Light-only identity.** `useColors()` always returns the light palette; no dark mode.
 - **Deterministic demo data** via seeded RNG so the score is stable across reloads (today is engineered so Recover is the limiting pillar).
 - **Coach has an offline-safe deterministic generator** with a safety layer (red-flag + medical routing). A real LLM can be layered on later via the shared api-server.
+- **Motion is Reanimated/SVG/gradient/blur only** (no Skia/Three.js). All score-derived math in the orb is clamped to 0–100. Haptics (`tapFeedback`) no-op on web. `LaunchSequence` is mounted once as a root sibling in `app/_layout.tsx` and self-unmounts via a `gone` state so it never blocks input.
 
 ## Product
 

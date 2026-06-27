@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
 import React from "react";
 import {
   Platform,
@@ -12,6 +13,12 @@ import {
 } from "react-native";
 
 import { useColors } from "@/hooks/useColors";
+
+/** Light tactile feedback on press; no-op on web. */
+export function tapFeedback() {
+  if (Platform.OS === "web") return;
+  Haptics.selectionAsync().catch(() => {});
+}
 
 export const WEB_TOP_INSET = Platform.OS === "web" ? 67 : 0;
 export const WEB_BOTTOM_INSET = Platform.OS === "web" ? 34 : 0;
@@ -45,7 +52,12 @@ export function Card({
       <Pressable
         testID={testID}
         onPress={onPress}
-        style={({ pressed }) => [base, style, pressed && { opacity: 0.92 }]}
+        onPressIn={tapFeedback}
+        style={({ pressed }) => [
+          base,
+          style,
+          pressed && { opacity: 0.95, transform: [{ scale: 0.985 }] },
+        ]}
       >
         {children}
       </Pressable>
@@ -213,10 +225,11 @@ export function PrimaryButton({
     <Pressable
       testID={testID}
       onPress={onPress}
+      onPressIn={tapFeedback}
       style={({ pressed }) => [
         styles.primaryBtn,
         { backgroundColor: bg },
-        pressed && { opacity: 0.9, transform: [{ scale: 0.99 }] },
+        pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] },
       ]}
     >
       {icon ? <Feather name={icon} size={18} color="#fff" /> : null}

@@ -14,6 +14,7 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { LaunchSequence } from "@/components/LaunchSequence";
 import { FoodLoopProvider } from "@/context/FoodLoopContext";
 
 SplashScreen.preventAutoHideAsync();
@@ -73,10 +74,11 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <ErrorBoundary>
         <QueryClientProvider client={queryClient}>
-          <GestureHandlerRootView>
+          <GestureHandlerRootView style={{ flex: 1 }}>
             <KeyboardProvider>
               <FoodLoopProvider>
                 <RootLayoutNav />
+                <LaunchSequence />
               </FoodLoopProvider>
             </KeyboardProvider>
           </GestureHandlerRootView>
