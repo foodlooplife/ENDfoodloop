@@ -1,1 +1,2 @@
 - [Expo onboarding gating](expo-onboarding-gating.md) — gate on a separate `hydrated` flag before `onboarded` to avoid AsyncStorage redirect races.
+- [FoodLoop daily check-in](foodloop-daily-checkin.md) — check-in overrides `today` and recomputes the score; must be date-gated so a stale day's check-in auto-expires.

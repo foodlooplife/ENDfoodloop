@@ -6,6 +6,7 @@ import {
   Challenge,
   CommunityPost,
   ConsentBlock,
+  CorporateOrg,
   DataSource,
   DayMetrics,
   GoalOption,
@@ -14,6 +15,7 @@ import {
   PipelineStage,
   Product,
   UserProfile,
+  WalletEntry,
 } from "./types";
 
 // ---------- seeded RNG (mulberry32) ----------
@@ -415,3 +417,121 @@ export const investorPipeline: PipelineStage[] = [
   { label: "Pilot", count: 34, color: "#0A84FF" },
   { label: "Vertrag", count: 19, color: "#34C759" },
 ];
+
+// ---------- wallet demo ledger ----------
+// FoodLoop Wallet bundles employer budget, partner credits and refunds in one
+// transparent demo ledger. Amounts in cents; signs are applied in the view.
+export const demoWallet: WalletEntry[] = [
+  {
+    id: "w1",
+    type: "credit",
+    amountCents: 5000,
+    source: "Arbeitgeber",
+    description: "Monatliches Wellness-Budget",
+    date: "2026-06-01",
+  },
+  {
+    id: "w2",
+    type: "credit",
+    amountCents: 1500,
+    source: "Challenge-Belohnung",
+    description: "Recover-Streak abgeschlossen",
+    date: "2026-06-12",
+  },
+  {
+    id: "w3",
+    type: "debit",
+    amountCents: 1900,
+    source: "Connect",
+    description: "Mobility-Flow · FlowState Studio",
+    date: "2026-06-18",
+    relatedBooking: "b-mobility",
+  },
+  {
+    id: "w4",
+    type: "hold",
+    amountCents: 2400,
+    source: "Connect",
+    description: "Reservierung · Breathwork-Session",
+    date: "2026-06-24",
+    relatedBooking: "b-breath",
+  },
+  {
+    id: "w5",
+    type: "debit",
+    amountCents: 1290,
+    source: "Shop",
+    description: "Magnesium-Glycinat (Abo)",
+    date: "2026-06-26",
+  },
+];
+
+// ---------- corporate demo (aggregated + anonymized) ----------
+// Aggregated, anonymized employer dashboard. Cohorts below minN never expose
+// scores (n>=10 rule) — only that the group is too small to report.
+export const demoCorporate: CorporateOrg = {
+  name: "Helix Labs GmbH",
+  totalSeats: 420,
+  activeSeats: 318,
+  minN: 10,
+  participation: 76,
+  avgScore: 68,
+  scoreTrend: 3,
+  cohorts: [
+    {
+      id: "eng",
+      label: "Engineering",
+      members: 96,
+      avgScore: 66,
+      recover: 61,
+      move: 70,
+      fuel: 67,
+      mind: 64,
+      trend: 2,
+    },
+    {
+      id: "sales",
+      label: "Sales",
+      members: 58,
+      avgScore: 63,
+      recover: 58,
+      move: 72,
+      fuel: 64,
+      mind: 59,
+      trend: -1,
+    },
+    {
+      id: "ops",
+      label: "Operations",
+      members: 74,
+      avgScore: 71,
+      recover: 69,
+      move: 73,
+      fuel: 70,
+      mind: 72,
+      trend: 4,
+    },
+    {
+      id: "people",
+      label: "People & Culture",
+      members: 32,
+      avgScore: 74,
+      recover: 73,
+      move: 71,
+      fuel: 75,
+      mind: 77,
+      trend: 5,
+    },
+    {
+      id: "exec",
+      label: "Leadership",
+      members: 7,
+      avgScore: null,
+      recover: null,
+      move: null,
+      fuel: null,
+      mind: null,
+      trend: 0,
+    },
+  ],
+};

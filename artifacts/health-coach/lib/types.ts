@@ -210,3 +210,51 @@ export interface PipelineStage {
   count: number;
   color: string;
 }
+
+/** 15-second subjective morning check-in — feeds the deterministic score. */
+export interface DailyCheckin {
+  date: string; // YYYY-MM-DD the check-in applies to (gates day rollover)
+  recovery: number; // 1-5 (higher = better)
+  soreness: number; // 1-5 (higher = worse)
+  stress: number; // 1-5 (higher = worse)
+  mood: number; // 1-5 (higher = better)
+  focus: number; // 1-5 (higher = better)
+  breathwork: boolean;
+  at: number; // timestamp
+}
+
+export type WalletEntryType = "credit" | "debit" | "hold" | "reversal";
+
+export interface WalletEntry {
+  id: string;
+  type: WalletEntryType;
+  amountCents: number; // signed by type in the ledger view
+  source: string;
+  description: string;
+  date: string; // YYYY-MM-DD
+  relatedBooking?: string;
+}
+
+/** Aggregated, anonymized corporate cohort. avgScore is null when members < minN. */
+export interface CorporateCohort {
+  id: string;
+  label: string;
+  members: number;
+  avgScore: number | null;
+  recover: number | null;
+  move: number | null;
+  fuel: number | null;
+  mind: number | null;
+  trend: number; // signed pp change vs last period
+}
+
+export interface CorporateOrg {
+  name: string;
+  totalSeats: number;
+  activeSeats: number;
+  minN: number; // anonymization threshold (default 10)
+  participation: number; // 0-100
+  avgScore: number;
+  scoreTrend: number; // signed pp
+  cohorts: CorporateCohort[];
+}

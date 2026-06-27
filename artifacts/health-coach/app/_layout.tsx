@@ -37,6 +37,18 @@ function RootLayoutNav() {
         name="investor"
         options={{ title: "Investor-Demo", presentation: "card" }}
       />
+      <Stack.Screen
+        name="checkin"
+        options={{ title: "Check-in", presentation: "modal" }}
+      />
+      <Stack.Screen
+        name="wallet"
+        options={{ title: "Wallet", presentation: "card" }}
+      />
+      <Stack.Screen
+        name="corporate"
+        options={{ title: "Corporate", presentation: "card" }}
+      />
     </Stack>
   );
 }

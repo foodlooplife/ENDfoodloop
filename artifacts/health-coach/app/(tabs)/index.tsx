@@ -27,7 +27,7 @@ export default function TodayScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { profile, score, plan, togglePlanAction } = useFoodLoop();
+  const { profile, score, plan, togglePlanAction, checkin } = useFoodLoop();
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
   const bottomPad = Platform.OS === "web" ? 34 : 0;
@@ -84,6 +84,32 @@ export default function TodayScreen() {
             </View>
           </LinearGradient>
         </Pressable>
+
+        {/* Daily check-in CTA */}
+        <View style={{ height: 14 }} />
+        <Card
+          onPress={() => router.push("/checkin")}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 14,
+            backgroundColor: checkin ? c.surface : withAlpha(c.indigo, 0.06),
+            borderColor: checkin ? c.border : withAlpha(c.indigo, 0.2),
+          }}
+        >
+          <View style={[styles.checkinIcon, { backgroundColor: withAlpha(checkin ? c.green : c.indigo, 0.14) }]}>
+            <Feather name={checkin ? "check-circle" : "edit-3"} size={20} color={checkin ? c.green : c.indigo} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 16, color: c.ink }}>
+              {checkin ? "Check-in erledigt" : "Täglicher Check-in"}
+            </Text>
+            <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary, marginTop: 2 }}>
+              {checkin ? "Werte aktualisieren" : "15 Sekunden — fließt direkt in deinen Score"}
+            </Text>
+          </View>
+          <Feather name="chevron-right" size={20} color={c.tertiary} />
+        </Card>
 
         {/* Pillars 2x2 */}
         <View style={{ height: 24 }} />
@@ -197,6 +223,13 @@ const styles = StyleSheet.create({
   confidence: { flexDirection: "row", alignItems: "center", gap: 6 },
   detailLink: { flexDirection: "row", alignItems: "center", gap: 2 },
   grid: { flexDirection: "row", gap: 12 },
+  checkinIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   coachRow: { flexDirection: "row", alignItems: "center", gap: 14 },
   coachIcon: {
     width: 44,

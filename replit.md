@@ -25,19 +25,20 @@ FoodLoop is a premium native Expo (iOS) AI Health Super App. It turns daily heal
 - `lib/coach.ts` — AI Coach context builder, safety layer, deterministic structured response generator.
 - `context/FoodLoopContext.tsx` — central state, recompute, AsyncStorage persistence.
 - `components/` — `ScoreRing`, `PillarCard`, `DriverCard`, `PlanTimeline`, `ui.tsx` (Card, Badge, ProgressBar, buttons).
-- `app/(tabs)/` — `index` (Today), `coach`, `pillars`, `discover`, `community`, `profile`. Stack: `app/score-detail.tsx`, `app/pillar/[key].tsx`, `app/onboarding.tsx`, `app/investor.tsx`.
+- `app/(tabs)/` — `index` (Today), `coach`, `pillars`, `discover`, `community`, `profile`. Stack: `app/score-detail.tsx`, `app/pillar/[key].tsx`, `app/onboarding.tsx`, `app/investor.tsx`, `app/checkin.tsx` (modal), `app/wallet.tsx`, `app/corporate.tsx`.
 - Onboarding is gated in `app/(tabs)/_layout.tsx` (`!hydrated → null`, `!onboarded → <Redirect href="/onboarding"/>`); `onboarding.tsx` redirects back to tabs once onboarded. Reset via Profile → "Demo & Mehr".
 
 ## Architecture decisions
 
 - **Score is genuinely deterministic.** The engine computes the score from raw metrics → normalization vs 28-day baseline → weighted pillars. The AI Coach only *explains* it; it never invents metrics or changes the score.
+- **Daily Check-in is the daily hook that moves the score.** `today` is derived in `FoodLoopContext` from `baseHistory[last]` overridden by a persisted `checkin` (subjective 1–5 inputs + breathwork). The check-in carries a `date` and is only applied when `checkin.date === today.date`, so it auto-expires on day rollover (demo dates are relative to the real calendar via `isoDay`). The score genuinely recomputes from the override; `app/checkin.tsx` shows a live preview via `computeScore`.
 - **Light-only identity.** `useColors()` always returns the light palette; no dark mode.
 - **Deterministic demo data** via seeded RNG so the score is stable across reloads (today is engineered so Recover is the limiting pillar).
 - **Coach has an offline-safe deterministic generator** with a safety layer (red-flag + medical routing). A real LLM can be layered on later via the shared api-server.
 
 ## Product
 
-Onboarding (Ziel → Datenquellen → Privatsphäre → Baseline, gates the app), Today (hero score + pillars + drivers + plan), AI Coach (chat + daily summary + suggestions), Pillars (4 detail views: metrics + sparkline + pillar-specific visual — Recover sleep stages, Move 7-day load curve, Fuel macro bars, Mind 1–5 gauges), Discover (Shop with evidence tiers + Connect partner booking, both ranked by weakest pillar), Community (privacy-first feed + challenges, likes/joins persisted), Profile (Privacy Center consents A–G, data sources, audit log, data controls, Investor-Demo link + onboarding reset). Investor/Admin dashboard (KPI grid + revenue bars + pipeline + thesis) at `app/investor.tsx`.
+Onboarding (Ziel → Datenquellen → Privatsphäre → Baseline, gates the app), Today (hero score + pillars + drivers + plan), AI Coach (chat + daily summary + suggestions), Pillars (4 detail views: metrics + sparkline + pillar-specific visual — Recover sleep stages, Move 7-day load curve, Fuel macro bars, Mind 1–5 gauges), Discover (Shop with evidence tiers + Connect partner booking, both ranked by weakest pillar), Community (privacy-first feed + challenges, likes/joins persisted), Profile (Privacy Center consents A–G, data sources, audit log, data controls, Investor-Demo link + onboarding reset). Investor/Admin dashboard (KPI grid + revenue bars + pipeline + thesis) at `app/investor.tsx`. Daily Check-in (15-second subjective 1–5 inputs that recompute the score, with live preview) at `app/checkin.tsx`, reachable via a Today-screen CTA. Wallet demo (employer budget + challenge rewards + partner credit ledger with available/held/spent) at `app/wallet.tsx`. Corporate demo (aggregated, anonymized employer dashboard enforcing the n≥10 rule — cohorts under 10 members are suppressed) at `app/corporate.tsx`. Wallet/Corporate are linked from Profile → "Demo & Mehr".
 
 ## User preferences
 

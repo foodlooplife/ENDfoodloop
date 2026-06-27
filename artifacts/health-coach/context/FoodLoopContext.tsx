@@ -25,6 +25,7 @@ import {
   AuditEntry,
   CoachMessage,
   ConsentBlock,
+  DailyCheckin,
   DataSource,
   DayMetrics,
   PlanAction,
@@ -51,8 +52,11 @@ interface FoodLoopState {
   onboarded: boolean;
   joinedChallenges: string[];
   likedPosts: string[];
+  checkin: DailyCheckin | null;
 
   togglePlanAction: (id: string) => void;
+  submitCheckin: (c: Omit<DailyCheckin, "at" | "date">) => void;
+  clearCheckin: () => void;
   toggleConsent: (id: string) => void;
   toggleSource: (id: string) => void;
   addCoachMessage: (m: CoachMessage) => void;
@@ -81,14 +85,38 @@ interface Persisted {
   onboarded: boolean;
   joinedChallenges: string[];
   likedPosts: string[];
+  checkin: DailyCheckin | null;
 }
 
 export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
-  const history = useMemo(() => generateHistory(), []);
-  const today = history[history.length - 1];
+  const baseHistory = useMemo(() => generateHistory(), []);
+  const [checkin, setCheckin] = useState<DailyCheckin | null>(null);
+
+  // Today's metrics = generated baseline, overridden by the subjective check-in.
+  // The score is genuinely recomputed from these inputs — the check-in is the
+  // daily hook that moves the deterministic Biological Score.
+  const today = useMemo<DayMetrics>(() => {
+    const base = baseHistory[baseHistory.length - 1];
+    // Only apply a check-in that belongs to today's date (auto-expires on rollover).
+    if (!checkin || checkin.date !== base.date) return base;
+    return {
+      ...base,
+      subjectiveRecovery: checkin.recovery,
+      soreness: checkin.soreness,
+      stress: checkin.stress,
+      mood: checkin.mood,
+      focus: checkin.focus,
+      breathworkDone: base.breathworkDone || checkin.breathwork,
+    };
+  }, [baseHistory, checkin]);
+
+  const history = useMemo(
+    () => [...baseHistory.slice(0, -1), today],
+    [baseHistory, today],
+  );
   const score = useMemo(
-    () => computeScore(today, history.slice(0, -1)),
-    [today, history],
+    () => computeScore(today, baseHistory.slice(0, -1)),
+    [today, baseHistory],
   );
   const recommendations = useMemo(() => buildRecommendations(score), [score]);
 
@@ -122,6 +150,9 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           if (p.onboarded) setOnboarded(true);
           if (p.joinedChallenges) setJoinedChallenges(p.joinedChallenges);
           if (p.likedPosts) setLikedPosts(p.likedPosts);
+          if (p.checkin && p.checkin.date === baseHistory[baseHistory.length - 1].date) {
+            setCheckin(p.checkin);
+          }
           if (p.completedPlan?.length) {
             setPlan((prev) =>
               prev.map((a) => ({ ...a, done: p.completedPlan.includes(a.id) })),
@@ -146,12 +177,31 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         onboarded,
         joinedChallenges,
         likedPosts,
+        checkin,
         ...patch,
       };
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(() => {});
     },
-    [profile, consents, sources, plan, cart, bookings, onboarded, joinedChallenges, likedPosts],
+    [profile, consents, sources, plan, cart, bookings, onboarded, joinedChallenges, likedPosts, checkin],
   );
+
+  const submitCheckin = useCallback(
+    (c: Omit<DailyCheckin, "at" | "date">) => {
+      const next: DailyCheckin = {
+        ...c,
+        date: baseHistory[baseHistory.length - 1].date,
+        at: Date.now(),
+      };
+      setCheckin(next);
+      persist({ checkin: next });
+    },
+    [persist, baseHistory],
+  );
+
+  const clearCheckin = useCallback(() => {
+    setCheckin(null);
+    persist({ checkin: null });
+  }, [persist]);
 
   const togglePlanAction = useCallback(
     (id: string) => {
@@ -289,7 +339,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     setCoachMessages([]);
     setCart([]);
     setBookings([]);
-    persist({ completedPlan: [], cart: [], bookings: [] });
+    setCheckin(null);
+    persist({ completedPlan: [], cart: [], bookings: [], checkin: null });
   }, [score, persist]);
 
   const value: FoodLoopState = {
@@ -309,7 +360,10 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     onboarded,
     joinedChallenges,
     likedPosts,
+    checkin,
     togglePlanAction,
+    submitCheckin,
+    clearCheckin,
     toggleConsent,
     toggleSource,
     addCoachMessage,
