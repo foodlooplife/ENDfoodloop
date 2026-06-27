@@ -1,0 +1,729 @@
+Hier ist ein copy-paste-fertiger Replit Prompt, den du direkt in Replit Agent einfügen kannst:
+
+⸻
+
+Replit Prompt für FoodLoop App Design, Animationen und Grafiken
+
+Baue die FoodLoop App als extrem moderne, hochwertige Health Super App im Apple-inspirierten Premium-Design. Die App soll aussehen, als wäre sie von einem Top-Designteam für ein neues Apple Health Operating System gebaut worden. Sie muss minimalistisch, futuristisch, schwarz-weiß, sehr hochwertig, sehr schnell und visuell beeindruckend sein. Ziel ist nicht eine normale Health-App, sondern eine App, die wie ein Milliarden-Euro-Produkt wirkt.
+
+FoodLoop ist Europas erste Health Super App. Der Kern ist der tägliche Biological Score. Dieser Score ist der Startpunkt für alles: AI Coach, Fuel, Move, Recover, Mind, Shop, Connect, Corporate, Wallet und später Protection/API. Die App darf nicht wie ein Tracker wirken, sondern wie ein tägliches Health Command Center.
+
+1. Designrichtung
+
+Bitte baue das komplette Frontend in einem modernen Apple Design:
+
+Verwende ein klares schwarz-weißes Premium-Design mit viel Weißraum, perfekter Typografie, großen Headlines, feinen Linien, weichen Schatten, Glas-Effekten, subtilen Blur-Flächen und sehr hochwertigen Karten. Die App soll auf den ersten Blick Vertrauen, Präzision, Health-Tech, Luxus und Einfachheit ausstrahlen.
+
+Das Design soll sich an diesen Prinzipien orientieren:
+
+* Apple Health, Apple Fitness, Apple Watch, iOS 18/19, Vision Pro UI
+* sehr klare Hierarchien
+* große, ruhige Typografie
+* ultra-saubere Karten
+* keine bunten Startup-Farben
+* keine überladenen Dashboards
+* keine billigen Icons
+* keine generischen Templates
+* keine Standard-SaaS-Optik
+* alles soll wie ein echtes Premium-Consumer-Produkt wirken
+
+Farbwelt:
+
+* Hauptfarbe: Schwarz
+* Hintergrund: Weiß / Off-White
+* Sekundär: Grau-Abstufungen
+* Akzentfarben nur extrem sparsam verwenden, zum Beispiel für Health-Status:
+    * sehr dezentes Grün für gut
+    * sehr dezentes Gelb/Orange für mittel
+    * sehr dezentes Rot für kritisch
+* Der Gesamteindruck bleibt schwarz-weiß und hochwertig.
+
+Typografie:
+
+* Nutze eine Apple-nahe Typografie, zum Beispiel Inter, SF-Pro-ähnliche Fonts oder system-ui.
+* Große Headlines müssen stark und ruhig wirken.
+* Zahlen wie der Biological Score müssen groß, klar und ikonisch dargestellt werden.
+* Keine verspielten Fonts.
+
+2. Grundgefühl der App
+
+Die App soll sich anfühlen wie:
+
+„Ein tägliches Health Command Center, das morgens geöffnet wird und dem Nutzer sofort sagt, was heute wichtig ist.“
+
+Der Nutzer soll nicht Daten suchen müssen. Die App muss jeden Tag eine klare Antwort geben:
+
+Was sollte ich heute tun?
+Was sollte ich vermeiden?
+Was sollte ich essen?
+Wie sollte ich trainieren?
+Wie gut bin ich erholt?
+Was empfiehlt mein AI Coach?
+Welche Handlung ergibt sich daraus?
+
+Die App muss ruhig, intelligent und vertrauenswürdig wirken. Sie soll nicht wie eine Fitness-App voller Zahlen aussehen, sondern wie ein persönliches Health OS.
+
+3. Technische Grundlage
+
+Baue die App als moderne Full-Stack-Web-App/PWA auf Replit.
+
+Nutze vorzugsweise:
+
+* React
+* TypeScript
+* Vite oder Next.js, falls sinnvoll
+* Tailwind CSS
+* Framer Motion für Animationen
+* shadcn/ui oder eigene hochwertige Komponenten
+* Recharts oder eine moderne Chart-Library
+* Zustand oder React Context für State Management
+* PostgreSQL oder Replit Database für persistente Demo-Daten
+* Optional: OpenAI API / AI-Service über Umgebungsvariablen für den AI Coach
+* Saubere Komponentenstruktur
+* Responsive Design für iPhone, Desktop und Tablet
+* Mobile-first, aber auch als Investor-Demo auf Desktop sehr stark
+
+Alle Secrets müssen über Replit Secrets / Environment Variables gelöst werden. Keine API Keys im Code hardcoden.
+
+4. Animationen und Motion Design
+
+Die App muss extrem hochwertige Animationen enthalten. Bitte nutze Framer Motion oder eine vergleichbare Library.
+
+Animationen sollen hochwertig, subtil und Apple-like sein. Keine billigen Bounce-Effekte, keine übertriebenen Web-Animationen.
+
+Baue folgende Animationen ein:
+
+App Start / Hero Animation
+
+Beim Öffnen der App erscheint ein ruhiger, futuristischer Startscreen:
+
+* FoodLoop Logo / Wordmark
+* weicher Fade-in
+* leichte Scale-Animation
+* dezenter Hintergrund mit langsam bewegendem radialem Licht
+* anschließend Übergang in den Today Screen
+
+Biological Score Animation
+
+Der Biological Score ist das wichtigste visuelle Element.
+
+Er soll als großer kreisförmiger Score dargestellt werden:
+
+* Zahl 0–100 groß in der Mitte
+* animierter Ring, der sich beim Laden füllt
+* extrem smoothes Counting von 0 auf den aktuellen Score
+* subtile Glow-/Glass-Optik
+* kleine Erklärtexte darunter
+* Status: Low / Stable / Strong / Peak
+* Score-Treiber darunter als Cards
+
+Beispiel:
+
+Score: 61/100
+Status: Recovery limited
+Reason: HRV below baseline, sleep quality dropped, yesterday’s training load was high.
+
+Card Animations
+
+Alle Karten sollen beim Laden elegant erscheinen:
+
+* staggered fade-in
+* leichte y-axis Bewegung
+* weiche cubic-bezier Animation
+* Hover auf Desktop mit minimalem Lift
+* Tap auf Mobile mit sanftem Press-Effekt
+
+Coach Animation
+
+Der AI Coach soll sich wie ein intelligenter Assistent anfühlen:
+
+* Chat-Blasen mit Typing Animation
+* Coach-Antworten erscheinen schrittweise
+* Empfehlungen als Actions Cards
+* Buttons mit Microinteractions
+* Ladezustand mit drei animierten Punkten oder pulsierender Linie
+* Keine billige Chatbot-Optik, sondern hochwertiger Apple-Assistant-Look
+
+Health Graph / Data Flow Animation
+
+Baue eine visuelle Grafik, die zeigt:
+
+Wearables → FoodLoop Health Graph → Biological Score → AI Coach → Action → Feedback Loop
+
+Diese Grafik soll modern animiert sein:
+
+* Linien bewegen sich subtil
+* Nodes leuchten leicht auf
+* Datenpunkte bewegen sich langsam entlang der Linien
+* Die Grafik muss auf Desktop sehr eindrucksvoll aussehen
+* Auf Mobile vereinfachte Version
+
+Pillar Animationen
+
+Die vier Pillars Fuel, Move, Recover und Mind sollen eigene kleine Animationen bekommen:
+
+Fuel:
+
+* Makro-Ring / Nutrition Timeline
+* sanfte Meal-Cards
+* Score-to-Cart Produktlogik
+
+Move:
+
+* Trainingskurve
+* Zone-2/Recovery Training Card
+* Belastungsanzeige
+
+Recover:
+
+* Sleep-Stages-Grafik
+* HRV-Trend
+* Recovery-Protokoll
+
+Mind:
+
+* Focus Window
+* Stress-Level
+* Breathwork Protocol
+
+Alle Pillars sollen gleich hochwertig wirken und miteinander verbunden sein.
+
+Transitionen
+
+Zwischen den Hauptbereichen:
+
+* Today
+* Coach
+* Fuel
+* Move
+* Recover
+* Mind
+* Shop
+* Connect
+* Profile / Privacy
+
+sollen weiche Page Transitions eingebaut werden.
+
+Bitte keine harten Seitenwechsel. Alles soll sich wie eine native iOS-App anfühlen.
+
+5. Hauptscreens
+
+Baue folgende Screens vollständig:
+
+1. Landing / Intro Screen
+
+Ziel: Nutzer versteht sofort, dass FoodLoop eine Health Super App ist.
+
+Inhalt:
+
+* Headline: “Your Daily Health Command Center.”
+* Subheadline: “FoodLoop turns your sleep, nutrition, training and stress data into one Biological Score — and tells you what to do next.”
+* großer animierter Biological Score
+* CTA: “Start your daily loop”
+* Sekundärer CTA: “Explore demo”
+* kurze Erklärung: Score → Coach → Action → Better Score
+
+Design: maximal hochwertig, Apple Keynote Style.
+
+2. Onboarding
+
+Baue ein Premium-Onboarding mit mehreren Schritten:
+
+1. Ziel auswählen:
+    * Better Recovery
+    * More Energy
+    * Lose Fat
+    * Build Muscle
+    * Better Sleep
+    * Mental Performance
+    * Longevity
+2. Datenquellen verbinden:
+    * Apple Health
+    * Garmin
+    * Oura
+    * Whoop
+    * Fitbit
+    * Manual Demo Mode
+3. Consent Center:
+    * Wearable data
+    * Nutrition data
+    * Mental check-ins
+    * Location for Connect
+    * AI Coach processing
+4. Baseline Setup:
+    * Age
+    * Height
+    * Weight
+    * Training level
+    * Sleep goal
+    * Nutrition preference
+5. Start Demo:
+    * “Generate my first Biological Score”
+
+Onboarding muss sehr hochwertig und nicht nach Formular aussehen.
+
+3. Today Screen
+
+Das ist der wichtigste Screen.
+
+Inhalt:
+
+* Begrüßung: “Good morning, Anna.”
+* Biological Score groß: z. B. 61/100
+* Status: “Recovery is limited today.”
+* Top 3 Gründe:
+    * HRV 14% below baseline
+    * Sleep efficiency dropped
+    * Training load was high yesterday
+* AI Coach Summary:
+    “Avoid high-intensity training today. Choose mobility or Zone 2, eat earlier, hydrate, and protect your sleep window.”
+* Next Best Actions:
+    1. Replace HIIT with Mobility
+    2. Book recovery session nearby
+    3. Plan early dinner
+    4. Optional recovery protocol
+* Pillar Cards:
+    * Fuel: 72
+    * Move: 58
+    * Recover: 49
+    * Mind: 66
+
+Jede Card soll anklickbar sein und eine Detailseite öffnen.
+
+4. Biological Score Detail
+
+Baue eine Detailseite für den Score.
+
+Inhalt:
+
+* Score Verlauf 7 Tage / 30 Tage
+* Gewichtung der Pillars
+* Ursachenanalyse
+* Confidence Level
+* Datenqualität
+* Was den Score heute senkt
+* Was den Score morgen verbessern kann
+
+Wichtig: Der Score muss erklärbar wirken. Keine Black Box.
+
+5. AI Coach
+
+Baue einen extrem hochwertigen AI Coach Screen.
+
+Features:
+
+* Chat-Interface
+* Daily Plan
+* Empfehlungen
+* Action Buttons
+* “Explain why”
+* “Adjust plan”
+* “I completed this”
+* “I feel worse”
+* Safety Disclaimer: Lifestyle guidance, not medical advice
+
+Der Coach soll keine medizinischen Diagnosen stellen. Bei kritischen Eingaben soll er freundlich empfehlen, medizinische Hilfe zu suchen.
+
+Beispielantwort:
+
+“Your recovery is low today because your HRV is below baseline and yesterday’s training load was high. I recommend replacing HIIT with 35 minutes Zone 2 or mobility. Keep dinner earlier than 19:30 and avoid caffeine after 13:00.”
+
+6. Fuel Screen
+
+Inhalt:
+
+* Nutrition Readiness
+* Macro Balance
+* Meal Timing
+* Hydration
+* Micronutrient Gaps
+* Suggested meals
+* Supplement suggestions nur vorsichtig und erklärbar
+* Score-to-Cart Demo
+
+Design: keine klassische Kalorien-App. Premium, ruhig, klar.
+
+7. Move Screen
+
+Inhalt:
+
+* Training Readiness
+* Today’s Recommended Training
+* Load Trend
+* HR Zones
+* Injury Risk
+* Mobility Recommendation
+* Weekly Plan
+
+8. Recover Screen
+
+Inhalt:
+
+* Sleep Quality
+* HRV Trend
+* Resting HR
+* Sleep Stages
+* Recovery Protocol
+* Suggested bedtime
+* Morning Readiness Explanation
+
+9. Mind Screen
+
+Inhalt:
+
+* Stress Load
+* Focus Window
+* Mood Check-in
+* Breathwork
+* Deep Work Timing
+* Burnout Risk only as non-medical wellbeing signal
+* Mental Performance Protocol
+
+10. Shop Screen
+
+Wichtig: Shop ist kein normaler Shop, sondern Score-to-Cart.
+
+Inhalt:
+
+* “Recommended because of today’s score”
+* Produkte nach Kontext:
+    * Recovery
+    * Hydration
+    * Nutrition
+    * Sleep
+    * Performance
+* Jede Empfehlung braucht eine Erklärung:
+    “Suggested because your recovery and sleep quality were low for 3 days.”
+* Keine aggressiven Sales-Popups
+* Premium-Kartenlayout
+* Demo-Checkout
+
+11. Connect Screen
+
+Connect ist der lokale Action Layer.
+
+Inhalt:
+
+* “Recommended nearby actions”
+* Mobility Class
+* Physio / Recovery
+* Running Club
+* Yoga
+* Breathwork Session
+* Gym Partner
+
+Jede Empfehlung muss aus dem Score abgeleitet sein:
+
+“Recommended today because your recovery is low and high intensity training is not ideal.”
+
+Baue Demo-Partner und Buchungsflow.
+
+12. Community Screen
+
+Inhalt:
+
+* Privacy-first Social Feed
+* Challenges
+* Activity Matching
+* Relative Progress, keine absoluten Gesundheitsdaten
+* Run Club Demo
+* Accountability Buddy
+
+Community darf nicht wie Instagram billig aussehen, sondern wie ein Health Network im Premium-Stil.
+
+13. Profile & Privacy Center
+
+Sehr wichtig.
+
+Inhalt:
+
+* Connected devices
+* Consent settings
+* Data export
+* Delete account
+* AI settings
+* Data categories
+* Partner permissions
+* Security status
+* “FoodLoop never sells your health data”
+
+Das Privacy Center muss sehr vertrauenswürdig wirken.
+
+14. Admin / Investor Demo Dashboard
+
+Baue ein verstecktes oder eigenes Demo-Dashboard für Investoren.
+
+Inhalt:
+
+* aktive Nutzer Demo
+* Score Opens
+* D7 / D30 Retention Platzhalter
+* Shop Conversion Demo
+* Connect Bookings Demo
+* Corporate Seats Demo
+* Partner Pipeline
+* Trust Metrics
+* System Health
+
+Das Dashboard soll wie ein hochwertiges internes Apple/Stripe-artiges Control Center aussehen.
+
+6. Biological Score Logik
+
+Baue eine erste algorithmische Score Engine.
+
+Der Biological Score ist 0–100 und besteht aus vier Pillars:
+
+* Fuel
+* Move
+* Recover
+* Mind
+
+Beispielgewichtung:
+
+* Recover: 35 %
+* Move: 25 %
+* Fuel: 25 %
+* Mind: 15 %
+
+Für Demo-Daten:
+
+Recover Score aus:
+
+* HRV vs. Baseline
+* Sleep efficiency
+* Resting HR
+* Sleep duration
+
+Move Score aus:
+
+* Training load
+* readiness
+* activity consistency
+* injury risk
+
+Fuel Score aus:
+
+* macro balance
+* hydration
+* meal timing
+* micronutrient gaps
+
+Mind Score aus:
+
+* stress check-in
+* mood
+* focus
+* recovery strain
+
+Berechne:
+
+Biological Score = weighted average of pillar scores
+Zusätzlich:
+
+* confidence score
+* top positive drivers
+* top negative drivers
+* recommendation category
+
+Der Score muss visuell und textlich erklärbar sein.
+
+7. KI vs. Algorithmus
+
+Baue die App so, dass klar getrennt ist:
+
+Algorithmus:
+
+* Score-Berechnung
+* Pillar Scores
+* Confidence
+* Driver Extraction
+* Recommendation Rules
+* Demo-Daten
+* Trends
+* Safety Flags
+
+KI:
+
+* natürliche Sprache im AI Coach
+* Erklärung der Empfehlungen
+* Anpassung des Plans
+* Zusammenfassung des Tages
+* Nutzerfragen beantworten
+* aber keine Diagnose
+
+Wenn kein OpenAI API Key vorhanden ist, baue einen hochwertigen Mock-AI-Coach mit vordefinierten Antworten, damit die Demo trotzdem perfekt funktioniert.
+
+8. Demo-Daten
+
+Erstelle hochwertige Seed-Daten für eine Demo-Person:
+
+Name: Anna
+Alter: 31
+Ziel: Better Recovery, More Energy, Performance
+Score heute: 61
+Recover niedrig
+Move mittel
+Fuel gut
+Mind mittel
+
+Datenbeispiele:
+
+* HRV baseline: 62 ms
+* HRV today: 51 ms
+* Sleep efficiency: 78 %
+* Resting HR: +5 bpm above baseline
+* Training load yesterday: high
+* Stress: 7/10
+* Hydration: low
+* Dinner time yesterday: 21:10
+* Suggested action: Mobility instead of HIIT
+
+Die Demo muss sofort nach Start beeindruckend aussehen, auch ohne echte API-Integrationen.
+
+9. Komponenten
+
+Baue ein sauberes Component-System:
+
+* AppShell
+* BottomNavigation
+* SidebarNavigation für Desktop
+* ScoreRing
+* PillarCard
+* InsightCard
+* ActionCard
+* CoachBubble
+* DataFlowGraph
+* HealthMetricChart
+* ConsentToggle
+* ProductCard
+* PartnerCard
+* PrivacyCard
+* DemoMetricCard
+* AnimatedPage
+* LoadingState
+* EmptyState
+* PremiumButton
+
+Jede Komponente muss hochwertig und wiederverwendbar sein.
+
+10. Navigation
+
+Mobile:
+
+* Bottom Navigation mit:
+    * Today
+    * Coach
+    * Pillars
+    * Connect
+    * Profile
+
+Desktop:
+
+* elegante linke Sidebar
+* große Content-Flächen
+* Investor-Demo-tauglich
+
+Navigation soll smooth animiert sein.
+
+11. Grafikstil
+
+Erstelle moderne Grafiken direkt in der App:
+
+* Score Ring
+* Health Graph
+* Pillar Relationship Diagram
+* Data Flow
+* Feedback Loop
+* Trend Charts
+* Sleep Timeline
+* Training Load Chart
+* Nutrition Balance
+* Partner Ecosystem Map
+
+Alle Grafiken müssen zum Apple-Style passen: minimalistisch, viel Weißraum, klare Linien, dezente Animation, keine grellen Farben.
+
+12. Performance und Qualität
+
+Die App muss schnell, sauber und professionell sein.
+
+Bitte achte auf:
+
+* responsive Layout
+* saubere TypeScript-Typen
+* keine kaputten Links
+* keine toten Buttons
+* keine Placeholder, die unfertig aussehen
+* hochwertige Empty States
+* Error Boundaries
+* Loading States
+* saubere Ordnerstruktur
+* klare Kommentare bei Score Engine und AI Layer
+* gute Accessibility
+* Tastaturbedienung
+* Mobile Safari kompatibel
+* Lighthouse-optimiert
+
+13. Datenschutz und Trust
+
+Da FoodLoop Gesundheitsdaten verarbeitet, muss die UI Vertrauen schaffen.
+
+Baue sichtbar ein:
+
+* Consent Center
+* Data Export
+* Delete Account
+* Partner Permissions
+* No Data Selling Statement
+* AI Processing Toggle
+* Medical Boundary Disclaimer
+* Audit Trail Demo
+
+Wichtige Formulierungen:
+
+“FoodLoop provides lifestyle guidance, not medical diagnosis.”
+“Your health data is never sold.”
+“You control every data category.”
+“Partners only receive data with explicit permission.”
+
+14. Replit Build-Erwartung
+
+Bitte baue die App wirklich funktionsfähig, nicht nur als statische Landingpage.
+
+Am Ende soll ich folgendes haben:
+
+* laufende App in Replit
+* modernes Apple-inspiriertes UI
+* Demo-Daten
+* funktionierender Biological Score
+* AI Coach Demo
+* Pillar Screens
+* Shop Demo
+* Connect Demo
+* Privacy Center
+* Investor Dashboard
+* saubere Navigation
+* Animationen
+* Charts
+* responsive Layout
+* klare Projektstruktur
+* README mit Setup-Anleitung
+
+15. Qualitätsstandard
+
+Baue FoodLoop so, als wäre es ein Produkt, das morgen Investoren gezeigt wird.
+
+Der Look muss Premium sein.
+Die Animationen müssen modern sein.
+Die Logik muss nachvollziehbar sein.
+Die App muss sich wie ein Health Operating System anfühlen.
+Keine generische Startup-App.
+Keine billige Fitness-App.
+Kein überladenes Dashboard.
+Keine Templates.
+Alles muss ruhig, intelligent, elegant und extrem hochwertig sein.
+
+Das Ziel ist:
+
+FoodLoop soll auf Replit wie die erste glaubwürdige europäische Health Super App wirken.
+
+Bitte beginne jetzt mit der vollständigen Umsetzung.
