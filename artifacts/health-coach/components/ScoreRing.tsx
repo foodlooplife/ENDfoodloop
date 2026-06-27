@@ -26,17 +26,18 @@ const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 export type OrbPillar = { color: string; value: number };
 
 function colorForCategory(cat: ScoreCategory, c: ReturnType<typeof useColors>) {
+  // Monochrome ramp: weaker score = lighter gray, stronger = closer to black.
   switch (cat) {
     case "Low":
-      return c.red;
+      return c.g6;
     case "Caution":
-      return c.orange;
+      return c.g5;
     case "Balanced":
-      return c.blue;
+      return c.g4;
     case "Strong":
-      return c.green;
+      return c.g2;
     case "Peak":
-      return c.indigo;
+      return c.g1;
   }
 }
 

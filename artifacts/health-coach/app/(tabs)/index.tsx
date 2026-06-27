@@ -7,6 +7,7 @@ import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { DriverCard } from "@/components/DriverCard";
+import { LogoMark } from "@/components/Logo";
 import { PillarCard } from "@/components/PillarCard";
 import { PlanTimeline } from "@/components/PlanTimeline";
 import { ScoreRing } from "@/components/ScoreRing";
@@ -66,9 +67,7 @@ export default function TodayScreen() {
               Hallo {profile.displayName}
             </Text>
           </View>
-          <View style={[styles.logoMark, { backgroundColor: c.ink }]}>
-            <Feather name="hexagon" size={18} color="#fff" />
-          </View>
+          <LogoMark size={34} color={c.ink} />
         </View>
 
         {/* Hero score */}

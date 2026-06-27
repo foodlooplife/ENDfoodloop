@@ -1,4 +1,3 @@
-import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import React, { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -15,6 +14,7 @@ import Animated, {
 
 import { useColors } from "@/hooks/useColors";
 import { withAlpha } from "@/components/ui";
+import { LogoFull } from "@/components/Logo";
 
 /**
  * Cinematic cold-start sequence: the FoodLoop wordmark rises softly over a
@@ -78,13 +78,10 @@ export function LaunchSequence() {
       </Animated.View>
 
       <Animated.View style={[styles.content, contentStyle]}>
-        <Animated.View style={[styles.logoMark, { backgroundColor: c.ink }, logoStyle]}>
-          <Feather name="hexagon" size={30} color="#fff" />
+        <Animated.View style={logoStyle}>
+          <LogoFull width={210} color={c.ink} />
         </Animated.View>
-        <Text style={{ fontFamily: "Inter_700Bold", fontSize: 34, color: c.ink, letterSpacing: -0.6, marginTop: 20 }}>
-          FoodLoop
-        </Text>
-        <Text style={{ fontFamily: "Inter_500Medium", fontSize: 14, color: c.secondary, marginTop: 6 }}>
+        <Text style={{ fontFamily: "Inter_500Medium", fontSize: 14, color: c.secondary, marginTop: 18 }}>
           Dein tägliches Health Command Center
         </Text>
       </Animated.View>

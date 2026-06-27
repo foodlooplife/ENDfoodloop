@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { LogoMark } from "@/components/Logo";
 import { PrimaryButton, withAlpha } from "@/components/ui";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
@@ -71,9 +72,7 @@ export default function OnboardingScreen() {
       <View style={{ paddingTop: topPad + 8, paddingHorizontal: 20 }}>
         {/* Brand + progress */}
         <View style={styles.brandRow}>
-          <View style={[styles.logoMark, { backgroundColor: c.ink }]}>
-            <Feather name="hexagon" size={16} color="#fff" />
-          </View>
+          <LogoMark size={30} color={c.ink} />
           <Text style={{ fontFamily: "Inter_700Bold", fontSize: 17, color: c.ink, letterSpacing: -0.3 }}>
             FoodLoop
           </Text>

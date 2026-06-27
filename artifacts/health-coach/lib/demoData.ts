@@ -412,10 +412,10 @@ export const investorRevenue: number[] = [
 ];
 
 export const investorPipeline: PipelineStage[] = [
-  { label: "Leads", count: 142, color: "#A1A1A6" },
-  { label: "Qualifiziert", count: 86, color: "#5E5CE6" },
-  { label: "Pilot", count: 34, color: "#0A84FF" },
-  { label: "Vertrag", count: 19, color: "#34C759" },
+  { label: "Leads", count: 142, color: "#C7C7CC" },
+  { label: "Qualifiziert", count: 86, color: "#8E8E93" },
+  { label: "Pilot", count: 34, color: "#48484A" },
+  { label: "Vertrag", count: 19, color: "#1D1D1F" },
 ];
 
 // ---------- wallet demo ledger ----------

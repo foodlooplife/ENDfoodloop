@@ -1,6 +1,6 @@
 # FoodLoop
 
-FoodLoop is a premium native Expo (iOS) AI Health Super App. It turns daily health metrics into a deterministic **Biological Score**, explains it via an AI Coach, breaks it into four pillars (Recover / Move / Fuel / Mind), and surrounds it with an ecosystem (Shop, Connect, Privacy Center). German UI, calm Apple-quality light design.
+FoodLoop is a premium native Expo (iOS) AI Health Super App. It turns daily health metrics into a deterministic **Biological Score**, explains it via an AI Coach, breaks it into four pillars (Recover / Move / Fuel / Mind), and surrounds it with an ecosystem (Shop, Connect, Privacy Center). German UI, calm Apple-quality **strictly monochrome (black & white)** light design with the FoodLoop logo (plate + fork/spoon) used throughout.
 
 ## Run & Operate
 
@@ -33,6 +33,8 @@ FoodLoop is a premium native Expo (iOS) AI Health Super App. It turns daily heal
 - **Score is genuinely deterministic.** The engine computes the score from raw metrics → normalization vs 28-day baseline → weighted pillars. The AI Coach only *explains* it; it never invents metrics or changes the score.
 - **Daily Check-in is the daily hook that moves the score.** `today` is derived in `FoodLoopContext` from `baseHistory[last]` overridden by a persisted `checkin` (subjective 1–5 inputs + breathwork). The check-in carries a `date` and is only applied when `checkin.date === today.date`, so it auto-expires on day rollover (demo dates are relative to the real calendar via `isoDay`). The score genuinely recomputes from the override; `app/checkin.tsx` shows a live preview via `computeScore`.
 - **Light-only identity.** `useColors()` always returns the light palette; no dark mode.
+- **Strictly monochrome.** `constants/colors.ts` is fully grayscale (`g1`..`g7` ramp + neutral surfaces/ink). All former hue accents and the four pillar tokens are remapped to grays; hierarchy is carried by shade + weight, never hue. Score category color is a grayscale ramp (`Low`=light → `Peak`=black) in `ScoreRing.colorForCategory`. **Watch for color leaks in data, not just styles** — e.g. `lib/demoData.ts` `investorPipeline` carries its own hex shades and must stay grayscale.
+- **Logo is a real asset, tinted per surface.** `components/Logo.tsx` exposes `LogoMark` (plate) and `LogoFull` (lockup) from transparent PNGs in `assets/images/`; tint via the `tintColor` Image prop (black on light, white on dark). Used in `LaunchSequence`, Today header, onboarding, and the app icon/splash (`assets/images/icon.png`).
 - **Deterministic demo data** via seeded RNG so the score is stable across reloads (today is engineered so Recover is the limiting pillar).
 - **Coach has an offline-safe deterministic generator** with a safety layer (red-flag + medical routing). A real LLM can be layered on later via the shared api-server.
 - **Motion is Reanimated/SVG/gradient/blur only** (no Skia/Three.js). All score-derived math in the orb is clamped to 0–100. Haptics (`tapFeedback`) no-op on web. `LaunchSequence` is mounted once as a root sibling in `app/_layout.tsx` and self-unmounts via a `gone` state so it never blocks input.
@@ -45,6 +47,7 @@ Onboarding (Ziel → Datenquellen → Privatsphäre → Baseline, gates the app)
 
 - Communicate with the user in German.
 - Native Expo app (not PWA). Apple-quality calm premium light design (glass/blur, high typography).
+- **Always strictly black & white (monochrome) — no hues anywhere.** Apple design language throughout. Use the FoodLoop logo everywhere it fits.
 
 ## Gotchas
 
