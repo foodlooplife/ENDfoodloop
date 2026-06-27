@@ -1,5 +1,5 @@
 import { Feather } from "@expo/vector-icons";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import {
   Platform,
@@ -10,17 +10,31 @@ import {
   TextInput,
   View,
 } from "react-native";
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { withAlpha } from "@/components/ui";
+import { tapFeedback } from "@/components/ui";
 import { demoPartners, useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import {
   dailySummary,
-  generateCoachReply,
+  generateCoachResponse,
   suggestedQuestions,
 } from "@/lib/coach";
-import { CoachMessage } from "@/lib/types";
+import { CoachChip, CoachMessage } from "@/lib/types";
+
+const QUICK: { label: string; icon: React.ComponentProps<typeof Feather>["name"]; value: string }[] = [
+  { label: "Erklär warum", icon: "help-circle", value: "Warum ist mein Score heute so?" },
+  { label: "Plan anpassen", icon: "sliders", value: "Pass meinen Plan an" },
+  { label: "Erledigt", icon: "check", value: "Ich habe das erledigt" },
+  { label: "Schlechter", icon: "frown", value: "Ich fühle mich heute schlechter" },
+];
 
 export default function CoachScreen() {
   const c = useColors();
@@ -28,10 +42,12 @@ export default function CoachScreen() {
   const { score, coachMessages, addCoachMessage } = useFoodLoop();
   const { intent } = useLocalSearchParams<{ intent?: string }>();
   const [input, setInput] = useState("");
+  const [thinking, setThinking] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
   const inputRef = useRef<TextInput>(null);
+  // ids created in this session animate their typing; persisted ones do not.
+  const liveIds = useRef<Set<string>>(new Set()).current;
 
-  // "Coach fragen" deep-links here with intent=ask and opens the keyboard.
   useEffect(() => {
     if (intent === "ask") {
       const t = setTimeout(() => inputRef.current?.focus(), 350);
@@ -42,28 +58,35 @@ export default function CoachScreen() {
   const topPad = Platform.OS === "web" ? 67 : insets.top;
   const bottomPad = Platform.OS === "web" ? 34 : insets.bottom;
 
+  const scrollEnd = () => scrollRef.current?.scrollToEnd({ animated: true });
+
   const send = (text: string) => {
     const t = text.trim();
-    if (!t) return;
-    const userMsg: CoachMessage = {
-      id: `u_${Date.now()}`,
-      role: "user",
-      text: t,
-      timestamp: Date.now(),
-    };
-    addCoachMessage(userMsg);
+    if (!t || thinking) return;
+    addCoachMessage({ id: `u_${Date.now()}`, role: "user", text: t, timestamp: Date.now() });
     setInput("");
-    const reply = generateCoachReply(t, score, demoPartners);
+    setThinking(true);
+    setTimeout(scrollEnd, 80);
+    const res = generateCoachResponse(t, score, demoPartners);
     setTimeout(() => {
+      const id = `a_${Date.now()}`;
+      liveIds.add(id);
       addCoachMessage({
-        id: `a_${Date.now()}`,
+        id,
         role: "assistant",
-        text: reply,
+        text: res.text,
         timestamp: Date.now(),
+        chips: res.chips.length ? res.chips : undefined,
       });
-      scrollRef.current?.scrollToEnd({ animated: true });
-    }, 300);
-    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 80);
+      setThinking(false);
+      setTimeout(scrollEnd, 60);
+    }, 550);
+  };
+
+  const onChip = (chip: CoachChip) => {
+    tapFeedback();
+    if (chip.kind === "route") router.push(chip.value as any);
+    else send(chip.value);
   };
 
   const empty = coachMessages.length === 0;
@@ -72,12 +95,9 @@ export default function CoachScreen() {
     <View style={{ flex: 1, backgroundColor: c.background }}>
       <ScrollView
         ref={scrollRef}
-        contentContainerStyle={{
-          paddingTop: topPad + 12,
-          paddingBottom: 120,
-          paddingHorizontal: 20,
-        }}
+        contentContainerStyle={{ paddingTop: topPad + 12, paddingBottom: 150, paddingHorizontal: 20 }}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         <View style={styles.header}>
           <View style={[styles.avatar, { backgroundColor: c.ink }]}>
@@ -95,13 +115,8 @@ export default function CoachScreen() {
 
         {empty ? (
           <>
-            <View
-              style={[
-                styles.summaryCard,
-                { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg },
-              ]}
-            >
-              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.indigo, marginBottom: 8 }}>
+            <View style={[styles.summaryCard, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
+              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.secondary, marginBottom: 8, letterSpacing: 0.4 }}>
                 HEUTIGE EINSCHÄTZUNG
               </Text>
               <Text style={{ fontFamily: "Inter_500Medium", fontSize: 16, color: c.ink, lineHeight: 24 }}>
@@ -122,10 +137,8 @@ export default function CoachScreen() {
                     pressed && { opacity: 0.9 },
                   ]}
                 >
-                  <Feather name="message-circle" size={16} color={c.indigo} />
-                  <Text style={{ flex: 1, fontFamily: "Inter_500Medium", fontSize: 15, color: c.ink }}>
-                    {q}
-                  </Text>
+                  <Feather name="message-circle" size={16} color={c.ink} />
+                  <Text style={{ flex: 1, fontFamily: "Inter_500Medium", fontSize: 15, color: c.ink }}>{q}</Text>
                   <Feather name="arrow-up-right" size={16} color={c.tertiary} />
                 </Pressable>
               ))}
@@ -134,23 +147,48 @@ export default function CoachScreen() {
         ) : (
           <View style={{ gap: 14 }}>
             {coachMessages.map((m) => (
-              <Bubble key={m.id} message={m} />
+              <Bubble
+                key={m.id}
+                message={m}
+                animate={m.role === "assistant" && liveIds.has(m.id)}
+                onChip={onChip}
+                onTick={scrollEnd}
+              />
             ))}
+            {thinking ? <ThinkingBubble /> : null}
           </View>
         )}
       </ScrollView>
 
-      {/* Composer */}
+      {/* Quick replies + composer */}
       <View
         style={[
           styles.composer,
-          {
-            paddingBottom: bottomPad + 12,
-            backgroundColor: c.surfaceTranslucent,
-            borderTopColor: c.border,
-          },
+          { paddingBottom: bottomPad + 12, backgroundColor: c.surfaceTranslucent, borderTopColor: c.border },
         ]}
       >
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ gap: 8, paddingBottom: 10 }}
+        >
+          {QUICK.map((q) => (
+            <Pressable
+              key={q.label}
+              onPress={() => send(q.value)}
+              style={({ pressed }) => [
+                styles.quick,
+                { backgroundColor: c.surface, borderColor: c.borderStrong },
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Feather name={q.icon} size={13} color={c.ink} />
+              <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.ink }}>{q.label}</Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+
         <View style={[styles.inputWrap, { backgroundColor: c.surface, borderColor: c.border }]}>
           <TextInput
             ref={inputRef}
@@ -174,45 +212,126 @@ export default function CoachScreen() {
   );
 }
 
-function Bubble({ message }: { message: CoachMessage }) {
+function Bubble({
+  message,
+  animate,
+  onChip,
+  onTick,
+}: {
+  message: CoachMessage;
+  animate: boolean;
+  onChip: (chip: CoachChip) => void;
+  onTick: () => void;
+}) {
   const c = useColors();
   const isUser = message.role === "user";
+  const done = useTypewriter(message.text, animate, onTick);
+
   return (
-    <View
-      style={[
-        styles.bubble,
-        isUser
-          ? { backgroundColor: c.ink, alignSelf: "flex-end", borderBottomRightRadius: 6 }
-          : { backgroundColor: c.surface, alignSelf: "flex-start", borderColor: c.border, borderWidth: StyleSheet.hairlineWidth, borderBottomLeftRadius: 6 },
-      ]}
-    >
-      <Text
-        style={{
-          fontFamily: "Inter_400Regular",
-          fontSize: 15,
-          lineHeight: 22,
-          color: isUser ? "#fff" : c.ink,
-        }}
+    <View style={{ alignSelf: isUser ? "flex-end" : "flex-start", maxWidth: "88%" }}>
+      <View
+        style={[
+          styles.bubble,
+          isUser
+            ? { backgroundColor: c.ink, borderBottomRightRadius: 6 }
+            : { backgroundColor: c.surface, borderColor: c.border, borderWidth: StyleSheet.hairlineWidth, borderBottomLeftRadius: 6 },
+        ]}
       >
-        {message.text}
-      </Text>
+        <Text style={{ fontFamily: "Inter_400Regular", fontSize: 15, lineHeight: 22, color: isUser ? "#fff" : c.ink }}>
+          {animate ? done.shown : message.text}
+        </Text>
+      </View>
+
+      {!isUser && message.chips && (!animate || done.complete) ? (
+        <View style={styles.chipRow}>
+          {message.chips.map((chip) => (
+            <Pressable
+              key={chip.id}
+              onPress={() => onChip(chip)}
+              style={({ pressed }) => [
+                styles.chip,
+                { backgroundColor: c.surface, borderColor: c.borderStrong },
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Feather name={chip.icon as any} size={13} color={c.ink} />
+              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.ink }}>{chip.label}</Text>
+              <Feather name={chip.kind === "route" ? "arrow-up-right" : "corner-up-left"} size={12} color={c.tertiary} />
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
     </View>
+  );
+}
+
+/** Progressive text reveal for new assistant messages. */
+function useTypewriter(text: string, animate: boolean, onTick: () => void) {
+  const [shown, setShown] = useState(animate ? "" : text);
+  const [complete, setComplete] = useState(!animate);
+
+  useEffect(() => {
+    if (!animate) {
+      setShown(text);
+      setComplete(true);
+      return;
+    }
+    let i = 0;
+    const step = Math.max(2, Math.round(text.length / 32));
+    const id = setInterval(() => {
+      i += step;
+      if (i >= text.length) {
+        setShown(text);
+        setComplete(true);
+        onTick();
+        clearInterval(id);
+      } else {
+        setShown(text.slice(0, i));
+        if (i % (step * 4) === 0) onTick();
+      }
+    }, 24);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text, animate]);
+
+  return { shown, complete };
+}
+
+function ThinkingBubble() {
+  const c = useColors();
+  return (
+    <View style={[styles.bubble, { alignSelf: "flex-start", backgroundColor: c.surface, borderColor: c.border, borderWidth: StyleSheet.hairlineWidth, borderBottomLeftRadius: 6, flexDirection: "row", gap: 6 }]}>
+      {[0, 1, 2].map((i) => (
+        <Dot key={i} delay={i * 180} color={c.tertiary} />
+      ))}
+    </View>
+  );
+}
+
+function Dot({ delay, color }: { delay: number; color: string }) {
+  const v = useSharedValue(0);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      v.value = withRepeat(
+        withTiming(1, { duration: 600, easing: Easing.inOut(Easing.ease) }),
+        -1,
+        true,
+      );
+    }, delay);
+    return () => clearTimeout(t);
+  }, [v, delay]);
+  const style = useAnimatedStyle(() => ({ opacity: 0.3 + v.value * 0.7 }));
+  return (
+    <Animated.View
+      style={[{ width: 7, height: 7, borderRadius: 4, backgroundColor: color, marginTop: 4 }, style]}
+    />
   );
 }
 
 const styles = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 20 },
-  avatar: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  summaryCard: {
-    padding: 18,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
+  avatar: { width: 42, height: 42, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  summaryCard: { padding: 18, borderWidth: StyleSheet.hairlineWidth },
   suggestion: {
     flexDirection: "row",
     alignItems: "center",
@@ -220,11 +339,16 @@ const styles = StyleSheet.create({
     padding: 16,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  bubble: {
-    maxWidth: "86%",
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 20,
+  bubble: { paddingVertical: 12, paddingHorizontal: 16, borderRadius: 20 },
+  chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 },
+  chip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   composer: {
     position: "absolute",
@@ -234,6 +358,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 12,
     borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  quick: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   inputWrap: {
     flexDirection: "row",
@@ -245,11 +378,5 @@ const styles = StyleSheet.create({
     borderRadius: 26,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  sendBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  sendBtn: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
 });

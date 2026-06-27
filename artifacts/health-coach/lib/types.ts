@@ -156,11 +156,21 @@ export interface PartnerLocation {
   matchToday: boolean;
 }
 
+/** An inline action attached to a Coach reply. */
+export interface CoachChip {
+  id: string;
+  label: string;
+  icon: string; // Feather icon
+  kind: "ask" | "route"; // ask = send as a question, route = navigate
+  value: string; // question text (ask) or href (route)
+}
+
 export interface CoachMessage {
   id: string;
   role: "user" | "assistant";
   text: string;
   timestamp: number;
+  chips?: CoachChip[];
 }
 
 export interface AuditEntry {

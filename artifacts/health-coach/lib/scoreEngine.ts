@@ -582,6 +582,26 @@ export function computeScore(
   return { date: day.date, total, category, confidence, pillars, drivers };
 }
 
+/**
+ * Deterministic per-day Biological Score series for the trend chart.
+ * Recomputes each day's total from that day's own prior 28-day window, so the
+ * curve is the genuine engine output over time (not a smoothed proxy).
+ * `window` = how many trailing days to return (e.g. 7 / 30 / 90).
+ */
+export function buildScoreSeries(
+  history: DayMetrics[],
+  window: number,
+): { date: string; total: number }[] {
+  const series: { date: string; total: number }[] = [];
+  const start = Math.max(0, history.length - window);
+  for (let i = start; i < history.length; i++) {
+    const day = history[i];
+    const prior = history.slice(0, i);
+    series.push({ date: day.date, total: computeScore(day, prior).total });
+  }
+  return series;
+}
+
 export const PILLAR_META: Record<
   PillarKey,
   { label: string; sf: string; icon: string; tagline: string }

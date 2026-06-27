@@ -1,4 +1,1 @@
-- [Expo onboarding gating](expo-onboarding-gating.md) — gate on a separate `hydrated` flag before `onboarded` to avoid AsyncStorage redirect races.
-- [FoodLoop daily check-in](foodloop-daily-checkin.md) — check-in overrides `today` and recomputes the score; must be date-gated so a stale day's check-in auto-expires.
-- [FoodLoop launch overlay](foodloop-launch-overlay.md) — every fresh web screenshot shows the ~2.3s launch wordmark overlay, not the screen underneath; verify other ways.
-- [FoodLoop monochrome identity](foodloop-monochrome.md) — strictly B&W; color also leaks from data (demoData), not just colors.ts — audit lib/ after palette changes.
+- [Reanimated/RN quirks](reanimated-rn-quirks.md) — CSS `transitionDelay` is a no-op in RN; stagger looped animations via setTimeout before withRepeat, and cancelAnimation on reduced-motion flips.

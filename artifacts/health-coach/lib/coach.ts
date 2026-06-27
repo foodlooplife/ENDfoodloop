@@ -4,7 +4,23 @@
 // via the api-server, but this local generator always works offline.
 
 import { categoryLabelDE } from "./scoreEngine";
-import { PartnerLocation, ScoreResult, UserProfile } from "./types";
+import { CoachChip, PartnerLocation, ScoreResult, UserProfile } from "./types";
+
+export interface CoachResponse {
+  text: string;
+  chips: CoachChip[];
+}
+
+// Reusable inline actions for Coach replies.
+const CHIP = {
+  why: { id: "why", label: "Erklär warum", icon: "help-circle", kind: "ask", value: "Warum ist mein Score heute so?" } as CoachChip,
+  adjust: { id: "adjust", label: "Plan anpassen", icon: "sliders", kind: "ask", value: "Pass meinen Plan an" } as CoachChip,
+  toPlan: { id: "to-plan", label: "Zum Tagesplan", icon: "calendar", kind: "route", value: "/" } as CoachChip,
+  toScore: { id: "to-score", label: "Score-Details", icon: "target", kind: "route", value: "/score-detail" } as CoachChip,
+  toDiscover: { id: "to-discover", label: "Mobility finden", icon: "map-pin", kind: "route", value: "/discover" } as CoachChip,
+  toShop: { id: "to-shop", label: "Passende Produkte", icon: "shopping-bag", kind: "route", value: "/discover" } as CoachChip,
+  toCheckin: { id: "to-checkin", label: "Atemprotokoll", icon: "wind", kind: "route", value: "/checkin" } as CoachChip,
+};
 
 export interface CoachContext {
   userProfile: {
@@ -111,14 +127,24 @@ export function suggestedQuestions(): string[] {
   return SUGGESTED_QUESTIONS;
 }
 
+/** Backward-compatible plain-text reply (delegates to the structured generator). */
 export function generateCoachReply(
   question: string,
   score: ScoreResult,
   partners: PartnerLocation[],
 ): string {
+  return generateCoachResponse(question, score, partners).text;
+}
+
+/** Structured Coach reply: text + inline action chips. */
+export function generateCoachResponse(
+  question: string,
+  score: ScoreResult,
+  partners: PartnerLocation[],
+): CoachResponse {
   const safety = checkSafety(question);
-  if (safety === "red") return RED_FLAG_RESPONSE;
-  if (safety === "medical") return MEDICAL_RESPONSE;
+  if (safety === "red") return { text: RED_FLAG_RESPONSE, chips: [] };
+  if (safety === "medical") return { text: MEDICAL_RESPONSE, chips: [] };
 
   const q = question.toLowerCase();
   const recover = score.pillars.recover.score;
@@ -126,72 +152,139 @@ export function generateCoachReply(
   const topNeg = score.drivers.find((d) => d.direction === "negative");
   const match = partners.find((p) => p.matchToday && p.pillar === "recover");
 
+  // Intent: adjust plan
+  if (q.includes("plan") && (q.includes("anpass") || q.includes("pass"))) {
+    const text = recoverLow
+      ? [
+          "Ich passe deinen Plan an die heutige Recovery an:",
+          "",
+          "• Mittag: Zone 2 oder Mobility statt harter Einheit.",
+          "• Nachmittag: Protein über mehrere Mahlzeiten verteilen.",
+          "• Abend: 8-Min-Atemprotokoll und frühes Abendessen.",
+          "",
+          "Heute vermeiden: maximale Intensität und spätes Koffein.",
+        ].join("\n")
+      : [
+          "Dein Plan passt gut zu deiner heutigen Bereitschaft:",
+          "",
+          "• Mittag: geplante Einheit mit sauberem Warmup.",
+          "• Nachmittag: Post-Workout Protein.",
+          "• Abend: konstante Schlafroutine.",
+          "",
+          "Du kannst die Intensität nach Gefühl leicht steigern.",
+        ].join("\n");
+    return { text, chips: [CHIP.toPlan, recoverLow ? CHIP.toDiscover : CHIP.toScore] };
+  }
+
+  // Intent: completed an action
+  if (q.includes("erledigt") || q.includes("gemacht") || q.includes("hab das") || q.includes("completed")) {
+    return {
+      text: [
+        "Stark — abgehakt. Das fließt direkt in deinen Health Graph ein und stärkt deine Baseline.",
+        "",
+        "Bleib heute bei der Linie: Hydration, Protein und eine ruhige Schlafroutine sichern den Effekt.",
+      ].join("\n"),
+      chips: [CHIP.toPlan, CHIP.why],
+    };
+  }
+
+  // Intent: feeling worse (non-medical, conservative)
+  if (q.includes("schlechter") || q.includes("schlimmer") || (q.includes("fühle") && q.includes("schlecht"))) {
+    return {
+      text: [
+        "Danke, dass du das teilst. Wenn du dich schlechter fühlst, fahren wir heute bewusst zurück:",
+        "",
+        "1. Belastung runter: Mobility oder ein kurzer Spaziergang statt Training.",
+        "2. Früh und leicht essen, gut hydrieren.",
+        "3. Abends ein Atemprotokoll und früher schlafen.",
+        "",
+        "Wenn Beschwerden stark sind oder anhalten, sprich bitte mit einer Fachperson.",
+      ].join("\n"),
+      chips: [CHIP.toCheckin, CHIP.toDiscover],
+    };
+  }
+
   // Intent: training
   if (q.includes("trainier") || q.includes("intensiv") || q.includes("workout")) {
     if (recoverLow) {
-      return [
-        `Dein Score liegt bei ${score.total}/100, Recover ist mit ${recover} der limitierende Faktor.`,
+      return {
+        text: [
+          `Dein Score liegt bei ${score.total}/100, Recover ist mit ${recover} der limitierende Faktor.`,
+          "",
+          "Heute sinnvoll:",
+          "1. Ersetze HIIT durch 25–35 Min Zone 2 oder Mobility.",
+          "2. Halte die Intensität bewusst niedrig.",
+          "3. Plane abends ein 8-Minuten-Atemprotokoll.",
+          "",
+          "Heute vermeiden: maximale Intensität und spätes Koffein.",
+          match ? `Passende Action: Eine Mobility-Class bei ${match.name} um ${match.slots[0]} wäre heute sinnvoller als ein hartes Workout.` : "",
+        ]
+          .filter(Boolean)
+          .join("\n"),
+        chips: [CHIP.toDiscover, CHIP.adjust],
+      };
+    }
+    return {
+      text: [
+        `Dein Score liegt bei ${score.total}/100 — gute Bereitschaft.`,
         "",
         "Heute sinnvoll:",
-        "1. Ersetze HIIT durch 25–35 Min Zone 2 oder Mobility.",
-        "2. Halte die Intensität bewusst niedrig.",
-        "3. Plane abends ein 8-Minuten-Atemprotokoll.",
+        "1. Geplantes Training freigeben.",
+        "2. Sauberes Warmup + Mobility.",
+        "3. Post-Workout Protein einplanen.",
         "",
-        "Heute vermeiden: maximale Intensität und spätes Koffein.",
-        match ? `Passende Action: Eine Mobility-Class bei ${match.name} um ${match.slots[0]} wäre heute sinnvoller als ein hartes Workout.` : "",
-      ]
-        .filter(Boolean)
-        .join("\n");
-    }
-    return [
-      `Dein Score liegt bei ${score.total}/100 — gute Bereitschaft.`,
-      "",
-      "Heute sinnvoll:",
-      "1. Geplantes Training freigeben.",
-      "2. Sauberes Warmup + Mobility.",
-      "3. Post-Workout Protein einplanen.",
-      "",
-      "Heute vermeiden: zu schnelle Volumensteigerung.",
-    ].join("\n");
+        "Heute vermeiden: zu schnelle Volumensteigerung.",
+      ].join("\n"),
+      chips: [CHIP.toPlan, CHIP.adjust],
+    };
   }
 
   // Intent: nutrition after training
   if (q.includes("essen") || q.includes("ernähr") || q.includes("protein") || q.includes("mahlzeit")) {
-    return [
-      "Nach dem Training:",
-      "1. 30–40 g Protein innerhalb von ~2 Stunden.",
-      "2. Kohlenhydrate passend zur Belastung ergänzen.",
-      "3. Hydration mit Elektrolyten auffüllen.",
-      "",
-      "Über den Tag: Protein auf 3–4 Mahlzeiten verteilen und das Abendessen 2–3 h vor dem Schlafen planen.",
-    ].join("\n");
+    return {
+      text: [
+        "Nach dem Training:",
+        "1. 30–40 g Protein innerhalb von ~2 Stunden.",
+        "2. Kohlenhydrate passend zur Belastung ergänzen.",
+        "3. Hydration mit Elektrolyten auffüllen.",
+        "",
+        "Über den Tag: Protein auf 3–4 Mahlzeiten verteilen und das Abendessen 2–3 h vor dem Schlafen planen.",
+      ].join("\n"),
+      chips: [CHIP.toShop, CHIP.why],
+    };
   }
 
   // Intent: why recovery low
   if (q.includes("recover") || q.includes("erholung") || q.includes("warum")) {
-    return [
-      `Recover liegt bei ${recover}/100.`,
-      topNeg ? `Hauptgrund: ${topNeg.explanation}` : "",
-      "",
-      "Heute sinnvoll:",
-      "1. Belastung niedrig halten (Mobility/Zone 2).",
-      "2. Frühes, leichtes Abendessen.",
-      "3. Atem-/Schlafroutine priorisieren.",
-    ]
-      .filter(Boolean)
-      .join("\n");
+    return {
+      text: [
+        `Recover liegt bei ${recover}/100.`,
+        topNeg ? `Hauptgrund: ${topNeg.explanation}` : "",
+        "",
+        "Heute sinnvoll:",
+        "1. Belastung niedrig halten (Mobility/Zone 2).",
+        "2. Frühes, leichtes Abendessen.",
+        "3. Atem-/Schlafroutine priorisieren.",
+      ]
+        .filter(Boolean)
+        .join("\n"),
+      chips: [CHIP.toScore, CHIP.toCheckin],
+    };
   }
 
   // Intent: most important lever / default
-  return [
-    dailySummary(score),
-    "",
-    "Heute sinnvoll:",
-    ...score.drivers
-      .filter((d) => d.direction === "negative" && d.recommendedAction)
-      .slice(0, 3)
-      .map((d, i) => `${i + 1}. ${d.recommendedAction}`),
-    "",
-    recoverLow ? "Heute vermeiden: maximale Intensität und spätes schweres Essen." : "Heute vermeiden: unnötige Volumensteigerung.",
-  ].join("\n");
+  return {
+    text: [
+      dailySummary(score),
+      "",
+      "Heute sinnvoll:",
+      ...score.drivers
+        .filter((d) => d.direction === "negative" && d.recommendedAction)
+        .slice(0, 3)
+        .map((d, i) => `${i + 1}. ${d.recommendedAction}`),
+      "",
+      recoverLow ? "Heute vermeiden: maximale Intensität und spätes schweres Essen." : "Heute vermeiden: unnötige Volumensteigerung.",
+    ].join("\n"),
+    chips: [CHIP.adjust, CHIP.toScore],
+  };
 }

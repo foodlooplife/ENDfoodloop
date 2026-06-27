@@ -1,13 +1,14 @@
 import { Feather } from "@expo/vector-icons";
-import { Stack, useLocalSearchParams } from "expo-router";
+import { Stack, router, useLocalSearchParams } from "expo-router";
 import React from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
-import { ProgressBar, withAlpha } from "@/components/ui";
+import { ProgressBar, tapFeedback, withAlpha } from "@/components/ui";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
+import { pillarProtocol } from "@/lib/protocols";
 import { PILLAR_META } from "@/lib/scoreEngine";
-import { DayMetrics, MetricBreakdown, PillarKey } from "@/lib/types";
+import { DayMetrics, MetricBreakdown, PillarKey, ScoreResult } from "@/lib/types";
 
 const VALID: PillarKey[] = ["recover", "move", "fuel", "mind"];
 
@@ -49,6 +50,9 @@ export default function PillarDetailScreen() {
 
         {/* Pillar-specific insight */}
         <PillarInsight pk={pk} today={today} history={history} color={color} />
+
+        {/* Today's protocol */}
+        <ProtocolCard pk={pk} score={score} today={today} color={color} />
 
         {/* Sparkline */}
         <View style={[styles.spark, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
@@ -224,6 +228,76 @@ function PillarInsight({
   );
 }
 
+function ProtocolCard({
+  pk,
+  score,
+  today,
+  color,
+}: {
+  pk: PillarKey;
+  score: ScoreResult;
+  today: DayMetrics;
+  color: string;
+}) {
+  const c = useColors();
+  const p = pillarProtocol(pk, score, today);
+
+  return (
+    <View style={[styles.protocol, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 4 }}>
+        <Feather name="check-circle" size={16} color={c.ink} />
+        <Text style={{ fontFamily: "Inter_700Bold", fontSize: 16, color: c.ink, letterSpacing: -0.2 }}>
+          Protokoll heute
+        </Text>
+      </View>
+      <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: c.ink, marginTop: 8 }}>
+        {p.headline}
+      </Text>
+      <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary, lineHeight: 19, marginTop: 4 }}>
+        {p.rationale}
+      </Text>
+
+      <View style={{ marginTop: 16, gap: 12 }}>
+        {p.steps.map((step, i) => (
+          <View key={i} style={{ flexDirection: "row", gap: 12, alignItems: "flex-start" }}>
+            <View style={[styles.stepNum, { borderColor: c.borderStrong }]}>
+              <Text style={{ fontFamily: "Inter_700Bold", fontSize: 12, color: c.ink }}>{i + 1}</Text>
+            </View>
+            <Text style={{ flex: 1, fontFamily: "Inter_400Regular", fontSize: 14, color: c.ink, lineHeight: 20 }}>
+              {step}
+            </Text>
+          </View>
+        ))}
+      </View>
+
+      {p.avoid ? (
+        <View style={[styles.avoid, { backgroundColor: withAlpha(c.ink, 0.05) }]}>
+          <Feather name="slash" size={14} color={c.ink} style={{ marginTop: 1 }} />
+          <Text style={{ flex: 1, fontFamily: "Inter_500Medium", fontSize: 13, color: c.secondary, lineHeight: 18 }}>
+            {p.avoid}
+          </Text>
+        </View>
+      ) : null}
+
+      <Pressable
+        onPress={() => {
+          tapFeedback();
+          router.push(p.cta.href as any);
+        }}
+        style={({ pressed }) => [
+          styles.protocolCta,
+          { backgroundColor: c.ink, opacity: pressed ? 0.85 : 1 },
+        ]}
+      >
+        <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: "#fff" }}>
+          {p.cta.label}
+        </Text>
+        <Feather name="arrow-right" size={16} color="#fff" />
+      </Pressable>
+    </View>
+  );
+}
+
 function InsightCard({
   title,
   subtitle,
@@ -317,6 +391,35 @@ const styles = StyleSheet.create({
   metricCard: {
     padding: 16,
     borderWidth: StyleSheet.hairlineWidth,
+  },
+  protocol: {
+    padding: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginTop: 16,
+  },
+  stepNum: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  avoid: {
+    flexDirection: "row",
+    gap: 8,
+    padding: 12,
+    borderRadius: 14,
+    marginTop: 16,
+  },
+  protocolCta: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 14,
+    borderRadius: 16,
+    marginTop: 16,
   },
   insight: {
     padding: 18,
