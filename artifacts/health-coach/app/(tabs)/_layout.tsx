@@ -3,30 +3,33 @@ import { isLiquidGlassAvailable } from "expo-glass-effect";
 import { Tabs } from "expo-router";
 import { Icon, Label, NativeTabs } from "expo-router/unstable-native-tabs";
 import { SymbolView } from "expo-symbols";
-import { Feather, Ionicons } from "@expo/vector-icons";
+import { Feather } from "@expo/vector-icons";
 import React from "react";
-import { Platform, StyleSheet, View, useColorScheme } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Platform, StyleSheet, View } from "react-native";
 import { useColors } from "@/hooks/useColors";
 
 function NativeTabLayout() {
   return (
     <NativeTabs>
       <NativeTabs.Trigger name="index">
-        <Icon sf={{ default: "waveform.path.ecg", selected: "waveform.path.ecg" }} />
-        <Label>Today</Label>
+        <Icon sf={{ default: "circle.hexagongrid", selected: "circle.hexagongrid.fill" }} />
+        <Label>Heute</Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="trends">
-        <Icon sf={{ default: "chart.line.uptrend.xyaxis", selected: "chart.line.uptrend.xyaxis" }} />
-        <Label>Trends</Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="insights">
-        <Icon sf={{ default: "lightbulb", selected: "lightbulb.fill" }} />
+      <NativeTabs.Trigger name="coach">
+        <Icon sf={{ default: "sparkles", selected: "sparkles" }} />
         <Label>Coach</Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="pillars">
+        <Icon sf={{ default: "square.grid.2x2", selected: "square.grid.2x2.fill" }} />
+        <Label>Pillars</Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="discover">
+        <Icon sf={{ default: "safari", selected: "safari.fill" }} />
+        <Label>Entdecken</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="profile">
         <Icon sf={{ default: "person", selected: "person.fill" }} />
-        <Label>Profile</Label>
+        <Label>Profil</Label>
       </NativeTabs.Trigger>
     </NativeTabs>
   );
@@ -34,20 +37,30 @@ function NativeTabLayout() {
 
 function ClassicTabLayout() {
   const colors = useColors();
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === "dark";
   const isIOS = Platform.OS === "ios";
   const isWeb = Platform.OS === "web";
+
+  const icon = (
+    sf: string,
+    feather: React.ComponentProps<typeof Feather>["name"],
+    color: string,
+  ) =>
+    isIOS ? (
+      <SymbolView name={sf as any} tintColor={color} size={22} />
+    ) : (
+      <Feather name={feather} size={22} color={color} />
+    );
 
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.mutedForeground,
+        tabBarActiveTintColor: colors.indigo,
+        tabBarInactiveTintColor: colors.tertiary,
         headerShown: false,
+        tabBarLabelStyle: { fontFamily: "Inter_500Medium", fontSize: 11 },
         tabBarStyle: {
           position: "absolute",
-          backgroundColor: isIOS ? "transparent" : colors.background,
+          backgroundColor: isIOS ? "transparent" : colors.surface,
           borderTopWidth: isWeb ? 1 : 0,
           borderTopColor: colors.border,
           elevation: 0,
@@ -55,67 +68,45 @@ function ClassicTabLayout() {
         },
         tabBarBackground: () =>
           isIOS ? (
-            <BlurView
-              intensity={100}
-              tint={isDark ? "dark" : "light"}
-              style={StyleSheet.absoluteFill}
-            />
+            <BlurView intensity={100} tint="light" style={StyleSheet.absoluteFill} />
           ) : isWeb ? (
-            <View
-              style={[
-                StyleSheet.absoluteFill,
-                { backgroundColor: colors.background },
-              ]}
-            />
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.surfaceTranslucent }]} />
           ) : null,
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
-          title: "Today",
-          tabBarIcon: ({ color }) =>
-            isIOS ? (
-              <SymbolView name="waveform.path.ecg" tintColor={color} size={22} />
-            ) : (
-              <Feather name="activity" size={22} color={color} />
-            ),
+          title: "Heute",
+          tabBarIcon: ({ color }) => icon("circle.hexagongrid", "grid", color),
         }}
       />
       <Tabs.Screen
-        name="trends"
-        options={{
-          title: "Trends",
-          tabBarIcon: ({ color }) =>
-            isIOS ? (
-              <SymbolView name="chart.line.uptrend.xyaxis" tintColor={color} size={22} />
-            ) : (
-              <Feather name="trending-up" size={22} color={color} />
-            ),
-        }}
-      />
-      <Tabs.Screen
-        name="insights"
+        name="coach"
         options={{
           title: "Coach",
-          tabBarIcon: ({ color }) =>
-            isIOS ? (
-              <SymbolView name="lightbulb" tintColor={color} size={22} />
-            ) : (
-              <Ionicons name="bulb-outline" size={22} color={color} />
-            ),
+          tabBarIcon: ({ color }) => icon("sparkles", "message-circle", color),
+        }}
+      />
+      <Tabs.Screen
+        name="pillars"
+        options={{
+          title: "Pillars",
+          tabBarIcon: ({ color }) => icon("square.grid.2x2", "layers", color),
+        }}
+      />
+      <Tabs.Screen
+        name="discover"
+        options={{
+          title: "Entdecken",
+          tabBarIcon: ({ color }) => icon("safari", "compass", color),
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
-          title: "Profile",
-          tabBarIcon: ({ color }) =>
-            isIOS ? (
-              <SymbolView name="person" tintColor={color} size={22} />
-            ) : (
-              <Feather name="user" size={22} color={color} />
-            ),
+          title: "Profil",
+          tabBarIcon: ({ color }) => icon("person", "user", color),
         }}
       />
     </Tabs>

@@ -1,268 +1,208 @@
-import { Feather, Ionicons } from "@expo/vector-icons";
+import { Feather } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
+import { useRouter } from "expo-router";
 import React from "react";
-import {
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { MetricCard } from "@/components/MetricCard";
-import { RecoveryRing } from "@/components/RecoveryRing";
-import { StatusPill } from "@/components/StatusPill";
-import { useHealth } from "@/context/HealthContext";
-import { useColors } from "@/hooks/useColors";
 
-function formatDate(date: Date) {
-  return date.toLocaleDateString("en-US", {
+import { DriverCard } from "@/components/DriverCard";
+import { PillarCard } from "@/components/PillarCard";
+import { PlanTimeline } from "@/components/PlanTimeline";
+import { ScoreRing } from "@/components/ScoreRing";
+import { Card, SectionHeader, withAlpha } from "@/components/ui";
+import { useFoodLoop } from "@/context/FoodLoopContext";
+import { useColors } from "@/hooks/useColors";
+import { PILLAR_META } from "@/lib/scoreEngine";
+import { PillarKey } from "@/lib/types";
+
+function todayLabel() {
+  return new Date().toLocaleDateString("de-DE", {
     weekday: "long",
-    month: "long",
     day: "numeric",
+    month: "long",
   });
 }
 
-function isToday(date: Date) {
-  const t = new Date();
-  return (
-    date.getDate() === t.getDate() &&
-    date.getMonth() === t.getMonth() &&
-    date.getFullYear() === t.getFullYear()
-  );
-}
-
 export default function TodayScreen() {
-  const colors = useColors();
+  const c = useColors();
   const insets = useSafeAreaInsets();
-  const { today, selectedDate, setSelectedDate } = useHealth();
+  const router = useRouter();
+  const { profile, score, plan, togglePlanAction } = useFoodLoop();
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
   const bottomPad = Platform.OS === "web" ? 34 : 0;
 
-  const goBack = () => {
-    const d = new Date(selectedDate);
-    d.setDate(d.getDate() - 1);
-    setSelectedDate(d);
-  };
-
-  const goForward = () => {
-    if (!isToday(selectedDate)) {
-      const d = new Date(selectedDate);
-      d.setDate(d.getDate() + 1);
-      setSelectedDate(d);
-    }
-  };
+  const pillarKeys: PillarKey[] = ["recover", "move", "fuel", "mind"];
+  const topDrivers = score.drivers.slice(0, 3);
 
   return (
-    <ScrollView
-      style={[styles.container, { backgroundColor: colors.background }]}
-      contentContainerStyle={[
-        styles.content,
-        { paddingTop: topPad + 16, paddingBottom: bottomPad + 100 },
-      ]}
-      showsVerticalScrollIndicator={false}
-    >
-      {/* Date Navigator */}
-      <View style={styles.dateRow}>
-        <TouchableOpacity onPress={goBack} style={styles.dateArrow}>
-          <Feather name="chevron-left" size={22} color={colors.foreground} />
-        </TouchableOpacity>
-        <View style={styles.dateCenter}>
-          <Text style={[styles.dateLabel, { color: colors.mutedForeground }]}>
-            {isToday(selectedDate) ? "TODAY" : "PAST"}
-          </Text>
-          <Text style={[styles.dateText, { color: colors.foreground }]}>
-            {formatDate(selectedDate)}
-          </Text>
+    <View style={{ flex: 1, backgroundColor: c.background }}>
+      <ScrollView
+        contentContainerStyle={{
+          paddingTop: topPad + 12,
+          paddingBottom: bottomPad + 110,
+          paddingHorizontal: 20,
+        }}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.headerRow}>
+          <View>
+            <Text style={{ fontFamily: "Inter_500Medium", fontSize: 14, color: c.tertiary }}>
+              {todayLabel()}
+            </Text>
+            <Text style={{ fontFamily: "Inter_700Bold", fontSize: 30, color: c.ink, letterSpacing: -0.6 }}>
+              Hallo {profile.displayName}
+            </Text>
+          </View>
+          <View style={[styles.logoMark, { backgroundColor: c.ink }]}>
+            <Feather name="hexagon" size={18} color="#fff" />
+          </View>
         </View>
-        <TouchableOpacity
-          onPress={goForward}
-          style={[styles.dateArrow, { opacity: isToday(selectedDate) ? 0.3 : 1 }]}
-          disabled={isToday(selectedDate)}
+
+        {/* Hero score */}
+        <Pressable onPress={() => router.push("/score-detail")}>
+          <LinearGradient
+            colors={[c.surface, c.backgroundAlt]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={[styles.hero, { borderColor: c.border, borderRadius: c.radiusLg }]}
+          >
+            <ScoreRing value={score.total} category={score.category} size={210} />
+            <View style={styles.heroFooter}>
+              <View style={styles.confidence}>
+                <Feather name="shield" size={13} color={c.tertiary} />
+                <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.tertiary }}>
+                  Konfidenz {Math.round(score.confidence * 100)}%
+                </Text>
+              </View>
+              <View style={styles.detailLink}>
+                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.indigo }}>
+                  Details
+                </Text>
+                <Feather name="chevron-right" size={15} color={c.indigo} />
+              </View>
+            </View>
+          </LinearGradient>
+        </Pressable>
+
+        {/* Pillars 2x2 */}
+        <View style={{ height: 24 }} />
+        <SectionHeader
+          title="Deine Pillars"
+          action="Alle"
+          onAction={() => router.push("/(tabs)/pillars")}
+        />
+        <View style={styles.grid}>
+          {pillarKeys.slice(0, 2).map((k) => (
+            <PillarCard
+              key={k}
+              pillarKey={k}
+              score={score.pillars[k].score}
+              compact
+              onPress={() => router.push(`/pillar/${k}`)}
+            />
+          ))}
+        </View>
+        <View style={[styles.grid, { marginTop: 12 }]}>
+          {pillarKeys.slice(2).map((k) => (
+            <PillarCard
+              key={k}
+              pillarKey={k}
+              score={score.pillars[k].score}
+              compact
+              onPress={() => router.push(`/pillar/${k}`)}
+            />
+          ))}
+        </View>
+
+        {/* Top drivers */}
+        <View style={{ height: 28 }} />
+        <SectionHeader title="Wichtigste Treiber" />
+        <View style={{ gap: 12 }}>
+          {topDrivers.map((d) => (
+            <DriverCard key={d.metricKey} driver={d} />
+          ))}
+        </View>
+
+        {/* Coach nudge */}
+        <View style={{ height: 28 }} />
+        <Card
+          onPress={() => router.push("/(tabs)/coach")}
+          style={{ backgroundColor: c.ink }}
         >
-          <Feather name="chevron-right" size={22} color={colors.foreground} />
-        </TouchableOpacity>
-      </View>
+          <View style={styles.coachRow}>
+            <View style={[styles.coachIcon, { backgroundColor: withAlpha("#FFFFFF", 0.14) }]}>
+              <Feather name="message-circle" size={20} color="#fff" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 16, color: "#fff" }}>
+                Frag deinen Coach
+              </Text>
+              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: withAlpha("#FFFFFF", 0.7), marginTop: 2 }}>
+                Soll ich heute intensiv trainieren?
+              </Text>
+            </View>
+            <Feather name="arrow-up-right" size={20} color="#fff" />
+          </View>
+        </Card>
 
-      {/* Status */}
-      <View style={styles.statusRow}>
-        <StatusPill status={today.status} />
-        <Text style={[styles.statusNote, { color: colors.mutedForeground }]}>
-          Resting HR {today.restingHR} bpm
+        {/* Plan */}
+        <View style={{ height: 28 }} />
+        <SectionHeader title="Heutiger Plan" />
+        <PlanTimeline plan={plan} onToggle={togglePlanAction} />
+
+        <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary, textAlign: "center", marginTop: 8, lineHeight: 16 }}>
+          {PILLAR_META.recover.label} {Math.round(score.pillars.recover.score)} ·{" "}
+          {PILLAR_META.move.label} {Math.round(score.pillars.move.score)} ·{" "}
+          {PILLAR_META.fuel.label} {Math.round(score.pillars.fuel.score)} ·{" "}
+          {PILLAR_META.mind.label} {Math.round(score.pillars.mind.score)}
         </Text>
-      </View>
-
-      {/* Recovery & Strain Rings */}
-      <View
-        style={[styles.ringsCard, { backgroundColor: colors.card, borderColor: colors.border }]}
-      >
-        <View style={styles.rings}>
-          <RecoveryRing
-            value={today.recovery}
-            size={130}
-            color={colors.recovery}
-            label="Recovery"
-            sublabel="Body readiness"
-          />
-          <View style={[styles.ringDivider, { backgroundColor: colors.border }]} />
-          <RecoveryRing
-            value={Math.round((today.strain / 21) * 100)}
-            size={130}
-            color={colors.strain}
-            label="Strain"
-            sublabel={`${today.strain} / 21`}
-            unit="%"
-          />
-        </View>
-        <View style={[styles.ringsFooter, { borderTopColor: colors.border }]}>
-          <Text style={[styles.ringsFooterText, { color: colors.mutedForeground }]}>
-            {today.recovery >= 67
-              ? "High effort activities recommended"
-              : today.recovery >= 34
-              ? "Moderate activities recommended"
-              : "Rest and recovery recommended"}
-          </Text>
-        </View>
-      </View>
-
-      {/* Metrics Grid */}
-      <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Vitals</Text>
-      <View style={styles.grid}>
-        <MetricCard
-          label="Resting HR"
-          value={today.restingHR}
-          unit="bpm"
-          subtitle="Normal"
-          color={colors.heartRate}
-          icon={<Ionicons name="heart" size={18} color={colors.heartRate} />}
-          trend="neutral"
-          trendValue="Stable"
-        />
-        <MetricCard
-          label="HRV"
-          value={today.hrv}
-          unit="ms"
-          subtitle="Above baseline"
-          color={colors.hrv}
-          icon={<Feather name="activity" size={18} color={colors.hrv} />}
-          trend="up"
-          trendValue="8ms"
-        />
-      </View>
-
-      <View style={styles.grid}>
-        <MetricCard
-          label="Sleep"
-          value={today.sleepHours}
-          unit="hrs"
-          subtitle={`${today.sleepQuality}% quality`}
-          color={colors.sleep}
-          icon={<Ionicons name="moon" size={18} color={colors.sleep} />}
-          trend={today.sleepHours >= 7 ? "up" : "down"}
-          trendValue={today.sleepHours >= 7 ? "Good" : "Short"}
-        />
-        <MetricCard
-          label="Steps"
-          value={today.steps.toLocaleString()}
-          subtitle={`${today.activeMinutes} active min`}
-          color={colors.steps}
-          icon={<Feather name="trending-up" size={18} color={colors.steps} />}
-          trend="up"
-          trendValue="12%"
-        />
-      </View>
-
-      {/* Calories row */}
-      <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Activity</Text>
-      <View
-        style={[styles.caloriesCard, { backgroundColor: colors.card, borderColor: colors.border }]}
-      >
-        <View style={styles.caloriesRow}>
-          <View style={styles.calItem}>
-            <Feather name="zap" size={18} color={colors.strain} />
-            <Text style={[styles.calValue, { color: colors.foreground }]}>
-              {today.calories.toLocaleString()}
-            </Text>
-            <Text style={[styles.calLabel, { color: colors.mutedForeground }]}>Calories</Text>
-          </View>
-          <View style={[styles.calDivider, { backgroundColor: colors.border }]} />
-          <View style={styles.calItem}>
-            <Feather name="clock" size={18} color={colors.primary} />
-            <Text style={[styles.calValue, { color: colors.foreground }]}>
-              {today.activeMinutes}
-            </Text>
-            <Text style={[styles.calLabel, { color: colors.mutedForeground }]}>Active Min</Text>
-          </View>
-          <View style={[styles.calDivider, { backgroundColor: colors.border }]} />
-          <View style={styles.calItem}>
-            <Feather name="map-pin" size={18} color={colors.hrv} />
-            <Text style={[styles.calValue, { color: colors.foreground }]}>
-              {(today.steps * 0.0008).toFixed(1)}
-            </Text>
-            <Text style={[styles.calLabel, { color: colors.mutedForeground }]}>km</Text>
-          </View>
-        </View>
-      </View>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  content: { paddingHorizontal: 20, gap: 0 },
-  dateRow: {
+  headerRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 16,
+    marginBottom: 18,
   },
-  dateArrow: { padding: 8 },
-  dateCenter: { alignItems: "center", gap: 2 },
-  dateLabel: { fontSize: 11, fontFamily: "Inter_600SemiBold", letterSpacing: 1.5 },
-  dateText: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
-  statusRow: {
-    flexDirection: "row",
+  logoMark: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
     alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 20,
+    justifyContent: "center",
   },
-  statusNote: { fontSize: 13, fontFamily: "Inter_400Regular" },
-  ringsCard: {
-    borderRadius: 20,
-    borderWidth: 1,
-    marginBottom: 28,
-    overflow: "hidden",
-  },
-  rings: {
-    flexDirection: "row",
+  hero: {
     alignItems: "center",
-    justifyContent: "space-around",
-    padding: 28,
-  },
-  ringDivider: { width: 1, height: 80 },
-  ringsFooter: {
-    borderTopWidth: 1,
-    paddingVertical: 14,
+    paddingVertical: 28,
     paddingHorizontal: 20,
-    alignItems: "center",
+    borderWidth: StyleSheet.hairlineWidth,
+    shadowColor: "#000",
+    shadowOpacity: 0.06,
+    shadowRadius: 28,
+    shadowOffset: { width: 0, height: 14 },
+    elevation: 3,
   },
-  ringsFooterText: { fontSize: 13, fontFamily: "Inter_400Regular", textAlign: "center" },
-  sectionTitle: {
-    fontSize: 18,
-    fontFamily: "Inter_700Bold",
-    marginBottom: 12,
-    letterSpacing: -0.3,
-  },
-  grid: { flexDirection: "row", gap: 12, marginBottom: 12 },
-  caloriesCard: { borderRadius: 20, borderWidth: 1, marginTop: 0 },
-  caloriesRow: {
+  heroFooter: {
     flexDirection: "row",
     alignItems: "center",
-    padding: 20,
+    justifyContent: "space-between",
+    width: "100%",
+    marginTop: 22,
   },
-  calItem: { flex: 1, alignItems: "center", gap: 6 },
-  calDivider: { width: 1, height: 50 },
-  calValue: { fontSize: 22, fontFamily: "Inter_700Bold", letterSpacing: -0.5 },
-  calLabel: { fontSize: 12, fontFamily: "Inter_500Medium" },
+  confidence: { flexDirection: "row", alignItems: "center", gap: 6 },
+  detailLink: { flexDirection: "row", alignItems: "center", gap: 2 },
+  grid: { flexDirection: "row", gap: 12 },
+  coachRow: { flexDirection: "row", alignItems: "center", gap: 14 },
+  coachIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
 });

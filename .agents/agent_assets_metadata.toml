@@ -6,3 +6,9 @@ id = "doHEymVT4NTfq8OyOjsJF"
 uri = "file://artifacts/health-coach/assets/images/icon.png"
 type = "image"
 title = "generated_image"
+
+[[generated]]
+id = "NcllYbY9Wt9Xl8agutNEn"
+uri = "file://attached_assets/generated_images/minimalist_premium_app_icon_ed4e.png"
+type = "image"
+title = "generated_image"

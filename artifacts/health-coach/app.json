@@ -1,17 +1,17 @@
 {
   "expo": {
-    "name": "Health Coach",
+    "name": "FoodLoop",
     "slug": "health-coach",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "health-coach",
-    "userInterfaceStyle": "automatic",
+    "scheme": "foodloop",
+    "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "splash": {
       "image": "./assets/images/icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#0B0F1A"
+      "backgroundColor": "#F2F2F6"
     },
     "ios": {
       "supportsTablet": false

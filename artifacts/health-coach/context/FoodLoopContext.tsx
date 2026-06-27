@@ -1,0 +1,263 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+
+import { buildDailyPlan, buildRecommendations } from "@/lib/recommendations";
+import { computeScore } from "@/lib/scoreEngine";
+import {
+  annaProfile,
+  defaultAudit,
+  defaultConsents,
+  defaultSources,
+  demoPartners,
+  demoProducts,
+  generateHistory,
+} from "@/lib/demoData";
+import {
+  AuditEntry,
+  CoachMessage,
+  ConsentBlock,
+  DataSource,
+  DayMetrics,
+  PlanAction,
+  Recommendation,
+  ScoreResult,
+  UserProfile,
+} from "@/lib/types";
+
+interface FoodLoopState {
+  profile: UserProfile;
+  history: DayMetrics[];
+  today: DayMetrics;
+  score: ScoreResult;
+  recommendations: Recommendation[];
+  plan: PlanAction[];
+  consents: ConsentBlock[];
+  sources: DataSource[];
+  audit: AuditEntry[];
+  coachMessages: CoachMessage[];
+  cart: string[];
+  bookings: { id: string; partner: string; slot: string }[];
+
+  togglePlanAction: (id: string) => void;
+  toggleConsent: (id: string) => void;
+  toggleSource: (id: string) => void;
+  addCoachMessage: (m: CoachMessage) => void;
+  clearCoach: () => void;
+  addToCart: (id: string) => void;
+  addBooking: (partner: string, slot: string) => void;
+  updateProfile: (p: Partial<UserProfile>) => void;
+  reseed: () => void;
+}
+
+const FoodLoopContext = createContext<FoodLoopState | null>(null);
+
+const STORAGE_KEY = "foodloop_state_v1";
+
+interface Persisted {
+  profile: UserProfile;
+  consents: ConsentBlock[];
+  sources: DataSource[];
+  completedPlan: string[];
+  cart: string[];
+  bookings: { id: string; partner: string; slot: string }[];
+}
+
+export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
+  const history = useMemo(() => generateHistory(), []);
+  const today = history[history.length - 1];
+  const score = useMemo(
+    () => computeScore(today, history.slice(0, -1)),
+    [today, history],
+  );
+  const recommendations = useMemo(() => buildRecommendations(score), [score]);
+
+  const [profile, setProfile] = useState<UserProfile>(annaProfile);
+  const [consents, setConsents] = useState<ConsentBlock[]>(defaultConsents);
+  const [sources, setSources] = useState<DataSource[]>(defaultSources);
+  const [audit] = useState<AuditEntry[]>(defaultAudit);
+  const [plan, setPlan] = useState<PlanAction[]>(() => buildDailyPlan(score));
+  const [coachMessages, setCoachMessages] = useState<CoachMessage[]>([]);
+  const [cart, setCart] = useState<string[]>([]);
+  const [bookings, setBookings] = useState<
+    { id: string; partner: string; slot: string }[]
+  >([]);
+
+  // hydrate
+  useEffect(() => {
+    AsyncStorage.getItem(STORAGE_KEY).then((raw) => {
+      if (!raw) return;
+      try {
+        const p: Persisted = JSON.parse(raw);
+        if (p.profile) setProfile(p.profile);
+        if (p.consents) setConsents(p.consents);
+        if (p.sources) setSources(p.sources);
+        if (p.cart) setCart(p.cart);
+        if (p.bookings) setBookings(p.bookings);
+        if (p.completedPlan?.length) {
+          setPlan((prev) =>
+            prev.map((a) => ({ ...a, done: p.completedPlan.includes(a.id) })),
+          );
+        }
+      } catch {
+        // ignore corrupt cache — keep defaults
+      }
+    });
+  }, []);
+
+  const persist = useCallback(
+    (patch: Partial<Persisted>) => {
+      const data: Persisted = {
+        profile,
+        consents,
+        sources,
+        completedPlan: plan.filter((a) => a.done).map((a) => a.id),
+        cart,
+        bookings,
+        ...patch,
+      };
+      AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(() => {});
+    },
+    [profile, consents, sources, plan, cart, bookings],
+  );
+
+  const togglePlanAction = useCallback(
+    (id: string) => {
+      setPlan((prev) => {
+        const next = prev.map((a) =>
+          a.id === id ? { ...a, done: !a.done } : a,
+        );
+        persist({ completedPlan: next.filter((a) => a.done).map((a) => a.id) });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  const toggleConsent = useCallback(
+    (id: string) => {
+      setConsents((prev) => {
+        const next = prev.map((c) =>
+          c.id === id ? { ...c, enabled: !c.enabled } : c,
+        );
+        persist({ consents: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  const toggleSource = useCallback(
+    (id: string) => {
+      setSources((prev) => {
+        const next = prev.map((s) =>
+          s.id === id
+            ? {
+                ...s,
+                connected: !s.connected,
+                lastSync: !s.connected ? "gerade eben" : s.lastSync,
+              }
+            : s,
+        );
+        persist({ sources: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  const addCoachMessage = useCallback((m: CoachMessage) => {
+    setCoachMessages((prev) => [...prev, m]);
+  }, []);
+
+  const clearCoach = useCallback(() => setCoachMessages([]), []);
+
+  const addToCart = useCallback(
+    (id: string) => {
+      setCart((prev) => {
+        if (prev.includes(id)) return prev;
+        const next = [...prev, id];
+        persist({ cart: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  const addBooking = useCallback(
+    (partner: string, slot: string) => {
+      setBookings((prev) => {
+        const next = [
+          ...prev,
+          { id: Date.now().toString(), partner, slot },
+        ];
+        persist({ bookings: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  const updateProfile = useCallback(
+    (p: Partial<UserProfile>) => {
+      setProfile((prev) => {
+        const next = { ...prev, ...p };
+        persist({ profile: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  const reseed = useCallback(() => {
+    setPlan(buildDailyPlan(score));
+    setCoachMessages([]);
+    setCart([]);
+    setBookings([]);
+    persist({ completedPlan: [], cart: [], bookings: [] });
+  }, [score, persist]);
+
+  const value: FoodLoopState = {
+    profile,
+    history,
+    today,
+    score,
+    recommendations,
+    plan,
+    consents,
+    sources,
+    audit,
+    coachMessages,
+    cart,
+    bookings,
+    togglePlanAction,
+    toggleConsent,
+    toggleSource,
+    addCoachMessage,
+    clearCoach,
+    addToCart,
+    addBooking,
+    updateProfile,
+    reseed,
+  };
+
+  return (
+    <FoodLoopContext.Provider value={value}>
+      {children}
+    </FoodLoopContext.Provider>
+  );
+}
+
+export function useFoodLoop() {
+  const ctx = useContext(FoodLoopContext);
+  if (!ctx) throw new Error("useFoodLoop must be used within FoodLoopProvider");
+  return ctx;
+}
+
+export { demoPartners, demoProducts };

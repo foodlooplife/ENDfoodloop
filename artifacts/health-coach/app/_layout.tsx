@@ -14,7 +14,7 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
-import { HealthProvider } from "@/context/HealthContext";
+import { FoodLoopProvider } from "@/context/FoodLoopContext";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -22,8 +22,16 @@ const queryClient = new QueryClient();
 
 function RootLayoutNav() {
   return (
-    <Stack screenOptions={{ headerBackTitle: "Back" }}>
+    <Stack screenOptions={{ headerBackTitle: "Zurück" }}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen
+        name="score-detail"
+        options={{ title: "Biological Score", presentation: "card" }}
+      />
+      <Stack.Screen
+        name="pillar/[key]"
+        options={{ title: "Pillar", presentation: "card" }}
+      />
     </Stack>
   );
 }
@@ -50,9 +58,9 @@ export default function RootLayout() {
         <QueryClientProvider client={queryClient}>
           <GestureHandlerRootView>
             <KeyboardProvider>
-              <HealthProvider>
+              <FoodLoopProvider>
                 <RootLayoutNav />
-              </HealthProvider>
+              </FoodLoopProvider>
             </KeyboardProvider>
           </GestureHandlerRootView>
         </QueryClientProvider>

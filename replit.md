@@ -1,45 +1,53 @@
-# [Project name]
+# FoodLoop
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+FoodLoop is a premium native Expo (iOS) AI Health Super App. It turns daily health metrics into a deterministic **Biological Score**, explains it via an AI Coach, breaks it into four pillars (Recover / Move / Fuel / Mind), and surrounds it with an ecosystem (Shop, Connect, Privacy Center). German UI, calm Apple-quality light design.
 
 ## Run & Operate
 
-- `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
+- App runs via the Replit workflow `artifacts/health-coach: expo` (never run `expo` directly — use `restart_workflow`).
+- `pnpm --filter @workspace/health-coach run typecheck` — typecheck the app
+- `pnpm --filter @workspace/api-server run dev` — run the shared API server (port 5000)
 - `pnpm run typecheck` — full typecheck across all packages
-- `pnpm run build` — typecheck + build all packages
-- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Required env: `DATABASE_URL` — Postgres connection string
 
 ## Stack
 
-- pnpm workspaces, Node.js 24, TypeScript 5.9
-- API: Express 5
-- DB: PostgreSQL + Drizzle ORM
-- Validation: Zod (`zod/v4`), `drizzle-zod`
-- API codegen: Orval (from OpenAPI spec)
-- Build: esbuild (CJS bundle)
+- Expo SDK 54, expo-router 6, React Native 0.81, React 19 (React Compiler on)
+- TypeScript 5.9, reanimated 4, react-native-svg, expo-blur, expo-linear-gradient
+- Persistence: AsyncStorage (no backend/DB in first build)
 
-## Where things live
+## Where things live (artifacts/health-coach)
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `constants/colors.ts` — single light design-token palette (source of truth). Access via `hooks/useColors.ts`.
+- `lib/types.ts` — all domain types.
+- `lib/scoreEngine.ts` — deterministic Biological Score engine (baselines, z-score, EWMA, pillar weights, drivers, confidence, category). **Source of truth for scoring.**
+- `lib/demoData.ts` — seeded (mulberry32) 90-day demo "Health Graph" for user Anna + partners, products, consents, sources, audit.
+- `lib/recommendations.ts` — ranking + daily plan builder.
+- `lib/coach.ts` — AI Coach context builder, safety layer, deterministic structured response generator.
+- `context/FoodLoopContext.tsx` — central state, recompute, AsyncStorage persistence.
+- `components/` — `ScoreRing`, `PillarCard`, `DriverCard`, `PlanTimeline`, `ui.tsx` (Card, Badge, ProgressBar, buttons).
+- `app/(tabs)/` — `index` (Today), `coach`, `pillars`, `discover`, `profile`. Stack: `app/score-detail.tsx`, `app/pillar/[key].tsx`.
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- **Score is genuinely deterministic.** The engine computes the score from raw metrics → normalization vs 28-day baseline → weighted pillars. The AI Coach only *explains* it; it never invents metrics or changes the score.
+- **Light-only identity.** `useColors()` always returns the light palette; no dark mode.
+- **Deterministic demo data** via seeded RNG so the score is stable across reloads (today is engineered so Recover is the limiting pillar).
+- **Coach has an offline-safe deterministic generator** with a safety layer (red-flag + medical routing). A real LLM can be layered on later via the shared api-server.
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+Today (hero score + pillars + drivers + plan), AI Coach (chat + daily summary + suggestions), Pillars (4 detail views with metrics + sparkline), Discover (Shop with evidence tiers + Connect partner booking, both ranked by weakest pillar), Profile (Privacy Center consents A–G, data sources, audit log, data controls).
 
 ## User preferences
 
-_Populate as you build — explicit user instructions worth remembering across sessions._
+- Communicate with the user in German.
+- Native Expo app (not PWA). Apple-quality calm premium light design (glass/blur, high typography).
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- `@expo/vector-icons` Feather has no `sparkles` icon — use `zap`/`message-circle` etc.
+- Tab routes on web are `/coach`, `/pillars`, `/discover`, `/profile` (the `(tabs)` group is transparent in the URL).
 
 ## Pointers
 
-- See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details
+- See the `pnpm-workspace` skill for workspace structure and the `expo` skill for mobile conventions.

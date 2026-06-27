@@ -1,6 +1,6 @@
 kind = "mobile"
 previewPath = "/"
-title = "Health Coach"
+title = "FoodLoop"
 version = "1.0.0"
 id = "artifacts/health-coach"
 router = "expo-domain"
