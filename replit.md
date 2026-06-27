@@ -25,7 +25,8 @@ FoodLoop is a premium native Expo (iOS) AI Health Super App. It turns daily heal
 - `lib/coach.ts` — AI Coach context builder, safety layer, deterministic structured response generator.
 - `context/FoodLoopContext.tsx` — central state, recompute, AsyncStorage persistence.
 - `components/` — `ScoreRing`, `PillarCard`, `DriverCard`, `PlanTimeline`, `ui.tsx` (Card, Badge, ProgressBar, buttons).
-- `app/(tabs)/` — `index` (Today), `coach`, `pillars`, `discover`, `profile`. Stack: `app/score-detail.tsx`, `app/pillar/[key].tsx`.
+- `app/(tabs)/` — `index` (Today), `coach`, `pillars`, `discover`, `community`, `profile`. Stack: `app/score-detail.tsx`, `app/pillar/[key].tsx`, `app/onboarding.tsx`, `app/investor.tsx`.
+- Onboarding is gated in `app/(tabs)/_layout.tsx` (`!hydrated → null`, `!onboarded → <Redirect href="/onboarding"/>`); `onboarding.tsx` redirects back to tabs once onboarded. Reset via Profile → "Demo & Mehr".
 
 ## Architecture decisions
 
@@ -36,7 +37,7 @@ FoodLoop is a premium native Expo (iOS) AI Health Super App. It turns daily heal
 
 ## Product
 
-Today (hero score + pillars + drivers + plan), AI Coach (chat + daily summary + suggestions), Pillars (4 detail views with metrics + sparkline), Discover (Shop with evidence tiers + Connect partner booking, both ranked by weakest pillar), Profile (Privacy Center consents A–G, data sources, audit log, data controls).
+Onboarding (Ziel → Datenquellen → Privatsphäre → Baseline, gates the app), Today (hero score + pillars + drivers + plan), AI Coach (chat + daily summary + suggestions), Pillars (4 detail views: metrics + sparkline + pillar-specific visual — Recover sleep stages, Move 7-day load curve, Fuel macro bars, Mind 1–5 gauges), Discover (Shop with evidence tiers + Connect partner booking, both ranked by weakest pillar), Community (privacy-first feed + challenges, likes/joins persisted), Profile (Privacy Center consents A–G, data sources, audit log, data controls, Investor-Demo link + onboarding reset). Investor/Admin dashboard (KPI grid + revenue bars + pipeline + thesis) at `app/investor.tsx`.
 
 ## User preferences
 

@@ -24,6 +24,7 @@ function RootLayoutNav() {
   return (
     <Stack screenOptions={{ headerBackTitle: "Zurück" }}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />
       <Stack.Screen
         name="score-detail"
         options={{ title: "Biological Score", presentation: "card" }}
@@ -31,6 +32,10 @@ function RootLayoutNav() {
       <Stack.Screen
         name="pillar/[key]"
         options={{ title: "Pillar", presentation: "card" }}
+      />
+      <Stack.Screen
+        name="investor"
+        options={{ title: "Investor-Demo", presentation: "card" }}
       />
     </Stack>
   );

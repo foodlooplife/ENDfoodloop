@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 import React from "react";
 import {
   Platform,
@@ -18,6 +19,7 @@ import { useColors } from "@/hooks/useColors";
 export default function ProfileScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const {
     profile,
     consents,
@@ -26,6 +28,7 @@ export default function ProfileScreen() {
     toggleConsent,
     toggleSource,
     reseed,
+    resetOnboarding,
   } = useFoodLoop();
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
@@ -151,6 +154,23 @@ export default function ProfileScreen() {
               </View>
             </View>
           ))}
+        </View>
+
+        {/* Demo & more */}
+        <SectionLabel icon="grid" title="Demo & Mehr" subtitle="Zusätzliche FoodLoop-Bereiche" />
+        <View style={{ gap: 10 }}>
+          <ControlRow
+            icon="trending-up"
+            label="Investor-Demo öffnen"
+            color={c.indigo}
+            onPress={() => router.push("/investor")}
+          />
+          <ControlRow
+            icon="play-circle"
+            label="Onboarding erneut starten"
+            color={c.blue}
+            onPress={resetOnboarding}
+          />
         </View>
 
         {/* Data controls */}

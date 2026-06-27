@@ -15,6 +15,8 @@ import {
   defaultAudit,
   defaultConsents,
   defaultSources,
+  demoChallenges,
+  demoFeed,
   demoPartners,
   demoProducts,
   generateHistory,
@@ -45,6 +47,11 @@ interface FoodLoopState {
   cart: string[];
   bookings: { id: string; partner: string; slot: string }[];
 
+  hydrated: boolean;
+  onboarded: boolean;
+  joinedChallenges: string[];
+  likedPosts: string[];
+
   togglePlanAction: (id: string) => void;
   toggleConsent: (id: string) => void;
   toggleSource: (id: string) => void;
@@ -53,6 +60,10 @@ interface FoodLoopState {
   addToCart: (id: string) => void;
   addBooking: (partner: string, slot: string) => void;
   updateProfile: (p: Partial<UserProfile>) => void;
+  completeOnboarding: (p: Partial<UserProfile>) => void;
+  resetOnboarding: () => void;
+  toggleChallenge: (id: string) => void;
+  toggleLike: (id: string) => void;
   reseed: () => void;
 }
 
@@ -67,6 +78,9 @@ interface Persisted {
   completedPlan: string[];
   cart: string[];
   bookings: { id: string; partner: string; slot: string }[];
+  onboarded: boolean;
+  joinedChallenges: string[];
+  likedPosts: string[];
 }
 
 export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
@@ -88,27 +102,36 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const [bookings, setBookings] = useState<
     { id: string; partner: string; slot: string }[]
   >([]);
+  const [hydrated, setHydrated] = useState(false);
+  const [onboarded, setOnboarded] = useState(false);
+  const [joinedChallenges, setJoinedChallenges] = useState<string[]>([]);
+  const [likedPosts, setLikedPosts] = useState<string[]>([]);
 
   // hydrate
   useEffect(() => {
-    AsyncStorage.getItem(STORAGE_KEY).then((raw) => {
-      if (!raw) return;
-      try {
-        const p: Persisted = JSON.parse(raw);
-        if (p.profile) setProfile(p.profile);
-        if (p.consents) setConsents(p.consents);
-        if (p.sources) setSources(p.sources);
-        if (p.cart) setCart(p.cart);
-        if (p.bookings) setBookings(p.bookings);
-        if (p.completedPlan?.length) {
-          setPlan((prev) =>
-            prev.map((a) => ({ ...a, done: p.completedPlan.includes(a.id) })),
-          );
+    AsyncStorage.getItem(STORAGE_KEY)
+      .then((raw) => {
+        if (!raw) return;
+        try {
+          const p: Persisted = JSON.parse(raw);
+          if (p.profile) setProfile(p.profile);
+          if (p.consents) setConsents(p.consents);
+          if (p.sources) setSources(p.sources);
+          if (p.cart) setCart(p.cart);
+          if (p.bookings) setBookings(p.bookings);
+          if (p.onboarded) setOnboarded(true);
+          if (p.joinedChallenges) setJoinedChallenges(p.joinedChallenges);
+          if (p.likedPosts) setLikedPosts(p.likedPosts);
+          if (p.completedPlan?.length) {
+            setPlan((prev) =>
+              prev.map((a) => ({ ...a, done: p.completedPlan.includes(a.id) })),
+            );
+          }
+        } catch {
+          // ignore corrupt cache — keep defaults
         }
-      } catch {
-        // ignore corrupt cache — keep defaults
-      }
-    });
+      })
+      .finally(() => setHydrated(true));
   }, []);
 
   const persist = useCallback(
@@ -120,11 +143,14 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         completedPlan: plan.filter((a) => a.done).map((a) => a.id),
         cart,
         bookings,
+        onboarded,
+        joinedChallenges,
+        likedPosts,
         ...patch,
       };
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(() => {});
     },
-    [profile, consents, sources, plan, cart, bookings],
+    [profile, consents, sources, plan, cart, bookings, onboarded, joinedChallenges, likedPosts],
   );
 
   const togglePlanAction = useCallback(
@@ -215,6 +241,49 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     [persist],
   );
 
+  const completeOnboarding = useCallback(
+    (p: Partial<UserProfile>) => {
+      setOnboarded(true);
+      setProfile((prev) => {
+        const next = { ...prev, ...p };
+        persist({ profile: next, onboarded: true });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  const resetOnboarding = useCallback(() => {
+    setOnboarded(false);
+    persist({ onboarded: false });
+  }, [persist]);
+
+  const toggleChallenge = useCallback(
+    (id: string) => {
+      setJoinedChallenges((prev) => {
+        const next = prev.includes(id)
+          ? prev.filter((x) => x !== id)
+          : [...prev, id];
+        persist({ joinedChallenges: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  const toggleLike = useCallback(
+    (id: string) => {
+      setLikedPosts((prev) => {
+        const next = prev.includes(id)
+          ? prev.filter((x) => x !== id)
+          : [...prev, id];
+        persist({ likedPosts: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
   const reseed = useCallback(() => {
     setPlan(buildDailyPlan(score));
     setCoachMessages([]);
@@ -236,6 +305,10 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     coachMessages,
     cart,
     bookings,
+    hydrated,
+    onboarded,
+    joinedChallenges,
+    likedPosts,
     togglePlanAction,
     toggleConsent,
     toggleSource,
@@ -244,6 +317,10 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     addToCart,
     addBooking,
     updateProfile,
+    completeOnboarding,
+    resetOnboarding,
+    toggleChallenge,
+    toggleLike,
     reseed,
   };
 
@@ -260,4 +337,4 @@ export function useFoodLoop() {
   return ctx;
 }
 
-export { demoPartners, demoProducts };
+export { demoChallenges, demoFeed, demoPartners, demoProducts };

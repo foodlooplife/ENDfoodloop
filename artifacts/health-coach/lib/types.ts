@@ -168,3 +168,45 @@ export interface AuditEntry {
   date: string;
   event: string;
 }
+
+export interface GoalOption {
+  id: string;
+  label: string;
+  detail: string;
+  icon: string; // Feather icon
+}
+
+export interface CommunityPost {
+  id: string;
+  author: string;
+  initial: string;
+  accent: PillarKey;
+  timeAgo: string;
+  text: string;
+  metric: string; // relative progress only — never absolute health data
+  kudos: number;
+}
+
+export interface Challenge {
+  id: string;
+  title: string;
+  detail: string;
+  pillar: PillarKey;
+  participants: number;
+  daysLeft: number;
+  progress: number; // 0-100
+}
+
+export interface InvestorMetric {
+  label: string;
+  value: string;
+  delta: string;
+  positive: boolean;
+  icon: string;
+}
+
+export interface PipelineStage {
+  label: string;
+  count: number;
+  color: string;
+}

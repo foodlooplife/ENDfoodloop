@@ -3,10 +3,15 @@
 
 import {
   AuditEntry,
+  Challenge,
+  CommunityPost,
   ConsentBlock,
   DataSource,
   DayMetrics,
+  GoalOption,
+  InvestorMetric,
   PartnerLocation,
+  PipelineStage,
   Product,
   UserProfile,
 } from "./types";
@@ -297,4 +302,116 @@ export const defaultAudit: AuditEntry[] = [
   { id: "a2", date: isoDay(0), event: "Wearable-Sync: Apple Health" },
   { id: "a3", date: isoDay(-1), event: "Consent Block B & D aktiviert" },
   { id: "a4", date: isoDay(-2), event: "Demo-Daten (90 Tage) generiert" },
+];
+
+// ---------- onboarding goal options ----------
+export const goalOptions: GoalOption[] = [
+  { id: "recovery", label: "Bessere Recovery", detail: "Erholung & Schlaf priorisieren", icon: "moon" },
+  { id: "energy", label: "Mehr Energie", detail: "Konstante Tagesbereitschaft", icon: "zap" },
+  { id: "fatloss", label: "Körperfett senken", detail: "Fuel & Bewegung ausbalancieren", icon: "trending-down" },
+  { id: "muscle", label: "Muskeln aufbauen", detail: "Kraft & Protein im Fokus", icon: "activity" },
+  { id: "sleep", label: "Besserer Schlaf", detail: "Tiefschlaf & Rhythmus stärken", icon: "cloud" },
+  { id: "mind", label: "Mentale Leistung", detail: "Fokus, Stress & Klarheit", icon: "wind" },
+  { id: "longevity", label: "Longevity", detail: "Langfristige Gesundheit", icon: "heart" },
+];
+
+export const trainingLevels = ["Einsteiger", "Fortgeschritten", "Athlet"];
+export const dietaryStyles = ["Ausgewogen", "High-Protein", "Pflanzenbasiert", "Low-Carb"];
+
+// ---------- community (privacy-first, relative progress only) ----------
+export const demoFeed: CommunityPost[] = [
+  {
+    id: "f1",
+    author: "Jonas K.",
+    initial: "J",
+    accent: "recover",
+    timeAgo: "vor 12 Min",
+    text: "Drei Nächte am Stück über meiner Schlaf-Baseline. Abendroutine zahlt sich aus.",
+    metric: "Recover +8 % diese Woche",
+    kudos: 24,
+  },
+  {
+    id: "f2",
+    author: "Lea M.",
+    initial: "L",
+    accent: "move",
+    timeAgo: "vor 1 Std",
+    text: "Zone-2-Block beendet — Belastung sauber im grünen Bereich gehalten.",
+    metric: "Move-Streak: 5 Tage",
+    kudos: 41,
+  },
+  {
+    id: "f3",
+    author: "Sven R.",
+    initial: "S",
+    accent: "mind",
+    timeAgo: "vor 3 Std",
+    text: "Atemprotokoll vor dem Deep-Work-Block hat den Fokus spürbar verbessert.",
+    metric: "Mind +5 % vs. letzte Woche",
+    kudos: 18,
+  },
+  {
+    id: "f4",
+    author: "Mara T.",
+    initial: "M",
+    accent: "fuel",
+    timeAgo: "vor 6 Std",
+    text: "Protein konstant über Ziel an Trainingstagen. Meal-Prep macht den Unterschied.",
+    metric: "Fuel-Konstanz: 90 %",
+    kudos: 33,
+  },
+];
+
+export const demoChallenges: Challenge[] = [
+  {
+    id: "c1",
+    title: "7 Nächte Schlaf-Fenster",
+    detail: "7 Tage in Folge das Schlaf-Fenster einhalten.",
+    pillar: "recover",
+    participants: 1284,
+    daysLeft: 4,
+    progress: 57,
+  },
+  {
+    id: "c2",
+    title: "Zone-2 Woche",
+    detail: "150 Minuten Zone-2-Training in 7 Tagen.",
+    pillar: "move",
+    participants: 942,
+    daysLeft: 2,
+    progress: 72,
+  },
+  {
+    id: "c3",
+    title: "Mindful 10",
+    detail: "10 Tage tägliches Atem-/Achtsamkeitsprotokoll.",
+    pillar: "mind",
+    participants: 2071,
+    daysLeft: 6,
+    progress: 30,
+  },
+];
+
+// ---------- investor / admin demo metrics ----------
+export const investorMetrics: InvestorMetric[] = [
+  { label: "Aktive Nutzer (MAU)", value: "48.250", delta: "+12,4 %", positive: true, icon: "users" },
+  { label: "Score-Öffnungen / Tag", value: "31.870", delta: "+9,1 %", positive: true, icon: "sunrise" },
+  { label: "D7 Retention", value: "54 %", delta: "+3,2 pp", positive: true, icon: "repeat" },
+  { label: "D30 Retention", value: "38 %", delta: "+1,8 pp", positive: true, icon: "calendar" },
+  { label: "Shop-Conversion", value: "6,4 %", delta: "+0,7 pp", positive: true, icon: "shopping-bag" },
+  { label: "Connect-Buchungen", value: "3.910", delta: "+18,0 %", positive: true, icon: "map-pin" },
+  { label: "Corporate Seats", value: "7.420", delta: "+22,5 %", positive: true, icon: "briefcase" },
+  { label: "Trust-Score", value: "98,2 %", delta: "stabil", positive: true, icon: "shield" },
+];
+
+// 12-week revenue run-rate (k€), deterministic demo series.
+export const investorRevenue: number[] = [
+  82, 88, 91, 97, 104, 110, 119, 126, 134, 141, 152, 168,
+];
+
+export const investorPipeline: PipelineStage[] = [
+  { label: "Leads", count: 142, color: "#A1A1A6" },
+  { label: "Qualifiziert", count: 86, color: "#5E5CE6" },
+  { label: "Pilot", count: 34, color: "#0A84FF" },
+  { label: "Vertrag", count: 19, color: "#34C759" },
 ];

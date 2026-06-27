@@ -1,12 +1,13 @@
 import { BlurView } from "expo-blur";
 import { isLiquidGlassAvailable } from "expo-glass-effect";
-import { Tabs } from "expo-router";
+import { Redirect, Tabs } from "expo-router";
 import { Icon, Label, NativeTabs } from "expo-router/unstable-native-tabs";
 import { SymbolView } from "expo-symbols";
 import { Feather } from "@expo/vector-icons";
 import React from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import { useColors } from "@/hooks/useColors";
+import { useFoodLoop } from "@/context/FoodLoopContext";
 
 function NativeTabLayout() {
   return (
@@ -26,6 +27,10 @@ function NativeTabLayout() {
       <NativeTabs.Trigger name="discover">
         <Icon sf={{ default: "safari", selected: "safari.fill" }} />
         <Label>Entdecken</Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="community">
+        <Icon sf={{ default: "person.2", selected: "person.2.fill" }} />
+        <Label>Community</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="profile">
         <Icon sf={{ default: "person", selected: "person.fill" }} />
@@ -103,6 +108,13 @@ function ClassicTabLayout() {
         }}
       />
       <Tabs.Screen
+        name="community"
+        options={{
+          title: "Community",
+          tabBarIcon: ({ color }) => icon("person.2", "users", color),
+        }}
+      />
+      <Tabs.Screen
         name="profile"
         options={{
           title: "Profil",
@@ -114,6 +126,11 @@ function ClassicTabLayout() {
 }
 
 export default function TabLayout() {
+  const { hydrated, onboarded } = useFoodLoop();
+
+  if (!hydrated) return null;
+  if (!onboarded) return <Redirect href="/onboarding" />;
+
   if (isLiquidGlassAvailable()) {
     return <NativeTabLayout />;
   }

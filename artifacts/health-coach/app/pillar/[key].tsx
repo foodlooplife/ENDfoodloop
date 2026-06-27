@@ -7,14 +7,14 @@ import { ProgressBar, withAlpha } from "@/components/ui";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { PILLAR_META } from "@/lib/scoreEngine";
-import { MetricBreakdown, PillarKey } from "@/lib/types";
+import { DayMetrics, MetricBreakdown, PillarKey } from "@/lib/types";
 
 const VALID: PillarKey[] = ["recover", "move", "fuel", "mind"];
 
 export default function PillarDetailScreen() {
   const c = useColors();
   const { key } = useLocalSearchParams<{ key: string }>();
-  const { score, history } = useFoodLoop();
+  const { score, history, today } = useFoodLoop();
 
   const pk = (VALID.includes(key as PillarKey) ? key : "recover") as PillarKey;
   const pillar = score.pillars[pk];
@@ -46,6 +46,9 @@ export default function PillarDetailScreen() {
             <ProgressBar value={pillar.score} color={color} />
           </View>
         </View>
+
+        {/* Pillar-specific insight */}
+        <PillarInsight pk={pk} today={today} history={history} color={color} />
 
         {/* Sparkline */}
         <View style={[styles.spark, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
@@ -84,6 +87,171 @@ export default function PillarDetailScreen() {
       </ScrollView>
     </>
   );
+}
+
+function PillarInsight({
+  pk,
+  today,
+  history,
+  color,
+}: {
+  pk: PillarKey;
+  today: DayMetrics;
+  history: DayMetrics[];
+  color: string;
+}) {
+  const c = useColors();
+
+  if (pk === "recover") {
+    const total = today.sleepDuration;
+    const stages = [
+      { label: "Tief", pct: 0.18, color: c.recover },
+      { label: "REM", pct: 0.23, color: c.blue },
+      { label: "Leicht", pct: 0.52, color: withAlpha(c.recover, 0.4) },
+      { label: "Wach", pct: 0.07, color: c.surfaceSunken },
+    ];
+    return (
+      <InsightCard title="Schlafphasen (Demo)" subtitle={fmtH(total)}>
+        <View style={styles.stageBar}>
+          {stages.map((s) => (
+            <View key={s.label} style={{ flex: s.pct, backgroundColor: s.color, height: "100%" }} />
+          ))}
+        </View>
+        <View style={styles.legend}>
+          {stages.map((s) => (
+            <View key={s.label} style={styles.legendItem}>
+              <View style={{ width: 9, height: 9, borderRadius: 3, backgroundColor: s.color }} />
+              <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.secondary }}>
+                {s.label} {Math.round(today.sleepDuration * s.pct)}m
+              </Text>
+            </View>
+          ))}
+        </View>
+      </InsightCard>
+    );
+  }
+
+  if (pk === "move") {
+    const last7 = history.slice(-7).map((d) => d.trainingLoad);
+    const maxLoad = Math.max(...last7, 1);
+    return (
+      <InsightCard title="Belastungskurve" subtitle="Trainingslast der letzten 7 Tage">
+        <View style={styles.loadBars}>
+          {last7.map((v, i) => (
+            <View key={i} style={styles.loadCol}>
+              <View
+                style={{
+                  width: "100%",
+                  height: `${Math.max(8, (v / maxLoad) * 100)}%`,
+                  backgroundColor: i === last7.length - 1 ? color : withAlpha(color, 0.35),
+                  borderRadius: 4,
+                }}
+              />
+            </View>
+          ))}
+        </View>
+        <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary, marginTop: 10, lineHeight: 17 }}>
+          Höchster Wert links abgeschwächt, heute farbig hervorgehoben — hilft, Über- und Unterlast zu erkennen.
+        </Text>
+      </InsightCard>
+    );
+  }
+
+  if (pk === "fuel") {
+    const macros = [
+      { label: "Protein", value: today.protein, target: today.proteinTarget, unit: "g" },
+      { label: "Ballaststoffe", value: today.fiber, target: 30, unit: "g" },
+      { label: "Hydration", value: today.hydration, target: 2.5, unit: "L" },
+    ];
+    return (
+      <InsightCard title="Makro-Verteilung" subtitle="Heute vs. Ziel">
+        <View style={{ gap: 14 }}>
+          {macros.map((m) => {
+            const pct = Math.min(100, (m.value / m.target) * 100);
+            return (
+              <View key={m.label}>
+                <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 7 }}>
+                  <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.secondary }}>
+                    {m.label}
+                  </Text>
+                  <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.ink }}>
+                    {fmtNum(m.value)} / {fmtNum(m.target)} {m.unit}
+                  </Text>
+                </View>
+                <ProgressBar value={pct} color={color} />
+              </View>
+            );
+          })}
+        </View>
+      </InsightCard>
+    );
+  }
+
+  // mind
+  const gauges = [
+    { label: "Fokus", value: today.focus, invert: false },
+    { label: "Stimmung", value: today.mood, invert: false },
+    { label: "Stress", value: today.stress, invert: true },
+  ];
+  return (
+    <InsightCard title="Mentales Fenster" subtitle="Heutige Check-ins (1–5)">
+      <View style={styles.gaugeRow}>
+        {gauges.map((g) => {
+          const norm = g.invert ? (5 - g.value) / 4 : (g.value - 1) / 4;
+          return (
+            <View key={g.label} style={styles.gauge}>
+              <View style={[styles.gaugeTrack, { backgroundColor: c.surfaceSunken }]}>
+                <View
+                  style={{
+                    width: "100%",
+                    height: `${Math.max(6, norm * 100)}%`,
+                    backgroundColor: color,
+                    borderRadius: 999,
+                  }}
+                />
+              </View>
+              <Text style={{ fontFamily: "Inter_700Bold", fontSize: 16, color: c.ink, marginTop: 8 }}>
+                {g.value.toFixed(1)}
+              </Text>
+              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary }}>
+                {g.label}
+              </Text>
+            </View>
+          );
+        })}
+      </View>
+    </InsightCard>
+  );
+}
+
+function InsightCard({
+  title,
+  subtitle,
+  children,
+}: {
+  title: string;
+  subtitle: string;
+  children: React.ReactNode;
+}) {
+  const c = useColors();
+  return (
+    <View style={[styles.insight, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
+      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+        <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: c.ink }}>{title}</Text>
+        <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.tertiary }}>{subtitle}</Text>
+      </View>
+      {children}
+    </View>
+  );
+}
+
+function fmtH(min: number) {
+  const h = Math.floor(min / 60);
+  const m = Math.round(min % 60);
+  return `${h}h ${m.toString().padStart(2, "0")}m`;
+}
+function fmtNum(v: number) {
+  return Number.isInteger(v) ? `${v}` : v.toFixed(1).replace(".", ",");
 }
 
 function MetricRow({ metric, color }: { metric: MetricBreakdown; color: string }) {
@@ -149,5 +317,39 @@ const styles = StyleSheet.create({
   metricCard: {
     padding: 16,
     borderWidth: StyleSheet.hairlineWidth,
+  },
+  insight: {
+    padding: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginTop: 16,
+  },
+  stageBar: {
+    flexDirection: "row",
+    height: 18,
+    borderRadius: 999,
+    overflow: "hidden",
+  },
+  legend: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 14,
+    marginTop: 14,
+  },
+  legendItem: { flexDirection: "row", alignItems: "center", gap: 6 },
+  loadBars: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    gap: 8,
+    height: 90,
+  },
+  loadCol: { flex: 1, height: "100%", justifyContent: "flex-end" },
+  gaugeRow: { flexDirection: "row", justifyContent: "space-around" },
+  gauge: { alignItems: "center" },
+  gaugeTrack: {
+    width: 40,
+    height: 90,
+    borderRadius: 999,
+    justifyContent: "flex-end",
+    overflow: "hidden",
   },
 });

@@ -1,0 +1,1 @@
+- [Expo onboarding gating](expo-onboarding-gating.md) — gate on a separate `hydrated` flag before `onboarded` to avoid AsyncStorage redirect races.
