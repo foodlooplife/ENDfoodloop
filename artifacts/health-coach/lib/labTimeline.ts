@@ -12,6 +12,8 @@
 import { PILLAR_META } from "./scoreEngine";
 import {
   DayMetrics,
+  LabChartDims,
+  LabChartGeometry,
   LabMetric,
   LabMetricCategory,
   LabMetricDirection,
@@ -538,4 +540,64 @@ export function metricInfluence(metricKey: string): MetricInfluence | null {
     route: `/pillar/${m.pillar}`,
     line: m.line,
   };
+}
+
+// ---------- chart geometry ----------
+/** Default chart layout used by LabMetricCard. */
+export const LAB_CHART_DIMS: LabChartDims = { height: 116, padTop: 12, padBottom: 12 };
+
+/**
+ * Resolve the SVG geometry for one Lab Timeline metric chart.
+ *
+ * Pure + defensive so the card never renders broken/NaN geometry:
+ *   - returns `null` for a non-positive width or an empty series (caller hides
+ *     the chart),
+ *   - centers a single point,
+ *   - guards a flat series with a minimum span so y stays finite.
+ * `avg` is the reference (average) line value, typically `computeLabStats().avg`.
+ */
+export function computeChartGeometry(
+  data: LabPoint[],
+  width: number,
+  avg: number,
+  dims: LabChartDims = LAB_CHART_DIMS,
+): LabChartGeometry | null {
+  if (width <= 0 || data.length === 0) return null;
+  const { height, padTop, padBottom } = dims;
+  const vals = data.map((d) => d.value);
+  const lo = Math.min(...vals);
+  const hi = Math.max(...vals);
+  const pad = (hi - lo) * 0.12 || 1;
+  const min = lo - pad;
+  const span = Math.max(1e-6, hi + pad - min);
+  const innerH = height - padTop - padBottom;
+  const x = (i: number) => (data.length === 1 ? width / 2 : (i / (data.length - 1)) * width);
+  const y = (v: number) => padTop + (1 - (v - min) / span) * innerH;
+  const points = data.map((d, i) => ({ x: x(i), y: y(d.value) }));
+  const line = points
+    .map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
+    .join(" ");
+  const baseY = height - padBottom;
+  const area = `${line} L ${points[points.length - 1].x.toFixed(1)} ${baseY} L ${points[0].x.toFixed(1)} ${baseY} Z`;
+  return { line, area, avgY: y(avg), last: points[points.length - 1], points };
+}
+
+// ---------- screen layout ----------
+/** One Lab Timeline section: a category plus the metrics that fall under it. */
+export interface LabSection {
+  category: LabMetricCategory;
+  metrics: LabMetric[];
+}
+
+/**
+ * Group metrics into the on-screen sections, preserving `order` and dropping
+ * any category that has no metrics (mirrors what the screen renders).
+ */
+export function buildLabSections(
+  metrics: LabMetric[],
+  order: LabMetricCategory[],
+): LabSection[] {
+  return order
+    .map((category) => ({ category, metrics: metrics.filter((m) => m.category === category) }))
+    .filter((s) => s.metrics.length > 0);
 }

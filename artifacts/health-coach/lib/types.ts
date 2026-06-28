@@ -1092,3 +1092,25 @@ export interface LabSummary {
   sinceLabel: string; // e.g. "März 2026"
   entries: LabSummaryEntry[];
 }
+
+/** A pixel coordinate in a Lab Timeline chart. */
+export interface LabChartPoint {
+  x: number;
+  y: number;
+}
+
+/** Resolved SVG geometry for one Lab Timeline metric chart. */
+export interface LabChartGeometry {
+  line: string; // SVG path "d" for the line
+  area: string; // SVG path "d" for the filled area
+  avgY: number; // y of the average reference line
+  last: LabChartPoint; // last data point (endpoint marker)
+  points: LabChartPoint[]; // all plotted points
+}
+
+/** Layout dimensions for a Lab Timeline chart. */
+export interface LabChartDims {
+  height: number;
+  padTop: number;
+  padBottom: number;
+}

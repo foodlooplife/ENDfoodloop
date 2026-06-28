@@ -7,14 +7,15 @@ import { LabMetricCard } from "@/components/LabMetricCard";
 import { withAlpha } from "@/components/ui";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
-import { buildLabSummary, buildLabTimeline } from "@/lib/labTimeline";
+import { buildLabSections, buildLabSummary, buildLabTimeline } from "@/lib/labTimeline";
 import { LabMetricCategory } from "@/lib/types";
 
-const SECTIONS: { key: LabMetricCategory; title: string; subtitle: string }[] = [
-  { key: "vitals", title: "Vitalwerte", subtitle: "Direkt aus deinem Health Graph" },
-  { key: "body", title: "Körper", subtitle: "Gewicht & Körperzusammensetzung" },
-  { key: "lab", title: "Laborwerte", subtitle: "Deterministische Demo-Werte" },
-];
+const SECTION_META: Record<LabMetricCategory, { title: string; subtitle: string }> = {
+  vitals: { title: "Vitalwerte", subtitle: "Direkt aus deinem Health Graph" },
+  body: { title: "Körper", subtitle: "Gewicht & Körperzusammensetzung" },
+  lab: { title: "Laborwerte", subtitle: "Deterministische Demo-Werte" },
+};
+const SECTION_ORDER: LabMetricCategory[] = ["vitals", "body", "lab"];
 
 export default function LabTimelineScreen() {
   const c = useColors();
@@ -23,6 +24,7 @@ export default function LabTimelineScreen() {
 
   const metrics = useMemo(() => buildLabTimeline(history), [history]);
   const summary = useMemo(() => buildLabSummary(metrics), [metrics]);
+  const sections = useMemo(() => buildLabSections(metrics, SECTION_ORDER), [metrics]);
 
   const topPad = Platform.OS === "web" ? 12 : insets.top;
   const bottomPad = Platform.OS === "web" ? 34 : insets.bottom;
@@ -72,21 +74,20 @@ export default function LabTimelineScreen() {
           </Text>
         </View>
 
-        {SECTIONS.map((section) => {
-          const items = metrics.filter((m) => m.category === section.key);
-          if (items.length === 0) return null;
+        {sections.map((section) => {
+          const meta = SECTION_META[section.category];
           return (
-            <View key={section.key} style={{ marginTop: 26 }}>
+            <View key={section.category} style={{ marginTop: 26 }}>
               <View style={{ marginBottom: 12 }}>
                 <Text style={{ fontFamily: "Inter_700Bold", fontSize: 20, color: c.ink, letterSpacing: -0.3 }}>
-                  {section.title}
+                  {meta.title}
                 </Text>
                 <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.tertiary, marginTop: 2 }}>
-                  {section.subtitle}
+                  {meta.subtitle}
                 </Text>
               </View>
               <View style={{ gap: 12 }}>
-                {items.map((m) => (
+                {section.metrics.map((m) => (
                   <LabMetricCard key={m.key} metric={m} />
                 ))}
               </View>

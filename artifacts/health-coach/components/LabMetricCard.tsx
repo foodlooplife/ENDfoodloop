@@ -6,10 +6,12 @@ import Svg, { Circle, Line, Path } from "react-native-svg";
 
 import { useColors } from "@/hooks/useColors";
 import {
+  computeChartGeometry,
   computeLabStats,
   formatLabDelta,
   formatLabValue,
   isImprovement,
+  LAB_CHART_DIMS,
   metricInfluence,
 } from "@/lib/labTimeline";
 import { LabMetric } from "@/lib/types";
@@ -22,9 +24,7 @@ const WINDOWS = [
   { key: 90, label: "90 T" },
 ] as const;
 
-const H = 116;
-const PAD_TOP = 12;
-const PAD_BOTTOM = 12;
+const H = LAB_CHART_DIMS.height;
 
 /**
  * One Lab Timeline metric: monochrome SVG line chart with a per-metric time
@@ -42,25 +42,10 @@ export function LabMetricCard({ metric }: { metric: LabMetric }) {
 
   const onLayout = (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width);
 
-  const geom = useMemo(() => {
-    if (width <= 0 || data.length === 0) return null;
-    const vals = data.map((d) => d.value);
-    const lo = Math.min(...vals);
-    const hi = Math.max(...vals);
-    const pad = (hi - lo) * 0.12 || 1;
-    const min = lo - pad;
-    const span = Math.max(1e-6, hi + pad - min);
-    const innerH = H - PAD_TOP - PAD_BOTTOM;
-    const x = (i: number) => (data.length === 1 ? width / 2 : (i / (data.length - 1)) * width);
-    const y = (v: number) => PAD_TOP + (1 - (v - min) / span) * innerH;
-    const pts = data.map((d, i) => ({ x: x(i), y: y(d.value) }));
-    const line = pts
-      .map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
-      .join(" ");
-    const area = `${line} L ${pts[pts.length - 1].x.toFixed(1)} ${H - PAD_BOTTOM} L ${pts[0].x.toFixed(1)} ${H - PAD_BOTTOM} Z`;
-    const avgY = y(stats.avg);
-    return { line, area, avgY, last: pts[pts.length - 1] };
-  }, [width, data, stats]);
+  const geom = useMemo(
+    () => computeChartGeometry(data, width, stats.avg),
+    [width, data, stats],
+  );
 
   const last = metric.series[metric.series.length - 1]?.value ?? 0;
   const trendIcon: Feat =
