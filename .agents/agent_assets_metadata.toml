@@ -1,5 +1,4 @@
 uploads = []
-outputs = []
 
 [[generated]]
 id = "doHEymVT4NTfq8OyOjsJF"
@@ -12,3 +11,9 @@ id = "NcllYbY9Wt9Xl8agutNEn"
 uri = "file://attached_assets/generated_images/minimalist_premium_app_icon_ed4e.png"
 type = "image"
 title = "generated_image"
+
+[[outputs]]
+id = "twgGt7CafZ8S1x9pjn_3_"
+uri = "file://artifacts/health-coach/assets/audio/intro_chime.mp3"
+type = "audio"
+title = "intro_chime"

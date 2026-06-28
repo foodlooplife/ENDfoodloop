@@ -1,5 +1,5 @@
 import { Feather } from "@expo/vector-icons";
-import { ResizeMode, Video as ExpoVideo } from "expo-av";
+import { Audio, ResizeMode, Video as ExpoVideo } from "expo-av";
 import { LinearGradient } from "expo-linear-gradient";
 import { Redirect, Stack, useRouter } from "expo-router";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -1031,7 +1031,55 @@ export default function OnboardingScreen() {
 
 function IntroVideo({ onDone }: { onDone: () => void }) {
   const videoRef = useRef<ExpoVideo>(null);
+  const soundRef = useRef<Audio.Sound | null>(null);
   const insets = useSafeAreaInsets();
+  const reducedMotion = useReducedMotion();
+
+  const stopSound = async () => {
+    try {
+      const s = soundRef.current;
+      if (s) {
+        await s.stopAsync();
+        await s.unloadAsync();
+        soundRef.current = null;
+      }
+    } catch {
+      // silent no-op
+    }
+  };
+
+  const handleDone = async () => {
+    await stopSound();
+    onDone();
+  };
+
+  useEffect(() => {
+    if (reducedMotion) return;
+
+    let mounted = true;
+    (async () => {
+      try {
+        await Audio.setAudioModeAsync({ playsInSilentModeIOS: false });
+        const { sound } = await Audio.Sound.createAsync(
+          require("../assets/audio/intro_chime.mp3"),
+          { shouldPlay: true, volume: 0.75 },
+        );
+        if (!mounted) {
+          await sound.unloadAsync();
+          return;
+        }
+        soundRef.current = sound;
+      } catch {
+        // silent no-op — web or permission error
+      }
+    })();
+
+    return () => {
+      mounted = false;
+      stopSound();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <View style={{ flex: 1, backgroundColor: "#000" }}>
@@ -1046,13 +1094,13 @@ function IntroVideo({ onDone }: { onDone: () => void }) {
         useNativeControls={false}
         onPlaybackStatusUpdate={(status) => {
           if (status.isLoaded && status.didJustFinish) {
-            onDone();
+            handleDone();
           }
         }}
-        onError={() => onDone()}
+        onError={() => handleDone()}
       />
       <Pressable
-        onPress={onDone}
+        onPress={handleDone}
         hitSlop={12}
         style={{
           position: "absolute",
