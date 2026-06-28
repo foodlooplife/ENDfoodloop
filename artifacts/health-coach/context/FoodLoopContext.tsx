@@ -48,6 +48,7 @@ import {
   generateHistory,
 } from "@/lib/demoData";
 import { tryShareOffer } from "@/lib/preventionHub";
+import { DEFAULT_RECOVERY_CONFIG } from "@/lib/recoveryMode";
 import {
   CompletedProtocol,
   CompletedSession,
@@ -93,6 +94,10 @@ import {
   ProductRecommendation,
   ProductUsageEvent,
   PurchaseEvent,
+  RecoveryConfig,
+  RecoveryMode,
+  RecoveryOverrideReason,
+  RecoveryWindowLog,
   Recommendation,
   RewardEarnEntry,
   RewardRedemption,
@@ -164,6 +169,8 @@ interface FoodLoopState {
   rehabCase: RehabCase | null;
   rehabEntries: RehabEntry[];
   rehabDaily: RehabDailyRec | null;
+  recoveryConfig: RecoveryConfig;
+  recoveryLogs: RecoveryWindowLog[];
 
   togglePlanAction: (id: string) => void;
   submitCheckin: (c: Omit<DailyCheckin, "at" | "date">) => void;
@@ -191,6 +198,15 @@ interface FoodLoopState {
   endRehabCase: () => void;
   addRehabEntry: (e: Omit<RehabEntry, "id" | "at" | "date">) => void;
   removeRehabEntry: (id: string) => void;
+  setRecoveryEnabled: (enabled: boolean) => void;
+  setRecoveryMode: (mode: RecoveryMode) => void;
+  setRecoveryWindow: (startMinute: number, endMinute: number) => void;
+  keepRecoveryWindow: () => void;
+  overrideRecoveryWindow: (
+    reason: RecoveryOverrideReason,
+    reflection?: string,
+  ) => void;
+  clearTodayRecoveryLog: () => void;
   toggleConsent: (id: string) => void;
   toggleSource: (id: string) => void;
   addCoachMessage: (m: CoachMessage) => void;
@@ -269,6 +285,8 @@ interface Persisted {
   travelActive: boolean;
   rehabCase: RehabCase | null;
   rehabEntries: RehabEntry[];
+  recoveryConfig: RecoveryConfig;
+  recoveryLogs: RecoveryWindowLog[];
 }
 
 export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
@@ -287,6 +305,10 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const [travelActive, setTravelActive] = useState(false);
   const [rehabCase, setRehabCase] = useState<RehabCase | null>(null);
   const [rehabEntries, setRehabEntries] = useState<RehabEntry[]>([]);
+  const [recoveryConfig, setRecoveryConfig] = useState<RecoveryConfig>(
+    DEFAULT_RECOVERY_CONFIG,
+  );
+  const [recoveryLogs, setRecoveryLogs] = useState<RecoveryWindowLog[]>([]);
 
   // Today's metrics = generated baseline, overridden by the subjective check-in
   // and augmented by meals logged today (Foto-Logging). The score is genuinely
@@ -318,6 +340,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       workoutSessions,
       runSessions,
       protocolCompletions,
+      recoveryLogs,
     });
     return day;
   }, [
@@ -329,6 +352,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     workoutSessions,
     runSessions,
     protocolCompletions,
+    recoveryLogs,
   ]);
 
   const history = useMemo(
@@ -400,7 +424,17 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     const completionProtocols: CompletedProtocol[] = protocolCompletions
       .filter((p) => p.date < todayDate)
       .map((p) => ({ id: p.id, pillar: p.pillar, date: p.date }));
-    const protocols = [...planProtocols, ...completionProtocols];
+    // A KEPT recovery window earns its Recover benefit the NEXT morning (you
+    // slept protected), so it carries forward like a completed protocol — capped
+    // by the same scoreImpact path. Overrides are neutral and never counted.
+    const recoveryProtocols: CompletedProtocol[] = recoveryLogs
+      .filter((r) => r.outcome === "kept" && r.date < todayDate)
+      .map((r) => ({ id: `rec_${r.id}`, pillar: "recover" as const, date: r.date }));
+    const protocols = [
+      ...planProtocols,
+      ...completionProtocols,
+      ...recoveryProtocols,
+    ];
     return computeImpactSummary({
       todayDate,
       baseConfidence: baseScore.confidence,
@@ -409,7 +443,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       sessions,
       protocols,
     });
-  }, [today.date, bookings, plan, baseScore.confidence, purchases, productUsage, protocolCompletions]);
+  }, [today.date, bookings, plan, baseScore.confidence, purchases, productUsage, protocolCompletions, recoveryLogs]);
 
   const score = useMemo(
     () => computeScore(today, baseHistory.slice(0, -1), scoreImpact.perPillar),
@@ -645,6 +679,11 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           if (typeof p.travelActive === "boolean") setTravelActive(p.travelActive);
           if (p.rehabCase) setRehabCase(p.rehabCase);
           if (p.rehabEntries?.length) setRehabEntries(p.rehabEntries);
+          // Merge persisted recovery config over the defaults so future config
+          // fields always get a sensible value for returning users.
+          if (p.recoveryConfig)
+            setRecoveryConfig({ ...DEFAULT_RECOVERY_CONFIG, ...p.recoveryConfig });
+          if (p.recoveryLogs?.length) setRecoveryLogs(p.recoveryLogs);
           if (p.completedPlan?.length) {
             setPlan((prev) =>
               prev.map((a) => ({ ...a, done: p.completedPlan.includes(a.id) })),
@@ -694,11 +733,13 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         travelActive,
         rehabCase,
         rehabEntries,
+        recoveryConfig,
+        recoveryLogs,
         ...patch,
       };
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(() => {});
     },
-    [profile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, checkin, loggedMeals, foodLogs, mealFavorites, fuelIntakes, workoutSessions, runSessions, protocolCompletions, trip, travelActive, rehabCase, rehabEntries],
+    [profile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, checkin, loggedMeals, foodLogs, mealFavorites, fuelIntakes, workoutSessions, runSessions, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs],
   );
 
   const submitCheckin = useCallback(
@@ -1400,6 +1441,87 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     [persist],
   );
 
+  // ---- Digital Recovery Mode -------------------------------------------------
+  const setRecoveryEnabled = useCallback(
+    (enabled: boolean) => {
+      setRecoveryConfig((prev) => {
+        const next = { ...prev, enabled };
+        persist({ recoveryConfig: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  const setRecoveryMode = useCallback(
+    (mode: RecoveryMode) => {
+      setRecoveryConfig((prev) => {
+        const next = { ...prev, mode };
+        persist({ recoveryConfig: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  const setRecoveryWindow = useCallback(
+    (startMinute: number, endMinute: number) => {
+      setRecoveryConfig((prev) => {
+        const norm = (v: number) => ((Math.round(v) % 1440) + 1440) % 1440;
+        const next = { ...prev, startMinute: norm(startMinute), endMinute: norm(endMinute) };
+        persist({ recoveryConfig: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  // One decision per evening: keeping the window REPLACES any prior decision for
+  // today (idempotent on the date), so the score effect can't be double-counted.
+  const keepRecoveryWindow = useCallback(() => {
+    const date = baseHistory[baseHistory.length - 1].date;
+    setRecoveryLogs((prev) => {
+      const next: RecoveryWindowLog[] = [
+        ...prev.filter((l) => l.date !== date),
+        { id: uid(), date, outcome: "kept", mode: recoveryConfig.mode, at: Date.now() },
+      ];
+      persist({ recoveryLogs: next });
+      return next;
+    });
+  }, [persist, baseHistory, recoveryConfig.mode]);
+
+  const overrideRecoveryWindow = useCallback(
+    (reason: RecoveryOverrideReason, reflection?: string) => {
+      const date = baseHistory[baseHistory.length - 1].date;
+      setRecoveryLogs((prev) => {
+        const next: RecoveryWindowLog[] = [
+          ...prev.filter((l) => l.date !== date),
+          {
+            id: uid(),
+            date,
+            outcome: "override",
+            mode: recoveryConfig.mode,
+            reason,
+            reflection,
+            at: Date.now(),
+          },
+        ];
+        persist({ recoveryLogs: next });
+        return next;
+      });
+    },
+    [persist, baseHistory, recoveryConfig.mode],
+  );
+
+  const clearTodayRecoveryLog = useCallback(() => {
+    const date = baseHistory[baseHistory.length - 1].date;
+    setRecoveryLogs((prev) => {
+      const next = prev.filter((l) => l.date !== date);
+      persist({ recoveryLogs: next });
+      return next;
+    });
+  }, [persist, baseHistory]);
+
   const reseed = useCallback(() => {
     setPlan(buildDailyPlan(score));
     setCoachMessages([]);
@@ -1430,6 +1552,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     setTravelActive(false);
     setRehabCase(null);
     setRehabEntries([]);
+    setRecoveryConfig(DEFAULT_RECOVERY_CONFIG);
+    setRecoveryLogs([]);
     persist({
       completedPlan: [],
       cart: [],
@@ -1459,6 +1583,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       travelActive: false,
       rehabCase: null,
       rehabEntries: [],
+      recoveryConfig: DEFAULT_RECOVERY_CONFIG,
+      recoveryLogs: [],
     });
   }, [score, persist]);
 
@@ -1513,6 +1639,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     rehabCase,
     rehabEntries,
     rehabDaily,
+    recoveryConfig,
+    recoveryLogs,
     togglePlanAction,
     submitCheckin,
     clearCheckin,
@@ -1535,6 +1663,12 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     endRehabCase,
     addRehabEntry,
     removeRehabEntry,
+    setRecoveryEnabled,
+    setRecoveryMode,
+    setRecoveryWindow,
+    keepRecoveryWindow,
+    overrideRecoveryWindow,
+    clearTodayRecoveryLog,
     toggleConsent,
     toggleSource,
     addCoachMessage,

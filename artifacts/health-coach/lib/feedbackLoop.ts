@@ -20,6 +20,7 @@ import {
   FuelIntake,
   LoggedMeal,
   PillarProtocolCompletion,
+  RecoveryWindowLog,
   RunSession,
   WorkoutSession,
 } from "./types";
@@ -31,6 +32,7 @@ export interface DayActions {
   workoutSessions?: WorkoutSession[];
   runSessions?: RunSession[];
   protocolCompletions?: PillarProtocolCompletion[];
+  recoveryLogs?: RecoveryWindowLog[];
 }
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -111,6 +113,15 @@ export function applyActionsToDay(
   // RECOVER / MIND / FUEL — protocol completions carry their own effect.
   for (const c of onDay(actions.protocolCompletions)) {
     applyEffect(d, c.effect);
+  }
+
+  // MIND — a KEPT recovery window is an honest evening recovery routine, so it
+  // sets the Mind adherence input (breathworkDone). This also lifts the
+  // Consistency / Lifestyle sub-scores via the breathwork signal in history.
+  // The next-morning Recover nudge is delivered separately through the capped
+  // scoreImpact path (see FoodLoopContext). A conscious override is neutral.
+  for (const log of onDay(actions.recoveryLogs)) {
+    if (log.outcome === "kept") d.breathworkDone = true;
   }
 
   // Guardrails so accumulated inputs stay in plausible ranges.

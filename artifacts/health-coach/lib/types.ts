@@ -1195,3 +1195,84 @@ export type RehabIntensity =
   | "light" // leichte kontrollierte Belastung
   | "load" // kontrolliertes Krafttraining
   | "progress"; // progressive Belastung
+
+// ---------- Digital Recovery Mode (in-app evening recovery coach) -----------
+// An opt-in, in-app evening protection (NOT a system blocker). A configurable
+// recovery window + three modes nudge the user to wind down. A KEPT window
+// deterministically improves Mind/Recover via the existing action/impact path;
+// a conscious override is neutral (no penalty). Everything below is derived from
+// existing demo metrics — no fake integrations.
+
+/** The three protection intensities. */
+export type RecoveryMode = "soft" | "focus" | "strict";
+
+/** Opt-in configuration of the evening recovery window. */
+export interface RecoveryConfig {
+  enabled: boolean; // always opt-in → defaults to false
+  mode: RecoveryMode;
+  startMinute: number; // minutes from midnight, e.g. 22:00 → 1320
+  endMinute: number; // minutes from midnight, e.g. 06:30 → 390 (wraps midnight)
+}
+
+/** Why the user wants to leave the recovery mode (Strict/Focus override flow). */
+export type RecoveryOverrideReason =
+  | "notfall"
+  | "arbeit"
+  | "sozial"
+  | "kurz";
+
+/** A single per-evening decision: window kept, or consciously overridden. */
+export interface RecoveryWindowLog {
+  id: string;
+  date: string; // YYYY-MM-DD the evening window belongs to
+  outcome: "kept" | "override";
+  mode: RecoveryMode; // mode active when the decision was made
+  reason?: RecoveryOverrideReason; // present only for an override
+  reflection?: string; // optional Strict-mode reflection answer
+  at: number;
+}
+
+/** One deterministic strain signal that argues for recovery tonight. */
+export interface RecoveryStrainFactor {
+  key:
+    | "sleep_debt"
+    | "low_hrv"
+    | "high_stress"
+    | "low_recover"
+    | "late_meal"
+    | "high_load"
+    | "training_tomorrow";
+  label: string;
+  detail: string; // short German explanation
+  severity: number; // 0..1 contribution
+  active: boolean; // whether it crosses its trigger threshold
+}
+
+/** Deterministic "recovery needed today" assessment from existing metrics. */
+export interface RecoveryStrain {
+  score: number; // 0..100 strain index
+  needed: boolean; // score crosses the recommend threshold
+  headline: string; // one-line German verdict
+  reason: string; // the single dominant reason line
+  factors: RecoveryStrainFactor[]; // all factors (active first)
+}
+
+/** Where "now" sits relative to the configured window (wrap-around safe). */
+export interface RecoveryWindowState {
+  phase: "before" | "inside" | "after";
+  active: boolean; // inside the window right now
+  nowMinute: number;
+  minutesToStart: number; // minutes until the window opens (0 if inside/after)
+  minutesToEnd: number; // minutes until the window closes (0 if outside)
+  label: string; // short German status line
+}
+
+/** What the UI should present given config + strain + window + today's log. */
+export interface RecoveryGate {
+  kind: "off" | "idle" | "soft" | "focus" | "strict";
+  armed: boolean; // protection is actively engaged right now
+  needsReflection: boolean; // Strict: override requires a reflection answer
+  allowsDirectOpen: boolean; // Soft: opening is free (reminder only)
+  title: string;
+  body: string;
+}

@@ -184,6 +184,12 @@ export default function ProfileScreen() {
             onPress={() => router.push("/corporate")}
           />
           <ControlRow
+            icon="moon"
+            label="Recovery Mode"
+            color={c.ink}
+            onPress={() => router.push("/recovery")}
+          />
+          <ControlRow
             icon="activity"
             label="Lab Timeline öffnen"
             color={c.indigo}
