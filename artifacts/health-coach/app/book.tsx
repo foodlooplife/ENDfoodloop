@@ -15,6 +15,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { tapFeedback } from "@/components/ui";
 import { demoPartners, useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
+import {
+  addEventToCalendar,
+  calendarOutcomeMessage,
+  dateFromBookingISO,
+} from "@/lib/calendar";
 import { sessionDateISO, sessionDateLabel } from "@/lib/loopMatch";
 import type { PartnerCategory } from "@/lib/types";
 
@@ -69,6 +74,8 @@ export default function BookScreen() {
   const { addBooking } = useFoodLoop();
   const [confirmed, setConfirmed] = useState(false);
   const [extraValues, setExtraValues] = useState<string[]>([]);
+  const [calState, setCalState] = useState<"idle" | "working" | "done" | "error">("idle");
+  const [calMsg, setCalMsg] = useState("");
 
   const partner = useMemo(() => demoPartners.find((p) => p.id === partnerId), [partnerId]);
   const session = useMemo(() => partner?.sessions.find((s) => s.id === sessionId), [partner, sessionId]);
@@ -107,6 +114,22 @@ export default function BookScreen() {
     setConfirmed(true);
   };
 
+  const addToCalendar = async () => {
+    if (!partner || !session || calState === "working") return;
+    tapFeedback();
+    setCalState("working");
+    const ev = {
+      title: `${session.title} · ${partner.name}`,
+      start: dateFromBookingISO(sessionDateISO(session.dayOffset), session.time),
+      durationMin: session.durationMin,
+      location: partner.address,
+      notes: `${partner.category} bei ${partner.name}`,
+    };
+    const outcome = await addEventToCalendar(ev);
+    setCalMsg(calendarOutcomeMessage(outcome, ev.title).body);
+    setCalState(outcome.ok ? "done" : "error");
+  };
+
   if (confirmed) {
     return (
       <View style={[styles.center, { backgroundColor: c.background, paddingHorizontal: 30 }]}>
@@ -124,6 +147,33 @@ export default function BookScreen() {
         >
           <Text style={styles.confirmCtaTxt}>Zu meinen Buchungen</Text>
         </Pressable>
+
+        <Pressable
+          onPress={addToCalendar}
+          disabled={calState === "working" || calState === "done"}
+          style={[
+            styles.calBtn,
+            { borderColor: c.border },
+            calState === "done" && { borderColor: c.ink },
+          ]}
+        >
+          <Feather
+            name={calState === "done" ? "check" : "calendar"}
+            size={16}
+            color={c.ink}
+          />
+          <Text style={[styles.calBtnTxt, { color: c.ink }]}>
+            {calState === "done"
+              ? "Im Kalender"
+              : calState === "working"
+                ? "Wird hinzugefügt …"
+                : "Zum Kalender hinzufügen"}
+          </Text>
+        </Pressable>
+        {calMsg ? (
+          <Text style={[styles.calMsg, { color: c.tertiary }]}>{calMsg}</Text>
+        ) : null}
+
         <Pressable onPress={() => router.dismissTo("/(tabs)/discover" as never)} style={{ marginTop: 14 }}>
           <Text style={{ fontFamily: "Inter_500Medium", fontSize: 14, color: c.secondary }}>Fertig</Text>
         </Pressable>
@@ -233,4 +283,24 @@ const styles = StyleSheet.create({
   confirmBody: { fontFamily: "Inter_400Regular", fontSize: 14.5, lineHeight: 21, textAlign: "center", marginTop: 10 },
   confirmCta: { paddingHorizontal: 26, paddingVertical: 14, borderRadius: 16, marginTop: 26 },
   confirmCtaTxt: { fontFamily: "Inter_600SemiBold", fontSize: 15, color: "#fff" },
+  calBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingHorizontal: 22,
+    paddingVertical: 13,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginTop: 12,
+  },
+  calBtnTxt: { fontFamily: "Inter_600SemiBold", fontSize: 14.5 },
+  calMsg: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 12.5,
+    lineHeight: 18,
+    textAlign: "center",
+    marginTop: 10,
+    paddingHorizontal: 10,
+  },
 });

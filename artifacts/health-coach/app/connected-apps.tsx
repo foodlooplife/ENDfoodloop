@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -22,6 +22,11 @@ import {
 
 import { tapFeedback, withAlpha } from "@/components/ui";
 import { useColors } from "@/hooks/useColors";
+import {
+  getCalendarPermissionStatus,
+  requestCalendarPermission,
+  type CalendarPermissionStatus,
+} from "@/lib/calendar";
 import {
   useConnectedHealth,
   type ConnectOutcome,
@@ -354,6 +359,14 @@ export default function ConnectedAppsScreen() {
             ))}
           </View>
         )}
+
+        {/* Calendar — functional device-calendar integration */}
+        <SectionLabel
+          icon="calendar"
+          title="Kalender"
+          subtitle="Buchungen & Tagesablauf-Fenster in deinen Gerätekalender übernehmen"
+        />
+        <CalendarSourceCard />
 
         {/* Other categories */}
         <SectionLabel icon="grid" title="Weitere Quellen" subtitle="Geplante Integrationen" />
@@ -816,6 +829,105 @@ function Banner({ icon, text }: { icon: React.ComponentProps<typeof Feather>["na
   );
 }
 
+function CalendarSourceCard() {
+  const c = useColors();
+  const [status, setStatus] = useState<CalendarPermissionStatus | "loading">("loading");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    getCalendarPermissionStatus().then((s) => {
+      if (alive) setStatus(s);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const onGrant = async () => {
+    tapFeedback();
+    setBusy(true);
+    const ok = await requestCalendarPermission();
+    const next = await getCalendarPermissionStatus();
+    setStatus(next);
+    setBusy(false);
+    if (!ok && next === "denied") {
+      Alert.alert(
+        "Kalenderzugriff verweigert",
+        "Erlaube FoodLoop den Kalenderzugriff in den Einstellungen, um Termine zu übernehmen.",
+      );
+    }
+  };
+
+  // Per-state copy + control.
+  let note = "";
+  let control: React.ReactNode = null;
+  if (status === "loading") {
+    note = "Wird geprüft …";
+  } else if (status === "web") {
+    note = "Verfügbar";
+    control = (
+      <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12.5, color: c.tertiary, lineHeight: 18 }}>
+        Im Web werden Termine als .ics-Datei heruntergeladen, die du in deinen Kalender importierst.
+        Tippe dazu bei einer Buchung oder im Tagesablauf auf „Zum Kalender hinzufügen".
+      </Text>
+    );
+  } else if (status === "granted") {
+    note = "Verbunden";
+    control = (
+      <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12.5, color: c.tertiary, lineHeight: 18 }}>
+        FoodLoop kann Termine in deinen Kalender schreiben. Tippe bei einer Buchung oder im Tagesablauf
+        auf „Zum Kalender hinzufügen".
+      </Text>
+    );
+  } else if (status === "unsupported") {
+    note = "Nicht verfügbar";
+    control = (
+      <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12.5, color: c.tertiary, lineHeight: 18 }}>
+        Auf diesem Gerät ist kein Kalender verfügbar.
+      </Text>
+    );
+  } else {
+    // undetermined | denied
+    note = status === "denied" ? "Verweigert" : "Nicht verbunden";
+    control = (
+      <Pressable
+        onPress={onGrant}
+        disabled={busy}
+        style={[styles.connectBtn, { backgroundColor: c.ink, opacity: busy ? 0.6 : 1, marginTop: 12 }]}
+      >
+        {busy ? (
+          <ActivityIndicator size="small" color="#fff" />
+        ) : (
+          <>
+            <Feather name="calendar" size={16} color="#fff" />
+            <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: "#fff" }}>
+              Kalenderzugriff erlauben
+            </Text>
+          </>
+        )}
+      </Pressable>
+    );
+  }
+
+  return (
+    <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radius }]}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+        <View style={[styles.iconBox, { backgroundColor: c.backgroundAlt }]}>
+          <Feather name="calendar" size={18} color={c.ink} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: c.ink }}>Gerätekalender</Text>
+          <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12.5, color: c.tertiary, marginTop: 2 }}>
+            {note}
+          </Text>
+        </View>
+      </View>
+      {control ? <View style={{ marginTop: 12 }}>{control}</View> : null}
+    </View>
+  );
+}
+
 function PlaceholderRow({
   icon,
   name,
@@ -871,7 +983,6 @@ const OTHER_CATEGORIES: {
   { id: "nutrition", name: "Ernährungs-Apps", icon: "coffee", note: "Bald" },
   { id: "labs", name: "Laborwerte", icon: "droplet", note: "Bald" },
   { id: "shop", name: "Shop-Bestellungen", icon: "shopping-bag", note: "Bald" },
-  { id: "calendar", name: "Kalender", icon: "calendar", note: "Bald" },
   { id: "screentime", name: "Bildschirmzeit", icon: "smartphone", note: "Bald" },
   { id: "partners", name: "Partner & Studios", icon: "users", note: "Bald" },
 ];

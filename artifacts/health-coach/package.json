@@ -69,6 +69,7 @@
   "dependencies": {
     "@react-navigation/bottom-tabs": "^7.18.3",
     "expo-av": "^16.0.8",
+    "expo-calendar": "~15.0.7",
     "expo-camera": "~17.0.10",
     "expo-device": "~8.0.10",
     "expo-image-picker": "~17.0.11",

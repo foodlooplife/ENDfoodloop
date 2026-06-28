@@ -21,7 +21,9 @@
         "NSHealthShareUsageDescription": "FoodLoop liest deine Health-Daten (Schritte, Schlaf, Herzfrequenz, HRV u. a.), um deinen Biological Score zu berechnen und dir Empfehlungen zu geben.",
         "NSHealthUpdateUsageDescription": "FoodLoop benötigt Zugriff auf Apple Health, um deine Gesundheitsdaten zu synchronisieren.",
         "NSLocationWhenInUseUsageDescription": "FoodLoop nutzt deinen Standort nur auf deine ausdrückliche Aktion hin, um passende Gesundheits- und Trainingspartner in deiner Nähe (Connect) zu finden.",
-        "NSMicrophoneUsageDescription": "FoodLoop nutzt das Mikrofon, damit du dem KI-Coach deine Fragen einsprechen kannst, statt sie zu tippen."
+        "NSMicrophoneUsageDescription": "FoodLoop nutzt das Mikrofon, damit du dem KI-Coach deine Fragen einsprechen kannst, statt sie zu tippen.",
+        "NSCalendarsUsageDescription": "FoodLoop fügt deine gebuchten Sessions und Tagesablauf-Fenster auf deine ausdrückliche Aktion hin zu deinem Kalender hinzu.",
+        "NSCalendarsWriteOnlyAccessUsageDescription": "FoodLoop fügt deine gebuchten Sessions und Tagesablauf-Fenster auf deine ausdrückliche Aktion hin zu deinem Kalender hinzu."
       },
       "entitlements": {
         "com.apple.developer.healthkit": true
@@ -82,6 +84,12 @@
         "expo-image-picker",
         {
           "photosPermission": "FoodLoop greift auf deine Fotos zu, damit du optional ein Bild zu deinem Connect-Beitrag hinzufügen kannst."
+        }
+      ],
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "FoodLoop fügt deine gebuchten Sessions und Tagesablauf-Fenster zu deinem Kalender hinzu."
         }
       ]
     ],

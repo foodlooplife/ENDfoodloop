@@ -1,11 +1,16 @@
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { Alert, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { tapFeedback } from "@/components/ui";
-import { useFoodLoop } from "@/context/FoodLoopContext";
+import { demoPartners, useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
+import {
+  addEventToCalendar,
+  calendarOutcomeMessage,
+  dateFromBookingISO,
+} from "@/lib/calendar";
 import { bookingGroup, isUpcoming } from "@/lib/loopMatch";
 import type { Booking } from "@/lib/types";
 
@@ -22,6 +27,28 @@ function fmtDate(dateISO: string) {
 export function Gebucht() {
   const c = useColors();
   const { bookings, cancelBooking } = useFoodLoop();
+  const [calStatus, setCalStatus] = useState<Record<string, "working" | "done" | "error">>({});
+
+  const addBookingToCalendar = async (b: Booking) => {
+    if (calStatus[b.id] === "working" || calStatus[b.id] === "done") return;
+    tapFeedback();
+    setCalStatus((s) => ({ ...s, [b.id]: "working" }));
+    const partner = demoPartners.find((p) => p.id === b.partnerId);
+    const session = partner?.sessions.find((s) => s.id === b.sessionId);
+    const ev = {
+      title: `${b.sessionTitle} · ${b.partner}`,
+      start: dateFromBookingISO(b.dateISO, b.time),
+      durationMin: session?.durationMin ?? 60,
+      location: partner?.address,
+      notes: `${b.category} bei ${b.partner}`,
+    };
+    const outcome = await addEventToCalendar(ev);
+    setCalStatus((s) => ({ ...s, [b.id]: outcome.ok ? "done" : "error" }));
+    const m = calendarOutcomeMessage(outcome, ev.title);
+    if (Platform.OS !== "web" || !outcome.ok) {
+      Alert.alert(m.title, m.body);
+    }
+  };
 
   const { active, past } = useMemo(() => {
     const a: Booking[] = [];
@@ -108,10 +135,30 @@ export function Gebucht() {
                     <Text style={styles.statusPillLightTxt}>Gebucht</Text>
                   </View>
                 </View>
-                <Pressable onPress={() => onCancel(b)} style={styles.cancelBtn} hitSlop={6}>
-                  <Feather name="x" size={13} color="rgba(255,255,255,0.7)" />
-                  <Text style={styles.cancelTxt}>Stornieren</Text>
-                </Pressable>
+                <View style={styles.actionRow}>
+                  <Pressable
+                    onPress={() => addBookingToCalendar(b)}
+                    style={styles.calBtn}
+                    hitSlop={6}
+                  >
+                    <Feather
+                      name={calStatus[b.id] === "done" ? "check" : "calendar"}
+                      size={13}
+                      color="rgba(255,255,255,0.85)"
+                    />
+                    <Text style={styles.calTxt}>
+                      {calStatus[b.id] === "done"
+                        ? "Im Kalender"
+                        : calStatus[b.id] === "working"
+                          ? "Wird hinzugefügt …"
+                          : "Kalender"}
+                    </Text>
+                  </Pressable>
+                  <Pressable onPress={() => onCancel(b)} style={styles.cancelBtn} hitSlop={6}>
+                    <Feather name="x" size={13} color="rgba(255,255,255,0.7)" />
+                    <Text style={styles.cancelTxt}>Stornieren</Text>
+                  </Pressable>
+                </View>
               </View>
             ))}
           </View>
@@ -193,7 +240,10 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   statusPillLightTxt: { fontFamily: "Inter_600SemiBold", fontSize: 11, color: "#fff" },
-  cancelBtn: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: 14 },
+  actionRow: { flexDirection: "row", alignItems: "center", gap: 18, marginTop: 14 },
+  calBtn: { flexDirection: "row", alignItems: "center", gap: 5 },
+  calTxt: { fontFamily: "Inter_500Medium", fontSize: 13, color: "rgba(255,255,255,0.85)" },
+  cancelBtn: { flexDirection: "row", alignItems: "center", gap: 5 },
   cancelTxt: { fontFamily: "Inter_500Medium", fontSize: 13, color: "rgba(255,255,255,0.7)" },
   rateBtn: {
     flexDirection: "row",

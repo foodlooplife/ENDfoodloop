@@ -4,6 +4,7 @@ import { useGetBillingSubscription } from "@workspace/api-client-react";
 import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  Alert,
   Platform,
   Pressable,
   ScrollView,
@@ -33,6 +34,12 @@ import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { useServerScore } from "@/hooks/useServerScore";
 import { serverScoreToScoreResult } from "@/lib/serverScoreAdapter";
+import {
+  addEventToCalendar,
+  calendarOutcomeMessage,
+  isScheduleCalendarable,
+  parseScheduleWindow,
+} from "@/lib/calendar";
 import { buildDailyOperatingPlan } from "@/lib/dailyPlan";
 import { demoPartners } from "@/lib/demoData";
 import { topLoopMatch } from "@/lib/loopMatch";
@@ -296,32 +303,75 @@ function TodayTimeline({
   onNavigate: (r: string) => void;
 }) {
   const c = useColors();
+  const [calStatus, setCalStatus] = useState<Record<string, "working" | "done" | "error">>({});
+
+  const addRowToCalendar = async (row: {
+    id: string;
+    time?: string;
+    label: string;
+  }) => {
+    if (calStatus[row.id] === "working" || calStatus[row.id] === "done") return;
+    const win = parseScheduleWindow(row.time);
+    if (!win) return;
+    tapFeedback();
+    setCalStatus((s) => ({ ...s, [row.id]: "working" }));
+    const ev = {
+      title: row.label,
+      start: win.start,
+      durationMin: win.durationMin,
+      notes: "FoodLoop Tagesablauf",
+    };
+    const outcome = await addEventToCalendar(ev);
+    setCalStatus((s) => ({ ...s, [row.id]: outcome.ok ? "done" : "error" }));
+    const m = calendarOutcomeMessage(outcome, ev.title);
+    if (Platform.OS !== "web" || !outcome.ok) {
+      Alert.alert(m.title, m.body);
+    }
+  };
+
   return (
     <Card style={{ padding: 0, overflow: "hidden" }}>
       <Text style={[sheet.sectionCardTitle, { color: c.ink }]}>Tagesablauf</Text>
-      {rows.map((row, i) => (
-        <Pressable
-          key={row.id}
-          onPress={() => onNavigate(row.route)}
-          onPressIn={tapFeedback}
-          style={({ pressed }) => [
-            sheet.timelineRow,
-            i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border },
-            pressed && { backgroundColor: c.backgroundAlt },
-          ]}
-        >
-          <Text style={[sheet.timelineTime, { color: c.g5 }]} numberOfLines={1}>
-            {row.time ?? "—"}
-          </Text>
-          <View style={[sheet.timelineIcon, { backgroundColor: withAlpha(c.ink, 0.06) }]}>
-            <Feather name={row.icon as React.ComponentProps<typeof Feather>["name"]} size={14} color={c.ink} />
-          </View>
-          <Text style={[sheet.timelineLabel, { color: c.ink }]} numberOfLines={1}>
-            {row.label}
-          </Text>
-          <Feather name="chevron-right" size={14} color={c.g6} />
-        </Pressable>
-      ))}
+      {rows.map((row, i) => {
+        const calendarable = isScheduleCalendarable(row.time);
+        const done = calStatus[row.id] === "done";
+        return (
+          <Pressable
+            key={row.id}
+            onPress={() => onNavigate(row.route)}
+            onPressIn={tapFeedback}
+            style={({ pressed }) => [
+              sheet.timelineRow,
+              i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border },
+              pressed && { backgroundColor: c.backgroundAlt },
+            ]}
+          >
+            <Text style={[sheet.timelineTime, { color: c.g5 }]} numberOfLines={1}>
+              {row.time ?? "—"}
+            </Text>
+            <View style={[sheet.timelineIcon, { backgroundColor: withAlpha(c.ink, 0.06) }]}>
+              <Feather name={row.icon as React.ComponentProps<typeof Feather>["name"]} size={14} color={c.ink} />
+            </View>
+            <Text style={[sheet.timelineLabel, { color: c.ink }]} numberOfLines={1}>
+              {row.label}
+            </Text>
+            {calendarable ? (
+              <Pressable
+                onPress={() => addRowToCalendar(row)}
+                hitSlop={10}
+                style={[sheet.timelineCalBtn, { borderColor: done ? c.ink : c.border }]}
+              >
+                <Feather
+                  name={done ? "check" : "calendar"}
+                  size={13}
+                  color={c.ink}
+                />
+              </Pressable>
+            ) : null}
+            <Feather name="chevron-right" size={14} color={c.g6} />
+          </Pressable>
+        );
+      })}
     </Card>
   );
 }
@@ -1485,6 +1535,14 @@ const sheet = StyleSheet.create({
     fontFamily: "Inter_500Medium",
     fontSize: 14,
     letterSpacing: -0.1,
+  },
+  timelineCalBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 9,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: "center",
+    justifyContent: "center",
   },
   // Teaser chips
   teaserRow: {
