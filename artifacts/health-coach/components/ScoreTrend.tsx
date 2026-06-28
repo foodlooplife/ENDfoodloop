@@ -13,19 +13,39 @@ const WINDOWS = [
   { key: 90, label: "90 T" },
 ] as const;
 
+type Metric = "life" | "bio";
+
+const METRICS = [
+  { key: "life" as const, label: "Life Score" },
+  { key: "bio" as const, label: "Biologie" },
+];
+
 const H = 150;
 const PAD_TOP = 14;
 const PAD_BOTTOM = 14;
 
 /**
- * Monochrome Biological Score trend with a 7/30/90-day segmented control.
- * `full` is the complete (up to 90-day) deterministic series; the chart slices
- * the trailing window. Strictly grayscale.
+ * Monochrome score trend with a 7/30/90-day segmented control and a Life/Bio
+ * metric toggle. `life` is the composite Life Score series (the headline value);
+ * `bio` is the underlying Biological Score series. Both are complete (up to
+ * 90-day) deterministic series; the chart slices the trailing window. Defaults
+ * to the Life Score so the trend matches the big number shown above it. When
+ * only one series is supplied it falls back to that series. Strictly grayscale.
  */
-export function ScoreTrend({ full }: { full: Point[] }) {
+export function ScoreTrend({ life, bio }: { life?: Point[]; bio?: Point[] }) {
   const c = useColors();
   const [win, setWin] = useState<number>(30);
+  const [metric, setMetric] = useState<Metric>(life ? "life" : "bio");
   const [width, setWidth] = useState(0);
+
+  const hasLife = !!life && life.length > 0;
+  const hasBio = !!bio && bio.length > 0;
+  const showToggle = hasLife && hasBio;
+
+  const full = useMemo(() => {
+    const active = metric === "life" ? life : bio;
+    return active ?? life ?? bio ?? [];
+  }, [metric, life, bio]);
 
   const data = useMemo(() => full.slice(-win), [full, win]);
 
@@ -93,6 +113,34 @@ export function ScoreTrend({ full }: { full: Point[] }) {
         </View>
       </View>
 
+      {showToggle ? (
+        <View style={[styles.metricSegment, { backgroundColor: c.surfaceSunken }]}>
+          {METRICS.map((m) => {
+            const active = m.key === metric;
+            return (
+              <Pressable
+                key={m.key}
+                onPress={() => {
+                  tapFeedback();
+                  setMetric(m.key);
+                }}
+                style={[styles.metricBtn, active && { backgroundColor: c.ink }]}
+              >
+                <Text
+                  style={{
+                    fontFamily: "Inter_600SemiBold",
+                    fontSize: 12,
+                    color: active ? "#fff" : c.secondary,
+                  }}
+                >
+                  {m.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
+
       <View onLayout={onLayout} style={{ height: H, marginTop: 8 }}>
         {geom ? (
           <Svg width={width} height={H}>
@@ -154,6 +202,19 @@ const styles = StyleSheet.create({
   segBtn: {
     paddingHorizontal: 12,
     paddingVertical: 6,
+    borderRadius: 999,
+  },
+  metricSegment: {
+    flexDirection: "row",
+    borderRadius: 999,
+    padding: 3,
+    gap: 2,
+    marginTop: 12,
+    alignSelf: "flex-start",
+  },
+  metricBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 7,
     borderRadius: 999,
   },
   statsRow: {

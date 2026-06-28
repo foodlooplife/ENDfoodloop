@@ -90,6 +90,7 @@ export default function TodayScreen() {
     togglePlanAction,
     checkin,
     history,
+    lifeScoreSeries,
     recommendations,
     feedbackReminder,
     activeTravelPlan,
@@ -522,7 +523,7 @@ export default function TodayScreen() {
         <Animated.View entering={FadeInDown.delay(310).duration(520)}>
           <SectionHeader title="Score-Verlauf" action="Details" onAction={() => router.push("/score-detail")} />
           <Card>
-            <ScoreTrend full={series} />
+            <ScoreTrend life={lifeScoreSeries} bio={series} />
           </Card>
         </Animated.View>
 

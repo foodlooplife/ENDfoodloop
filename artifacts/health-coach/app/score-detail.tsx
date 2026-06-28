@@ -39,7 +39,7 @@ if (
 
 export default function ScoreDetailScreen() {
   const c = useColors();
-  const { score, lifeScore, history } = useFoodLoop();
+  const { score, lifeScore, lifeScoreSeries, history } = useFoodLoop();
   const [whyOpen, setWhyOpen] = useState(false);
   const subScores: SubScore[] = [
     lifeScore.consistency,
@@ -85,7 +85,7 @@ export default function ScoreDetailScreen() {
       </View>
 
       <View style={{ marginTop: 16 }}>
-        <ScoreTrend full={series} />
+        <ScoreTrend life={lifeScoreSeries} bio={series} />
       </View>
 
       {/* Why this score — expandable */}

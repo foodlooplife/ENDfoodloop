@@ -110,6 +110,7 @@ interface FoodLoopState {
   today: DayMetrics;
   score: ScoreResult;
   lifeScore: LifeScoreResult;
+  lifeScoreSeries: { date: string; total: number }[];
   recommendations: Recommendation[];
   plan: PlanAction[];
   consents: ConsentBlock[];
@@ -445,6 +446,13 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     if (!trip || !travelActive) return null;
     return buildTravelPlan(trip, today, history, score.pillars.recover.score);
   }, [trip, travelActive, today, history, score]);
+
+  // Deterministic 90-day Life Score trend for the "Score-Verlauf" chart, so the
+  // trend tracks the same composite value that headlines Today / Score-Detail.
+  const lifeScoreSeries = useMemo(
+    () => buildLifeScoreSeries(history, lifeSignals, 90),
+    [history, lifeSignals],
+  );
 
   const walletAvail = useMemo(
     () => walletAvailableCents(walletEntries),
@@ -1371,6 +1379,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     today,
     score,
     lifeScore,
+    lifeScoreSeries,
     recommendations,
     plan,
     consents,
