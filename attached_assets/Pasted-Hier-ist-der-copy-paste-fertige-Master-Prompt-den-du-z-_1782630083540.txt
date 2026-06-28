@@ -1,0 +1,926 @@
+Hier ist der copy-paste-fertige Master-Prompt, den du z. B. in Replit, Manus, Lovable, Cursor oder an deinen Techniker geben kannst:
+
+⸻
+
+PROMPT: FoodLoop um die stärksten Super-App-Features erweitern
+
+Du bist ein Weltklasse-Product-Designer, Fullstack-Architekt, Mobile-App-Engineer und UX-Experte mit Erfahrung in Apple Design, Health-Tech, KI-Systemen, Super-Apps, Wearables, Prävention, Community-Plattformen und Marketplace-Systemen.
+
+Baue FoodLoop nicht als normale Fitness- oder Tracking-App, sondern als modernstes AI Health Operating System Europas.
+
+FoodLoop soll die vier bestehenden Pillars Fuel, Move, Recover und Mind zu einem geschlossenen, intelligenten Ökosystem verbinden. Die App soll nicht nur Daten anzeigen, sondern den Nutzer täglich aktiv führen, bessere Entscheidungen treffen lassen und echte Verhaltensänderung auslösen.
+
+FoodLoop muss sich wie eine Apple-native Premium-App anfühlen: schwarz-weiß, extrem clean, hochwertig, mit flüssigen Animationen, Glassmorphism, weichen Übergängen, 3D-/4D-Microinteractions, Premium-Typografie, minimalistischem Layout und maximaler Verständlichkeit.
+
+Die folgenden Features sollen zusätzlich in FoodLoop eingebaut werden.
+
+⸻
+
+1. FoodLoop Digital Recovery Mode
+
+Baue ein Feature namens Digital Recovery Mode.
+
+Ziel: FoodLoop schützt den Nutzer abends aktiv vor schlechter Regeneration, Social-Media-Overuse, schlechtem Schlaf und mentaler Überlastung.
+
+Der Nutzer kann einstellen:
+
+„Blockiere Social Media täglich von 22:00 bis 06:30 Uhr.“
+
+Die App soll erkennen und berücksichtigen:
+
+* Schlafdefizit
+* schlechte HRV
+* hoher Stress
+* niedriger Recovery Score
+* spätes Essen
+* hohe Bildschirmzeit
+* morgiges Training
+* morgige Termine
+* mentale Belastung
+* Trainingsbelastung
+
+Wenn FoodLoop erkennt, dass der Nutzer Erholung braucht, soll automatisch eine Empfehlung erscheinen:
+
+„Recovery Window aktiv. Dein Nervensystem ist heute belastet. FoodLoop empfiehlt: Social Media ab 22:00 Uhr vermeiden, 10 Minuten Atemroutine starten und Schlaf vorbereiten.“
+
+Technisch soll das Feature so geplant werden:
+
+Für iOS:
+
+* Integration über Apple Screen Time APIs, FamilyControls, DeviceActivity und ManagedSettings, soweit möglich
+* Nutzer muss aktiv zustimmen
+* App-Blocking nur mit sauberem Permission Flow
+* keine aggressive Kontrolle, sondern freiwillige Aktivierung
+
+Für Android:
+
+* Usage Access Permission
+* Digital-Wellbeing-ähnliche Logik
+* optional Accessibility-Service-basierter App-Blocker
+* Nutzerzustimmung zwingend erforderlich
+
+Wichtig: Das Feature soll nicht wie Kontrolle wirken, sondern wie ein intelligenter Health-Coach.
+
+Es soll drei Modi geben:
+
+1. Soft Mode
+    Nur Reminder, Pushs und Empfehlungen.
+2. Focus Mode
+    Social Media wird blockiert, aber der Nutzer kann bewusst überschreiben.
+3. Strict Recovery Mode
+    Social Media wird im definierten Zeitraum gesperrt. Override nur mit bewusster Reflexionsfrage.
+
+Beispiel für Override:
+
+„Warum möchtest du den Recovery Mode deaktivieren?“
+Optionen: Notfall, Arbeit, soziale Nachricht, nur kurz öffnen, abbrechen.
+
+Das Verhalten soll in folgende Bereiche einfließen:
+
+* Mind Score
+* Recover Score
+* Consistency Score
+* Biological Score
+* Sleep Routine
+* Daily Reflection
+* Rewards-System
+
+⸻
+
+2. AI Daily Operating Plan
+
+Baue einen täglichen KI-Tagesplan.
+
+FoodLoop soll jeden Morgen einen vollständigen Tagesplan erstellen, basierend auf:
+
+* Schlaf
+* HRV
+* Stress
+* Aktivität
+* Trainingsbelastung
+* Ernährung
+* Kalorienbedarf
+* Makros
+* Blutwerten, falls vorhanden
+* Zyklusdaten, falls vorhanden
+* Kalenderdaten, falls erlaubt
+* Nutzerzielen
+* Check-in
+* Stimmung
+* Muskelkater
+* Verletzungen
+* Krankheitssymptomen
+
+Der Screen soll heißen:
+
+Today by FoodLoop
+
+Jeden Morgen bekommt der Nutzer:
+
+* Tagesziel
+* Biological Score
+* Fuel-Empfehlung
+* Move-Empfehlung
+* Recover-Empfehlung
+* Mind-Empfehlung
+* beste Trainingszeit
+* beste Essenszeiten
+* Koffein-Empfehlung
+* Schlafenszeit
+* Social-Media-Cutoff
+* Wasserziel
+* Supplement-Empfehlung
+* Fokusfenster
+* Warnhinweise
+
+Beispiel:
+
+„Deine HRV ist 11 % unter deiner Baseline und dein Schlaf war unruhig. FoodLoop reduziert heute dein Training auf Zone 2, empfiehlt proteinreiche Mahlzeiten, keine späte Koffeinaufnahme und aktiviert ab 22:00 Uhr den Digital Recovery Mode.“
+
+Der Nutzer soll nicht 20 Screens öffnen müssen. FoodLoop muss jeden Tag eine klare Antwort geben:
+
+„Was soll ich heute tun?“
+
+⸻
+
+3. FoodLoop Life Score
+
+Erweitere den bestehenden Biological Score zu einem übergeordneten FoodLoop Life Score.
+
+Der Score soll weiterhin wissenschaftlich und seriös bleiben, aber für den Nutzer noch verständlicher sein.
+
+Der FoodLoop Life Score besteht aus:
+
+* Fuel Score
+* Move Score
+* Recover Score
+* Mind Score
+* Consistency Score
+* Social / Community Score
+* Lifestyle Score
+
+Visualisierung:
+
+* großer Score 0–100
+* Apple-Style Circular Progress
+* klare Tagesinterpretation
+* Trend im Vergleich zu gestern
+* 7-Tage-Trend
+* 30-Tage-Trend
+* wichtigste Ursache für Veränderung
+* wichtigste Handlung für heute
+
+Beispiel:
+
+Life Score: 78/100
+„Du bist bereit für einen produktiven Tag. Dein Schlaf war solide, aber deine HRV zeigt leichte Belastung. Fokus heute: moderates Training, früher Abend, keine Social Media nach 22 Uhr.“
+
+Der Score darf nicht gamifiziert billig wirken. Er muss hochwertig, medizinisch seriös und emotional motivierend aussehen.
+
+⸻
+
+4. FoodLoop Connect
+
+Baue ein zentrales Modul namens FoodLoop Connect.
+
+FoodLoop Connect verbindet Nutzer mit echten Gesundheits-, Sport- und Lifestyle-Partnern.
+
+Der Nutzer kann dort entdecken und buchen:
+
+* Laufclubs
+* Gyms
+* Fitnessstudios
+* Personal Trainer
+* Physiotherapeuten
+* Ernährungsberater
+* Mental Coaches
+* Reha-Sessions
+* Bluttests
+* Longevity-Checks
+* Atemworkshops
+* Mobility Classes
+* Yoga
+* Pilates
+* Recovery Sessions
+* Performance Diagnostik
+* lokale Health Events
+
+Wichtig: Jede gebuchte Session muss in FoodLoop zurückwirken.
+
+Beispiele:
+
+* Run Club besucht → Move Score steigt
+* Physio Session gebucht → Rehab Plan wird aktualisiert
+* Mobility Class abgeschlossen → Recover Score verbessert sich
+* Ernährungsberatung → Fuel Plan wird angepasst
+* Mental Coaching → Mind Score wird berücksichtigt
+* Longevity Check → Biological Age Timeline wird erweitert
+
+FoodLoop Connect soll nicht wie ein einfacher Buchungskalender aussehen, sondern wie ein intelligenter Gesundheitsmarktplatz.
+
+Kategorien:
+
+* Near You
+* Recommended for Your Score
+* Recovery
+* Performance
+* Rehab
+* Nutrition
+* Mind
+* Longevity
+* Community
+* Corporate Benefits
+
+Beispiel:
+
+„Basierend auf deinem Recovery Score empfiehlt FoodLoop heute eine Mobility Session oder Zone-2-Run-Club statt HIIT.“
+
+⸻
+
+5. Community Challenges
+
+Baue ein hochwertiges Community-Modul.
+
+FoodLoop soll nicht nur individuelle Gesundheit optimieren, sondern Menschen zusammenbringen.
+
+Challenges:
+
+* 7-Day Sleep Reset
+* 14-Day HRV Recovery Challenge
+* 30-Day Zone 2 Challenge
+* No Social Media After 22:00 Challenge
+* Protein Consistency Challenge
+* 10.000 Steps Team Challenge
+* Run Club Challenge
+* Gym vs. Gym Challenge
+* Company Health Challenge
+* Rehab Comeback Challenge
+* Mindfulness Streak
+* Hydration Challenge
+
+Es soll geben:
+
+* Einzel-Challenges
+* Team-Challenges
+* Corporate-Challenges
+* Run-Club-Challenges
+* Gym-Challenges
+* Freunde-Challenges
+* lokale Gruppen
+* Bestenlisten
+* private Gruppen
+* öffentliche Gruppen
+* Fortschrittskarten
+* Completion Badges
+* Streaks
+
+Aber: Das Design muss hochwertig bleiben. Keine billige Gaming-Optik. Eher wie Apple Fitness, Strava, Whoop und moderne Social Apps kombiniert.
+
+Community-Aktivitäten sollen in Score, Rewards und Daily Plan einfließen.
+
+⸻
+
+6. FoodLoop Rewards
+
+Baue ein Rewards-System.
+
+Nutzer erhalten Punkte für gesundes Verhalten:
+
+* Schlafziel erreicht
+* Training abgeschlossen
+* Recovery Mode eingehalten
+* Social Media Block eingehalten
+* gesunde Mahlzeit geloggt
+* Check-in abgeschlossen
+* Atemübung gemacht
+* Bluttest durchgeführt
+* Run Club besucht
+* Physio Session abgeschlossen
+* Challenge beendet
+* konstante Woche erreicht
+* Biological Score verbessert
+
+Die Punkte können eingelöst werden für:
+
+* Shop-Rabatte
+* Supplements
+* Bluttests
+* Partnerangebote
+* Gym-Sessions
+* Recovery-Produkte
+* Longevity Checks
+* Coachings
+* Versicherungsbenefits
+* Corporate Benefits
+
+Wichtig: Rewards müssen FoodLoop stärker zum Ökosystem machen. Sie sollen Shop, Connect, Community, Corporate Health und Versicherungen miteinander verbinden.
+
+⸻
+
+7. FoodLoop Shop / Marketplace
+
+Baue einen intelligenten Shop.
+
+Der Shop darf kein normaler Online-Shop sein. Er muss KI-basiert, personalisiert und score-basiert funktionieren.
+
+Kategorien:
+
+* Supplements
+* Proteinprodukte
+* Functional Food
+* Wearables
+* Smart Scales
+* CGM-Sensoren
+* Bluttests
+* EKG-Geräte
+* Schlafprodukte
+* Recovery-Produkte
+* Sportequipment
+* Mobility Tools
+* Coaching-Pakete
+* Longevity Checks
+* Versicherungen
+* Zusatzversicherungen
+* Corporate Benefits
+
+Die KI darf keine unseriösen medizinischen Versprechen machen. Empfehlungen müssen vorsichtig formuliert werden:
+
+„Basierend auf deinen Daten könnte dieses Produkt relevant sein. Bitte beachte: Dies ersetzt keine medizinische Beratung.“
+
+Shop-Logik:
+
+* Empfehlungen basierend auf Score
+* Empfehlungen basierend auf Blutwerten
+* Empfehlungen basierend auf Trainingsziel
+* Empfehlungen basierend auf Schlaf
+* Empfehlungen basierend auf Stress
+* Empfehlungen basierend auf Ernährungslücken
+* Empfehlungen basierend auf Partnerangeboten
+* Bundle-Systeme
+* Abo-Nachbestellungen
+* One-click Refill
+* Warenkorb
+* Rabattcodes
+* Partner-Provisionen
+* Affiliate-Tracking
+* transparente Kennzeichnung von Werbung und Partnerprodukten
+
+Besonders wichtig: Der Shop muss FoodLoop stärken, nicht FoodLoop billig wirken lassen.
+
+Design: Premium, medizinisch sauber, Apple-Style, keine aggressive Verkaufsoptik.
+
+⸻
+
+8. Insurance & Prevention Hub
+
+Baue einen Bereich namens Prevention Hub.
+
+Dieser Bereich soll Nutzer mit Prävention, Krankenkassen, Arbeitgebern und Versicherungen verbinden.
+
+Funktionen:
+
+* Präventionskurse
+* erstattungsfähige Gesundheitsangebote
+* Krankenkassenprogramme
+* Corporate Benefits
+* Zusatzversicherungen
+* Vorsorge-Reminder
+* Gesundheits-Check-ups
+* Bonusprogramme
+* Versicherungsangebote
+* Gesundheitsreports
+* anonymisierte Outcome-Nachweise
+
+Für Nutzer:
+
+„Welche Gesundheitsangebote passen zu mir und werden eventuell bezuschusst?“
+
+Für Arbeitgeber:
+
+* aggregierte Gesundheitsdaten
+* keine individuellen Daten
+* Burnout-Risiko auf Gruppenebene
+* Schlaftrend auf Gruppenebene
+* Teilnahmequoten
+* Challenge-Ergebnisse
+* anonymisierte Reports
+
+Für Versicherungen:
+
+* Präventionsnutzung
+* Adhärenz
+* Risikoreduktion
+* aggregierte Outcome-Daten
+* keine personenbezogenen Daten ohne explizite Zustimmung
+
+Datenschutz muss hier extrem sauber sein:
+
+* DSGVO-by-Design
+* klare Einwilligungen
+* keine Weitergabe individueller Gesundheitsdaten ohne Zustimmung
+* getrennte Datenbereiche
+* Transparenz für Nutzer
+* Opt-in statt Opt-out
+
+⸻
+
+9. Rehab Mode
+
+Baue einen Rehab Mode.
+
+Dieser Modus ist für Nutzer nach Verletzungen, Operationen oder in Physiotherapie.
+
+Use Cases:
+
+* ACL-Reha
+* Knie-OP
+* Hüft-OP
+* Schulterverletzung
+* Rückenprobleme
+* Muskelverletzungen
+* Return to Sport
+* Kardiovaskuläre Prävention
+* allgemeine Reha
+
+Funktionen:
+
+* OP-Datum / Verletzungsdatum erfassen
+* Schmerzlevel
+* Schwellung
+* Beweglichkeit
+* Kraftsymmetrie
+* tägliche Übungen
+* Physio-Termine
+* Belastungsfreigaben
+* Warnungen bei Überlastung
+* Return-to-Sport-Protokoll
+* Fortschrittsreport
+* Export für Arzt / Physio
+* Integration mit FoodLoop Connect
+* Integration mit Move Score
+* Integration mit Recover Score
+
+Beispiel:
+
+„Dein Schmerzlevel ist heute erhöht und deine HRV ist niedriger. FoodLoop reduziert die Reha-Intensität und empfiehlt Mobility statt Belastung.“
+
+Wichtig: Keine medizinischen Diagnosen. FoodLoop unterstützt, dokumentiert und empfiehlt vorsichtig, ersetzt aber keinen Arzt oder Physiotherapeuten.
+
+⸻
+
+10. AI Coach mit Rollen
+
+Baue einen intelligenten AI Coach.
+
+Der Coach soll nicht passiv sein, sondern aktiv führen.
+
+Coach-Modi:
+
+* Performance Coach
+* Nutrition Coach
+* Sleep Coach
+* Rehab Coach
+* Longevity Coach
+* Mental Coach
+* Executive Coach
+* Beginner Coach
+* Athlete Coach
+* Weight Loss Coach
+
+Der Coach soll den Nutzer jeden Tag begleiten:
+
+* morgens Tagesplan
+* mittags Check-in
+* vor Training Empfehlung
+* nach Training Analyse
+* abends Recovery-Routine
+* wöchentlich Review
+* monatlich Fortschrittsbericht
+
+Beispiel:
+
+„Du hast drei Nächte in Folge schlechter geschlafen. Ich empfehle heute kein HIIT, sondern 35 Minuten Zone 2, frühes Abendessen und Digital Recovery ab 22 Uhr.“
+
+Der Coach muss natürlich, hochwertig und motivierend wirken. Nicht kindisch, nicht zu medizinisch, nicht zu generisch.
+
+⸻
+
+11. Partner Dashboards
+
+Baue B2B-Dashboards für Partner.
+
+Gym Dashboard
+
+Für Fitnessstudios:
+
+* aktive FoodLoop-Mitglieder
+* Kursbuchungen
+* Challenge-Teilnahmen
+* Retention
+* Trainingsfrequenz
+* anonymisierte Fortschritte
+* Partnerumsatz
+* Lead-Generierung
+* Mitgliederbindung
+
+Run Club Dashboard
+
+* Teilnehmer
+* Läufe
+* Challenge-Fortschritt
+* Community-Wachstum
+* lokale Rankings
+* Event-Buchungen
+
+Corporate Dashboard
+
+Für Arbeitgeber:
+
+* aggregierter Stresslevel
+* Schlafqualität
+* Recovery-Trend
+* Burnout-Risiko auf Gruppenebene
+* Challenge-Teilnahme
+* Krankenstands-Präventionsindikatoren
+* keine individuellen Daten
+* Datenschutz-Hinweise
+
+Insurance Dashboard
+
+Für Versicherungen:
+
+* Präventionsnutzung
+* Teilnahmequoten
+* anonymisierte Outcome-Daten
+* Risikotrends
+* Programm-Adhärenz
+* keine personenbezogenen Daten ohne Zustimmung
+
+Physio / Rehab Dashboard
+
+Für Physiotherapeuten:
+
+* Patientenfortschritt
+* Übungsadhärenz
+* Schmerzverlauf
+* Beweglichkeit
+* Return-to-Sport-Status
+* Warnhinweise
+* Report-Export
+
+⸻
+
+12. FoodLoop Lab Timeline
+
+Baue eine visuelle Health Timeline.
+
+Die Timeline zeigt:
+
+* Blutwerte
+* Körperzusammensetzung
+* HRV
+* Schlaf
+* Stress
+* Entzündungswerte
+* Glukose
+* Vitamin D
+* Cholesterin
+* EKG-Historie
+* Biological Age
+* Gewicht
+* Viszeralfett
+* Trainingsfortschritt
+* Recovery-Verlauf
+* Reha-Fortschritt
+
+Beispiel:
+
+„Seit Januar: Viszeralfett -12 %, HRV +9 %, Schlaf +38 Minuten, Biological Age -1,4 Jahre.“
+
+Die Timeline muss extrem visuell, hochwertig und motivierend sein.
+
+⸻
+
+13. FoodLoop Travel Mode
+
+Baue einen Travel Mode.
+
+Wenn der Nutzer reist, passt FoodLoop automatisch den Plan an.
+
+Funktionen:
+
+* Jetlag-Protokoll
+* neue Zeitzone
+* Schlafenszeit-Anpassung
+* Mahlzeiten-Timing
+* Hydration
+* Koffein-Timing
+* Hotelgym-Workout
+* Bodyweight-Workout
+* gesunde Restaurantvorschläge
+* Supplement Reminder
+* Recovery Reminder
+* Stressreduktion
+* Flug-Regeneration
+* Schrittziel-Anpassung
+
+Beispiel:
+
+„Du reist morgen nach London. FoodLoop passt dein Koffeinfenster, deine Schlafenszeit und dein Training automatisch an.“
+
+⸻
+
+14. FoodLoop Autopilot
+
+Baue langfristig einen Autopilot-Modus.
+
+Der Nutzer kann aktivieren:
+
+FoodLoop Autopilot
+
+Dann übernimmt FoodLoop:
+
+* Trainingsplanung
+* Mahlzeitenplanung
+* Einkaufslisten
+* Supplement-Nachbestellung
+* Schlafroutine
+* Check-ins
+* Recovery-Warnungen
+* Terminbuchungen bei Partnern
+* Reha-Planung
+* Präventionsangebote
+* Gesundheitsreports
+* Reminder
+* Wochenplanung
+
+Autopilot soll immer transparent bleiben:
+
+* Nutzer sieht, warum FoodLoop etwas empfiehlt
+* Nutzer kann jede Entscheidung anpassen
+* keine versteckte Automatisierung
+* klare Einwilligungen
+* keine medizinischen Diagnosen
+
+⸻
+
+15. Navigationsstruktur der App
+
+Baue die App mit folgender Hauptnavigation:
+
+1. Today
+2. Loop
+3. Coach
+4. Connect
+5. Shop
+
+Zusätzlich über Profile / More:
+
+* Lab Timeline
+* Prevention Hub
+* Rehab Mode
+* Travel Mode
+* Settings
+* Data Privacy
+* Devices
+* Reports
+* Corporate / Partner Access
+
+Today
+
+Der wichtigste Screen.
+Zeigt den Tagesplan, Life Score, wichtigste Empfehlung und nächste Aktion.
+
+Loop
+
+Zeigt Fuel, Move, Recover, Mind und Score-Zusammenhänge.
+
+Coach
+
+KI-Coach mit täglichen Empfehlungen, Chat und Wochenanalyse.
+
+Connect
+
+Partner, Sessions, Run Clubs, Gyms, Physios, Events und Community.
+
+Shop
+
+Personalisierter Marketplace mit Supplements, Tests, Wearables und Partnerangeboten.
+
+⸻
+
+16. Design-Anforderungen
+
+Das Design muss aussehen wie eine App, die Apple selbst für Health, Fitness und Longevity bauen würde.
+
+Designstil:
+
+* schwarz-weiß
+* minimalistisch
+* hochwertig
+* Premium Health-Tech
+* Apple Design Language
+* starke Typografie
+* viel Weißraum
+* Dark Mode zuerst
+* optional Light Mode
+* Glassmorphism
+* 3D Health Cards
+* animierte Score-Ringe
+* weiche Schatten
+* flüssige Übergänge
+* haptisches Feedback
+* hochwertige Microinteractions
+* moderne 3D-/4D-Animationen
+* keine überladenen Screens
+* keine billige Fitness-App-Optik
+
+Jeder Screen muss sofort verständlich sein.
+
+Der Nutzer soll immer wissen:
+
+1. Wie geht es meinem Körper heute?
+2. Warum ist das so?
+3. Was soll ich jetzt tun?
+4. Was bringt es mir?
+5. Wie verbessert sich mein Score?
+
+⸻
+
+17. Technische Anforderungen
+
+Plane und baue FoodLoop modular, skalierbar und professionell.
+
+Frontend:
+
+* React Native oder SwiftUI für iOS-first
+* alternativ Flutter, falls Cross-Platform gewünscht
+* Apple-Style UI-Komponenten
+* Animationen mit Reanimated / Lottie / Rive / native Animationen
+* Responsive für iPhone
+* später iPad / Web Dashboard
+
+Backend:
+
+* Supabase oder Firebase für MVP
+* später skalierbar mit PostgreSQL, Node.js/NestJS oder Python/FastAPI
+* sauber getrennte Module
+* Auth
+* User Profiles
+* Health Data
+* Scores
+* AI Recommendations
+* Shop
+* Connect
+* Community
+* Rewards
+* Partner Dashboards
+
+Integrationen:
+
+* Apple HealthKit
+* Google Health Connect
+* Garmin
+* Fitbit
+* Whoop
+* Oura
+* Strava
+* MyFitnessPal
+* Wearable APIs
+* Stripe
+* Kalender optional
+* Push Notifications
+* Maps / Location für Connect
+* Payment Provider
+* Shop-System
+* Lab Partner API
+* Insurance Partner API später
+
+Datenschutz:
+
+* DSGVO-by-Design
+* EU-Hosting
+* Consent Management
+* Datenexport
+* Datenlöschung
+* Rollen- und Rechtekonzept
+* Verschlüsselung at rest
+* TLS
+* Audit Logs
+* getrennte medizinische und kommerzielle Datenbereiche
+* keine Weitergabe individueller Gesundheitsdaten ohne explizite Zustimmung
+* klare Privacy Screens
+* verständliche Einwilligungen
+
+⸻
+
+18. Wichtige Produktlogik
+
+FoodLoop darf nicht einfach viele Funktionen nebeneinander haben.
+
+Alles muss in einem geschlossenen Loop funktionieren:
+
+1. Nutzer liefert Daten.
+2. FoodLoop analysiert Daten.
+3. FoodLoop gibt Empfehlung.
+4. Nutzer handelt.
+5. Ergebnis wird gemessen.
+6. FoodLoop lernt.
+7. Score und Plan werden angepasst.
+
+Jedes Feature muss diesen Loop stärken.
+
+Beispiele:
+
+* Nutzer schläft schlecht → Training wird angepasst
+* Nutzer trainiert hart → Ernährung wird angepasst
+* Nutzer ist gestresst → Mind-Protokoll startet
+* Nutzer nutzt Social Media spät → Recovery Score wird beeinflusst
+* Nutzer bucht Physio → Rehab Plan wird angepasst
+* Nutzer kauft Supplement → Fuel Plan und Reminder werden angepasst
+* Nutzer macht Challenge → Community und Consistency Score steigen
+* Nutzer reist → Travel Mode passt alles an
+
+⸻
+
+19. Rechtliche und medizinische Grenzen
+
+FoodLoop darf keine harten Diagnosen stellen.
+
+Verwende sichere Formulierungen:
+
+* „könnte hinweisen auf“
+* „FoodLoop empfiehlt“
+* „bitte ärztlich abklären“
+* „ersetzt keine medizinische Beratung“
+* „basierend auf deinen verfügbaren Daten“
+* „dein Trend zeigt“
+* „deine Baseline verändert sich“
+
+Keine Formulierungen wie:
+
+* „Du hast Krankheit X“
+* „Du brauchst Medikament Y“
+* „Dieses Supplement heilt“
+* „Diese Diagnose ist sicher“
+
+⸻
+
+20. Zielbild
+
+Das Endprodukt muss sich anfühlen wie:
+
+* Apple Health
+* Whoop
+* Bevel
+* Strava
+* MyFitnessPal
+* Headspace
+* ClassPass
+* Super App Marketplace
+* Corporate Health Dashboard
+* Longevity Plattform
+
+Aber FoodLoop soll alles in einem intelligenten, geschlossenen System verbinden.
+
+Der wichtigste Unterschied:
+
+FoodLoop ist nicht die nächste Health-App. FoodLoop ist das persönliche Betriebssystem für Gesundheit, Performance, Prävention, Community und Alltag.
+
+Baue die App so, dass sie investorenfähig, app-store-fähig, designstark, skalierbar und extrem verständlich ist.
+
+Priorität für den MVP:
+
+1. Today Screen mit AI Daily Operating Plan
+2. FoodLoop Life Score
+3. Fuel / Move / Recover / Mind Module
+4. Digital Recovery Mode
+5. AI Coach
+6. Connect Basis
+7. Community Challenges
+8. Rewards
+9. Shop / Marketplace
+10. Lab Timeline
+11. Partner Dashboards als Web-App
+12. Prevention Hub
+13. Rehab Mode
+14. Travel Mode
+15. Autopilot langfristig
+
+Baue zuerst ein perfektes MVP, aber architekturiere alles so, dass FoodLoop später zur echten Health Super App wachsen kann.
+
+⸻
+
+Zusätzlicher kurzer Prompt für den Techniker
+
+Baue FoodLoop als AI Health Super App, nicht als normale Fitness-App.
+Die wichtigsten neuen Module sind:
+
+Digital Recovery Mode, AI Daily Operating Plan, FoodLoop Life Score, Connect, Community Challenges, Rewards, intelligenter Shop, Prevention Hub, Rehab Mode, AI Coach, Partner Dashboards, Lab Timeline, Travel Mode und langfristig Autopilot.
+
+Alles muss in einem geschlossenen Loop funktionieren:
+
+Daten → Analyse → Empfehlung → Handlung → Ergebnis → Lernen → neuer Plan.
+
+Das Design muss maximal hochwertig sein: Apple Style, schwarz-weiß, Premium, modern, minimalistisch, flüssig animiert und sofort verständlich.
+Jedes Feature muss entweder den Nutzer gesünder machen, die Retention erhöhen, neue Umsätze schaffen oder FoodLoop stärker als Super App positionieren.
