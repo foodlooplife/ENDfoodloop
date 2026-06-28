@@ -22,6 +22,7 @@ import { getUncachableStripeClient, isStripeConfigured } from "./stripeClient";
  */
 
 const ENTITLED_STATUSES = ["active", "trialing"];
+const PAST_DUE_STATUSES = ["past_due", "unpaid"];
 
 interface ActiveSubRow {
   subscription_id: string;
@@ -83,6 +84,55 @@ async function activeSubscriptionForCustomer(
   `);
   const rows = res.rows as unknown as ActiveSubRow[];
   return rows[0] ?? null;
+}
+
+/**
+ * Finds the most recent past_due or unpaid subscription for this customer.
+ * Used to surface a payment-failure banner in the app.
+ */
+async function pastDueSubscriptionForCustomer(
+  customerId: string,
+): Promise<ActiveSubRow | null> {
+  const res = await db.execute(sql`
+    SELECT
+      s.id AS subscription_id,
+      s.status::text AS status,
+      s.current_period_end,
+      s.cancel_at_period_end,
+      pr.id AS price_id,
+      pr.unit_amount,
+      pr.currency,
+      prod.metadata->>'tier' AS tier
+    FROM stripe.subscriptions s
+    JOIN stripe.subscription_items si ON si.subscription = s.id
+    JOIN stripe.prices pr ON pr.id = si.price
+    JOIN stripe.products prod ON prod.id = pr.product
+    WHERE s.customer = ${customerId}
+      AND s.status::text IN ('past_due', 'unpaid')
+      AND prod.metadata->>'tier' IS NOT NULL
+    ORDER BY s.created DESC
+    LIMIT 1
+  `);
+  const rows = res.rows as unknown as ActiveSubRow[];
+  return rows[0] ?? null;
+}
+
+/**
+ * Looks up a user by their Stripe customer id and reconciles their entitlement.
+ * Used by webhook handlers to eagerly sync after payment events.
+ */
+export async function reconcileEntitlementByCustomerId(
+  customerId: string,
+): Promise<void> {
+  if (!(await stripeSchemaReady())) return;
+  const res = await db
+    .select()
+    .from(usersTable)
+    .where(eq(usersTable.stripeCustomerId, customerId))
+    .limit(1);
+  const user = res[0];
+  if (!user) return;
+  await reconcileEntitlement(user);
 }
 
 /**
@@ -275,16 +325,36 @@ export async function getSubscriptionDetail(
   user: User,
 ): Promise<SubscriptionDetail | null> {
   if (!user.stripeCustomerId || !(await stripeSchemaReady())) return null;
-  const row = await activeSubscriptionForCustomer(user.stripeCustomerId);
-  if (!row || !isEntitlementTier(row.tier) || row.tier === "free") return null;
-  return {
-    subscriptionId: row.subscription_id,
-    tier: row.tier,
-    status: row.status,
-    priceId: row.price_id,
-    currentPeriodEnd: row.current_period_end,
-    cancelAtPeriodEnd: row.cancel_at_period_end,
-  };
+
+  // Prefer an active/trialing subscription; fall back to past_due/unpaid so
+  // the app can surface a payment-failure banner to the user.
+  const activeRow = await activeSubscriptionForCustomer(user.stripeCustomerId);
+  if (activeRow && isEntitlementTier(activeRow.tier) && activeRow.tier !== "free") {
+    return {
+      subscriptionId: activeRow.subscription_id,
+      tier: activeRow.tier,
+      status: activeRow.status,
+      priceId: activeRow.price_id,
+      currentPeriodEnd: activeRow.current_period_end,
+      cancelAtPeriodEnd: activeRow.cancel_at_period_end,
+    };
+  }
+
+  const pastDueRow = await pastDueSubscriptionForCustomer(user.stripeCustomerId);
+  if (pastDueRow && isEntitlementTier(pastDueRow.tier) && pastDueRow.tier !== "free") {
+    return {
+      subscriptionId: pastDueRow.subscription_id,
+      // Entitlement is effectively free while past_due; the tier here reflects
+      // what the user was subscribed to (so the banner can name the plan).
+      tier: pastDueRow.tier,
+      status: pastDueRow.status,
+      priceId: pastDueRow.price_id,
+      currentPeriodEnd: pastDueRow.current_period_end,
+      cancelAtPeriodEnd: pastDueRow.cancel_at_period_end,
+    };
+  }
+
+  return null;
 }
 
 export async function listInvoices(user: User): Promise<InvoiceDetail[]> {

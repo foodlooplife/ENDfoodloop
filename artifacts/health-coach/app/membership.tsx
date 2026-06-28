@@ -103,6 +103,8 @@ export default function MembershipScreen() {
   const plans = plansQuery.data?.plans ?? [];
   const subscription = subQuery.data?.subscription ?? null;
   const invoices = subQuery.data?.invoices ?? [];
+  const isPastDue =
+    subscription?.status === "past_due" || subscription?.status === "unpaid";
 
   const refresh = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: getGetBillingPlansQueryKey() });
@@ -251,6 +253,65 @@ export default function MembershipScreen() {
             </Pressable>
           ) : null}
         </Card>
+
+        {/* Past-due / unpaid payment failure banner */}
+        {isPastDue ? (
+          <Pressable
+            onPress={onManage}
+            disabled={busyTier != null}
+            style={{ marginTop: 12 }}
+          >
+            <Card
+              style={{
+                flexDirection: "row",
+                gap: 12,
+                alignItems: "flex-start",
+                backgroundColor: c.ink,
+              }}
+            >
+              {busyTier === currentTier ? (
+                <ActivityIndicator size="small" color="#fff" style={{ marginTop: 2 }} />
+              ) : (
+                <Feather name="alert-circle" size={18} color="#fff" style={{ marginTop: 2 }} />
+              )}
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={{
+                    fontFamily: "Inter_600SemiBold",
+                    fontSize: 14,
+                    color: "#fff",
+                    lineHeight: 20,
+                  }}
+                >
+                  Zahlung fehlgeschlagen
+                </Text>
+                <Text
+                  style={{
+                    fontFamily: "Inter_400Regular",
+                    fontSize: 13,
+                    color: withAlpha("#FFFFFF", 0.75),
+                    lineHeight: 19,
+                    marginTop: 2,
+                  }}
+                >
+                  Deine letzte Zahlung konnte nicht verarbeitet werden. Bitte aktualisiere deine
+                  Zahlungsmethode, um den Zugang nicht zu verlieren.
+                </Text>
+                <Text
+                  style={{
+                    fontFamily: "Inter_600SemiBold",
+                    fontSize: 13,
+                    color: "#fff",
+                    marginTop: 6,
+                    textDecorationLine: "underline",
+                  }}
+                >
+                  Zahlungsmethode aktualisieren →
+                </Text>
+              </View>
+            </Card>
+          </Pressable>
+        ) : null}
 
         {!configured ? (
           <Card style={{ marginTop: 12, flexDirection: "row", gap: 12, alignItems: "flex-start" }}>
