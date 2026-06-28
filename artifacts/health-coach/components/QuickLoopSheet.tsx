@@ -14,6 +14,7 @@ import {
 import Animated, {
   Easing,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withSpring,
   withTiming,
@@ -72,6 +73,7 @@ const SHEET_MAX_CONTENT_HEIGHT = WINDOW_HEIGHT * 0.78;
 
 export function QuickLoopSheet({ visible, onClose, onNavigate }: Props) {
   const c = useColors();
+  const reduce = useReducedMotion();
   const insets = useSafeAreaInsets();
 
   const translateY = useSharedValue(600);
@@ -79,17 +81,27 @@ export function QuickLoopSheet({ visible, onClose, onNavigate }: Props) {
 
   useEffect(() => {
     if (visible) {
-      backdropOpacity.value = withTiming(1, { duration: 240 });
-      translateY.value = withSpring(0, { damping: 22, stiffness: 260, mass: 1 });
+      backdropOpacity.value = withTiming(1, { duration: reduce ? 140 : 240 });
+      // Reduced motion: snap into place (no spring travel), backdrop just fades.
+      translateY.value = reduce
+        ? 0
+        : withSpring(0, { damping: 22, stiffness: 260, mass: 1 });
     } else {
-      backdropOpacity.value = withTiming(0, { duration: 200 });
-      translateY.value = withSpring(600, { damping: 28, stiffness: 320 });
+      backdropOpacity.value = withTiming(0, { duration: reduce ? 120 : 200 });
+      translateY.value = reduce
+        ? 600
+        : withSpring(600, { damping: 28, stiffness: 320 });
     }
-  }, [visible, translateY, backdropOpacity]);
+  }, [visible, translateY, backdropOpacity, reduce]);
 
   const close = () => {
     tapFeedback();
-    backdropOpacity.value = withTiming(0, { duration: 180 });
+    backdropOpacity.value = withTiming(0, { duration: reduce ? 120 : 180 });
+    if (reduce) {
+      translateY.value = 500;
+      setTimeout(onClose, 130);
+      return;
+    }
     translateY.value = withTiming(500, { duration: 220, easing: Easing.in(Easing.cubic) });
     setTimeout(onClose, 220);
   };

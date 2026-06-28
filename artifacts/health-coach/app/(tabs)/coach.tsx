@@ -16,6 +16,7 @@ import { useSpeech } from "@/hooks/useSpeech";
 import Animated, {
   Easing,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withRepeat,
   withTiming,
@@ -662,8 +663,13 @@ function ThinkingBubble() {
 }
 
 function Dot({ delay, color }: { delay: number; color: string }) {
+  const reduce = useReducedMotion();
   const v = useSharedValue(0);
   useEffect(() => {
+    if (reduce) {
+      v.value = 0.7;
+      return;
+    }
     const t = setTimeout(() => {
       v.value = withRepeat(
         withTiming(1, { duration: 600, easing: Easing.inOut(Easing.ease) }),
@@ -672,7 +678,7 @@ function Dot({ delay, color }: { delay: number; color: string }) {
       );
     }, delay);
     return () => clearTimeout(t);
-  }, [v, delay]);
+  }, [v, delay, reduce]);
   const style = useAnimatedStyle(() => ({ opacity: 0.3 + v.value * 0.7 }));
   return (
     <Animated.View

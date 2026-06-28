@@ -18,6 +18,7 @@ import { setAuthTokenGetter, setBaseUrl } from "@workspace/api-client-react";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { LaunchSequence } from "@/components/LaunchSequence";
+import { ToastHost } from "@/components/StatusToast";
 import { AccountSync } from "@/components/auth/AccountSync";
 import { HealthAutoSync } from "@/components/auth/HealthAutoSync";
 import { PushRegistration } from "@/components/auth/PushRegistration";
@@ -198,6 +199,7 @@ export default function RootLayout() {
                     <HealthAutoSync />
                     <PushRegistration />
                     <RootLayoutNav />
+                    <ToastHost />
                     <LaunchSequence />
                   </FoodLoopProvider>
                 </KeyboardProvider>

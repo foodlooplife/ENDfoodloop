@@ -22,6 +22,7 @@ import Animated, {
   cancelAnimation,
   Easing,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withRepeat,
   withTiming,
@@ -105,6 +106,7 @@ export function ProtocolPlayer({
   onComplete: (p: Protocol) => void;
 }) {
   const c = useColors();
+  const reduce = useReducedMotion();
   const phases = useMemo(() => (protocol ? breathPattern(protocol) : null), [protocol]);
   const total = protocol ? protocol.durationMin * 60 : 0;
 
@@ -140,6 +142,12 @@ export function ProtocolPlayer({
   // phase duration. For non-breath protocols, a calm continuous pulse.
   useEffect(() => {
     if (!protocol) return;
+    // Reduced motion: hold a calm static orb (no breathing pulse / scaling).
+    if (reduce) {
+      cancelAnimation(scale);
+      scale.value = phases ? (cyc?.scale ?? EXHALE) : 0.88;
+      return;
+    }
     if (!phases) {
       scale.value = withRepeat(
         withTiming(0.92, { duration: 2600, easing: Easing.inOut(Easing.sin) }),
@@ -156,7 +164,7 @@ export function ProtocolPlayer({
         easing: Easing.inOut(Easing.quad),
       });
     }
-  }, [protocol, phases, cyc, scale]);
+  }, [protocol, phases, cyc, scale, reduce]);
 
   const complete = React.useCallback(() => {
     if (!protocol || completedRef.current) return;

@@ -5,6 +5,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -13,6 +14,7 @@ import {
   setAnalyticsConsent,
   track,
 } from "@/lib/analytics";
+import { showToast } from "@/components/StatusToast";
 import {
   analyticsConsentGranted,
   toggleConsentBlock,
@@ -517,6 +519,34 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     () => computeScore(today, baseHistory.slice(0, -1), scoreImpact.perPillar),
     [today, baseHistory, scoreImpact],
   );
+
+  // Dezente System-Rückmeldung: nach einem Recompute (Check-in, Logging,
+  // abgeschlossenes Protokoll …) wird der neue Score kurz quittiert. Der erste
+  // Wert nach der Hydration wird übersprungen, schnelle Folgeänderungen werden
+  // zu EINER Quittung entprellt, damit es ruhig statt aufdringlich bleibt.
+  const prevScoreRef = useRef<number | null>(null);
+  const scoreToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    if (!hydrated) return;
+    const total = score.total;
+    if (prevScoreRef.current === null) {
+      prevScoreRef.current = total;
+      return;
+    }
+    if (prevScoreRef.current === total) return;
+    prevScoreRef.current = total;
+    if (scoreToastTimer.current) clearTimeout(scoreToastTimer.current);
+    scoreToastTimer.current = setTimeout(() => {
+      showToast({
+        message: "Score neu berechnet",
+        detail: `Biological Score ${total}`,
+        icon: "refresh-cw",
+      });
+    }, 420);
+    return () => {
+      if (scoreToastTimer.current) clearTimeout(scoreToastTimer.current);
+    };
+  }, [hydrated, score.total]);
 
   // ---- FoodLoop Life Score ---------------------------------------------------
   // The composite that frames the big value: the dominant scientific pillars
@@ -1181,7 +1211,17 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     (id: string) => {
       setConsents((prev) => {
         const next = toggleConsentBlock(prev, id);
+        const changed = next.find((c) => c.id === id);
         persist({ consents: next });
+        showToast({
+          message: "Einwilligung aktualisiert",
+          detail: changed
+            ? changed.enabled
+              ? "Zustimmung erteilt"
+              : "Zustimmung widerrufen"
+            : undefined,
+          icon: "shield",
+        });
         return next;
       });
     },
@@ -1400,6 +1440,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         return next;
       });
       track("connect_booking_created", { category: b.category });
+      showToast({ message: "Buchung bestätigt", icon: "calendar" });
       return id;
     },
     [persist],

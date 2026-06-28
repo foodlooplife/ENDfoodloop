@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, {
   Easing,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
@@ -25,6 +26,7 @@ const FEEDBACK = [
 
 export default function BreathworkScreen() {
   const c = useColors();
+  const reduce = useReducedMotion();
   const { completeProtocol } = useFoodLoop();
   const params = useLocalSearchParams<{ pattern?: string }>();
 
@@ -86,14 +88,21 @@ export default function BreathworkScreen() {
   useEffect(() => {
     if (stage !== "running" || !running) return;
     const ph = pattern.phases[prog.phaseIdx];
+    const glowTarget = ph.key === "in" || ph.key === "hold" ? 0.85 : 0.3;
+    // Reduced motion: snap to each phase's target without the scaling breath.
+    if (reduce) {
+      scale.value = ph.scaleTo;
+      glow.value = glowTarget;
+      return;
+    }
     scale.value = withTiming(ph.scaleTo, {
       duration: ph.seconds * 1000,
       easing: Easing.inOut(Easing.ease),
     });
-    glow.value = withTiming(ph.key === "in" || ph.key === "hold" ? 0.85 : 0.3, {
+    glow.value = withTiming(glowTarget, {
       duration: ph.seconds * 1000,
     });
-  }, [prog.phaseIdx, running, stage]);
+  }, [prog.phaseIdx, running, stage, reduce]);
 
   const circleStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   const glowStyle = useAnimatedStyle(() => ({ opacity: glow.value }));

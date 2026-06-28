@@ -5,6 +5,7 @@ import Animated, {
   Easing,
   cancelAnimation,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withDelay,
   withRepeat,
@@ -26,8 +27,13 @@ const STAGES: {
 ];
 
 function Pulse({ index, color }: { index: number; color: string }) {
+  const reduce = useReducedMotion();
   const v = useSharedValue(0);
   useEffect(() => {
+    if (reduce) {
+      v.value = 1;
+      return;
+    }
     v.value = withDelay(
       index * 420,
       withRepeat(
@@ -37,7 +43,7 @@ function Pulse({ index, color }: { index: number; color: string }) {
       ),
     );
     return () => cancelAnimation(v);
-  }, [index, v]);
+  }, [index, v, reduce]);
   const style = useAnimatedStyle(() => ({
     opacity: 0.35 + 0.65 * v.value,
     transform: [{ scale: 0.92 + 0.08 * v.value }],

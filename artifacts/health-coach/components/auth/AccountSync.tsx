@@ -1,6 +1,7 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useAuth } from "@clerk/expo";
 import { getGetMeQueryKey, useGetMe } from "@workspace/api-client-react";
+import { showToast } from "@/components/StatusToast";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 
 /**
@@ -16,6 +17,8 @@ export function AccountSync() {
     query: { queryKey: getGetMeQueryKey(), enabled: !!isSignedIn },
   });
 
+  const syncedRef = useRef(false);
+
   useEffect(() => {
     if (isSignedIn && data) {
       setAccount({
@@ -24,8 +27,13 @@ export function AccountSync() {
         name: data.name ?? null,
         role: data.role,
       });
+      if (!syncedRef.current) {
+        syncedRef.current = true;
+        showToast({ message: "Sync abgeschlossen", icon: "refresh-cw" });
+      }
     } else if (!isSignedIn) {
       setAccount(null);
+      syncedRef.current = false;
     }
   }, [isSignedIn, data, setAccount]);
 

@@ -426,6 +426,101 @@ export function PrimaryButton({
   );
 }
 
+/**
+ * Unified empty state — a calm centered placeholder for screens/sections that
+ * have no data yet. Monochrome by default; optional CTA.
+ */
+export function EmptyState({
+  icon = "inbox",
+  title,
+  message,
+  actionLabel,
+  onAction,
+  style,
+  compact,
+}: {
+  icon?: React.ComponentProps<typeof Feather>["name"];
+  title: string;
+  message?: string;
+  actionLabel?: string;
+  onAction?: () => void;
+  style?: StyleProp<ViewStyle>;
+  compact?: boolean;
+}) {
+  const c = useColors();
+  return (
+    <View style={[styles.stateWrap, compact && { paddingVertical: 24 }, style]}>
+      <View style={[styles.stateIcon, { backgroundColor: c.surfaceSunken, borderColor: c.border }]}>
+        <Feather name={icon} size={22} color={c.tertiary} />
+      </View>
+      <Text style={[styles.stateTitle, { color: c.ink }]}>{title}</Text>
+      {message ? (
+        <Text style={[styles.stateMsg, { color: c.secondary }]}>{message}</Text>
+      ) : null}
+      {actionLabel && onAction ? (
+        <Pressable
+          onPress={onAction}
+          onPressIn={tapFeedback}
+          style={({ pressed }) => [
+            styles.stateBtn,
+            { borderColor: c.border, backgroundColor: c.surface },
+            pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
+          ]}
+        >
+          <Text style={[styles.stateBtnText, { color: c.ink }]}>{actionLabel}</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * Unified error state — mirrors EmptyState but signals a failure and offers a
+ * retry. Monochrome; never alarming red (strictly black & white identity).
+ */
+export function ErrorState({
+  title = "Etwas ist schiefgelaufen",
+  message = "Bitte versuche es erneut.",
+  onRetry,
+  retryLabel = "Erneut versuchen",
+  style,
+  compact,
+}: {
+  title?: string;
+  message?: string;
+  onRetry?: () => void;
+  retryLabel?: string;
+  style?: StyleProp<ViewStyle>;
+  compact?: boolean;
+}) {
+  const c = useColors();
+  return (
+    <View style={[styles.stateWrap, compact && { paddingVertical: 24 }, style]}>
+      <View style={[styles.stateIcon, { backgroundColor: c.surfaceSunken, borderColor: c.border }]}>
+        <Feather name="alert-circle" size={22} color={c.secondary} />
+      </View>
+      <Text style={[styles.stateTitle, { color: c.ink }]}>{title}</Text>
+      {message ? (
+        <Text style={[styles.stateMsg, { color: c.secondary }]}>{message}</Text>
+      ) : null}
+      {onRetry ? (
+        <Pressable
+          onPress={onRetry}
+          onPressIn={tapFeedback}
+          style={({ pressed }) => [
+            styles.stateBtn,
+            { borderColor: c.ink, backgroundColor: c.ink },
+            pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] },
+          ]}
+        >
+          <Feather name="refresh-cw" size={15} color="#fff" />
+          <Text style={[styles.stateBtnText, { color: "#fff" }]}>{retryLabel}</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
 export function withAlpha(hex: string, alpha: number) {
   // supports #RRGGBB
   if (hex.startsWith("rgba") || hex.startsWith("rgb")) return hex;
@@ -468,5 +563,47 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_600SemiBold",
     fontSize: 16,
     color: "#fff",
+  },
+  stateWrap: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 44,
+    paddingHorizontal: 28,
+    gap: 10,
+  },
+  stateIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: StyleSheet.hairlineWidth,
+    marginBottom: 4,
+  },
+  stateTitle: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 16,
+    textAlign: "center",
+  },
+  stateMsg: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 13.5,
+    lineHeight: 20,
+    textAlign: "center",
+    maxWidth: 300,
+  },
+  stateBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    marginTop: 8,
+    paddingVertical: 11,
+    paddingHorizontal: 18,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  stateBtnText: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 14,
   },
 });

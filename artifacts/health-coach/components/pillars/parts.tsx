@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import Animated, {
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
@@ -108,6 +109,7 @@ export function FeatureSection({
   children: React.ReactNode;
 }) {
   const c = useColors();
+  const reduce = useReducedMotion();
   const [open, setOpen] = useState(defaultOpen);
   const rot = useSharedValue(defaultOpen ? 1 : 0);
   const chevron = useAnimatedStyle(() => ({
@@ -116,7 +118,8 @@ export function FeatureSection({
 
   const toggle = () => {
     tapFeedback();
-    rot.value = withTiming(open ? 0 : 1, { duration: 180 });
+    const next = open ? 0 : 1;
+    rot.value = reduce ? next : withTiming(next, { duration: 180 });
     setOpen((o) => !o);
   };
 

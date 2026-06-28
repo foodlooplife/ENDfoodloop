@@ -21,7 +21,7 @@ import {
   LoopMatchHero,
   PartnerCard,
 } from "@/components/connect/parts";
-import { tapFeedback } from "@/components/ui";
+import { EmptyState, tapFeedback } from "@/components/ui";
 import {
   demoPartners,
   useFoodLoop,
@@ -320,9 +320,12 @@ function Entdecken({ score, onGoEmpfehlen }: { score: ScoreResult; onGoEmpfehlen
         {/* Partner list */}
         <View style={{ marginTop: 16, gap: 12 }}>
           {filtered.length === 0 ? (
-            <Text style={[styles.noResults, { color: c.tertiary }]}>
-              Keine Partner für „{query || cat}". Versuch eine andere Suche.
-            </Text>
+            <EmptyState
+              icon="search"
+              title="Keine Partner gefunden"
+              message={`Für „${query || cat}" gibt es keine Treffer. Versuch eine andere Suche oder Kategorie.`}
+              compact
+            />
           ) : (
             <>
               {hero && recommended ? (

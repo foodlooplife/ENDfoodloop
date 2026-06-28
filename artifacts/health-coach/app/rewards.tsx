@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Badge, Card, SectionHeader, tapFeedback, withAlpha } from "@/components/ui";
+import { Badge, Card, EmptyState, SectionHeader, tapFeedback, withAlpha } from "@/components/ui";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { REWARD_CATALOG } from "@/lib/rewardsEngine";
@@ -177,11 +177,12 @@ export default function RewardsScreen() {
         <SectionHeader title="So verdienst du Punkte" />
         <Card style={{ paddingVertical: 6 }}>
           {ledger.length === 0 ? (
-            <View style={{ padding: 16 }}>
-              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 14, color: c.secondary, lineHeight: 20 }}>
-                Noch keine Punkte. Mach deinen Check-in, logge eine Mahlzeit oder schließe ein Training ab — Punkte erscheinen automatisch.
-              </Text>
-            </View>
+            <EmptyState
+              icon="award"
+              title="Noch keine Punkte"
+              message="Mach deinen Check-in, logge eine Mahlzeit oder schließe ein Training ab — Punkte erscheinen automatisch."
+              compact
+            />
           ) : (
             ledger
               .slice()

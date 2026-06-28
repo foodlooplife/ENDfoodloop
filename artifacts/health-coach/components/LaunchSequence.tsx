@@ -6,6 +6,7 @@ import Animated, {
   interpolate,
   runOnJS,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withDelay,
   withRepeat,
@@ -23,6 +24,7 @@ import { LogoFull } from "@/components/Logo";
  */
 export function LaunchSequence() {
   const c = useColors();
+  const reduce = useReducedMotion();
   const [gone, setGone] = useState(false);
 
   const overlay = useSharedValue(1);
@@ -31,6 +33,20 @@ export function LaunchSequence() {
   const field = useSharedValue(0);
 
   useEffect(() => {
+    // Reduced motion: no drifting light field, no logo scale — just a calm fade
+    // in then out so the cold-start still feels intentional, never busy.
+    if (reduce) {
+      field.value = 0.5;
+      logo.value = 1;
+      content.value = withTiming(1, { duration: 360 });
+      overlay.value = withDelay(
+        1500,
+        withTiming(0, { duration: 360 }, (finished) => {
+          if (finished) runOnJS(setGone)(true);
+        }),
+      );
+      return;
+    }
     field.value = withRepeat(
       withTiming(1, { duration: 5200, easing: Easing.inOut(Easing.sin) }),
       -1,
@@ -44,7 +60,7 @@ export function LaunchSequence() {
         if (finished) runOnJS(setGone)(true);
       }),
     );
-  }, [overlay, content, logo, field]);
+  }, [overlay, content, logo, field, reduce]);
 
   const overlayStyle = useAnimatedStyle(() => ({ opacity: overlay.value }));
   const contentStyle = useAnimatedStyle(() => ({

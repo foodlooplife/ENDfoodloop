@@ -13,6 +13,7 @@ import {
 import Animated, {
   Easing,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withRepeat,
   withSequence,
@@ -200,9 +201,15 @@ function WaveformBars({ color }: { color: string }) {
 }
 
 function AnimatedBar({ maxHeight, delay, color }: { maxHeight: number; delay: number; color: string }) {
+  const reduce = useReducedMotion();
   const h = useSharedValue(6);
 
   useEffect(() => {
+    // Reduced motion: a static bar at a calm mid height, no pulsing waveform.
+    if (reduce) {
+      h.value = maxHeight * 0.6;
+      return;
+    }
     const t = setTimeout(() => {
       h.value = withRepeat(
         withSequence(
@@ -214,7 +221,7 @@ function AnimatedBar({ maxHeight, delay, color }: { maxHeight: number; delay: nu
       );
     }, delay);
     return () => clearTimeout(t);
-  }, [h, maxHeight, delay]);
+  }, [h, maxHeight, delay, reduce]);
 
   const style = useAnimatedStyle(() => ({ height: h.value }));
 
