@@ -160,6 +160,12 @@ export default function ProfileScreen() {
         <SectionLabel icon="grid" title="Demo & Mehr" subtitle="Zusätzliche FoodLoop-Bereiche" />
         <View style={{ gap: 10 }}>
           <ControlRow
+            icon="shield"
+            label="Prävention & Versicherung"
+            color={c.green}
+            onPress={() => router.push("/prevention")}
+          />
+          <ControlRow
             icon="credit-card"
             label="Wallet öffnen"
             color={c.green}

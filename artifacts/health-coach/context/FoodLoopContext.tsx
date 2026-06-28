@@ -22,10 +22,12 @@ import {
   demoFeed,
   demoGroups,
   demoPartners,
+  demoPreventionOffers,
   demoProducts,
   demoWallet,
   generateHistory,
 } from "@/lib/demoData";
+import { tryShareOffer } from "@/lib/preventionHub";
 import {
   CompletedProtocol,
   CompletedSession,
@@ -106,6 +108,7 @@ interface FoodLoopState {
   sessionRatings: SessionRating[];
   partnerSuggestions: PartnerSuggestion[];
   matchFeedback: MatchFeedback[];
+  preventionRequests: string[];
 
   hydrated: boolean;
   onboarded: boolean;
@@ -163,6 +166,7 @@ interface FoodLoopState {
   rateSession: (r: Omit<SessionRating, "createdAt">) => void;
   suggestPartner: (s: Omit<PartnerSuggestion, "id" | "createdAt">) => void;
   sendMatchFeedback: (f: Omit<MatchFeedback, "id" | "createdAt">) => void;
+  requestPrevention: (offerId: string) => boolean;
   updateProfile: (p: Partial<UserProfile>) => void;
   completeOnboarding: (p: Partial<UserProfile>) => void;
   resetOnboarding: () => void;
@@ -193,6 +197,7 @@ interface Persisted {
   sessionRatings: SessionRating[];
   partnerSuggestions: PartnerSuggestion[];
   matchFeedback: MatchFeedback[];
+  preventionRequests: string[];
   onboarded: boolean;
   joinedChallenges: string[];
   likedPosts: string[];
@@ -297,6 +302,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     PartnerSuggestion[]
   >([]);
   const [matchFeedback, setMatchFeedback] = useState<MatchFeedback[]>([]);
+  const [preventionRequests, setPreventionRequests] = useState<string[]>([]);
   const [hydrated, setHydrated] = useState(false);
   const [onboarded, setOnboarded] = useState(false);
   const [joinedChallenges, setJoinedChallenges] = useState<string[]>([]);
@@ -408,7 +414,14 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         try {
           const p: Persisted = JSON.parse(raw);
           if (p.profile) setProfile(p.profile);
-          if (p.consents) setConsents(p.consents);
+          if (p.consents) {
+            // Merge any consent blocks added since the cache was written (e.g.
+            // the Prevention opt-in "H") so new opt-ins always appear.
+            const byId = new Map(p.consents.map((b) => [b.id, b]));
+            setConsents(
+              defaultConsents.map((d) => byId.get(d.id) ?? d),
+            );
+          }
           if (p.sources) setSources(p.sources);
           if (p.cart) setCart(p.cart);
           if (p.purchases) setPurchases(p.purchases);
@@ -419,6 +432,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           if (p.sessionRatings) setSessionRatings(p.sessionRatings);
           if (p.partnerSuggestions) setPartnerSuggestions(p.partnerSuggestions);
           if (p.matchFeedback) setMatchFeedback(p.matchFeedback);
+          if (p.preventionRequests) setPreventionRequests(p.preventionRequests);
           if (p.onboarded) setOnboarded(true);
           if (p.joinedChallenges) setJoinedChallenges(p.joinedChallenges);
           if (p.likedPosts) setLikedPosts(p.likedPosts);
@@ -470,6 +484,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         sessionRatings,
         partnerSuggestions,
         matchFeedback,
+        preventionRequests,
         onboarded,
         joinedChallenges,
         likedPosts,
@@ -489,7 +504,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       };
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(() => {});
     },
-    [profile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, bookings, sessionRatings, partnerSuggestions, matchFeedback, onboarded, joinedChallenges, likedPosts, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, checkin, loggedMeals, foodLogs, mealFavorites, fuelIntakes, workoutSessions, runSessions, protocolCompletions],
+    [profile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, checkin, loggedMeals, foodLogs, mealFavorites, fuelIntakes, workoutSessions, runSessions, protocolCompletions],
   );
 
   const submitCheckin = useCallback(
@@ -788,6 +803,26 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       });
     },
     [persist],
+  );
+
+  // Opt-in gated: applying for an offer only shares data when consent block H
+  // is enabled. Returns whether the request went through (false = blocked by
+  // missing opt-in or unknown offer). The reducer lives in lib/preventionHub.
+  const requestPrevention = useCallback(
+    (offerId: string) => {
+      const res = tryShareOffer(
+        consents,
+        demoPreventionOffers,
+        preventionRequests,
+        offerId,
+      );
+      if (res.ok && res.next !== preventionRequests) {
+        setPreventionRequests(res.next);
+        persist({ preventionRequests: res.next });
+      }
+      return res.ok;
+    },
+    [consents, preventionRequests, persist],
   );
 
   const addCoachMessage = useCallback((m: CoachMessage) => {
@@ -1090,6 +1125,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     setSessionRatings([]);
     setPartnerSuggestions([]);
     setMatchFeedback([]);
+    setPreventionRequests([]);
     setJoinedGroups([]);
     setEventRSVPs([]);
     setBuddyConnections([]);
@@ -1113,6 +1149,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       sessionRatings: [],
       partnerSuggestions: [],
       matchFeedback: [],
+      preventionRequests: [],
       joinedGroups: [],
       eventRSVPs: [],
       buddyConnections: [],
@@ -1153,6 +1190,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     sessionRatings,
     partnerSuggestions,
     matchFeedback,
+    preventionRequests,
     hydrated,
     onboarded,
     joinedChallenges,
@@ -1204,6 +1242,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     rateSession,
     suggestPartner,
     sendMatchFeedback,
+    requestPrevention,
     updateProfile,
     completeOnboarding,
     resetOnboarding,

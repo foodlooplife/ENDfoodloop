@@ -3,3 +3,4 @@
 - [expo-router typed routes](expo-router-typed-routes.md) — new screens fail typecheck (path not assignable) until the expo workflow regenerates route types; restart it before typechecking.
 - [Screenshots blocked by LaunchSequence](screenshot-launch-sequence.md) — app_preview reloads re-trigger the one-time launch wordmark/splash overlay and often capture only the logo; verify via typecheck + clean bundle, not screenshots.
 - [Breathwork effect mapping](breathwork-effect-mapping.md) — Mind actions move only the metric they honestly influence (breathwork→Mind adherence, walk→Move steps); never back-door a Recover bump.
+- [Consent block hydrate merge](consent-block-hydrate-merge.md) — new defaultConsents blocks need a hydrate merge over defaults by id, or returning users silently never get the new opt-in.

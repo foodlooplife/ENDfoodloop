@@ -18,6 +18,7 @@ import {
   PartnerLocation,
   PillarKey,
   PipelineStage,
+  PreventionOffer,
   Product,
   ProductCategory,
   UserProfile,
@@ -530,6 +531,7 @@ export const defaultConsents: ConsentBlock[] = [
   { id: "E", title: "Mentale Check-ins", purpose: "Mind-Score & Trends", enabled: true },
   { id: "F", title: "Partner-Empfehlungen", purpose: "Connect & Shop (ohne Datenweitergabe)", enabled: false },
   { id: "G", title: "Anonyme Forschung", purpose: "Pseudonymisierte Produktverbesserung", enabled: false },
+  { id: "H", title: "Prävention & Erstattung", purpose: "Teilen mit Kasse/Versicherung — nur nach Opt-in", enabled: false },
 ];
 
 // ---------- data sources ----------
@@ -1046,3 +1048,155 @@ export const demoCorporate: CorporateOrg = {
     },
   ],
 };
+
+// ---------- prevention hub (Prävention / Versicherung) ----------
+// Deterministic demo catalog. Subsidies are illustrative (demo only) — no real
+// insurer/employer APIs and no reimbursement processing. Every offer is framed
+// medizin-sicher (claim-free) and nothing is shared without an explicit opt-in.
+export const demoPreventionOffers: PreventionOffer[] = [
+  {
+    id: "pv-kurs-sleep",
+    title: "Schlaf- & Erholungskurs",
+    provider: "AOK · Präventionskurs §20 SGB V",
+    category: "kurs",
+    pillar: "recover",
+    pillarTags: ["recover", "mind"],
+    triggerTags: ["sleep_duration", "hrv", "subjective_recovery"],
+    summary:
+      "8-wöchiger zertifizierter Kurs zu Schlafhygiene und Erholung, vor Ort oder online.",
+    payoff: "Stärkt deine Recover-Routine (Schlaf & Erholung).",
+    subsidyCents: 12000,
+    subsidyLabel: "bis zu 100 % erstattet (2 Kurse/Jahr)",
+    requiresConsent: false,
+    evidenceNote:
+      "Zertifizierter §20-Präventionskurs. Allgemeine Wellness-Maßnahme, keine Heilbehandlung.",
+    actionLabel: "Kurs anfragen",
+  },
+  {
+    id: "pv-erstattung-yoga",
+    title: "Yoga & Stressreduktion (8 Einheiten)",
+    provider: "Techniker Krankenkasse · erstattungsfähig",
+    category: "erstattung",
+    pillar: "mind",
+    pillarTags: ["mind", "recover"],
+    triggerTags: ["stress", "mood", "focus"],
+    summary:
+      "Anerkannter Entspannungskurs; Beleg einreichen und Erstattung erhalten.",
+    payoff: "Zahlt auf deinen Mind-Score ein (Stress & Fokus).",
+    subsidyCents: 8000,
+    subsidyLabel: "bis zu 80 % erstattet",
+    requiresConsent: true,
+    evidenceNote:
+      "Allgemeine Stressreduktion. Ersetzt keine Therapie bei anhaltenden Beschwerden.",
+    actionLabel: "Erstattung beantragen",
+  },
+  {
+    id: "pv-kasse-bewegung",
+    title: "Bewegungsprogramm Rücken & Ausdauer",
+    provider: "Barmer · Krankenkassenprogramm",
+    category: "kasse",
+    pillar: "move",
+    pillarTags: ["move"],
+    triggerTags: ["activity", "goal_adherence", "load_balance"],
+    summary:
+      "Begleitetes 12-Wochen-Programm mit Check-ins, Übungsplan und Fortschritt.",
+    payoff: "Unterstützt deinen Move-Score (Aktivität & Belastung).",
+    subsidyCents: 0,
+    subsidyLabel: "kostenfrei im Tarif enthalten",
+    requiresConsent: true,
+    evidenceNote:
+      "Allgemeines Bewegungsangebot. Bei Schmerzen oder Vorerkrankungen ärztlich abklären.",
+    actionLabel: "Programm aktivieren",
+  },
+  {
+    id: "pv-corporate-bgm",
+    title: "BGM-Budget deines Arbeitgebers",
+    provider: "Helix Labs GmbH · Corporate Benefit",
+    category: "corporate",
+    pillar: "move",
+    pillarTags: ["move", "recover", "mind"],
+    triggerTags: ["activity", "stress", "goal_adherence"],
+    summary:
+      "Jährliches Gesundheitsbudget für Kurse, Studios und Recovery — frei einsetzbar.",
+    payoff: "Flexibel für Move, Recover oder Mind einsetzbar.",
+    subsidyCents: 30000,
+    subsidyLabel: "300 € Budget/Jahr",
+    requiresConsent: true,
+    evidenceNote:
+      "Arbeitgeber sieht nur aggregierte, anonymisierte Werte (n≥10) — niemals deine Einzeldaten.",
+    actionLabel: "Budget einlösen",
+  },
+  {
+    id: "pv-versicherung-zusatz",
+    title: "Zusatzversicherung Vorsorge Plus",
+    provider: "Allianz · Zusatzversicherung",
+    category: "versicherung",
+    pillar: "recover",
+    pillarTags: ["recover", "fuel", "mind"],
+    triggerTags: ["subjective_recovery", "micro_supplement"],
+    summary:
+      "Ergänzt Vorsorgeuntersuchungen, Check-ups und Gesundheitsleistungen.",
+    payoff: "Breite Absicherung für Vorsorge & Check-ups.",
+    subsidyCents: 0,
+    subsidyLabel: "Beitrag ab 12 €/Monat (Demo)",
+    requiresConsent: true,
+    evidenceNote:
+      "Versicherungsangebot, keine Gesundheitsempfehlung. Konditionen sind beispielhaft.",
+    actionLabel: "Angebot anfordern",
+  },
+  {
+    id: "pv-vorsorge-checkup",
+    title: "Gesundheits-Check-up 35+",
+    provider: "Hausärztliche Versorgung · Vorsorge",
+    category: "vorsorge",
+    pillar: "fuel",
+    pillarTags: ["fuel", "recover"],
+    triggerTags: ["micro_supplement", "calorie_consistency"],
+    summary:
+      "Regelmäßiger Vorsorge-Check (Blut, Blutdruck, Stoffwechsel) — alle 3 Jahre erstattet.",
+    payoff: "Vorsorge-Reminder rund um Stoffwechsel & Ernährung.",
+    subsidyCents: 0,
+    subsidyLabel: "Kassenleistung",
+    requiresConsent: false,
+    evidenceNote:
+      "Reiner Termin-Reminder. Befunde und Beratung erfolgen ausschließlich ärztlich.",
+    actionLabel: "Erinnerung setzen",
+    reminderCadence: "alle 3 Jahre",
+  },
+  {
+    id: "pv-bonus-programm",
+    title: "Bonusprogramm Aktiv",
+    provider: "DAK · Bonusprogramm",
+    category: "bonus",
+    pillar: "move",
+    pillarTags: ["move", "fuel", "recover"],
+    triggerTags: ["activity", "goal_adherence"],
+    summary:
+      "Sammle Punkte für gesunde Aktivitäten und Vorsorge; jährliche Prämienauszahlung.",
+    payoff: "Belohnt konsequente Move- & Vorsorge-Routinen.",
+    subsidyCents: 15000,
+    subsidyLabel: "bis zu 150 € Prämie/Jahr",
+    requiresConsent: true,
+    evidenceNote:
+      "Bonusabrechnung nutzt nur die von dir freigegebenen Nachweise — nichts darüber hinaus.",
+    actionLabel: "Punkte aktivieren",
+  },
+  {
+    id: "pv-kurs-ernaehrung",
+    title: "Ernährungskurs Ausgewogen",
+    provider: "AOK · Präventionskurs §20 SGB V",
+    category: "kurs",
+    pillar: "fuel",
+    pillarTags: ["fuel"],
+    triggerTags: ["protein", "fiber", "micro_supplement"],
+    summary:
+      "Zertifizierter Kurs zu ausgewogener Ernährung und Alltagsumsetzung.",
+    payoff: "Stärkt deinen Fuel-Score (Protein & Ballaststoffe).",
+    subsidyCents: 10000,
+    subsidyLabel: "bis zu 100 % erstattet",
+    requiresConsent: false,
+    evidenceNote:
+      "Allgemeine Ernährungsbildung, keine Diät- oder Heilversprechen.",
+    actionLabel: "Kurs anfragen",
+  },
+];
