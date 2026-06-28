@@ -23,4 +23,5 @@
 - [LLM Coach transport (RN SSE)](llm-coach-transport.md) — Coach LLM streams via XHR (RN fetch has no body); chips/fallback always deterministic; safety before+after; consent `ai_processing`/block J gated; LLM only explains, never recomputes score.
 - [Open Food Facts search endpoint](off-search-endpoint.md) — use search-a-licious for OFF text search (cgi/search.pl hangs 30s+ over undici); v2 product API for barcode; hits[] shape, brands is string[].
 - [SVG Defs unique ids](svg-defs-unique-ids.md) — shared react-native-svg components must derive ClipPath/gradient ids from useId; hardcoded ids collide across concurrent instances on web (typecheck/bundle won't catch).
+- [Expo App Store config & permissions](expo-appstore-config.md) — autolinked native modules ship even if unused (remove them); location/mic iOS usage strings go in ios.infoPlist; eas.json supports JSON5 comments; appVersionSource:local → buildNumber/versionCode from app.json.
 - [Metabolism fingerprint (adaptive TDEE)](metabolism-fingerprint.md) — TDEE from energy balance (intake − weight-slope×7700); slope MUST key on calendar dates, not array indices, or gapped weigh-ins distort it.
