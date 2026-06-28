@@ -92,6 +92,7 @@ export default function TodayScreen() {
     history,
     recommendations,
     feedbackReminder,
+    activeTravelPlan,
   } = useFoodLoop();
 
   const reminderProduct = feedbackReminder
@@ -321,6 +322,54 @@ export default function TodayScreen() {
             <Feather name="chevron-right" size={20} color={checkin ? c.tertiary : withAlpha("#FFFFFF", 0.6)} />
           </Card>
         </Animated.View>
+
+        {/* Travel Mode — active-trip adjustments */}
+        {activeTravelPlan ? (
+          <>
+            <View style={{ height: 12 }} />
+            <Animated.View entering={FadeInDown.delay(180).duration(520)}>
+              <Card onPress={() => router.push("/travel" as never)}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                  <View style={[styles.checkinIcon, { backgroundColor: withAlpha(c.ink, 0.06) }]}>
+                    <Feather name="navigation" size={20} color={c.ink} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                      <Text style={{ fontFamily: "Inter_700Bold", fontSize: 16, color: c.ink }}>
+                        Travel Mode aktiv
+                      </Text>
+                      <View style={{ backgroundColor: c.ink, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 }}>
+                        <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 10, color: "#fff", letterSpacing: 0.3 }}>
+                          {activeTravelPlan.destination.toUpperCase()}
+                        </Text>
+                      </View>
+                    </View>
+                    <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary, marginTop: 3, lineHeight: 18 }}>
+                      {activeTravelPlan.summary}
+                    </Text>
+                  </View>
+                  <Feather name="chevron-right" size={20} color={c.tertiary} />
+                </View>
+                <View style={{ flexDirection: "row", gap: 8, marginTop: 14 }}>
+                  {[
+                    { label: "Schlaf", value: `${activeTravelPlan.bedtimeShifted} Uhr` },
+                    { label: "Koffein bis", value: `${activeTravelPlan.caffeineCutoffShifted} Uhr` },
+                    { label: "Schritte", value: activeTravelPlan.stepGoal.toLocaleString("de-DE") },
+                  ].map((s) => (
+                    <View key={s.label} style={{ flex: 1, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 10 }}>
+                      <Text style={{ fontFamily: "Inter_700Bold", fontSize: 15, color: c.ink, letterSpacing: -0.3 }}>
+                        {s.value}
+                      </Text>
+                      <Text style={{ fontFamily: "Inter_500Medium", fontSize: 11, color: c.tertiary, marginTop: 2 }}>
+                        {s.label}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              </Card>
+            </Animated.View>
+          </>
+        ) : null}
 
         {/* Feedback reminder — close the Score-to-Cart loop */}
         {feedbackReminder && reminderProduct ? (

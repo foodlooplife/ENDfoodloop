@@ -7,7 +7,7 @@
 // The Biological Score in scoreEngine.ts remains the single source of truth;
 // these engines never change it, they interpret it.
 
-import { DayMetrics, Protocol } from "./types";
+import { DayMetrics, Protocol, Trip } from "./types";
 
 // ---------- math + deterministic helpers ----------
 export function clamp(v: number, min = 0, max = 100) {
@@ -1506,5 +1506,238 @@ export function mentalNextAction(
     durationMin: 20,
     ctaLabel: "Walk-Timer starten",
     href: "/focus?mode=walk",
+  };
+}
+
+// ============================================================
+// TRAVEL MODE
+// ------------------------------------------------------------
+// Deterministically adapts the daily plan for a trip. Everything is derived
+// from the trip's timezone offset + travel date + the existing demo metrics —
+// no real flight/maps/weather integration. Wording stays wellness-safe (no
+// medical claims). East = phase advance (clock ahead, harder), West = phase
+// delay (clock behind, easier).
+// ============================================================
+
+export type JetlagDirection = "ost" | "west" | "keine";
+
+export interface TravelAdjustment {
+  id: string;
+  icon: string; // Feather icon name
+  title: string;
+  detail: string; // concrete, actionable recommendation
+  why: string; // short, plain-language rationale
+}
+
+export interface TravelPlan {
+  destination: string;
+  tzOffsetHours: number; // signed, rounded
+  direction: JetlagDirection;
+  directionLabel: string; // "Ostwärts" / "Westwärts" / "Gleiche Zeitzone"
+  severity: "leicht" | "moderat" | "stark";
+  adjustDays: number; // estimated days to fully adapt
+  departureLabel: string; // "heute" / "morgen" / "in N Tagen"
+  bedtimeHome: string; // "HH:MM"
+  bedtimeShifted: string; // "HH:MM"
+  bedtimeShiftMin: number; // signed; negative = earlier (advance), positive = later (delay)
+  caffeineCutoffHome: string;
+  caffeineCutoffShifted: string;
+  stepGoalBase: number;
+  stepGoal: number;
+  adjustments: TravelAdjustment[];
+  summary: string; // single line for the Today banner
+  safetyNote: string;
+}
+
+function timeToMinutes(t: string): number {
+  const [h, m] = t.split(":").map(Number);
+  return (h || 0) * 60 + (m || 0);
+}
+
+function round500(n: number): number {
+  return Math.round(n / 500) * 500;
+}
+
+/** Whole-day difference between two YYYY-MM-DD dates (to - from). */
+function isoDiffDays(fromISO: string, toISO: string): number {
+  const [fy, fm, fd] = fromISO.split("-").map(Number);
+  const [ty, tm, td] = toISO.split("-").map(Number);
+  const a = Date.UTC(fy, (fm || 1) - 1, fd || 1);
+  const b = Date.UTC(ty, (tm || 1) - 1, td || 1);
+  return Math.round((b - a) / 86400000);
+}
+
+function relativeDayLabel(diff: number): string {
+  if (diff <= 0) return "heute";
+  if (diff === 1) return "morgen";
+  if (diff === 2) return "übermorgen";
+  return `in ${diff} Tagen`;
+}
+
+function travelWorkoutLine(severity: TravelPlan["severity"]): string {
+  if (severity === "stark")
+    return "Mobility-Flow: 8–10 Min Dehnen + ruhige Atmung, am Ankunftstag keine intensive Belastung.";
+  if (severity === "moderat")
+    return "Bodyweight-Zirkel, locker: 3× (10 Kniebeugen, 8 Liegestütze, 20 s Plank, 30 s Hampelmänner).";
+  return "Hotelgym oder Bodyweight: 4× (12 Kniebeugen, 10 Liegestütze, 12 Ausfallschritte/Seite, 30 s Plank).";
+}
+
+/**
+ * Deterministic Travel-Mode plan for a trip. Pure function of the trip, today's
+ * metrics, the recent history (step baseline) and today's Recover pillar score.
+ */
+export function buildTravelPlan(
+  trip: Trip,
+  day: DayMetrics,
+  hist: DayMetrics[],
+  recoverScore: number,
+): TravelPlan {
+  const off = Math.round(trip.tzOffsetHours);
+  const mag = Math.abs(off);
+  const direction: JetlagDirection = off > 0 ? "ost" : off < 0 ? "west" : "keine";
+  const directionLabel =
+    direction === "ost" ? "Ostwärts" : direction === "west" ? "Westwärts" : "Gleiche Zeitzone";
+  const severity: TravelPlan["severity"] = mag >= 6 ? "stark" : mag >= 3 ? "moderat" : "leicht";
+  // East adapts ~1 day per timezone; West phase-delays and adapts a bit faster.
+  const adjustDays =
+    direction === "keine" ? 0 : Math.max(1, Math.round(mag * (direction === "ost" ? 1 : 0.66)));
+
+  const diff = isoDiffDays(day.date, trip.departureDate);
+  const departureLabel = relativeDayLabel(diff);
+
+  // Bedtime anchor (same model the Recover engines use), then shift toward the
+  // destination: earlier for east (advance), later for west (delay).
+  const bedtimeHomeMin = 22 * 60 + 45 + Math.round((82 - day.sleepConsistency) * 1.2);
+  const shiftMagMin = clamp(mag * 20, 0, 90);
+  const bedtimeShiftMin = direction === "ost" ? -shiftMagMin : direction === "west" ? shiftMagMin : 0;
+  const bedtimeHome = minutesToTime(bedtimeHomeMin);
+  const bedtimeShifted = minutesToTime(bedtimeHomeMin + bedtimeShiftMin);
+
+  // Caffeine cutoff tracks the shifted sleep schedule.
+  const caf = caffeineModel(day, recoverScore);
+  const caffeineCutoffHome = caf.cutoff;
+  const caffeineCutoffShifted = minutesToTime(timeToMinutes(caf.cutoff) + bedtimeShiftMin);
+
+  // Step goal from the recent baseline, tempered on heavier jetlag.
+  const baseSteps = Math.round(mean(hist.slice(-14).map((d) => d.steps)) || day.steps);
+  const stepFactor = severity === "stark" ? 0.7 : severity === "moderat" ? 0.85 : 1;
+  const stepGoalBase = round500(baseSteps);
+  const stepGoal = Math.max(4000, round500(baseSteps * stepFactor));
+
+  const lightTip =
+    direction === "ost"
+      ? "Suche am Zielort morgens helles Tageslicht und meide grelles Licht am späten Abend — das zieht deine innere Uhr nach vorne."
+      : direction === "west"
+        ? "Hol dir am Zielort abends Licht und meide frühes Morgenlicht — das verschiebt deine innere Uhr nach hinten."
+        : "Behalte deinen gewohnten Licht- und Schlafrhythmus bei — keine Zeitumstellung nötig.";
+
+  const adjustments: TravelAdjustment[] = [
+    {
+      id: "sleep",
+      icon: "moon",
+      title: "Schlafenszeit anpassen",
+      detail:
+        direction === "keine"
+          ? `Bleib bei deiner Schlafenszeit gegen ${bedtimeHome} Uhr.`
+          : `Verschiebe deine Schlafenszeit um ${Math.abs(bedtimeShiftMin)} Min ${
+              bedtimeShiftMin < 0 ? "nach vorne" : "nach hinten"
+            } — Zielzeit ${bedtimeShifted} Uhr (vorher ${bedtimeHome} Uhr).`,
+      why: `${directionLabel}${mag ? ` ${mag} h` : ""} → ${
+        direction === "ost"
+          ? "innere Uhr nach vorne"
+          : direction === "west"
+            ? "innere Uhr nach hinten"
+            : "kein Versatz"
+      }. Plane ~${adjustDays} ${adjustDays === 1 ? "Tag" : "Tage"} zur Anpassung.`,
+    },
+    {
+      id: "light",
+      icon: "sun",
+      title: "Lichtexposition steuern",
+      detail: lightTip,
+      why: "Tageslicht ist der stärkste Taktgeber für deine innere Uhr.",
+    },
+    {
+      id: "caffeine",
+      icon: "coffee",
+      title: "Koffeinfenster verschieben",
+      detail:
+        direction === "keine"
+          ? `Letztes Koffein wie gewohnt bis ${caffeineCutoffHome} Uhr.`
+          : `Letztes Koffein bis ${caffeineCutoffShifted} Uhr (statt ${caffeineCutoffHome} Uhr) — angepasst an die neue Schlafenszeit.`,
+      why: "Koffein zu nah an der verschobenen Schlafenszeit blockiert den Tiefschlaf.",
+    },
+    {
+      id: "meals",
+      icon: "clock",
+      title: "Mahlzeiten-Timing",
+      detail:
+        direction === "ost"
+          ? "Iss am Reisetag etwas früher und halte das Abendessen leicht — stelle deine Mahlzeiten zügig auf die lokale Zeit um."
+          : direction === "west"
+            ? "Schiebe deine Mahlzeiten etwas nach hinten und iss am Zielort konsequent nach lokaler Zeit."
+            : "Behalte deine gewohnten Essenszeiten bei.",
+      why: "Mahlzeiten sind ein Zeitgeber — lokale Essenszeiten beschleunigen die Anpassung.",
+    },
+    {
+      id: "hydration",
+      icon: "droplet",
+      title: "Hydration",
+      detail:
+        "Trinke am Reisetag alle 1–2 Stunden ein Glas Wasser und plane ~0,5 L extra ein; Alkohol und zu viel Koffein meiden.",
+      why: "Reisen — besonders Flüge — trocknet aus und verstärkt Jetlag-Symptome.",
+    },
+    {
+      id: "recovery",
+      icon: "heart",
+      title: "Recovery-Reminder",
+      detail:
+        recoverScore < 55
+          ? "Deine Recovery ist aktuell niedrig — plane am Reisetag einen NSDR-/Atem-Block und einen ruhigen ersten Abend ein."
+          : "Plane kurze Bewegungspausen und am Ankunftstag eine 10-Min-Atemübung zum Herunterfahren.",
+      why: "Reise-Stress plus Zeitversatz erhöhen die Belastung — bewusste Erholung gleicht aus.",
+    },
+    {
+      id: "workout",
+      icon: "activity",
+      title: severity === "leicht" ? "Hotelgym / Bodyweight" : "Leichtes Reise-Workout",
+      detail: travelWorkoutLine(severity),
+      why: "Leichte Bewegung am Zielort hilft, die innere Uhr zu stellen — keine harte Einheit bei Jetlag.",
+    },
+    {
+      id: "steps",
+      icon: "trending-up",
+      title: "Schrittziel anpassen",
+      detail: `Zielschritte heute: ${stepGoal.toLocaleString("de-DE")} (statt ${stepGoalBase.toLocaleString(
+        "de-DE",
+      )}). Nutze sie für Spaziergänge im Tageslicht.`,
+      why: "Ein moderat angepasstes Ziel respektiert die Reisebelastung, hält dich aber in Bewegung.",
+    },
+  ];
+
+  const summary =
+    direction === "keine"
+      ? `Du reist ${departureLabel} nach ${trip.destination} — gleiche Zeitzone, dein Rhythmus bleibt.`
+      : `Du reist ${departureLabel} nach ${trip.destination} (${off > 0 ? "+" : ""}${off} h, ${directionLabel.toLowerCase()}) — Schlafenszeit, Koffeinfenster und Training sind angepasst.`;
+
+  return {
+    destination: trip.destination,
+    tzOffsetHours: off,
+    direction,
+    directionLabel,
+    severity,
+    adjustDays,
+    departureLabel,
+    bedtimeHome,
+    bedtimeShifted,
+    bedtimeShiftMin,
+    caffeineCutoffHome,
+    caffeineCutoffShifted,
+    stepGoalBase,
+    stepGoal,
+    adjustments,
+    summary,
+    safetyNote:
+      "FoodLoop ist ein Wellness-Produkt und ersetzt keine medizinische Beratung. Bei zeitgebundener Medikamenteneinnahme kläre Reise-Anpassungen ärztlich ab.",
   };
 }

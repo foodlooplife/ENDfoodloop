@@ -93,10 +93,13 @@ import {
   RunSession,
   ScoreResult,
   SessionRating,
+  Trip,
   UserProfile,
   WalletEntry,
   WorkoutSession,
 } from "@/lib/types";
+
+import { buildTravelPlan, TravelPlan } from "@/lib/pillarEngines";
 
 let __idCounter = 0;
 const uid = () => `${Date.now().toString(36)}-${(__idCounter++).toString(36)}`;
@@ -200,6 +203,12 @@ interface FoodLoopState {
   toggleEventRSVP: (id: string) => void;
   requestBuddy: (id: string) => void;
   sendEventFeedback: (f: Omit<EventFeedback, "id" | "createdAt">) => void;
+  trip: Trip | null;
+  travelActive: boolean;
+  activeTravelPlan: TravelPlan | null;
+  setTrip: (t: Omit<Trip, "id" | "createdAt">) => void;
+  clearTrip: () => void;
+  toggleTravelActive: (active: boolean) => void;
   reseed: () => void;
 }
 
@@ -238,6 +247,8 @@ interface Persisted {
   workoutSessions: WorkoutSession[];
   runSessions: RunSession[];
   protocolCompletions: PillarProtocolCompletion[];
+  trip: Trip | null;
+  travelActive: boolean;
 }
 
 export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
@@ -252,6 +263,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const [protocolCompletions, setProtocolCompletions] = useState<
     PillarProtocolCompletion[]
   >([]);
+  const [trip, setTripState] = useState<Trip | null>(null);
+  const [travelActive, setTravelActive] = useState(false);
 
   // Today's metrics = generated baseline, overridden by the subjective check-in
   // and augmented by meals logged today (Foto-Logging). The score is genuinely
@@ -427,6 +440,12 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     return computeLifeScore(score, history, lifeSignals, prevTotal);
   }, [score, history, lifeSignals]);
 
+  // Deterministic Travel-Mode plan, derived only when a trip is set and active.
+  const activeTravelPlan = useMemo<TravelPlan | null>(() => {
+    if (!trip || !travelActive) return null;
+    return buildTravelPlan(trip, today, history, score.pillars.recover.score);
+  }, [trip, travelActive, today, history, score]);
+
   const walletAvail = useMemo(
     () => walletAvailableCents(walletEntries),
     [walletEntries],
@@ -580,6 +599,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           if (p.runSessions?.length) setRunSessions(p.runSessions);
           if (p.protocolCompletions?.length)
             setProtocolCompletions(p.protocolCompletions);
+          if (p.trip) setTripState(p.trip);
+          if (typeof p.travelActive === "boolean") setTravelActive(p.travelActive);
           if (p.completedPlan?.length) {
             setPlan((prev) =>
               prev.map((a) => ({ ...a, done: p.completedPlan.includes(a.id) })),
@@ -625,11 +646,13 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         workoutSessions,
         runSessions,
         protocolCompletions,
+        trip,
+        travelActive,
         ...patch,
       };
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(() => {});
     },
-    [profile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, checkin, loggedMeals, foodLogs, mealFavorites, fuelIntakes, workoutSessions, runSessions, protocolCompletions],
+    [profile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, checkin, loggedMeals, foodLogs, mealFavorites, fuelIntakes, workoutSessions, runSessions, protocolCompletions, trip, travelActive],
   );
 
   const submitCheckin = useCallback(
@@ -649,6 +672,30 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     setCheckin(null);
     persist({ checkin: null });
   }, [persist]);
+
+  const setTrip = useCallback(
+    (t: Omit<Trip, "id" | "createdAt">) => {
+      const next: Trip = { ...t, id: uid(), createdAt: Date.now() };
+      setTripState(next);
+      setTravelActive(true);
+      persist({ trip: next, travelActive: true });
+    },
+    [persist],
+  );
+
+  const clearTrip = useCallback(() => {
+    setTripState(null);
+    setTravelActive(false);
+    persist({ trip: null, travelActive: false });
+  }, [persist]);
+
+  const toggleTravelActive = useCallback(
+    (active: boolean) => {
+      setTravelActive(active);
+      persist({ travelActive: active });
+    },
+    [persist],
+  );
 
   const logMeal = useCallback(
     (m: Omit<LoggedMeal, "id" | "at" | "date">) => {
@@ -1286,6 +1333,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     setWorkoutSessions([]);
     setRunSessions([]);
     setProtocolCompletions([]);
+    setTripState(null);
+    setTravelActive(false);
     persist({
       completedPlan: [],
       cart: [],
@@ -1311,6 +1360,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       workoutSessions: [],
       runSessions: [],
       protocolCompletions: [],
+      trip: null,
+      travelActive: false,
     });
   }, [score, persist]);
 
@@ -1407,6 +1458,12 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     toggleEventRSVP,
     requestBuddy,
     sendEventFeedback,
+    trip,
+    travelActive,
+    activeTravelPlan,
+    setTrip,
+    clearTrip,
+    toggleTravelActive,
     reseed,
   };
 

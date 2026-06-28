@@ -44,8 +44,9 @@ import {
   windDownPlan,
   recoveryConnections,
   protocolEffectEstimate,
+  buildTravelPlan,
 } from "./pillarEngines";
-import type { Protocol } from "./types";
+import type { Protocol, Trip } from "./types";
 
 // ---------- fixtures ----------
 
@@ -378,4 +379,62 @@ test("protocolEffectEstimate is deterministic and finite", () => {
   };
   assert.deepEqual(protocolEffectEstimate(proto), protocolEffectEstimate(proto));
   assertAllFinite(protocolEffectEstimate(proto));
+});
+
+// ============================================================
+// Travel Mode — buildTravelPlan
+// ============================================================
+
+function mkTrip(over: Partial<Trip> = {}): Trip {
+  return {
+    id: "trip-1",
+    destination: "New York",
+    tzOffsetHours: -6,
+    departureDate: "2026-06-30",
+    createdAt: 0,
+    ...over,
+  };
+}
+
+test("buildTravelPlan is deterministic for the same input", () => {
+  const day = mkDay();
+  const hist = histWithLoads(Array.from({ length: 14 }, () => 80));
+  const trip = mkTrip();
+  assert.deepEqual(buildTravelPlan(trip, day, hist, 60), buildTravelPlan(trip, day, hist, 60));
+  assertAllFinite(buildTravelPlan(trip, day, hist, 60));
+});
+
+test("east travel is phase-advance (earlier bedtime) and adapts ~1 day per tz", () => {
+  const day = mkDay();
+  const hist = histWithLoads(Array.from({ length: 14 }, () => 80));
+  const plan = buildTravelPlan(mkTrip({ tzOffsetHours: 8 }), day, hist, 60);
+  assert.equal(plan.direction, "ost");
+  assert.equal(plan.adjustDays, 8);
+  assert.ok(plan.bedtimeShiftMin < 0, "east must shift bedtime earlier (advance)");
+});
+
+test("west travel is phase-delay (later bedtime) and adapts faster than east", () => {
+  const day = mkDay();
+  const hist = histWithLoads(Array.from({ length: 14 }, () => 80));
+  const west = buildTravelPlan(mkTrip({ tzOffsetHours: -8 }), day, hist, 60);
+  const east = buildTravelPlan(mkTrip({ tzOffsetHours: 8 }), day, hist, 60);
+  assert.equal(west.direction, "west");
+  assert.equal(west.adjustDays, 5);
+  assert.ok(west.bedtimeShiftMin > 0, "west must shift bedtime later (delay)");
+  assert.ok(west.adjustDays < east.adjustDays, "east adaptation should take longer than west");
+});
+
+test("offset 0 means no jetlag and no shift", () => {
+  const day = mkDay();
+  const hist = histWithLoads(Array.from({ length: 14 }, () => 80));
+  const plan = buildTravelPlan(mkTrip({ tzOffsetHours: 0 }), day, hist, 60);
+  assert.equal(plan.direction, "keine");
+  assert.equal(plan.adjustDays, 0);
+  assert.equal(plan.bedtimeShiftMin, 0);
+  assert.equal(plan.bedtimeHome, plan.bedtimeShifted);
+});
+
+test("buildTravelPlan stays finite on a minimal history", () => {
+  const day = mkDay();
+  assertAllFinite(buildTravelPlan(mkTrip(), day, [day], 50));
 });

@@ -618,6 +618,19 @@ export interface DailyCheckin {
   at: number; // timestamp
 }
 
+/**
+ * A user-created trip for Travel Mode. Everything downstream is derived
+ * deterministically from the timezone offset + existing demo metrics — no real
+ * flight/maps/weather integration.
+ */
+export interface Trip {
+  id: string;
+  destination: string; // free-text city / place name
+  tzOffsetHours: number; // signed offset of the destination vs. home (e.g. Tokyo = +8)
+  departureDate: string; // YYYY-MM-DD
+  createdAt: number;
+}
+
 export type WalletEntryType = "credit" | "debit" | "hold" | "reversal";
 
 export interface WalletEntry {

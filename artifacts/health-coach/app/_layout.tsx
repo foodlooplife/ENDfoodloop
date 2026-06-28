@@ -70,6 +70,10 @@ function RootLayoutNav() {
         name="lab-timeline"
         options={{ title: "Lab Timeline", presentation: "card" }}
       />
+      <Stack.Screen
+        name="travel"
+        options={{ title: "Travel Mode", presentation: "card" }}
+      />
       <Stack.Screen name="protocol/[id]" options={{ headerShown: false, presentation: "modal" }} />
       <Stack.Screen name="shop" options={{ headerShown: false, presentation: "card" }} />
       <Stack.Screen name="product/[id]" options={{ headerShown: false, presentation: "card" }} />

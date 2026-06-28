@@ -190,6 +190,12 @@ export default function ProfileScreen() {
             onPress={() => router.push("/lab-timeline")}
           />
           <ControlRow
+            icon="navigation"
+            label="Travel Mode"
+            color={c.ink}
+            onPress={() => router.push("/travel" as never)}
+          />
+          <ControlRow
             icon="trending-up"
             label="Investor-Demo öffnen"
             color={c.indigo}
