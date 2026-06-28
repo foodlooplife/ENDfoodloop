@@ -96,6 +96,25 @@ const UNLOCK_DISMISS_MS = 4000;
  */
 const CHECKOUT_PENDING_KEY = "foodloop_checkout_pending_v1";
 
+/**
+ * Per-price persisted checkout session. When the user taps Subscribe we store
+ * the Stripe checkout URL (namespaced by priceId) BEFORE opening the in-app
+ * browser. If the app is force-quit while the browser is open, the in-memory
+ * `busyTier` lock is lost — so on the next launch we surface a "Checkout
+ * fortsetzen" card for that exact plan instead of a fresh Subscribe button,
+ * re-opening the same session rather than risking a second checkout. The
+ * server-side idempotency key already prevents a duplicate subscription; this
+ * is the belt-and-suspenders client guard. Sessions older than 24 h are
+ * treated as stale and discarded. The key is namespaced by priceId so an
+ * upgrade from one plan to another tracks the right session.
+ */
+const CHECKOUT_SESSION_PREFIX = "foodloop_checkout_session_v1:";
+const CHECKOUT_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+
+type PersistedCheckout = { url: string; returnUrl: string; ts: number };
+
+const sessionKeyFor = (priceId: string) => `${CHECKOUT_SESSION_PREFIX}${priceId}`;
+
 function UnlockCard({
   tier,
   planName,
@@ -272,6 +291,10 @@ export default function MembershipScreen() {
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showUnlock, setShowUnlock] = useState(false);
+  // Resumable checkout sessions keyed by priceId — populated from AsyncStorage
+  // on mount/resume so an interrupted (force-quit) checkout shows a "Checkout
+  // fortsetzen" card instead of a fresh Subscribe button.
+  const [resumable, setResumable] = useState<Record<string, PersistedCheckout>>({});
   // Guards the recovery sync so a focus + AppState "active" burst (or repeated
   // resumes) can't fire overlapping syncs.
   const recoveringRef = useRef(false);
@@ -360,8 +383,75 @@ export default function MembershipScreen() {
     }
   }, [syncEntitlement, refresh, triggerUnlock]);
 
+  /**
+   * Drop a persisted checkout session for a single price (both from storage and
+   * the in-memory map). Called once a checkout completes or is cancelled so the
+   * "Checkout fortsetzen" card disappears.
+   */
+  const clearCheckoutSession = useCallback(async (priceId: string) => {
+    await AsyncStorage.removeItem(sessionKeyFor(priceId)).catch(() => {});
+    setResumable((prev) => {
+      if (!(priceId in prev)) return prev;
+      const next = { ...prev };
+      delete next[priceId];
+      return next;
+    });
+  }, []);
+
+  /**
+   * Load all persisted checkout sessions, dropping any that are stale (>24 h)
+   * or malformed. Runs on mount and on every foreground transition so a
+   * checkout interrupted by a force-quit re-surfaces as a resume card.
+   */
+  const loadResumableSessions = useCallback(async () => {
+    let keys: readonly string[] = [];
+    try {
+      keys = await AsyncStorage.getAllKeys();
+    } catch {
+      return;
+    }
+    const sessionKeys = keys.filter((k) => k.startsWith(CHECKOUT_SESSION_PREFIX));
+    if (sessionKeys.length === 0) {
+      setResumable((prev) => (Object.keys(prev).length === 0 ? prev : {}));
+      return;
+    }
+    let entries: readonly [string, string | null][] = [];
+    try {
+      entries = await AsyncStorage.multiGet(sessionKeys);
+    } catch {
+      return;
+    }
+    const now = Date.now();
+    const next: Record<string, PersistedCheckout> = {};
+    const expired: string[] = [];
+    for (const [key, val] of entries) {
+      const priceId = key.slice(CHECKOUT_SESSION_PREFIX.length);
+      if (!val) {
+        expired.push(key);
+        continue;
+      }
+      try {
+        const parsed = JSON.parse(val) as PersistedCheckout;
+        if (
+          parsed &&
+          typeof parsed.url === "string" &&
+          typeof parsed.ts === "number" &&
+          now - parsed.ts < CHECKOUT_SESSION_TTL_MS
+        ) {
+          next[priceId] = parsed;
+        } else {
+          expired.push(key);
+        }
+      } catch {
+        expired.push(key);
+      }
+    }
+    if (expired.length) await AsyncStorage.multiRemove(expired).catch(() => {});
+    setResumable(next);
+  }, []);
+
   const openInBrowser = useCallback(
-    async (url: string, returnUrl: string, isCheckout = false) => {
+    async (url: string, returnUrl: string, priceId?: string) => {
       // Persist that a billing session is in-flight BEFORE handing control to
       // the external browser. If the app is force-quit while Stripe is open or
       // mid-sync, this marker survives and triggers a recovery sync on relaunch.
@@ -371,6 +461,9 @@ export default function MembershipScreen() {
         return;
       }
       const result = await WebBrowser.openAuthSessionAsync(url, returnUrl);
+      // The browser closed (completed or cancelled), so this checkout session is
+      // no longer in-flight — drop its resume card.
+      if (priceId) await clearCheckoutSession(priceId);
       // On success (checkout completed OR portal change saved) the browser was
       // redirected to our custom scheme. Run the direct-Stripe sync to pick up
       // the new/changed subscription immediately, before the webhook fires.
@@ -383,7 +476,7 @@ export default function MembershipScreen() {
         refresh();
       }
     },
-    [refresh, syncAndRefresh],
+    [refresh, syncAndRefresh, clearCheckoutSession],
   );
 
   /**
@@ -415,11 +508,15 @@ export default function MembershipScreen() {
     // Run once on mount (covers the relaunch-after-kill case) and again every
     // time the app transitions back to "active".
     recoverPendingCheckout();
+    loadResumableSessions();
     const sub = AppState.addEventListener("change", (state) => {
-      if (state === "active") recoverPendingCheckout();
+      if (state === "active") {
+        recoverPendingCheckout();
+        loadResumableSessions();
+      }
     });
     return () => sub.remove();
-  }, [recoverPendingCheckout]);
+  }, [recoverPendingCheckout, loadResumableSessions]);
 
   const onSubscribe = useCallback(
     async (plan: BillingPlan) => {
@@ -440,7 +537,14 @@ export default function MembershipScreen() {
             cancelUrl: appTarget,
           },
         });
-        await openInBrowser(url, appTarget, true);
+        // Persist the session URL (namespaced by priceId) BEFORE opening the
+        // browser so a force-quit mid-flow leaves us a resume card on relaunch.
+        await AsyncStorage.setItem(
+          sessionKeyFor(price.id),
+          JSON.stringify({ url, returnUrl: appTarget, ts: Date.now() } satisfies PersistedCheckout),
+        ).catch(() => {});
+        setResumable((prev) => ({ ...prev, [price.id]: { url, returnUrl: appTarget, ts: Date.now() } }));
+        await openInBrowser(url, appTarget, price.id);
       } catch {
         setError("Checkout konnte nicht gestartet werden. Bitte erneut versuchen.");
       } finally {
@@ -450,6 +554,36 @@ export default function MembershipScreen() {
     [checkout, openInBrowser],
   );
 
+  /**
+   * Re-open a checkout that was interrupted by a force-quit. Reuses the exact
+   * same persisted Stripe session URL rather than creating a new checkout, so
+   * the user lands back in the original flow (and the server idempotency key
+   * still guards against duplicate subscriptions).
+   */
+  const onResume = useCallback(
+    async (plan: BillingPlan, priceId: string, session: PersistedCheckout) => {
+      tapFeedback();
+      setError(null);
+      setBusyTier(plan.tier);
+      try {
+        await openInBrowser(session.url, session.returnUrl, priceId);
+      } catch {
+        setError("Checkout konnte nicht fortgesetzt werden. Bitte erneut versuchen.");
+      } finally {
+        setBusyTier(null);
+      }
+    },
+    [openInBrowser],
+  );
+
+  const onDiscardResume = useCallback(
+    (priceId: string) => {
+      tapFeedback();
+      clearCheckoutSession(priceId);
+    },
+    [clearCheckoutSession],
+  );
+
   const onManage = useCallback(async () => {
     tapFeedback();
     setError(null);
@@ -457,7 +591,7 @@ export default function MembershipScreen() {
     try {
       const appTarget = Linking.createURL("/membership");
       const { url } = await portal.mutateAsync({ data: { returnUrl: appTarget } });
-      await openInBrowser(url, appTarget, false);
+      await openInBrowser(url, appTarget);
     } catch {
       setError("Verwaltung konnte nicht geöffnet werden. Bitte erneut versuchen.");
     } finally {
@@ -665,6 +799,7 @@ export default function MembershipScreen() {
               const isCurrent = plan.tier === currentTier;
               const isFree = plan.tier === "free";
               const busy = busyTier === plan.tier;
+              const resumeSession = price ? resumable[price.id] : undefined;
               return (
                 <Card key={plan.tier} style={{ gap: 14 }}>
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
@@ -722,7 +857,64 @@ export default function MembershipScreen() {
                         Dein aktueller Plan
                       </Text>
                     </View>
-                  ) : isFree ? null : (
+                  ) : isFree ? null : resumeSession && price ? (
+                    <View style={{ gap: 10 }}>
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "flex-start",
+                          gap: 10,
+                          padding: 12,
+                          borderRadius: 12,
+                          backgroundColor: withAlpha(c.ink, 0.06),
+                        }}
+                      >
+                        <Feather name="clock" size={16} color={c.ink} style={{ marginTop: 1 }} />
+                        <Text
+                          style={{
+                            flex: 1,
+                            fontFamily: "Inter_500Medium",
+                            fontSize: 12.5,
+                            color: c.secondary,
+                            lineHeight: 18,
+                          }}
+                        >
+                          Du hast einen Checkout für diesen Plan begonnen. Setze ihn dort fort, wo du
+                          aufgehört hast.
+                        </Text>
+                      </View>
+                      <Pressable
+                        onPress={() => onResume(plan, price.id, resumeSession)}
+                        disabled={busyTier != null}
+                        style={({ pressed }) => [
+                          styles.subscribeBtn,
+                          { backgroundColor: c.ink },
+                          busyTier != null && { opacity: 0.6 },
+                          pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] },
+                        ]}
+                      >
+                        {busy ? (
+                          <ActivityIndicator size="small" color="#fff" />
+                        ) : (
+                          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                            <Feather name="refresh-cw" size={15} color="#fff" />
+                            <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: "#fff" }}>
+                              Checkout fortsetzen
+                            </Text>
+                          </View>
+                        )}
+                      </Pressable>
+                      <Pressable
+                        onPress={() => onDiscardResume(price.id)}
+                        disabled={busyTier != null}
+                        style={{ alignSelf: "center", paddingVertical: 6, paddingHorizontal: 12 }}
+                      >
+                        <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.tertiary }}>
+                          Neu starten
+                        </Text>
+                      </Pressable>
+                    </View>
+                  ) : (
                     <Pressable
                       onPress={() => onSubscribe(plan)}
                       disabled={busyTier != null}
