@@ -3,6 +3,7 @@ import { useAuth } from "@clerk/expo";
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
@@ -20,6 +21,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 
 import { VoiceCaptureBar } from "@/components/VoiceCaptureBar";
 import { UpgradeGate } from "@/components/UpgradeGate";
@@ -166,9 +168,17 @@ export default function CoachScreen() {
   }, [productId, shopRecommendations]);
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
-  // Tab bar sits above the bottom safe-area inset, so we add its height.
-  const TAB_BAR_HEIGHT = Platform.OS === "ios" ? 49 : Platform.OS === "android" ? 56 : 0;
-  const bottomPad = Platform.OS === "web" ? 34 : insets.bottom + TAB_BAR_HEIGHT;
+  // useBottomTabBarHeight() returns the full rendered tab bar height including
+  // the safe-area inset, so we use it directly as the composer's paddingBottom.
+  // Falls back to a platform-safe estimate when called outside a tab navigator.
+  let tabBarHeight: number;
+  try {
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    tabBarHeight = useBottomTabBarHeight();
+  } catch {
+    tabBarHeight = Platform.OS === "web" ? 84 : Platform.OS === "ios" ? 83 : 56;
+  }
+  const bottomPad = Platform.OS === "web" ? 34 : tabBarHeight;
 
   const scrollEnd = () => scrollRef.current?.scrollToEnd({ animated: true });
 
@@ -321,10 +331,14 @@ export default function CoachScreen() {
   const speech = useSpeech();
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.background }}>
+    <KeyboardAvoidingView
+      style={{ flex: 1, backgroundColor: c.background }}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      keyboardVerticalOffset={insets.top}
+    >
       <ScrollView
         ref={scrollRef}
-        contentContainerStyle={{ paddingTop: topPad + 12, paddingBottom: 150, paddingHorizontal: 20 }}
+        contentContainerStyle={{ paddingTop: topPad + 12, paddingBottom: 20, paddingHorizontal: 20 }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
@@ -513,7 +527,7 @@ export default function CoachScreen() {
           </View>
         </View>
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -709,10 +723,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
   },
   composer: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
     paddingHorizontal: 16,
     paddingTop: 12,
     borderTopWidth: StyleSheet.hairlineWidth,
