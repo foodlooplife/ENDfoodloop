@@ -1,0 +1,447 @@
+// FoodLoop Lab Timeline engine — fully deterministic.
+//
+// Builds the long-horizon "Health Timeline" series from the existing demo
+// Health Graph (DayMetrics history) PLUS deterministically derived lab/body
+// values. The derived values are NOT real measurements — they are a seeded,
+// stable demo heuristic (mulberry32 keyed by metric+date), clearly labeled as
+// such in the UI. No external lab/wearable APIs, no diagnoses.
+//
+// The Biological Score in scoreEngine.ts remains the single source of truth;
+// this engine only visualizes historical metrics, it never changes the score.
+
+import {
+  DayMetrics,
+  LabMetric,
+  LabMetricCategory,
+  LabMetricDirection,
+  LabPoint,
+  LabStats,
+  LabSummary,
+  LabSummaryEntry,
+} from "./types";
+
+// ---------- deterministic helpers ----------
+function clamp(v: number, min: number, max: number) {
+  return Math.max(min, Math.min(max, v));
+}
+function mean(a: number[]) {
+  return a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0;
+}
+function roundTo(v: number, decimals: number) {
+  const f = 10 ** decimals;
+  return Math.round(v * f) / f;
+}
+
+/** Stable 32-bit FNV-1a hash (seeds per-metric / per-day noise). */
+function hashStr(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+function rngFrom(seed: number) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+/** Deterministic noise in [-amp, amp] for a given metric + day. */
+function noiseFor(key: string, date: string, amp: number) {
+  return (rngFrom(hashStr(`${key}:${date}`))() - 0.5) * 2 * amp;
+}
+
+// ---------- metric definitions ----------
+interface BaseDef {
+  key: string;
+  label: string;
+  unit: string;
+  icon: string;
+  category: LabMetricCategory;
+  direction: LabMetricDirection;
+  precision: number;
+  description: string;
+}
+
+interface DerivedDef extends BaseDef {
+  start: number; // value ~90 days ago
+  end: number; // value today
+  amp: number; // wobble + noise amplitude
+  min: number; // clamp floor
+  max: number; // clamp ceiling
+}
+
+// Vitals are read straight from the existing Health Graph.
+const VITAL_DEFS: (BaseDef & {
+  read: (d: DayMetrics) => number;
+  /** Optional rolling transform over the read values (e.g. fitness load). */
+  rolling?: number;
+})[] = [
+  {
+    key: "hrv",
+    label: "HRV",
+    unit: "ms",
+    icon: "activity",
+    category: "vitals",
+    direction: "higher_is_better",
+    precision: 0,
+    description: "Herzratenvariabilität (RMSSD) — Erholungssignal des Nervensystems.",
+    read: (d) => d.hrv,
+  },
+  {
+    key: "restingHR",
+    label: "Ruhepuls",
+    unit: "bpm",
+    icon: "heart",
+    category: "vitals",
+    direction: "lower_is_better",
+    precision: 0,
+    description: "Ruhe-Herzfrequenz — niedriger deutet auf bessere Erholung hin.",
+    read: (d) => d.restingHR,
+  },
+  {
+    key: "sleep",
+    label: "Schlafdauer",
+    unit: "h",
+    icon: "moon",
+    category: "vitals",
+    direction: "higher_is_better",
+    precision: 1,
+    description: "Gesamte Schlafzeit pro Nacht.",
+    read: (d) => d.sleepDuration / 60,
+  },
+  {
+    key: "recovery",
+    label: "Recovery-Verlauf",
+    unit: "/5",
+    icon: "refresh-ccw",
+    category: "vitals",
+    direction: "higher_is_better",
+    precision: 1,
+    description: "Subjektives Erholungsgefühl aus dem täglichen Check-in.",
+    read: (d) => d.subjectiveRecovery,
+  },
+  {
+    key: "stress",
+    label: "Stress",
+    unit: "/5",
+    icon: "wind",
+    category: "vitals",
+    direction: "lower_is_better",
+    precision: 1,
+    description: "Subjektives Stresslevel — niedriger ist besser.",
+    read: (d) => d.stress,
+  },
+  {
+    key: "fitness",
+    label: "Trainingsfortschritt",
+    unit: "Last",
+    icon: "trending-up",
+    category: "vitals",
+    direction: "higher_is_better",
+    precision: 0,
+    description: "Chronische Trainingslast (14-Tage-Mittel) — deine Fitness-Basis.",
+    read: (d) => d.trainingLoad,
+    rolling: 14,
+  },
+];
+
+// Body composition — deterministic demo values (gentle, motivating trends).
+const BODY_DEFS: DerivedDef[] = [
+  {
+    key: "weight",
+    label: "Gewicht",
+    unit: "kg",
+    icon: "minus-circle",
+    category: "body",
+    direction: "lower_is_better",
+    precision: 1,
+    description: "Körpergewicht (Demo-Wert).",
+    start: 74.2,
+    end: 71.6,
+    amp: 0.35,
+    min: 60,
+    max: 90,
+  },
+  {
+    key: "bodyFat",
+    label: "Körperfett",
+    unit: "%",
+    icon: "percent",
+    category: "body",
+    direction: "lower_is_better",
+    precision: 1,
+    description: "Körperfettanteil (Demo-Wert).",
+    start: 24.6,
+    end: 21.2,
+    amp: 0.4,
+    min: 12,
+    max: 40,
+  },
+  {
+    key: "visceralFat",
+    label: "Viszeralfett",
+    unit: "",
+    icon: "shield",
+    category: "body",
+    direction: "lower_is_better",
+    precision: 1,
+    description: "Viszeralfett-Index (Demo-Wert) — Bauchfett-Indikator.",
+    start: 10.0,
+    end: 8.8,
+    amp: 0.15,
+    min: 1,
+    max: 30,
+  },
+  {
+    key: "muscleMass",
+    label: "Muskelmasse",
+    unit: "kg",
+    icon: "zap",
+    category: "body",
+    direction: "higher_is_better",
+    precision: 1,
+    description: "Magermasse (Demo-Wert).",
+    start: 30.4,
+    end: 31.7,
+    amp: 0.25,
+    min: 20,
+    max: 50,
+  },
+];
+
+// Lab values — deterministic demo heuristic, never a medical measurement.
+const LAB_DEFS: DerivedDef[] = [
+  {
+    key: "vitaminD",
+    label: "Vitamin D",
+    unit: "ng/ml",
+    icon: "sun",
+    category: "lab",
+    direction: "higher_is_better",
+    precision: 0,
+    description: "25-OH-Vitamin-D (Demo-Wert).",
+    start: 28,
+    end: 42,
+    amp: 1.6,
+    min: 10,
+    max: 80,
+  },
+  {
+    key: "cholesterol",
+    label: "LDL-Cholesterin",
+    unit: "mg/dl",
+    icon: "droplet",
+    category: "lab",
+    direction: "lower_is_better",
+    precision: 0,
+    description: "LDL-Cholesterin (Demo-Wert).",
+    start: 132,
+    end: 116,
+    amp: 2.2,
+    min: 60,
+    max: 220,
+  },
+  {
+    key: "glucose",
+    label: "Nüchternglukose",
+    unit: "mg/dl",
+    icon: "activity",
+    category: "lab",
+    direction: "lower_is_better",
+    precision: 0,
+    description: "Nüchtern-Blutzucker (Demo-Wert).",
+    start: 96,
+    end: 89,
+    amp: 1.5,
+    min: 70,
+    max: 140,
+  },
+  {
+    key: "inflammation",
+    label: "Entzündungsindikator",
+    unit: "mg/l",
+    icon: "thermometer",
+    category: "lab",
+    direction: "lower_is_better",
+    precision: 1,
+    description: "hs-CRP-Entzündungsindikator (Demo-Wert).",
+    start: 2.1,
+    end: 1.3,
+    amp: 0.13,
+    min: 0.2,
+    max: 8,
+  },
+  {
+    key: "biologicalAge",
+    label: "Biological Age",
+    unit: "Jahre",
+    icon: "clock",
+    category: "lab",
+    direction: "lower_is_better",
+    precision: 1,
+    description: "Geschätztes biologisches Alter (deterministische Demo-Heuristik).",
+    start: 31.6,
+    end: 30.2,
+    amp: 0.16,
+    min: 18,
+    max: 80,
+  },
+];
+
+// ---------- series builders ----------
+function buildVitalSeries(
+  history: DayMetrics[],
+  def: (typeof VITAL_DEFS)[number],
+): LabPoint[] {
+  const raw = history.map((d) => def.read(d));
+  let values = raw;
+  if (def.rolling && def.rolling > 1) {
+    values = raw.map((_, i) => {
+      const lo = Math.max(0, i - def.rolling! + 1);
+      return mean(raw.slice(lo, i + 1));
+    });
+  }
+  return history.map((d, i) => ({
+    date: d.date,
+    value: roundTo(values[i], def.precision),
+  }));
+}
+
+function buildDerivedSeries(history: DayMetrics[], def: DerivedDef): LabPoint[] {
+  const n = history.length;
+  const phase = hashStr(def.key) % 7;
+  return history.map((d, i) => {
+    const t = n <= 1 ? 1 : i / (n - 1);
+    const trend = def.start + (def.end - def.start) * t;
+    const wobble = Math.sin(i * 0.38 + phase) * def.amp * 0.6;
+    const noise = noiseFor(def.key, d.date, def.amp);
+    const v = clamp(trend + wobble + noise, def.min, def.max);
+    return { date: d.date, value: roundTo(v, def.precision) };
+  });
+}
+
+/**
+ * Build the full Lab Timeline (vitals from the Health Graph + deterministic
+ * demo body/lab values). Deterministic: same history → identical output.
+ */
+export function buildLabTimeline(history: DayMetrics[]): LabMetric[] {
+  const metrics: LabMetric[] = [];
+  for (const def of VITAL_DEFS) {
+    metrics.push({ ...def, derived: false, series: buildVitalSeries(history, def) });
+  }
+  for (const def of [...BODY_DEFS, ...LAB_DEFS]) {
+    const { start, end, amp, min, max, ...base } = def;
+    metrics.push({ ...base, derived: true, series: buildDerivedSeries(history, def) });
+  }
+  return metrics;
+}
+
+// ---------- aggregation ----------
+/** Min / Ø / Max plus a smoothed trend over the trailing `window` days. */
+export function computeLabStats(series: LabPoint[], window: number): LabStats {
+  const slice = window > 0 ? series.slice(-window) : series.slice();
+  const vals = slice.map((p) => p.value);
+  if (vals.length === 0) {
+    return { min: 0, max: 0, avg: 0, first: 0, last: 0, delta: 0, deltaPct: 0, trend: "flat" };
+  }
+  const min = Math.min(...vals);
+  const max = Math.max(...vals);
+  const avg = mean(vals);
+  // Smoothed endpoints (first/last ~15% of the window) so a single engineered
+  // dip doesn't dominate the trend reading.
+  const seg = Math.max(1, Math.round(vals.length * 0.15));
+  const first = mean(vals.slice(0, seg));
+  const last = mean(vals.slice(-seg));
+  const delta = last - first;
+  const deltaPct = first !== 0 ? (delta / Math.abs(first)) * 100 : 0;
+  const trend = Math.abs(deltaPct) < 1 ? "flat" : delta > 0 ? "up" : "down";
+  return { min, max, avg, first, last, delta, deltaPct, trend };
+}
+
+/** Did the metric move in the goal direction over the window? */
+export function isImprovement(metric: LabMetric, stats: LabStats): boolean {
+  if (stats.trend === "flat" || metric.direction === "neutral") return false;
+  return metric.direction === "higher_is_better"
+    ? stats.delta > 0
+    : stats.delta < 0;
+}
+
+// ---------- summary header ----------
+function deAbs(n: number, decimals: number): string {
+  return Math.abs(n).toFixed(decimals).replace(".", ",");
+}
+function fmtSigned(n: number, decimals: number, unit: string): string {
+  const sign = n > 0 ? "+" : n < 0 ? "−" : "";
+  const suffix = unit ? ` ${unit}` : "";
+  return `${sign}${deAbs(n, decimals)}${suffix}`;
+}
+
+interface HighlightCfg {
+  key: string;
+  style: "pct" | "abs";
+  decimals: number;
+  unit: string;
+}
+
+// Curated, genuinely-improving headline metrics for the motivating summary.
+const HIGHLIGHTS: HighlightCfg[] = [
+  { key: "visceralFat", style: "pct", decimals: 0, unit: "%" },
+  { key: "biologicalAge", style: "abs", decimals: 1, unit: "Jahre" },
+  { key: "weight", style: "abs", decimals: 1, unit: "kg" },
+  { key: "vitaminD", style: "pct", decimals: 0, unit: "%" },
+];
+
+const MONTHS_DE = [
+  "Januar", "Februar", "März", "April", "Mai", "Juni",
+  "Juli", "August", "September", "Oktober", "November", "Dezember",
+];
+
+function monthLabel(iso: string): string {
+  const d = new Date(`${iso}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return "";
+  return `${MONTHS_DE[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+/**
+ * Deterministic progress summary ("Seit [Monat]: …") computed from the full
+ * series of the curated highlight metrics.
+ */
+export function buildLabSummary(metrics: LabMetric[]): LabSummary {
+  const first = metrics.find((m) => m.series.length > 0);
+  const sinceLabel = first ? monthLabel(first.series[0].date) : "";
+  const entries: LabSummaryEntry[] = [];
+  for (const cfg of HIGHLIGHTS) {
+    const metric = metrics.find((m) => m.key === cfg.key);
+    if (!metric) continue;
+    const stats = computeLabStats(metric.series, metric.series.length);
+    const value = cfg.style === "pct" ? stats.deltaPct : stats.delta;
+    entries.push({
+      key: metric.key,
+      label: metric.label,
+      text: fmtSigned(value, cfg.decimals, cfg.unit),
+      improved: isImprovement(metric, stats),
+    });
+  }
+  return { sinceLabel, entries };
+}
+
+// ---------- display helpers ----------
+/** Format a value with its unit for display (German decimals). */
+export function formatLabValue(metric: LabMetric, value: number): string {
+  const num = deAbs(value, metric.precision);
+  const signed = value < 0 ? `−${num}` : num;
+  if (!metric.unit) return signed;
+  if (metric.unit.startsWith("/")) return `${signed}${metric.unit}`;
+  return `${signed} ${metric.unit}`;
+}
+
+/** Format a signed delta for a stat row. */
+export function formatLabDelta(metric: LabMetric, stats: LabStats): string {
+  return fmtSigned(stats.delta, metric.precision, metric.unit);
+}

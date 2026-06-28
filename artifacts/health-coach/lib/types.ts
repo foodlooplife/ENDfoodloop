@@ -829,3 +829,61 @@ export interface PillarProtocolCompletion {
   feeling?: "ruhiger" | "gleich" | "unruhiger";
   at: number;
 }
+
+// ---------- Lab Timeline (visueller Gesundheits-Verlauf) ----------
+
+/** Grouping for the Lab Timeline cards. */
+export type LabMetricCategory = "vitals" | "body" | "lab";
+
+/** Whether a higher value is the goal for a Lab Timeline metric. */
+export type LabMetricDirection = "higher_is_better" | "lower_is_better" | "neutral";
+
+/** One dated sample of a Lab Timeline metric. */
+export interface LabPoint {
+  date: string; // YYYY-MM-DD
+  value: number;
+}
+
+/**
+ * A single Lab Timeline metric: definition + its full (90-day) series.
+ * `derived` flags deterministic demo lab/body values that are NOT real
+ * measurements (clearly labeled in the UI; medicine-safe, no diagnosis).
+ */
+export interface LabMetric {
+  key: string;
+  label: string;
+  unit: string; // display unit suffix, e.g. "ms", "h", "%", "ng/ml"
+  icon: string; // Feather icon name
+  category: LabMetricCategory;
+  direction: LabMetricDirection;
+  precision: number; // decimals for display
+  derived: boolean;
+  description: string;
+  series: LabPoint[]; // chronological, oldest first, today last
+}
+
+/** Aggregated stats over a chosen window of a Lab Timeline series. */
+export interface LabStats {
+  min: number;
+  max: number;
+  avg: number;
+  first: number; // smoothed early baseline
+  last: number; // smoothed recent baseline
+  delta: number; // last - first
+  deltaPct: number; // percent change vs |first|
+  trend: "up" | "down" | "flat";
+}
+
+/** One formatted highlight line in the progress summary header. */
+export interface LabSummaryEntry {
+  key: string;
+  label: string;
+  text: string; // e.g. "−12 %", "−1,4 Jahre"
+  improved: boolean;
+}
+
+/** The deterministic progress summary at the top of the Lab Timeline. */
+export interface LabSummary {
+  sinceLabel: string; // e.g. "März 2026"
+  entries: LabSummaryEntry[];
+}

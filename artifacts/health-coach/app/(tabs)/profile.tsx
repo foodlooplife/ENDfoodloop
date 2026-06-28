@@ -172,6 +172,12 @@ export default function ProfileScreen() {
             onPress={() => router.push("/corporate")}
           />
           <ControlRow
+            icon="activity"
+            label="Lab Timeline öffnen"
+            color={c.indigo}
+            onPress={() => router.push("/lab-timeline")}
+          />
+          <ControlRow
             icon="trending-up"
             label="Investor-Demo öffnen"
             color={c.indigo}
