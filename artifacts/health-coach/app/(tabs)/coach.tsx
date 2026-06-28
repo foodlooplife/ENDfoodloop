@@ -166,7 +166,9 @@ export default function CoachScreen() {
   }, [productId, shopRecommendations]);
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
-  const bottomPad = Platform.OS === "web" ? 34 : insets.bottom;
+  // Tab bar sits above the bottom safe-area inset, so we add its height.
+  const TAB_BAR_HEIGHT = Platform.OS === "ios" ? 49 : Platform.OS === "android" ? 56 : 0;
+  const bottomPad = Platform.OS === "web" ? 34 : insets.bottom + TAB_BAR_HEIGHT;
 
   const scrollEnd = () => scrollRef.current?.scrollToEnd({ animated: true });
 

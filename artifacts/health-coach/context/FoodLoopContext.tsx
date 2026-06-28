@@ -284,6 +284,9 @@ interface FoodLoopState {
   clearTrip: () => void;
   toggleTravelActive: (active: boolean) => void;
   reseed: () => void;
+  demoMode: boolean;
+  setDemoMode: (on: boolean) => void;
+  enableAllConsents: () => void;
 }
 
 const FoodLoopContext = createContext<FoodLoopState | null>(null);
@@ -330,6 +333,7 @@ interface Persisted {
   coachRole: CoachRoleId;
   autopilotEnabled: boolean;
   autopilotDecisions: AutopilotDecision[];
+  demoMode: boolean;
 }
 
 export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
@@ -352,6 +356,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     DEFAULT_RECOVERY_CONFIG,
   );
   const [recoveryLogs, setRecoveryLogs] = useState<RecoveryWindowLog[]>([]);
+  const [demoMode, setDemoModeState] = useState(false);
   const [autopilotEnabled, setAutopilotEnabledState] = useState(false);
   const [autopilotDecisions, setAutopilotDecisions] = useState<
     AutopilotDecision[]
@@ -734,6 +739,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
             setRecoveryConfig({ ...DEFAULT_RECOVERY_CONFIG, ...p.recoveryConfig });
           if (p.recoveryLogs?.length) setRecoveryLogs(p.recoveryLogs);
           if (p.coachRole) setCoachRoleState(p.coachRole);
+          if (typeof p.demoMode === "boolean") setDemoModeState(p.demoMode);
           if (typeof p.autopilotEnabled === "boolean")
             setAutopilotEnabledState(p.autopilotEnabled);
           if (p.autopilotDecisions?.length)
@@ -802,13 +808,14 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         recoveryConfig,
         recoveryLogs,
         coachRole,
+        demoMode,
         autopilotEnabled,
         autopilotDecisions,
         ...patch,
       };
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(() => {});
     },
-    [profile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, checkin, loggedMeals, foodLogs, mealFavorites, fuelIntakes, workoutSessions, runSessions, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, autopilotEnabled, autopilotDecisions],
+    [profile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, checkin, loggedMeals, foodLogs, mealFavorites, fuelIntakes, workoutSessions, runSessions, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, demoMode, autopilotEnabled, autopilotDecisions],
   );
 
   const submitCheckin = useCallback(
@@ -1651,6 +1658,22 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     });
   }, [persist, baseHistory]);
 
+  const setDemoMode = useCallback(
+    (on: boolean) => {
+      setDemoModeState(on);
+      persist({ demoMode: on });
+    },
+    [persist],
+  );
+
+  const enableAllConsents = useCallback(() => {
+    setConsents((prev) => {
+      const next = prev.map((c) => ({ ...c, enabled: true }));
+      persist({ consents: next });
+      return next;
+    });
+  }, [persist]);
+
   const reseed = useCallback(() => {
     setPlan(buildDailyPlan(score));
     setCoachMessages([]);
@@ -1981,6 +2004,9 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     clearTrip,
     toggleTravelActive,
     reseed,
+    demoMode,
+    setDemoMode,
+    enableAllConsents,
   };
 
   return (

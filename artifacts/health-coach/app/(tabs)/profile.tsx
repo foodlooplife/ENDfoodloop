@@ -239,6 +239,12 @@ export default function ProfileScreen() {
         <SectionLabel icon="grid" title="Demo & Mehr" subtitle="Zusätzliche FoodLoop-Bereiche" />
         <View style={{ gap: 10 }}>
           <ControlRow
+            icon="settings"
+            label="Demo-Einstellungen"
+            color={c.ink}
+            onPress={() => router.push("/demo-settings")}
+          />
+          <ControlRow
             icon="compass"
             label="Autopilot öffnen"
             color={c.ink}
