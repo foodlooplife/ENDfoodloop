@@ -26,7 +26,8 @@ import { QuickLoopButton, QuickLoopSheet } from "@/components/QuickLoopSheet";
 import { ScoreRing } from "@/components/ScoreRing";
 import { ScoreTrend } from "@/components/ScoreTrend";
 import { Sparkline, StatusPill } from "@/components/pillars/parts";
-import { Card, ProgressBar, SectionHeader, tapFeedback, withAlpha } from "@/components/ui";
+import { Card, SectionHeader, tapFeedback, withAlpha } from "@/components/ui";
+import { BandedBar } from "@/components/viz";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { useServerScore, type ServerScore } from "@/hooks/useServerScore";
@@ -741,7 +742,7 @@ export default function TodayScreen() {
                   {Math.round(activeScore.pillars[k]?.score ?? 0)}
                 </Text>
                 <View style={mainStyles.readoutBarWrap}>
-                  <ProgressBar value={activeScore.pillars[k]?.score ?? 0} color={pillarColor[k]} />
+                  <BandedBar value={activeScore.pillars[k]?.score ?? 0} />
                 </View>
               </Pressable>
             ))}

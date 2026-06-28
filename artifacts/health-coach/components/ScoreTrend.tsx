@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from "react";
-import { LayoutChangeEvent, Pressable, StyleSheet, Text, View } from "react-native";
-import Svg, { Circle, Line, Path } from "react-native-svg";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { useColors } from "@/hooks/useColors";
-import { tapFeedback, withAlpha } from "./ui";
+import { tapFeedback } from "./ui";
+import { BaselineTrend } from "./viz";
 
 type Point = { date: string; total: number };
 
@@ -20,10 +20,6 @@ const METRICS = [
   { key: "bio" as const, label: "Biologie" },
 ];
 
-const H = 150;
-const PAD_TOP = 14;
-const PAD_BOTTOM = 14;
-
 /**
  * Monochrome score trend with a 7/30/90-day segmented control and a Life/Bio
  * metric toggle. `life` is the composite Life Score series (the headline value);
@@ -36,7 +32,6 @@ export function ScoreTrend({ life, bio }: { life?: Point[]; bio?: Point[] }) {
   const c = useColors();
   const [win, setWin] = useState<number>(30);
   const [metric, setMetric] = useState<Metric>(life ? "life" : "bio");
-  const [width, setWidth] = useState(0);
 
   const hasLife = !!life && life.length > 0;
   const hasBio = !!bio && bio.length > 0;
@@ -57,28 +52,6 @@ export function ScoreTrend({ life, bio }: { life?: Point[]; bio?: Point[] }) {
     const avg = Math.round(vals.reduce((s, x) => s + x, 0) / vals.length);
     return { min, max, avg };
   }, [data]);
-
-  const onLayout = (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width);
-
-  const geom = useMemo(() => {
-    if (width <= 0 || data.length === 0) return null;
-    const lo = Math.max(0, stats.min - 8);
-    const hi = Math.min(100, stats.max + 8);
-    const span = Math.max(1, hi - lo);
-    const innerH = H - PAD_TOP - PAD_BOTTOM;
-    const x = (i: number) =>
-      data.length === 1 ? width / 2 : (i / (data.length - 1)) * width;
-    const y = (v: number) => PAD_TOP + (1 - (v - lo) / span) * innerH;
-
-    const pts = data.map((d, i) => ({ x: x(i), y: y(d.total), v: d.total }));
-    const line = pts
-      .map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
-      .join(" ");
-    const area = `${line} L ${pts[pts.length - 1].x.toFixed(1)} ${H - PAD_BOTTOM} L ${pts[0].x.toFixed(1)} ${H - PAD_BOTTOM} Z`;
-    const avgY = y(stats.avg);
-    const last = pts[pts.length - 1];
-    return { line, area, avgY, last };
-  }, [width, data, stats]);
 
   return (
     <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
@@ -141,25 +114,8 @@ export function ScoreTrend({ life, bio }: { life?: Point[]; bio?: Point[] }) {
         </View>
       ) : null}
 
-      <View onLayout={onLayout} style={{ height: H, marginTop: 8 }}>
-        {geom ? (
-          <Svg width={width} height={H}>
-            {/* average reference line */}
-            <Line
-              x1={0}
-              y1={geom.avgY}
-              x2={width}
-              y2={geom.avgY}
-              stroke={c.border}
-              strokeWidth={1}
-              strokeDasharray="4 5"
-            />
-            <Path d={geom.area} fill={withAlpha(c.ink, 0.06)} />
-            <Path d={geom.line} stroke={c.ink} strokeWidth={2.5} fill="none" strokeLinejoin="round" strokeLinecap="round" />
-            <Circle cx={geom.last.x} cy={geom.last.y} r={4.5} fill={c.ink} />
-            <Circle cx={geom.last.x} cy={geom.last.y} r={8} fill={withAlpha(c.ink, 0.12)} />
-          </Svg>
-        ) : null}
+      <View style={{ marginTop: 12 }}>
+        <BaselineTrend data={data} />
       </View>
 
       <View style={styles.statsRow}>

@@ -16,6 +16,7 @@ import { HealthGraphConstellation } from "@/components/HealthGraphConstellation"
 import { ScoreRing } from "@/components/ScoreRing";
 import { ScoreTrend } from "@/components/ScoreTrend";
 import { ProgressBar, withAlpha } from "@/components/ui";
+import { BandedArc } from "@/components/viz";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useServerScore } from "@/hooks/useServerScore";
 import { useColors } from "@/hooks/useColors";
@@ -333,6 +334,35 @@ export default function ScoreDetailScreen() {
               : "Quelle: Demo-Daten (offline)"}
           </Text>
         </View>
+      </View>
+
+      {/* Band position — where today sits across the five categories */}
+      <View
+        style={[
+          styles.card,
+          {
+            backgroundColor: c.surface,
+            borderColor: c.border,
+            borderRadius: c.radiusLg,
+            marginTop: 16,
+            paddingVertical: 18,
+            alignItems: "center",
+          },
+        ]}
+      >
+        <Text
+          style={{
+            fontFamily: "Inter_600SemiBold",
+            fontSize: 11,
+            letterSpacing: 1.6,
+            color: c.tertiary,
+            alignSelf: "flex-start",
+            marginBottom: 4,
+          }}
+        >
+          WO DEIN SCORE HEUTE STEHT
+        </Text>
+        <BandedArc value={lifeScore.total} size={208} />
       </View>
 
       <View style={{ marginTop: 16 }}>
