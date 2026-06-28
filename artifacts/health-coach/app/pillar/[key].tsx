@@ -30,11 +30,14 @@ import {
 import { ProgressBar, tapFeedback, withAlpha } from "@/components/ui";
 import { ProtocolPlayer } from "@/components/ProtocolPlayer";
 import { BarcodeScanner } from "@/components/BarcodeScanner";
+import { PhotoFoodLogger } from "@/components/PhotoFoodLogger";
+import { useAuth } from "@clerk/expo";
 import {
   lookupBarcode,
   searchExternalFoods,
   sourceLabel,
   type ExternalFood,
+  type PhotoFood,
 } from "@/lib/nutrition";
 import {
   exerciseProvider,
@@ -1074,13 +1077,40 @@ function MacroTargetRow({
 function FoodSearchAdd() {
   const c = useColors();
   const { addFoodLog, foodLogs, today } = useFoodLoop();
+  const { getToken } = useAuth();
   const [search, setSearch] = useState("");
   const [phNote, setPhNote] = useState<string | null>(null);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [photoOpen, setPhotoOpen] = useState(false);
+  const [photoToken, setPhotoToken] = useState<string | null>(null);
   const [scanState, setScanState] = useState<"idle" | "looking" | "notfound" | "error">("idle");
   const [scanned, setScanned] = useState<ExternalFood | null>(null);
   const [external, setExternal] = useState<ExternalFood[]>([]);
   const [extLoading, setExtLoading] = useState(false);
+
+  const openPhotoLogger = useCallback(async () => {
+    tapFeedback();
+    const token = await getToken();
+    setPhotoToken(token);
+    setPhotoOpen(true);
+  }, [getToken]);
+
+  const handlePhotoLog = useCallback(
+    (food: PhotoFood) => {
+      tapFeedback();
+      addFoodLog({
+        name: food.name,
+        mealType: "Snack",
+        servings: 1,
+        protein: food.protein,
+        carbs: food.carbs,
+        fat: food.fat,
+        fiber: food.fiber,
+        calories: food.calories,
+      });
+    },
+    [addFoodLog],
+  );
 
   const internalResults = search.trim().length
     ? foodProvider.list({ search }).slice(0, 6)
@@ -1172,13 +1202,13 @@ function FoodSearchAdd() {
           <Text style={[styles.placeholderText, { color: c.ink }]}>Barcode scannen</Text>
         </Pressable>
         <Pressable
-          onPress={() => { tapFeedback(); setPhNote("Foto-KI ist in dieser Demo ein Platzhalter — nutze Suche oder Barcode-Scan."); }}
+          onPress={() => void openPhotoLogger()}
           style={({ pressed }) => [styles.placeholderBtn, { borderColor: c.borderStrong, opacity: pressed ? 0.6 : 1 }]}
         >
           <Feather name="camera" size={14} color={c.ink} />
           <Text style={[styles.placeholderText, { color: c.ink }]}>Foto-Analyse</Text>
-          <View style={[styles.demoTag, { backgroundColor: c.surfaceSunken }]}>
-            <Text style={[styles.demoTagText, { color: c.tertiary }]}>DEMO</Text>
+          <View style={[styles.demoTag, { backgroundColor: c.ink }]}>
+            <Text style={[styles.demoTagText, { color: "#fff" }]}>KI</Text>
           </View>
         </Pressable>
       </View>
@@ -1249,6 +1279,19 @@ function FoodSearchAdd() {
         <BarcodeScanner
           onClose={() => setScannerOpen(false)}
           onScanned={(code) => { void handleScanned(code); }}
+        />
+      </Modal>
+
+      <Modal
+        visible={photoOpen}
+        animationType="slide"
+        presentationStyle="fullScreen"
+        onRequestClose={() => setPhotoOpen(false)}
+      >
+        <PhotoFoodLogger
+          onClose={() => setPhotoOpen(false)}
+          onLog={handlePhotoLog}
+          authToken={photoToken}
         />
       </Modal>
     </FeatureSection>

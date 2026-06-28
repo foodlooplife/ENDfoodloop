@@ -1,4 +1,6 @@
 import { Router, type IRouter } from "express";
+import { requireAuth } from "../lib/auth";
+import { getCoachClient } from "../lib/openaiClient";
 
 // Server-side nutrition proxy. Two real external sources are mapped onto the
 // shared FoodLoop nutrition model so the app can search and barcode-scan real
@@ -329,6 +331,94 @@ router.get("/search", async (req, res) => {
   cacheSet(cacheKey, payload);
   res.setHeader("Cache-Control", "public, max-age=3600");
   res.json(payload);
+});
+
+// POST /nutrition/photo-analyze
+// Accepts a base64 JPEG (no data-URL prefix), calls GPT-4o vision, returns up
+// to 6 identified food items with estimated macros for the visible portion.
+// Requires auth so the photo can be tied to a user session and the endpoint is
+// not open to anonymous abuse. The image is never stored — it lives only in
+// memory for the duration of the LLM call.
+const PHOTO_VISION_MODEL = "gpt-4o";
+const PHOTO_SYSTEM_PROMPT = `You are a nutrition expert. Analyze the food photo and identify every visible food item.
+For each item estimate the portion actually shown (not per 100g).
+Return ONLY a valid JSON array — no prose, no code fences — like:
+[{"name":"Haferflocken","portion":"80g","calories":300,"protein":10,"carbs":54,"fat":5,"fiber":7}]
+Rules:
+- Use German food names.
+- Estimates must reflect the visible portion, not a standard serving.
+- If nothing edible is visible, return [].
+- Maximum 6 items.`;
+
+router.post("/photo-analyze", requireAuth, async (req, res) => {
+  const image = req.body?.image;
+  if (!image || typeof image !== "string" || image.length < 100) {
+    res.status(400).json({ error: "image_required" });
+    return;
+  }
+  // Reject payloads larger than ~4 MB base64 (~3 MB image) to prevent abuse.
+  if (image.length > 5_000_000) {
+    res.status(413).json({ error: "image_too_large" });
+    return;
+  }
+  const openai = getCoachClient();
+  if (!openai) {
+    res.status(503).json({ error: "ai_unavailable", foods: [] });
+    return;
+  }
+  try {
+    const completion = await openai.chat.completions.create({
+      model: PHOTO_VISION_MODEL,
+      messages: [
+        { role: "system", content: PHOTO_SYSTEM_PROMPT },
+        {
+          role: "user",
+          content: [
+            {
+              type: "image_url",
+              image_url: {
+                url: `data:image/jpeg;base64,${image}`,
+                detail: "low",
+              },
+            },
+          ],
+        },
+      ],
+      max_tokens: 600,
+    });
+    const raw = completion.choices[0]?.message?.content?.trim() ?? "[]";
+    // Extract the first JSON array from the model output.
+    const arrayMatch = raw.match(/\[[\s\S]*\]/);
+    if (!arrayMatch) {
+      res.json({ foods: [] });
+      return;
+    }
+    interface RawFood {
+      name?: unknown;
+      portion?: unknown;
+      calories?: unknown;
+      protein?: unknown;
+      carbs?: unknown;
+      fat?: unknown;
+      fiber?: unknown;
+    }
+    const parsed: RawFood[] = JSON.parse(arrayMatch[0]);
+    const foods = Array.isArray(parsed)
+      ? parsed.slice(0, 6).map((f) => ({
+          name:     String(f.name     ?? "Unbekannt"),
+          portion:  String(f.portion  ?? "1 Portion"),
+          calories: Math.round(Number(f.calories) || 0),
+          protein:  Math.round(Number(f.protein)  || 0),
+          carbs:    Math.round(Number(f.carbs)     || 0),
+          fat:      Math.round(Number(f.fat)       || 0),
+          fiber:    Math.round(Number(f.fiber)     || 0),
+        }))
+      : [];
+    res.json({ foods });
+  } catch (err) {
+    req.log.error(err, "photo-analyze failed");
+    res.status(500).json({ error: "analysis_failed", foods: [] });
+  }
 });
 
 // GET /nutrition/barcode?code=737628064502 -> a single Open Food Facts product.

@@ -68,6 +68,53 @@ export type BarcodeLookup =
   | { status: "not_found" }
   | { status: "error" };
 
+// ─── Photo-AI food recognition ───────────────────────────────────────────────
+
+/** A single food item identified from a photo, with macros for the shown portion. */
+export interface PhotoFood {
+  name: string;
+  portion: string;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  fiber: number;
+}
+
+export type PhotoAnalyzeResult =
+  | { status: "ok"; foods: PhotoFood[] }
+  | { status: "unavailable" }
+  | { status: "error" };
+
+/**
+ * Send a base64 JPEG to the server's photo-analyze endpoint and get back
+ * a list of AI-identified food items with estimated macros.
+ * Requires an auth token — returns "unavailable" without one.
+ */
+export async function analyzePhoto(
+  base64Image: string,
+  authToken: string,
+): Promise<PhotoAnalyzeResult> {
+  const base = apiBase();
+  if (!base || !authToken) return { status: "unavailable" };
+  try {
+    const res = await fetch(`${base}/photo-analyze`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${authToken}`,
+      },
+      body: JSON.stringify({ image: base64Image }),
+    });
+    if (res.status === 503) return { status: "unavailable" };
+    if (!res.ok) return { status: "error" };
+    const data = (await res.json()) as { foods?: PhotoFood[] };
+    return { status: "ok", foods: Array.isArray(data.foods) ? data.foods : [] };
+  } catch {
+    return { status: "error" };
+  }
+}
+
 /** Look up a single product by its barcode (Open Food Facts). */
 export async function lookupBarcode(code: string): Promise<BarcodeLookup> {
   const base = apiBase();
