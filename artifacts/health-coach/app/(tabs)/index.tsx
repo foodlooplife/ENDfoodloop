@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import { useGetBillingSubscription } from "@workspace/api-client-react";
 import { useRouter } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
 import {
@@ -456,6 +457,88 @@ function serverScoreToScoreResult(ss: ServerScore): ScoreResult {
   };
 }
 
+// ── payment failure banner ───────────────────────────────────────────────────
+
+function PaymentFailureBanner({ onNavigate }: { onNavigate: (r: string) => void }) {
+  const c = useColors();
+  const subQuery = useGetBillingSubscription();
+  const [dismissed, setDismissed] = useState(false);
+
+  const status = subQuery.data?.subscription?.status;
+  const isPastDue = status === "past_due" || status === "unpaid";
+
+  if (!isPastDue || dismissed) return null;
+
+  return (
+    <Animated.View entering={FadeInDown.duration(380)} style={{ marginBottom: 18 }}>
+      <View
+        style={{
+          backgroundColor: c.ink,
+          borderRadius: 16,
+          padding: 16,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 12,
+        }}
+      >
+        <View
+          style={{
+            width: 36,
+            height: 36,
+            borderRadius: 10,
+            backgroundColor: withAlpha("#FFFFFF", 0.12),
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Feather name="alert-circle" size={18} color="#fff" />
+        </View>
+
+        <Pressable
+          style={{ flex: 1 }}
+          onPress={() => {
+            tapFeedback();
+            onNavigate("/membership");
+          }}
+        >
+          <Text
+            style={{
+              fontFamily: "Inter_600SemiBold",
+              fontSize: 14,
+              color: "#fff",
+              lineHeight: 20,
+            }}
+          >
+            Zahlung fehlgeschlagen
+          </Text>
+          <Text
+            style={{
+              fontFamily: "Inter_400Regular",
+              fontSize: 12.5,
+              color: withAlpha("#FFFFFF", 0.75),
+              lineHeight: 18,
+              marginTop: 2,
+            }}
+          >
+            Deine Mitgliedschaft ist gefährdet. Jetzt Zahlungsmethode aktualisieren →
+          </Text>
+        </Pressable>
+
+        <Pressable
+          onPress={() => {
+            tapFeedback();
+            setDismissed(true);
+          }}
+          hitSlop={12}
+          style={{ padding: 4 }}
+        >
+          <Feather name="x" size={16} color={withAlpha("#FFFFFF", 0.5)} />
+        </Pressable>
+      </View>
+    </Animated.View>
+  );
+}
+
 // ── main screen ─────────────────────────────────────────────────────────────
 
 export default function TodayScreen() {
@@ -594,6 +677,9 @@ export default function TodayScreen() {
             </Pressable>
           </View>
         </View>
+
+        {/* ── Payment failure banner ── */}
+        <PaymentFailureBanner onNavigate={nav} />
 
         {/* ── Life Score hero ── */}
         <Animated.View entering={FadeInDown.delay(40).duration(560)} style={mainStyles.hero}>
