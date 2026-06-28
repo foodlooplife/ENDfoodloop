@@ -14,3 +14,4 @@
 - [GDPR consent & privacy server](privacy-gdpr-server.md) — consent gated by machine consentType, seeded-on-first-read (pending≠revoked), required can't revoke; audit_log cascade-deletes with user so deletion is self-erasing; app dual-sources server/demo.
 - [api-zod schema naming](api-zod-schema-naming.md) — server validation imports `<OperationId>Body`/`Response` from @workspace/api-zod (Zod values); component names in api-client-react are types only.
 - [Autopilot design](autopilot-design.md) — proposals/week DERIVED (never persisted), only decisions persist; confirm routes through existing context loggers so score+rewards react identically; navigate=reminder only.
+- [Google Maps proxy](google-maps-proxy.md) — Connect map = Static Maps + Geocoding via public server proxy (not react-native-maps); key must have Static+Geocoding APIs enabled or 403.

@@ -385,7 +385,9 @@ export interface PartnerLocation {
   category: PartnerCategory;
   pillar: PillarKey;
   quality: number; // 0-5
-  distanceKm: number;
+  distanceKm: number; // demo default (km from München centre); recomputed live from device/search location
+  lat: number;
+  lng: number;
   city: string;
   address: string;
   bio: string;

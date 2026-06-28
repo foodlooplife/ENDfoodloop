@@ -13,6 +13,7 @@ import communityRouter from "./community";
 import partnerRouter from "./partner";
 import mailRouter from "./mail";
 import notificationsRouter from "./notifications";
+import mapsRouter from "./maps";
 import { requireAuth } from "../lib/auth";
 
 const router: IRouter = Router();
@@ -20,6 +21,11 @@ const router: IRouter = Router();
 // Health module owns the /healthz liveness check and the future /health/* data
 // endpoints, so it is mounted at the API root. It is intentionally public.
 router.use(healthRouter);
+
+// Google Maps proxy (static map tiles + geocoding). Intentionally public — the
+// static map is loaded via <Image> (no bearer token) and neither endpoint
+// touches user data. The Google API key stays server-side.
+router.use("/maps", mapsRouter);
 
 // Authenticated account + role surface.
 router.use("/me", meRouter);

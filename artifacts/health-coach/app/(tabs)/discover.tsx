@@ -2,7 +2,6 @@ import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  Alert,
   Platform,
   Pressable,
   ScrollView,
@@ -15,12 +14,15 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Empfehlen } from "@/components/connect/Empfehlen";
 import { Gebucht } from "@/components/connect/Gebucht";
+import { PartnerMap } from "@/components/connect/PartnerMap";
 import {
   LoopMatchHero,
   PartnerCard,
   SectionLabel,
 } from "@/components/connect/parts";
 import { ProgressBar, tapFeedback } from "@/components/ui";
+import { useUserLocation } from "@/hooks/useUserLocation";
+import { haversineKm } from "@/lib/geo";
 import {
   demoBuddies,
   demoChallenges,
@@ -355,10 +357,34 @@ function Orte({ score }: { score: ScoreResult }) {
   const [showSort, setShowSort] = useState(false);
   const [sort, setSort] = useState<SortMode>("match");
   const [suggestOpen, setSuggestOpen] = useState(false);
+  const [viewMode, setViewMode] = useState<"list" | "map">("list");
+  const [locOpen, setLocOpen] = useState(false);
+  const [locQuery, setLocQuery] = useState("");
+
+  const loc = useUserLocation();
+
+  // Recompute each partner's distance live from the active location (device or
+  // searched place). With no active location we keep the seeded demo distance.
+  const partners = useMemo(() => {
+    if (!loc.coords) return demoPartners;
+    return demoPartners.map((p) => ({
+      ...p,
+      distanceKm: haversineKm(loc.coords!, { lat: p.lat, lng: p.lng }),
+    }));
+  }, [loc.coords]);
+
+  const submitLocSearch = async () => {
+    const ok = await loc.searchPlace(locQuery);
+    if (ok) {
+      setLocOpen(false);
+      setLocQuery("");
+      if (sort === "match") setSort("distance");
+    }
+  };
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    let list = demoPartners.filter((p) => {
+    let list = partners.filter((p) => {
       if (cat !== "Alle" && p.category !== (cat as PartnerCategory)) return false;
       if (!q) return true;
       return (
@@ -376,20 +402,36 @@ function Orte({ score }: { score: ScoreResult }) {
       list = [...list].sort((a, b) => b.quality - a.quality);
     else list = [...list].sort((a, b) => a.priceEuro - b.priceEuro);
     return list;
-  }, [query, cat, recommended, sort, score, tuning]);
+  }, [query, cat, recommended, sort, score, tuning, partners]);
 
   return (
     <View>
       {/* Location + search + filter */}
       <View style={styles.searchRow}>
         <Pressable
-          onPress={() =>
-            Alert.alert("Standort", "In dieser Demo ist nur München verfügbar.")
-          }
-          style={[styles.locBtn, { backgroundColor: c.surface, borderColor: c.border }]}
+          onPress={() => {
+            tapFeedback();
+            setLocOpen((v) => !v);
+          }}
+          style={[
+            styles.locBtn,
+            {
+              backgroundColor: loc.coords ? c.ink : c.surface,
+              borderColor: loc.coords ? c.ink : c.border,
+            },
+          ]}
         >
-          <Feather name="map-pin" size={14} color={c.ink} />
-          <Text style={[styles.locTxt, { color: c.ink }]}>München</Text>
+          <Feather
+            name="map-pin"
+            size={14}
+            color={loc.coords ? "#fff" : c.ink}
+          />
+          <Text
+            style={[styles.locTxt, { color: loc.coords ? "#fff" : c.ink }]}
+            numberOfLines={1}
+          >
+            {loc.label}
+          </Text>
         </Pressable>
         <View style={[styles.searchBox, { backgroundColor: c.surface, borderColor: c.border }]}>
           <Feather name="search" size={16} color={c.tertiary} />
@@ -420,6 +462,58 @@ function Orte({ score }: { score: ScoreResult }) {
           <Feather name="sliders" size={16} color={showSort ? "#fff" : c.ink} />
         </Pressable>
       </View>
+
+      {/* Standortsuche / Near You */}
+      {locOpen ? (
+        <View style={[styles.locPanel, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radius }]}>
+          <Pressable
+            onPress={() => {
+              tapFeedback();
+              loc.useDeviceLocation();
+            }}
+            style={[styles.locAction, { borderColor: c.border }]}
+          >
+            <Feather name="navigation" size={15} color={c.ink} />
+            <Text style={[styles.locActionTxt, { color: c.ink }]}>
+              {loc.status === "loading" ? "Standort wird ermittelt …" : "Meinen Standort verwenden"}
+            </Text>
+          </Pressable>
+
+          <View style={[styles.locSearchBox, { backgroundColor: c.surfaceSunken, borderColor: c.border }]}>
+            <Feather name="map-pin" size={15} color={c.tertiary} />
+            <TextInput
+              value={locQuery}
+              onChangeText={setLocQuery}
+              onSubmitEditing={submitLocSearch}
+              placeholder="Ort oder Adresse suchen"
+              placeholderTextColor={c.tertiary}
+              style={[styles.searchInput, { color: c.ink }]}
+              returnKeyType="search"
+            />
+            {locQuery.length > 0 ? (
+              <Pressable onPress={submitLocSearch} hitSlop={8}>
+                <Feather name="arrow-right" size={16} color={c.ink} />
+              </Pressable>
+            ) : null}
+          </View>
+
+          {loc.status === "denied" ? (
+            <Text style={[styles.locNote, { color: c.tertiary }]}>
+              Standortzugriff verweigert – such oben nach einem Ort oder erlaube den Zugriff in den Einstellungen.
+            </Text>
+          ) : loc.status === "unavailable" ? (
+            <Text style={[styles.locNote, { color: c.tertiary }]}>
+              Standort nicht verfügbar. Versuch eine andere Suche.
+            </Text>
+          ) : null}
+
+          {loc.coords ? (
+            <Pressable onPress={() => { tapFeedback(); loc.reset(); setLocOpen(false); }} hitSlop={6}>
+              <Text style={[styles.locReset, { color: c.secondary }]}>Zurücksetzen auf München</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
 
       {showSort ? (
         <View style={styles.sortRow}>
@@ -500,17 +594,51 @@ function Orte({ score }: { score: ScoreResult }) {
 
       {/* Partner list */}
       <View style={{ marginTop: 22 }}>
-        <SectionLabel
-          label="IN DEINER NÄHE"
-          action="Karte"
-          onAction={() =>
-            Alert.alert("Karte", "Die Kartenansicht folgt in einer späteren Version.")
-          }
-        />
+        <View style={styles.listHeadRow}>
+          <Text style={[styles.listHeadLabel, { color: c.tertiary }]}>
+            IN DEINER NÄHE
+          </Text>
+          <View style={[styles.viewToggle, { backgroundColor: c.surfaceSunken, borderColor: c.border }]}>
+            {(["list", "map"] as const).map((m) => {
+              const on = viewMode === m;
+              return (
+                <Pressable
+                  key={m}
+                  onPress={() => {
+                    tapFeedback();
+                    setViewMode(m);
+                  }}
+                  style={[styles.viewToggleBtn, on && { backgroundColor: c.ink }]}
+                >
+                  <Feather
+                    name={m === "list" ? "list" : "map"}
+                    size={13}
+                    color={on ? "#fff" : c.secondary}
+                  />
+                  <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: on ? "#fff" : c.secondary }}>
+                    {m === "list" ? "Liste" : "Karte"}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
         {filtered.length === 0 ? (
           <Text style={[styles.noResults, { color: c.tertiary }]}>
             Keine Partner für „{query || cat}". Versuch eine andere Suche oder Kategorie.
           </Text>
+        ) : viewMode === "map" ? (
+          <View style={{ gap: 12 }}>
+            <PartnerMap partners={filtered} userLocation={loc.coords} />
+            <Text style={[styles.mapHint, { color: c.tertiary }]}>
+              Tippe einen Pin an, um das Partnerprofil zu öffnen. Gefüllte Pins
+              haben heute ein Match für dich.
+            </Text>
+            {filtered.slice(0, 3).map((p) => (
+              <PartnerCard key={p.id} partner={p} score={score} />
+            ))}
+          </View>
         ) : (
           <View style={{ gap: 12 }}>
             {filtered.map((p) => (
@@ -1028,7 +1156,57 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  locTxt: { fontFamily: "Inter_600SemiBold", fontSize: 13 },
+  locTxt: { fontFamily: "Inter_600SemiBold", fontSize: 13, maxWidth: 92 },
+  locPanel: {
+    marginTop: 10,
+    padding: 14,
+    gap: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  locAction: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    height: 46,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  locActionTxt: { fontFamily: "Inter_600SemiBold", fontSize: 14 },
+  locSearchBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    height: 46,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  locNote: { fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 17 },
+  locReset: { fontFamily: "Inter_500Medium", fontSize: 12.5, paddingTop: 2 },
+  listHeadRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 12,
+  },
+  listHeadLabel: { fontFamily: "Inter_600SemiBold", fontSize: 11, letterSpacing: 1.2 },
+  viewToggle: {
+    flexDirection: "row",
+    gap: 2,
+    padding: 2,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  viewToggleBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  mapHint: { fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 17 },
   searchBox: {
     flex: 1,
     flexDirection: "row",
