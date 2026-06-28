@@ -699,7 +699,13 @@ export interface Protocol {
   source: LibrarySource;
 }
 
-export type RunKind = "easy" | "tempo" | "intervall" | "long";
+export type RunKind =
+  | "easy"
+  | "zone2"
+  | "tempo"
+  | "intervall"
+  | "long"
+  | "recovery";
 
 // ----- execution entities -----
 
@@ -735,6 +741,8 @@ export interface WorkoutSession {
   durationMin: number;
   load: number; // session metabolic load (TSS-like)
   completed: boolean;
+  rpe?: number; // 1–10 session perceived exertion
+  abortedReason?: string; // set when ended early (e.g. pain)
   at: number;
 }
 
@@ -747,6 +755,10 @@ export interface RunSession {
   avgPaceSecPerKm: number;
   load: number;
   completed: boolean;
+  rpe?: number; // 1–10 perceived exertion
+  feeling?: number; // 1–5 subjective feeling (higher = better)
+  splits?: number[]; // sec per km, per completed km
+  abortedReason?: string;
   at: number;
 }
 

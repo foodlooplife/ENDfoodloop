@@ -1,0 +1,280 @@
+import { Feather } from "@expo/vector-icons";
+import { Stack, router, useLocalSearchParams } from "expo-router";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { Card, PrimaryButton, tapFeedback } from "@/components/ui";
+import { useFoodLoop } from "@/context/FoodLoopContext";
+import { useColors } from "@/hooks/useColors";
+import {
+  RUN_KIND_META,
+  fmtClock,
+  fmtPace,
+  paceToHr,
+  runLoad,
+  runPaces,
+  simulatePace,
+} from "@/lib/moveEngine";
+import { RunKind } from "@/lib/types";
+
+const KIND_ORDER: RunKind[] = ["recovery", "easy", "zone2", "long", "tempo", "intervall"];
+
+export default function RunPlayerScreen() {
+  const c = useColors();
+  const insets = useSafeAreaInsets();
+  const { today, history, score, logRunSession } = useFoodLoop();
+  const params = useLocalSearchParams<{ kind?: string }>();
+  const recoverScore = score.pillars.recover.score;
+
+  const initialKind: RunKind =
+    params.kind && KIND_ORDER.includes(params.kind as RunKind) ? (params.kind as RunKind) : "easy";
+  const [kind, setKind] = useState<RunKind>(initialKind);
+
+  const paces = useMemo(() => runPaces(today, history), [today, history]);
+
+  const [phase, setPhase] = useState<"ready" | "running" | "paused" | "finish">("ready");
+  const [elapsed, setElapsed] = useState(0); // seconds
+  const [distance, setDistance] = useState(0); // km
+  const [pace, setPace] = useState(paces[initialKind]);
+  const [splits, setSplits] = useState<number[]>([]);
+  const lastSplitMark = useRef(0); // elapsed seconds at last completed km
+
+  const [rpe, setRpe] = useState(6);
+  const [feeling, setFeeling] = useState(3);
+
+  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    if (phase === "running") {
+      timer.current = setInterval(() => {
+        setElapsed((prev) => {
+          const next = prev + 1;
+          const p = simulatePace(kind, next, paces);
+          setPace(p);
+          setDistance((d) => {
+            const nd = d + 1 / p; // km gained this second
+            const prevKm = Math.floor(d);
+            const newKm = Math.floor(nd);
+            if (newKm > prevKm) {
+              const splitTime = next - lastSplitMark.current;
+              lastSplitMark.current = next;
+              setSplits((s) => [...s, splitTime]);
+            }
+            return nd;
+          });
+          return next;
+        });
+      }, 1000);
+    }
+    return () => {
+      if (timer.current) clearInterval(timer.current);
+    };
+  }, [phase, kind, paces]);
+
+  const hr = paceToHr(pace, paces, today.restingHR);
+  const meta = RUN_KIND_META[kind];
+  const gated = recoverScore < 60 && (kind === "tempo" || kind === "intervall");
+
+  const stop = () => {
+    if (timer.current) clearInterval(timer.current);
+    setPhase("finish");
+  };
+
+  const save = (aborted?: boolean) => {
+    const distanceKm = Math.max(0, Number(distance.toFixed(2)));
+    const durationMin = Math.max(1, Math.round(elapsed / 60));
+    const avgPace = distanceKm > 0 ? Math.round(elapsed / distanceKm) : pace;
+    logRunSession({
+      kind,
+      distanceKm,
+      durationMin,
+      avgPaceSecPerKm: avgPace,
+      load: runLoad(kind, distanceKm),
+      completed: !aborted,
+      rpe,
+      feeling,
+      splits,
+      abortedReason: aborted ? "Lauf vorzeitig beendet" : undefined,
+    });
+    router.back();
+  };
+
+  const bottomPad = (Platform.OS === "web" ? 40 : insets.bottom) + 24;
+
+  // ---------- READY ----------
+  if (phase === "ready") {
+    return (
+      <View style={{ flex: 1, backgroundColor: c.background }}>
+        <Stack.Screen options={{ title: "Lauf" }} />
+        <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: bottomPad + 80 }} showsVerticalScrollIndicator={false}>
+          <Text style={[styles.title, { color: c.ink }]}>Lauf vorbereiten</Text>
+          <Text style={[styles.sub, { color: c.secondary }]}>Wähle deinen Lauftyp — Zielpace kommt aus deiner geschätzten VO₂max.</Text>
+
+          <View style={{ gap: 10, marginTop: 18 }}>
+            {KIND_ORDER.map((k) => {
+              const active = kind === k;
+              const m = RUN_KIND_META[k];
+              return (
+                <Pressable
+                  key={k}
+                  onPress={() => {
+                    tapFeedback();
+                    setKind(k);
+                    setPace(paces[k]);
+                  }}
+                  style={[styles.kindRow, { backgroundColor: active ? c.ink : c.surface, borderColor: active ? c.ink : c.border, borderRadius: c.radius }]}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: active ? "#fff" : c.ink }}>{m.label}</Text>
+                    <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: active ? "rgba(255,255,255,0.7)" : c.tertiary, marginTop: 2 }}>
+                      {m.zone} · {m.purpose}
+                    </Text>
+                  </View>
+                  <Text style={{ fontFamily: "Inter_700Bold", fontSize: 14, color: active ? "#fff" : c.secondary }}>
+                    {fmtPace(paces[k])}/km
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {gated ? (
+            <View style={[styles.gate, { borderColor: c.borderStrong }]}>
+              <Feather name="shield" size={15} color={c.ink} />
+              <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.ink, flex: 1, lineHeight: 17 }}>
+                Recovery {Math.round(recoverScore)}/100 — eine harte Einheit ist heute riskant. Erwäge Zone 2 oder Regeneration.
+              </Text>
+            </View>
+          ) : null}
+
+          <View style={{ height: 20 }} />
+          <PrimaryButton label="Lauf starten" icon="play" onPress={() => { tapFeedback(); lastSplitMark.current = 0; setPhase("running"); }} />
+        </ScrollView>
+      </View>
+    );
+  }
+
+  // ---------- FINISH ----------
+  if (phase === "finish") {
+    return (
+      <View style={{ flex: 1, backgroundColor: c.background }}>
+        <Stack.Screen options={{ title: "Lauf beenden", headerBackVisible: false }} />
+        <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: bottomPad + 60 }} showsVerticalScrollIndicator={false}>
+          <Text style={[styles.title, { color: c.ink }]}>Geschafft</Text>
+          <Card style={{ marginTop: 16, flexDirection: "row", flexWrap: "wrap" }}>
+            <Stat label="Distanz" value={`${distance.toFixed(2)} km`} c={c} />
+            <Stat label="Zeit" value={fmtClock(elapsed)} c={c} />
+            <Stat label="Ø Pace" value={`${fmtPace(distance > 0 ? elapsed / distance : pace)}/km`} c={c} />
+            <Stat label="Typ" value={meta.short} c={c} />
+          </Card>
+
+          <Text style={[styles.label, { color: c.ink }]}>Anstrengung (RPE)</Text>
+          <Scale n={10} value={rpe} onChange={setRpe} c={c} />
+          <Text style={[styles.label, { color: c.ink }]}>Wie hat es sich angefühlt?</Text>
+          <Scale n={5} value={feeling} onChange={setFeeling} c={c} />
+
+          <View style={{ height: 22 }} />
+          <PrimaryButton label="Lauf speichern" icon="check-circle" onPress={() => save(false)} />
+          <Pressable onPress={() => save(true)} style={{ alignItems: "center", paddingVertical: 16 }}>
+            <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.tertiary }}>Als abgebrochen speichern</Text>
+          </Pressable>
+        </ScrollView>
+      </View>
+    );
+  }
+
+  // ---------- RUNNING / PAUSED ----------
+  return (
+    <View style={{ flex: 1, backgroundColor: c.background }}>
+      <Stack.Screen options={{ title: meta.label, headerBackVisible: false }} />
+      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: bottomPad }} showsVerticalScrollIndicator={false}>
+        {/* Route placeholder */}
+        <View style={[styles.map, { backgroundColor: c.surfaceSunken, borderColor: c.border, borderRadius: c.radiusLg }]}>
+          <Feather name="map" size={28} color={c.tertiary} />
+          <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.tertiary, marginTop: 6 }}>Route (Demo · kein GPS)</Text>
+        </View>
+
+        <Text style={[styles.bigClock, { color: c.ink }]}>{fmtClock(elapsed)}</Text>
+        <Text style={{ textAlign: "center", fontFamily: "Inter_500Medium", fontSize: 13, color: c.tertiary, marginTop: -2 }}>
+          {meta.label} · Ziel {fmtPace(paces[kind])}/km
+        </Text>
+
+        <Card style={{ marginTop: 20, flexDirection: "row", flexWrap: "wrap" }}>
+          <Stat label="Distanz" value={`${distance.toFixed(2)} km`} c={c} />
+          <Stat label="Pace" value={`${fmtPace(pace)}/km`} c={c} />
+          <Stat label="HF" value={`${hr.bpm} bpm`} c={c} />
+          <Stat label="Zone" value={hr.label} c={c} />
+        </Card>
+
+        {splits.length ? (
+          <Card style={{ marginTop: 14 }}>
+            <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.ink, marginBottom: 10 }}>Splits</Text>
+            <View style={{ gap: 6 }}>
+              {splits.map((s, i) => (
+                <View key={i} style={{ flexDirection: "row", justifyContent: "space-between" }}>
+                  <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.secondary }}>km {i + 1}</Text>
+                  <Text style={{ fontFamily: "Inter_700Bold", fontSize: 13, color: c.ink, fontVariant: ["tabular-nums"] }}>{fmtPace(s)}/km</Text>
+                </View>
+              ))}
+            </View>
+          </Card>
+        ) : null}
+
+        <View style={{ flexDirection: "row", gap: 12, marginTop: 22 }}>
+          <Pressable
+            onPress={() => { tapFeedback(); setPhase((p) => (p === "running" ? "paused" : "running")); }}
+            style={[styles.ctrl, { borderColor: c.borderStrong, backgroundColor: c.surface }]}
+          >
+            <Feather name={phase === "running" ? "pause" : "play"} size={20} color={c.ink} />
+            <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: c.ink }}>{phase === "running" ? "Pause" : "Weiter"}</Text>
+          </Pressable>
+          <Pressable onPress={() => { tapFeedback(); stop(); }} style={[styles.ctrl, { backgroundColor: c.ink, borderColor: c.ink }]}>
+            <Feather name="square" size={18} color="#fff" />
+            <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: "#fff" }}>Stopp</Text>
+          </Pressable>
+        </View>
+      </ScrollView>
+    </View>
+  );
+}
+
+function Stat({ label, value, c }: { label: string; value: string; c: ReturnType<typeof useColors> }) {
+  return (
+    <View style={{ width: "50%", paddingVertical: 8 }}>
+      <Text style={{ fontFamily: "Inter_500Medium", fontSize: 11, color: c.tertiary, textTransform: "uppercase", letterSpacing: 0.5 }}>{label}</Text>
+      <Text style={{ fontFamily: "Inter_700Bold", fontSize: 22, color: c.ink, letterSpacing: -0.5, marginTop: 3, fontVariant: ["tabular-nums"] }}>{value}</Text>
+    </View>
+  );
+}
+
+function Scale({ n, value, onChange, c }: { n: number; value: number; onChange: (v: number) => void; c: ReturnType<typeof useColors> }) {
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
+      {Array.from({ length: n }, (_, i) => i + 1).map((v) => {
+        const active = value === v;
+        return (
+          <Pressable
+            key={v}
+            onPress={() => { tapFeedback(); onChange(v); }}
+            style={[styles.scaleChip, { backgroundColor: active ? c.ink : c.surface, borderColor: active ? c.ink : c.border }]}
+          >
+            <Text style={{ fontFamily: "Inter_700Bold", fontSize: 15, color: active ? "#fff" : c.secondary, fontVariant: ["tabular-nums"] }}>{v}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  title: { fontFamily: "Inter_700Bold", fontSize: 28, letterSpacing: -0.5 },
+  sub: { fontFamily: "Inter_400Regular", fontSize: 14, marginTop: 6, lineHeight: 20 },
+  label: { fontFamily: "Inter_600SemiBold", fontSize: 14, marginTop: 22 },
+  kindRow: { flexDirection: "row", alignItems: "center", gap: 10, padding: 16, borderWidth: StyleSheet.hairlineWidth },
+  gate: { flexDirection: "row", gap: 8, alignItems: "flex-start", borderWidth: 1, borderRadius: 12, padding: 12, marginTop: 16 },
+  map: { height: 130, alignItems: "center", justifyContent: "center", borderWidth: StyleSheet.hairlineWidth },
+  bigClock: { fontFamily: "Inter_700Bold", fontSize: 64, textAlign: "center", letterSpacing: -2, marginTop: 24, fontVariant: ["tabular-nums"] },
+  ctrl: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 16, borderRadius: 16, borderWidth: 1 },
+  scaleChip: { width: 44, height: 44, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, alignItems: "center", justifyContent: "center" },
+});

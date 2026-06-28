@@ -20,12 +20,6 @@ import {
 import { ProgressBar, tapFeedback, withAlpha } from "@/components/ui";
 import { ProtocolPlayer } from "@/components/ProtocolPlayer";
 import {
-  RunPlanCard,
-  RunTracker,
-  WorkoutPlanCard,
-  WorkoutPlayer,
-} from "@/components/move/MoveWorkout";
-import {
   exerciseProvider,
   foodProvider,
   protocolProvider,
@@ -73,6 +67,20 @@ import {
   weakestPillarFrom,
 } from "@/lib/mealPlanner";
 import { checkSafety, MEDICAL_RESPONSE, RED_FLAG_RESPONSE } from "@/lib/coach";
+import {
+  RUN_KIND_META,
+  RUN_PLANS,
+  RunPlanId,
+  estimate1RM,
+  fmtClock,
+  fmtDuration,
+  fmtPace,
+  getRunPlan,
+  nextRunSession,
+  personalRecords,
+  runStats,
+  volumeByMuscle,
+} from "@/lib/moveEngine";
 import { pillarProtocol } from "@/lib/protocols";
 import { PILLAR_META } from "@/lib/scoreEngine";
 import {
@@ -560,6 +568,7 @@ function MoveFeatures({
   recoverScore: number;
 }) {
   const c = useColors();
+  const { runSessions, workoutSessions } = useFoodLoop();
   const load = loadStatus(today, history);
   const cal = trainingCalibration(today, history, recoverScore);
   const risk = injuryRisk(today, history);
@@ -569,20 +578,143 @@ function MoveFeatures({
   const track = view === "track";
   const plan = view === "plan";
 
+  const [planId, setPlanId] = useState<RunPlanId>("10k");
+  const runsDone = runSessions.filter((r) => r.completed).length;
+  const activePlan = getRunPlan(planId);
+  const nextRun = nextRunSession(activePlan, runsDone, today, history, recoverScore);
+  const rStats = runStats(runSessions, today.date);
+  const prs = personalRecords(workoutSessions);
+  const volume = volumeByMuscle(workoutSessions, today.date);
+  const maxVol = Math.max(1, ...volume.map((v) => v.sets));
+
   return (
     <>
       {plan && (
-        <>
-          <WorkoutPlanCard today={today} history={history} recoverScore={recoverScore} />
-          <RunPlanCard today={today} history={history} recoverScore={recoverScore} />
-        </>
+      <FeatureSection icon="play-circle" title="Lauftraining" tag="PLAYER" summary={`Nächste Einheit: ${RUN_KIND_META[nextRun.type].label} · ${nextRun.km} km`} defaultOpen>
+        <View style={styles.runKindRow}>
+          {(["recovery", "easy", "zone2", "long", "tempo", "intervall"] as const).map((k) => (
+            <Pressable
+              key={k}
+              onPress={() => { tapFeedback(); router.push(`/move/run?kind=${k}`); }}
+              style={[styles.runChip, { borderColor: c.border, backgroundColor: c.surface }]}
+            >
+              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: c.ink }}>{RUN_KIND_META[k].short}</Text>
+            </Pressable>
+          ))}
+        </View>
+
+        <Text style={[styles.subLabel, { color: c.ink }]}>Trainingsplan</Text>
+        <View style={styles.runKindRow}>
+          {RUN_PLANS.map((p) => {
+            const active = planId === p.id;
+            return (
+              <Pressable
+                key={p.id}
+                onPress={() => { tapFeedback(); setPlanId(p.id); }}
+                style={[styles.runChip, { borderColor: active ? c.ink : c.border, backgroundColor: active ? c.ink : c.surface }]}
+              >
+                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: active ? "#fff" : c.secondary }}>{p.title}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <Callout icon="target" text={`${activePlan.subtitle} · ${runsDone} Läufe bisher absolviert.`} />
+        <View style={[styles.nextRunCard, { borderColor: c.borderStrong, borderRadius: c.radius }]}>
+          <View style={styles.rowBetween}>
+            <Text style={{ fontFamily: "Inter_700Bold", fontSize: 15, color: c.ink }}>{RUN_KIND_META[nextRun.type].label}</Text>
+            <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.secondary }}>{nextRun.km} km · ~{fmtDuration(nextRun.estMinutes)}</Text>
+          </View>
+          <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.secondary, marginTop: 4, lineHeight: 18 }}>{nextRun.note}</Text>
+          {nextRun.gated && nextRun.gateNote ? (
+            <View style={[styles.gateInline, { borderColor: c.borderStrong }]}>
+              <Feather name="shield" size={13} color={c.ink} />
+              <Text style={{ fontFamily: "Inter_500Medium", fontSize: 11, color: c.ink, flex: 1, lineHeight: 16 }}>{nextRun.gateNote}</Text>
+            </View>
+          ) : null}
+          <Pressable onPress={() => { tapFeedback(); router.push(`/move/run?kind=${nextRun.type}`); }} style={[styles.inlineCta, { backgroundColor: c.ink }]}>
+            <Feather name="play" size={15} color="#fff" />
+            <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: "#fff" }}>Diese Einheit starten</Text>
+          </Pressable>
+        </View>
+      </FeatureSection>
+      )}
+
+      {plan && (
+      <FeatureSection icon="layers" title="Krafttraining" tag="BUILDER" summary="Workout zusammenstellen oder Vorlage starten — Score-gesteuert." defaultOpen>
+        <Text style={[styles.bodyText, { color: c.secondary }]}>
+          Der Builder wählt Übungen, Sätze und RPE passend zu Ziel, Equipment und deiner heutigen Erholung.
+        </Text>
+        <Pressable onPress={() => { tapFeedback(); router.push("/move/builder"); }} style={[styles.inlineCta, { backgroundColor: c.ink, marginTop: 12 }]}>
+          <Feather name="plus" size={15} color="#fff" />
+          <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: "#fff" }}>Workout bauen</Text>
+        </Pressable>
+        <Pressable onPress={() => { tapFeedback(); router.push("/move/builder"); }} style={[styles.inlineCta, { backgroundColor: c.surface, borderWidth: 1, borderColor: c.borderStrong, marginTop: 8 }]}>
+          <Feather name="grid" size={15} color={c.ink} />
+          <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.ink }}>Vorlagen ansehen</Text>
+        </Pressable>
+      </FeatureSection>
       )}
 
       {track && (
-        <>
-          <WorkoutPlayer today={today} history={history} recoverScore={recoverScore} />
-          <RunTracker today={today} history={history} recoverScore={recoverScore} />
-        </>
+      <FeatureSection icon="activity" title="Lauf-Statistik" tag="LÄUFE" summary={`${rStats.weekKm} km diese Woche · ${rStats.runCount} Läufe gesamt`} defaultOpen>
+        <StatGrid
+          items={[
+            { label: "Diese Woche", value: `${rStats.weekKm} km` },
+            { label: "Dieser Monat", value: `${rStats.monthKm} km` },
+            { label: "Gesamt", value: `${rStats.totalKm} km` },
+            { label: "Längster Lauf", value: `${rStats.longestKm} km` },
+          ]}
+        />
+        <Text style={[styles.subLabel, { color: c.ink }]}>Persönliche Bestzeiten</Text>
+        <View style={{ gap: 8 }}>
+          {rStats.pbs.map((pb) => (
+            <View key={pb.label} style={[styles.zoneRow, { borderColor: c.border }]}>
+              <Text style={[styles.zoneLabel, { color: c.ink }]}>{pb.label}</Text>
+              <Text style={[styles.zoneBpm, { color: pb.timeSec ? c.ink : c.tertiary }]}>
+                {pb.timeSec ? `${fmtClock(pb.timeSec)} · ${fmtPace(pb.paceSecPerKm!)}/km` : "noch keine"}
+              </Text>
+            </View>
+          ))}
+        </View>
+      </FeatureSection>
+      )}
+
+      {track && (
+      <FeatureSection icon="bar-chart" title="Kraft-Fortschritt" tag="PR · 1RM" summary={prs.length ? `${prs.length} Übungen mit Bestwerten` : "Noch keine Kraftwerte geloggt"}>
+        {prs.length ? (
+          <>
+            <Text style={[styles.subLabel, { color: c.ink, marginTop: 0 }]}>Rekorde & geschätztes 1RM</Text>
+            <View style={{ gap: 8 }}>
+              {prs.slice(0, 6).map((pr) => (
+                <View key={pr.exerciseId} style={[styles.zoneRow, { borderColor: c.border }]}>
+                  <Text style={[styles.zoneLabel, { color: c.ink }]} numberOfLines={1}>{pr.name}</Text>
+                  <Text style={[styles.zoneBpm, { color: c.secondary }]}>{pr.bestWeightKg}kg×{pr.bestReps} · 1RM {pr.best1RM}kg</Text>
+                </View>
+              ))}
+            </View>
+          </>
+        ) : (
+          <Callout icon="info" text="Logge Sätze mit Gewicht & Wiederholungen im Workout-Player — Bestwerte und 1RM erscheinen automatisch." />
+        )}
+        {volume.length ? (
+          <>
+            <Text style={[styles.subLabel, { color: c.ink }]}>Volumen pro Muskelgruppe (7 Tage)</Text>
+            <View style={{ gap: 8 }}>
+              {volume.slice(0, 8).map((v) => (
+                <View key={v.muscle}>
+                  <View style={styles.rowBetween}>
+                    <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.secondary }}>{v.muscle}</Text>
+                    <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: c.ink }}>{v.sets} Sätze</Text>
+                  </View>
+                  <View style={[styles.volTrack, { backgroundColor: c.surfaceSunken }]}>
+                    <View style={[styles.volFill, { backgroundColor: c.ink, width: `${(v.sets / maxVol) * 100}%` }]} />
+                  </View>
+                </View>
+              ))}
+            </View>
+          </>
+        ) : null}
+      </FeatureSection>
       )}
 
       {track && (
@@ -1903,6 +2035,16 @@ function LibraryTab({ pk }: { pk: PillarKey }) {
 
       {pk === "move" && (
         <>
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            <Pressable onPress={() => { tapFeedback(); router.push("/move/run"); }} style={[styles.libCta, { backgroundColor: c.ink }]}>
+              <Feather name="play" size={15} color="#fff" />
+              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: "#fff" }}>Lauf starten</Text>
+            </Pressable>
+            <Pressable onPress={() => { tapFeedback(); router.push("/move/builder"); }} style={[styles.libCta, { backgroundColor: c.surface, borderWidth: 1, borderColor: c.borderStrong }]}>
+              <Feather name="plus" size={15} color={c.ink} />
+              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.ink }}>Workout bauen</Text>
+            </Pressable>
+          </View>
           <SectionTitle text={`Übungen (${exercises.length})`} />
           <View style={{ gap: 10 }}>
             {exercises.slice(0, 16).map((e) => (
@@ -1912,6 +2054,7 @@ function LibraryTab({ pk }: { pk: PillarKey }) {
                 detail={`${e.category} · ${e.difficulty} · Last ${e.loadPerSet}/Satz`}
                 meta={e.equipment.length ? e.equipment.join(", ") : "Körpergewicht"}
                 actionLabel="Loggen"
+                onOpen={() => { tapFeedback(); router.push(`/exercise/${e.id}`); }}
                 onAction={() => {
                   tapFeedback();
                   logWorkoutSession({
@@ -2011,6 +2154,7 @@ function LibraryItem({
   meta,
   actionLabel,
   onAction,
+  onOpen,
   done,
 }: {
   title: string;
@@ -2018,16 +2162,20 @@ function LibraryItem({
   meta: string;
   actionLabel: string;
   onAction: () => void;
+  onOpen?: () => void;
   done?: boolean;
 }) {
   const c = useColors();
   return (
     <View style={[styles.libRow, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radius }]}>
-      <View style={{ flex: 1 }}>
-        <Text style={[styles.libTitle, { color: c.ink }]}>{title}</Text>
+      <Pressable disabled={!onOpen} onPress={onOpen} style={{ flex: 1 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <Text style={[styles.libTitle, { color: c.ink }]}>{title}</Text>
+          {onOpen ? <Feather name="chevron-right" size={14} color={c.tertiary} /> : null}
+        </View>
         <Text style={[styles.libDetail, { color: c.secondary }]} numberOfLines={2}>{detail}</Text>
         <Text style={[styles.libMeta, { color: c.tertiary }]}>{meta}</Text>
-      </View>
+      </Pressable>
       <Pressable
         onPress={onAction}
         style={({ pressed }) => [
@@ -2271,7 +2419,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     gap: 10,
   },
-  zoneLabel: { fontFamily: "Inter_600SemiBold", fontSize: 13 },
+  zoneLabel: { fontFamily: "Inter_600SemiBold", fontSize: 13, flexShrink: 1 },
   windTime: {
     fontFamily: "Inter_700Bold",
     fontSize: 13,
@@ -2296,6 +2444,15 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
   },
   zoneBpm: { fontFamily: "Inter_500Medium", fontSize: 12 },
+
+  subLabel: { fontFamily: "Inter_600SemiBold", fontSize: 13, marginTop: 16, marginBottom: 10 },
+  runKindRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  runChip: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 999, paddingVertical: 8, paddingHorizontal: 12 },
+  nextRunCard: { borderWidth: 1, padding: 14, marginTop: 12 },
+  gateInline: { flexDirection: "row", gap: 8, alignItems: "flex-start", borderWidth: 1, borderRadius: 10, padding: 10, marginTop: 10 },
+  inlineCta: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 13, borderRadius: 12, marginTop: 12 },
+  volTrack: { height: 6, borderRadius: 3, marginTop: 5, overflow: "hidden" },
+  volFill: { height: 6, borderRadius: 3 },
 
   mealChips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   mealChip: {
@@ -2533,6 +2690,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
   },
   libBtnText: { fontFamily: "Inter_600SemiBold", fontSize: 12 },
+  libCta: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 13, borderRadius: 12 },
   histDel: { padding: 4 },
 
   emptyCard: {
