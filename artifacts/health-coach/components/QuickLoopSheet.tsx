@@ -57,7 +57,7 @@ const ACTIONS: { group: string; rows: ActionRow[] }[] = [
   {
     group: "Lifestyle",
     rows: [
-      { id: "weight", icon: "trending-up", label: "Gewicht eintragen", route: "/pillar/fuel?tab=plan" },
+      { id: "weight", icon: "trending-up", label: "Gewicht eintragen", route: "/pillar/fuel?tab=track" },
       { id: "symptom", icon: "thermometer", label: "Symptome & Vorsorge", route: "/prevention" },
       { id: "sleep", icon: "moon", label: "Schlaf-Routine", route: "/pillar/recover?tab=plan" },
       { id: "digital", icon: "smartphone", label: "Digital Recovery Mode", route: "/recovery" },

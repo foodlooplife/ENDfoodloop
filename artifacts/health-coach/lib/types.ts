@@ -1163,6 +1163,14 @@ export interface FuelIntake {
   at: number;
 }
 
+/** A daily body-weight measurement logged by the user. */
+export interface WeightLog {
+  id: string;
+  date: string; // YYYY-MM-DD
+  kg: number;
+  at: number; // Unix ms timestamp
+}
+
 /** A completed pillar protocol — feeds the deterministic feedback loop. */
 export interface PillarProtocolCompletion {
   id: string;

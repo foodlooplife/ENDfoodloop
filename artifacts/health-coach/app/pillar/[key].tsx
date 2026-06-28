@@ -870,6 +870,8 @@ function FuelFeatures({
 
       <SupplementTracker today={today} supps={supps} />
 
+      <WeightTracker today={today} />
+
       <FeatureSection icon="camera" title="Foto-Logging" tag="INTERAKTIV" summary="Mahlzeit erkennen oder selbst eingeben — Makros fließen live in deinen Score." defaultOpen>
         <Text style={[styles.bodyText, { color: c.secondary }]}>
           Wähle eine erkannte Mahlzeit (Demo) oder gib eine eigene ein. Protein & Ballaststoffe erhöhen Fuel und damit den Biological Score.
@@ -1388,6 +1390,106 @@ const HYDRATION_STEPS = [
   { label: "Glas (0,25 L)", amount: 0.25 },
   { label: "Flasche (0,5 L)", amount: 0.5 },
 ];
+
+function WeightTracker({ today }: { today: DayMetrics }) {
+  const c = useColors();
+  const { weightLogs, logWeight, removeWeightLog } = useFoodLoop();
+  const [input, setInput] = useState("");
+  const todayLog = weightLogs.find((w) => w.date === today.date);
+  const recentLogs = weightLogs
+    .filter((w) => w.date !== today.date)
+    .sort((a, b) => b.at - a.at)
+    .slice(0, 5);
+
+  const displayKg = todayLog?.kg ?? today.weightKg;
+  const summary = displayKg != null
+    ? `${displayKg.toFixed(1)} kg heute` + (todayLog ? " · eingetragen" : " · aus Messung")
+    : "Noch kein Wert für heute";
+
+  const handleSave = () => {
+    const val = parseFloat(input.replace(",", "."));
+    if (!isNaN(val) && val > 20 && val < 300) {
+      tapFeedback();
+      logWeight(Math.round(val * 10) / 10);
+      setInput("");
+    }
+  };
+
+  return (
+    <FeatureSection
+      icon="trending-up"
+      title="Körpergewicht"
+      tag="STOFFWECHSEL"
+      summary={summary}
+      defaultOpen
+    >
+      <Text style={[styles.bodyText, { color: c.secondary }]}>
+        Tägliches Gewicht fließt in den Stoffwechsel-Fingerprint (TDEE aus Energiebilanz). Mindestens 14 Einträge aktivieren die vollständige Analyse.
+      </Text>
+
+      {todayLog ? (
+        <View style={[styles.loggedRow, { backgroundColor: c.surfaceSunken, marginBottom: 8 }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.loggedName, { color: c.ink }]}>{todayLog.kg.toFixed(1)} kg</Text>
+            <Text style={[styles.loggedMacros, { color: c.tertiary }]}>Heute eingetragen</Text>
+          </View>
+          <Pressable
+            onPress={() => { tapFeedback(); removeWeightLog(todayLog.id); }}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Gewichtseintrag entfernen"
+          >
+            <Feather name="x" size={17} color={c.tertiary} />
+          </Pressable>
+        </View>
+      ) : null}
+
+      <View style={{ flexDirection: "row", gap: 8, alignItems: "center", marginTop: 4 }}>
+        <TextInput
+          style={[
+            styles.weightInput,
+            { borderColor: c.borderStrong, color: c.ink, backgroundColor: c.surface, flex: 1 },
+          ]}
+          placeholder={displayKg != null ? `${displayKg.toFixed(1)}` : "z.B. 72,5"}
+          placeholderTextColor={c.tertiary}
+          keyboardType="decimal-pad"
+          value={input}
+          onChangeText={setInput}
+          onSubmitEditing={handleSave}
+          returnKeyType="done"
+          accessibilityLabel="Gewicht in Kilogramm eingeben"
+        />
+        <Text style={[styles.bodyText, { color: c.secondary }]}>kg</Text>
+        <Pressable
+          onPress={handleSave}
+          style={({ pressed }) => [
+            styles.weightSaveBtn,
+            { backgroundColor: c.ink, opacity: pressed ? 0.7 : 1 },
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel="Gewicht speichern"
+        >
+          <Text style={[styles.mealChipText, { color: c.surface }]}>Speichern</Text>
+        </Pressable>
+      </View>
+
+      {recentLogs.length > 0 && (
+        <View style={{ marginTop: 10, gap: 4 }}>
+          <Text style={[styles.captionText, { color: c.tertiary, marginBottom: 2 }]}>Letzte Einträge</Text>
+          {recentLogs.map((w) => (
+            <View key={w.id} style={[styles.loggedRow, { backgroundColor: c.surfaceSunken }]}>
+              <Text style={[styles.loggedName, { color: c.secondary, flex: 1 }]}>{w.date}</Text>
+              <Text style={[styles.loggedName, { color: c.ink }]}>{w.kg.toFixed(1)} kg</Text>
+              <Pressable onPress={() => { tapFeedback(); removeWeightLog(w.id); }} hitSlop={8} accessibilityRole="button" accessibilityLabel="Eintrag entfernen">
+                <Feather name="x" size={15} color={c.tertiary} style={{ marginLeft: 10 }} />
+              </Pressable>
+            </View>
+          ))}
+        </View>
+      )}
+    </FeatureSection>
+  );
+}
 
 function HydrationTracker({ today }: { today: DayMetrics }) {
   const c = useColors();
@@ -2895,6 +2997,19 @@ const styles = StyleSheet.create({
   },
   loggedName: { fontFamily: "Inter_600SemiBold", fontSize: 13 },
   loggedMacros: { fontFamily: "Inter_400Regular", fontSize: 11, marginTop: 2 },
+  weightInput: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+  },
+  weightSaveBtn: {
+    borderRadius: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
 
   planTotals: { flexDirection: "row", gap: 8 },
   planTotal: {
