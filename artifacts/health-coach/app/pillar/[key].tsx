@@ -14,19 +14,17 @@ import {
 import { UpgradeGate } from "@/components/UpgradeGate";
 
 import {
-  BarSeries,
   BulletList,
   Callout,
   CurveChart,
   FeatureSection,
   RangeMeter,
-  RdaBar,
   SegmentedTabs,
-  Sparkline,
   StackedBar,
   StatGrid,
   StatusPill,
 } from "@/components/pillars/parts";
+import { MetricCorridor, TargetBand, ZoneScale } from "@/components/viz";
 import { ProgressBar, tapFeedback, withAlpha } from "@/components/ui";
 import { ProtocolPlayer } from "@/components/ProtocolPlayer";
 import { BarcodeScanner } from "@/components/BarcodeScanner";
@@ -275,23 +273,7 @@ function OverviewTab({
         <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.secondary, marginBottom: 14 }}>
           14-Tage-Verlauf
         </Text>
-        <View style={styles.bars}>
-          {recent.map((d, i) => {
-            const v = sparkValue(pk, d);
-            return (
-              <View key={d.date + i} style={styles.barCol}>
-                <View
-                  style={{
-                    width: "100%",
-                    height: `${Math.max(8, v)}%`,
-                    backgroundColor: i === recent.length - 1 ? color : withAlpha(color, 0.35),
-                    borderRadius: 4,
-                  }}
-                />
-              </View>
-            );
-          })}
-        </View>
+        <MetricCorridor data={recent.map((d) => sparkValue(pk, d))} domain={[0, 100]} caption="Korridor = dein Normalbereich (normalisiert 0–100)" />
       </View>
     </View>
   );
@@ -358,6 +340,8 @@ function RecoverFeatures({
         <Text style={[styles.bodyText, { color: c.secondary }]}>{readiness.different}</Text>
         <Text style={[styles.captionText, { color: c.tertiary, marginTop: 10 }]}>Was du morgen früh misst</Text>
         <Text style={[styles.bodyText, { color: c.secondary }]}>{readiness.measureTomorrow}</Text>
+        <Text style={[styles.captionText, { color: c.tertiary, marginTop: 14 }]}>Ruhepuls · 14 Tage</Text>
+        <MetricCorridor data={history.slice(-14).map((d) => d.restingHR)} unit="bpm" />
       </FeatureSection>
 
       {lastDone && lastProto && lastEffect ? (
@@ -429,7 +413,7 @@ function RecoverFeatures({
       </FeatureSection>
 
       <FeatureSection icon="activity" title="HRV-Fingerabdruck" summary={hrv.note}>
-        <Sparkline data={hrv.series} />
+        <MetricCorridor data={hrv.series} unit="ms" />
         <StatGrid
           items={[
             { label: "Heute", value: `${hrv.today} ms` },
@@ -740,7 +724,7 @@ function MoveFeatures({
 
       {track && (
       <FeatureSection icon="trending-up" title="Belastungssteuerung" tag="ACWR" summary={load.note} defaultOpen>
-        <BarSeries data={load.series} />
+        <MetricCorridor data={load.series} caption="Last · 14 Tage (Korridor = Normalbereich)" />
         <StatGrid
           items={[
             { label: "Akut (7T)", value: `${load.acute}` },
@@ -785,15 +769,17 @@ function MoveFeatures({
 
       {plan && (
       <FeatureSection icon="heart" title="Herzfrequenz-Zonen" summary={zones.note}>
-        <View style={{ gap: 8 }}>
-          {zones.zones.map((z) => (
-            <View key={z.zone} style={[styles.zoneRow, { borderColor: c.border }]}>
-              <Text style={[styles.zoneLabel, { color: c.ink }]}>{z.label}</Text>
-              <Text style={[styles.zoneBpm, { color: c.secondary }]}>{z.lowBpm}–{z.highBpm} bpm</Text>
-            </View>
-          ))}
-        </View>
-        <Text style={[styles.captionText, { color: c.tertiary }]}>Max. HF {zones.maxHr} · Ruhe {zones.restingHr} bpm</Text>
+        <ZoneScale
+          min={zones.restingHr}
+          max={zones.maxHr}
+          rows={zones.zones.map((z) => ({
+            label: z.label,
+            lo: z.lowBpm,
+            hi: z.highBpm,
+            valueText: `${z.lowBpm}–${z.highBpm} bpm`,
+          }))}
+        />
+        <Text style={[styles.captionText, { color: c.tertiary, marginTop: 12 }]}>Max. HF {zones.maxHr} · Ruhe {zones.restingHr} bpm</Text>
       </FeatureSection>
       )}
 
@@ -868,10 +854,10 @@ function FuelFeatures({
           Zielwerte für {targets.goalLabel}. Soll vs. Ist — alles Geloggte fließt live in den Biological Score.
         </Text>
         <View style={{ gap: 14, marginTop: 4 }}>
-          <MacroTargetRow label="Kalorien" unit="kcal" value={targets.calories} target={targets.calorieTarget} pct={targets.caloriePct} />
-          <MacroTargetRow label="Protein" unit="g" value={targets.protein} target={targets.proteinTarget} pct={targets.proteinPct} />
-          <MacroTargetRow label="Kohlenhydrate" unit="g" value={targets.carbs} target={targets.carbsTarget} pct={targets.carbsPct} />
-          <MacroTargetRow label="Fett" unit="g" value={targets.fat} target={targets.fatTarget} pct={targets.fatPct} />
+          <TargetBand label="Kalorien" valueText={`${targets.calories} / ${targets.calorieTarget} kcal`} pct={targets.caloriePct} />
+          <TargetBand label="Protein" valueText={`${targets.protein} / ${targets.proteinTarget} g`} pct={targets.proteinPct} goodTo={150} />
+          <TargetBand label="Kohlenhydrate" valueText={`${targets.carbs} / ${targets.carbsTarget} g`} pct={targets.carbsPct} />
+          <TargetBand label="Fett" valueText={`${targets.fat} / ${targets.fatTarget} g`} pct={targets.fatPct} />
         </View>
         <Callout icon="zap" text={targets.remainingProtein > 0 ? `Noch ${targets.remainingProtein} g Protein & ${targets.remainingCalories} kcal bis zum Tagesziel.` : "Protein-Ziel erreicht — stark für Regeneration & Muskelaufbau."} />
       </FeatureSection>
@@ -942,18 +928,14 @@ function FuelFeatures({
       </FeatureSection>
 
       <FeatureSection icon="grid" title="Mikronährstoffe" tag={`${micro.items.length}`} summary={micro.summary}>
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: 14 }}>
           {micro.items
             .slice()
             .sort((a, b) => a.pctRda - b.pctRda)
             .slice(0, 14)
             .map((m) => (
               <View key={m.name}>
-                <View style={styles.rowBetween}>
-                  <Text style={[styles.microName, { color: c.ink }]}>{m.name}</Text>
-                  <Text style={[styles.microPct, { color: c.secondary }]}>{m.pctRda}%</Text>
-                </View>
-                <RdaBar pct={m.pctRda} status={m.status} />
+                <TargetBand label={m.name} valueText={`${m.pctRda}%`} pct={m.pctRda} goodFrom={90} goodTo={150} scaleMax={150} />
                 {m.linkedTo ? <Text style={[styles.microLink, { color: c.tertiary }]}>gekoppelt an {m.linkedTo}</Text> : null}
               </View>
             ))}
@@ -1001,7 +983,7 @@ function FuelFeatures({
                   tone={metabolism.trend === "stabil" ? "neutral" : "good"}
                 />
               </View>
-              <Sparkline data={metabolism.weightSeries} />
+              <MetricCorridor data={metabolism.weightSeries} unit="kg" precision={1} />
             </View>
             <View style={[styles.protoRow, { borderColor: c.border }]}>
               <View style={{ flex: 1 }}>
@@ -1111,35 +1093,6 @@ function FuelFeatures({
       </>
       )}
     </>
-  );
-}
-
-function MacroTargetRow({
-  label,
-  unit,
-  value,
-  target,
-  pct,
-}: {
-  label: string;
-  unit: string;
-  value: number;
-  target: number;
-  pct: number;
-}) {
-  const c = useColors();
-  return (
-    <View>
-      <View style={styles.rowBetween}>
-        <Text style={[styles.macroTargetLabel, { color: c.ink }]}>{label}</Text>
-        <Text style={[styles.macroTargetVal, { color: c.secondary }]}>
-          {value} / {target} {unit} · {pct}%
-        </Text>
-      </View>
-      <View style={{ marginTop: 6 }}>
-        <ProgressBar value={Math.min(100, pct)} color={c.g1} />
-      </View>
-    </View>
   );
 }
 
@@ -1897,6 +1850,20 @@ function MindFeatures({
             { label: "Energie", value: `${mt.energy}/100` },
           ]}
         />
+        <View style={{ gap: 14, marginTop: 14 }}>
+          <View>
+            <Text style={[styles.captionText, { color: c.tertiary }]}>Stimmung · 14 Tage (1–5)</Text>
+            <MetricCorridor data={history.slice(-14).map((d) => d.mood)} domain={[1, 5]} precision={1} height={92} />
+          </View>
+          <View>
+            <Text style={[styles.captionText, { color: c.tertiary }]}>Stress · 14 Tage (1–5)</Text>
+            <MetricCorridor data={history.slice(-14).map((d) => d.stress)} domain={[1, 5]} precision={1} height={92} />
+          </View>
+          <View>
+            <Text style={[styles.captionText, { color: c.tertiary }]}>Fokus · 14 Tage (1–5)</Text>
+            <MetricCorridor data={history.slice(-14).map((d) => d.focus)} domain={[1, 5]} precision={1} height={92} />
+          </View>
+        </View>
         <Callout
           icon="edit-3"
           text="Werte stammen aus deinem täglichen Check-in — aktualisiere sie dort, um den Score live zu bewegen."
@@ -1911,7 +1878,7 @@ function MindFeatures({
             tone={mt.trend === "sinkend" ? "good" : mt.trend === "steigend" ? "warn" : "neutral"}
           />
         </View>
-        <Sparkline data={mt.overloadSeries} />
+        <MetricCorridor data={mt.overloadSeries} domain={[0, 100]} caption="Mentale Last · Korridor = Normalbereich" />
         <Text style={[styles.captionText, { color: c.tertiary, marginTop: 6 }]}>
           14-Tage mentale Last (höher = mehr Belastung)
         </Text>

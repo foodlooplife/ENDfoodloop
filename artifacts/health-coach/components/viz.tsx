@@ -410,6 +410,311 @@ export function BandedBar({
   );
 }
 
+// ════════════════════════════════════════════════════════════════════════════
+// MetricCorridor — the generalized Whoop-style baseline corridor for any raw
+// metric (HRV ms, resting HR, training load, mental load, 1–5 ratings). Same
+// visual language as BaselineTrend — shaded "Normalbereich", dashed average,
+// trend line, emphasized today marker — but unit-aware and not clamped to a
+// 0–100 score domain. Deterministic: it only renders the numbers it is given.
+// ════════════════════════════════════════════════════════════════════════════
+
+const COR_PAD_TOP = 14;
+const COR_PAD_BOTTOM = 12;
+
+export function MetricCorridor({
+  data,
+  unit,
+  height = 128,
+  domain,
+  precision = 0,
+  caption,
+}: {
+  data: number[];
+  unit?: string;
+  height?: number;
+  domain?: [number, number];
+  precision?: number;
+  caption?: string;
+}) {
+  const c = useColors();
+  const reduce = useReducedMotion();
+  const [width, setWidth] = useState(0);
+  const onLayout = (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width);
+
+  const uid = React.useId().replace(/[^a-zA-Z0-9]/g, "");
+  const gid = `corArea_${uid}`;
+
+  const fmt = (v: number) =>
+    precision > 0 ? v.toFixed(precision).replace(".", ",") : String(Math.round(v));
+
+  const model = useMemo(() => {
+    if (!data.length) return null;
+    const meanV = data.reduce((s, x) => s + x, 0) / data.length;
+    const mad = data.reduce((s, x) => s + Math.abs(x - meanV), 0) / data.length;
+    const spread = Math.max(...data) - Math.min(...data);
+    const dev = Math.max(mad, spread * 0.08, 1e-6);
+    const domLo = domain ? domain[0] : 0;
+    const domHi = domain ? domain[1] : Infinity;
+    return {
+      mean: meanV,
+      corridorLo: Math.max(domLo, meanV - dev),
+      corridorHi: Math.min(domHi, meanV + dev),
+      min: Math.min(...data),
+      max: Math.max(...data),
+      domLo,
+    };
+  }, [data, domain]);
+
+  const geom = useMemo(() => {
+    if (width <= 0 || !model || data.length === 0) return null;
+    let axLo: number;
+    let axHi: number;
+    if (domain) {
+      axLo = domain[0];
+      axHi = domain[1];
+    } else {
+      const lo = Math.min(model.min, model.corridorLo);
+      const hi = Math.max(model.max, model.corridorHi);
+      const pad = Math.max((hi - lo) * 0.16, 1e-6);
+      axLo = Math.max(model.domLo, lo - pad);
+      axHi = hi + pad;
+    }
+    const span = Math.max(1e-6, axHi - axLo);
+    const innerH = height - COR_PAD_TOP - COR_PAD_BOTTOM;
+    const x = (i: number) => (data.length === 1 ? width / 2 : (i / (data.length - 1)) * width);
+    const y = (v: number) => COR_PAD_TOP + (1 - (v - axLo) / span) * innerH;
+    const pts = data.map((v, i) => ({ x: x(i), y: y(v) }));
+    const line = pts
+      .map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
+      .join(" ");
+    const area = `${line} L ${pts[pts.length - 1].x.toFixed(1)} ${height - COR_PAD_BOTTOM} L ${pts[0].x.toFixed(1)} ${height - COR_PAD_BOTTOM} Z`;
+    return {
+      line,
+      area,
+      last: pts[pts.length - 1],
+      meanY: y(model.mean),
+      corridorTopY: y(model.corridorHi),
+      corridorBotY: y(model.corridorLo),
+    };
+  }, [width, model, data, height, domain]);
+
+  const reveal = useSharedValue(reduce ? 1 : 0);
+  useEffect(() => {
+    reveal.value = reduce ? 1 : withTiming(1, { duration: 850, easing: Easing.out(Easing.cubic) });
+  }, [reduce, reveal, data]);
+  const dotProps = useAnimatedProps(() => ({ opacity: reveal.value, r: 4 * reveal.value }));
+  const haloProps = useAnimatedProps(() => ({ opacity: 0.13 * reveal.value, r: 8 * reveal.value }));
+
+  const last = data.length ? data[data.length - 1] : 0;
+  const position = model
+    ? last > model.corridorHi
+      ? "über Baseline"
+      : last < model.corridorLo
+        ? "unter Baseline"
+        : "im Normalbereich"
+    : "";
+  const u = unit ? ` ${unit}` : "";
+
+  return (
+    <View>
+      <View onLayout={onLayout} style={{ height }}>
+        {geom ? (
+          <Svg width={width} height={height}>
+            <Defs>
+              <LinearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor={c.ink} stopOpacity={0.1} />
+                <Stop offset="1" stopColor={c.ink} stopOpacity={0.01} />
+              </LinearGradient>
+            </Defs>
+
+            <Rect
+              x={0}
+              y={geom.corridorTopY}
+              width={width}
+              height={Math.max(0, geom.corridorBotY - geom.corridorTopY)}
+              fill={withAlpha(c.ink, 0.05)}
+            />
+            <Line x1={0} y1={geom.corridorTopY} x2={width} y2={geom.corridorTopY} stroke={c.border} strokeWidth={1} />
+            <Line x1={0} y1={geom.corridorBotY} x2={width} y2={geom.corridorBotY} stroke={c.border} strokeWidth={1} />
+
+            <Line
+              x1={0}
+              y1={geom.meanY}
+              x2={width}
+              y2={geom.meanY}
+              stroke={c.tertiary}
+              strokeWidth={1}
+              strokeDasharray="4 5"
+            />
+
+            <Path d={geom.area} fill={`url(#${gid})`} />
+            <Path
+              d={geom.line}
+              stroke={c.ink}
+              strokeWidth={2.5}
+              fill="none"
+              strokeLinejoin="round"
+              strokeLinecap="round"
+            />
+
+            <AnimatedCircle cx={geom.last.x} cy={geom.last.y} fill={c.ink} animatedProps={haloProps} />
+            <AnimatedCircle cx={geom.last.x} cy={geom.last.y} fill={c.ink} animatedProps={dotProps} />
+          </Svg>
+        ) : null}
+      </View>
+
+      {model ? (
+        <View style={vizStyles.corridorLegend}>
+          <View style={[vizStyles.corridorSwatch, { backgroundColor: withAlpha(c.ink, 0.08), borderColor: c.border }]} />
+          <Text style={[vizStyles.corridorText, { color: c.tertiary }]}>
+            {caption ?? `Normalbereich ${fmt(model.corridorLo)}–${fmt(model.corridorHi)}${u}`}
+          </Text>
+          <View style={{ flex: 1 }} />
+          <Text style={[vizStyles.corridorText, { color: c.secondary }]}>
+            Heute {fmt(last)}
+            {u} · {position}
+          </Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// ZoneScale — horizontal range corridors on one shared axis (HR zones). Each
+// row is a band spanning its [lo, hi] on the common min–max scale; the
+// grayscale shade deepens with intensity. Replaces flat zone lists with the
+// same corridor language used everywhere else.
+// ════════════════════════════════════════════════════════════════════════════
+
+export function ZoneScale({
+  min,
+  max,
+  rows,
+}: {
+  min: number;
+  max: number;
+  rows: { label: string; lo: number; hi: number; valueText?: string }[];
+}) {
+  const c = useColors();
+  const span = Math.max(1e-6, max - min);
+  const ramp = [c.g6, c.g5, c.g4, c.g2, c.ink];
+  return (
+    <View style={{ gap: 11 }}>
+      {rows.map((r, i) => {
+        const left = Math.max(0, Math.min(100, ((r.lo - min) / span) * 100));
+        const w = Math.max(2, Math.min(100 - left, ((r.hi - r.lo) / span) * 100));
+        const idx =
+          rows.length <= 1
+            ? ramp.length - 1
+            : Math.round((i / (rows.length - 1)) * (ramp.length - 1));
+        const shade = ramp[Math.min(ramp.length - 1, idx)];
+        return (
+          <View key={r.label}>
+            <View style={vizStyles.zoneHead}>
+              <Text style={[vizStyles.zoneLabel, { color: c.ink }]} numberOfLines={1}>
+                {r.label}
+              </Text>
+              {r.valueText ? (
+                <Text style={[vizStyles.zoneVal, { color: c.secondary }]}>{r.valueText}</Text>
+              ) : null}
+            </View>
+            <View style={[vizStyles.zoneTrack, { backgroundColor: c.surfaceSunken }]}>
+              <View
+                style={{
+                  position: "absolute",
+                  left: `${left}%`,
+                  width: `${w}%`,
+                  top: 0,
+                  bottom: 0,
+                  backgroundColor: shade,
+                  borderRadius: 999,
+                }}
+              />
+            </View>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// TargetBand — Soll/Ist expressed as a band, not a fill bar. A 0–scaleMax %
+// axis with a highlighted "Ziel" corridor, a 100 % target tick and a marker at
+// the current value. Removes the calorie-counter progress-bar optic for macros
+// and micronutrients while staying strictly monochrome.
+// ════════════════════════════════════════════════════════════════════════════
+
+export function TargetBand({
+  label,
+  valueText,
+  pct,
+  goodFrom = 85,
+  goodTo = 110,
+  scaleMax = 150,
+}: {
+  label: string;
+  valueText: string;
+  pct: number;
+  goodFrom?: number;
+  goodTo?: number;
+  scaleMax?: number;
+}) {
+  const c = useColors();
+  const reduce = useReducedMotion();
+  const clampedPct = Math.max(0, Math.min(scaleMax, pct));
+  const status = pct < goodFrom ? "darunter" : pct > goodTo ? "darüber" : "im Ziel";
+  const corridorLeft = (Math.min(goodFrom, scaleMax) / scaleMax) * 100;
+  const corridorW =
+    ((Math.min(goodTo, scaleMax) - Math.min(goodFrom, scaleMax)) / scaleMax) * 100;
+  const targetTick = (Math.min(100, scaleMax) / scaleMax) * 100;
+
+  const p = useSharedValue(reduce ? clampedPct : 0);
+  useEffect(() => {
+    p.value = reduce
+      ? clampedPct
+      : withTiming(clampedPct, { duration: 800, easing: Easing.out(Easing.cubic) });
+  }, [clampedPct, reduce, p]);
+  const markerStyle = useAnimatedStyle(() => ({ left: `${(p.value / scaleMax) * 100}%` }));
+
+  return (
+    <View>
+      <View style={vizStyles.targetHead}>
+        <Text style={[vizStyles.targetLabel, { color: c.ink }]}>{label}</Text>
+        <Text style={[vizStyles.targetVal, { color: c.secondary }]}>
+          {valueText} · {status}
+        </Text>
+      </View>
+      <View style={vizStyles.targetWrap}>
+        <View style={[vizStyles.targetTrack, { backgroundColor: c.surfaceSunken }]}>
+          <View
+            style={{
+              position: "absolute",
+              left: `${corridorLeft}%`,
+              width: `${corridorW}%`,
+              top: 0,
+              bottom: 0,
+              backgroundColor: withAlpha(c.ink, 0.12),
+            }}
+          />
+          <View
+            style={{
+              position: "absolute",
+              left: `${targetTick}%`,
+              top: 0,
+              bottom: 0,
+              width: 1.5,
+              backgroundColor: c.tertiary,
+            }}
+          />
+        </View>
+        <Animated.View style={[vizStyles.targetMarker, { backgroundColor: c.ink }, markerStyle]} />
+      </View>
+    </View>
+  );
+}
+
 const vizStyles = StyleSheet.create({
   arcCaption: {
     fontFamily: "Inter_500Medium",
@@ -444,6 +749,61 @@ const vizStyles = StyleSheet.create({
     top: -3,
     width: 3,
     height: 14,
+    borderRadius: 2,
+    marginLeft: -1.5,
+  },
+  zoneHead: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 5,
+    gap: 8,
+  },
+  zoneLabel: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 12.5,
+    flexShrink: 1,
+  },
+  zoneVal: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 12,
+  },
+  zoneTrack: {
+    height: 10,
+    borderRadius: 999,
+    overflow: "hidden",
+    position: "relative",
+  },
+  targetHead: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 7,
+    gap: 8,
+  },
+  targetLabel: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 13.5,
+  },
+  targetVal: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 12,
+  },
+  targetWrap: {
+    position: "relative",
+    justifyContent: "center",
+  },
+  targetTrack: {
+    height: 12,
+    borderRadius: 999,
+    overflow: "hidden",
+    position: "relative",
+  },
+  targetMarker: {
+    position: "absolute",
+    top: -3,
+    width: 3,
+    height: 18,
     borderRadius: 2,
     marginLeft: -1.5,
   },

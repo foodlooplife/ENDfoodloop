@@ -27,3 +27,4 @@
 - [Expo App Store config & permissions](expo-appstore-config.md) — autolinked native modules ship even if unused (remove them); location/mic iOS usage strings go in ios.infoPlist; eas.json supports JSON5 comments; appVersionSource:local → buildNumber/versionCode from app.json.
 - [Metabolism fingerprint (adaptive TDEE)](metabolism-fingerprint.md) — TDEE from energy balance (intake − weight-slope×7700); slope MUST key on calendar dates, not array indices, or gapped weigh-ins distort it.
 - [api-server route integration tests](api-server-route-integration-tests.md) — route tests run under vitest+supertest; full DB pipeline via in-memory fake db + mocked drizzle-orm operators; response Zod needs UUID ids.
+- [Pillar viz corridor language](pillar-viz-language.md) — pillar detail charts use shared viz.tsx MetricCorridor/ZoneScale/TargetBand; don't reintroduce Sparkline/RdaBar/ProgressBar calorie-counter optics.
