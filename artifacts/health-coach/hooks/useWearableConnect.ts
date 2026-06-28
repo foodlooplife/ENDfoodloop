@@ -45,7 +45,7 @@ export interface WearableConnectionState {
 export interface WearableConnectOutcome {
   ok: boolean;
   demoMode?: boolean;
-  reason?: "signed_out" | "fetch_error" | "browser_cancelled" | "sync_error";
+  reason?: "signed_out" | "fetch_error" | "browser_cancelled" | "sync_error" | "not_connected";
 }
 
 export interface UseWearableConnect {
@@ -118,6 +118,27 @@ export function useWearableConnect(): UseWearableConnect {
     [getToken],
   );
 
+  /**
+   * Fetch the current connection rows directly (bypassing the cache) so we can
+   * compare the state before and after the OAuth browser flow. Returns `null`
+   * when the request can't be made or fails — callers must treat `null` as
+   * "unknown", never as "no connections".
+   */
+  const fetchConnectionsSnapshot = useCallback(async (): Promise<HealthConnection[] | null> => {
+    try {
+      const token = await getToken();
+      if (!token) return null;
+      const base = process.env.EXPO_PUBLIC_API_BASE_URL ?? "/api";
+      const resp = await fetch(`${base}/health/connections`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!resp.ok) return null;
+      return (await resp.json()) as HealthConnection[];
+    } catch {
+      return null;
+    }
+  }, [getToken]);
+
   const connect = useCallback(
     async (provider: WearableProviderId): Promise<WearableConnectOutcome> => {
       if (!isSignedIn) return { ok: false, reason: "signed_out" };
@@ -125,6 +146,11 @@ export function useWearableConnect(): UseWearableConnect {
       try {
         const oauthData = await fetchOAuthUrl(provider);
         if (!oauthData) return { ok: false, reason: "fetch_error" };
+
+        // Snapshot the connection state BEFORE the browser flow so we can tell
+        // afterwards whether the callback actually created/refreshed it.
+        const before = await fetchConnectionsSnapshot();
+        const beforeRow = before?.find((row) => row.provider === provider);
 
         // Open the OAuth URL in an in-app browser.
         // For demo-connect the server immediately imports synthetic data and
@@ -139,8 +165,27 @@ export function useWearableConnect(): UseWearableConnect {
           return { ok: false, reason: "browser_cancelled" };
         }
 
-        // After the browser closes (success page or user dismissal), refresh.
+        // After the browser closes (success page or silent error page), the
+        // callback may have failed (e.g. expired/invalid state) without the app
+        // ever learning. Re-read the connection state and confirm it actually
+        // changed; if it didn't, surface a clear failure instead of stale data.
+        const after = await fetchConnectionsSnapshot();
         invalidate();
+
+        if (after !== null) {
+          const afterRow = after.find((row) => row.provider === provider);
+          const nowConnected = afterRow?.status === "connected";
+          const wasConnected = beforeRow?.status === "connected";
+          const syncAdvanced =
+            !!afterRow?.lastSyncAt && afterRow.lastSyncAt !== (beforeRow?.lastSyncAt ?? null);
+          // Success = the provider is connected AND either it was just connected
+          // for the first time or its lastSyncAt moved forward (fresh import).
+          const connected = nowConnected && (!wasConnected || syncAdvanced);
+          if (!connected) {
+            return { ok: false, reason: "not_connected" };
+          }
+        }
+
         return { ok: true, demoMode: oauthData.demoMode };
       } catch {
         return { ok: false, reason: "fetch_error" };
@@ -148,7 +193,7 @@ export function useWearableConnect(): UseWearableConnect {
         setBusyProvider(null);
       }
     },
-    [isSignedIn, fetchOAuthUrl, invalidate],
+    [isSignedIn, fetchOAuthUrl, fetchConnectionsSnapshot, invalidate],
   );
 
   const sync = useCallback(

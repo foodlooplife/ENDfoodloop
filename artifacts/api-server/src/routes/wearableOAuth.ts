@@ -71,6 +71,19 @@ interface StatePayload {
   demo?: boolean;
 }
 
+/** Reason a signed state failed to verify — used for diagnostics + deep-link. */
+type StateFailureReason = "malformed_state" | "invalid_signature" | "expired_state";
+
+/** Best-effort, UNTRUSTED peek at the state contents for logging only. */
+interface StatePeek {
+  userId?: string;
+  provider?: string;
+}
+
+type StateResult =
+  | { ok: true; payload: StatePayload }
+  | { ok: false; reason: StateFailureReason; peek: StatePeek | null };
+
 function signState(payload: StatePayload): string {
   const data = Buffer.from(JSON.stringify(payload)).toString("base64url");
   const sig = crypto
@@ -80,23 +93,66 @@ function signState(payload: StatePayload): string {
   return `${data}.${sig}`;
 }
 
-function verifyState(state: string): StatePayload | null {
+/**
+ * Decode the data portion of a state string WITHOUT verifying the signature.
+ * Used purely to enrich diagnostic logs (provider + redacted userId) when a
+ * state fails to verify — never trust these values for any side effect.
+ */
+function peekState(state: string): StatePeek | null {
   try {
     const dot = state.lastIndexOf(".");
-    if (dot < 0) return null;
-    const data = state.slice(0, dot);
-    const sig = state.slice(dot + 1);
-    const expected = crypto
-      .createHmac("sha256", STATE_SECRET)
-      .update(data)
-      .digest("base64url");
-    if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
-    const payload = JSON.parse(Buffer.from(data, "base64url").toString()) as StatePayload;
-    if (Date.now() - payload.ts > STATE_TTL_MS) return null;
-    return payload;
+    const data = dot < 0 ? state : state.slice(0, dot);
+    const obj = JSON.parse(Buffer.from(data, "base64url").toString()) as Partial<StatePayload>;
+    return {
+      userId: typeof obj.userId === "string" ? obj.userId : undefined,
+      provider: typeof obj.provider === "string" ? obj.provider : undefined,
+    };
   } catch {
     return null;
   }
+}
+
+function verifyState(state: string): StateResult {
+  const dot = state.lastIndexOf(".");
+  if (dot < 0) return { ok: false, reason: "malformed_state", peek: null };
+  const data = state.slice(0, dot);
+  const sig = state.slice(dot + 1);
+
+  let expected: string;
+  try {
+    expected = crypto.createHmac("sha256", STATE_SECRET).update(data).digest("base64url");
+  } catch {
+    return { ok: false, reason: "malformed_state", peek: peekState(state) };
+  }
+
+  // timingSafeEqual throws on length mismatch, so guard the length first.
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expected);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    return { ok: false, reason: "invalid_signature", peek: peekState(state) };
+  }
+
+  let payload: StatePayload;
+  try {
+    payload = JSON.parse(Buffer.from(data, "base64url").toString()) as StatePayload;
+  } catch {
+    return { ok: false, reason: "malformed_state", peek: peekState(state) };
+  }
+
+  if (Date.now() - payload.ts > STATE_TTL_MS) {
+    return {
+      ok: false,
+      reason: "expired_state",
+      peek: { userId: payload.userId, provider: payload.provider },
+    };
+  }
+
+  return { ok: true, payload };
+}
+
+/** First 8 chars of an id, for log correlation without exposing the full id. */
+function redactUserId(userId: string | undefined): string {
+  return userId ? `${userId.slice(0, 8)}…` : "unknown";
 }
 
 // ---------------------------------------------------------------------------
@@ -241,8 +297,27 @@ function successPage(provider: string): string {
   return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Verbunden</title><style>body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;background:#fff;color:#111}.box{text-align:center;max-width:340px;padding:40px 24px}.icon{font-size:48px;margin-bottom:16px}h1{font-size:22px;font-weight:700;margin:0 0 8px}p{font-size:15px;color:#555;margin:0 0 28px}button{background:#111;color:#fff;border:none;border-radius:14px;padding:14px 32px;font-size:15px;font-weight:600;cursor:pointer}button:hover{opacity:.85}</style></head><body><div class="box"><div class="icon">✓</div><h1>${name} verbunden</h1><p>Deine Daten wurden erfolgreich importiert. Du kannst dieses Fenster jetzt schließen.</p><button onclick="window.close()">Fenster schließen</button></div></body></html>`;
 }
 
-function errorPage(message: string): string {
-  return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fehler</title><style>body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;background:#fff;color:#111}.box{text-align:center;max-width:340px;padding:40px 24px}.icon{font-size:48px;margin-bottom:16px}h1{font-size:22px;font-weight:700;margin:0 0 8px}p{font-size:15px;color:#555;margin:0}</style></head><body><div class="box"><div class="icon">⚠</div><h1>Verbindung fehlgeschlagen</h1><p>${message}</p></div></body></html>`;
+function htmlAttr(s: string): string {
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+/**
+ * Server-rendered error page with a clear CTA. When a `reason` is supplied it
+ * also offers a "Zurück zur App" button that opens the `foodloop://oauth-error`
+ * deep link so a user who landed here from the in-app browser has an explicit
+ * way back. Always shows a "Fenster schließen" fallback CTA.
+ */
+function errorPage(message: string, reason?: StateFailureReason): string {
+  const deepLink = reason ? `foodloop://oauth-error?reason=${encodeURIComponent(reason)}` : null;
+  const safeLink = deepLink ? htmlAttr(deepLink) : null;
+  const retryBtn = safeLink
+    ? `<a class="btn primary" href="${safeLink}">Zurück zur App</a>`
+    : "";
+  return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fehler</title><style>body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;background:#fff;color:#111}.box{text-align:center;max-width:340px;padding:40px 24px}.icon{font-size:48px;margin-bottom:16px}h1{font-size:22px;font-weight:700;margin:0 0 8px}p{font-size:15px;color:#555;margin:0 0 28px}.btns{display:flex;flex-direction:column;gap:10px}.btn{display:block;border-radius:14px;padding:14px 32px;font-size:15px;font-weight:600;cursor:pointer;text-decoration:none;border:1px solid #111}.primary{background:#111;color:#fff}.secondary{background:#fff;color:#111}.btn:hover{opacity:.85}</style></head><body><div class="box"><div class="icon">⚠</div><h1>Verbindung fehlgeschlagen</h1><p>${message}</p><div class="btns">${retryBtn}<button class="btn secondary" onclick="window.close()">Fenster schließen</button></div></div></body></html>`;
 }
 
 // ---------------------------------------------------------------------------
@@ -304,12 +379,24 @@ router.get("/oauth/callback", async (req, res) => {
   const code = typeof req.query.code === "string" ? req.query.code : "";
   const stateStr = typeof req.query.state === "string" ? req.query.state : "";
 
-  const payload = verifyState(stateStr);
-  if (!payload) {
-    res.status(400).send(errorPage("Ungültiger oder abgelaufener Autorisierungscode."));
+  const stateResult = verifyState(stateStr);
+  if (!stateResult.ok) {
+    (req.log ?? logger).warn(
+      {
+        provider: stateResult.peek?.provider ?? "unknown",
+        reason: stateResult.reason,
+        userId: redactUserId(stateResult.peek?.userId),
+      },
+      "wearable oauth callback rejected: state verification failed",
+    );
+    const message =
+      stateResult.reason === "expired_state"
+        ? "Der Autorisierungslink ist abgelaufen. Bitte starte die Verbindung erneut."
+        : "Ungültiger Autorisierungslink. Bitte starte die Verbindung erneut.";
+    res.status(400).send(errorPage(message, stateResult.reason));
     return;
   }
-  const { userId, provider } = payload;
+  const { userId, provider } = stateResult.payload;
   const origin = serverOrigin(req);
   const callbackUrl = `${origin}/api/health/oauth/callback`;
 
@@ -348,13 +435,37 @@ router.get("/oauth/callback", async (req, res) => {
  */
 router.get("/oauth/demo-connect", async (req, res) => {
   const stateStr = typeof req.query.state === "string" ? req.query.state : "";
-  const payload = verifyState(stateStr);
-  if (!payload || !payload.demo) {
-    res.status(400).send(errorPage("Ungültiger Demo-Link."));
+  const stateResult = verifyState(stateStr);
+  if (!stateResult.ok) {
+    (req.log ?? logger).warn(
+      {
+        provider: stateResult.peek?.provider ?? "unknown",
+        reason: stateResult.reason,
+        userId: redactUserId(stateResult.peek?.userId),
+      },
+      "wearable oauth demo-connect rejected: state verification failed",
+    );
+    const message =
+      stateResult.reason === "expired_state"
+        ? "Der Demo-Link ist abgelaufen. Bitte starte die Verbindung erneut."
+        : "Ungültiger Demo-Link. Bitte starte die Verbindung erneut.";
+    res.status(400).send(errorPage(message, stateResult.reason));
+    return;
+  }
+  if (!stateResult.payload.demo) {
+    (req.log ?? logger).warn(
+      {
+        provider: stateResult.payload.provider,
+        reason: "not_demo_state",
+        userId: redactUserId(stateResult.payload.userId),
+      },
+      "wearable oauth demo-connect rejected: non-demo state",
+    );
+    res.status(400).send(errorPage("Ungültiger Demo-Link. Bitte starte die Verbindung erneut."));
     return;
   }
 
-  const { userId, provider } = payload;
+  const { userId, provider } = stateResult.payload;
 
   try {
     const grantedPermissions = demoPermissionsFor(provider);

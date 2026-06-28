@@ -159,6 +159,10 @@ export default function ConnectedAppsScreen() {
         return;
       }
       if (o.reason === "browser_cancelled") return;
+      if (o.reason === "not_connected") {
+        Alert.alert(name, "Verbindung fehlgeschlagen — bitte erneut versuchen");
+        return;
+      }
       Alert.alert(name, "Verbindung konnte nicht hergestellt werden. Bitte versuche es erneut.");
       return;
     }
