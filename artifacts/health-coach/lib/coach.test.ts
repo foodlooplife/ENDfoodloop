@@ -17,16 +17,23 @@ import assert from "node:assert/strict";
 
 import type {
   ConsentBlock,
+  LifeScoreResult,
   PillarKey,
   PillarResult,
   Product,
   ProductUsageEvent,
   PurchaseEvent,
   ScoreResult,
+  SubScore,
+  SubScoreKey,
   UserProfile,
 } from "./types";
 import { buildShopRecommendations, type ShopContext } from "./shopEngine";
-import { generateCoachResponse, explainProductRecommendation } from "./coach";
+import {
+  buildCoachContext,
+  generateCoachResponse,
+  explainProductRecommendation,
+} from "./coach";
 
 const TODAY = "2026-06-28";
 const GATED_NAME = "Partner Recovery Box";
@@ -164,4 +171,140 @@ test("a recommendation list that survives the gate is explainable by name", () =
   assert.equal(shopRecs.length, 1);
   const res = explainProductRecommendation(shopRecs[0], ctx.score);
   assert.ok(res.text.includes(GATED_NAME));
+});
+
+// ============================================================
+// Supplementary Life Score sub-scores in the Coach
+// ============================================================
+
+function mkSub(key: SubScoreKey, score: number, summary: string): SubScore {
+  return {
+    key,
+    label: { consistency: "Consistency", social: "Social", lifestyle: "Lifestyle" }[key],
+    score,
+    summary,
+    factors: [
+      { key: "f1", label: "Treiber", value: score, weight: 1, detail: `Treiber-Detail ${key}.` },
+    ],
+  };
+}
+
+function mkLife(over: {
+  consistency?: number;
+  social?: number;
+  lifestyle?: number;
+} = {}): LifeScoreResult {
+  const consistency = mkSub("consistency", over.consistency ?? 50, "Konstanz-Summary.");
+  const social = mkSub("social", over.social ?? 50, "Social-Summary.");
+  const lifestyle = mkSub("lifestyle", over.lifestyle ?? 50, "Lifestyle-Summary.");
+  return {
+    date: TODAY,
+    total: 60,
+    category: "Caution",
+    bioTotal: 62,
+    consistency,
+    social,
+    lifestyle,
+    components: [],
+    deltaVsYesterday: null,
+    topComponent: null,
+    weakComponent: null,
+  };
+}
+
+test("Coach explains the Consistency sub-score when asked about a streak", () => {
+  const life = mkLife({ consistency: 84 });
+  const res = generateCoachResponse(
+    "Wie steht es um meinen Streak?",
+    mkScore(),
+    [],
+    [],
+    life,
+  );
+  assert.ok(res.text.includes("Consistency"), "names the Consistency sub-score");
+  assert.ok(res.text.includes("84/100"), "reports the actual sub-score value");
+  assert.ok(
+    res.text.includes("verändert deinen Biological Score nicht"),
+    "is explicit that it does not change the score",
+  );
+});
+
+test("Coach nudges Social toward community/booking when asked", () => {
+  const life = mkLife({ social: 32 });
+  const res = generateCoachResponse(
+    "Wie ist meine Community-Einbindung?",
+    mkScore(),
+    [],
+    [],
+    life,
+  );
+  assert.ok(res.text.includes("Social"));
+  assert.ok(/gruppe|partner-session|community/i.test(res.text), "nudges toward a social action");
+  assert.ok(res.chips.some((ch) => ch.value === "/discover"), "offers a Connect chip");
+});
+
+test("Coach flags an irregular Lifestyle rhythm when asked", () => {
+  const life = mkLife({ lifestyle: 38 });
+  const res = generateCoachResponse(
+    "Wie sieht mein Schlafrhythmus aus?",
+    mkScore(),
+    [],
+    [],
+    life,
+  );
+  assert.ok(res.text.includes("Lifestyle"));
+  assert.ok(/rhythmus|zeiten/i.test(res.text), "addresses the rhythm");
+});
+
+test("the default lever reply surfaces the weakest sub-score when it is low", () => {
+  const life = mkLife({ consistency: 70, social: 28, lifestyle: 65 });
+  const res = generateCoachResponse(
+    "Was ist heute mein wichtigster Hebel?",
+    mkScore(),
+    [],
+    [],
+    life,
+  );
+  assert.ok(res.text.includes("Begleit-Score"), "appends a supplementary nudge");
+  assert.ok(res.text.includes("Social"), "names the weakest sub-score");
+  assert.ok(res.text.includes("28/100"));
+});
+
+test("no weak-sub nudge is appended when all sub-scores are healthy", () => {
+  const life = mkLife({ consistency: 75, social: 72, lifestyle: 80 });
+  const res = generateCoachResponse(
+    "Was ist heute mein wichtigster Hebel?",
+    mkScore(),
+    [],
+    [],
+    life,
+  );
+  assert.ok(!res.text.includes("Begleit-Score"));
+});
+
+test("the Coach ignores sub-scores when no Life Score is supplied (backward compatible)", () => {
+  const res = generateCoachResponse("Wie steht es um meinen Streak?", mkScore(), []);
+  assert.ok(!res.text.includes("Consistency"), "no sub-score reference without a Life Score");
+});
+
+test("the Coach never changes the score while explaining a sub-score", () => {
+  const life = mkLife({ consistency: 20 });
+  const score = mkScore();
+  const before = score.total;
+  generateCoachResponse("Wie ist meine Konstanz?", score, [], [], life);
+  assert.equal(score.total, before, "the score object is untouched");
+});
+
+test("buildCoachContext exposes the supplementary sub-scores read-only", () => {
+  const life = mkLife({ consistency: 80, social: 30, lifestyle: 55 });
+  const ctx = buildCoachContext(mkScore(), mkProfile(), life);
+  assert.ok(ctx.lifeScore, "context carries the Life Score summary");
+  assert.equal(ctx.lifeScore?.subScores.length, 3);
+  assert.equal(ctx.lifeScore?.weakestSub?.key, "social");
+  assert.equal(ctx.lifeScore?.strongestSub?.key, "consistency");
+});
+
+test("buildCoachContext omits the Life Score when none is supplied", () => {
+  const ctx = buildCoachContext(mkScore(), mkProfile());
+  assert.equal(ctx.lifeScore, undefined);
 });

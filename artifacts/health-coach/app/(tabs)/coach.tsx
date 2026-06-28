@@ -40,7 +40,7 @@ const QUICK: { label: string; icon: React.ComponentProps<typeof Feather>["name"]
 export default function CoachScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const { score, coachMessages, addCoachMessage, shopRecommendations } = useFoodLoop();
+  const { score, lifeScore, coachMessages, addCoachMessage, shopRecommendations } = useFoodLoop();
   const { intent, productId } = useLocalSearchParams<{ intent?: string; productId?: string }>();
   const [input, setInput] = useState("");
   const [thinking, setThinking] = useState(false);
@@ -100,7 +100,7 @@ export default function CoachScreen() {
     setInput("");
     setThinking(true);
     setTimeout(scrollEnd, 80);
-    const res = generateCoachResponse(t, score, demoPartners, shopRecommendations);
+    const res = generateCoachResponse(t, score, demoPartners, shopRecommendations, lifeScore);
     setTimeout(() => {
       const id = `a_${Date.now()}`;
       liveIds.add(id);

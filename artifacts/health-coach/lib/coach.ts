@@ -6,9 +6,12 @@
 import { categoryLabelDE } from "./scoreEngine";
 import {
   CoachChip,
+  LifeScoreResult,
   PartnerLocation,
   ProductRecommendation,
   ScoreResult,
+  SubScore,
+  SubScoreKey,
   UserProfile,
 } from "./types";
 
@@ -26,6 +29,7 @@ const CHIP = {
   toDiscover: { id: "to-discover", label: "Mobility finden", icon: "map-pin", kind: "route", value: "/discover" } as CoachChip,
   toShop: { id: "to-shop", label: "Passende Produkte", icon: "shopping-bag", kind: "route", value: "/shop" } as CoachChip,
   toCheckin: { id: "to-checkin", label: "Atemprotokoll", icon: "wind", kind: "route", value: "/checkin" } as CoachChip,
+  toConnect: { id: "to-connect", label: "Community & Partner", icon: "users", kind: "route", value: "/discover" } as CoachChip,
 };
 
 export interface CoachContext {
@@ -39,11 +43,22 @@ export interface CoachContext {
   drivers: { title: string; explanation: string; direction: string; action?: string }[];
   allowedActions: string[];
   restrictions: string[];
+  // Supplementary Life Score sub-scores (Consistency / Social / Lifestyle). The
+  // Coach may acknowledge these to stay consistent with what the user sees on
+  // Today, but it never changes the score — these are read-only context.
+  lifeScore?: {
+    total: number;
+    bioTotal: number;
+    subScores: { key: SubScoreKey; label: string; score: number; summary: string }[];
+    weakestSub: { key: SubScoreKey; label: string; score: number; summary: string } | null;
+    strongestSub: { key: SubScoreKey; label: string; score: number; summary: string } | null;
+  };
 }
 
 export function buildCoachContext(
   score: ScoreResult,
   profile: UserProfile,
+  life?: LifeScoreResult | null,
 ): CoachContext {
   const recoverLow = score.pillars.recover.score < 60;
   return {
@@ -74,7 +89,31 @@ export function buildCoachContext(
       ? ["Mobility", "Zone 2", "Atemprotokoll", "Frühes Abendessen"]
       : ["Geplantes Training", "Mobility", "Post-Workout Fuel"],
     restrictions: recoverLow ? ["Kein HIIT", "Kein spätes Koffein"] : [],
+    lifeScore: life ? lifeScoreContext(life) : undefined,
   };
+}
+
+/** Compact, read-only summary of the supplementary sub-scores for the Coach. */
+function lifeScoreContext(life: LifeScoreResult): NonNullable<CoachContext["lifeScore"]> {
+  const subs = subScoresOf(life).map((s) => ({
+    key: s.key,
+    label: s.label,
+    score: s.score,
+    summary: s.summary,
+  }));
+  const sorted = [...subs].sort((a, b) => a.score - b.score);
+  return {
+    total: life.total,
+    bioTotal: life.bioTotal,
+    subScores: subs,
+    weakestSub: sorted[0] ?? null,
+    strongestSub: sorted[sorted.length - 1] ?? null,
+  };
+}
+
+/** The three supplementary sub-scores in a stable order. */
+function subScoresOf(life: LifeScoreResult): SubScore[] {
+  return [life.consistency, life.social, life.lifestyle];
 }
 
 // ---------- safety layer ----------
@@ -119,6 +158,106 @@ export function dailySummary(score: ScoreResult): string {
 
 function pillarName(p: string) {
   return { recover: "Recover", move: "Move", fuel: "Fuel", mind: "Mind" }[p] ?? p;
+}
+
+// ---------- supplementary Life Score sub-scores (Consistency/Social/Lifestyle) ----------
+// The Coach can acknowledge these to match what the user sees on Today. It only
+// EXPLAINS them — it never recomputes or changes the score.
+
+/** Keyword routing from a free-text question to a supplementary sub-score. */
+const SUB_KEYWORDS: Record<SubScoreKey, string[]> = {
+  consistency: [
+    "consistency",
+    "konstanz",
+    "streak",
+    "dranbleib",
+    "dran bleib",
+    "diszipl",
+    "verlässlich",
+    "regelmäßigkeit",
+    "durchhalt",
+  ],
+  social: [
+    "social",
+    "community",
+    "gruppe",
+    "buddy",
+    "buddies",
+    "freunde",
+    "vernetz",
+    "einsam",
+    "kontakt",
+    "anschluss",
+  ],
+  lifestyle: [
+    "lifestyle",
+    "lebensstil",
+    "rhythmus",
+    "alltag",
+    "gewohnheit",
+    "tagesablauf",
+    "schlafrhythmus",
+  ],
+};
+
+function detectSubScore(q: string): SubScoreKey | null {
+  for (const key of ["consistency", "social", "lifestyle"] as SubScoreKey[]) {
+    if (SUB_KEYWORDS[key].some((w) => q.includes(w))) return key;
+  }
+  return null;
+}
+
+/** A claim-free, deterministic reply focused on one supplementary sub-score. */
+function subScoreReply(sub: SubScore): CoachResponse {
+  const strong = sub.score >= 70;
+  const driver = sub.factors[0];
+  const lead = `Deine ${sub.label} liegt bei ${sub.score}/100 — ${sub.summary}`;
+
+  let tip: string;
+  let chips: CoachChip[];
+  switch (sub.key) {
+    case "consistency":
+      tip = strong
+        ? "Bleib auf der Linie: ein täglicher Mini-Anker (15-Sekunden-Check-in oder kurzes Atemprotokoll) hält deinen Streak am Laufen."
+        : "Setz dir einen kleinen täglichen Anker: ein 15-Sekunden-Check-in oder ein kurzes Atemprotokoll baut die Konstanz wieder auf.";
+      chips = [CHIP.toCheckin, CHIP.toPlan];
+      break;
+    case "social":
+      tip = strong
+        ? "Stark vernetzt — nutze den Rückenwind: eine gemeinsame Session oder Challenge hält die Community-Routine lebendig."
+        : "Ein kleiner sozialer Schritt hebt das: tritt einer Gruppe bei oder buche eine Partner-Session in deinem Umfeld.";
+      chips = [CHIP.toConnect, CHIP.toScore];
+      break;
+    default: // lifestyle
+      tip = strong
+        ? "Dein Alltag trägt dich — halte feste Schlaf- und Essenszeiten bei, das stabilisiert Recover und Mind."
+        : "Verankere feste Zeiten: ein konstanter Schlafrhythmus und ein frühes Abendessen glätten deinen Alltag spürbar.";
+      chips = [CHIP.toCheckin, CHIP.toScore];
+      break;
+  }
+
+  return {
+    text: [
+      lead,
+      "",
+      driver ? `Wichtigster Treiber: ${driver.detail}` : "",
+      "",
+      tip,
+      "",
+      "Das ist ein Begleit-Score zum Life Score — er verändert deinen Biological Score nicht.",
+    ]
+      .filter((l, i, a) => l !== "" || (a[i - 1] !== "" && a[i - 1] !== undefined))
+      .join("\n"),
+    chips,
+  };
+}
+
+/** One-line nudge appended to general replies when a sub-score is notably weak. */
+function weakSubScoreNudge(life: LifeScoreResult): string | null {
+  const subs = subScoresOf(life);
+  const weakest = [...subs].sort((a, b) => a.score - b.score)[0];
+  if (!weakest || weakest.score >= 60) return null;
+  return `Begleit-Score: ${weakest.label} ist mit ${weakest.score}/100 dein schwächster — ${weakest.summary}`;
 }
 
 // ---------- response generator ----------
@@ -197,6 +336,7 @@ export function generateCoachResponse(
   score: ScoreResult,
   partners: PartnerLocation[],
   shopRecs: ProductRecommendation[] = [],
+  life?: LifeScoreResult | null,
 ): CoachResponse {
   const safety = checkSafety(question);
   if (safety === "red") return { text: RED_FLAG_RESPONSE, chips: [] };
@@ -207,6 +347,17 @@ export function generateCoachResponse(
   const recoverLow = recover < 60;
   const topNeg = score.drivers.find((d) => d.direction === "negative");
   const match = partners.find((p) => p.matchToday && p.pillar === "recover");
+
+  // Intent: a supplementary Life Score sub-score (Consistency / Social /
+  // Lifestyle). Only when the Life Score is available; the Coach explains the
+  // sub-score, it never changes the score.
+  if (life) {
+    const subKey = detectSubScore(q);
+    if (subKey) {
+      const sub = subScoresOf(life).find((s) => s.key === subKey);
+      if (sub) return subScoreReply(sub);
+    }
+  }
 
   // Intent: adjust plan
   if (q.includes("plan") && (q.includes("anpass") || q.includes("pass"))) {
@@ -352,6 +503,7 @@ export function generateCoachResponse(
   }
 
   // Intent: most important lever / default
+  const nudge = life ? weakSubScoreNudge(life) : null;
   return {
     text: [
       dailySummary(score),
@@ -363,6 +515,7 @@ export function generateCoachResponse(
         .map((d, i) => `${i + 1}. ${d.recommendedAction}`),
       "",
       recoverLow ? "Heute vermeiden: maximale Intensität und spätes schweres Essen." : "Heute vermeiden: unnötige Volumensteigerung.",
+      ...(nudge ? ["", nudge] : []),
     ].join("\n"),
     chips: [CHIP.adjust, CHIP.toScore],
   };
