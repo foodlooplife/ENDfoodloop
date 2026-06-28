@@ -309,6 +309,17 @@ export interface PipelineStage {
   color: string;
 }
 
+/** A logged meal (Foto-AI demo) — adds to today's fuel and recomputes the score. */
+export interface LoggedMeal {
+  id: string;
+  date: string; // YYYY-MM-DD the meal applies to (gates day rollover)
+  name: string;
+  protein: number; // g
+  fiber: number; // g
+  calories: number; // kcal
+  at: number; // timestamp
+}
+
 /** 15-second subjective morning check-in — feeds the deterministic score. */
 export interface DailyCheckin {
   date: string; // YYYY-MM-DD the check-in applies to (gates day rollover)

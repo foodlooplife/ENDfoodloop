@@ -10,6 +10,13 @@ import { useColors } from "@/hooks/useColors";
 import { PILLAR_META } from "@/lib/scoreEngine";
 import { PillarKey } from "@/lib/types";
 
+const PILLAR_FEATURES: Record<PillarKey, string[]> = {
+  recover: ["Schlafphasen", "Ursachenanalyse", "HRV", "Koffein", "Biohacking"],
+  move: ["Belastung", "Kalibrierung", "Verletzungsrisiko", "HF-Zonen", "VO₂max"],
+  fuel: ["Foto-Logging", "Makros", "Mikronährstoffe", "Supplemente", "Chrono"],
+  mind: ["Kognition", "Burnout", "Meditation", "Dopamin"],
+};
+
 export default function PillarsScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
@@ -77,18 +84,28 @@ export default function PillarsScreen() {
 
                 <View style={styles.metaRow}>
                   <View style={styles.metaItem}>
-                    <Feather name="trending-up" size={13} color={c.green} />
+                    <Feather name="trending-up" size={13} color={c.ink} />
                     <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.secondary }} numberOfLines={1}>
                       {top.label}
                     </Text>
                   </View>
                   <View style={styles.metaItem}>
-                    <Feather name="trending-down" size={13} color={color} />
+                    <Feather name="trending-down" size={13} color={c.tertiary} />
                     <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.secondary }} numberOfLines={1}>
                       {low.label}
                     </Text>
                   </View>
                   <Feather name="chevron-right" size={18} color={c.tertiary} />
+                </View>
+
+                <View style={[styles.featRow, { borderTopColor: c.border }]}>
+                  {PILLAR_FEATURES[k].map((f) => (
+                    <View key={f} style={[styles.featChip, { backgroundColor: c.surfaceSunken }]}>
+                      <Text style={{ fontFamily: "Inter_500Medium", fontSize: 11, color: c.secondary }} numberOfLines={1}>
+                        {f}
+                      </Text>
+                    </View>
+                  ))}
                 </View>
               </Pressable>
             );
@@ -124,4 +141,17 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   metaItem: { flexDirection: "row", alignItems: "center", gap: 6, flex: 1 },
+  featRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+    marginTop: 14,
+    paddingTop: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  featChip: {
+    borderRadius: 999,
+    paddingVertical: 4,
+    paddingHorizontal: 9,
+  },
 });

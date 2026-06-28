@@ -1,0 +1,1059 @@
+// FoodLoop pillar feature engines — fully deterministic.
+// Every value below is derived purely from the demo Health Graph (history +
+// today's raw metrics) or seeded per-day randomness. No external integrations
+// (CGM/ECG/Apple Health/LLM/photo-AI) are involved — features either explain
+// the existing data or feed it back through the documented check-in/meal hooks.
+//
+// The Biological Score in scoreEngine.ts remains the single source of truth;
+// these engines never change it, they interpret it.
+
+import { DayMetrics } from "./types";
+
+// ---------- math + deterministic helpers ----------
+export function clamp(v: number, min = 0, max = 100) {
+  return Math.max(min, Math.min(max, v));
+}
+function mean(a: number[]) {
+  return a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0;
+}
+function std(a: number[]) {
+  if (a.length < 2) return 0;
+  const m = mean(a);
+  return Math.sqrt(mean(a.map((x) => (x - m) ** 2)));
+}
+function round(v: number, d = 0) {
+  const f = 10 ** d;
+  return Math.round(v * f) / f;
+}
+function pct(value: number, base: number) {
+  if (!base) return 0;
+  return ((value - base) / base) * 100;
+}
+
+/** Stable 32-bit hash of a string (used to seed per-day deterministic values). */
+function hashStr(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+/** Seeded mulberry32 RNG factory. */
+function rngFrom(seed: number) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Anna's assumed age for physiological models (profile carries no birthdate).
+const ASSUMED_AGE = 30;
+
+function minutesToTime(totalMin: number): string {
+  let m = ((Math.round(totalMin) % 1440) + 1440) % 1440;
+  const h = Math.floor(m / 60);
+  const mm = m % 60;
+  return `${h.toString().padStart(2, "0")}:${mm.toString().padStart(2, "0")}`;
+}
+
+// ============================================================
+// RECOVER
+// ============================================================
+
+export interface SleepStage {
+  key: "deep" | "rem" | "light" | "awake";
+  label: string;
+  minutes: number;
+  pct: number; // share of total
+}
+export interface SleepArchitecture {
+  totalMin: number;
+  stages: SleepStage[];
+  deepMin: number;
+  remMin: number;
+  lightMin: number;
+  awakeMin: number;
+  deepTargetMin: number;
+  remTargetMin: number;
+  deepDeficit: boolean;
+  remDeficit: boolean;
+  note: string;
+}
+
+/** Derive a plausible, deterministic sleep-stage breakdown from duration + efficiency. */
+export function sleepArchitecture(day: DayMetrics): SleepArchitecture {
+  const total = day.sleepDuration;
+  const eff = day.sleepEfficiency / 100;
+  const rng = rngFrom(hashStr(day.date + "sleep"));
+  // Better efficiency → more deep + REM, less awake.
+  const awakePct = clamp((1 - eff) * 0.7 + 0.02, 0.02, 0.18);
+  const deepPct = clamp(0.17 + (eff - 0.85) * 0.5 + (rng() - 0.5) * 0.02, 0.1, 0.24);
+  const remPct = clamp(0.21 + (eff - 0.85) * 0.4 + (rng() - 0.5) * 0.02, 0.12, 0.26);
+  const lightPct = clamp(1 - awakePct - deepPct - remPct, 0.3, 0.7);
+
+  const deepMin = Math.round(total * deepPct);
+  const remMin = Math.round(total * remPct);
+  const awakeMin = Math.round(total * awakePct);
+  const lightMin = Math.max(0, total - deepMin - remMin - awakeMin);
+
+  const deepTargetMin = 90;
+  const remTargetMin = 90;
+  const deepDeficit = deepMin < deepTargetMin;
+  const remDeficit = remMin < remTargetMin;
+
+  const stages: SleepStage[] = [
+    { key: "deep", label: "Tiefschlaf", minutes: deepMin, pct: deepMin / total },
+    { key: "rem", label: "REM", minutes: remMin, pct: remMin / total },
+    { key: "light", label: "Leichtschlaf", minutes: lightMin, pct: lightMin / total },
+    { key: "awake", label: "Wach", minutes: awakeMin, pct: awakeMin / total },
+  ];
+
+  let note: string;
+  if (deepDeficit && remDeficit)
+    note = "Tief- und REM-Schlaf unter Ziel — Regeneration & mentale Erholung eingeschränkt.";
+  else if (deepDeficit)
+    note = `Tiefschlaf ${deepTargetMin - deepMin} Min unter Ziel — körperliche Erholung leidet.`;
+  else if (remDeficit)
+    note = `REM ${remTargetMin - remMin} Min unter Ziel — kognitive Verarbeitung eingeschränkt.`;
+  else note = "Schlafarchitektur ausgewogen — Tief- und REM-Anteil im Zielbereich.";
+
+  return {
+    totalMin: total,
+    stages,
+    deepMin,
+    remMin,
+    lightMin,
+    awakeMin,
+    deepTargetMin,
+    remTargetMin,
+    deepDeficit,
+    remDeficit,
+    note,
+  };
+}
+
+export interface CausalFactor {
+  id: string;
+  label: string;
+  severity: number; // 0-1
+  detail: string;
+}
+export interface SleepRootCause {
+  hasIssue: boolean;
+  topCause: CausalFactor | null;
+  confidence: number; // 0-100 share of the leading cause
+  factors: CausalFactor[];
+}
+
+/** Rank the most likely causes of suboptimal recovery from available signals. */
+export function sleepRootCause(day: DayMetrics, hist: DayMetrics[]): SleepRootCause {
+  // `hist` ends with today, so the prior day is the second-to-last element.
+  const yesterday = hist.length >= 2 ? hist[hist.length - 2] : day;
+  const loadBase = mean(hist.slice(-28).map((d) => d.trainingLoad));
+
+  const raw: CausalFactor[] = [
+    {
+      id: "meal_timing",
+      label: "Späte / schwere Mahlzeit",
+      severity: clamp((75 - day.mealTimingScore) / 60, 0, 1),
+      detail: `Meal-Timing bei ${Math.round(day.mealTimingScore)}/100 — späte Mahlzeiten stören den Tiefschlaf.`,
+    },
+    {
+      id: "consistency",
+      label: "Unregelmäßige Schlafzeiten",
+      severity: clamp((82 - day.sleepConsistency) / 50, 0, 1),
+      detail: `Schlafkonsistenz bei ${Math.round(day.sleepConsistency)}/100 — schwankende Zeiten verschieben den Rhythmus.`,
+    },
+    {
+      id: "prior_load",
+      label: "Hohe Vortagesbelastung",
+      severity: clamp((yesterday.trainingLoad - loadBase) / 120, 0, 1),
+      detail: `Gestern Trainingslast ${Math.round(yesterday.trainingLoad)} (Ø ${Math.round(loadBase)}) — Nachbelastung hält das Nervensystem aktiv.`,
+    },
+    {
+      id: "stress",
+      label: "Erhöhter Stress",
+      severity: clamp((day.stress - 2.5) / 2.5, 0, 1),
+      detail: `Stress-Level ${day.stress.toFixed(1)}/5 — erhöhte Anspannung senkt die Schlafqualität.`,
+    },
+    {
+      id: "short_sleep",
+      label: "Kurze Schlafdauer",
+      severity: clamp((470 - day.sleepDuration) / 140, 0, 1),
+      detail: `Nur ${Math.floor(day.sleepDuration / 60)}h ${day.sleepDuration % 60}m Schlaf — zu wenig Zeit für volle Zyklen.`,
+    },
+  ];
+
+  const factors = raw
+    .filter((f) => f.severity > 0.12)
+    .sort((a, b) => b.severity - a.severity);
+  const totalSeverity = factors.reduce((s, f) => s + f.severity, 0);
+  const hasIssue = factors.length > 0;
+  const topCause = hasIssue ? factors[0] : null;
+  const confidence =
+    hasIssue && totalSeverity > 0
+      ? Math.round((factors[0].severity / totalSeverity) * 100)
+      : 0;
+
+  return { hasIssue, topCause, confidence, factors };
+}
+
+export interface HrvFingerprint {
+  today: number;
+  baseline: number;
+  variance: number;
+  deltaPct: number;
+  z: number;
+  band: "unter" | "im" | "über";
+  note: string;
+  series: number[]; // last 14 days for the sparkline
+}
+
+export function hrvFingerprint(day: DayMetrics, hist: DayMetrics[]): HrvFingerprint {
+  // Baseline excludes today so the z-score compares today against its history.
+  const priorHist = hist.length >= 2 ? hist.slice(0, -1) : hist;
+  const window = priorHist.slice(-30).map((d) => d.hrv);
+  const baseline = mean(window);
+  const variance = std(window);
+  const z = variance > 0 ? (day.hrv - baseline) / variance : 0;
+  const deltaPct = pct(day.hrv, baseline);
+  const band: HrvFingerprint["band"] = z < -0.6 ? "unter" : z > 0.6 ? "über" : "im";
+  let note: string;
+  if (band === "unter")
+    note = `${Math.abs(Math.round(deltaPct))} % unter Baseline — dein Nervensystem signalisiert erhöhte Belastung.`;
+  else if (band === "über")
+    note = `${Math.round(deltaPct)} % über Baseline — stark erholtes autonomes Nervensystem.`;
+  else note = "Im persönlichen Normbereich — autonome Balance stabil.";
+
+  return {
+    today: day.hrv,
+    baseline: round(baseline, 1),
+    variance: round(variance, 1),
+    deltaPct: round(deltaPct),
+    z: round(z, 2),
+    band,
+    note,
+    series: hist.slice(-14).map((d) => d.hrv),
+  };
+}
+
+export interface CaffeineModel {
+  cutoff: string; // last-coffee time, e.g. "13:45"
+  bedtime: string;
+  halfLifeH: number;
+  hoursBefore: number;
+  note: string;
+}
+
+/** Personalized caffeine cutoff: half-life model adjusted by recovery sensitivity. */
+export function caffeineModel(day: DayMetrics, recoverScore: number): CaffeineModel {
+  // Lower efficiency / recovery → treat the user as more caffeine-sensitive.
+  const sensitivity = clamp((90 - day.sleepEfficiency) / 10 + (60 - recoverScore) / 40, 0, 3);
+  const halfLifeH = round(5 + sensitivity * 0.6, 1);
+  const hoursBefore = round(8 + sensitivity, 1);
+  // Bedtime drifts later when consistency is poor (proxy for irregular schedule).
+  const bedtimeMin = 22 * 60 + 45 + Math.round((82 - day.sleepConsistency) * 1.2);
+  const cutoffMin = bedtimeMin - hoursBefore * 60;
+  return {
+    cutoff: minutesToTime(cutoffMin),
+    bedtime: minutesToTime(bedtimeMin),
+    halfLifeH,
+    hoursBefore,
+    note: `Halbwertszeit ~${halfLifeH} h. Letztes Koffein bis ${minutesToTime(cutoffMin)} Uhr, damit es zur Schlafenszeit (${minutesToTime(bedtimeMin)}) abgebaut ist.`,
+  };
+}
+
+export interface BiohackProtocol {
+  id: string;
+  name: string;
+  detail: string;
+  durationMin: number;
+  expectedHrvDelta: number; // estimated ms uplift
+  recommended: boolean;
+}
+
+/** Evidence-based recovery protocols with deterministic expected HRV uplift. */
+export function biohackingLibrary(recoverScore: number): BiohackProtocol[] {
+  const need = clamp((70 - recoverScore) / 70, 0, 1); // worse recovery → bigger upside
+  const list: Omit<BiohackProtocol, "recommended">[] = [
+    {
+      id: "cold",
+      name: "Kälteexposition",
+      detail: "2–3 Min kalt duschen oder Eisbad — aktiviert den Parasympathikus.",
+      durationMin: 5,
+      expectedHrvDelta: round(4 + need * 5, 1),
+    },
+    {
+      id: "breath",
+      name: "Box-Breathing 4-4-4-4",
+      detail: "8 Min gleichmäßige Atmung senkt die Herzfrequenz und hebt die HRV.",
+      durationMin: 8,
+      expectedHrvDelta: round(3 + need * 4, 1),
+    },
+    {
+      id: "478",
+      name: "4-7-8 Atemprotokoll",
+      detail: "Vor dem Schlafen — verlängerte Ausatmung beruhigt das Nervensystem.",
+      durationMin: 6,
+      expectedHrvDelta: round(2.5 + need * 4, 1),
+    },
+    {
+      id: "nsdr",
+      name: "NSDR / Yoga Nidra",
+      detail: "20 Min geführte Tiefenentspannung als Mittags-Reset.",
+      durationMin: 20,
+      expectedHrvDelta: round(3 + need * 3.5, 1),
+    },
+    {
+      id: "sauna",
+      name: "Sauna",
+      detail: "15–20 Min Hitze, dann Abkühlung — Hitzeadaption & Entspannung.",
+      durationMin: 20,
+      expectedHrvDelta: round(2 + need * 3, 1),
+    },
+    {
+      id: "daylight",
+      name: "Morgenlicht",
+      detail: "10 Min Tageslicht in der ersten Stunde — stabilisiert den Rhythmus.",
+      durationMin: 10,
+      expectedHrvDelta: round(1.5 + need * 2.5, 1),
+    },
+  ];
+  const sorted = [...list].sort((a, b) => b.expectedHrvDelta - a.expectedHrvDelta);
+  const topId = sorted[0].id;
+  return sorted.map((p) => ({ ...p, recommended: p.id === topId }));
+}
+
+// ============================================================
+// MOVE
+// ============================================================
+
+export interface LoadStatus {
+  acute: number; // 7-day avg load
+  chronic: number; // 28-day avg load
+  acwr: number;
+  tsb: number; // chronic - acute (form)
+  zone: "niedrig" | "optimal" | "hoch";
+  note: string;
+  series: number[]; // last 14 days of training load
+}
+
+// `hist` already includes today as its last element (see FoodLoopContext),
+// so the windows below count today exactly once.
+export function loadStatus(_day: DayMetrics, hist: DayMetrics[]): LoadStatus {
+  const series = hist.slice(-14).map((d) => d.trainingLoad);
+  const acute = mean(hist.slice(-7).map((d) => d.trainingLoad));
+  const chronic = mean(hist.slice(-28).map((d) => d.trainingLoad));
+  const acwr = chronic > 0 ? acute / chronic : 1;
+  const tsb = chronic - acute;
+  const zone: LoadStatus["zone"] = acwr > 1.3 ? "hoch" : acwr < 0.8 ? "niedrig" : "optimal";
+  let note: string;
+  if (zone === "hoch")
+    note = "Akutlast steigt schneller als deine Fitnessbasis — erhöhtes Überlastungsrisiko.";
+  else if (zone === "niedrig")
+    note = "Akutlast niedrig — Raum für progressiven Aufbau.";
+  else note = "Belastungsverhältnis im Sweet-Spot (0,8–1,3).";
+  return {
+    acute: round(acute),
+    chronic: round(chronic),
+    acwr: round(acwr, 2),
+    tsb: round(tsb),
+    zone,
+    note,
+    series,
+  };
+}
+
+export interface TrainingCalibration {
+  capLevel: 1 | 2 | 3;
+  cap: string;
+  reason: string;
+  recommendation: string;
+}
+
+/** Today's intensity ceiling, driven causally by recovery + load + soreness. */
+export function trainingCalibration(
+  day: DayMetrics,
+  hist: DayMetrics[],
+  recoverScore: number,
+): TrainingCalibration {
+  const load = loadStatus(day, hist);
+  const limited = recoverScore < 60 || load.acwr > 1.4 || day.soreness >= 3.5;
+  const moderate = recoverScore < 72 || load.acwr > 1.25 || day.soreness >= 2.8;
+
+  if (limited) {
+    const driver =
+      recoverScore < 60
+        ? `Recovery bei ${Math.round(recoverScore)}/100`
+        : load.acwr > 1.4
+          ? `ACWR ${load.acwr.toFixed(2)} (zu hoch)`
+          : `Muskelkater ${day.soreness.toFixed(1)}/5`;
+    return {
+      capLevel: 1,
+      cap: "Zone 2 / Mobility",
+      reason: `${driver} → Intensität bewusst gedeckelt.`,
+      recommendation: "25–35 Min Zone 2 oder Mobility. Keine Spitzen, Volumen nicht steigern.",
+    };
+  }
+  if (moderate) {
+    return {
+      capLevel: 2,
+      cap: "Moderat (bis Zone 3)",
+      reason: "Bereitschaft solide, aber nicht voll — saubere, kontrollierte Einheit.",
+      recommendation: "Eine klare Zielzone (Kraft ODER Ausdauer), Technik vor Intensität.",
+    };
+  }
+  return {
+    capLevel: 3,
+    cap: "Frei — Qualitätseinheit",
+    reason: `Recovery ${Math.round(recoverScore)}/100 und Form positiv (TSB ${load.tsb}).`,
+    recommendation: "Schlüsseleinheit freigeben. Intensität sauber steuern, Cooldown einplanen.",
+  };
+}
+
+export interface InjuryRisk {
+  pct: number; // 0-100
+  level: "niedrig" | "erhöht" | "hoch";
+  drivers: string[];
+  note: string;
+}
+
+export function injuryRisk(day: DayMetrics, hist: DayMetrics[]): InjuryRisk {
+  const load = loadStatus(day, hist);
+  const hrvWindow = hist.slice(-14).map((d) => d.hrv);
+  const hrvTrend = mean(hrvWindow.slice(-3)) - mean(hrvWindow.slice(0, 3)); // neg = declining
+  const drivers: string[] = [];
+  let risk = 12;
+  if (load.acwr > 1.3) {
+    risk += (load.acwr - 1.3) * 90;
+    drivers.push(`ACWR ${load.acwr.toFixed(2)} über Schwelle 1,3`);
+  }
+  if (day.soreness >= 3) {
+    risk += (day.soreness - 2.5) * 12;
+    drivers.push(`Anhaltender Muskelkater ${day.soreness.toFixed(1)}/5`);
+  }
+  if (hrvTrend < -2) {
+    risk += Math.min(20, -hrvTrend * 2);
+    drivers.push("HRV-Abwärtstrend über 2 Wochen");
+  }
+  if (load.acute - load.chronic > 25) {
+    risk += 10;
+    drivers.push("Akuter Belastungssprung gegenüber Basis");
+  }
+  const pctRisk = clamp(round(risk), 0, 95);
+  const level: InjuryRisk["level"] = pctRisk >= 55 ? "hoch" : pctRisk >= 30 ? "erhöht" : "niedrig";
+  const note =
+    drivers.length === 0
+      ? "Keine erhöhten Risikomarker — Belastung und Erholung im Gleichgewicht."
+      : "Frühwarnung: Marker deuten auf steigendes Überlastungsrisiko in den nächsten Tagen.";
+  return { pct: pctRisk, level, drivers, note };
+}
+
+export interface HrZone {
+  zone: 1 | 2 | 3 | 4 | 5;
+  label: string;
+  lowBpm: number;
+  highBpm: number;
+  purpose: string;
+}
+export interface HrZones {
+  maxHr: number;
+  restingHr: number;
+  zones: HrZone[];
+  adjusted: boolean;
+  note: string;
+}
+
+/** Karvonen HR zones, optionally shifted down when recovery is low. */
+export function hrZones(day: DayMetrics, recoverScore: number): HrZones {
+  const maxHr = 220 - ASSUMED_AGE;
+  const rhr = Math.round(day.restingHR);
+  const reserve = maxHr - rhr;
+  const adjusted = recoverScore < 60;
+  const shift = adjusted ? 0.05 : 0; // pull intensity ceilings down on low-recovery days
+  const defs: { z: HrZone["zone"]; label: string; lo: number; hi: number; purpose: string }[] = [
+    { z: 1, label: "Zone 1 — Regeneration", lo: 0.5, hi: 0.6, purpose: "Aktive Erholung, Durchblutung" },
+    { z: 2, label: "Zone 2 — Grundlage", lo: 0.6, hi: 0.7, purpose: "Fettstoffwechsel, aerobe Basis" },
+    { z: 3, label: "Zone 3 — Tempo", lo: 0.7, hi: 0.8, purpose: "Aerobe Kapazität" },
+    { z: 4, label: "Zone 4 — Schwelle", lo: 0.8, hi: 0.9, purpose: "Laktatschwelle, VO₂" },
+    { z: 5, label: "Zone 5 — Maximal", lo: 0.9, hi: 1.0, purpose: "Spitzenleistung, anaerob" },
+  ];
+  const zones: HrZone[] = defs.map((d) => ({
+    zone: d.z,
+    label: d.label,
+    lowBpm: Math.round(rhr + reserve * Math.max(0, d.lo - shift)),
+    highBpm: Math.round(rhr + reserve * Math.max(0, d.hi - shift)),
+    purpose: d.purpose,
+  }));
+  return {
+    maxHr,
+    restingHr: rhr,
+    zones,
+    adjusted,
+    note: adjusted
+      ? "Zonen heute ~5 % nach unten korrigiert — niedrige Recovery begrenzt die sinnvolle Intensität."
+      : "Zonen nach Karvonen (Herzfrequenzreserve) aus deinem aktuellen Ruhepuls.",
+  };
+}
+
+export interface FitnessEstimate {
+  vo2max: number;
+  fitnessAge: number;
+  chronoAge: number;
+  delta: number; // chronoAge - fitnessAge (positive = fitter than age)
+  rating: string;
+  note: string;
+}
+
+/** Estimate VO₂max (Uth–Sørensen) and map to a fitness age. */
+export function fitnessEstimate(day: DayMetrics, hist: DayMetrics[]): FitnessEstimate {
+  const maxHr = 220 - ASSUMED_AGE;
+  const rhrAvg = mean(hist.slice(-14).map((d) => d.restingHR));
+  // Uth–Sørensen: VO2max ≈ 15.3 × (HRmax / HRrest), nudged by activity volume.
+  const activityBonus = clamp((mean(hist.slice(-14).map((d) => d.activeMinutes)) - 45) / 30, -1, 2);
+  const vo2max = round(15.3 * (maxHr / rhrAvg) + activityBonus, 1);
+  // Rough VO2max→age mapping for an active adult.
+  const fitnessAge = Math.round(clamp(85 - vo2max * 1.15, 18, 75));
+  const delta = ASSUMED_AGE - fitnessAge;
+  const rating =
+    vo2max >= 50 ? "Exzellent" : vo2max >= 43 ? "Sehr gut" : vo2max >= 36 ? "Gut" : "Durchschnitt";
+  const note =
+    delta > 0
+      ? `Geschätztes Fitnessalter ${fitnessAge} — rund ${delta} Jahre unter deinem kalendarischen Alter.`
+      : `Geschätztes Fitnessalter ${fitnessAge} — Aufbau von Ausdauer würde es senken.`;
+  return { vo2max, fitnessAge, chronoAge: ASSUMED_AGE, delta, rating, note };
+}
+
+export interface MobilityMove {
+  name: string;
+  durationSec: number;
+  area: string;
+}
+export interface MobilityRoutine {
+  focus: string;
+  totalMin: number;
+  moves: MobilityMove[];
+}
+
+export function mobilityRoutine(day: DayMetrics): MobilityRoutine {
+  const sore = day.soreness >= 3;
+  const moves: MobilityMove[] = sore
+    ? [
+        { name: "Katze-Kuh", durationSec: 60, area: "Wirbelsäule" },
+        { name: "Hüftöffner (90/90)", durationSec: 90, area: "Hüfte" },
+        { name: "Faszienrolle Beine", durationSec: 120, area: "Beine" },
+        { name: "Brustöffner an der Wand", durationSec: 60, area: "Brust/Schulter" },
+        { name: "Tiefe Hocke halten", durationSec: 90, area: "Knöchel/Hüfte" },
+      ]
+    : [
+        { name: "Dynamische Beinschwünge", durationSec: 60, area: "Hüfte" },
+        { name: "Welt-größter-Stretch", durationSec: 90, area: "Ganzkörper" },
+        { name: "Schulterkreisen mit Band", durationSec: 60, area: "Schulter" },
+        { name: "Ausfallschritt-Rotation", durationSec: 90, area: "Hüfte/Rumpf" },
+      ];
+  const totalMin = Math.round(moves.reduce((s, m) => s + m.durationSec, 0) / 60);
+  return {
+    focus: sore ? "Regenerative Mobility (erhöhter Muskelkater)" : "Aktivierende Mobility",
+    totalMin,
+    moves,
+  };
+}
+
+// ============================================================
+// FUEL
+// ============================================================
+
+export interface MacroSplit {
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+  proteinKcal: number;
+  carbsKcal: number;
+  fatKcal: number;
+  proteinPct: number;
+  carbsPct: number;
+  fatPct: number;
+  calories: number;
+}
+
+/** Reconstruct a deterministic macro split from calories + logged protein. */
+export function macroSplit(day: DayMetrics): MacroSplit {
+  const proteinKcal = day.protein * 4;
+  // Fat ~30 % of calories, remainder carbs (deterministic, clamped).
+  const fatKcal = Math.round(day.calories * 0.3);
+  const carbsKcal = Math.max(0, day.calories - proteinKcal - fatKcal);
+  const carbsG = Math.round(carbsKcal / 4);
+  const fatG = Math.round(fatKcal / 9);
+  const total = day.calories || 1;
+  return {
+    proteinG: Math.round(day.protein),
+    carbsG,
+    fatG,
+    proteinKcal,
+    carbsKcal,
+    fatKcal,
+    proteinPct: round((proteinKcal / total) * 100),
+    carbsPct: round((carbsKcal / total) * 100),
+    fatPct: round((fatKcal / total) * 100),
+    calories: day.calories,
+  };
+}
+
+export interface Micronutrient {
+  name: string;
+  pctRda: number; // 0-130 of recommended daily allowance
+  status: "gut" | "grenzwertig" | "niedrig";
+  group: string;
+  linkedTo?: string; // which intake driver it tracks
+}
+export interface MicronutrientReport {
+  items: Micronutrient[];
+  lowCount: number;
+  borderlineCount: number;
+  summary: string;
+}
+
+const MICRO_DEFS: { name: string; group: string; link?: keyof DayMetrics; driver?: string }[] = [
+  { name: "Vitamin D", group: "Vitamine", driver: "supplement" },
+  { name: "Vitamin B12", group: "Vitamine", driver: "supplement" },
+  { name: "Vitamin B6", group: "Vitamine" },
+  { name: "Vitamin B1 (Thiamin)", group: "Vitamine" },
+  { name: "Vitamin B2 (Riboflavin)", group: "Vitamine" },
+  { name: "Vitamin B3 (Niacin)", group: "Vitamine" },
+  { name: "Folat (B9)", group: "Vitamine", driver: "fiber" },
+  { name: "Vitamin C", group: "Vitamine", driver: "fiber" },
+  { name: "Vitamin A", group: "Vitamine" },
+  { name: "Vitamin E", group: "Vitamine" },
+  { name: "Vitamin K", group: "Vitamine", driver: "fiber" },
+  { name: "Biotin (B7)", group: "Vitamine" },
+  { name: "Pantothensäure (B5)", group: "Vitamine" },
+  { name: "Magnesium", group: "Mineralstoffe", driver: "fiber" },
+  { name: "Eisen", group: "Mineralstoffe", driver: "protein" },
+  { name: "Zink", group: "Mineralstoffe", driver: "protein" },
+  { name: "Kalzium", group: "Mineralstoffe" },
+  { name: "Kalium", group: "Mineralstoffe", driver: "fiber" },
+  { name: "Natrium", group: "Mineralstoffe", driver: "hydration" },
+  { name: "Phosphor", group: "Mineralstoffe", driver: "protein" },
+  { name: "Selen", group: "Spurenelemente", driver: "supplement" },
+  { name: "Kupfer", group: "Spurenelemente" },
+  { name: "Mangan", group: "Spurenelemente", driver: "fiber" },
+  { name: "Jod", group: "Spurenelemente", driver: "supplement" },
+  { name: "Chrom", group: "Spurenelemente" },
+  { name: "Molybdän", group: "Spurenelemente" },
+  { name: "Omega-3 (EPA/DHA)", group: "Fettsäuren", driver: "supplement" },
+  { name: "Omega-6", group: "Fettsäuren" },
+  { name: "Cholin", group: "Sonstige", driver: "protein" },
+  { name: "Ballaststoffe", group: "Sonstige", driver: "fiber" },
+  { name: "Coenzym Q10", group: "Sonstige", driver: "supplement" },
+  { name: "L-Carnitin", group: "Aminosäuren", driver: "protein" },
+  { name: "Glutamin", group: "Aminosäuren", driver: "protein" },
+  { name: "Leucin", group: "Aminosäuren", driver: "protein" },
+  { name: "Taurin", group: "Aminosäuren" },
+  { name: "Kreatin", group: "Sonstige", driver: "supplement" },
+  { name: "Vitamin D3/K2", group: "Sonstige", driver: "supplement" },
+];
+
+export function micronutrients(day: DayMetrics): MicronutrientReport {
+  const rng = rngFrom(hashStr(day.date + "micro"));
+  const proteinRatio = clamp(day.protein / day.proteinTarget, 0, 1.2);
+  const fiberRatio = clamp(day.fiber / 30, 0, 1.2);
+  const hydrationRatio = clamp(day.hydration / 2.5, 0, 1.2);
+  const supp = day.supplementAdherence;
+
+  const items: Micronutrient[] = MICRO_DEFS.map((d) => {
+    let base = 70 + rng() * 45; // 70-115 baseline coverage
+    let linkedTo: string | undefined;
+    if (d.driver === "protein") {
+      base = base * (0.6 + proteinRatio * 0.4);
+      linkedTo = "Protein";
+    } else if (d.driver === "fiber") {
+      base = base * (0.55 + fiberRatio * 0.45);
+      linkedTo = "Ballaststoffe";
+    } else if (d.driver === "hydration") {
+      base = base * (0.6 + hydrationRatio * 0.4);
+      linkedTo = "Hydration";
+    } else if (d.driver === "supplement") {
+      base = base * (0.5 + supp * 0.5);
+      linkedTo = "Supplement-Plan";
+    }
+    const pctRda = clamp(round(base), 20, 130);
+    const status: Micronutrient["status"] =
+      pctRda < 70 ? "niedrig" : pctRda < 90 ? "grenzwertig" : "gut";
+    return { name: d.name, group: d.group, pctRda, status, linkedTo };
+  });
+
+  const lowCount = items.filter((i) => i.status === "niedrig").length;
+  const borderlineCount = items.filter((i) => i.status === "grenzwertig").length;
+  const summary =
+    lowCount === 0
+      ? `Alle ${items.length} Mikronährstoffe im grünen Bereich.`
+      : `${lowCount} von ${items.length} Mikronährstoffen unter 70 % — meist an Ballaststoff- & Supplement-Lücken gekoppelt.`;
+  return { items, lowCount, borderlineCount, summary };
+}
+
+export interface SupplementRec {
+  name: string;
+  evidence: "Stark" | "Moderat" | "Aufkommend";
+  timing: string;
+  reason: string;
+  priority: number;
+}
+
+export function supplementIntelligence(
+  day: DayMetrics,
+  micro: MicronutrientReport,
+): SupplementRec[] {
+  const recs: SupplementRec[] = [];
+  const low = (name: string) => micro.items.find((i) => i.name === name && i.status !== "gut");
+
+  if (low("Vitamin D") || low("Vitamin D3/K2")) {
+    recs.push({
+      name: "Vitamin D3 + K2",
+      evidence: "Stark",
+      timing: "Morgens zur fetthaltigen Mahlzeit",
+      reason: "Vitamin-D-Abdeckung unter Ziel — relevant für Knochen, Immunsystem & Recovery.",
+      priority: 0.9,
+    });
+  }
+  if (low("Omega-3 (EPA/DHA)")) {
+    recs.push({
+      name: "Omega-3 (EPA/DHA)",
+      evidence: "Stark",
+      timing: "Zur Hauptmahlzeit",
+      reason: "Omega-3 niedrig — entzündungshemmend, unterstützt Herz & Regeneration.",
+      priority: 0.85,
+    });
+  }
+  if (low("Magnesium")) {
+    recs.push({
+      name: "Magnesium Glycinat",
+      evidence: "Moderat",
+      timing: "Abends",
+      reason: "Magnesium grenzwertig — fördert Muskelentspannung & Schlafqualität.",
+      priority: 0.7,
+    });
+  }
+  if (day.protein < day.proteinTarget - 20) {
+    recs.push({
+      name: "Whey / Pflanzenprotein",
+      evidence: "Stark",
+      timing: "Post-Workout oder als Snack",
+      reason: `Noch ${Math.round(day.proteinTarget - day.protein)} g bis zum Protein-Ziel.`,
+      priority: 0.8,
+    });
+  }
+  if (day.fiber < 25) {
+    recs.push({
+      name: "Präbiotische Ballaststoffe",
+      evidence: "Moderat",
+      timing: "Zu einer Mahlzeit, mit viel Wasser",
+      reason: `Ballaststoffe bei ${Math.round(day.fiber)} g (Ziel 30 g) — Darmgesundheit & Sättigung.`,
+      priority: 0.6,
+    });
+  }
+  if (low("Kreatin")) {
+    recs.push({
+      name: "Kreatin Monohydrat",
+      evidence: "Stark",
+      timing: "Täglich 3–5 g, Zeitpunkt egal",
+      reason: "Breit belegt für Kraft, Leistung und kognitive Funktion.",
+      priority: 0.55,
+    });
+  }
+  return recs.sort((a, b) => b.priority - a.priority).slice(0, 5);
+}
+
+export interface MealSlot {
+  label: string;
+  time: string;
+  optimalWindow: string;
+  status: "optimal" | "spät" | "ok";
+  note: string;
+}
+export interface ChronoNutrition {
+  meals: MealSlot[];
+  eatingWindowH: number;
+  lastMealGapH: number;
+  note: string;
+}
+
+/** Deterministic meal schedule with chrononutrition windows. */
+export function chronoNutrition(day: DayMetrics): ChronoNutrition {
+  // mealTimingScore (0-100): higher = earlier last meal vs bedtime.
+  const bedtime = 22 * 60 + 45;
+  const lastMealGapMin = Math.round(60 + (day.mealTimingScore / 100) * 180); // 1–4 h before bed
+  const lastMealMin = bedtime - lastMealGapMin;
+  const firstMealMin = 7 * 60 + 30;
+  const eatingWindowMin = lastMealMin - firstMealMin;
+
+  const meals: MealSlot[] = [
+    {
+      label: "Frühstück",
+      time: minutesToTime(firstMealMin),
+      optimalWindow: "07:00–09:00",
+      status: "optimal",
+      note: "Protein + Tageslicht stabilisieren den Rhythmus.",
+    },
+    {
+      label: "Mittagessen",
+      time: minutesToTime(12 * 60 + 30),
+      optimalWindow: "12:00–14:00",
+      status: "optimal",
+      note: "Größte Mahlzeit, wenn die Insulinsensitivität hoch ist.",
+    },
+    {
+      label: "Snack",
+      time: minutesToTime(16 * 60),
+      optimalWindow: "15:00–17:00",
+      status: "ok",
+      note: "Protein-Snack hält die Sättigung bis zum Abendessen.",
+    },
+    {
+      label: "Abendessen",
+      time: minutesToTime(lastMealMin),
+      optimalWindow: "bis 19:30",
+      status: lastMealGapMin < 150 ? "spät" : "optimal",
+      note:
+        lastMealGapMin < 150
+          ? "Letzte Mahlzeit zu nah an der Schlafenszeit — Tiefschlaf leidet."
+          : "Ausreichender Abstand zur Schlafenszeit für guten Tiefschlaf.",
+    },
+  ];
+
+  return {
+    meals,
+    eatingWindowH: round(eatingWindowMin / 60, 1),
+    lastMealGapH: round(lastMealGapMin / 60, 1),
+    note: `Essfenster ~${round(eatingWindowMin / 60, 1)} h, letzte Mahlzeit ${round(lastMealGapMin / 60, 1)} h vor dem Schlafen.`,
+  };
+}
+
+export interface PeriWorkout {
+  phase: "Vor" | "Während" | "Nach";
+  title: string;
+  detail: string;
+}
+export interface PeriWorkoutPlan {
+  intensityLabel: string;
+  items: PeriWorkout[];
+  note: string;
+}
+
+export function periWorkout(day: DayMetrics): PeriWorkoutPlan {
+  const hard = day.trainingLoad >= 120;
+  const moderate = day.trainingLoad >= 70;
+  const intensityLabel = hard ? "Intensive Einheit" : moderate ? "Moderate Einheit" : "Leichte Einheit";
+  const items: PeriWorkout[] = [
+    {
+      phase: "Vor",
+      title: "Pre-Workout (60–90 Min vorher)",
+      detail: hard
+        ? "Komplexe Kohlenhydrate + 20–30 g Protein für volle Glykogenspeicher."
+        : "Leichter Snack mit Kohlenhydraten reicht aus.",
+    },
+    {
+      phase: "Während",
+      title: "Intra-Workout",
+      detail: hard
+        ? "Bei >75 Min Elektrolyte + schnelle Kohlenhydrate (30–60 g/h)."
+        : "Wasser bzw. Elektrolyte genügen.",
+    },
+    {
+      phase: "Nach",
+      title: "Post-Workout (0–60 Min nachher)",
+      detail: "25–40 g Protein + Kohlenhydrate im Verhältnis ~3:1 für Reparatur & Glykogen.",
+    },
+  ];
+  return {
+    intensityLabel,
+    items,
+    note: `Empfehlung an die heutige Trainingslast (${Math.round(day.trainingLoad)}) angepasst.`,
+  };
+}
+
+export interface DemoMeal {
+  id: string;
+  name: string;
+  detail: string;
+  protein: number;
+  fiber: number;
+  calories: number;
+}
+
+/** Library of recognizable meals for the Foto-Logging demo. */
+export const MEAL_LIBRARY: DemoMeal[] = [
+  { id: "m1", name: "Hähnchen-Bowl mit Quinoa", detail: "Hähnchen, Quinoa, Brokkoli, Avocado", protein: 42, fiber: 11, calories: 560 },
+  { id: "m2", name: "Lachs mit Süßkartoffel", detail: "Wildlachs, Süßkartoffel, Spinat", protein: 38, fiber: 8, calories: 520 },
+  { id: "m3", name: "Skyr mit Beeren & Nüssen", detail: "Skyr, Heidelbeeren, Walnüsse, Leinsamen", protein: 28, fiber: 9, calories: 340 },
+  { id: "m4", name: "Linsen-Dal", detail: "Rote Linsen, Gemüse, Vollkornreis", protein: 24, fiber: 16, calories: 480 },
+  { id: "m5", name: "Tofu-Stir-Fry", detail: "Tofu, Edamame, Gemüse, Buchweizen", protein: 30, fiber: 13, calories: 500 },
+  { id: "m6", name: "Rührei mit Avocado-Toast", detail: "3 Eier, Vollkornbrot, Avocado", protein: 26, fiber: 10, calories: 450 },
+  { id: "m7", name: "Protein-Porridge", detail: "Haferflocken, Proteinpulver, Banane", protein: 32, fiber: 8, calories: 420 },
+];
+
+// ============================================================
+// MIND
+// ============================================================
+
+export interface CognitivePoint {
+  hour: number;
+  value: number; // 0-100 cognitive readiness
+}
+export interface CognitiveForecast {
+  hours: CognitivePoint[];
+  peakHour: number;
+  peakWindow: string;
+  dipHour: number;
+  dipWindow: string;
+  note: string;
+}
+
+/** Hourly cognitive-performance curve from sleep quality, HRV state and stress. */
+export function cognitiveForecast(day: DayMetrics, hist: DayMetrics[]): CognitiveForecast {
+  const priorHist = hist.length >= 2 ? hist.slice(0, -1) : hist;
+  const hrvBase = mean(priorHist.slice(-30).map((d) => d.hrv));
+  const recoveryFactor = clamp(day.hrv / (hrvBase || day.hrv), 0.7, 1.2);
+  const sleepFactor = clamp(day.sleepDuration / 480, 0.6, 1.1);
+  const stressPenalty = (day.stress - 2.5) * 6;
+  const base = 50 * recoveryFactor * sleepFactor + day.focus * 6 - stressPenalty;
+
+  const hours: CognitivePoint[] = [];
+  for (let h = 6; h <= 22; h++) {
+    // Circadian shape: morning rise, post-lunch dip ~14h, evening decline.
+    const circadian =
+      18 * Math.sin(((h - 6) / 16) * Math.PI) - 10 * Math.exp(-((h - 14) ** 2) / 2);
+    const eveningTaper = h >= 19 ? -(h - 19) * 5 : 0;
+    hours.push({ hour: h, value: clamp(round(base + circadian + eveningTaper)) });
+  }
+  let peak = hours[0];
+  let dip = hours[0];
+  for (const p of hours) {
+    if (p.value > peak.value) peak = p;
+    if (p.hour >= 12 && p.hour <= 16 && p.value < dip.value) dip = p;
+  }
+  return {
+    hours,
+    peakHour: peak.hour,
+    peakWindow: `${peak.hour}:00–${peak.hour + 1}:00`,
+    dipHour: dip.hour,
+    dipWindow: `${dip.hour}:00–${dip.hour + 1}:00`,
+    note: `Deep-Work-Fenster gegen ${peak.hour}:00 Uhr, Nachmittagstief um ${dip.hour}:00 Uhr — Routineaufgaben in das Tief legen.`,
+  };
+}
+
+export interface BurnoutRisk {
+  pct: number;
+  level: "niedrig" | "erhöht" | "hoch";
+  drivers: string[];
+  note: string;
+}
+
+/** Longitudinal burnout risk from HRV trend, sleep debt and sustained stress. */
+export function burnoutRisk(day: DayMetrics, hist: DayMetrics[]): BurnoutRisk {
+  const recent = hist.slice(-14);
+  const hrvTrend = mean(recent.slice(-4).map((d) => d.hrv)) - mean(recent.slice(0, 4).map((d) => d.hrv));
+  const avgStress = mean(recent.slice(-7).map((d) => d.stress));
+  const sleepDebt = mean(recent.slice(-7).map((d) => Math.max(0, 460 - d.sleepDuration)));
+  const drivers: string[] = [];
+  let risk = 10;
+  if (hrvTrend < -2) {
+    risk += Math.min(28, -hrvTrend * 3);
+    drivers.push("Sinkender HRV-Trend über 2 Wochen");
+  }
+  if (avgStress > 3) {
+    risk += (avgStress - 3) * 22;
+    drivers.push(`Anhaltender Stress (Ø ${avgStress.toFixed(1)}/5 über 7 Tage)`);
+  }
+  if (sleepDebt > 25) {
+    risk += Math.min(20, sleepDebt / 3);
+    drivers.push(`Schlafdefizit Ø ${Math.round(sleepDebt)} Min/Nacht`);
+  }
+  const pctRisk = clamp(round(risk), 0, 95);
+  const level: BurnoutRisk["level"] = pctRisk >= 55 ? "hoch" : pctRisk >= 30 ? "erhöht" : "niedrig";
+  const note =
+    drivers.length === 0
+      ? "Belastungsmarker stabil — kein erhöhtes Burnout-Risiko erkennbar."
+      : "Längsschnitt-Marker deuten auf steigende chronische Belastung — frühzeitig gegensteuern.";
+  return { pct: pctRisk, level, drivers, note };
+}
+
+export interface MeditationRec {
+  type: string;
+  durationMin: number;
+  reason: string;
+  expectedHrvDelta: number;
+  expectedStressDrop: number; // points on 1-5
+}
+
+export function meditationRec(day: DayMetrics, recoverScore: number): MeditationRec {
+  const need = clamp((day.stress - 2) / 3 + (60 - recoverScore) / 80, 0, 1.5);
+  if (day.stress >= 3.5) {
+    return {
+      type: "Box-Breathing (4-4-4-4)",
+      durationMin: 10,
+      reason: "Hoher Stress — strukturierte Atmung aktiviert schnell den Parasympathikus.",
+      expectedHrvDelta: round(4 + need * 4, 1),
+      expectedStressDrop: round(0.8 + need * 0.4, 1),
+    };
+  }
+  if (recoverScore < 60) {
+    return {
+      type: "NSDR / Yoga Nidra",
+      durationMin: 20,
+      reason: "Niedrige Recovery — tiefe Entspannung unterstützt die Regeneration.",
+      expectedHrvDelta: round(3 + need * 3, 1),
+      expectedStressDrop: round(0.6 + need * 0.4, 1),
+    };
+  }
+  return {
+    type: "Achtsamkeitsmeditation",
+    durationMin: 12,
+    reason: "Stabiler Zustand — Fokus-Training erhält deine mentale Klarheit.",
+    expectedHrvDelta: round(2 + need * 2, 1),
+    expectedStressDrop: round(0.4 + need * 0.3, 1),
+  };
+}
+
+export interface DopamineState {
+  level: "ausgeglichen" | "leicht erschöpft" | "erschöpft";
+  pct: number; // 0-100 balance score (higher = better)
+  signals: string[];
+  protocol: string[];
+}
+
+/** Detect a dopamine-balance pattern from focus/mood/stress and a seeded screen proxy. */
+export function dopamineState(day: DayMetrics): DopamineState {
+  const rng = rngFrom(hashStr(day.date + "dopamine"));
+  // Deterministic "screen-time" proxy in hours, nudged up by stress.
+  const screenH = round(clamp(3.5 + (day.stress - 2.5) * 1.1 + rng() * 1.5, 1.5, 9), 1);
+  const balance = clamp(
+    round(60 + (day.focus - 3) * 12 + (day.mood - 3) * 8 - (screenH - 4) * 6 - (day.stress - 2.5) * 6),
+    0,
+    100,
+  );
+  const level: DopamineState["level"] =
+    balance >= 65 ? "ausgeglichen" : balance >= 45 ? "leicht erschöpft" : "erschöpft";
+  const signals = [
+    `Geschätzte Bildschirmzeit ~${screenH} h`,
+    `Fokus ${day.focus.toFixed(1)}/5 · Stimmung ${day.mood.toFixed(1)}/5`,
+  ];
+  if (day.stress >= 3.2) signals.push("Erhöhte Anspannung");
+  const protocol =
+    level === "ausgeglichen"
+      ? [
+          "Morgens 30 Min ohne Bildschirm starten.",
+          "Tageslicht statt Scrollen in der ersten Stunde.",
+        ]
+      : [
+          "Dopamin-Fasten: 60–90 Min am Vormittag ohne Reize.",
+          "Bildschirmfreie Mahlzeiten als feste Anker.",
+          "Belohnungen an echte Aktivität koppeln (Bewegung, Natur).",
+          "Kurze Bewegungspausen statt Social-Media-Pausen.",
+        ];
+  return { level, pct: balance, signals, protocol };
+}

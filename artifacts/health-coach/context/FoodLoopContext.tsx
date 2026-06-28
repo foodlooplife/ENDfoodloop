@@ -29,6 +29,7 @@ import {
   DailyCheckin,
   DataSource,
   DayMetrics,
+  LoggedMeal,
   MatchFeedback,
   PartnerSuggestion,
   PlanAction,
@@ -60,10 +61,13 @@ interface FoodLoopState {
   joinedChallenges: string[];
   likedPosts: string[];
   checkin: DailyCheckin | null;
+  loggedMeals: LoggedMeal[];
 
   togglePlanAction: (id: string) => void;
   submitCheckin: (c: Omit<DailyCheckin, "at" | "date">) => void;
   clearCheckin: () => void;
+  logMeal: (m: Omit<LoggedMeal, "id" | "at" | "date">) => void;
+  removeMeal: (id: string) => void;
   toggleConsent: (id: string) => void;
   toggleSource: (id: string) => void;
   addCoachMessage: (m: CoachMessage) => void;
@@ -100,29 +104,45 @@ interface Persisted {
   joinedChallenges: string[];
   likedPosts: string[];
   checkin: DailyCheckin | null;
+  loggedMeals: LoggedMeal[];
 }
 
 export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const baseHistory = useMemo(() => generateHistory(), []);
   const [checkin, setCheckin] = useState<DailyCheckin | null>(null);
+  const [loggedMeals, setLoggedMeals] = useState<LoggedMeal[]>([]);
 
-  // Today's metrics = generated baseline, overridden by the subjective check-in.
-  // The score is genuinely recomputed from these inputs — the check-in is the
-  // daily hook that moves the deterministic Biological Score.
+  // Today's metrics = generated baseline, overridden by the subjective check-in
+  // and augmented by meals logged today (Foto-Logging). The score is genuinely
+  // recomputed from these inputs — both are daily hooks that move the
+  // deterministic Biological Score.
   const today = useMemo<DayMetrics>(() => {
     const base = baseHistory[baseHistory.length - 1];
+    let day: DayMetrics = base;
     // Only apply a check-in that belongs to today's date (auto-expires on rollover).
-    if (!checkin || checkin.date !== base.date) return base;
-    return {
-      ...base,
-      subjectiveRecovery: checkin.recovery,
-      soreness: checkin.soreness,
-      stress: checkin.stress,
-      mood: checkin.mood,
-      focus: checkin.focus,
-      breathworkDone: base.breathworkDone || checkin.breathwork,
-    };
-  }, [baseHistory, checkin]);
+    if (checkin && checkin.date === base.date) {
+      day = {
+        ...day,
+        subjectiveRecovery: checkin.recovery,
+        soreness: checkin.soreness,
+        stress: checkin.stress,
+        mood: checkin.mood,
+        focus: checkin.focus,
+        breathworkDone: base.breathworkDone || checkin.breathwork,
+      };
+    }
+    // Add today's logged meals to fuel (date-gated, auto-expires on rollover).
+    const todays = loggedMeals.filter((m) => m.date === base.date);
+    if (todays.length) {
+      day = {
+        ...day,
+        protein: day.protein + todays.reduce((s, m) => s + m.protein, 0),
+        fiber: day.fiber + todays.reduce((s, m) => s + m.fiber, 0),
+        calories: day.calories + todays.reduce((s, m) => s + m.calories, 0),
+      };
+    }
+    return day;
+  }, [baseHistory, checkin, loggedMeals]);
 
   const history = useMemo(
     () => [...baseHistory.slice(0, -1), today],
@@ -173,6 +193,10 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           if (p.checkin && p.checkin.date === baseHistory[baseHistory.length - 1].date) {
             setCheckin(p.checkin);
           }
+          if (p.loggedMeals?.length) {
+            const todayISO = baseHistory[baseHistory.length - 1].date;
+            setLoggedMeals(p.loggedMeals.filter((m) => m.date === todayISO));
+          }
           if (p.completedPlan?.length) {
             setPlan((prev) =>
               prev.map((a) => ({ ...a, done: p.completedPlan.includes(a.id) })),
@@ -201,11 +225,12 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         joinedChallenges,
         likedPosts,
         checkin,
+        loggedMeals,
         ...patch,
       };
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(() => {});
     },
-    [profile, consents, sources, plan, cart, bookings, sessionRatings, partnerSuggestions, matchFeedback, onboarded, joinedChallenges, likedPosts, checkin],
+    [profile, consents, sources, plan, cart, bookings, sessionRatings, partnerSuggestions, matchFeedback, onboarded, joinedChallenges, likedPosts, checkin, loggedMeals],
   );
 
   const submitCheckin = useCallback(
@@ -225,6 +250,36 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     setCheckin(null);
     persist({ checkin: null });
   }, [persist]);
+
+  const logMeal = useCallback(
+    (m: Omit<LoggedMeal, "id" | "at" | "date">) => {
+      setLoggedMeals((prev) => {
+        const next: LoggedMeal[] = [
+          ...prev,
+          {
+            ...m,
+            id: Date.now().toString(),
+            date: baseHistory[baseHistory.length - 1].date,
+            at: Date.now(),
+          },
+        ];
+        persist({ loggedMeals: next });
+        return next;
+      });
+    },
+    [persist, baseHistory],
+  );
+
+  const removeMeal = useCallback(
+    (id: string) => {
+      setLoggedMeals((prev) => {
+        const next = prev.filter((m) => m.id !== id);
+        persist({ loggedMeals: next });
+        return next;
+      });
+    },
+    [persist],
+  );
 
   const togglePlanAction = useCallback(
     (id: string) => {
@@ -424,6 +479,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     setPartnerSuggestions([]);
     setMatchFeedback([]);
     setCheckin(null);
+    setLoggedMeals([]);
     persist({
       completedPlan: [],
       cart: [],
@@ -432,6 +488,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       partnerSuggestions: [],
       matchFeedback: [],
       checkin: null,
+      loggedMeals: [],
     });
   }, [score, persist]);
 
@@ -456,9 +513,12 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     joinedChallenges,
     likedPosts,
     checkin,
+    loggedMeals,
     togglePlanAction,
     submitCheckin,
     clearCheckin,
+    logMeal,
+    removeMeal,
     toggleConsent,
     toggleSource,
     addCoachMessage,

@@ -3,9 +3,46 @@ import { Stack, router, useLocalSearchParams } from "expo-router";
 import React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
+import {
+  BarSeries,
+  BulletList,
+  Callout,
+  CurveChart,
+  FeatureSection,
+  RangeMeter,
+  RdaBar,
+  Sparkline,
+  StackedBar,
+  StatGrid,
+  StatusPill,
+} from "@/components/pillars/parts";
 import { ProgressBar, tapFeedback, withAlpha } from "@/components/ui";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
+import {
+  biohackingLibrary,
+  burnoutRisk,
+  caffeineModel,
+  chronoNutrition,
+  clamp,
+  cognitiveForecast,
+  dopamineState,
+  fitnessEstimate,
+  hrvFingerprint,
+  hrZones,
+  injuryRisk,
+  loadStatus,
+  macroSplit,
+  MEAL_LIBRARY,
+  meditationRec,
+  micronutrients,
+  mobilityRoutine,
+  periWorkout,
+  sleepArchitecture,
+  sleepRootCause,
+  supplementIntelligence,
+  trainingCalibration,
+} from "@/lib/pillarEngines";
 import { pillarProtocol } from "@/lib/protocols";
 import { PILLAR_META } from "@/lib/scoreEngine";
 import { DayMetrics, MetricBreakdown, PillarKey, ScoreResult } from "@/lib/types";
@@ -21,8 +58,6 @@ export default function PillarDetailScreen() {
   const pillar = score.pillars[pk];
   const meta = PILLAR_META[pk];
   const color = c[pk];
-
-  // 14-day sparkline of this pillar score (recompute light proxy via metric mean)
   const recent = history.slice(-14);
 
   return (
@@ -48,16 +83,20 @@ export default function PillarDetailScreen() {
           </View>
         </View>
 
-        {/* Pillar-specific insight */}
-        <PillarInsight pk={pk} today={today} history={history} color={color} />
+        <SectionTitle text="Intelligenz" />
+        <View style={{ gap: 12 }}>
+          {pk === "recover" && <RecoverFeatures today={today} history={history} recoverScore={pillar.score} />}
+          {pk === "move" && <MoveFeatures today={today} history={history} recoverScore={score.pillars.recover.score} />}
+          {pk === "fuel" && <FuelFeatures today={today} />}
+          {pk === "mind" && <MindFeatures today={today} history={history} recoverScore={score.pillars.recover.score} />}
+        </View>
 
-        {/* Today's protocol */}
-        <ProtocolCard pk={pk} score={score} today={today} color={color} />
+        <SectionTitle text="Protokoll" />
+        <ProtocolCard pk={pk} score={score} today={today} />
 
-        {/* Sparkline */}
         <View style={[styles.spark, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
           <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.secondary, marginBottom: 14 }}>
-            14-Tage-Verlauf (Demo)
+            14-Tage-Verlauf
           </Text>
           <View style={styles.bars}>
             {recent.map((d, i) => {
@@ -78,9 +117,7 @@ export default function PillarDetailScreen() {
           </View>
         </View>
 
-        <Text style={{ fontFamily: "Inter_700Bold", fontSize: 18, color: c.ink, letterSpacing: -0.3, marginTop: 28, marginBottom: 12 }}>
-          Metriken
-        </Text>
+        <SectionTitle text="Metriken" />
         <View style={{ gap: 12 }}>
           {[...pillar.metrics]
             .sort((a, b) => a.score - b.score)
@@ -93,152 +130,441 @@ export default function PillarDetailScreen() {
   );
 }
 
-function PillarInsight({
-  pk,
+// ============================================================
+// RECOVER features
+// ============================================================
+function RecoverFeatures({
   today,
   history,
-  color,
+  recoverScore,
 }: {
-  pk: PillarKey;
   today: DayMetrics;
   history: DayMetrics[];
-  color: string;
+  recoverScore: number;
 }) {
   const c = useColors();
+  const arch = sleepArchitecture(today);
+  const cause = sleepRootCause(today, history);
+  const hrv = hrvFingerprint(today, history);
+  const caf = caffeineModel(today, recoverScore);
+  const hacks = biohackingLibrary(recoverScore);
 
-  if (pk === "recover") {
-    const total = today.sleepDuration;
-    const stages = [
-      { label: "Tief", pct: 0.18, color: c.recover },
-      { label: "REM", pct: 0.23, color: c.blue },
-      { label: "Leicht", pct: 0.52, color: withAlpha(c.recover, 0.4) },
-      { label: "Wach", pct: 0.07, color: c.surfaceSunken },
-    ];
-    return (
-      <InsightCard title="Schlafphasen (Demo)" subtitle={fmtH(total)}>
-        <View style={styles.stageBar}>
-          {stages.map((s) => (
-            <View key={s.label} style={{ flex: s.pct, backgroundColor: s.color, height: "100%" }} />
-          ))}
-        </View>
-        <View style={styles.legend}>
-          {stages.map((s) => (
-            <View key={s.label} style={styles.legendItem}>
-              <View style={{ width: 9, height: 9, borderRadius: 3, backgroundColor: s.color }} />
-              <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.secondary }}>
-                {s.label} {Math.round(today.sleepDuration * s.pct)}m
-              </Text>
-            </View>
-          ))}
-        </View>
-      </InsightCard>
-    );
-  }
+  const shades = { deep: c.g1, rem: c.g4, light: c.g6, awake: c.g7 };
 
-  if (pk === "move") {
-    const last7 = history.slice(-7).map((d) => d.trainingLoad);
-    const maxLoad = Math.max(...last7, 1);
-    return (
-      <InsightCard title="Belastungskurve" subtitle="Trainingslast der letzten 7 Tage">
-        <View style={styles.loadBars}>
-          {last7.map((v, i) => (
-            <View key={i} style={styles.loadCol}>
-              <View
-                style={{
-                  width: "100%",
-                  height: `${Math.max(8, (v / maxLoad) * 100)}%`,
-                  backgroundColor: i === last7.length - 1 ? color : withAlpha(color, 0.35),
-                  borderRadius: 4,
-                }}
-              />
-            </View>
-          ))}
-        </View>
-        <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary, marginTop: 10, lineHeight: 17 }}>
-          Höchster Wert links abgeschwächt, heute farbig hervorgehoben — hilft, Über- und Unterlast zu erkennen.
-        </Text>
-      </InsightCard>
-    );
-  }
-
-  if (pk === "fuel") {
-    const macros = [
-      { label: "Protein", value: today.protein, target: today.proteinTarget, unit: "g" },
-      { label: "Ballaststoffe", value: today.fiber, target: 30, unit: "g" },
-      { label: "Hydration", value: today.hydration, target: 2.5, unit: "L" },
-    ];
-    return (
-      <InsightCard title="Makro-Verteilung" subtitle="Heute vs. Ziel">
-        <View style={{ gap: 14 }}>
-          {macros.map((m) => {
-            const pct = Math.min(100, (m.value / m.target) * 100);
-            return (
-              <View key={m.label}>
-                <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 7 }}>
-                  <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.secondary }}>
-                    {m.label}
-                  </Text>
-                  <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.ink }}>
-                    {fmtNum(m.value)} / {fmtNum(m.target)} {m.unit}
-                  </Text>
-                </View>
-                <ProgressBar value={pct} color={color} />
-              </View>
-            );
-          })}
-        </View>
-      </InsightCard>
-    );
-  }
-
-  // mind
-  const gauges = [
-    { label: "Fokus", value: today.focus, invert: false },
-    { label: "Stimmung", value: today.mood, invert: false },
-    { label: "Stress", value: today.stress, invert: true },
-  ];
   return (
-    <InsightCard title="Mentales Fenster" subtitle="Heutige Check-ins (1–5)">
-      <View style={styles.gaugeRow}>
-        {gauges.map((g) => {
-          const norm = g.invert ? (5 - g.value) / 4 : (g.value - 1) / 4;
-          return (
-            <View key={g.label} style={styles.gauge}>
-              <View style={[styles.gaugeTrack, { backgroundColor: c.surfaceSunken }]}>
-                <View
-                  style={{
-                    width: "100%",
-                    height: `${Math.max(6, norm * 100)}%`,
-                    backgroundColor: color,
-                    borderRadius: 999,
-                  }}
-                />
-              </View>
-              <Text style={{ fontFamily: "Inter_700Bold", fontSize: 16, color: c.ink, marginTop: 8 }}>
-                {g.value.toFixed(1)}
-              </Text>
-              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary }}>
-                {g.label}
-              </Text>
+    <>
+      <FeatureSection icon="bar-chart-2" title="Schlafphasen-Analyse" tag="DEMO" summary={arch.note} defaultOpen>
+        <StackedBar
+          segments={arch.stages.map((s) => ({
+            label: s.label,
+            value: s.minutes,
+            shade: shades[s.key],
+            sub: fmtH(s.minutes),
+          }))}
+        />
+        <StatGrid
+          items={[
+            { label: "Gesamt", value: fmtH(arch.totalMin) },
+            { label: `Tief (Ziel ${arch.deepTargetMin}m)`, value: `${arch.deepMin}m` },
+            { label: `REM (Ziel ${arch.remTargetMin}m)`, value: `${arch.remMin}m` },
+          ]}
+        />
+      </FeatureSection>
+
+      <FeatureSection
+        icon="git-branch"
+        title="Schlaf-Ursachenanalyse"
+        summary={cause.hasIssue ? cause.topCause!.detail : "Keine wesentlichen Störfaktoren erkannt."}
+      >
+        {cause.hasIssue ? (
+          <>
+            <Callout emphasis text={`Wahrscheinlichste Ursache: ${cause.topCause!.label} (${cause.confidence} % der Faktoren).`} />
+            <View style={{ gap: 12 }}>
+              {cause.factors.map((f) => (
+                <View key={f.id}>
+                  <View style={styles.rowBetween}>
+                    <Text style={[styles.factorLabel, { color: c.ink }]}>{f.label}</Text>
+                    <Text style={[styles.factorPct, { color: c.tertiary }]}>{Math.round(f.severity * 100)}%</Text>
+                  </View>
+                  <RangeMeter value={f.severity * 100} invert />
+                  <Text style={[styles.factorDetail, { color: c.secondary }]}>{f.detail}</Text>
+                </View>
+              ))}
             </View>
-          );
-        })}
-      </View>
-    </InsightCard>
+          </>
+        ) : (
+          <Callout icon="check" text="Schlafqualität ohne erkennbare Störfaktoren — weiter so." />
+        )}
+      </FeatureSection>
+
+      <FeatureSection icon="activity" title="HRV-Fingerabdruck" summary={hrv.note}>
+        <Sparkline data={hrv.series} />
+        <StatGrid
+          items={[
+            { label: "Heute", value: `${hrv.today} ms` },
+            { label: "Baseline", value: `${hrv.baseline} ms` },
+            { label: "Abweichung", value: `${hrv.deltaPct > 0 ? "+" : ""}${hrv.deltaPct}%` },
+          ]}
+        />
+        <View style={{ flexDirection: "row" }}>
+          <StatusPill label={`${hrv.band === "im" ? "im Normbereich" : hrv.band + " Baseline"}`} tone={hrv.band === "unter" ? "warn" : hrv.band === "über" ? "good" : "neutral"} />
+        </View>
+      </FeatureSection>
+
+      <FeatureSection icon="clock" title="Koffein-Timing" summary={caf.note}>
+        <StatGrid
+          items={[
+            { label: "Koffein-Stopp", value: `${caf.cutoff}` },
+            { label: "Halbwertszeit", value: `${caf.halfLifeH} h` },
+            { label: "Vor Schlaf", value: `${caf.hoursBefore} h` },
+          ]}
+        />
+        <Callout icon="coffee" text={`Geplante Schlafenszeit ${caf.bedtime} Uhr — Koffein bis spätestens ${caf.cutoff} Uhr.`} />
+      </FeatureSection>
+
+      <FeatureSection icon="zap" title="Biohacking-Bibliothek" summary={`${hacks.length} Recovery-Protokolle, nach erwartetem HRV-Effekt sortiert.`}>
+        <View style={{ gap: 12 }}>
+          {hacks.map((h) => (
+            <View key={h.id} style={[styles.protoRow, { borderColor: c.border }]}>
+              <View style={{ flex: 1 }}>
+                <View style={styles.rowStart}>
+                  <Text style={[styles.protoName, { color: c.ink }]}>{h.name}</Text>
+                  {h.recommended ? <StatusPill label="Empfohlen" tone="good" /> : null}
+                </View>
+                <Text style={[styles.protoDetail, { color: c.secondary }]}>{h.detail}</Text>
+              </View>
+              <View style={{ alignItems: "flex-end" }}>
+                <Text style={[styles.protoDelta, { color: c.ink }]}>+{h.expectedHrvDelta}</Text>
+                <Text style={[styles.protoUnit, { color: c.tertiary }]}>ms HRV · {h.durationMin}m</Text>
+              </View>
+            </View>
+          ))}
+        </View>
+      </FeatureSection>
+    </>
   );
 }
 
-function ProtocolCard({
-  pk,
-  score,
+// ============================================================
+// MOVE features
+// ============================================================
+function MoveFeatures({
   today,
-  color,
+  history,
+  recoverScore,
 }: {
-  pk: PillarKey;
-  score: ScoreResult;
   today: DayMetrics;
-  color: string;
+  history: DayMetrics[];
+  recoverScore: number;
 }) {
+  const c = useColors();
+  const load = loadStatus(today, history);
+  const cal = trainingCalibration(today, history, recoverScore);
+  const risk = injuryRisk(today, history);
+  const zones = hrZones(today, recoverScore);
+  const fit = fitnessEstimate(today, history);
+  const mob = mobilityRoutine(today);
+
+  return (
+    <>
+      <FeatureSection icon="trending-up" title="Belastungssteuerung" tag="ACWR" summary={load.note} defaultOpen>
+        <BarSeries data={load.series} />
+        <StatGrid
+          items={[
+            { label: "Akut (7T)", value: `${load.acute}` },
+            { label: "Chronisch (28T)", value: `${load.chronic}` },
+            { label: "ACWR", value: load.acwr.toFixed(2) },
+          ]}
+        />
+        <View style={{ flexDirection: "row" }}>
+          <StatusPill label={`Zone: ${load.zone}`} tone={load.zone === "optimal" ? "good" : "warn"} />
+        </View>
+      </FeatureSection>
+
+      <FeatureSection icon="sliders" title="Trainings-Kalibrierung" summary={`Heute: ${cal.cap}`} defaultOpen>
+        <Callout emphasis icon="target" text={cal.reason} />
+        <View style={styles.capRow}>
+          {[1, 2, 3].map((lvl) => (
+            <View
+              key={lvl}
+              style={[
+                styles.capPip,
+                { backgroundColor: lvl <= cal.capLevel ? c.ink : c.surfaceSunken },
+              ]}
+            />
+          ))}
+        </View>
+        <Text style={[styles.bodyText, { color: c.secondary }]}>{cal.recommendation}</Text>
+      </FeatureSection>
+
+      <FeatureSection icon="alert-triangle" title="Verletzungsrisiko" summary={risk.note}>
+        <View style={styles.rowBetween}>
+          <Text style={[styles.bigPct, { color: c.ink }]}>{risk.pct}%</Text>
+          <StatusPill label={risk.level} tone={risk.level === "niedrig" ? "good" : "warn"} />
+        </View>
+        <RangeMeter value={risk.pct} invert />
+        {risk.drivers.length ? <BulletList items={risk.drivers} /> : null}
+      </FeatureSection>
+
+      <FeatureSection icon="heart" title="Herzfrequenz-Zonen" summary={zones.note}>
+        <View style={{ gap: 8 }}>
+          {zones.zones.map((z) => (
+            <View key={z.zone} style={[styles.zoneRow, { borderColor: c.border }]}>
+              <Text style={[styles.zoneLabel, { color: c.ink }]}>{z.label}</Text>
+              <Text style={[styles.zoneBpm, { color: c.secondary }]}>{z.lowBpm}–{z.highBpm} bpm</Text>
+            </View>
+          ))}
+        </View>
+        <Text style={[styles.captionText, { color: c.tertiary }]}>Max. HF {zones.maxHr} · Ruhe {zones.restingHr} bpm</Text>
+      </FeatureSection>
+
+      <FeatureSection icon="award" title="VO₂max & Fitnessalter" summary={fit.note}>
+        <StatGrid
+          items={[
+            { label: "VO₂max (geschätzt)", value: `${fit.vo2max}` },
+            { label: "Fitnessalter", value: `${fit.fitnessAge}` },
+            { label: "Bewertung", value: fit.rating },
+          ]}
+        />
+        <Callout icon="user" text={`Kalendarisch ${fit.chronoAge} · biologisch-fit ${fit.fitnessAge} (${fit.delta >= 0 ? "−" : "+"}${Math.abs(fit.delta)} Jahre).`} />
+      </FeatureSection>
+
+      <FeatureSection icon="refresh-cw" title="Mobility-Routine" summary={`${mob.focus} · ${mob.totalMin} Min`}>
+        <View style={{ gap: 8 }}>
+          {mob.moves.map((m, i) => (
+            <View key={i} style={[styles.zoneRow, { borderColor: c.border }]}>
+              <Text style={[styles.zoneLabel, { color: c.ink }]}>{m.name}</Text>
+              <Text style={[styles.zoneBpm, { color: c.secondary }]}>{m.durationSec}s · {m.area}</Text>
+            </View>
+          ))}
+        </View>
+      </FeatureSection>
+    </>
+  );
+}
+
+// ============================================================
+// FUEL features
+// ============================================================
+function FuelFeatures({ today }: { today: DayMetrics }) {
+  const c = useColors();
+  const { loggedMeals, logMeal, removeMeal } = useFoodLoop();
+  const macro = macroSplit(today);
+  const micro = micronutrients(today);
+  const supps = supplementIntelligence(today, micro);
+  const chrono = chronoNutrition(today);
+  const peri = periWorkout(today);
+
+  const todaysMeals = loggedMeals.filter((m) => m.date === today.date);
+
+  return (
+    <>
+      <FeatureSection icon="camera" title="Foto-Logging" tag="INTERAKTIV" summary="Mahlzeit auswählen — Makros werden erkannt und fließen live in deinen Score." defaultOpen>
+        <Text style={[styles.bodyText, { color: c.secondary }]}>
+          Wähle eine erkannte Mahlzeit (Demo). Protein & Ballaststoffe erhöhen Fuel und damit den Biological Score.
+        </Text>
+        <View style={styles.mealChips}>
+          {MEAL_LIBRARY.map((m) => (
+            <Pressable
+              key={m.id}
+              onPress={() => {
+                tapFeedback();
+                logMeal({
+                  name: m.name,
+                  protein: m.protein,
+                  fiber: m.fiber,
+                  calories: m.calories,
+                });
+              }}
+              style={({ pressed }) => [styles.mealChip, { borderColor: c.borderStrong, opacity: pressed ? 0.6 : 1 }]}
+            >
+              <Feather name="plus" size={13} color={c.ink} />
+              <Text style={[styles.mealChipText, { color: c.ink }]}>{m.name}</Text>
+            </Pressable>
+          ))}
+        </View>
+
+        {todaysMeals.length ? (
+          <View style={{ gap: 8, marginTop: 4 }}>
+            {todaysMeals.map((m) => (
+              <View key={m.id} style={[styles.loggedRow, { backgroundColor: c.surfaceSunken }]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.loggedName, { color: c.ink }]}>{m.name}</Text>
+                  <Text style={[styles.loggedMacros, { color: c.tertiary }]}>
+                    {m.protein}g Protein · {m.fiber}g Ballast. · {m.calories} kcal
+                  </Text>
+                </View>
+                <Pressable onPress={() => { tapFeedback(); removeMeal(m.id); }} hitSlop={8}>
+                  <Feather name="x" size={18} color={c.tertiary} />
+                </Pressable>
+              </View>
+            ))}
+            <Callout icon="zap" text={`Heute geloggt: +${todaysMeals.reduce((s, m) => s + m.protein, 0)}g Protein · +${todaysMeals.reduce((s, m) => s + m.fiber, 0)}g Ballaststoffe — bereits im Score verrechnet.`} />
+          </View>
+        ) : null}
+      </FeatureSection>
+
+      <FeatureSection icon="pie-chart" title="Makro-Aufschlüsselung" summary={`${macro.calories} kcal · ${macro.proteinG}g P / ${macro.carbsG}g KH / ${macro.fatG}g F`} defaultOpen>
+        <StackedBar
+          segments={[
+            { label: "Protein", value: macro.proteinKcal, shade: c.g1, sub: `${macro.proteinG}g · ${macro.proteinPct}%` },
+            { label: "Kohlenhydrate", value: macro.carbsKcal, shade: c.g5, sub: `${macro.carbsG}g · ${macro.carbsPct}%` },
+            { label: "Fett", value: macro.fatKcal, shade: c.g6, sub: `${macro.fatG}g · ${macro.fatPct}%` },
+          ]}
+        />
+      </FeatureSection>
+
+      <FeatureSection icon="grid" title="Mikronährstoffe" tag={`${micro.items.length}`} summary={micro.summary}>
+        <View style={{ gap: 10 }}>
+          {micro.items
+            .slice()
+            .sort((a, b) => a.pctRda - b.pctRda)
+            .slice(0, 14)
+            .map((m) => (
+              <View key={m.name}>
+                <View style={styles.rowBetween}>
+                  <Text style={[styles.microName, { color: c.ink }]}>{m.name}</Text>
+                  <Text style={[styles.microPct, { color: c.secondary }]}>{m.pctRda}%</Text>
+                </View>
+                <RdaBar pct={m.pctRda} status={m.status} />
+                {m.linkedTo ? <Text style={[styles.microLink, { color: c.tertiary }]}>gekoppelt an {m.linkedTo}</Text> : null}
+              </View>
+            ))}
+        </View>
+        <Text style={[styles.captionText, { color: c.tertiary }]}>Markierung bei 100 % Tagesbedarf. Zeigt die 14 niedrigsten von {micro.items.length}.</Text>
+      </FeatureSection>
+
+      <FeatureSection icon="package" title="Supplement-Intelligenz" summary={supps.length ? `${supps.length} priorisierte Empfehlungen.` : "Keine Lücken — keine Supplemente nötig."}>
+        {supps.length ? (
+          <View style={{ gap: 12 }}>
+            {supps.map((s) => (
+              <View key={s.name} style={[styles.protoRow, { borderColor: c.border }]}>
+                <View style={{ flex: 1 }}>
+                  <View style={styles.rowStart}>
+                    <Text style={[styles.protoName, { color: c.ink }]}>{s.name}</Text>
+                    <StatusPill label={s.evidence} tone={s.evidence === "Stark" ? "good" : "neutral"} />
+                  </View>
+                  <Text style={[styles.protoDetail, { color: c.secondary }]}>{s.reason}</Text>
+                  <Text style={[styles.microLink, { color: c.tertiary }]}>{s.timing}</Text>
+                </View>
+              </View>
+            ))}
+          </View>
+        ) : (
+          <Callout icon="check" text="Deine Nährstoffabdeckung ist solide — Supplemente aktuell nicht erforderlich." />
+        )}
+      </FeatureSection>
+
+      <FeatureSection icon="clock" title="Chrono-Ernährung" summary={chrono.note}>
+        <View style={{ gap: 8 }}>
+          {chrono.meals.map((m) => (
+            <View key={m.label} style={[styles.mealSlot, { borderColor: c.border }]}>
+              <View style={{ flex: 1 }}>
+                <View style={styles.rowStart}>
+                  <Text style={[styles.zoneLabel, { color: c.ink }]}>{m.label}</Text>
+                  <StatusPill label={m.status} tone={m.status === "optimal" ? "good" : m.status === "spät" ? "warn" : "neutral"} />
+                </View>
+                <Text style={[styles.protoDetail, { color: c.secondary }]}>{m.note}</Text>
+              </View>
+              <Text style={[styles.mealTime, { color: c.ink }]}>{m.time}</Text>
+            </View>
+          ))}
+        </View>
+      </FeatureSection>
+
+      <FeatureSection icon="zap" title="Peri-Workout-Nutrition" summary={`Angepasst an ${peri.intensityLabel.toLowerCase()}.`}>
+        <View style={{ gap: 10 }}>
+          {peri.items.map((it) => (
+            <View key={it.phase} style={[styles.zoneRow, { borderColor: c.border, alignItems: "flex-start" }]}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.zoneLabel, { color: c.ink }]}>{it.title}</Text>
+                <Text style={[styles.protoDetail, { color: c.secondary }]}>{it.detail}</Text>
+              </View>
+            </View>
+          ))}
+        </View>
+      </FeatureSection>
+    </>
+  );
+}
+
+// ============================================================
+// MIND features
+// ============================================================
+function MindFeatures({
+  today,
+  history,
+  recoverScore,
+}: {
+  today: DayMetrics;
+  history: DayMetrics[];
+  recoverScore: number;
+}) {
+  const c = useColors();
+  const fc = cognitiveForecast(today, history);
+  const burn = burnoutRisk(today, history);
+  const med = meditationRec(today, recoverScore);
+  const dop = dopamineState(today);
+
+  return (
+    <>
+      <FeatureSection icon="trending-up" title="Kognitive Tagesprognose" summary={fc.note} defaultOpen>
+        <CurveChart points={fc.hours} peakHour={fc.peakHour} dipHour={fc.dipHour} />
+        <StatGrid
+          items={[
+            { label: "Peak (Deep Work)", value: fc.peakWindow },
+            { label: "Tief (Routine)", value: fc.dipWindow },
+          ]}
+        />
+      </FeatureSection>
+
+      <FeatureSection icon="alert-octagon" title="Burnout-Früherkennung" summary={burn.note} defaultOpen>
+        <View style={styles.rowBetween}>
+          <Text style={[styles.bigPct, { color: c.ink }]}>{burn.pct}%</Text>
+          <StatusPill label={burn.level} tone={burn.level === "niedrig" ? "good" : "warn"} />
+        </View>
+        <RangeMeter value={burn.pct} invert />
+        {burn.drivers.length ? <BulletList items={burn.drivers} /> : null}
+      </FeatureSection>
+
+      <FeatureSection icon="wind" title="Meditations-Empfehlung" summary={`${med.type} · ${med.durationMin} Min`}>
+        <Callout emphasis icon="target" text={med.reason} />
+        <StatGrid
+          items={[
+            { label: "Dauer", value: `${med.durationMin} Min` },
+            { label: "Erw. HRV", value: `+${med.expectedHrvDelta} ms` },
+            { label: "Erw. Stress", value: `−${med.expectedStressDrop}` },
+          ]}
+        />
+      </FeatureSection>
+
+      <FeatureSection icon="battery" title="Dopamin-Balance" summary={`Zustand: ${dop.level}`}>
+        <View style={styles.rowBetween}>
+          <Text style={[styles.bigPct, { color: c.ink }]}>{dop.pct}</Text>
+          <StatusPill label={dop.level} tone={dop.level === "ausgeglichen" ? "good" : "warn"} />
+        </View>
+        <RangeMeter value={dop.pct} />
+        <BulletList items={dop.signals} />
+        <Text style={[styles.captionText, { color: c.secondary, marginTop: 4 }]}>Protokoll:</Text>
+        <BulletList items={dop.protocol} ordered />
+      </FeatureSection>
+    </>
+  );
+}
+
+// ============================================================
+// shared sub-components
+// ============================================================
+function SectionTitle({ text }: { text: string }) {
+  const c = useColors();
+  return (
+    <Text style={{ fontFamily: "Inter_700Bold", fontSize: 18, color: c.ink, letterSpacing: -0.3, marginTop: 28, marginBottom: 12 }}>
+      {text}
+    </Text>
+  );
+}
+
+function ProtocolCard({ pk, score, today }: { pk: PillarKey; score: ScoreResult; today: DayMetrics }) {
   const c = useColors();
   const p = pillarProtocol(pk, score, today);
 
@@ -298,36 +624,6 @@ function ProtocolCard({
   );
 }
 
-function InsightCard({
-  title,
-  subtitle,
-  children,
-}: {
-  title: string;
-  subtitle: string;
-  children: React.ReactNode;
-}) {
-  const c = useColors();
-  return (
-    <View style={[styles.insight, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-        <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: c.ink }}>{title}</Text>
-        <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.tertiary }}>{subtitle}</Text>
-      </View>
-      {children}
-    </View>
-  );
-}
-
-function fmtH(min: number) {
-  const h = Math.floor(min / 60);
-  const m = Math.round(min % 60);
-  return `${h}h ${m.toString().padStart(2, "0")}m`;
-}
-function fmtNum(v: number) {
-  return Number.isInteger(v) ? `${v}` : v.toFixed(1).replace(".", ",");
-}
-
 function MetricRow({ metric, color }: { metric: MetricBreakdown; color: string }) {
   const c = useColors();
   return (
@@ -350,16 +646,22 @@ function MetricRow({ metric, color }: { metric: MetricBreakdown; color: string }
   );
 }
 
-function sparkValue(pk: PillarKey, d: any): number {
+function fmtH(min: number) {
+  const h = Math.floor(min / 60);
+  const m = Math.round(min % 60);
+  return `${h}h ${m.toString().padStart(2, "0")}m`;
+}
+
+function sparkValue(pk: PillarKey, d: DayMetrics): number {
   switch (pk) {
     case "recover":
-      return Math.min(100, (d.hrv / 80) * 100);
+      return clamp((d.hrv / 80) * 100);
     case "move":
-      return Math.min(100, (d.steps / 12000) * 100);
+      return clamp((d.steps / 12000) * 100);
     case "fuel":
-      return Math.min(100, (d.protein / 140) * 100);
+      return clamp((d.protein / 140) * 100);
     case "mind":
-      return Math.min(100, ((5 - d.stress) / 4) * 100);
+      return clamp(((5 - d.stress) / 4) * 100);
   }
 }
 
@@ -395,7 +697,6 @@ const styles = StyleSheet.create({
   protocol: {
     padding: 18,
     borderWidth: StyleSheet.hairlineWidth,
-    marginTop: 16,
   },
   stepNum: {
     width: 24,
@@ -421,38 +722,77 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     marginTop: 16,
   },
-  insight: {
-    padding: 18,
+
+  rowBetween: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  rowStart: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
+  bodyText: { fontFamily: "Inter_400Regular", fontSize: 13, lineHeight: 19 },
+  captionText: { fontFamily: "Inter_400Regular", fontSize: 11, lineHeight: 16 },
+
+  factorLabel: { fontFamily: "Inter_600SemiBold", fontSize: 13 },
+  factorPct: { fontFamily: "Inter_600SemiBold", fontSize: 12 },
+  factorDetail: { fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 17, marginTop: 5 },
+
+  protoRow: {
+    flexDirection: "row",
+    gap: 12,
     borderWidth: StyleSheet.hairlineWidth,
-    marginTop: 16,
+    borderRadius: 14,
+    padding: 12,
   },
-  stageBar: {
+  protoName: { fontFamily: "Inter_700Bold", fontSize: 14 },
+  protoDetail: { fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 17, marginTop: 4 },
+  protoDelta: { fontFamily: "Inter_700Bold", fontSize: 16 },
+  protoUnit: { fontFamily: "Inter_500Medium", fontSize: 10, marginTop: 2 },
+
+  bigPct: { fontFamily: "Inter_700Bold", fontSize: 30, letterSpacing: -1 },
+  capRow: { flexDirection: "row", gap: 6 },
+  capPip: { flex: 1, height: 6, borderRadius: 999 },
+
+  zoneRow: {
     flexDirection: "row",
-    height: 18,
+    alignItems: "center",
+    justifyContent: "space-between",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 12,
+    paddingVertical: 11,
+    paddingHorizontal: 12,
+    gap: 10,
+  },
+  zoneLabel: { fontFamily: "Inter_600SemiBold", fontSize: 13 },
+  zoneBpm: { fontFamily: "Inter_500Medium", fontSize: 12 },
+
+  mealChips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  mealChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    borderWidth: 1,
     borderRadius: 999,
-    overflow: "hidden",
+    paddingVertical: 7,
+    paddingHorizontal: 11,
   },
-  legend: {
+  mealChipText: { fontFamily: "Inter_500Medium", fontSize: 12 },
+  loggedRow: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 14,
-    marginTop: 14,
+    alignItems: "center",
+    gap: 10,
+    borderRadius: 12,
+    padding: 12,
   },
-  legendItem: { flexDirection: "row", alignItems: "center", gap: 6 },
-  loadBars: {
+  loggedName: { fontFamily: "Inter_600SemiBold", fontSize: 13 },
+  loggedMacros: { fontFamily: "Inter_400Regular", fontSize: 11, marginTop: 2 },
+
+  microName: { fontFamily: "Inter_500Medium", fontSize: 13 },
+  microPct: { fontFamily: "Inter_600SemiBold", fontSize: 12 },
+  microLink: { fontFamily: "Inter_400Regular", fontSize: 10, marginTop: 3 },
+
+  mealSlot: {
     flexDirection: "row",
-    alignItems: "flex-end",
-    gap: 8,
-    height: 90,
+    alignItems: "center",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 12,
+    padding: 12,
+    gap: 10,
   },
-  loadCol: { flex: 1, height: "100%", justifyContent: "flex-end" },
-  gaugeRow: { flexDirection: "row", justifyContent: "space-around" },
-  gauge: { alignItems: "center" },
-  gaugeTrack: {
-    width: 40,
-    height: 90,
-    borderRadius: 999,
-    justifyContent: "flex-end",
-    overflow: "hidden",
-  },
+  mealTime: { fontFamily: "Inter_700Bold", fontSize: 14 },
 });

@@ -1,8 +1,1 @@
-- [Reanimated/RN quirks](reanimated-rn-quirks.md) — CSS `transitionDelay` is a no-op in RN; stagger looped animations via setTimeout before withRepeat, and cancelAnimation on reduced-motion flips.
-- [Expo-router param sync + atomic persist](expo-router-state-and-persist.md) — sub-tab state from route params needs an effect to sync; context updaters touching ≥2 slices must persist atomically in one call.
-- [German quotes in JS strings](german-quotes-in-js-strings.md) — use Unicode „…" (not ASCII `"`) inside string literals or they terminate early; no python3, use node for file scripts.
-- [FoodLoop score contract](foodloop-score-contract.md) — the Biological Score is deterministic; Coach only explains, never invents metrics or changes the score.
-- [FoodLoop daily check-in](foodloop-daily-checkin.md) — the daily hook that moves the score; date-gated override that auto-expires on day rollover.
-- [Expo onboarding gating](expo-onboarding-gating.md) — onboarding gate in `(tabs)/_layout.tsx` (hydrated/onboarded redirects).
-- [FoodLoop launch overlay](foodloop-launch-overlay.md) — LaunchSequence cold-start overlay self-unmounts; on web it replays every fresh page load so screenshots catch it mid-animation.
-- [FoodLoop monochrome](foodloop-monochrome.md) — strictly grayscale; watch for hue leaks in data (demoData hex) and iOS Alert `style:"destructive"` (renders red).
+- [Pillar engine history contract](pillar-engine-history-contract.md) — FoodLoop `history` ends WITH today; pillar engines must not re-append today, use hist[len-2] for prior day, exclude today from baselines.
