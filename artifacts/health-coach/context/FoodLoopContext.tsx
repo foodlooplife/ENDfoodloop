@@ -36,6 +36,7 @@ import {
   communityReachOf,
   computeLifeScore,
 } from "@/lib/lifeScore";
+import { computeRpi, type RpiBreakdown } from "@/lib/community";
 import {
   applyRehabToRecommendations,
   latestEntry as rehabLatestEntry,
@@ -93,6 +94,7 @@ import {
   CartLine,
   CoachMessage,
   CoachRoleId,
+  ChallengeCheckin,
   ConsentBlock,
   DailyCheckin,
   DataSource,
@@ -200,6 +202,13 @@ interface FoodLoopState {
   eventRSVPs: string[];
   buddyConnections: string[];
   eventFeedback: EventFeedback[];
+  challengeCheckins: ChallengeCheckin[];
+  checkInChallenge: (challengeId: string) => void;
+  reportedPosts: string[];
+  reportPost: (id: string) => void;
+  leaderboardOptIn: boolean;
+  setLeaderboardOptIn: (v: boolean) => void;
+  rpi: RpiBreakdown;
   checkin: DailyCheckin | null;
   loggedMeals: LoggedMeal[];
   foodLogs: FoodLog[];
@@ -348,6 +357,9 @@ interface Persisted {
   eventRSVPs: string[];
   buddyConnections: string[];
   eventFeedback: EventFeedback[];
+  challengeCheckins: ChallengeCheckin[];
+  reportedPosts: string[];
+  leaderboardOptIn: boolean;
   checkin: DailyCheckin | null;
   loggedMeals: LoggedMeal[];
   foodLogs: FoodLog[];
@@ -490,6 +502,9 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const [eventRSVPs, setEventRSVPs] = useState<string[]>([]);
   const [buddyConnections, setBuddyConnections] = useState<string[]>([]);
   const [eventFeedback, setEventFeedback] = useState<EventFeedback[]>([]);
+  const [challengeCheckins, setChallengeCheckins] = useState<ChallengeCheckin[]>([]);
+  const [reportedPosts, setReportedPosts] = useState<string[]>([]);
+  const [leaderboardOptIn, setLeaderboardOptInState] = useState(false);
 
   // ---- Score-to-Cart feedback loop -------------------------------------------
   // Completed Connect sessions (past bookings) resolved to their pillar, plus
@@ -569,6 +584,11 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       if (scoreToastTimer.current) clearTimeout(scoreToastTimer.current);
     };
   }, [hydrated, score.total]);
+
+  // ---- Community: Relative Performance Index --------------------------------
+  // Deterministic, recovery-aware improvement index vs. the user's OWN baseline.
+  // Recomputes live when the score moves; NEVER changes the Biological Score.
+  const rpi = useMemo<RpiBreakdown>(() => computeRpi(history, score), [history, score]);
 
   // ---- FoodLoop Life Score ---------------------------------------------------
   // The composite that frames the big value: the dominant scientific pillars
@@ -786,6 +806,10 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           if (p.eventRSVPs) setEventRSVPs(p.eventRSVPs);
           if (p.buddyConnections) setBuddyConnections(p.buddyConnections);
           if (p.eventFeedback) setEventFeedback(p.eventFeedback);
+          if (p.challengeCheckins) setChallengeCheckins(p.challengeCheckins);
+          if (p.reportedPosts) setReportedPosts(p.reportedPosts);
+          if (typeof p.leaderboardOptIn === "boolean")
+            setLeaderboardOptInState(p.leaderboardOptIn);
           if (p.checkin && p.checkin.date === baseHistory[baseHistory.length - 1].date) {
             setCheckin(p.checkin);
           }
@@ -868,6 +892,9 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         eventRSVPs,
         buddyConnections,
         eventFeedback,
+        challengeCheckins,
+        reportedPosts,
+        leaderboardOptIn,
         checkin,
         loggedMeals,
         foodLogs,
@@ -890,7 +917,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       };
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(() => {});
     },
-    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, checkin, loggedMeals, foodLogs, mealFavorites, fuelIntakes, workoutSessions, runSessions, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, demoMode, autopilotEnabled, autopilotDecisions],
+    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealFavorites, fuelIntakes, workoutSessions, runSessions, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, demoMode, autopilotEnabled, autopilotDecisions],
   );
 
   const submitCheckin = useCallback(
@@ -1607,6 +1634,41 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     [persist],
   );
 
+  const checkInChallenge = useCallback(
+    (challengeId: string) => {
+      const date = today.date;
+      setChallengeCheckins((prev) => {
+        if (prev.some((c) => c.challengeId === challengeId && c.date === date)) {
+          return prev; // already checked in today — idempotent
+        }
+        const next = [...prev, { id: uid(), challengeId, date }];
+        persist({ challengeCheckins: next });
+        return next;
+      });
+    },
+    [persist, today.date],
+  );
+
+  const reportPost = useCallback(
+    (id: string) => {
+      setReportedPosts((prev) => {
+        if (prev.includes(id)) return prev;
+        const next = [...prev, id];
+        persist({ reportedPosts: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  const setLeaderboardOptIn = useCallback(
+    (v: boolean) => {
+      setLeaderboardOptInState(v);
+      persist({ leaderboardOptIn: v });
+    },
+    [persist],
+  );
+
   const toggleLike = useCallback(
     (id: string) => {
       setLikedPosts((prev) => {
@@ -1855,6 +1917,9 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     setEventRSVPs([]);
     setBuddyConnections([]);
     setEventFeedback([]);
+    setChallengeCheckins([]);
+    setReportedPosts([]);
+    setLeaderboardOptInState(false);
     setCheckin(null);
     setLoggedMeals([]);
     setFoodLogs([]);
@@ -1891,6 +1956,9 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       eventRSVPs: [],
       buddyConnections: [],
       eventFeedback: [],
+      challengeCheckins: [],
+      reportedPosts: [],
+      leaderboardOptIn: false,
       checkin: null,
       loggedMeals: [],
       foodLogs: [],
@@ -2081,6 +2149,13 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     eventRSVPs,
     buddyConnections,
     eventFeedback,
+    challengeCheckins,
+    checkInChallenge,
+    reportedPosts,
+    reportPost,
+    leaderboardOptIn,
+    setLeaderboardOptIn,
+    rpi,
     checkin,
     loggedMeals,
     foodLogs,

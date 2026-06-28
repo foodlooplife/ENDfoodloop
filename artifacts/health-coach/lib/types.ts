@@ -684,6 +684,13 @@ export interface Challenge {
   groupId?: string; // optional group the challenge runs with
 }
 
+/** A single day-stamped personal challenge check-in (drives live progress). */
+export interface ChallengeCheckin {
+  id: string;
+  challengeId: string;
+  date: string; // YYYY-MM-DD
+}
+
 export interface InvestorMetric {
   label: string;
   value: string;

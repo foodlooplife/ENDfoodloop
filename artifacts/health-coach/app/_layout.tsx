@@ -118,6 +118,18 @@ function RootLayoutNav() {
           options={{ title: "Rewards", presentation: "card" }}
         />
         <Stack.Screen
+          name="community"
+          options={{ title: "Community", presentation: "card" }}
+        />
+        <Stack.Screen
+          name="challenge/[id]"
+          options={{ title: "Challenge", presentation: "card" }}
+        />
+        <Stack.Screen
+          name="wrapped"
+          options={{ title: "Wrapped", presentation: "card" }}
+        />
+        <Stack.Screen
           name="membership"
           options={{ title: "Mitgliedschaft", presentation: "card" }}
         />

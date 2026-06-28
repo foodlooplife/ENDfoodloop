@@ -378,6 +378,12 @@ export default function ProfileScreen() {
             onPress={() => router.push("/rewards")}
           />
           <ControlRow
+            icon="users"
+            label="Community öffnen"
+            color={c.ink}
+            onPress={() => router.push("/community")}
+          />
+          <ControlRow
             icon="credit-card"
             label="Wallet öffnen"
             color={c.green}
