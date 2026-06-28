@@ -1,0 +1,104 @@
+import type { Request, Response, NextFunction, RequestHandler } from "express";
+import { getAuth, clerkClient } from "@clerk/express";
+import { eq } from "drizzle-orm";
+import { db, usersTable, type User, type UserRole } from "@workspace/db";
+
+declare global {
+  // eslint-disable-next-line @typescript-eslint/no-namespace
+  namespace Express {
+    interface Request {
+      // The authenticated, JIT-provisioned local user record.
+      dbUser?: User;
+    }
+  }
+}
+
+/**
+ * requireAuth resolves the Clerk session from the incoming request and links it
+ * to a row in our own `users` table (just-in-time provisioning). On the first
+ * authenticated request for a Clerk identity we create the local record,
+ * pulling the verified email + name from Clerk. The resolved record is attached
+ * as `req.dbUser` so downstream handlers operate on the *own* user only.
+ */
+export const requireAuth: RequestHandler = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const auth = getAuth(req);
+    const clerkUserId = auth?.userId;
+    if (!clerkUserId) {
+      res.status(401).json({ error: "unauthorized" });
+      return;
+    }
+
+    const existing = await db
+      .select()
+      .from(usersTable)
+      .where(eq(usersTable.clerkUserId, clerkUserId))
+      .limit(1);
+
+    let user: User | undefined = existing[0];
+
+    if (!user) {
+      const clerkUser = await clerkClient.users.getUser(clerkUserId);
+      const email =
+        clerkUser.primaryEmailAddress?.emailAddress ??
+        clerkUser.emailAddresses[0]?.emailAddress;
+      const name =
+        [clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(" ") ||
+        null;
+
+      if (!email) {
+        res.status(400).json({ error: "missing_email" });
+        return;
+      }
+
+      // Link to a pre-existing record with the same email if one exists,
+      // otherwise create a fresh user. Either way we end up with exactly one
+      // row carrying this Clerk identity.
+      const inserted = await db
+        .insert(usersTable)
+        .values({ clerkUserId, email, name })
+        .onConflictDoUpdate({
+          target: usersTable.email,
+          set: { clerkUserId, name },
+        })
+        .returning();
+      user = inserted[0];
+    }
+
+    if (!user) {
+      res.status(500).json({ error: "user_provisioning_failed" });
+      return;
+    }
+
+    req.dbUser = user;
+    next();
+  } catch (err) {
+    req.log?.error({ err }, "requireAuth failed");
+    res.status(500).json({ error: "auth_error" });
+  }
+};
+
+/**
+ * requireRole guards a route so only users holding one of the given roles may
+ * proceed. Must be mounted *after* requireAuth so `req.dbUser` is populated.
+ * Role enforcement happens entirely server-side and cannot be bypassed by the
+ * client.
+ */
+export function requireRole(...roles: UserRole[]): RequestHandler {
+  return (req: Request, res: Response, next: NextFunction) => {
+    const user = req.dbUser;
+    if (!user) {
+      res.status(401).json({ error: "unauthorized" });
+      return;
+    }
+    if (!roles.includes(user.role)) {
+      res.status(403).json({ error: "forbidden" });
+      return;
+    }
+    next();
+  };
+}

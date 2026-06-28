@@ -1,5 +1,7 @@
 import { Router, type IRouter } from "express";
 import healthRouter from "./health";
+import meRouter from "./me";
+import adminRouter from "./admin";
 import scoresRouter from "./scores";
 import coachRouter from "./coach";
 import recommendationsRouter from "./recommendations";
@@ -8,19 +10,27 @@ import connectRouter from "./connect";
 import shopRouter from "./shop";
 import communityRouter from "./community";
 import partnerRouter from "./partner";
+import { requireAuth } from "../lib/auth";
 
 const router: IRouter = Router();
 
 // Health module owns the /healthz liveness check and the future /health/* data
-// endpoints, so it is mounted at the API root.
+// endpoints, so it is mounted at the API root. It is intentionally public.
 router.use(healthRouter);
-router.use("/scores", scoresRouter);
-router.use("/coach", coachRouter);
-router.use("/recommendations", recommendationsRouter);
-router.use("/consents", consentRouter);
-router.use("/connect", connectRouter);
-router.use("/shop", shopRouter);
-router.use("/community", communityRouter);
-router.use("/partner", partnerRouter);
+
+// Authenticated account + role surface.
+router.use("/me", meRouter);
+router.use("/admin", adminRouter);
+
+// All personal data routes require an authenticated session and operate only on
+// the requesting user's own record (enforced via requireAuth → req.dbUser).
+router.use("/scores", requireAuth, scoresRouter);
+router.use("/coach", requireAuth, coachRouter);
+router.use("/recommendations", requireAuth, recommendationsRouter);
+router.use("/consents", requireAuth, consentRouter);
+router.use("/connect", requireAuth, connectRouter);
+router.use("/shop", requireAuth, shopRouter);
+router.use("/community", requireAuth, communityRouter);
+router.use("/partner", requireAuth, partnerRouter);
 
 export default router;

@@ -117,7 +117,15 @@ import { buildTravelPlan, TravelPlan } from "@/lib/pillarEngines";
 let __idCounter = 0;
 const uid = () => `${Date.now().toString(36)}-${(__idCounter++).toString(36)}`;
 
+export interface Account {
+  id: string;
+  email: string;
+  name: string | null;
+  role: string;
+}
+
 interface FoodLoopState {
+  account: Account | null;
   profile: UserProfile;
   history: DayMetrics[];
   today: DayMetrics;
@@ -229,6 +237,7 @@ interface FoodLoopState {
   sendMatchFeedback: (f: Omit<MatchFeedback, "id" | "createdAt">) => void;
   requestPrevention: (offerId: string) => boolean;
   updateProfile: (p: Partial<UserProfile>) => void;
+  setAccount: (a: Account | null) => void;
   completeOnboarding: (p: Partial<UserProfile>) => void;
   resetOnboarding: () => void;
   toggleChallenge: (id: string) => void;
@@ -366,6 +375,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   );
 
   const [profile, setProfile] = useState<UserProfile>(annaProfile);
+  const [account, setAccountState] = useState<Account | null>(null);
   const [consents, setConsents] = useState<ConsentBlock[]>(defaultConsents);
   const [sources, setSources] = useState<DataSource[]>(defaultSources);
   const [audit] = useState<AuditEntry[]>(defaultAudit);
@@ -1346,6 +1356,25 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     [persist],
   );
 
+  // Bridge the authenticated backend user (/api/me) into local state. The
+  // demo's rich UserProfile (goals, training level, etc.) is preserved, but the
+  // displayed identity is driven by the real signed-in account, replacing the
+  // former hardcoded "Anna". Derived in-memory each session — never persisted —
+  // so a different signed-in user always sees their own name.
+  const setAccount = useCallback((a: Account | null) => {
+    setAccountState(a);
+    if (a) {
+      const derived = (a.name?.trim() || a.email.split("@")[0] || "").trim();
+      if (derived) {
+        setProfile((prev) =>
+          prev.displayName === derived
+            ? prev
+            : { ...prev, displayName: derived },
+        );
+      }
+    }
+  }, []);
+
   const completeOnboarding = useCallback(
     (p: Partial<UserProfile>) => {
       setOnboarded(true);
@@ -1589,6 +1618,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   }, [score, persist]);
 
   const value: FoodLoopState = {
+    account,
     profile,
     history,
     today,
@@ -1689,6 +1719,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     sendMatchFeedback,
     requestPrevention,
     updateProfile,
+    setAccount,
     completeOnboarding,
     resetOnboarding,
     toggleChallenge,

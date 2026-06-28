@@ -12,96 +12,124 @@ import React, { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { ClerkProvider, ClerkLoaded, useAuth } from "@clerk/expo";
+import { tokenCache } from "@clerk/expo/token-cache";
+import { setAuthTokenGetter, setBaseUrl } from "@workspace/api-client-react";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { LaunchSequence } from "@/components/LaunchSequence";
+import { AccountSync } from "@/components/auth/AccountSync";
 import { FoodLoopProvider } from "@/context/FoodLoopContext";
 
 SplashScreen.preventAutoHideAsync();
 
 const queryClient = new QueryClient();
 
+const domain = process.env.EXPO_PUBLIC_DOMAIN;
+if (domain) setBaseUrl(`https://${domain}`);
+
+const publishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY!;
+const proxyUrl = process.env.EXPO_PUBLIC_CLERK_PROXY_URL || undefined;
+
 function RootLayoutNav() {
+  const { isLoaded, isSignedIn, getToken } = useAuth();
+
+  // Mobile-only: attach the Clerk bearer token to every generated API request.
+  useEffect(() => {
+    setAuthTokenGetter(() => getToken());
+  }, [getToken]);
+
+  if (!isLoaded) return null;
+
   return (
     <Stack screenOptions={{ headerBackTitle: "Zurück" }}>
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />
-      <Stack.Screen
-        name="score-detail"
-        options={{ title: "Biological Score", presentation: "card" }}
-      />
-      <Stack.Screen
-        name="pillar/[key]"
-        options={{ title: "Pillar", presentation: "card" }}
-      />
-      <Stack.Screen
-        name="investor"
-        options={{ title: "Investor-Demo", presentation: "card" }}
-      />
-      <Stack.Screen
-        name="checkin"
-        options={{ title: "Check-in", presentation: "modal" }}
-      />
-      <Stack.Screen
-        name="breathwork"
-        options={{ title: "Atem-Player", presentation: "modal" }}
-      />
-      <Stack.Screen
-        name="focus"
-        options={{ title: "Fokus", presentation: "modal" }}
-      />
-      <Stack.Screen
-        name="prevention"
-        options={{ headerShown: false, presentation: "card" }}
-      />
-      <Stack.Screen
-        name="rewards"
-        options={{ title: "Rewards", presentation: "card" }}
-      />
-      <Stack.Screen
-        name="wallet"
-        options={{ title: "Wallet", presentation: "card" }}
-      />
-      <Stack.Screen
-        name="corporate"
-        options={{ title: "Corporate", presentation: "card" }}
-      />
-      <Stack.Screen
-        name="lab-timeline"
-        options={{ title: "Lab Timeline", presentation: "card" }}
-      />
-      <Stack.Screen
-        name="travel"
-        options={{ title: "Travel Mode", presentation: "card" }}
-      />
-      <Stack.Screen
-        name="rehab"
-        options={{ title: "Reha-Modus", presentation: "card" }}
-      />
-      <Stack.Screen
-        name="rehab-entry"
-        options={{ title: "Reha-Tageslog", presentation: "modal" }}
-      />
-      <Stack.Screen
-        name="rehab-report"
-        options={{ title: "Reha-Bericht", presentation: "card" }}
-      />
-      <Stack.Screen
-        name="recovery"
-        options={{ title: "Recovery Mode", presentation: "card" }}
-      />
-      <Stack.Screen name="protocol/[id]" options={{ headerShown: false, presentation: "modal" }} />
-      <Stack.Screen name="shop" options={{ headerShown: false, presentation: "card" }} />
-      <Stack.Screen name="product/[id]" options={{ headerShown: false, presentation: "card" }} />
-      <Stack.Screen name="purchase-success" options={{ headerShown: false, presentation: "card" }} />
-      <Stack.Screen name="product-feedback" options={{ headerShown: false, presentation: "modal" }} />
-      <Stack.Screen name="partner/[id]" options={{ headerShown: false, presentation: "card" }} />
-      <Stack.Screen name="book" options={{ headerShown: false, presentation: "card" }} />
-      <Stack.Screen name="rate" options={{ headerShown: false, presentation: "modal" }} />
-      <Stack.Screen name="move/run" options={{ title: "Lauf", presentation: "card" }} />
-      <Stack.Screen name="move/builder" options={{ title: "Workout bauen", presentation: "card" }} />
-      <Stack.Screen name="move/workout" options={{ title: "Workout", presentation: "card" }} />
-      <Stack.Screen name="exercise/[id]" options={{ title: "Übung", presentation: "card" }} />
+      <Stack.Protected guard={!isSignedIn}>
+        <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+      </Stack.Protected>
+
+      <Stack.Protected guard={!!isSignedIn}>
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen
+          name="onboarding"
+          options={{ headerShown: false, gestureEnabled: false }}
+        />
+        <Stack.Screen
+          name="score-detail"
+          options={{ title: "Biological Score", presentation: "card" }}
+        />
+        <Stack.Screen
+          name="pillar/[key]"
+          options={{ title: "Pillar", presentation: "card" }}
+        />
+        <Stack.Screen
+          name="investor"
+          options={{ title: "Investor-Demo", presentation: "card" }}
+        />
+        <Stack.Screen
+          name="checkin"
+          options={{ title: "Check-in", presentation: "modal" }}
+        />
+        <Stack.Screen
+          name="breathwork"
+          options={{ title: "Atem-Player", presentation: "modal" }}
+        />
+        <Stack.Screen
+          name="focus"
+          options={{ title: "Fokus", presentation: "modal" }}
+        />
+        <Stack.Screen
+          name="prevention"
+          options={{ headerShown: false, presentation: "card" }}
+        />
+        <Stack.Screen
+          name="rewards"
+          options={{ title: "Rewards", presentation: "card" }}
+        />
+        <Stack.Screen
+          name="wallet"
+          options={{ title: "Wallet", presentation: "card" }}
+        />
+        <Stack.Screen
+          name="corporate"
+          options={{ title: "Corporate", presentation: "card" }}
+        />
+        <Stack.Screen
+          name="lab-timeline"
+          options={{ title: "Lab Timeline", presentation: "card" }}
+        />
+        <Stack.Screen
+          name="travel"
+          options={{ title: "Travel Mode", presentation: "card" }}
+        />
+        <Stack.Screen
+          name="rehab"
+          options={{ title: "Reha-Modus", presentation: "card" }}
+        />
+        <Stack.Screen
+          name="rehab-entry"
+          options={{ title: "Reha-Tageslog", presentation: "modal" }}
+        />
+        <Stack.Screen
+          name="rehab-report"
+          options={{ title: "Reha-Bericht", presentation: "card" }}
+        />
+        <Stack.Screen
+          name="recovery"
+          options={{ title: "Recovery Mode", presentation: "card" }}
+        />
+        <Stack.Screen name="protocol/[id]" options={{ headerShown: false, presentation: "modal" }} />
+        <Stack.Screen name="shop" options={{ headerShown: false, presentation: "card" }} />
+        <Stack.Screen name="product/[id]" options={{ headerShown: false, presentation: "card" }} />
+        <Stack.Screen name="purchase-success" options={{ headerShown: false, presentation: "card" }} />
+        <Stack.Screen name="product-feedback" options={{ headerShown: false, presentation: "modal" }} />
+        <Stack.Screen name="partner/[id]" options={{ headerShown: false, presentation: "card" }} />
+        <Stack.Screen name="book" options={{ headerShown: false, presentation: "card" }} />
+        <Stack.Screen name="rate" options={{ headerShown: false, presentation: "modal" }} />
+        <Stack.Screen name="move/run" options={{ title: "Lauf", presentation: "card" }} />
+        <Stack.Screen name="move/builder" options={{ title: "Workout bauen", presentation: "card" }} />
+        <Stack.Screen name="move/workout" options={{ title: "Workout", presentation: "card" }} />
+        <Stack.Screen name="exercise/[id]" options={{ title: "Übung", presentation: "card" }} />
+      </Stack.Protected>
     </Stack>
   );
 }
@@ -125,16 +153,25 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <ErrorBoundary>
-        <QueryClientProvider client={queryClient}>
-          <GestureHandlerRootView style={{ flex: 1 }}>
-            <KeyboardProvider>
-              <FoodLoopProvider>
-                <RootLayoutNav />
-                <LaunchSequence />
-              </FoodLoopProvider>
-            </KeyboardProvider>
-          </GestureHandlerRootView>
-        </QueryClientProvider>
+        <ClerkProvider
+          publishableKey={publishableKey}
+          tokenCache={tokenCache}
+          proxyUrl={proxyUrl}
+        >
+          <ClerkLoaded>
+            <QueryClientProvider client={queryClient}>
+              <GestureHandlerRootView style={{ flex: 1 }}>
+                <KeyboardProvider>
+                  <FoodLoopProvider>
+                    <AccountSync />
+                    <RootLayoutNav />
+                    <LaunchSequence />
+                  </FoodLoopProvider>
+                </KeyboardProvider>
+              </GestureHandlerRootView>
+            </QueryClientProvider>
+          </ClerkLoaded>
+        </ClerkProvider>
       </ErrorBoundary>
     </SafeAreaProvider>
   );

@@ -1,5 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
+import { useClerk } from "@clerk/expo";
 import React from "react";
 import {
   Platform,
@@ -16,11 +17,24 @@ import { withAlpha } from "@/components/ui";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 
+const ROLE_LABELS: Record<string, string> = {
+  user: "Nutzer",
+  coach: "Coach",
+  partner: "Partner",
+  admin: "Administrator",
+  corporate_admin: "Corporate-Admin",
+  insurance_admin: "Versicherungs-Admin",
+  physio: "Physiotherapeut",
+  lab_partner: "Labor-Partner",
+};
+
 export default function ProfileScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { signOut } = useClerk();
   const {
+    account,
     profile,
     consents,
     sources,
@@ -30,6 +44,8 @@ export default function ProfileScreen() {
     reseed,
     resetOnboarding,
   } = useFoodLoop();
+
+  const roleLabel = account ? (ROLE_LABELS[account.role] ?? account.role) : null;
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
   const bottomPad = Platform.OS === "web" ? 34 : 0;
@@ -57,6 +73,28 @@ export default function ProfileScreen() {
           <Text style={{ fontFamily: "Inter_400Regular", fontSize: 14, color: c.tertiary, marginTop: 2 }}>
             {profile.city} · {profile.trainingLevel}
           </Text>
+          {account ? (
+            <>
+              <Text
+                style={{
+                  fontFamily: "Inter_400Regular",
+                  fontSize: 13,
+                  color: c.secondary,
+                  marginTop: 6,
+                }}
+              >
+                {account.email}
+              </Text>
+              {roleLabel ? (
+                <View style={[styles.roleBadge, { borderColor: c.borderStrong }]}>
+                  <Feather name="shield" size={12} color={c.ink} />
+                  <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: c.ink }}>
+                    {roleLabel}
+                  </Text>
+                </View>
+              ) : null}
+            </>
+          ) : null}
         </View>
 
         {/* Goal chips */}
@@ -229,6 +267,23 @@ export default function ProfileScreen() {
           <ControlRow icon="trash-2" label="Alle Daten löschen" color={c.red} />
         </View>
 
+        {/* Account */}
+        {account ? (
+          <>
+            <SectionLabel icon="user" title="Konto" />
+            <View style={{ gap: 10 }}>
+              <ControlRow
+                icon="log-out"
+                label="Abmelden"
+                color={c.ink}
+                onPress={() => {
+                  void signOut();
+                }}
+              />
+            </View>
+          </>
+        ) : null}
+
         <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary, textAlign: "center", marginTop: 20, lineHeight: 16 }}>
           FoodLoop ist ein Wellness-Produkt und ersetzt keine medizinische Beratung.
         </Text>
@@ -322,6 +377,16 @@ const styles = StyleSheet.create({
     borderRadius: 26,
     alignItems: "center",
     justifyContent: "center",
+  },
+  roleBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   chips: { flexDirection: "row", gap: 10, justifyContent: "center", flexWrap: "wrap" },
   chip: {

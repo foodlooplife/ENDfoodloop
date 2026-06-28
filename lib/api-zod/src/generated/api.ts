@@ -17,3 +17,67 @@ export const HealthCheckResponse = zod.object({
 })
 
 
+/**
+ * Returns the user record linked to the authenticated session.
+ * @summary Current authenticated user
+ */
+export const GetMeResponse = zod.object({
+  "id": zod.string().uuid(),
+  "email": zod.string(),
+  "name": zod.string().nullish(),
+  "role": zod.enum(['user', 'coach', 'partner', 'admin', 'corporate_admin', 'insurance_admin', 'physio', 'lab_partner']).describe('Server-enforced role of a user'),
+  "dateOfBirth": zod.coerce.date().nullish(),
+  "gender": zod.string().nullish(),
+  "height": zod.number().nullish(),
+  "timezone": zod.string().nullish(),
+  "country": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * Updates profile basics for the authenticated user only.
+ * @summary Update current user profile
+ */
+export const UpdateMeBody = zod.object({
+  "name": zod.string().nullish(),
+  "dateOfBirth": zod.coerce.date().nullish(),
+  "gender": zod.string().nullish(),
+  "height": zod.number().nullish(),
+  "timezone": zod.string().nullish(),
+  "country": zod.string().nullish()
+})
+
+export const UpdateMeResponse = zod.object({
+  "id": zod.string().uuid(),
+  "email": zod.string(),
+  "name": zod.string().nullish(),
+  "role": zod.enum(['user', 'coach', 'partner', 'admin', 'corporate_admin', 'insurance_admin', 'physio', 'lab_partner']).describe('Server-enforced role of a user'),
+  "dateOfBirth": zod.coerce.date().nullish(),
+  "gender": zod.string().nullish(),
+  "height": zod.number().nullish(),
+  "timezone": zod.string().nullish(),
+  "country": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * Returns all user records. Requires the admin role; enforced server-side.
+ * @summary List all users (admin only)
+ */
+export const ListUsersResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "email": zod.string(),
+  "name": zod.string().nullish(),
+  "role": zod.enum(['user', 'coach', 'partner', 'admin', 'corporate_admin', 'insurance_admin', 'physio', 'lab_partner']).describe('Server-enforced role of a user'),
+  "dateOfBirth": zod.coerce.date().nullish(),
+  "gender": zod.string().nullish(),
+  "height": zod.number().nullish(),
+  "timezone": zod.string().nullish(),
+  "country": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})
+export const ListUsersResponse = zod.array(ListUsersResponseItem)
+
+

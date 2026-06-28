@@ -26,3 +26,6 @@ export * from './product';
 export * from './purchase';
 export * from './recommendation';
 export * from './score';
+export * from './updateUserRequest';
+export * from './user';
+export * from './userRole';

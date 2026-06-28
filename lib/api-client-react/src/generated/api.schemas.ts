@@ -9,6 +9,45 @@ export interface HealthStatus {
   status: string;
 }
 
+/**
+ * Server-enforced role of a user
+ */
+export type UserRole = typeof UserRole[keyof typeof UserRole];
+
+
+export const UserRole = {
+  user: 'user',
+  coach: 'coach',
+  partner: 'partner',
+  admin: 'admin',
+  corporate_admin: 'corporate_admin',
+  insurance_admin: 'insurance_admin',
+  physio: 'physio',
+  lab_partner: 'lab_partner',
+} as const;
+
+export interface User {
+  id: string;
+  email: string;
+  name?: string | null;
+  role: UserRole;
+  dateOfBirth?: string | null;
+  gender?: string | null;
+  height?: number | null;
+  timezone?: string | null;
+  country?: string | null;
+  createdAt: string;
+}
+
+export interface UpdateUserRequest {
+  name?: string | null;
+  dateOfBirth?: string | null;
+  gender?: string | null;
+  height?: number | null;
+  timezone?: string | null;
+  country?: string | null;
+}
+
 export interface ErrorResponse {
   error: string;
   message?: string;
