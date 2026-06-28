@@ -251,12 +251,26 @@ export default function ConnectedAppsScreen() {
           <Banner icon="info" text={unavailableMessage(health.availability.reason)} />
         ) : null}
 
-        {/* Native health sources */}
-        <SectionLabel icon="heart" title="Health-Apps" subtitle="Apple Health & Google Health Connect" />
+        {/* Native health sources — only the platform-native provider is shown.
+            On iOS this is Apple Health; on Android it is Health Connect. On web
+            or Expo Go no card appears (covered by the banner above). */}
+        <SectionLabel
+          icon="heart"
+          title="Health-Apps"
+          subtitle={
+            health.availability.provider === "apple_health"
+              ? "Apple Health (iOS)"
+              : health.availability.provider === "google_health_connect"
+                ? "Google Health Connect (Android)"
+                : "Apple Health & Google Health Connect"
+          }
+        />
         {health.loading ? (
           <View style={{ paddingVertical: 24, alignItems: "center" }}>
             <ActivityIndicator color={c.ink} />
           </View>
+        ) : health.connections.length === 0 ? (
+          <Banner icon="info" text="Auf dieser Plattform ist keine native Health-Synchronisierung verfügbar." />
         ) : (
           <View style={{ gap: 12 }}>
             {health.connections.map((conn) => (

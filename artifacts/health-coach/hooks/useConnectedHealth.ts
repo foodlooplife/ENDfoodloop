@@ -123,7 +123,15 @@ export function useConnectedHealth(): UseConnectedHealth {
     const byProvider = new Map<string, HealthConnection>(
       (connectionsQ.data ?? []).map((c) => [c.provider, c]),
     );
-    return (Object.keys(PROVIDER_NAMES) as NativeHealthProvider[]).map((provider) => {
+    // Only surface the provider that matches the current platform. Exposing
+    // both on every platform would let users "connect" the wrong one, causing
+    // imported samples to be tagged with a mismatched provider name.
+    const platformProvider = availability.provider;
+    const providers =
+      platformProvider != null
+        ? [platformProvider]
+        : (Object.keys(PROVIDER_NAMES) as NativeHealthProvider[]);
+    return providers.map((provider) => {
       const row = byProvider.get(provider);
       return {
         provider,
@@ -134,7 +142,7 @@ export function useConnectedHealth(): UseConnectedHealth {
         grantedPermissions: row?.grantedPermissions ?? [],
       };
     });
-  }, [connectionsQ.data]);
+  }, [connectionsQ.data, availability.provider]);
 
   /** Read native samples since the anchor and import them; stamp a new anchor. */
   const readAndImport = useCallback(
@@ -175,6 +183,17 @@ export function useConnectedHealth(): UseConnectedHealth {
           imported: 0,
         };
       }
+      // Guard: the caller must match the platform-native provider. If they
+      // mismatch, imported samples would be tagged with the wrong provider id.
+      if (availability.provider && provider !== availability.provider) {
+        return {
+          ok: false,
+          reason: "unsupported_platform",
+          presentTypes: [],
+          missingTypes: [],
+          imported: 0,
+        };
+      }
       setBusyProvider(provider);
       try {
         const outcome = await readAndImport(provider);
@@ -204,6 +223,15 @@ export function useConnectedHealth(): UseConnectedHealth {
         return {
           ok: false,
           reason: availability.reason ?? "error",
+          presentTypes: [],
+          missingTypes: [],
+          imported: 0,
+        };
+      }
+      if (availability.provider && provider !== availability.provider) {
+        return {
+          ok: false,
+          reason: "unsupported_platform",
           presentTypes: [],
           missingTypes: [],
           imported: 0,
