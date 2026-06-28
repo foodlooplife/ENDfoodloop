@@ -296,6 +296,22 @@ function buildApp(user: ReturnType<typeof makeFreeUser> | ReturnType<typeof make
   return supertest(app);
 }
 
+/**
+ * Builds a test app that mounts the routers WITHOUT establishing any
+ * authenticated user — req.dbUser is never set. This mirrors a request that
+ * carries no auth token. The real route's requireAuth middleware (faithfully
+ * stubbed above) must reject these with 401 before requireEntitlement ever
+ * runs. If a route were ever wired up without requireAuth in its chain, these
+ * tests would catch the silent bypass.
+ */
+function buildAppNoAuth() {
+  const app = express();
+  app.use(express.json());
+  app.use("/api/coach", coachRouter);
+  app.use("/api/pillar", pillarRouter);
+  return supertest(app);
+}
+
 // ---------------------------------------------------------------------------
 // Setup / teardown
 // ---------------------------------------------------------------------------
@@ -325,6 +341,22 @@ describe("GET /api/coach/summary — premium gate", () => {
 
     expect(res.status).toBe(402);
     expect(res.body.message).toContain("athlete");
+  });
+
+  it("returns 401 when no auth token is present (requireAuth must reject)", async () => {
+    const client = buildAppNoAuth();
+    const res = await client.get("/api/coach/summary");
+
+    expect(res.status).toBe(401);
+    expect(res.body).toMatchObject({ error: "unauthorized" });
+  });
+
+  it("never serves premium content (200) to an unauthenticated caller", async () => {
+    const client = buildAppNoAuth();
+    const res = await client.get("/api/coach/summary");
+
+    expect(res.status).not.toBe(200);
+    expect(res.body).not.toHaveProperty("focusLine");
   });
 
   it("returns 200 with coach summary for an athlete user", async () => {
@@ -430,6 +462,34 @@ describe("GET /api/pillar/:key/protocol — premium gate", () => {
         "upgrade_required",
       );
     }
+  });
+
+  it("returns 401 when no auth token is present on the recover pillar", async () => {
+    const client = buildAppNoAuth();
+    const res = await client.get("/api/pillar/recover/protocol");
+
+    expect(res.status).toBe(401);
+    expect(res.body).toMatchObject({ error: "unauthorized" });
+  });
+
+  it("returns 401 for an unauthenticated caller on every pillar (requireAuth must reject)", async () => {
+    const client = buildAppNoAuth();
+
+    for (const key of PILLARS) {
+      const res = await client.get(`/api/pillar/${key}/protocol`);
+      expect(res.status, `expected 401 for pillar "${key}"`).toBe(401);
+      expect(res.body.error, `expected unauthorized for pillar "${key}"`).toBe(
+        "unauthorized",
+      );
+    }
+  });
+
+  it("never serves protocol content (200) to an unauthenticated caller", async () => {
+    const client = buildAppNoAuth();
+    const res = await client.get("/api/pillar/recover/protocol");
+
+    expect(res.status).not.toBe(200);
+    expect(res.body).not.toHaveProperty("steps");
   });
 
   it("returns 200 with protocol detail for an athlete user on recover", async () => {
