@@ -36,6 +36,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Badge, Card, tapFeedback, withAlpha } from "@/components/ui";
 import { useColors } from "@/hooks/useColors";
 import { billingActionForResult } from "@/lib/billingSync";
+import {
+  UNLOCK_DISMISS_MS,
+  parseSuccessParam,
+  shouldRenderUnlockCard,
+  unlockFeaturesFor,
+} from "@/lib/unlockCard";
 
 const TIER_META: Record<
   EntitlementTier,
@@ -71,22 +77,6 @@ const TIER_META: Record<
     ],
   },
 };
-
-/** The 2–3 newly unlocked features shown in the post-upgrade confirmation card. */
-const UNLOCK_FEATURES: Partial<Record<EntitlementTier, string[]>> = {
-  athlete: [
-    "Voller AI-Coach mit täglichem Zusammenfassung",
-    "Trainings-Kalibrierung & Belastungssteuerung",
-    "Vollständige Säulen-Protokoll-Schritte",
-  ],
-  longevity: [
-    "Longevity-Protokolle & Biohacking",
-    "Vollständige Ernährungsplattform",
-    "Priorisierte Coach-Empfehlungen",
-  ],
-};
-
-const UNLOCK_DISMISS_MS = 4000;
 
 /**
  * Persisted marker that a Stripe checkout/portal browser session was opened
@@ -126,7 +116,7 @@ function UnlockCard({
 }) {
   const c = useColors();
   const opacity = useRef(new Animated.Value(0)).current;
-  const features = UNLOCK_FEATURES[tier] ?? [];
+  const features = unlockFeaturesFor(tier);
 
   useEffect(() => {
     Animated.timing(opacity, {
@@ -313,9 +303,7 @@ export default function MembershipScreen() {
   // Reactively detect the ?success=1 param — it can arrive after mount
   // when the membership screen is already open during checkout.
   useEffect(() => {
-    const raw = params.success;
-    const val = Array.isArray(raw) ? raw[0] : raw;
-    if (val === "1") {
+    if (parseSuccessParam(params.success)) {
       triggerUnlock();
       // Clear the param immediately so it isn't restored (and re-triggered)
       // when the user navigates away from /membership and back again.
@@ -628,7 +616,7 @@ export default function MembershipScreen() {
         </Text>
 
         {/* Post-upgrade unlock confirmation card */}
-        {showUnlock && currentTier !== "free" ? (
+        {shouldRenderUnlockCard(showUnlock, currentTier) ? (
           <View style={{ marginTop: 18 }}>
             <UnlockCard
               tier={currentTier}
