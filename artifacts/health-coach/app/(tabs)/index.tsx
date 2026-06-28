@@ -28,6 +28,7 @@ import { Sparkline, StatusPill } from "@/components/pillars/parts";
 import { Card, ProgressBar, SectionHeader, tapFeedback, withAlpha } from "@/components/ui";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
+import { useServerScore, type ServerScore } from "@/hooks/useServerScore";
 import { buildDailyOperatingPlan } from "@/lib/dailyPlan";
 import { demoPartners } from "@/lib/demoData";
 import { topLoopMatch } from "@/lib/loopMatch";
@@ -35,7 +36,7 @@ import { track } from "@/lib/analytics";
 import { buildScoreSeries, PILLAR_META } from "@/lib/scoreEngine";
 import { getProduct } from "@/lib/shopServices";
 import { currentPhase, latestEntry as rehabLatestEntry, loadClearance } from "@/lib/rehabEngine";
-import { PillarKey } from "@/lib/types";
+import type { PillarKey, ScoreResult, PillarResult, ScoreCategory } from "@/lib/types";
 
 // ── helpers ────────────────────────────────────────────────────────────────
 
@@ -428,6 +429,33 @@ function CollapsiblePlan({
   );
 }
 
+// ── server-score adapter ─────────────────────────────────────────────────────
+// Converts the UI-facing ServerScore (array-based pillars) to the ScoreResult
+// record shape that buildDailyOperatingPlan and other engines expect.
+
+function serverScoreToScoreResult(ss: ServerScore): ScoreResult {
+  const pillars = {} as Record<PillarKey, PillarResult>;
+  for (const p of ss.pillars) {
+    pillars[p.key] = { key: p.key, score: p.score, metrics: [] };
+  }
+  return {
+    date: new Date().toISOString().slice(0, 10),
+    total: ss.total,
+    category: ss.category as ScoreCategory,
+    confidence: ss.confidence,
+    pillars,
+    drivers: ss.drivers.map((d) => ({
+      direction: d.direction,
+      pillar: d.pillar,
+      metricKey: d.metricKey,
+      impact: d.direction === "positive" ? 1 : -1,
+      title: d.title,
+      explanation: d.explanation,
+      recommendedAction: d.recommendedAction,
+    })),
+  };
+}
+
 // ── main screen ─────────────────────────────────────────────────────────────
 
 export default function TodayScreen() {
@@ -455,6 +483,8 @@ export default function TodayScreen() {
     autopilotPendingCount,
   } = useFoodLoop();
 
+  const serverScore = useServerScore();
+
   useEffect(() => {
     track("daily_plan_viewed");
   }, []);
@@ -473,16 +503,26 @@ export default function TodayScreen() {
   const topPad = Platform.OS === "web" ? 67 : insets.top;
   const bottomPad = Platform.OS === "web" ? 34 : 0;
 
+  // When signed in and server data has loaded, use the server-computed
+  // Biological Score; otherwise fall back to the identical offline demo engine.
+  const activeScore: ScoreResult = useMemo(
+    () =>
+      serverScore.source === "server"
+        ? serverScoreToScoreResult(serverScore)
+        : score,
+    [serverScore, score],
+  );
+
   const pillarKeys: PillarKey[] = ["recover", "move", "fuel", "mind"];
-  const topDrivers = score.drivers.slice(0, 3);
-  const limiting = score.drivers.find((d) => d.direction === "negative");
+  const topDrivers = activeScore.drivers.slice(0, 3);
+  const limiting = activeScore.drivers.find((d) => d.direction === "negative");
   const limitingPillar: PillarKey | null = limiting
     ? (limiting.pillar as PillarKey)
     : null;
 
   const dailyPlan = useMemo(
-    () => buildDailyOperatingPlan(today, history, score, profile.primaryGoal),
-    [today, history, score, profile.primaryGoal],
+    () => buildDailyOperatingPlan(today, history, activeScore, profile.primaryGoal),
+    [today, history, activeScore, profile.primaryGoal],
   );
 
   const pillarColor: Record<PillarKey, string> = {
@@ -493,13 +533,16 @@ export default function TodayScreen() {
   };
   const orbPillars = pillarKeys.map((k) => ({
     color: pillarColor[k],
-    value: score.pillars[k].score,
+    value: activeScore.pillars[k]?.score ?? 0,
   }));
+
+  // Orb displays server total when signed in, Life Score composite otherwise.
+  const orbValue = serverScore.source === "server" ? serverScore.total : lifeScore.total;
 
   const series = buildScoreSeries(history, 90);
   const spark7 = series.slice(-7).map((s) => s.total);
 
-  const topPartner = useMemo(() => topLoopMatch(demoPartners, score), [score]);
+  const topPartner = useMemo(() => topLoopMatch(demoPartners, activeScore), [activeScore]);
 
   const nav = (route: string) => router.push(route as never);
 
@@ -561,7 +604,7 @@ export default function TodayScreen() {
           >
             <Text style={[mainStyles.heroEyebrow, { color: c.tertiary }]}>FOODLOOP LIFE SCORE</Text>
             <View style={{ height: 6 }} />
-            <ScoreRing value={lifeScore.total} category={lifeScore.category} size={224} pillars={orbPillars} />
+            <ScoreRing value={orbValue} category={serverScore.source === "server" ? activeScore.category : lifeScore.category} size={224} pillars={orbPillars} />
             {lifeScore.deltaVsYesterday !== null && lifeScore.deltaVsYesterday !== 0 ? (
               <View style={mainStyles.deltaRow}>
                 <Feather
@@ -609,10 +652,10 @@ export default function TodayScreen() {
                   {PILLAR_META[k].label.toUpperCase()}
                 </Text>
                 <Text style={[mainStyles.readoutValue, { color: c.ink }]}>
-                  {Math.round(score.pillars[k].score)}
+                  {Math.round(activeScore.pillars[k]?.score ?? 0)}
                 </Text>
                 <View style={mainStyles.readoutBarWrap}>
-                  <ProgressBar value={score.pillars[k].score} color={pillarColor[k]} />
+                  <ProgressBar value={activeScore.pillars[k]?.score ?? 0} color={pillarColor[k]} />
                 </View>
               </Pressable>
             ))}
@@ -622,7 +665,7 @@ export default function TodayScreen() {
             <View style={mainStyles.confidence}>
               <Feather name="shield" size={13} color={c.tertiary} />
               <Text style={[mainStyles.metaCaption, { color: c.tertiary }]}>
-                Konfidenz {Math.round(score.confidence * 100)}%
+                Konfidenz {Math.round(activeScore.confidence * 100)}%
               </Text>
             </View>
             <Pressable
@@ -657,10 +700,10 @@ export default function TodayScreen() {
         <PillarGrid
           pillarKeys={pillarKeys}
           scores={{
-            recover: score.pillars.recover.score,
-            move: score.pillars.move.score,
-            fuel: score.pillars.fuel.score,
-            mind: score.pillars.mind.score,
+            recover: activeScore.pillars.recover?.score ?? 0,
+            move: activeScore.pillars.move?.score ?? 0,
+            fuel: activeScore.pillars.fuel?.score ?? 0,
+            mind: activeScore.pillars.mind?.score ?? 0,
           }}
           sparkData={spark7}
           onNavigate={(k) => nav(`/pillar/${k}` as never)}
@@ -965,7 +1008,7 @@ export default function TodayScreen() {
               Jeder Check-in, jedes Training, jede Mahlzeit und jedes Schlafsignal verbessert den Score von morgen.
             </Text>
             <View style={{ marginTop: 6 }}>
-              <HealthGraphConstellation scoreText={String(Math.round(score.total))} />
+              <HealthGraphConstellation scoreText={String(Math.round(activeScore.total))} />
             </View>
           </Card>
         </Animated.View>
