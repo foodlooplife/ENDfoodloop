@@ -94,9 +94,18 @@ export function initAnalytics(): void {
   config = { key: key && key.length > 0 ? key : null, host: host.replace(/\/+$/, "") };
 }
 
-/** Tie analytics to the consent state (Privacy Center block G). */
+/**
+ * Tie analytics to the consent state (Privacy Center block G).
+ * When consent is revoked, identity state is cleared immediately so no future
+ * call can carry a pseudonymous ID — even if track() is somehow reached before
+ * the React effect that calls identifyUser(null) has fired.
+ */
 export function setAnalyticsConsent(granted: boolean): void {
   consentGranted = granted;
+  if (!granted) {
+    // Wipe identity immediately on revocation so the in-memory state is clean.
+    distinctId = null;
+  }
 }
 
 /** Attach a pseudonymous distinct id (the signed-in account id, or null). */

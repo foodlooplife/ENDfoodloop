@@ -26,16 +26,21 @@ export function serverAnalyticsEnabled(): boolean {
 /**
  * Capture a server event for a user, but only if they granted analytics consent.
  * `props` is scrubbed before sending (no credentials / health values).
+ *
+ * Returns `true` when the event was submitted to PostHog, `false` in every
+ * no-op case (no key configured, consent revoked, or capture error). Callers
+ * can use the return value in tests / audit logs; in production routes the
+ * result can safely be ignored (`void captureServerEvent(...)`).
  */
 export async function captureServerEvent(
   userId: string,
   event: ServerAnalyticsEvent,
   props: Record<string, string | number | boolean> = {},
-): Promise<void> {
+): Promise<boolean> {
   try {
-    if (!KEY) return;
+    if (!KEY) return false;
     const allowed = await hasConsent(userId, "anonymous_research");
-    if (!allowed) return;
+    if (!allowed) return false;
     const properties = scrubValue(props) as Record<string, unknown>;
     await fetch(`${HOST}/capture/`, {
       method: "POST",
@@ -48,8 +53,10 @@ export async function captureServerEvent(
         timestamp: new Date().toISOString(),
       }),
     });
+    return true;
   } catch (err) {
     // best-effort only — analytics must never affect the request
     logger.debug({ err, event }, "server analytics capture failed");
+    return false;
   }
 }
