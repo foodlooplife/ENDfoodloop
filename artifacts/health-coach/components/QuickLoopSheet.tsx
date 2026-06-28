@@ -20,9 +20,12 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { BlurView } from "expo-blur";
 
 import { tapFeedback, withAlpha } from "@/components/ui";
 import { useColors } from "@/hooks/useColors";
+
+const AnimatedBlurView = Animated.createAnimatedComponent(BlurView);
 
 type ActionRow = {
   id: string;
@@ -43,18 +46,20 @@ const ACTIONS: { group: string; rows: ActionRow[] }[] = [
     group: "Gesundheit",
     rows: [
       { id: "food", icon: "plus-circle", label: "Mahlzeit loggen", route: "/pillar/fuel?tab=track" },
+      { id: "photo", icon: "camera", label: "Foto-Analyse", route: "/pillar/fuel?tab=track" },
+      { id: "barcode", icon: "maximize", label: "Barcode scannen", route: "/pillar/fuel?tab=track" },
       { id: "water", icon: "droplet", label: "Wasser loggen", route: "/pillar/fuel?tab=track" },
+      { id: "supplement", icon: "package", label: "Supplement loggen", route: "/pillar/fuel?tab=track" },
       { id: "workout", icon: "activity", label: "Training starten", route: "/pillar/move?tab=track" },
       { id: "breathwork", icon: "wind", label: "Atemübung", route: "/breathwork" },
-      { id: "recovery", icon: "heart", label: "Recovery Check", route: "/checkin" },
-      { id: "sleep", icon: "moon", label: "Schlaf-Routine", route: "/pillar/recover?tab=plan" },
     ],
   },
   {
     group: "Lifestyle",
     rows: [
-      { id: "barcode", icon: "camera", label: "Barcode scannen", route: "/pillar/fuel?tab=track" },
       { id: "weight", icon: "trending-up", label: "Gewicht eintragen", route: "/pillar/fuel?tab=plan" },
+      { id: "symptom", icon: "thermometer", label: "Symptome & Vorsorge", route: "/prevention" },
+      { id: "sleep", icon: "moon", label: "Schlaf-Routine", route: "/pillar/recover?tab=plan" },
       { id: "digital", icon: "smartphone", label: "Digital Recovery Mode", route: "/recovery" },
       { id: "book", icon: "calendar", label: "Session buchen", route: "/(tabs)/discover" },
     ],
@@ -146,12 +151,16 @@ export function QuickLoopSheet({ visible, onClose, onNavigate }: Props) {
       onRequestClose={close}
     >
       <View style={StyleSheet.absoluteFill}>
-        {/* Backdrop */}
-        <Animated.View
-          style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(0,0,0,0.38)" }, backdropStyle]}
+        {/* Backdrop — blurred depth + subtle dark tint */}
+        <AnimatedBlurView
+          intensity={Platform.OS === "web" ? 0 : 28}
+          tint="dark"
+          style={[StyleSheet.absoluteFill, backdropStyle]}
         >
-          <Pressable style={StyleSheet.absoluteFill} onPress={close} />
-        </Animated.View>
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(0,0,0,0.30)" }]}>
+            <Pressable style={StyleSheet.absoluteFill} onPress={close} />
+          </View>
+        </AnimatedBlurView>
 
         {/* Sheet */}
         <Animated.View

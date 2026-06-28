@@ -47,6 +47,19 @@ import { track } from "@/lib/analytics";
 import { buildScoreSeries, PILLAR_META } from "@/lib/scoreEngine";
 import { getProduct } from "@/lib/shopServices";
 import { currentPhase, latestEntry as rehabLatestEntry, loadClearance } from "@/lib/rehabEngine";
+import { useWeather } from "@/hooks/useWeather";
+import { cityToCoords } from "@/lib/geo";
+import { weatherIcon } from "@/lib/weatherHints";
+import {
+  buildGreetingSubline,
+  buildMainInsight,
+  buildOneAction,
+  buildProfileTimeline,
+  coachQuickQuestions,
+  type CoachQuickQuestion,
+  type MainInsight,
+  type OneAction,
+} from "@/lib/todayCenter";
 import type { PillarKey, ScoreResult } from "@/lib/types";
 
 // ── helpers ────────────────────────────────────────────────────────────────
@@ -99,31 +112,53 @@ function pillarStatusLabel(k: PillarKey, s: number): string {
   }
 }
 
-/** One-line contextual health status derived from limiting pillar verdict. */
-function greetingSubline(limitingPillar: PillarKey | null): string {
-  if (!limitingPillar) return "Deine vier Pillars sind heute in Balance.";
-  switch (limitingPillar) {
-    case "recover":
-      return "Recover ist heute limitierend — Erholung hat Priorität.";
-    case "move":
-      return "Move zieht deinen Score — Belastung heute anpassen.";
-    case "fuel":
-      return "Fuel braucht etwas Aufmerksamkeit — Proteinziel im Blick behalten.";
-    case "mind":
-      return "Mind ist heute limitierend — achtsam durch den Tag.";
-  }
-}
-
 // ── sub-components ──────────────────────────────────────────────────────────
 
-function NextBestActionCard({
-  row,
+const ONE_ACTION_DONE_KEY = "foodloop:today:oneActionDone";
+
+/** The single most important measurable action — checkable with haptics,
+ *  persisted per-day so the check survives reloads. Tied to a real score lever. */
+function OneActionCard({
+  action,
   onNavigate,
 }: {
-  row: { label: string; reason: string; route: string; icon: string };
+  action: OneAction;
   onNavigate: (r: string) => void;
 }) {
   const c = useColors();
+  const [checked, setChecked] = useState(false);
+
+  // Restore today's check from storage (keyed by action id = date:pillar).
+  useEffect(() => {
+    let alive = true;
+    AsyncStorage.getItem(ONE_ACTION_DONE_KEY)
+      .then((raw) => {
+        if (!alive || !raw) return;
+        try {
+          const stored = JSON.parse(raw) as { id: string; done: boolean };
+          if (stored.id === action.id && stored.done) setChecked(true);
+        } catch {
+          /* ignore malformed */
+        }
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [action.id]);
+
+  const done = checked || action.alreadyDone;
+
+  const toggle = () => {
+    tapFeedback();
+    const next = !checked;
+    setChecked(next);
+    AsyncStorage.setItem(
+      ONE_ACTION_DONE_KEY,
+      JSON.stringify({ id: action.id, done: next }),
+    ).catch(() => {});
+  };
+
   return (
     <Card
       style={{
@@ -132,37 +167,128 @@ function NextBestActionCard({
         borderRadius: c.radiusLg,
       }}
     >
-      <Text style={[sheet.sectionEyebrow, { color: c.tertiary }]}>NÄCHSTE BESTE AKTION</Text>
-      <Text style={[sheet.nbaLabel, { color: c.ink }]}>{row.label}</Text>
-      <Text style={[sheet.nbaReason, { color: c.secondary }]} numberOfLines={2}>
-        {row.reason}
+      <Text style={[sheet.sectionEyebrow, { color: c.tertiary }]}>
+        DIE EINE AKTION, DIE ZÄHLT
       </Text>
+      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12, marginTop: 8 }}>
+        <Pressable
+          onPress={toggle}
+          hitSlop={10}
+          style={[
+            sheet.oneActionCheck,
+            { borderColor: done ? c.ink : c.borderStrong, backgroundColor: done ? c.ink : "transparent" },
+          ]}
+        >
+          {done ? <Feather name="check" size={15} color={c.primaryForeground} /> : null}
+        </Pressable>
+        <View style={{ flex: 1 }}>
+          <Text
+            style={[
+              sheet.nbaLabel,
+              { color: c.ink, marginTop: 0 },
+              done && { textDecorationLine: "line-through", color: c.tertiary },
+            ]}
+          >
+            {action.title}
+          </Text>
+          <Text style={[sheet.nbaReason, { color: c.secondary }]}>{action.measurable}</Text>
+          <View style={[sheet.leverChip, { borderColor: c.border }]}>
+            <Feather name="zap" size={11} color={c.tertiary} />
+            <Text style={[sheet.leverChipText, { color: c.tertiary }]}>{action.lever}</Text>
+          </View>
+        </View>
+      </View>
       <Pressable
-        onPress={() => onNavigate(row.route)}
+        onPress={() => onNavigate(action.route)}
         onPressIn={tapFeedback}
         style={({ pressed }) => [
           sheet.nbaButton,
-          { backgroundColor: c.ink },
+          { backgroundColor: done ? c.surface : c.ink, borderWidth: done ? StyleSheet.hairlineWidth : 0, borderColor: c.border },
           pressed && { opacity: 0.88, transform: [{ scale: 0.98 }] },
         ]}
       >
-        <Feather name={row.icon as React.ComponentProps<typeof Feather>["name"]} size={15} color={c.primaryForeground} />
-        <Text style={[sheet.nbaButtonText, { color: c.primaryForeground }]}>Jetzt starten</Text>
+        <Feather
+          name={action.icon as React.ComponentProps<typeof Feather>["name"]}
+          size={15}
+          color={done ? c.ink : c.primaryForeground}
+        />
+        <Text style={[sheet.nbaButtonText, { color: done ? c.ink : c.primaryForeground }]}>
+          {done ? "Erledigt — Details ansehen" : "Jetzt starten"}
+        </Text>
       </Pressable>
     </Card>
   );
 }
+
+/** Combined cross-pillar insight: which pillar leads today + 2 tappable links. */
+function MainInsightCard({
+  insight,
+  onNavigate,
+}: {
+  insight: MainInsight;
+  onNavigate: (r: string) => void;
+}) {
+  const c = useColors();
+  return (
+    <Card style={{ backgroundColor: c.ink, borderColor: c.ink, borderRadius: c.radiusLg }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <Feather name="cpu" size={13} color={withAlpha(c.primaryForeground, 0.6)} />
+        <Text style={[sheet.sectionEyebrow, { color: withAlpha(c.primaryForeground, 0.6) }]}>
+          HEUTIGE KERNERKENNTNIS
+        </Text>
+      </View>
+      <Text style={[sheet.insightHeadline, { color: c.primaryForeground }]}>{insight.headline}</Text>
+      <Text style={[sheet.insightBody, { color: withAlpha(c.primaryForeground, 0.8) }]}>
+        {insight.body}
+      </Text>
+      <View style={{ gap: 8, marginTop: 14 }}>
+        {insight.connections.map((conn) => (
+          <Pressable
+            key={conn.to}
+            onPress={() => onNavigate(conn.route)}
+            onPressIn={tapFeedback}
+            style={({ pressed }) => [
+              sheet.connRow,
+              { borderColor: withAlpha(c.primaryForeground, 0.18) },
+              pressed && { opacity: 0.7 },
+            ]}
+          >
+            <Feather
+              name={PILLAR_META[conn.to].icon as React.ComponentProps<typeof Feather>["name"]}
+              size={14}
+              color={c.primaryForeground}
+            />
+            <Text style={[sheet.connText, { color: withAlpha(c.primaryForeground, 0.92) }]} numberOfLines={2}>
+              {conn.text}
+            </Text>
+            <Feather name="arrow-up-right" size={14} color={withAlpha(c.primaryForeground, 0.6)} />
+          </Pressable>
+        ))}
+      </View>
+    </Card>
+  );
+}
+
+// Per-pillar quick action: label + deep link to the most useful tab.
+const PILLAR_ACTION: Record<PillarKey, { label: string; route: string }> = {
+  recover: { label: "Schlaf planen", route: "/pillar/recover?tab=plan" },
+  move: { label: "Training tracken", route: "/pillar/move?tab=track" },
+  fuel: { label: "Mahlzeit loggen", route: "/pillar/fuel?tab=track" },
+  mind: { label: "Atemübung", route: "/breathwork" },
+};
 
 function PillarGrid({
   pillarKeys,
   scores,
   sparkData,
   onNavigate,
+  onAction,
 }: {
   pillarKeys: PillarKey[];
   scores: Record<PillarKey, number>;
   sparkData: number[];
   onNavigate: (k: PillarKey) => void;
+  onAction: (route: string) => void;
 }) {
   const c = useColors();
   return (
@@ -171,6 +297,7 @@ function PillarGrid({
         const s = Math.round(scores[k]);
         const tone = pillarStatusTone(s);
         const label = pillarStatusLabel(k, s);
+        const action = PILLAR_ACTION[k];
         return (
           <Animated.View
             key={k}
@@ -208,6 +335,20 @@ function PillarGrid({
               <View style={{ marginTop: 10 }}>
                 <Sparkline data={sparkData} height={36} showLast />
               </View>
+              <Pressable
+                onPress={() => onAction(action.route)}
+                onPressIn={tapFeedback}
+                style={({ pressed }) => [
+                  sheet.pillarActionBtn,
+                  { borderColor: c.border },
+                  pressed && { backgroundColor: c.backgroundAlt },
+                ]}
+              >
+                <Text style={[sheet.pillarActionText, { color: c.ink }]} numberOfLines={1}>
+                  {action.label}
+                </Text>
+                <Feather name="arrow-right" size={13} color={c.ink} />
+              </Pressable>
             </Pressable>
           </Animated.View>
         );
@@ -218,9 +359,11 @@ function PillarGrid({
 
 function AICoachCard({
   limitingPillar,
+  quickQuestions,
   onNavigate,
 }: {
   limitingPillar: PillarKey | null;
+  quickQuestions: CoachQuickQuestion[];
   onNavigate: (r: string) => void;
 }) {
   const c = useColors();
@@ -265,6 +408,28 @@ function AICoachCard({
           <Text style={[sheet.coachSub, { color: c.secondary }]}>{copy.sub}</Text>
         </View>
       </View>
+      {quickQuestions.length > 0 ? (
+        <View style={sheet.quickQRow}>
+          {quickQuestions.map((qq) => (
+            <Pressable
+              key={qq.question}
+              onPress={() => {
+                tapFeedback();
+                onNavigate(`/(tabs)/coach?intent=ask&q=${encodeURIComponent(qq.question)}`);
+              }}
+              style={({ pressed }) => [
+                sheet.quickQChip,
+                { borderColor: c.border, backgroundColor: c.surface },
+                pressed && { backgroundColor: c.backgroundAlt },
+              ]}
+            >
+              <Text style={[sheet.quickQText, { color: c.ink }]} numberOfLines={1}>
+                {qq.label}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
       <View style={sheet.coachButtons}>
         <Pressable
           onPress={handleSprechen}
@@ -620,6 +785,8 @@ export default function TodayScreen() {
 
   const {
     profile,
+    healthProfile,
+    sources,
     score,
     lifeScore,
     today,
@@ -636,6 +803,11 @@ export default function TodayScreen() {
     autopilotEnabled,
     autopilotPendingCount,
   } = useFoodLoop();
+
+  // Weather is pure context — derived from the onboarding profile city via an
+  // offline lookup, so we NEVER request location permission. Never blocks.
+  const weatherCoords = useMemo(() => cityToCoords(profile.city), [profile.city]);
+  const weather = useWeather(weatherCoords);
 
   const serverScore = useServerScore();
 
@@ -678,6 +850,56 @@ export default function TodayScreen() {
     () => buildDailyOperatingPlan(today, history, activeScore, profile.primaryGoal),
     [today, history, activeScore, profile.primaryGoal],
   );
+
+  // Command-center builders — all deterministic, derived from existing data.
+  // Weather is contextual only and never affects the score.
+  const greetingSub = useMemo(
+    () =>
+      buildGreetingSubline({
+        now: new Date(),
+        day: today,
+        hist: history,
+        score: activeScore,
+        hp: healthProfile,
+        weather: weather.data,
+      }),
+    [today, history, activeScore, healthProfile, weather.data],
+  );
+
+  const mainInsight = useMemo(
+    () => buildMainInsight({ day: today, hist: history, score: activeScore }),
+    [today, history, activeScore],
+  );
+
+  const oneAction = useMemo(
+    () =>
+      buildOneAction({
+        day: today,
+        score: activeScore,
+        load: dailyPlan.load,
+        hp: healthProfile,
+      }),
+    [today, activeScore, dailyPlan.load, healthProfile],
+  );
+
+  const profileTimeline = useMemo(
+    () =>
+      buildProfileTimeline({
+        hp: healthProfile,
+        day: today,
+        recoverScore: activeScore.pillars.recover?.score ?? 0,
+        now: new Date(),
+      }),
+    [healthProfile, today, activeScore],
+  );
+
+  const quickQuestions = useMemo(
+    () => coachQuickQuestions({ score: activeScore, now: new Date(), weather: weather.data }),
+    [activeScore, weather.data],
+  );
+
+  // Honest wearable-sync status — derived from connected data sources only.
+  const connectedSources = sources.filter((s) => s.connected);
 
   const pillarColor: Record<PillarKey, string> = {
     recover: c.recover,
@@ -724,8 +946,39 @@ export default function TodayScreen() {
               {profile.displayName}.
             </Text>
             <Text style={[mainStyles.greetingSubline, { color: c.secondary }]}>
-              {greetingSubline(limitingPillar)}
+              {greetingSub}
             </Text>
+            <View style={mainStyles.statusRow}>
+              {weather.data ? (
+                <View style={[mainStyles.statusChip, { borderColor: c.border }]}>
+                  <Feather
+                    name={
+                      weatherIcon(weather.data.weatherCode) as React.ComponentProps<
+                        typeof Feather
+                      >["name"]
+                    }
+                    size={12}
+                    color={c.tertiary}
+                  />
+                  <Text style={[mainStyles.statusChipText, { color: c.tertiary }]}>
+                    {weather.data.temperature}°
+                    {profile.city ? ` · ${profile.city}` : ""}
+                  </Text>
+                </View>
+              ) : null}
+              <View style={[mainStyles.statusChip, { borderColor: c.border }]}>
+                <Feather
+                  name={connectedSources.length > 0 ? "check-circle" : "circle"}
+                  size={12}
+                  color={c.tertiary}
+                />
+                <Text style={[mainStyles.statusChipText, { color: c.tertiary }]}>
+                  {connectedSources.length > 0
+                    ? `${connectedSources.length} ${connectedSources.length === 1 ? "Quelle" : "Quellen"} synchron`
+                    : "Keine Quelle verbunden"}
+                </Text>
+              </View>
+            </View>
           </View>
           <View style={mainStyles.headerActions}>
             <Pressable
@@ -847,10 +1100,16 @@ export default function TodayScreen() {
           </View>
         </Animated.View>
 
-        {/* ── Next Best Action ── */}
+        {/* ── Main cross-pillar insight ── */}
         <View style={{ height: 22 }} />
-        <Animated.View entering={FadeInDown.delay(80).duration(500)}>
-          <NextBestActionCard row={dailyPlan.pillarRows[0]} onNavigate={nav} />
+        <Animated.View entering={FadeInDown.delay(70).duration(500)}>
+          <MainInsightCard insight={mainInsight} onNavigate={nav} />
+        </Animated.View>
+
+        {/* ── The one action that matters ── */}
+        <View style={{ height: 14 }} />
+        <Animated.View entering={FadeInDown.delay(90).duration(500)}>
+          <OneActionCard action={oneAction} onNavigate={nav} />
         </Animated.View>
 
         {/* ── Pillar 2×2 grid ── */}
@@ -872,18 +1131,23 @@ export default function TodayScreen() {
           }}
           sparkData={spark7}
           onNavigate={(k) => nav(`/pillar/${k}` as never)}
+          onAction={nav}
         />
 
         {/* ── AI Coach card ── */}
         <View style={{ height: 22 }} />
         <Animated.View entering={FadeInDown.delay(160).duration(500)}>
-          <AICoachCard limitingPillar={limitingPillar} onNavigate={nav} />
+          <AICoachCard
+            limitingPillar={limitingPillar}
+            quickQuestions={quickQuestions}
+            onNavigate={nav}
+          />
         </Animated.View>
 
         {/* ── Today Timeline ── */}
         <View style={{ height: 22 }} />
         <Animated.View entering={FadeInDown.delay(200).duration(500)}>
-          <TodayTimeline rows={dailyPlan.scheduleRows} onNavigate={nav} />
+          <TodayTimeline rows={profileTimeline} onNavigate={nav} />
         </Animated.View>
 
         {/* ── Connect / Shop / Rewards teaser ── */}
@@ -1222,6 +1486,26 @@ const mainStyles = StyleSheet.create({
     lineHeight: 18,
     marginTop: 6,
   },
+  statusRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginTop: 10,
+  },
+  statusChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  statusChipText: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 11,
+    letterSpacing: 0.1,
+  },
   headerActions: {
     flexDirection: "row",
     alignItems: "center",
@@ -1412,6 +1696,96 @@ const sheet = StyleSheet.create({
   nbaButtonText: {
     fontFamily: "Inter_600SemiBold",
     fontSize: 15,
+  },
+  // One action
+  oneActionCheck: {
+    width: 28,
+    height: 28,
+    borderRadius: 9,
+    borderWidth: 1.5,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 1,
+  },
+  leverChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: 5,
+    marginTop: 10,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  leverChipText: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 11,
+    letterSpacing: 0.2,
+  },
+  // Main insight
+  insightHeadline: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 19,
+    letterSpacing: -0.3,
+    marginTop: 10,
+    marginBottom: 8,
+  },
+  insightBody: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 13.5,
+    lineHeight: 20,
+  },
+  connRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  connText: {
+    flex: 1,
+    fontFamily: "Inter_500Medium",
+    fontSize: 12.5,
+    lineHeight: 17,
+  },
+  // Pillar quick action
+  pillarActionBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 6,
+    marginTop: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 11,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  pillarActionText: {
+    flex: 1,
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 12,
+    letterSpacing: -0.1,
+  },
+  // Coach quick-questions
+  quickQRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginBottom: 14,
+  },
+  quickQChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  quickQText: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 12.5,
+    letterSpacing: -0.1,
   },
   // Pillar grid
   pillarGrid: {

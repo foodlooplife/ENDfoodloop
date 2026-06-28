@@ -125,6 +125,59 @@ export function staticMapUrl(
   return `https://${domain}/api/maps/static?${params.toString()}`;
 }
 
+// Offline DACH city → coordinate lookup so the Today screen can show contextual
+// weather from the onboarding profile city WITHOUT ever requesting location
+// permission. Falls back to München. Keys are lower-cased, diacritics-folded.
+const DACH_CITY_COORDS: Record<string, LatLng> = {
+  munchen: { lat: 48.137, lng: 11.575 },
+  munich: { lat: 48.137, lng: 11.575 },
+  berlin: { lat: 52.52, lng: 13.405 },
+  hamburg: { lat: 53.551, lng: 9.993 },
+  koln: { lat: 50.938, lng: 6.96 },
+  cologne: { lat: 50.938, lng: 6.96 },
+  frankfurt: { lat: 50.11, lng: 8.682 },
+  stuttgart: { lat: 48.776, lng: 9.182 },
+  dusseldorf: { lat: 51.228, lng: 6.773 },
+  leipzig: { lat: 51.34, lng: 12.375 },
+  dresden: { lat: 51.05, lng: 13.738 },
+  hannover: { lat: 52.376, lng: 9.732 },
+  nurnberg: { lat: 49.452, lng: 11.077 },
+  bremen: { lat: 53.079, lng: 8.802 },
+  freiburg: { lat: 47.999, lng: 7.842 },
+  wien: { lat: 48.208, lng: 16.373 },
+  vienna: { lat: 48.208, lng: 16.373 },
+  graz: { lat: 47.071, lng: 15.439 },
+  linz: { lat: 48.306, lng: 14.286 },
+  salzburg: { lat: 47.811, lng: 13.055 },
+  innsbruck: { lat: 47.269, lng: 11.404 },
+  zurich: { lat: 47.377, lng: 8.541 },
+  bern: { lat: 46.948, lng: 7.447 },
+  basel: { lat: 47.559, lng: 7.588 },
+  genf: { lat: 46.204, lng: 6.143 },
+  geneva: { lat: 46.204, lng: 6.143 },
+};
+
+const MUNICH: LatLng = { lat: 48.137, lng: 11.575 };
+
+/**
+ * Resolve a profile city name to coordinates from an offline DACH lookup. Never
+ * touches the network and never requests location permission. Defaults to
+ * München for empty/unknown cities so the weather layer always has a coord.
+ */
+export function cityToCoords(city: string | null | undefined): LatLng {
+  if (!city) return MUNICH;
+  const key = city
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/ä/g, "a")
+    .replace(/ö/g, "o")
+    .replace(/ü/g, "u")
+    .replace(/ß/g, "ss");
+  return DACH_CITY_COORDS[key] ?? MUNICH;
+}
+
 export interface GeocodeResult {
   lat: number;
   lng: number;

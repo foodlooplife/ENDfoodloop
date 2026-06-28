@@ -146,3 +146,15 @@ export function weatherSummary(weather: WeatherData | null): string | null {
   if (weather.uvIndex >= 1) parts.push(`UV ${weather.uvIndex}`);
   return parts.join(" · ");
 }
+
+/** Feather icon name (monochrome) for a WMO weather code. */
+export function weatherIcon(code: number): string {
+  if (code === 0) return "sun";
+  if (code <= 3) return "cloud";
+  if (code >= 45 && code <= 48) return "align-justify"; // fog
+  if (code >= 71 && code <= 77) return "cloud-snow";
+  if (code >= 85 && code <= 86) return "cloud-snow";
+  if (code >= 95) return "cloud-lightning";
+  if (code >= 51) return "cloud-rain";
+  return "cloud";
+}

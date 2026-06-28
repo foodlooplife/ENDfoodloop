@@ -92,7 +92,7 @@ export default function CoachScreen() {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [score, coachRole, history]);
-  const { intent, productId } = useLocalSearchParams<{ intent?: string; productId?: string }>();
+  const { intent, productId, q } = useLocalSearchParams<{ intent?: string; productId?: string; q?: string }>();
 
   // Build a compact, read-only rehab snapshot for the Coach when an active
   // case exists. This is derived purely from engine outputs — the Coach reads
@@ -121,10 +121,11 @@ export default function CoachScreen() {
 
   useEffect(() => {
     if (intent === "ask") {
+      if (q) setInput(q);
       const t = setTimeout(() => inputRef.current?.focus(), 350);
       return () => clearTimeout(t);
     }
-  }, [intent]);
+  }, [intent, q]);
 
   // Voice transcript → send through the exact same coach pipeline as typed messages.
   const onTranscript = useCallback(
