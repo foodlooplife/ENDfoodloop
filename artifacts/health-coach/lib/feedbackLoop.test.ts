@@ -6,6 +6,7 @@ import {
   runEffect,
   workoutEffect,
 } from "./feedbackLoop";
+import { computeScore } from "./scoreEngine";
 import {
   DayMetrics,
   FoodLog,
@@ -305,4 +306,75 @@ test("same inputs produce a deeply equal output (deterministic)", () => {
   const a = applyActionsToDay(baseDay(), actions);
   const b = applyActionsToDay(baseDay(), actions);
   assert.deepEqual(a, b);
+});
+
+// ---- end-to-end: action -> recomputed Biological Score ----
+//
+// These tests close the integration gap: they prove a completed action does
+// not just shift raw metrics, but actually flows through the SAME recompute
+// path FoodLoopContext uses (`applyActionsToDay` -> `computeScore`) into a
+// different total score. The context computes the score as
+// `computeScore(today, baseHistory.slice(0, -1))` — i.e. the history passed to
+// the engine EXCLUDES today (today is the first arg). We mirror that here.
+
+/** A deterministic prior-day history (excludes today, like the context path). */
+function priorHistory(n = 28): DayMetrics[] {
+  const days: DayMetrics[] = [];
+  for (let i = 0; i < n; i++) {
+    const dd = String(i + 1).padStart(2, "0");
+    days.push(baseDay({ date: `2026-05-${dd}` }));
+  }
+  return days;
+}
+
+/** Mirror the context recompute path for a base day + its actions. */
+function scoreWith(base: DayMetrics, actions: Parameters<typeof applyActionsToDay>[1]) {
+  const hist = priorHistory();
+  const today = applyActionsToDay(base, actions);
+  return computeScore(today, hist);
+}
+
+test("a completed Fuel meal raises the recomputed Biological Score", () => {
+  const base = baseDay();
+  const noAction = scoreWith(base, {});
+  // Meal pushes protein 80->130 (target), fiber 20->30 (target) and calories
+  // 1800->2200 (target) — all three Fuel inputs improve, so total must rise.
+  const withAction = scoreWith(base, {
+    loggedMeals: [meal(TODAY, 50, 10, 400)],
+  });
+  assert.ok(
+    withAction.total > noAction.total,
+    `expected total to rise, got ${noAction.total} -> ${withAction.total}`,
+  );
+  assert.ok(withAction.pillars.fuel.score > noAction.pillars.fuel.score);
+});
+
+test("a completed Mind protocol (breathwork) raises the recomputed score", () => {
+  const base = baseDay();
+  const noAction = scoreWith(base, {});
+  // Breathwork flips mind_adherence 40 -> 90 with no side effects.
+  const withAction = scoreWith(base, {
+    protocolCompletions: [protocol(TODAY, { breathworkDone: true })],
+  });
+  assert.ok(
+    withAction.total > noAction.total,
+    `expected total to rise, got ${noAction.total} -> ${withAction.total}`,
+  );
+  assert.ok(withAction.pillars.mind.score > noAction.pillars.mind.score);
+});
+
+test("an off-day action produces NO change in the recomputed score", () => {
+  const base = baseDay();
+  const noAction = scoreWith(base, {});
+  // Same actions, but dated YESTERDAY: date-gating must yield an identical
+  // score (verified at the score level, not just the metric level).
+  const offDay = scoreWith(base, {
+    loggedMeals: [meal(YESTERDAY, 50, 10, 400)],
+    foodLogs: [foodLog(YESTERDAY)],
+    workoutSessions: [workout(YESTERDAY)],
+    runSessions: [run(YESTERDAY)],
+    protocolCompletions: [protocol(YESTERDAY, { protein: 50, breathworkDone: true })],
+  });
+  assert.equal(offDay.total, noAction.total);
+  assert.deepEqual(offDay, noAction);
 });
