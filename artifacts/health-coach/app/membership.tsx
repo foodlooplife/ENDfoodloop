@@ -15,6 +15,7 @@ import type {
   EntitlementTier,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Linking from "expo-linking";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
@@ -22,6 +23,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Animated,
+  AppState,
   Platform,
   Pressable,
   ScrollView,
@@ -84,6 +86,14 @@ const UNLOCK_FEATURES: Partial<Record<EntitlementTier, string[]>> = {
 };
 
 const UNLOCK_DISMISS_MS = 4000;
+
+/**
+ * Persisted marker that a Stripe checkout/portal browser session was opened
+ * but the resulting entitlement sync has not yet completed. It survives an app
+ * force-quit, so on the next launch (or whenever the membership screen regains
+ * focus) we can re-run the sync and never leave the user stuck on a stale tier.
+ */
+const CHECKOUT_PENDING_KEY = "foodloop_checkout_pending_v1";
 
 function UnlockCard({
   tier,
@@ -261,6 +271,9 @@ export default function MembershipScreen() {
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showUnlock, setShowUnlock] = useState(false);
+  // Guards the recovery sync so a focus + AppState "active" burst (or repeated
+  // resumes) can't fire overlapping syncs.
+  const recoveringRef = useRef(false);
 
   // Reactively detect the ?success=1 param — it can arrive after mount
   // when the membership screen is already open during checkout.
@@ -303,6 +316,10 @@ export default function MembershipScreen() {
     } catch {
       refresh();
     } finally {
+      // The sync has resolved (or failed and fallen back to a cache refresh),
+      // so the pending checkout is no longer in-flight. Clear the persisted
+      // marker so we don't re-sync forever on every focus/resume.
+      await AsyncStorage.removeItem(CHECKOUT_PENDING_KEY).catch(() => {});
       setSyncing(false);
       // Show the unlock confirmation card as soon as checkout succeeds.
       // This is the authoritative trigger on native (ASWebAuthenticationSession
@@ -313,6 +330,10 @@ export default function MembershipScreen() {
 
   const openInBrowser = useCallback(
     async (url: string, returnUrl: string, isCheckout = false) => {
+      // Persist that a billing session is in-flight BEFORE handing control to
+      // the external browser. If the app is force-quit while Stripe is open or
+      // mid-sync, this marker survives and triggers a recovery sync on relaunch.
+      await AsyncStorage.setItem(CHECKOUT_PENDING_KEY, "1").catch(() => {});
       if (Platform.OS === "web") {
         window.location.href = url;
         return;
@@ -325,11 +346,48 @@ export default function MembershipScreen() {
       if (result.type === "success") {
         await syncAndRefresh();
       } else {
+        // User dismissed without completing — no pending sync to recover.
+        await AsyncStorage.removeItem(CHECKOUT_PENDING_KEY).catch(() => {});
         refresh();
       }
     },
     [refresh, syncAndRefresh],
   );
+
+  /**
+   * Recovery for an interrupted checkout. If the app was force-quit while the
+   * Stripe browser was open or while POST /billing/sync was in flight, the
+   * in-memory `syncing` state and any optimistic cache update are lost, but the
+   * persisted CHECKOUT_PENDING_KEY marker survives. On mount (relaunch) and
+   * whenever the app returns to the foreground, re-run the sync so the
+   * membership screen never gets stuck showing a stale tier.
+   */
+  const recoverPendingCheckout = useCallback(async () => {
+    if (recoveringRef.current) return;
+    let pending: string | null = null;
+    try {
+      pending = await AsyncStorage.getItem(CHECKOUT_PENDING_KEY);
+    } catch {
+      pending = null;
+    }
+    if (pending !== "1") return;
+    recoveringRef.current = true;
+    try {
+      await syncAndRefresh();
+    } finally {
+      recoveringRef.current = false;
+    }
+  }, [syncAndRefresh]);
+
+  useEffect(() => {
+    // Run once on mount (covers the relaunch-after-kill case) and again every
+    // time the app transitions back to "active".
+    recoverPendingCheckout();
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") recoverPendingCheckout();
+    });
+    return () => sub.remove();
+  }, [recoverPendingCheckout]);
 
   const onSubscribe = useCallback(
     async (plan: BillingPlan) => {
