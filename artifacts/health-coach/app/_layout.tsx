@@ -55,6 +55,10 @@ function RootLayoutNav() {
         options={{ headerShown: false, presentation: "card" }}
       />
       <Stack.Screen
+        name="rewards"
+        options={{ title: "Rewards", presentation: "card" }}
+      />
+      <Stack.Screen
         name="wallet"
         options={{ title: "Wallet", presentation: "card" }}
       />

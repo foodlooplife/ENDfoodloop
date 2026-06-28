@@ -10,7 +10,16 @@ import React, {
 
 import { applyActionsToDay } from "@/lib/feedbackLoop";
 import { buildDailyPlan, buildRecommendations } from "@/lib/recommendations";
-import { computeScore } from "@/lib/scoreEngine";
+import { buildScoreSeries, computeScore } from "@/lib/scoreEngine";
+import {
+  buildRedemption,
+  canRedeem,
+  computeEarnEntries,
+  EARN_WINDOW_DAYS,
+  rewardCatalogItem,
+  RewardContext,
+  rewardsBalance,
+} from "@/lib/rewardsEngine";
 import {
   annaProfile,
   defaultAudit,
@@ -72,6 +81,8 @@ import {
   ProductUsageEvent,
   PurchaseEvent,
   Recommendation,
+  RewardEarnEntry,
+  RewardRedemption,
   RunSession,
   ScoreResult,
   SessionRating,
@@ -100,6 +111,10 @@ interface FoodLoopState {
   productDismissals: Record<string, number>;
   walletEntries: WalletEntry[];
   walletAvailableCents: number;
+  rewardEarnEntries: RewardEarnEntry[];
+  rewardRedemptions: RewardRedemption[];
+  rewardsPoints: number;
+  rewardsEarnedTotal: number;
   scoreImpact: ImpactSummary;
   shopRecommendations: ProductRecommendation[];
   topShopRec: ProductRecommendation | null;
@@ -156,6 +171,7 @@ interface FoodLoopState {
   removeFromCart: (id: string) => void;
   clearCart: () => void;
   checkout: (useCredit: boolean) => PurchaseEvent[];
+  redeemReward: (itemId: string) => boolean;
   markRoutineAdded: (purchaseId: string) => void;
   logProductUsage: (
     args: Omit<Parameters<typeof buildUsageEvent>[0], "date">,
@@ -193,6 +209,7 @@ interface Persisted {
   productUsage: ProductUsageEvent[];
   productDismissals: Record<string, number>;
   walletEntries: WalletEntry[];
+  rewardRedemptions: RewardRedemption[];
   bookings: Booking[];
   sessionRatings: SessionRating[];
   partnerSuggestions: PartnerSuggestion[];
@@ -296,6 +313,9 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     Record<string, number>
   >({});
   const [walletEntries, setWalletEntries] = useState<WalletEntry[]>(demoWallet);
+  const [rewardRedemptions, setRewardRedemptions] = useState<
+    RewardRedemption[]
+  >([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [sessionRatings, setSessionRatings] = useState<SessionRating[]>([]);
   const [partnerSuggestions, setPartnerSuggestions] = useState<
@@ -356,6 +376,54 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const walletAvail = useMemo(
     () => walletAvailableCents(walletEntries),
     [walletEntries],
+  );
+
+  // ---- Rewards: deterministically derived earn ledger ------------------------
+  // Earn entries are a pure function of state (never persisted), so a reload can
+  // never double-award. The score series feeds the consistency / improvement
+  // rules; everything else reads the central action state.
+  const rewardEarnEntries = useMemo<RewardEarnEntry[]>(() => {
+    const series = buildScoreSeries(history, EARN_WINDOW_DAYS + 1);
+    const ctx: RewardContext = {
+      todayDate: today.date,
+      history: history.map((d) => ({
+        date: d.date,
+        sleepDuration: d.sleepDuration,
+        subjectiveRecovery: d.subjectiveRecovery,
+      })),
+      scoreSeries: series,
+      checkin,
+      loggedMeals,
+      foodLogs,
+      workoutSessions,
+      runSessions,
+      protocolCompletions,
+      bookings,
+      joinedChallenges,
+      challenges: demoChallenges,
+    };
+    return computeEarnEntries(ctx);
+  }, [
+    history,
+    today.date,
+    checkin,
+    loggedMeals,
+    foodLogs,
+    workoutSessions,
+    runSessions,
+    protocolCompletions,
+    bookings,
+    joinedChallenges,
+  ]);
+
+  const rewardsEarnedTotal = useMemo(
+    () => rewardEarnEntries.reduce((s, e) => s + e.points, 0),
+    [rewardEarnEntries],
+  );
+
+  const rewardsPoints = useMemo(
+    () => rewardsBalance(rewardEarnEntries, rewardRedemptions),
+    [rewardEarnEntries, rewardRedemptions],
   );
 
   const shopRecommendations = useMemo<ProductRecommendation[]>(() => {
@@ -428,6 +496,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           if (p.productUsage) setProductUsage(p.productUsage);
           if (p.productDismissals) setProductDismissals(p.productDismissals);
           if (p.walletEntries?.length) setWalletEntries(p.walletEntries);
+          if (p.rewardRedemptions?.length)
+            setRewardRedemptions(p.rewardRedemptions);
           if (p.bookings) setBookings(p.bookings);
           if (p.sessionRatings) setSessionRatings(p.sessionRatings);
           if (p.partnerSuggestions) setPartnerSuggestions(p.partnerSuggestions);
@@ -476,6 +546,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         sources,
         completedPlan: plan.filter((a) => a.done).map((a) => a.id),
         cart,
+        rewardRedemptions,
         purchases,
         productUsage,
         productDismissals,
@@ -504,7 +575,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       };
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(() => {});
     },
-    [profile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, checkin, loggedMeals, foodLogs, mealFavorites, fuelIntakes, workoutSessions, runSessions, protocolCompletions],
+    [profile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, checkin, loggedMeals, foodLogs, mealFavorites, fuelIntakes, workoutSessions, runSessions, protocolCompletions],
   );
 
   const submitCheckin = useCallback(
@@ -895,6 +966,28 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     [baseHistory, cart, walletEntries, purchases, persist],
   );
 
+  const redeemReward = useCallback(
+    (itemId: string) => {
+      const item = rewardCatalogItem(itemId);
+      if (!item) return false;
+      if (!canRedeem(item, rewardsPoints)) return false;
+      const date = baseHistory[baseHistory.length - 1].date;
+      const { redemption, walletEntry } = buildRedemption(item, date);
+      const nextRedemptions = [...rewardRedemptions, redemption];
+      const nextWallet = walletEntry
+        ? [...walletEntries, walletEntry]
+        : walletEntries;
+      setRewardRedemptions(nextRedemptions);
+      if (walletEntry) setWalletEntries(nextWallet);
+      persist({
+        rewardRedemptions: nextRedemptions,
+        walletEntries: nextWallet,
+      });
+      return true;
+    },
+    [rewardsPoints, rewardRedemptions, walletEntries, baseHistory, persist],
+  );
+
   const markRoutineAdded = useCallback(
     (purchaseId: string) => {
       setPurchases((prev) => {
@@ -1121,6 +1214,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     setProductUsage([]);
     setProductDismissals({});
     setWalletEntries(demoWallet);
+    setRewardRedemptions([]);
     setBookings([]);
     setSessionRatings([]);
     setPartnerSuggestions([]);
@@ -1145,6 +1239,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       productUsage: [],
       productDismissals: {},
       walletEntries: demoWallet,
+      rewardRedemptions: [],
       bookings: [],
       sessionRatings: [],
       partnerSuggestions: [],
@@ -1182,6 +1277,10 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     productDismissals,
     walletEntries,
     walletAvailableCents: walletAvail,
+    rewardEarnEntries,
+    rewardRedemptions,
+    rewardsPoints,
+    rewardsEarnedTotal,
     scoreImpact,
     shopRecommendations,
     topShopRec,
@@ -1234,6 +1333,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     removeFromCart,
     clearCart,
     checkout,
+    redeemReward,
     markRoutineAdded,
     logProductUsage,
     dismissProduct,

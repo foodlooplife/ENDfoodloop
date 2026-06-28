@@ -166,6 +166,12 @@ export default function ProfileScreen() {
             onPress={() => router.push("/prevention")}
           />
           <ControlRow
+            icon="gift"
+            label="Rewards öffnen"
+            color={c.ink}
+            onPress={() => router.push("/rewards")}
+          />
+          <ControlRow
             icon="credit-card"
             label="Wallet öffnen"
             color={c.green}

@@ -1,9 +1,10 @@
 import { Feather } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 import React, { useMemo } from "react";
-import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Badge, Card, SectionHeader, withAlpha } from "@/components/ui";
+import { Badge, Card, SectionHeader, tapFeedback, withAlpha } from "@/components/ui";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { WalletEntry, WalletEntryType } from "@/lib/types";
@@ -20,7 +21,8 @@ function signedEuro(e: WalletEntry) {
 export default function WalletScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const { walletEntries } = useFoodLoop();
+  const router = useRouter();
+  const { walletEntries, rewardsPoints } = useFoodLoop();
 
   const meta: Record<WalletEntryType, { color: string; icon: React.ComponentProps<typeof Feather>["name"]; label: string }> = {
     credit: { color: c.green, icon: "arrow-down-left", label: "Gutschrift" },
@@ -103,6 +105,30 @@ export default function WalletScreen() {
             </Text>
           </Card>
         </View>
+
+        {/* Rewards bridge */}
+        <Pressable
+          onPress={() => {
+            tapFeedback();
+            router.push("/rewards");
+          }}
+          style={{ marginTop: 12 }}
+        >
+          <Card style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+            <View style={[styles.icon, { width: 42, height: 42, borderRadius: 13, backgroundColor: withAlpha(c.ink, 0.06) }]}>
+              <Feather name="gift" size={20} color={c.ink} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: c.ink }}>
+                FoodLoop Rewards
+              </Text>
+              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.secondary, marginTop: 2 }}>
+                {rewardsPoints.toLocaleString("de-DE")} Punkte · gegen Guthaben einlösen
+              </Text>
+            </View>
+            <Feather name="chevron-right" size={20} color={c.tertiary} />
+          </Card>
+        </Pressable>
 
         <View style={{ height: 26 }} />
         <SectionHeader title="Verlauf" />

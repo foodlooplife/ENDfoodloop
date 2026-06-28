@@ -4,3 +4,4 @@
 - [Screenshots blocked by LaunchSequence](screenshot-launch-sequence.md) — app_preview reloads re-trigger the one-time launch wordmark/splash overlay and often capture only the logo; verify via typecheck + clean bundle, not screenshots.
 - [Breathwork effect mapping](breathwork-effect-mapping.md) — Mind actions move only the metric they honestly influence (breathwork→Mind adherence, walk→Move steps); never back-door a Recover bump.
 - [Consent block hydrate merge](consent-block-hydrate-merge.md) — new defaultConsents blocks need a hydrate merge over defaults by id, or returning users silently never get the new opt-in.
+- [Rewards ledger design](rewards-ledger-design.md) — FoodLoop rewards: earn entries are DERIVED (never persisted, stable idempotency keys) so reloads can't double-award; only redemptions persist; credit goes through wallet path.

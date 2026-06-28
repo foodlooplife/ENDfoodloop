@@ -556,6 +556,76 @@ export interface WalletEntry {
   relatedBooking?: string;
 }
 
+// ============================================================
+// Rewards system (earn & redeem)
+// ------------------------------------------------------------
+// Points are EARNED deterministically for healthy behaviour (derived purely
+// from the central state — never stored, so reloads can never double-award) and
+// REDEEMED for demo perks. Redemptions that grant a wallet credit flow through
+// the existing wallet-credit path, so a redeemed discount is usable in the shop
+// checkout demo. Everything stays a demo — no real payment.
+// ============================================================
+
+/** Which deterministic behaviour earned the points. */
+export type RewardRuleId =
+  | "checkin"
+  | "meal"
+  | "breathwork"
+  | "workout"
+  | "sleep"
+  | "recovery"
+  | "booking"
+  | "challenge"
+  | "consistency"
+  | "improvement";
+
+/**
+ * A single earned-points entry. DERIVED from state, never persisted — its `id`
+ * is a stable idempotency key (per action/day) so recomputing on reload yields
+ * exactly the same ledger (no double-award).
+ */
+export interface RewardEarnEntry {
+  id: string; // stable idempotency key, e.g. "earn:meal:2026-06-28"
+  ruleId: RewardRuleId;
+  points: number;
+  label: string;
+  date: string; // YYYY-MM-DD
+  pillar?: PillarKey;
+}
+
+/** What a redemption category maps to (drives the catalog sections + icon). */
+export type RewardCategory =
+  | "shop"
+  | "supplement"
+  | "partner"
+  | "recover"
+  | "coaching"
+  | "corporate";
+
+/** A redeemable catalog option (demo). */
+export interface RewardCatalogItem {
+  id: string;
+  title: string;
+  detail: string;
+  category: RewardCategory;
+  pointsCost: number;
+  /** Wallet credit granted on redemption (cents). 0 = perk only, no credit. */
+  creditCents: number;
+  icon: string; // Feather icon
+}
+
+/** A persisted redemption — the only stored half of the rewards ledger. */
+export interface RewardRedemption {
+  id: string;
+  itemId: string;
+  title: string;
+  pointsCost: number;
+  creditCents: number;
+  date: string; // YYYY-MM-DD
+  at: number;
+  walletEntryId?: string; // links to the wallet credit it created (if any)
+}
+
 /** Aggregated, anonymized corporate cohort. avgScore is null when members < minN. */
 export interface CorporateCohort {
   id: string;
