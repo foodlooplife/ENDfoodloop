@@ -28,6 +28,8 @@ tags:
     description: Community challenges and feed
   - name: partner
     description: Partner-facing dashboard and reporting
+  - name: mail
+    description: Transactional email (welcome, weekly review, magic link, report, invoice)
 paths:
   /healthz:
     get:
@@ -108,6 +110,51 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "403":
           description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /mail/welcome:
+    post:
+      operationId: sendWelcomeMail
+      tags: [mail]
+      summary: Send the welcome email to the current user
+      description: >
+        (Re)sends the transactional welcome email to the authenticated user's
+        own verified address. The welcome email is normally sent automatically
+        on first sign-in; this endpoint is a manual re-send.
+      responses:
+        "200":
+          description: Send result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MailSendResult"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /mail/weekly-review:
+    post:
+      operationId: sendWeeklyReviewMail
+      tags: [mail]
+      summary: Send the weekly review email to the current user
+      description: >
+        Sends the weekly review email to the authenticated user's own verified
+        address. Detailed health values are only included when the user has
+        granted the email health-details consent; otherwise a privacy-safe
+        summary is sent that points back into the app.
+      responses:
+        "200":
+          description: Send result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MailSendResult"
+        "401":
+          description: Unauthorized
           content:
             application/json:
               schema:
@@ -648,3 +695,29 @@ components:
         - id
         - content
         - likes
+
+    # ----- Mail -----
+    MailSendResult:
+      type: object
+      properties:
+        status:
+          type: string
+          description: >
+            sent = handed off to the provider; skipped = no provider configured
+            or nothing to send; failed = provider rejected after retries.
+          enum: [sent, skipped, failed]
+        template:
+          type: string
+        provider:
+          type: string
+          nullable: true
+        id:
+          type: string
+          description: Provider message id, when available.
+          nullable: true
+        error:
+          type: string
+          nullable: true
+      required:
+        - status
+        - template

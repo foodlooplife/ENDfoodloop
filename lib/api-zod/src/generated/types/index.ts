@@ -19,6 +19,8 @@ export * from './healthConnectionStatus';
 export * from './healthMetric';
 export * from './healthProvider';
 export * from './healthStatus';
+export * from './mailSendResult';
+export * from './mailSendResultStatus';
 export * from './partner';
 export * from './partnerEvent';
 export * from './pillar';

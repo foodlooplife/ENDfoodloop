@@ -2,6 +2,8 @@ import type { Request, Response, NextFunction, RequestHandler } from "express";
 import { getAuth, clerkClient } from "@clerk/express";
 import { eq } from "drizzle-orm";
 import { db, usersTable, type User, type UserRole } from "@workspace/db";
+import { sendWelcomeEmail } from "./mail";
+import { logger } from "./logger";
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -67,6 +69,15 @@ export const requireAuth: RequestHandler = async (
         })
         .returning();
       user = inserted[0];
+
+      // Fire the welcome email best-effort: it must never block or fail the
+      // request that triggered provisioning. The mailer itself is fault
+      // tolerant (retries + skips when no provider is configured).
+      if (user) {
+        void sendWelcomeEmail(user.email, { name: user.name }).catch((err) => {
+          logger.warn({ err }, "welcome email failed");
+        });
+      }
     }
 
     if (!user) {

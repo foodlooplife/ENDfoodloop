@@ -255,3 +255,25 @@ export interface FeedPost {
   createdAt?: string;
 }
 
+/**
+ * sent = handed off to the provider; skipped = no provider configured or nothing to send; failed = provider rejected after retries.
+ */
+export type MailSendResultStatus = typeof MailSendResultStatus[keyof typeof MailSendResultStatus];
+
+
+export const MailSendResultStatus = {
+  sent: 'sent',
+  skipped: 'skipped',
+  failed: 'failed',
+} as const;
+
+export interface MailSendResult {
+  /** sent = handed off to the provider; skipped = no provider configured or nothing to send; failed = provider rejected after retries. */
+  status: MailSendResultStatus;
+  template: string;
+  provider?: string | null;
+  /** Provider message id, when available. */
+  id?: string | null;
+  error?: string | null;
+}
+

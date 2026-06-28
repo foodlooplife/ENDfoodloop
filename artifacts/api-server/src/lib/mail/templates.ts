@@ -1,0 +1,317 @@
+/**
+ * Transactional email templates for FoodLoop.
+ *
+ * Every template returns a fully-rendered { subject, html, text } so the mailer
+ * stays provider-agnostic. The design mirrors the app: German copy, strictly
+ * monochrome (black & white), calm typography. No external assets or remote
+ * images so the mails render identically everywhere.
+ *
+ * Privacy: templates NEVER embed sensitive health values unless the caller has
+ * already checked consent and passes them in explicitly (see WeeklyReviewData
+ * `details`). Without details the weekly review degrades to a generic nudge.
+ */
+
+export interface RenderedEmail {
+  subject: string;
+  html: string;
+  text: string;
+}
+
+const APP_NAME = "FoodLoop";
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/**
+ * Shared monochrome shell. `bodyHtml` is trusted, pre-escaped markup built by
+ * the individual templates.
+ */
+function layout(opts: {
+  preheader: string;
+  heading: string;
+  bodyHtml: string;
+}): string {
+  return `<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light only" />
+  </head>
+  <body style="margin:0;padding:0;background:#ffffff;">
+    <span style="display:none!important;opacity:0;color:transparent;height:0;width:0;overflow:hidden;">${escapeHtml(
+      opts.preheader,
+    )}</span>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;">
+      <tr>
+        <td align="center" style="padding:40px 16px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;color:#0a0a0a;">
+            <tr>
+              <td style="padding-bottom:28px;">
+                <span style="font-size:15px;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;color:#0a0a0a;">${APP_NAME}</span>
+              </td>
+            </tr>
+            <tr>
+              <td style="font-size:24px;line-height:1.25;font-weight:700;color:#0a0a0a;padding-bottom:18px;">${escapeHtml(
+                opts.heading,
+              )}</td>
+            </tr>
+            <tr>
+              <td style="font-size:16px;line-height:1.6;color:#1a1a1a;">${opts.bodyHtml}</td>
+            </tr>
+            <tr>
+              <td style="padding-top:36px;border-top:1px solid #e5e5e5;margin-top:24px;font-size:12px;line-height:1.6;color:#8a8a8a;">
+                Du erhältst diese E-Mail, weil du ein ${APP_NAME}-Konto hast.<br />
+                ${APP_NAME} ersetzt keine medizinische Beratung.
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
+}
+
+function button(label: string, url: string): string {
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0;">
+    <tr><td style="border-radius:12px;background:#0a0a0a;">
+      <a href="${escapeHtml(
+        url,
+      )}" style="display:inline-block;padding:14px 26px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:12px;">${escapeHtml(
+        label,
+      )}</a>
+    </td></tr>
+  </table>`;
+}
+
+function greeting(name?: string | null): string {
+  return name && name.trim() ? `Hallo ${name.trim()}` : "Hallo";
+}
+
+// ---------------------------------------------------------------------------
+// Welcome
+// ---------------------------------------------------------------------------
+
+export interface WelcomeData {
+  name?: string | null;
+}
+
+export function renderWelcome(data: WelcomeData): RenderedEmail {
+  const hi = greeting(data.name);
+  const subject = `Willkommen bei ${APP_NAME}`;
+  const preheader = "Dein Biological Score wartet auf dich.";
+  const bodyHtml = `
+    <p style="margin:0 0 16px;">${escapeHtml(hi)}, schön, dass du da bist.</p>
+    <p style="margin:0 0 16px;">${APP_NAME} verwandelt deine täglichen Gesundheitswerte in einen verständlichen <strong>Biological Score</strong> &mdash; und sagt dir jeden Tag, was du konkret tun kannst.</p>
+    <p style="margin:0 0 16px;">So startest du:</p>
+    <ul style="margin:0 0 16px;padding-left:20px;">
+      <li style="margin-bottom:8px;">Verbinde deine Datenquellen oder mach den täglichen Check-in.</li>
+      <li style="margin-bottom:8px;">Sieh dir deine vier Säulen an: Recover, Move, Fuel, Mind.</li>
+      <li style="margin-bottom:8px;">Lass dir vom AI-Coach deinen Score erklären.</li>
+    </ul>
+    <p style="margin:0;">Öffne die App, um loszulegen.</p>`;
+  const text = [
+    `${hi}, schön, dass du da bist.`,
+    "",
+    `${APP_NAME} verwandelt deine täglichen Gesundheitswerte in einen verständlichen Biological Score und sagt dir jeden Tag, was du konkret tun kannst.`,
+    "",
+    "So startest du:",
+    "- Verbinde deine Datenquellen oder mach den täglichen Check-in.",
+    "- Sieh dir deine vier Säulen an: Recover, Move, Fuel, Mind.",
+    "- Lass dir vom AI-Coach deinen Score erklären.",
+    "",
+    "Öffne die App, um loszulegen.",
+  ].join("\n");
+  return { subject, html: layout({ preheader, heading: subject, bodyHtml }), text };
+}
+
+// ---------------------------------------------------------------------------
+// Weekly review
+// ---------------------------------------------------------------------------
+
+export interface WeeklyReviewDetailRow {
+  label: string;
+  value: string;
+}
+
+export interface WeeklyReviewData {
+  name?: string | null;
+  periodLabel: string;
+  /**
+   * Concrete health values for the week. ONLY pass these when the user has
+   * granted the email health-details consent. When omitted the mail renders a
+   * privacy-safe version with no health values.
+   */
+  details?: WeeklyReviewDetailRow[];
+}
+
+export function renderWeeklyReview(data: WeeklyReviewData): RenderedEmail {
+  const hi = greeting(data.name);
+  const subject = `Dein Wochenrückblick (${data.periodLabel})`;
+  const hasDetails = !!data.details && data.details.length > 0;
+  const preheader = hasDetails
+    ? "Deine Woche in Zahlen."
+    : "Deine Woche wartet in der App.";
+
+  let bodyHtml = `<p style="margin:0 0 16px;">${escapeHtml(
+    hi,
+  )}, hier ist dein Rückblick für ${escapeHtml(data.periodLabel)}.</p>`;
+  const textLines = [
+    `${hi}, hier ist dein Rückblick für ${data.periodLabel}.`,
+    "",
+  ];
+
+  if (hasDetails) {
+    const rows = data
+      .details!.map(
+        (row) =>
+          `<tr>
+            <td style="padding:10px 0;border-bottom:1px solid #eeeeee;font-size:14px;color:#6a6a6a;">${escapeHtml(
+              row.label,
+            )}</td>
+            <td style="padding:10px 0;border-bottom:1px solid #eeeeee;font-size:15px;font-weight:600;color:#0a0a0a;text-align:right;">${escapeHtml(
+              row.value,
+            )}</td>
+          </tr>`,
+      )
+      .join("");
+    bodyHtml += `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 16px;">${rows}</table>`;
+    bodyHtml += `<p style="margin:0;">Öffne die App für die vollständige Auswertung und deinen Plan für die neue Woche.</p>`;
+    for (const row of data.details!) {
+      textLines.push(`${row.label}: ${row.value}`);
+    }
+    textLines.push("");
+    textLines.push(
+      "Öffne die App für die vollständige Auswertung und deinen Plan für die neue Woche.",
+    );
+  } else {
+    bodyHtml += `<p style="margin:0 0 16px;">Deine detaillierten Gesundheitswerte zeigen wir aus Datenschutzgründen nur in der App &mdash; nicht per E-Mail.</p>
+    <p style="margin:0;">Öffne ${escapeHtml(
+      APP_NAME,
+    )}, um deinen vollständigen Wochenrückblick und deinen Plan für die neue Woche zu sehen.</p>`;
+    textLines.push(
+      "Deine detaillierten Gesundheitswerte zeigen wir aus Datenschutzgründen nur in der App, nicht per E-Mail.",
+    );
+    textLines.push("");
+    textLines.push(
+      `Öffne ${APP_NAME}, um deinen vollständigen Wochenrückblick und deinen Plan für die neue Woche zu sehen.`,
+    );
+  }
+
+  return {
+    subject,
+    html: layout({ preheader, heading: "Dein Wochenrückblick", bodyHtml }),
+    text: textLines.join("\n"),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Prepared templates (wired in follow-up tasks)
+// ---------------------------------------------------------------------------
+
+export interface MagicLinkData {
+  name?: string | null;
+  url: string;
+  expiresInMinutes?: number;
+}
+
+export function renderMagicLink(data: MagicLinkData): RenderedEmail {
+  const hi = greeting(data.name);
+  const subject = `Dein Anmelde-Link für ${APP_NAME}`;
+  const minutes = data.expiresInMinutes ?? 15;
+  const preheader = "Tippe auf den Button, um dich anzumelden.";
+  const bodyHtml = `
+    <p style="margin:0 0 16px;">${escapeHtml(
+      hi,
+    )}, tippe auf den Button, um dich bei ${escapeHtml(APP_NAME)} anzumelden.</p>
+    ${button("Jetzt anmelden", data.url)}
+    <p style="margin:0 0 16px;color:#6a6a6a;font-size:14px;">Dieser Link ist ${minutes} Minuten gültig und nur einmal verwendbar.</p>
+    <p style="margin:0;color:#6a6a6a;font-size:14px;">Wenn du das nicht warst, kannst du diese E-Mail ignorieren.</p>`;
+  const text = [
+    `${hi}, melde dich bei ${APP_NAME} an:`,
+    data.url,
+    "",
+    `Dieser Link ist ${minutes} Minuten gültig und nur einmal verwendbar.`,
+    "Wenn du das nicht warst, kannst du diese E-Mail ignorieren.",
+  ].join("\n");
+  return { subject, html: layout({ preheader, heading: "Anmelden", bodyHtml }), text };
+}
+
+export interface ReportData {
+  name?: string | null;
+  title: string;
+  periodLabel: string;
+  url: string;
+}
+
+export function renderReport(data: ReportData): RenderedEmail {
+  const hi = greeting(data.name);
+  const subject = `${data.title} (${data.periodLabel})`;
+  const preheader = "Dein Report ist fertig.";
+  const bodyHtml = `
+    <p style="margin:0 0 16px;">${escapeHtml(hi)}, dein Report &bdquo;${escapeHtml(
+      data.title,
+    )}&ldquo; für ${escapeHtml(data.periodLabel)} ist fertig.</p>
+    ${button("Report öffnen", data.url)}
+    <p style="margin:0;color:#6a6a6a;font-size:14px;">Der Report ist nur über deinen persönlichen Link in der App abrufbar.</p>`;
+  const text = [
+    `${hi}, dein Report "${data.title}" für ${data.periodLabel} ist fertig.`,
+    data.url,
+    "",
+    "Der Report ist nur über deinen persönlichen Link in der App abrufbar.",
+  ].join("\n");
+  return { subject, html: layout({ preheader, heading: data.title, bodyHtml }), text };
+}
+
+export interface InvoiceData {
+  name?: string | null;
+  invoiceNumber: string;
+  amountLabel: string;
+  periodLabel: string;
+  url?: string;
+}
+
+export function renderInvoice(data: InvoiceData): RenderedEmail {
+  const hi = greeting(data.name);
+  const subject = `Rechnung ${data.invoiceNumber}`;
+  const preheader = `Rechnung ${data.invoiceNumber} über ${data.amountLabel}`;
+  const bodyHtml = `
+    <p style="margin:0 0 16px;">${escapeHtml(
+      hi,
+    )}, vielen Dank für deine Nutzung von ${escapeHtml(APP_NAME)}.</p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 16px;">
+      <tr><td style="padding:10px 0;border-bottom:1px solid #eeeeee;font-size:14px;color:#6a6a6a;">Rechnungsnummer</td><td style="padding:10px 0;border-bottom:1px solid #eeeeee;font-size:15px;font-weight:600;color:#0a0a0a;text-align:right;">${escapeHtml(
+        data.invoiceNumber,
+      )}</td></tr>
+      <tr><td style="padding:10px 0;border-bottom:1px solid #eeeeee;font-size:14px;color:#6a6a6a;">Zeitraum</td><td style="padding:10px 0;border-bottom:1px solid #eeeeee;font-size:15px;font-weight:600;color:#0a0a0a;text-align:right;">${escapeHtml(
+        data.periodLabel,
+      )}</td></tr>
+      <tr><td style="padding:10px 0;border-bottom:1px solid #eeeeee;font-size:14px;color:#6a6a6a;">Betrag</td><td style="padding:10px 0;border-bottom:1px solid #eeeeee;font-size:15px;font-weight:600;color:#0a0a0a;text-align:right;">${escapeHtml(
+        data.amountLabel,
+      )}</td></tr>
+    </table>
+    ${data.url ? button("Rechnung ansehen", data.url) : ""}
+    <p style="margin:0;color:#6a6a6a;font-size:14px;">Diese Rechnung dient nur zu deiner Information.</p>`;
+  const textLines = [
+    `${hi}, vielen Dank für deine Nutzung von ${APP_NAME}.`,
+    "",
+    `Rechnungsnummer: ${data.invoiceNumber}`,
+    `Zeitraum: ${data.periodLabel}`,
+    `Betrag: ${data.amountLabel}`,
+  ];
+  if (data.url) {
+    textLines.push("", data.url);
+  }
+  return {
+    subject,
+    html: layout({ preheader, heading: `Rechnung ${data.invoiceNumber}`, bodyHtml }),
+    text: textLines.join("\n"),
+  };
+}

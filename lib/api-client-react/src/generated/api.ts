@@ -22,6 +22,7 @@ import type {
 import type {
   ErrorResponse,
   HealthStatus,
+  MailSendResult,
   UpdateUserRequest,
   User
 } from './api.schemas';
@@ -357,4 +358,146 @@ export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TErr
 
 
 
+
+export const getSendWelcomeMailUrl = () => {
+
+
+
+
+  return `/api/mail/welcome`
+}
+
+/**
+ * (Re)sends the transactional welcome email to the authenticated user's own verified address. The welcome email is normally sent automatically on first sign-in; this endpoint is a manual re-send.
+ * @summary Send the welcome email to the current user
+ */
+export const sendWelcomeMail = async ( options?: RequestInit): Promise<MailSendResult> => {
+
+  return customFetch<MailSendResult>(getSendWelcomeMailUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getSendWelcomeMailMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendWelcomeMail>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendWelcomeMail>>, TError,void, TContext> => {
+
+const mutationKey = ['sendWelcomeMail'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendWelcomeMail>>, void> = () => {
+
+
+          return  sendWelcomeMail(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendWelcomeMailMutationResult = NonNullable<Awaited<ReturnType<typeof sendWelcomeMail>>>
+
+    export type SendWelcomeMailMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Send the welcome email to the current user
+ */
+export const useSendWelcomeMail = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendWelcomeMail>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof sendWelcomeMail>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getSendWelcomeMailMutationOptions(options));
+    }
+
+export const getSendWeeklyReviewMailUrl = () => {
+
+
+
+
+  return `/api/mail/weekly-review`
+}
+
+/**
+ * Sends the weekly review email to the authenticated user's own verified address. Detailed health values are only included when the user has granted the email health-details consent; otherwise a privacy-safe summary is sent that points back into the app.
+ * @summary Send the weekly review email to the current user
+ */
+export const sendWeeklyReviewMail = async ( options?: RequestInit): Promise<MailSendResult> => {
+
+  return customFetch<MailSendResult>(getSendWeeklyReviewMailUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getSendWeeklyReviewMailMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendWeeklyReviewMail>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendWeeklyReviewMail>>, TError,void, TContext> => {
+
+const mutationKey = ['sendWeeklyReviewMail'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendWeeklyReviewMail>>, void> = () => {
+
+
+          return  sendWeeklyReviewMail(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendWeeklyReviewMailMutationResult = NonNullable<Awaited<ReturnType<typeof sendWeeklyReviewMail>>>
+
+    export type SendWeeklyReviewMailMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Send the weekly review email to the current user
+ */
+export const useSendWeeklyReviewMail = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendWeeklyReviewMail>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof sendWeeklyReviewMail>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getSendWeeklyReviewMailMutationOptions(options));
+    }
 

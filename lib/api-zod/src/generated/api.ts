@@ -81,3 +81,29 @@ export const ListUsersResponseItem = zod.object({
 export const ListUsersResponse = zod.array(ListUsersResponseItem)
 
 
+/**
+ * (Re)sends the transactional welcome email to the authenticated user's own verified address. The welcome email is normally sent automatically on first sign-in; this endpoint is a manual re-send.
+ * @summary Send the welcome email to the current user
+ */
+export const SendWelcomeMailResponse = zod.object({
+  "status": zod.enum(['sent', 'skipped', 'failed']).describe('sent = handed off to the provider; skipped = no provider configured or nothing to send; failed = provider rejected after retries.\n'),
+  "template": zod.string(),
+  "provider": zod.string().nullish(),
+  "id": zod.string().nullish().describe('Provider message id, when available.'),
+  "error": zod.string().nullish()
+})
+
+
+/**
+ * Sends the weekly review email to the authenticated user's own verified address. Detailed health values are only included when the user has granted the email health-details consent; otherwise a privacy-safe summary is sent that points back into the app.
+ * @summary Send the weekly review email to the current user
+ */
+export const SendWeeklyReviewMailResponse = zod.object({
+  "status": zod.enum(['sent', 'skipped', 'failed']).describe('sent = handed off to the provider; skipped = no provider configured or nothing to send; failed = provider rejected after retries.\n'),
+  "template": zod.string(),
+  "provider": zod.string().nullish(),
+  "id": zod.string().nullish().describe('Provider message id, when available.'),
+  "error": zod.string().nullish()
+})
+
+

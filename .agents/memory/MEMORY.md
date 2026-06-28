@@ -10,3 +10,4 @@
 - [Today AI operating plan](today-operating-plan.md) — Today is one deterministic daily plan composing existing engines only; old Fokus/Empfohlene/PlanTimeline + plan-done loop deliberately dropped (don't re-add).
 - [Clerk auth in monorepo](clerk-auth-foodloop.md) — Expo (@clerk/expo) + api-server (@clerk/express) auth wiring; gating via expo-router Stack.Protected; identity bridged via /api/me, demo data kept.
 - [Coach roles & proactive entries](coach-roles.md) — Coach personas only re-weight levers + prepend focusLine (never change score); safety runs in every role and rehab/longevity only widen the medical net; proactive entries derived from score + clock.
+- [Transactional mail service](mail-service.md) — Resend via @replit/connectors-sdk proxy; only verified domain is foodloop.life; mailer never throws (skip/retry); health values need email_health_details consent.

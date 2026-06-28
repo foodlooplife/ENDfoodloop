@@ -10,6 +10,7 @@ import connectRouter from "./connect";
 import shopRouter from "./shop";
 import communityRouter from "./community";
 import partnerRouter from "./partner";
+import mailRouter from "./mail";
 import { requireAuth } from "../lib/auth";
 
 const router: IRouter = Router();
@@ -32,5 +33,6 @@ router.use("/connect", requireAuth, connectRouter);
 router.use("/shop", requireAuth, shopRouter);
 router.use("/community", requireAuth, communityRouter);
 router.use("/partner", requireAuth, partnerRouter);
+router.use("/mail", requireAuth, mailRouter);
 
 export default router;
