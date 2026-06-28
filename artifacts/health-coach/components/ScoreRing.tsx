@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet } from "react-native";
 import Animated, {
   Easing,
   interpolate,
@@ -8,58 +8,49 @@ import Animated, {
   useReducedMotion,
   useSharedValue,
   withRepeat,
-  withSequence,
   withTiming,
 } from "react-native-reanimated";
 import Svg, {
   Circle,
+  ClipPath,
   Defs,
   Ellipse,
-  G,
   LinearGradient,
+  Path,
   RadialGradient,
+  Rect,
   Stop,
+  Text as SvgText,
 } from "react-native-svg";
 
 import { useColors } from "@/hooks/useColors";
-import { categoryInterpretation, categoryLabelDE } from "@/lib/scoreEngine";
+import { categoryLabelDE } from "@/lib/scoreEngine";
 import { ScoreCategory } from "@/lib/types";
 
+const AnimatedPath = Animated.createAnimatedComponent(Path);
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
-const AnimatedEllipse = Animated.createAnimatedComponent(Ellipse);
 
 export type OrbPillar = { color: string; value: number };
 
-function colorForCategory(cat: ScoreCategory, c: ReturnType<typeof useColors>) {
+// The liquid is always dark (a narrow grayscale band by category) so the
+// submerged half of the number stays legible in white. Category is read from
+// the FILL LEVEL (empty glass = low vitality, full = peak) + number + label.
+function liquidForCategory(cat: ScoreCategory, c: ReturnType<typeof useColors>) {
   switch (cat) {
-    case "Low":      return c.g6;
-    case "Caution":  return c.g5;
-    case "Balanced": return c.g4;
-    case "Strong":   return c.g2;
-    case "Peak":     return c.g1;
+    case "Low":      return c.g4;
+    case "Caution":  return c.g3;
+    case "Balanced": return c.g2;
+    case "Strong":   return c.g1;
+    case "Peak":     return "#0B0B0C";
   }
 }
-
-// ─── 4D gyroscope rings ───────────────────────────────────────────────────────
-// Three great-circle wireframe rings, each tilted on a different axis and
-// "spinning" in 3D by collapsing their vertical radius through |cos(t)| — the
-// exact projection of a circle rotating in space. Phase-offset + different
-// speeds give a true gyroscope/atom feel; depth is sold by a solid core disc
-// the rings pass behind, plus opacity that dims as each ring turns edge-on.
-const GYRO = [
-  { axis: 0,   duration: 9000  },
-  { axis: 60,  duration: 12500 },
-  { axis: 120, duration: 7200  },
-];
-const FLAT_MIN = 0.12; // never fully collapse — keeps a sliver visible edge-on
 
 export function ScoreRing({
   value,
   category,
   size = 220,
-  stroke = 16,
-  showInterpretation = true,
-  pillars,
+  showInterpretation: _showInterpretation = true,
+  pillars: _pillars,
 }: {
   value: number;
   category: ScoreCategory;
@@ -71,124 +62,118 @@ export function ScoreRing({
   const c = useColors();
   const reduce = useReducedMotion();
   const v = Math.max(0, Math.min(100, value));
-  const accent = colorForCategory(category, c);
+  const f = v / 100;
+  const liquid = liquidForCategory(category, c);
 
-  const mainRadius = (size - stroke) / 2;
-  const circumference = 2 * Math.PI * mainRadius;
-  const center = size / 2;
-  const rCore  = mainRadius * 0.58;          // solid core the rings pass behind
-  const rGyro  = mainRadius - stroke / 2 - 4; // wireframe sphere radius
+  // Instance-unique SVG ids so concurrently-mounted orbs never collide on
+  // clip/gradient defs (e.g. on web during screen transitions).
+  const uid = React.useId().replace(/[^a-zA-Z0-9]/g, "");
+  const id = {
+    glow: `orbGlow_${uid}`,
+    clip: `orbClip_${uid}`,
+    above: `above_${uid}`,
+    below: `below_${uid}`,
+    glass: `glass_${uid}`,
+    liquid: `liquidGrad_${uid}`,
+    depth: `depth_${uid}`,
+  };
 
-  // ── Entry ────────────────────────────────────────────────────────────────
+  // ── Geometry ──────────────────────────────────────────────────────────────
+  const cx = size / 2;
+  const cy = size / 2;
+  const R = size / 2 - 5; // glass sphere radius (leave room for rim glow)
+  const surfaceY = cy + R - f * 2 * R; // final mean liquid line (static per score)
+  const amp = Math.min(7, R * 0.07); // wave amplitude
+  const amp2 = amp * 0.5;
+
+  const numSize = size * 0.3;
+  const numBaseY = cy + numSize * 0.34;
+  const labelSize = Math.max(12, size * 0.062);
+  const labelY = cy + numSize * 0.58 + labelSize;
+
+  // ── Entry (scale + fade) ──────────────────────────────────────────────────
   const entry = useSharedValue(reduce ? 1 : 0);
   useEffect(() => {
     if (reduce) { entry.value = 1; return; }
-    entry.value = withTiming(1, { duration: 850, easing: Easing.out(Easing.cubic) });
+    entry.value = withTiming(1, { duration: 760, easing: Easing.out(Easing.cubic) });
   }, [reduce, entry]);
   const entryStyle = useAnimatedStyle(() => ({
     opacity: entry.value,
-    transform: [{ scale: interpolate(entry.value, [0, 1], [0.86, 1]) }],
+    transform: [{ scale: interpolate(entry.value, [0, 1], [0.9, 1]) }],
   }));
 
-  // ── Main progress arc sweep (the equator / score boundary) ────────────────
-  const progress = useSharedValue(0);
+  // ── Liquid rise ───────────────────────────────────────────────────────────
+  const fill = useSharedValue(reduce ? f : 0);
   useEffect(() => {
-    progress.value = reduce
-      ? v / 100
-      : withTiming(v / 100, { duration: 1300, easing: Easing.out(Easing.cubic) });
-  }, [v, progress, reduce]);
-  const arcProps = useAnimatedProps(() => ({
-    strokeDashoffset: circumference * (1 - progress.value),
-  }));
+    fill.value = reduce
+      ? f
+      : withTiming(f, { duration: 1500, easing: Easing.out(Easing.cubic) });
+  }, [f, fill, reduce]);
 
-  // ── Reactive breathing glow ──────────────────────────────────────────────
+  // ── Two wave phases (different speed → organic, non-repeating surface) ─────
+  const phase = useSharedValue(0);
+  const phase2 = useSharedValue(0);
+  useEffect(() => {
+    if (reduce) { phase.value = 0; phase2.value = 0; return; }
+    phase.value = withRepeat(withTiming(Math.PI * 2, { duration: 4200, easing: Easing.linear }), -1, false);
+    phase2.value = withRepeat(withTiming(Math.PI * 2, { duration: 6900, easing: Easing.linear }), -1, false);
+  }, [phase, phase2, reduce]);
+
+  const STEPS = 26;
+  const waveProps = useAnimatedProps(() => {
+    const sY = cy + R - fill.value * 2 * R;
+    let d = "";
+    for (let i = 0; i <= STEPS; i++) {
+      const t = i / STEPS;
+      const x = t * size;
+      const y =
+        sY +
+        amp * Math.sin(phase.value + t * Math.PI * 4) +
+        amp2 * Math.sin(phase2.value + t * Math.PI * 2);
+      d += i === 0 ? `M ${x} ${y}` : ` L ${x} ${y}`;
+    }
+    d += ` L ${size} ${size + 2} L 0 ${size + 2} Z`;
+    return { d };
+  });
+
+  // ── Rising bubbles (life inside the liquid) ───────────────────────────────
+  const bubbleT = useSharedValue(0);
+  useEffect(() => {
+    if (reduce) { bubbleT.value = 0; return; }
+    bubbleT.value = withRepeat(withTiming(1, { duration: 5200, easing: Easing.linear }), -1, false);
+  }, [bubbleT, reduce]);
+
+  const BUBBLES = [
+    { x: cx - R * 0.34, r: 2.6, off: 0.0, span: 0.62 },
+    { x: cx + R * 0.18, r: 1.9, off: 0.45, span: 0.72 },
+    { x: cx + R * 0.42, r: 2.2, off: 0.78, span: 0.55 },
+  ];
+  const bubble0 = useAnimatedProps(() => bubbleProps(BUBBLES[0], bubbleT.value, cy, R, f));
+  const bubble1 = useAnimatedProps(() => bubbleProps(BUBBLES[1], bubbleT.value, cy, R, f));
+  const bubble2 = useAnimatedProps(() => bubbleProps(BUBBLES[2], bubbleT.value, cy, R, f));
+
+  // ── Breathing outer glow ──────────────────────────────────────────────────
   const pulse = useSharedValue(0);
-  const baseOpacity = 0.26 + (v / 100) * 0.22;
-  const pulseDuration = 3400 - (v / 100) * 1300;
   useEffect(() => {
-    if (reduce) { pulse.value = 0; return; } // assigning a value cancels any running loop
+    if (reduce) { pulse.value = 0; return; }
     pulse.value = withRepeat(
-      withTiming(1, { duration: pulseDuration, easing: Easing.inOut(Easing.sin) }),
+      withTiming(1, { duration: 3600 - f * 1000, easing: Easing.inOut(Easing.sin) }),
       -1, true,
     );
-  }, [pulse, pulseDuration, reduce]);
+  }, [pulse, f, reduce]);
   const glowStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(pulse.value, [0, 1], [baseOpacity, baseOpacity + 0.16]),
-    transform: [{ scale: interpolate(pulse.value, [0, 1], [0.92, 1.08]) }],
+    opacity: interpolate(pulse.value, [0, 1], [0.16, 0.30]),
+    transform: [{ scale: interpolate(pulse.value, [0, 1], [0.95, 1.05]) }],
   }));
 
-  // ── Inner radial energy burst ─────────────────────────────────────────────
-  const innerPulse = useSharedValue(0);
-  useEffect(() => {
-    if (reduce) { innerPulse.value = 0; return; }
-    innerPulse.value = withRepeat(
-      withSequence(
-        withTiming(1, { duration: 1900, easing: Easing.out(Easing.quad) }),
-        withTiming(0, { duration: 1900, easing: Easing.in(Easing.quad) }),
-      ),
-      -1, false,
-    );
-  }, [innerPulse, reduce]);
-  const innerGlowStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(innerPulse.value, [0, 1], [0.05, 0.20]),
-    transform: [{ scale: interpolate(innerPulse.value, [0, 1], [0.55, 0.92]) }],
-  }));
-
-  // ── Gyroscope phases (one continuous clock per ring) ──────────────────────
-  const g0 = useSharedValue(0);
-  const g1 = useSharedValue(0);
-  const g2 = useSharedValue(0);
-  useEffect(() => {
-    if (reduce) { g0.value = 0; g1.value = 0; g2.value = 0; return; }
-    g0.value = withRepeat(withTiming(2 * Math.PI, { duration: GYRO[0].duration, easing: Easing.linear }), -1, false);
-    g1.value = withRepeat(withTiming(2 * Math.PI, { duration: GYRO[1].duration, easing: Easing.linear }), -1, false);
-    g2.value = withRepeat(withTiming(2 * Math.PI, { duration: GYRO[2].duration, easing: Easing.linear }), -1, false);
-  }, [g0, g1, g2, reduce]);
-
-  const gyro0 = useAnimatedProps(() => {
-    const k = Math.abs(Math.cos(g0.value));
-    return { ry: rGyro * (FLAT_MIN + (1 - FLAT_MIN) * k), strokeOpacity: 0.22 + 0.5 * k };
-  });
-  const gyro1 = useAnimatedProps(() => {
-    const k = Math.abs(Math.cos(g1.value));
-    return { ry: rGyro * (FLAT_MIN + (1 - FLAT_MIN) * k), strokeOpacity: 0.22 + 0.5 * k };
-  });
-  const gyro2 = useAnimatedProps(() => {
-    const k = Math.abs(Math.cos(g2.value));
-    return { ry: rGyro * (FLAT_MIN + (1 - FLAT_MIN) * k), strokeOpacity: 0.22 + 0.5 * k };
-  });
-
-  // A bright node truly orbiting the fastest ring: parametric point on the
-  // ellipse (cx=cos, cy=sin·flattened-ry), dimming/shrinking as it goes "behind".
-  const nodeProps = useAnimatedProps(() => {
-    const a = g2.value;
-    const k = Math.abs(Math.cos(a));
-    const ry = rGyro * (FLAT_MIN + (1 - FLAT_MIN) * k);
-    const front = Math.sin(a) > 0; // lower half reads as "in front" of the core
-    return {
-      cx: center + rGyro * Math.cos(a),
-      cy: center + ry * Math.sin(a),
-      r: 2.4 + 2.2 * k,
-      fillOpacity: front ? 0.95 : 0.3,
-    };
-  });
-
-  // ── Whole-gyro slow yaw for extra dimensionality ──────────────────────────
-  const yaw = useSharedValue(0);
-  useEffect(() => {
-    if (reduce) { yaw.value = 0; return; }
-    yaw.value = withRepeat(withTiming(360, { duration: 46000, easing: Easing.linear }), -1, false);
-  }, [yaw, reduce]);
-  const yawStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${yaw.value}deg` }] }));
-
-  // ── Count-up number ──────────────────────────────────────────────────────
+  // ── Count-up number ───────────────────────────────────────────────────────
   const [shown, setShown] = React.useState(reduce ? v : 0);
   useEffect(() => {
     if (reduce) { setShown(v); return; }
     let raf: number;
     const start = Date.now();
     const tick = () => {
-      const t = Math.min(1, (Date.now() - start) / 1300);
+      const t = Math.min(1, (Date.now() - start) / 1500);
       const eased = 1 - Math.pow(1 - t, 3);
       setShown(Math.round(v * eased));
       if (t < 1) raf = requestAnimationFrame(tick);
@@ -197,197 +182,160 @@ export function ScoreRing({
     return () => cancelAnimationFrame(raf);
   }, [v, reduce]);
 
-  // ── Pillar ticks on the outer arc ─────────────────────────────────────────
-  const defaultPillars: OrbPillar[] = [
-    { color: c.g3, value: 60 },
-    { color: c.g3, value: 60 },
-    { color: c.g3, value: 60 },
-    { color: c.g3, value: 60 },
-  ];
-  const orbPillars = pillars?.length ? pillars : defaultPillars;
-  const tickR = mainRadius + stroke / 2 + 9;
+  const label = categoryLabelDE(category);
 
   return (
     <Animated.View
+      accessibilityLabel={`Score ${v}, ${label}`}
       style={[
         { width: size, height: size, alignItems: "center", justifyContent: "center" },
         entryStyle,
       ]}
     >
-      {/* ── Outer breathing volumetric glow ── */}
+      {/* ── Breathing outer glow ── */}
       <Animated.View
         pointerEvents="none"
         style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }, glowStyle]}
       >
-        <Svg width={size * 1.15} height={size * 1.15}>
+        <Svg width={size * 1.2} height={size * 1.2}>
           <Defs>
-            <RadialGradient id="outerGlow" cx="50%" cy="50%" r="50%">
-              <Stop offset="0"   stopColor={accent} stopOpacity={0.45} />
-              <Stop offset="0.5" stopColor={accent} stopOpacity={0.14} />
-              <Stop offset="1"   stopColor={accent} stopOpacity={0} />
+            <RadialGradient id={id.glow} cx="50%" cy="50%" r="50%">
+              <Stop offset="0"   stopColor={c.ink} stopOpacity={0.34} />
+              <Stop offset="0.55" stopColor={c.ink} stopOpacity={0.10} />
+              <Stop offset="1"   stopColor={c.ink} stopOpacity={0} />
             </RadialGradient>
           </Defs>
-          <Circle cx={size * 1.15 / 2} cy={size * 1.15 / 2} r={size * 1.15 / 2} fill="url(#outerGlow)" />
+          <Circle cx={size * 0.6} cy={size * 0.6} r={size * 0.6} fill={`url(#${id.glow})`} />
         </Svg>
       </Animated.View>
 
-      {/* ── Gyroscope wireframe sphere (behind the core) ── */}
-      <Animated.View
-        pointerEvents="none"
-        style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }, yawStyle]}
-      >
-        <Svg width={size} height={size}>
-          <G rotation={GYRO[0].axis} origin={`${center}, ${center}`}>
-            <AnimatedEllipse
-              cx={center} cy={center} rx={rGyro}
-              stroke={accent} strokeWidth={1.6} fill="none"
-              animatedProps={gyro0}
-            />
-          </G>
-          <G rotation={GYRO[1].axis} origin={`${center}, ${center}`}>
-            <AnimatedEllipse
-              cx={center} cy={center} rx={rGyro}
-              stroke={accent} strokeWidth={1.6} fill="none"
-              animatedProps={gyro1}
-            />
-          </G>
-          <G rotation={GYRO[2].axis} origin={`${center}, ${center}`}>
-            <AnimatedEllipse
-              cx={center} cy={center} rx={rGyro}
-              stroke={accent} strokeWidth={1.6} fill="none"
-              animatedProps={gyro2}
-            />
-            {/* node riding ring 2 */}
-            <AnimatedCircle
-              cx={center + rGyro} cy={center} r={3}
-              fill={accent}
-              animatedProps={nodeProps}
-            />
-          </G>
-        </Svg>
-      </Animated.View>
-
-      {/* ── Inner radial energy burst ── */}
-      <Animated.View
-        pointerEvents="none"
-        style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }, innerGlowStyle]}
-      >
-        <Svg width={size} height={size}>
-          <Defs>
-            <RadialGradient id="innerBurst" cx="50%" cy="50%" r="50%">
-              <Stop offset="0"   stopColor={accent} stopOpacity={1} />
-              <Stop offset="0.4" stopColor={accent} stopOpacity={0.5} />
-              <Stop offset="1"   stopColor={accent} stopOpacity={0} />
-            </RadialGradient>
-          </Defs>
-          <Circle cx={center} cy={center} r={rCore * 0.9} fill="url(#innerBurst)" />
-        </Svg>
-      </Animated.View>
-
-      {/* ── Solid domed core (occludes ring middles → depth) ── */}
-      <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
-        <Defs>
-          <RadialGradient id="core" cx="50%" cy="34%" r="68%">
-            <Stop offset="0"    stopColor="#FFFFFF" stopOpacity={0.98} />
-            <Stop offset="0.55" stopColor="#FFFFFF" stopOpacity={0.86} />
-            <Stop offset="1"    stopColor={c.surfaceSunken} stopOpacity={0.96} />
-          </RadialGradient>
-        </Defs>
-        <Circle cx={center} cy={center} r={rCore} fill="url(#core)" />
-        <Circle cx={center} cy={center} r={rCore} stroke={c.border} strokeWidth={0.75} fill="none" />
-      </Svg>
-
-      {/* ── Main SVG: track + progress arc (the score equator) ── */}
+      {/* ── The orb ── */}
       <Svg width={size} height={size}>
         <Defs>
-          <LinearGradient id="arcGrad" x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor={accent} stopOpacity={0.6} />
-            <Stop offset="1" stopColor={accent} stopOpacity={1} />
+          <ClipPath id={id.clip}>
+            <Circle cx={cx} cy={cy} r={R} />
+          </ClipPath>
+          <ClipPath id={id.above}>
+            <Rect x={0} y={0} width={size} height={surfaceY} />
+          </ClipPath>
+          <ClipPath id={id.below}>
+            <Rect x={0} y={surfaceY} width={size} height={size - surfaceY} />
+          </ClipPath>
+          {/* Empty-glass volume: lighter at the top, sunken at the base */}
+          <RadialGradient id={id.glass} cx="50%" cy="34%" r="72%">
+            <Stop offset="0"    stopColor="#FFFFFF" stopOpacity={1} />
+            <Stop offset="0.6"  stopColor="#FFFFFF" stopOpacity={0.9} />
+            <Stop offset="1"    stopColor={c.surfaceSunken} stopOpacity={1} />
+          </RadialGradient>
+          {/* Liquid sheen: a touch lighter at its top edge */}
+          <LinearGradient id={id.liquid} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0"   stopColor={liquid} stopOpacity={0.86} />
+            <Stop offset="0.18" stopColor={liquid} stopOpacity={1} />
+            <Stop offset="1"   stopColor={liquid} stopOpacity={1} />
           </LinearGradient>
+          {/* Base inner shadow for spherical depth */}
+          <RadialGradient id={id.depth} cx="50%" cy="92%" r="60%">
+            <Stop offset="0"   stopColor="#000000" stopOpacity={0.22} />
+            <Stop offset="1"   stopColor="#000000" stopOpacity={0} />
+          </RadialGradient>
         </Defs>
-        {/* Track */}
-        <Circle cx={center} cy={center} r={mainRadius} stroke={c.surfaceSunken} strokeWidth={stroke} fill="none" />
-        {/* Progress arc */}
-        <AnimatedCircle
-          cx={center} cy={center} r={mainRadius}
-          stroke="url(#arcGrad)"
-          strokeWidth={stroke}
-          strokeLinecap="round"
-          fill="none"
-          strokeDasharray={circumference}
-          animatedProps={arcProps}
-          transform={`rotate(-90 ${center} ${center})`}
+
+        {/* Empty glass body */}
+        <Circle cx={cx} cy={cy} r={R} fill={`url(#${id.glass})`} />
+
+        {/* Liquid + bubbles + depth, clipped to the sphere */}
+        <AnimatedPath animatedProps={waveProps} fill={`url(#${id.liquid})`} clipPath={`url(#${id.clip})`} />
+        <AnimatedCircle animatedProps={bubble0} fill={c.surface} clipPath={`url(#${id.clip})`} />
+        <AnimatedCircle animatedProps={bubble1} fill={c.surface} clipPath={`url(#${id.clip})`} />
+        <AnimatedCircle animatedProps={bubble2} fill={c.surface} clipPath={`url(#${id.clip})`} />
+        <Circle cx={cx} cy={cy} r={R} fill={`url(#${id.depth})`} clipPath={`url(#${id.clip})`} />
+
+        {/* Glass specular highlight (top-left) */}
+        <Ellipse
+          cx={cx - R * 0.32}
+          cy={cy - R * 0.46}
+          rx={R * 0.34}
+          ry={R * 0.2}
+          fill="#FFFFFF"
+          opacity={0.5}
+          clipPath={`url(#${id.clip})`}
         />
-        {/* Outer hairline contour */}
-        <Circle cx={center} cy={center} r={mainRadius + stroke / 2 + 1} stroke={c.border} strokeWidth={0.5} fill="none" />
-      </Svg>
 
-      {/* ── Pillar ticks on the outer arc ── */}
-      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-        {orbPillars.map((p, i) => {
-          const angle = (i / orbPillars.length) * Math.PI * 2 - Math.PI / 2;
-          const dotR  = 2.5 + (Math.max(0, Math.min(100, p.value)) / 100) * 2.5;
-          const x = center + tickR * Math.cos(angle);
-          const y = center + tickR * Math.sin(angle);
-          return (
-            <View
-              key={i}
-              style={{
-                position: "absolute",
-                left: x - dotR,
-                top:  y - dotR,
-                width:  dotR * 2,
-                height: dotR * 2,
-                borderRadius: dotR,
-                backgroundColor: p.color,
-                borderWidth: 1,
-                borderColor: "#fff",
-              }}
-            />
-          );
-        })}
-      </View>
+        {/* Rim */}
+        <Circle cx={cx} cy={cy} r={R} stroke={c.borderStrong} strokeWidth={1} fill="none" />
+        <Circle cx={cx} cy={cy} r={R - 1.5} stroke="#FFFFFF" strokeOpacity={0.6} strokeWidth={1} fill="none" />
 
-      {/* ── Center headline ── */}
-      <View style={{ position: "absolute", alignItems: "center", pointerEvents: "none" }}>
-        <Text
-          style={{
-            fontFamily: "Inter_700Bold",
-            fontSize: size * 0.3,
-            color: c.ink,
-            letterSpacing: -1.5,
-            lineHeight: size * 0.32,
-          }}
+        {/* ── Number: water-fill two-tone (ink emerged / white submerged) ── */}
+        <SvgText
+          x={cx}
+          y={numBaseY}
+          fontFamily="Inter_700Bold"
+          fontSize={numSize}
+          fill={c.ink}
+          textAnchor="middle"
+          clipPath={`url(#${id.above})`}
         >
           {shown}
-        </Text>
-        <Text
-          style={{
-            fontFamily: "Inter_600SemiBold",
-            fontSize: 14,
-            color: accent,
-            marginTop: -2,
-            letterSpacing: 0.3,
-          }}
+        </SvgText>
+        <SvgText
+          x={cx}
+          y={numBaseY}
+          fontFamily="Inter_700Bold"
+          fontSize={numSize}
+          fill={c.surface}
+          textAnchor="middle"
+          clipPath={`url(#${id.below})`}
         >
-          {categoryLabelDE(category)}
-        </Text>
-        {showInterpretation ? (
-          <Text
-            style={{
-              fontFamily: "Inter_400Regular",
-              fontSize: 11,
-              color: c.tertiary,
-              marginTop: 5,
-              maxWidth: size * 0.58,
-              textAlign: "center",
-              lineHeight: 15,
-            }}
-          >
-            {categoryInterpretation(category)}
-          </Text>
-        ) : null}
-      </View>
+          {shown}
+        </SvgText>
+
+        {/* ── Category label: same two-tone treatment ── */}
+        <SvgText
+          x={cx}
+          y={labelY}
+          fontFamily="Inter_600SemiBold"
+          fontSize={labelSize}
+          fill={c.secondary}
+          textAnchor="middle"
+          letterSpacing={1.5}
+          clipPath={`url(#${id.above})`}
+        >
+          {label.toUpperCase()}
+        </SvgText>
+        <SvgText
+          x={cx}
+          y={labelY}
+          fontFamily="Inter_600SemiBold"
+          fontSize={labelSize}
+          fill={c.surface}
+          textAnchor="middle"
+          letterSpacing={1.5}
+          clipPath={`url(#${id.below})`}
+        >
+          {label.toUpperCase()}
+        </SvgText>
+      </Svg>
     </Animated.View>
   );
+}
+
+/** Worklet-safe bubble position: rises from base to the liquid surface, fading. */
+function bubbleProps(
+  b: { x: number; r: number; off: number; span: number },
+  t: number,
+  cy: number,
+  R: number,
+  f: number,
+) {
+  "worklet";
+  const surfaceY = cy + R - f * 2 * R;
+  const baseY = cy + R - 4;
+  const local = (t + b.off) % 1; // 0 → 1 cycle
+  const within = local / b.span;
+  if (within > 1 || f < 0.06) {
+    return { cx: b.x, cy: baseY, r: 0, opacity: 0 };
+  }
+  const y = baseY + (surfaceY - baseY) * within;
+  const fade = within < 0.85 ? 0.4 : 0.4 * (1 - (within - 0.85) / 0.15);
+  return { cx: b.x, cy: y, r: b.r, opacity: fade };
 }
