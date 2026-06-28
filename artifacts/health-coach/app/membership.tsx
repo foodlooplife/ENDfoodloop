@@ -37,6 +37,7 @@ import { Badge, Card, tapFeedback, withAlpha } from "@/components/ui";
 import { useColors } from "@/hooks/useColors";
 import {
   billingActionForResult,
+  shouldArmUnlockAfterCheckout,
   shouldSurfaceSyncFailure,
 } from "@/lib/billingSync";
 import {
@@ -374,16 +375,16 @@ export default function MembershipScreen() {
    */
   const syncAndRefresh = useCallback(async () => {
     setSyncing(true);
-    let ok = false;
+    let syncSucceeded = false;
     try {
       await syncEntitlement.mutateAsync();
-      ok = true;
+      syncSucceeded = true;
       refresh();
     } catch {
       refresh();
     } finally {
       setSyncing(false);
-      if (ok) {
+      if (syncSucceeded) {
         // Sync succeeded — the entitlement is now fresh. Clear the pending
         // marker so we don't re-sync forever on every focus/resume, reset the
         // consecutive-failure count, and dismiss any stale-tier notice.
@@ -391,11 +392,6 @@ export default function MembershipScreen() {
         await AsyncStorage.removeItem(SYNC_FAIL_COUNT_KEY).catch(() => {});
         syncFailDismissedRef.current = false;
         setSyncFailed(false);
-        // Show the unlock confirmation card as soon as checkout succeeds. This
-        // is the authoritative trigger on native (ASWebAuthenticationSession
-        // path) where the router may not have processed the deep-link params
-        // yet. Latched so a later focus/resume recovery sync can't re-show it.
-        triggerUnlock();
       } else {
         // Sync failed. Keep the pending marker set so the recovery sync retries
         // on the next relaunch/foreground. Bump the persisted consecutive
@@ -417,6 +413,20 @@ export default function MembershipScreen() {
         if (shouldSurfaceSyncFailure(count) && !syncFailDismissedRef.current) {
           setSyncFailed(true);
         }
+      }
+
+      // Arm the unlock confirmation as soon as checkout completes. We only reach
+      // syncAndRefresh after a confirmed successful checkout return (the "sync"
+      // branch of openInBrowser) or a recovered pending checkout — i.e. a real
+      // payment — so we pass "success" here. The celebration is armed REGARDLESS
+      // of whether the eager sync just succeeded (`syncSucceeded`): a sync error
+      // is a read hiccup, not a failed payment, and suppressing the card on it
+      // would wrongly hide a genuine upgrade. The render gate
+      // `shouldRenderUnlockCard` still keeps the card hidden until `currentTier`
+      // is a server-confirmed paid tier. Latched via triggerUnlock so a later
+      // focus/resume recovery sync can't re-show it.
+      if (shouldArmUnlockAfterCheckout("success", syncSucceeded)) {
+        triggerUnlock();
       }
     }
   }, [syncEntitlement, refresh, triggerUnlock]);

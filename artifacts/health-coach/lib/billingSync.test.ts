@@ -16,6 +16,7 @@ import {
   billingActionForResult,
   shouldSurfaceSyncFailure,
   MAX_SILENT_SYNC_FAILS,
+  shouldArmUnlockAfterCheckout,
 } from "./billingSync";
 
 test("success result triggers the direct-Stripe sync", () => {
@@ -65,4 +66,43 @@ test("a custom threshold is honoured", () => {
 test("non-finite / malformed counts never surface the notice", () => {
   assert.equal(shouldSurfaceSyncFailure(Number.NaN), false);
   assert.equal(shouldSurfaceSyncFailure(Number.POSITIVE_INFINITY), false);
+});
+
+// ── shouldArmUnlockAfterCheckout ────────────────────────────────────────────
+// Whether the post-checkout "features unlocked" celebration is armed after the
+// browser session closes. This is the trigger half; the render gate
+// shouldRenderUnlockCard (lib/unlockCard) is the authoritative visibility guard.
+
+test("a successful checkout return arms the unlock celebration", () => {
+  assert.equal(shouldArmUnlockAfterCheckout("success", true), true);
+});
+
+test("sync FAILURE after a successful checkout still arms the celebration", () => {
+  // The decisive case for this task: the browser confirmed a successful payment,
+  // but the eager direct-Stripe sync threw and we fell back to a cache refresh.
+  // A sync error is a read hiccup, NOT a failed payment — so the celebration
+  // stays armed. The render gate still hides it unless the tier is really paid.
+  assert.equal(shouldArmUnlockAfterCheckout("success", false), true);
+});
+
+test("a cancelled / dismissed checkout never arms the celebration", () => {
+  // Regardless of the (irrelevant) sync flag, a non-success browser result is
+  // treated as "no change" and must never pop the celebration.
+  for (const synced of [true, false]) {
+    assert.equal(shouldArmUnlockAfterCheckout("cancel", synced), false);
+    assert.equal(shouldArmUnlockAfterCheckout("dismiss", synced), false);
+  }
+});
+
+test("an unexpected browser result never arms the celebration", () => {
+  assert.equal(shouldArmUnlockAfterCheckout("locked", true), false);
+  assert.equal(shouldArmUnlockAfterCheckout("", false), false);
+});
+
+test("arming follows the sync branch exactly (not the refresh branch)", () => {
+  // The trigger condition is identical to "did we run the direct-Stripe sync?"
+  for (const t of ["success", "cancel", "dismiss", "opened", ""]) {
+    const armed = shouldArmUnlockAfterCheckout(t, true);
+    assert.equal(armed, billingActionForResult(t) === "sync");
+  }
 });

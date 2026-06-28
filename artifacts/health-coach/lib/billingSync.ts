@@ -64,3 +64,28 @@ export function shouldSurfaceSyncFailure(
 ): boolean {
   return Number.isFinite(consecutiveFails) && consecutiveFails >= threshold;
 }
+
+/**
+ * Whether the post-checkout "features unlocked" celebration should be ARMED
+ * after the in-app billing browser session closes.
+ *
+ * It is armed iff the browser reported a successful checkout return
+ * (`resultType === "success"`, i.e. the same condition that triggers the
+ * direct-Stripe sync). The follow-up sync's outcome (`syncSucceeded`) is
+ * deliberately IGNORED: a failed sync only means we could not eagerly read the
+ * fresh entitlement and fell back to a plain cache refresh — it is a read
+ * hiccup, NOT a failed payment. Suppressing the celebration on a sync error
+ * would wrongly hide it after a genuine upgrade (e.g. when the webhook-synced
+ * cache already reflects the new tier). A cancel / dismiss never arms it.
+ *
+ * Arming is only half the gate. The render gate `shouldRenderUnlockCard`
+ * (lib/unlockCard) is the authoritative guard: even when armed, the card never
+ * actually appears until `currentTier` is a real, server-confirmed paid tier —
+ * so a sync failure that leaves the user on "free" shows no celebration.
+ */
+export function shouldArmUnlockAfterCheckout(
+  resultType: BrowserSessionResultType,
+  _syncSucceeded: boolean,
+): boolean {
+  return billingActionForResult(resultType) === "sync";
+}

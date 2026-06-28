@@ -16,6 +16,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
+import { shouldArmUnlockAfterCheckout } from "./billingSync";
 import {
   UNLOCK_DISMISS_MS,
   parseSuccessParam,
@@ -63,4 +64,61 @@ test("unlockFeaturesFor: paid tiers list 2–3 unlocked features, free lists non
 
 test("UNLOCK_DISMISS_MS: the auto-dismiss delay is a stable 4 seconds", () => {
   assert.equal(UNLOCK_DISMISS_MS, 4000);
+});
+
+// ── End-to-end gate: "celebration only after a real successful payment" ──────
+// The card appears only when BOTH halves agree: a trigger armed it AND the
+// server-confirmed `currentTier` is a paid tier. There are two independent
+// triggers — the ?success=1 router param and the native checkout sync path —
+// and both are exercised here against the render gate. The render gate is the
+// authoritative guard, so a sync failure that leaves the user on "free" never
+// shows a celebration.
+
+test("?success=1 param path: shows only for a paid tier, never for free", () => {
+  const armed = parseSuccessParam("1");
+  assert.equal(shouldRenderUnlockCard(armed, "athlete"), true);
+  assert.equal(shouldRenderUnlockCard(armed, "longevity"), true);
+  // A stray success param with no real upgrade must never pop a "welcome to
+  // Free" card.
+  assert.equal(shouldRenderUnlockCard(armed, "free"), false);
+});
+
+test("?success=1 param path: a non-success param never shows the card", () => {
+  for (const raw of ["0", "true", "", undefined] as const) {
+    const armed = parseSuccessParam(raw);
+    assert.equal(shouldRenderUnlockCard(armed, "athlete"), false);
+  }
+});
+
+test("native checkout path: a completed checkout + paid tier shows the card", () => {
+  const armed = shouldArmUnlockAfterCheckout("success", true);
+  assert.equal(shouldRenderUnlockCard(armed, "athlete"), true);
+  assert.equal(shouldRenderUnlockCard(armed, "longevity"), true);
+});
+
+test("native checkout path: sync FAILED but webhook refresh gave a paid tier → still shows", () => {
+  // The eager direct-Stripe sync threw; the cache refresh fallback picked up the
+  // new tier from the webhook. The genuine upgrade is still celebrated.
+  const armed = shouldArmUnlockAfterCheckout("success", false);
+  assert.equal(shouldRenderUnlockCard(armed, "longevity"), true);
+});
+
+test("native checkout path: sync FAILED and tier still free → card stays hidden", () => {
+  // Sync threw AND the webhook hasn't landed, so the server still reports free.
+  // Even though the celebration is armed, the render gate keeps it hidden — no
+  // premature "Willkommen bei …" before the upgrade is server-confirmed.
+  const armed = shouldArmUnlockAfterCheckout("success", false);
+  assert.equal(armed, true);
+  assert.equal(shouldRenderUnlockCard(armed, "free"), false);
+});
+
+test("native checkout path: a cancelled/dismissed flow never shows the card", () => {
+  // Even if the user already happens to be on a paid tier, cancelling a new
+  // checkout must not arm — and therefore not show — the celebration.
+  for (const result of ["cancel", "dismiss"] as const) {
+    const armed = shouldArmUnlockAfterCheckout(result, true);
+    assert.equal(armed, false);
+    assert.equal(shouldRenderUnlockCard(armed, "athlete"), false);
+    assert.equal(shouldRenderUnlockCard(armed, "longevity"), false);
+  }
 });
