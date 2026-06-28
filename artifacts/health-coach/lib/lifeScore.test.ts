@@ -201,3 +201,70 @@ test("the Life Score series returns the requested window length", () => {
   for (const p of series) inRange(p.total, `series ${p.date}`);
   assert.equal(series[series.length - 1].date, HISTORY[HISTORY.length - 1].date);
 });
+
+// ---------- drift guard: trend last point === headline ----------
+
+test("trend last point matches the headline computeLifeScore total (no silent drift)", () => {
+  // This is the core invariant: whatever signals & history we feed in, the final
+  // point of buildLifeScoreSeries (the chart) must equal computeLifeScore (the
+  // big number shown as the headline). Any divergence between the two compute
+  // paths is caught here before it reaches users.
+  const signals = emptySignals({ joinedGroups: 2, bookings: 1, likedPosts: 5, checkinToday: true, loggedActionsToday: 2 });
+
+  // The headline Life Score uses the bio computed from the same baseline
+  // (today excluded from the prior window) — mirror what FoodLoopContext does.
+  const bio = bioFor(HISTORY);
+  const headline = computeLifeScore(bio, HISTORY, signals);
+
+  // The trend uses a rolling window; the last point must match the headline.
+  for (const window of [7, 30, 90]) {
+    const series = buildLifeScoreSeries(HISTORY, signals, window);
+    const lastPoint = series[series.length - 1];
+    assert.equal(
+      lastPoint.total,
+      headline.total,
+      `window=${window}: trend last point ${lastPoint.total} !== headline ${headline.total}`,
+    );
+    assert.equal(
+      lastPoint.date,
+      headline.date,
+      `window=${window}: trend last date ${lastPoint.date} !== headline date ${headline.date}`,
+    );
+  }
+});
+
+test("drift guard holds with zero-engagement signals", () => {
+  const signals = emptySignals();
+  const bio = bioFor(HISTORY);
+  const headline = computeLifeScore(bio, HISTORY, signals);
+  const series = buildLifeScoreSeries(HISTORY, signals, 30);
+  const lastPoint = series[series.length - 1];
+  assert.equal(
+    lastPoint.total,
+    headline.total,
+    `zero-engagement: trend ${lastPoint.total} !== headline ${headline.total}`,
+  );
+});
+
+test("drift guard holds with fully-engaged signals", () => {
+  const signals = emptySignals({
+    joinedGroups: 5,
+    buddyConnections: 3,
+    joinedChallenges: 4,
+    eventRSVPs: 6,
+    likedPosts: 20,
+    bookings: 3,
+    communityReach: 200,
+    checkinToday: true,
+    loggedActionsToday: 4,
+  });
+  const bio = bioFor(HISTORY);
+  const headline = computeLifeScore(bio, HISTORY, signals);
+  const series = buildLifeScoreSeries(HISTORY, signals, 30);
+  const lastPoint = series[series.length - 1];
+  assert.equal(
+    lastPoint.total,
+    headline.total,
+    `fully-engaged: trend ${lastPoint.total} !== headline ${headline.total}`,
+  );
+});
