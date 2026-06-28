@@ -22,6 +22,75 @@ import { Card, tapFeedback, withAlpha } from "@/components/ui";
 
 type Feat = React.ComponentProps<typeof Feather>["name"];
 
+// ---------- segmented tabs ----------
+// Strictly-monochrome pill segmented control for the pillar subsystem shell
+// (Übersicht · Plan · Track · Library · History). Horizontally scrollable so
+// it never crowds on small screens.
+export function SegmentedTabs({
+  tabs,
+  active,
+  onChange,
+}: {
+  tabs: { key: string; label: string }[];
+  active: string;
+  onChange: (key: string) => void;
+}) {
+  const c = useColors();
+  return (
+    <View style={[segStyles.wrap, { backgroundColor: c.surfaceSunken }]}>
+      {tabs.map((t) => {
+        const on = t.key === active;
+        return (
+          <Pressable
+            key={t.key}
+            onPress={() => {
+              tapFeedback();
+              onChange(t.key);
+            }}
+            style={[
+              segStyles.tab,
+              on && { backgroundColor: c.surface, borderColor: c.border },
+            ]}
+          >
+            <Text
+              style={[
+                segStyles.label,
+                { color: on ? c.ink : c.tertiary },
+                on && { fontFamily: "Inter_600SemiBold" },
+              ]}
+            >
+              {t.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+const segStyles = StyleSheet.create({
+  wrap: {
+    flexDirection: "row",
+    borderRadius: 14,
+    padding: 4,
+    gap: 2,
+  },
+  tab: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 9,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "transparent",
+  },
+  label: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 12.5,
+    letterSpacing: -0.1,
+  },
+});
+
 // ---------- collapsible feature section ----------
 export function FeatureSection({
   icon,

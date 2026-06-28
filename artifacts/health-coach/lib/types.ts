@@ -579,3 +579,200 @@ export interface CorporateOrg {
   scoreTrend: number; // signed pp
   cohorts: CorporateCohort[];
 }
+
+// ============================================================
+// Pillar subsystem foundation (Move / Fuel / Recover / Mind)
+// ------------------------------------------------------------
+// Shared types so each pillar can become a full executable subsystem:
+// a browsable Library (exercises / foods / protocols), executable actions
+// (workout & run sessions, food logs, protocol completions) and a
+// deterministic feedback loop. Everything stays derivable from the demo
+// Health Graph — no real external integrations.
+// ============================================================
+
+/**
+ * Where a library entity originates. Today everything is `internal` (the
+ * deterministic demo libraries). The other values are prepared extension
+ * points (a future API, a partner catalog, a human expert or the AI coach)
+ * — the app has no runtime dependency on them yet.
+ */
+export type LibrarySource = "internal" | "api" | "partner" | "expert" | "coach";
+
+export type ExerciseCategory =
+  | "strength"
+  | "running"
+  | "mobility"
+  | "recovery"
+  | "mind";
+
+export type Difficulty = "Einsteiger" | "Fortgeschritten" | "Athlet";
+
+export interface Exercise {
+  id: string;
+  name: string;
+  pillar: PillarKey;
+  category: ExerciseCategory;
+  muscleGroups: string[];
+  equipment: string[]; // [] = Körpergewicht / kein Gerät
+  difficulty: Difficulty;
+  instructions: string[];
+  contraindications: string[];
+  /** Approx. metabolic load contributed per typical working set / unit. */
+  loadPerSet: number;
+  goalTags: string[];
+  source: LibrarySource;
+}
+
+export type FoodCategory =
+  | "Protein"
+  | "Kohlenhydrate"
+  | "Gemüse"
+  | "Obst"
+  | "Fett"
+  | "Milchprodukt"
+  | "Hülsenfrucht"
+  | "Getränk"
+  | "Snack";
+
+/** Optional micronutrient profile (per reference serving). */
+export interface FoodMicros {
+  magnesiumMg?: number;
+  ironMg?: number;
+  calciumMg?: number;
+  potassiumMg?: number;
+  vitaminCMg?: number;
+  vitaminDIu?: number;
+  omega3G?: number;
+}
+
+export interface FoodItem {
+  id: string;
+  name: string;
+  category: FoodCategory;
+  pillar: PillarKey; // primary pillar (usually "fuel")
+  servingLabel: string; // reference serving, e.g. "100 g" | "1 Portion"
+  protein: number; // g per serving
+  carbs: number; // g
+  fat: number; // g
+  fiber: number; // g
+  calories: number; // kcal
+  micros?: FoodMicros;
+  goalTags: string[];
+  source: LibrarySource;
+}
+
+/**
+ * Deterministic, documented effect of a completed action on TODAY's raw
+ * metric inputs. The Biological Score formula never changes — completed
+ * actions only move the inputs the engine already reads.
+ */
+export interface ActionMetricEffect {
+  trainingLoad?: number; // additive (load units)
+  activeMinutes?: number; // additive (min)
+  steps?: number; // additive
+  mobilityMinutes?: number; // additive (min)
+  protein?: number; // additive (g)
+  fiber?: number; // additive (g)
+  carbs?: number; // additive (g) — tracked, not scored
+  fat?: number; // additive (g) — tracked, not scored
+  calories?: number; // additive (kcal)
+  hydration?: number; // additive (L)
+  supplementAdherence?: number; // additive, result clamped to 0–1
+  breathworkDone?: boolean; // sets true
+}
+
+/** A reusable, pillar-linked protocol (a guided playbook). */
+export interface Protocol {
+  id: string;
+  pillar: PillarKey;
+  title: string;
+  summary: string;
+  durationMin: number;
+  /** When this protocol should surface (e.g. "recover-low", "stress-high"). */
+  triggerTags: string[];
+  /** What it helps with (e.g. "sleep", "hrv", "focus"). */
+  goalTags: string[];
+  steps: string[];
+  safetyNotes: string[];
+  /** Deterministic effect on today's inputs when completed. */
+  effect: ActionMetricEffect;
+  source: LibrarySource;
+}
+
+export type RunKind = "easy" | "tempo" | "intervall" | "long";
+
+// ----- execution entities -----
+
+export interface ExerciseSet {
+  id: string;
+  exerciseId: string;
+  reps?: number;
+  weightKg?: number;
+  durationSec?: number;
+  distanceM?: number;
+  rpe?: number; // 1–10 perceived exertion
+  done: boolean;
+}
+
+/** A planned (not yet executed) workout — produced by the downstream Move task. */
+export interface WorkoutPlan {
+  id: string;
+  pillar: PillarKey;
+  title: string;
+  focus: string;
+  exerciseIds: string[];
+  estimatedLoad: number;
+  source: LibrarySource;
+}
+
+export interface WorkoutSession {
+  id: string;
+  date: string; // YYYY-MM-DD
+  title: string;
+  category: ExerciseCategory;
+  planId?: string;
+  sets: ExerciseSet[];
+  durationMin: number;
+  load: number; // session metabolic load (TSS-like)
+  completed: boolean;
+  at: number;
+}
+
+export interface RunSession {
+  id: string;
+  date: string; // YYYY-MM-DD
+  kind: RunKind;
+  distanceKm: number;
+  durationMin: number;
+  avgPaceSecPerKm: number;
+  load: number;
+  completed: boolean;
+  at: number;
+}
+
+/** A richer food log entry (foundation for the Fuel tracker). */
+export interface FoodLog {
+  id: string;
+  date: string; // YYYY-MM-DD
+  foodItemId?: string; // optional link to the FoodItem library
+  name: string;
+  mealType: "Frühstück" | "Mittag" | "Abend" | "Snack";
+  servings: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  fiber: number;
+  calories: number;
+  at: number;
+}
+
+/** A completed pillar protocol — feeds the deterministic feedback loop. */
+export interface PillarProtocolCompletion {
+  id: string;
+  date: string; // YYYY-MM-DD
+  protocolId: string;
+  pillar: PillarKey;
+  title: string;
+  effect: ActionMetricEffect;
+  at: number;
+}

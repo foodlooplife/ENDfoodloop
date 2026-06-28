@@ -11,12 +11,18 @@ import {
   FeatureSection,
   RangeMeter,
   RdaBar,
+  SegmentedTabs,
   Sparkline,
   StackedBar,
   StatGrid,
   StatusPill,
 } from "@/components/pillars/parts";
 import { ProgressBar, tapFeedback, withAlpha } from "@/components/ui";
+import {
+  exerciseProvider,
+  foodProvider,
+  protocolProvider,
+} from "@/lib/providers";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import {
@@ -45,9 +51,26 @@ import {
 } from "@/lib/pillarEngines";
 import { pillarProtocol } from "@/lib/protocols";
 import { PILLAR_META } from "@/lib/scoreEngine";
-import { DayMetrics, MetricBreakdown, PillarKey, ScoreResult } from "@/lib/types";
+import {
+  DayMetrics,
+  Exercise,
+  FoodItem,
+  FoodLog,
+  MetricBreakdown,
+  PillarKey,
+  Protocol,
+  RunSession,
+  ScoreResult,
+  WorkoutSession,
+} from "@/lib/types";
 
 const VALID: PillarKey[] = ["recover", "move", "fuel", "mind"];
+
+type PillarView = "plan" | "track";
+
+function uid() {
+  return Math.random().toString(36).slice(2, 10);
+}
 
 export default function PillarDetailScreen() {
   const c = useColors();
@@ -58,7 +81,15 @@ export default function PillarDetailScreen() {
   const pillar = score.pillars[pk];
   const meta = PILLAR_META[pk];
   const color = c[pk];
-  const recent = history.slice(-14);
+
+  const [tab, setTab] = useState("uebersicht");
+  const TABS = [
+    { key: "uebersicht", label: "Übersicht" },
+    { key: "plan", label: "Plan" },
+    { key: "track", label: "Track" },
+    { key: "library", label: "Library" },
+    { key: "history", label: "Verlauf" },
+  ];
 
   return (
     <>
@@ -83,50 +114,131 @@ export default function PillarDetailScreen() {
           </View>
         </View>
 
-        <SectionTitle text="Intelligenz" />
-        <View style={{ gap: 12 }}>
-          {pk === "recover" && <RecoverFeatures today={today} history={history} recoverScore={pillar.score} />}
-          {pk === "move" && <MoveFeatures today={today} history={history} recoverScore={score.pillars.recover.score} />}
-          {pk === "fuel" && <FuelFeatures today={today} />}
-          {pk === "mind" && <MindFeatures today={today} history={history} recoverScore={score.pillars.recover.score} />}
+        <View style={{ marginTop: 18, marginBottom: 4 }}>
+          <SegmentedTabs tabs={TABS} active={tab} onChange={setTab} />
         </View>
 
-        <SectionTitle text="Protokoll" />
-        <ProtocolCard pk={pk} score={score} today={today} />
+        {tab === "uebersicht" && (
+          <OverviewTab pk={pk} pillar={pillar} score={score} today={today} history={history} color={color} />
+        )}
 
-        <View style={[styles.spark, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
-          <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.secondary, marginBottom: 14 }}>
-            14-Tage-Verlauf
-          </Text>
-          <View style={styles.bars}>
-            {recent.map((d, i) => {
-              const v = sparkValue(pk, d);
-              return (
-                <View key={d.date + i} style={styles.barCol}>
-                  <View
-                    style={{
-                      width: "100%",
-                      height: `${Math.max(8, v)}%`,
-                      backgroundColor: i === recent.length - 1 ? color : withAlpha(color, 0.35),
-                      borderRadius: 4,
-                    }}
-                  />
-                </View>
-              );
-            })}
+        {tab === "plan" && (
+          <View style={{ gap: 12, marginTop: 16 }}>
+            {pk === "recover" && <RecoverFeatures view="plan" today={today} history={history} recoverScore={pillar.score} />}
+            {pk === "move" && <MoveFeatures view="plan" today={today} history={history} recoverScore={score.pillars.recover.score} />}
+            {pk === "fuel" && <FuelFeatures view="plan" today={today} />}
+            {pk === "mind" && <MindFeatures view="plan" today={today} history={history} recoverScore={score.pillars.recover.score} />}
+            <SectionTitle text="Protokoll heute" />
+            <ProtocolCard pk={pk} score={score} today={today} />
           </View>
-        </View>
+        )}
 
-        <SectionTitle text="Metriken" />
-        <View style={{ gap: 12 }}>
-          {[...pillar.metrics]
-            .sort((a, b) => a.score - b.score)
-            .map((m) => (
-              <MetricRow key={m.key} metric={m} color={color} />
-            ))}
-        </View>
+        {tab === "track" && (
+          <View style={{ gap: 12, marginTop: 16 }}>
+            {pk === "recover" && <RecoverFeatures view="track" today={today} history={history} recoverScore={pillar.score} />}
+            {pk === "move" && <MoveFeatures view="track" today={today} history={history} recoverScore={score.pillars.recover.score} />}
+            {pk === "fuel" && <FuelFeatures view="track" today={today} />}
+            {pk === "mind" && <MindFeatures view="track" today={today} history={history} recoverScore={score.pillars.recover.score} />}
+            <SectionTitle text="Metriken" />
+            <View style={{ gap: 12 }}>
+              {[...pillar.metrics]
+                .sort((a, b) => a.score - b.score)
+                .map((m) => (
+                  <MetricRow key={m.key} metric={m} color={color} />
+                ))}
+            </View>
+          </View>
+        )}
+
+        {tab === "library" && <LibraryTab pk={pk} />}
+
+        {tab === "history" && <HistoryTab pk={pk} />}
       </ScrollView>
     </>
+  );
+}
+
+// ============================================================
+// Übersicht (minimal): score state, next action, top driver
+// ============================================================
+function OverviewTab({
+  pk,
+  pillar,
+  score,
+  today,
+  history,
+  color,
+}: {
+  pk: PillarKey;
+  pillar: ScoreResult["pillars"][PillarKey];
+  score: ScoreResult;
+  today: DayMetrics;
+  history: DayMetrics[];
+  color: string;
+}) {
+  const c = useColors();
+  const recent = history.slice(-14);
+  const weakest = [...pillar.metrics].sort((a, b) => a.score - b.score)[0];
+  const proto = pillarProtocol(pk, score, today);
+
+  return (
+    <View style={{ marginTop: 16, gap: 12 }}>
+      <View style={[styles.miniCard, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
+        <Text style={[styles.miniLabel, { color: c.tertiary }]}>Status heute</Text>
+        <Text style={[styles.miniHeadline, { color: c.ink }]}>{proto.headline}</Text>
+        <Text style={[styles.miniBody, { color: c.secondary }]}>{proto.rationale}</Text>
+      </View>
+
+      <Pressable
+        onPress={() => {
+          tapFeedback();
+          router.push(proto.cta.href as any);
+        }}
+        style={({ pressed }) => [styles.nextAction, { backgroundColor: c.ink, opacity: pressed ? 0.85 : 1 }]}
+      >
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.nextLabel, { color: withAlpha("#ffffff", 0.6) }]}>Nächste Aktion</Text>
+          <Text style={[styles.nextText, { color: "#fff" }]}>{proto.cta.label}</Text>
+        </View>
+        <Feather name="arrow-right" size={18} color="#fff" />
+      </Pressable>
+
+      {weakest ? (
+        <View style={[styles.miniCard, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
+          <Text style={[styles.miniLabel, { color: c.tertiary }]}>Schwächster Treiber</Text>
+          <View style={styles.rowBetween}>
+            <Text style={[styles.miniHeadline, { color: c.ink }]}>{weakest.label}</Text>
+            <Text style={{ fontFamily: "Inter_700Bold", fontSize: 15, color: c.ink }}>{weakest.displayValue}</Text>
+          </View>
+          <View style={{ marginTop: 10 }}>
+            <ProgressBar value={weakest.score} color={color} />
+          </View>
+        </View>
+      ) : null}
+
+      <View style={[styles.spark, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
+        <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.secondary, marginBottom: 14 }}>
+          14-Tage-Verlauf
+        </Text>
+        <View style={styles.bars}>
+          {recent.map((d, i) => {
+            const v = sparkValue(pk, d);
+            return (
+              <View key={d.date + i} style={styles.barCol}>
+                <View
+                  style={{
+                    width: "100%",
+                    height: `${Math.max(8, v)}%`,
+                    backgroundColor: i === recent.length - 1 ? color : withAlpha(color, 0.35),
+                    borderRadius: 4,
+                  }}
+                />
+              </View>
+            );
+          })}
+        </View>
+      </View>
+    </View>
   );
 }
 
@@ -134,10 +246,12 @@ export default function PillarDetailScreen() {
 // RECOVER features
 // ============================================================
 function RecoverFeatures({
+  view,
   today,
   history,
   recoverScore,
 }: {
+  view: PillarView;
   today: DayMetrics;
   history: DayMetrics[];
   recoverScore: number;
@@ -150,9 +264,13 @@ function RecoverFeatures({
   const hacks = biohackingLibrary(recoverScore);
 
   const shades = { deep: c.g1, rem: c.g4, light: c.g6, awake: c.g7 };
+  const track = view === "track";
+  const plan = view === "plan";
 
   return (
     <>
+      {track && (
+      <>
       <FeatureSection icon="bar-chart-2" title="Schlafphasen-Analyse" tag="DEMO" summary={arch.note} defaultOpen>
         <StackedBar
           segments={arch.stages.map((s) => ({
@@ -210,8 +328,12 @@ function RecoverFeatures({
           <StatusPill label={`${hrv.band === "im" ? "im Normbereich" : hrv.band + " Baseline"}`} tone={hrv.band === "unter" ? "warn" : hrv.band === "über" ? "good" : "neutral"} />
         </View>
       </FeatureSection>
+      </>
+      )}
 
-      <FeatureSection icon="clock" title="Koffein-Timing" summary={caf.note}>
+      {plan && (
+      <>
+      <FeatureSection icon="clock" title="Koffein-Timing" summary={caf.note} defaultOpen>
         <StatGrid
           items={[
             { label: "Koffein-Stopp", value: `${caf.cutoff}` },
@@ -241,6 +363,8 @@ function RecoverFeatures({
           ))}
         </View>
       </FeatureSection>
+      </>
+      )}
     </>
   );
 }
@@ -249,10 +373,12 @@ function RecoverFeatures({
 // MOVE features
 // ============================================================
 function MoveFeatures({
+  view,
   today,
   history,
   recoverScore,
 }: {
+  view: PillarView;
   today: DayMetrics;
   history: DayMetrics[];
   recoverScore: number;
@@ -264,9 +390,12 @@ function MoveFeatures({
   const zones = hrZones(today, recoverScore);
   const fit = fitnessEstimate(today, history);
   const mob = mobilityRoutine(today);
+  const track = view === "track";
+  const plan = view === "plan";
 
   return (
     <>
+      {track && (
       <FeatureSection icon="trending-up" title="Belastungssteuerung" tag="ACWR" summary={load.note} defaultOpen>
         <BarSeries data={load.series} />
         <StatGrid
@@ -280,7 +409,9 @@ function MoveFeatures({
           <StatusPill label={`Zone: ${load.zone}`} tone={load.zone === "optimal" ? "good" : "warn"} />
         </View>
       </FeatureSection>
+      )}
 
+      {plan && (
       <FeatureSection icon="sliders" title="Trainings-Kalibrierung" summary={`Heute: ${cal.cap}`} defaultOpen>
         <Callout emphasis icon="target" text={cal.reason} />
         <View style={styles.capRow}>
@@ -296,7 +427,9 @@ function MoveFeatures({
         </View>
         <Text style={[styles.bodyText, { color: c.secondary }]}>{cal.recommendation}</Text>
       </FeatureSection>
+      )}
 
+      {track && (
       <FeatureSection icon="alert-triangle" title="Verletzungsrisiko" summary={risk.note}>
         <View style={styles.rowBetween}>
           <Text style={[styles.bigPct, { color: c.ink }]}>{risk.pct}%</Text>
@@ -305,7 +438,9 @@ function MoveFeatures({
         <RangeMeter value={risk.pct} invert />
         {risk.drivers.length ? <BulletList items={risk.drivers} /> : null}
       </FeatureSection>
+      )}
 
+      {plan && (
       <FeatureSection icon="heart" title="Herzfrequenz-Zonen" summary={zones.note}>
         <View style={{ gap: 8 }}>
           {zones.zones.map((z) => (
@@ -317,7 +452,9 @@ function MoveFeatures({
         </View>
         <Text style={[styles.captionText, { color: c.tertiary }]}>Max. HF {zones.maxHr} · Ruhe {zones.restingHr} bpm</Text>
       </FeatureSection>
+      )}
 
+      {track && (
       <FeatureSection icon="award" title="VO₂max & Fitnessalter" summary={fit.note}>
         <StatGrid
           items={[
@@ -328,7 +465,9 @@ function MoveFeatures({
         />
         <Callout icon="user" text={`Kalendarisch ${fit.chronoAge} · biologisch-fit ${fit.fitnessAge} (${fit.delta >= 0 ? "−" : "+"}${Math.abs(fit.delta)} Jahre).`} />
       </FeatureSection>
+      )}
 
+      {plan && (
       <FeatureSection icon="refresh-cw" title="Mobility-Routine" summary={`${mob.focus} · ${mob.totalMin} Min`}>
         <View style={{ gap: 8 }}>
           {mob.moves.map((m, i) => (
@@ -339,6 +478,7 @@ function MoveFeatures({
           ))}
         </View>
       </FeatureSection>
+      )}
     </>
   );
 }
@@ -346,7 +486,7 @@ function MoveFeatures({
 // ============================================================
 // FUEL features
 // ============================================================
-function FuelFeatures({ today }: { today: DayMetrics }) {
+function FuelFeatures({ view, today }: { view: PillarView; today: DayMetrics }) {
   const c = useColors();
   const { loggedMeals, logMeal, removeMeal } = useFoodLoop();
   const macro = macroSplit(today);
@@ -354,11 +494,15 @@ function FuelFeatures({ today }: { today: DayMetrics }) {
   const supps = supplementIntelligence(today, micro);
   const chrono = chronoNutrition(today);
   const peri = periWorkout(today);
+  const track = view === "track";
+  const plan = view === "plan";
 
   const todaysMeals = loggedMeals.filter((m) => m.date === today.date);
 
   return (
     <>
+      {track && (
+      <>
       <FeatureSection icon="camera" title="Foto-Logging" tag="INTERAKTIV" summary="Mahlzeit erkennen oder selbst eingeben — Makros fließen live in deinen Score." defaultOpen>
         <Text style={[styles.bodyText, { color: c.secondary }]}>
           Wähle eine erkannte Mahlzeit (Demo) oder gib eine eigene ein. Protein & Ballaststoffe erhöhen Fuel und damit den Biological Score.
@@ -435,7 +579,11 @@ function FuelFeatures({ today }: { today: DayMetrics }) {
         </View>
         <Text style={[styles.captionText, { color: c.tertiary }]}>Markierung bei 100 % Tagesbedarf. Zeigt die 14 niedrigsten von {micro.items.length}.</Text>
       </FeatureSection>
+      </>
+      )}
 
+      {plan && (
+      <>
       <FeatureSection icon="package" title="Supplement-Intelligenz" summary={supps.length ? `${supps.length} priorisierte Empfehlungen.` : "Keine Lücken — keine Supplemente nötig."}>
         {supps.length ? (
           <View style={{ gap: 12 }}>
@@ -486,6 +634,8 @@ function FuelFeatures({ today }: { today: DayMetrics }) {
           ))}
         </View>
       </FeatureSection>
+      </>
+      )}
     </>
   );
 }
@@ -606,10 +756,12 @@ function CustomMealForm({
 // MIND features
 // ============================================================
 function MindFeatures({
+  view,
   today,
   history,
   recoverScore,
 }: {
+  view: PillarView;
   today: DayMetrics;
   history: DayMetrics[];
   recoverScore: number;
@@ -619,9 +771,13 @@ function MindFeatures({
   const burn = burnoutRisk(today, history);
   const med = meditationRec(today, recoverScore);
   const dop = dopamineState(today);
+  const track = view === "track";
+  const plan = view === "plan";
 
   return (
     <>
+      {track && (
+      <>
       <FeatureSection icon="trending-up" title="Kognitive Tagesprognose" summary={fc.note} defaultOpen>
         <CurveChart points={fc.hours} peakHour={fc.peakHour} dipHour={fc.dipHour} />
         <StatGrid
@@ -640,7 +796,11 @@ function MindFeatures({
         <RangeMeter value={burn.pct} invert />
         {burn.drivers.length ? <BulletList items={burn.drivers} /> : null}
       </FeatureSection>
+      </>
+      )}
 
+      {plan && (
+      <>
       <FeatureSection icon="wind" title="Meditations-Empfehlung" summary={`${med.type} · ${med.durationMin} Min`}>
         <Callout emphasis icon="target" text={med.reason} />
         <StatGrid
@@ -662,6 +822,8 @@ function MindFeatures({
         <Text style={[styles.captionText, { color: c.secondary, marginTop: 4 }]}>Protokoll:</Text>
         <BulletList items={dop.protocol} ordered />
       </FeatureSection>
+      </>
+      )}
     </>
   );
 }
@@ -756,6 +918,297 @@ function MetricRow({ metric, color }: { metric: MetricBreakdown; color: string }
       <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.secondary, lineHeight: 18 }}>
         {metric.explanation}
       </Text>
+    </View>
+  );
+}
+
+// ============================================================
+// Library: providers → executable actions (feedback loop)
+// ============================================================
+function LibraryTab({ pk }: { pk: PillarKey }) {
+  const c = useColors();
+  const {
+    today,
+    logWorkoutSession,
+    addFoodLog,
+    completeProtocol,
+    workoutSessions,
+    foodLogs,
+    protocolCompletions,
+  } = useFoodLoop();
+  const [search, setSearch] = useState("");
+
+  const exercises =
+    pk === "move" ? exerciseProvider.list({ pillar: "move", search }) : [];
+  const foods = pk === "fuel" ? foodProvider.list({ search }) : [];
+  const protocols = protocolProvider.list({ pillar: pk, search });
+
+  const doneToday = (ids: { protocolId?: string }[], id: string) =>
+    ids.some((x) => x.protocolId === id);
+
+  return (
+    <View style={{ marginTop: 16, gap: 12 }}>
+      <View style={[styles.searchBox, { backgroundColor: c.surface, borderColor: c.border }]}>
+        <Feather name="search" size={16} color={c.tertiary} />
+        <TextInput
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Bibliothek durchsuchen…"
+          placeholderTextColor={c.tertiary}
+          style={[styles.searchInput, { color: c.ink }]}
+        />
+      </View>
+
+      {pk === "move" && (
+        <>
+          <SectionTitle text={`Übungen (${exercises.length})`} />
+          <View style={{ gap: 10 }}>
+            {exercises.slice(0, 16).map((e) => (
+              <LibraryItem
+                key={e.id}
+                title={e.name}
+                detail={`${e.category} · ${e.difficulty} · Last ${e.loadPerSet}/Satz`}
+                meta={e.equipment.length ? e.equipment.join(", ") : "Körpergewicht"}
+                actionLabel="Loggen"
+                onAction={() => {
+                  tapFeedback();
+                  logWorkoutSession({
+                    title: e.name,
+                    category: e.category,
+                    sets: [
+                      { id: uid(), exerciseId: e.id, reps: 10, rpe: 7, done: true },
+                      { id: uid(), exerciseId: e.id, reps: 10, rpe: 7, done: true },
+                      { id: uid(), exerciseId: e.id, reps: 10, rpe: 8, done: true },
+                    ],
+                    durationMin: 15,
+                    load: Math.round(e.loadPerSet * 3),
+                    completed: true,
+                  });
+                }}
+              />
+            ))}
+          </View>
+        </>
+      )}
+
+      {pk === "fuel" && (
+        <>
+          <SectionTitle text={`Lebensmittel (${foods.length})`} />
+          <View style={{ gap: 10 }}>
+            {foods.slice(0, 16).map((f) => (
+              <LibraryItem
+                key={f.id}
+                title={f.name}
+                detail={`${f.category} · ${f.servingLabel}`}
+                meta={`${f.protein} g P · ${f.fiber} g Ballast · ${f.calories} kcal`}
+                actionLabel="Loggen"
+                onAction={() => {
+                  tapFeedback();
+                  addFoodLog({
+                    foodItemId: f.id,
+                    name: f.name,
+                    mealType: "Snack",
+                    servings: 1,
+                    protein: f.protein,
+                    carbs: f.carbs,
+                    fat: f.fat,
+                    fiber: f.fiber,
+                    calories: f.calories,
+                  });
+                }}
+              />
+            ))}
+          </View>
+        </>
+      )}
+
+      <SectionTitle text={`Protokolle (${protocols.length})`} />
+      <View style={{ gap: 10 }}>
+        {protocols.map((p) => {
+          const done = doneToday(protocolCompletions.filter((x) => x.date === today.date), p.id);
+          return (
+            <LibraryItem
+              key={p.id}
+              title={p.title}
+              detail={`${p.summary}`}
+              meta={`${p.durationMin} Min · ${p.goalTags.join(", ")}`}
+              actionLabel={done ? "Erledigt" : "Abschließen"}
+              done={done}
+              onAction={() => {
+                if (done) return;
+                tapFeedback();
+                completeProtocol({
+                  protocolId: p.id,
+                  pillar: p.pillar,
+                  title: p.title,
+                  effect: p.effect,
+                });
+              }}
+            />
+          );
+        })}
+      </View>
+
+      <Text style={[styles.captionText, { color: c.tertiary, marginTop: 4 }]}>
+        Heute geloggt: {workoutSessions.filter((s) => s.date === today.date).length} Workouts ·{" "}
+        {foodLogs.filter((f) => f.date === today.date).length} Mahlzeiten ·{" "}
+        {protocolCompletions.filter((x) => x.date === today.date).length} Protokolle.
+        Abgeschlossene Aktionen fließen in den heutigen Score.
+      </Text>
+    </View>
+  );
+}
+
+function LibraryItem({
+  title,
+  detail,
+  meta,
+  actionLabel,
+  onAction,
+  done,
+}: {
+  title: string;
+  detail: string;
+  meta: string;
+  actionLabel: string;
+  onAction: () => void;
+  done?: boolean;
+}) {
+  const c = useColors();
+  return (
+    <View style={[styles.libRow, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radius }]}>
+      <View style={{ flex: 1 }}>
+        <Text style={[styles.libTitle, { color: c.ink }]}>{title}</Text>
+        <Text style={[styles.libDetail, { color: c.secondary }]} numberOfLines={2}>{detail}</Text>
+        <Text style={[styles.libMeta, { color: c.tertiary }]}>{meta}</Text>
+      </View>
+      <Pressable
+        onPress={onAction}
+        style={({ pressed }) => [
+          styles.libBtn,
+          {
+            backgroundColor: done ? "transparent" : c.ink,
+            borderColor: done ? c.border : c.ink,
+            opacity: pressed ? 0.8 : 1,
+          },
+        ]}
+      >
+        {done ? <Feather name="check" size={13} color={c.tertiary} /> : null}
+        <Text style={[styles.libBtnText, { color: done ? c.tertiary : "#fff" }]}>{actionLabel}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+// ============================================================
+// History: logged sessions / meals / protocols per pillar
+// ============================================================
+function HistoryTab({ pk }: { pk: PillarKey }) {
+  const c = useColors();
+  const {
+    workoutSessions,
+    runSessions,
+    foodLogs,
+    protocolCompletions,
+    removeWorkoutSession,
+    removeRunSession,
+    removeFoodLog,
+    removeProtocolCompletion,
+  } = useFoodLoop();
+
+  type Entry = {
+    id: string;
+    at: number;
+    date: string;
+    title: string;
+    meta: string;
+    onRemove: () => void;
+  };
+
+  const entries: Entry[] = [];
+
+  if (pk === "move") {
+    for (const s of workoutSessions) {
+      entries.push({
+        id: s.id,
+        at: s.at,
+        date: s.date,
+        title: s.title,
+        meta: `${s.category} · ${s.durationMin} Min · Last ${s.load}`,
+        onRemove: () => removeWorkoutSession(s.id),
+      });
+    }
+    for (const r of runSessions) {
+      entries.push({
+        id: r.id,
+        at: r.at,
+        date: r.date,
+        title: `Lauf · ${r.kind}`,
+        meta: `${r.distanceKm.toFixed(1)} km · ${r.durationMin} Min · Last ${r.load}`,
+        onRemove: () => removeRunSession(r.id),
+      });
+    }
+  }
+  if (pk === "fuel") {
+    for (const f of foodLogs) {
+      entries.push({
+        id: f.id,
+        at: f.at,
+        date: f.date,
+        title: f.name,
+        meta: `${f.mealType} · ${f.protein} g P · ${f.fiber} g Ballast · ${f.calories} kcal`,
+        onRemove: () => removeFoodLog(f.id),
+      });
+    }
+  }
+  for (const p of protocolCompletions.filter((x) => x.pillar === pk)) {
+    entries.push({
+      id: p.id,
+      at: p.at,
+      date: p.date,
+      title: p.title,
+      meta: `Protokoll abgeschlossen`,
+      onRemove: () => removeProtocolCompletion(p.id),
+    });
+  }
+
+  entries.sort((a, b) => b.at - a.at);
+
+  if (!entries.length) {
+    return (
+      <View style={{ marginTop: 16 }}>
+        <View style={[styles.emptyCard, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
+          <Feather name="clock" size={22} color={c.tertiary} />
+          <Text style={[styles.emptyTitle, { color: c.ink }]}>Noch kein Verlauf</Text>
+          <Text style={[styles.emptyBody, { color: c.secondary }]}>
+            Schließe in der Library Aktionen ab — sie erscheinen hier und fließen in den heutigen Score.
+          </Text>
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <View style={{ marginTop: 16, gap: 10 }}>
+      {entries.map((e) => (
+        <View key={e.id} style={[styles.libRow, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radius }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.libTitle, { color: c.ink }]}>{e.title}</Text>
+            <Text style={[styles.libMeta, { color: c.tertiary }]}>{e.meta}</Text>
+            <Text style={[styles.libMeta, { color: c.tertiary }]}>{e.date}</Text>
+          </View>
+          <Pressable
+            onPress={() => {
+              tapFeedback();
+              e.onRemove();
+            }}
+            hitSlop={8}
+            style={({ pressed }) => [styles.histDel, { opacity: pressed ? 0.6 : 1 }]}
+          >
+            <Feather name="x" size={16} color={c.tertiary} />
+          </Pressable>
+        </View>
+      ))}
     </View>
   );
 }
@@ -955,4 +1408,73 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   mealTime: { fontFamily: "Inter_700Bold", fontSize: 14 },
+
+  miniCard: { padding: 16, borderWidth: StyleSheet.hairlineWidth },
+  miniLabel: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 11,
+    textTransform: "uppercase",
+    letterSpacing: 0.6,
+    marginBottom: 6,
+  },
+  miniHeadline: { fontFamily: "Inter_700Bold", fontSize: 16, letterSpacing: -0.2 },
+  miniBody: { fontFamily: "Inter_400Regular", fontSize: 13, lineHeight: 19, marginTop: 4 },
+  nextAction: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderRadius: 16,
+    paddingVertical: 16,
+    paddingHorizontal: 18,
+  },
+  nextLabel: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 11,
+    textTransform: "uppercase",
+    letterSpacing: 0.6,
+    marginBottom: 3,
+  },
+  nextText: { fontFamily: "Inter_700Bold", fontSize: 15 },
+
+  searchBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  searchInput: { flex: 1, fontFamily: "Inter_400Regular", fontSize: 14, padding: 0 },
+
+  libRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 14,
+  },
+  libTitle: { fontFamily: "Inter_600SemiBold", fontSize: 14 },
+  libDetail: { fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 17, marginTop: 3 },
+  libMeta: { fontFamily: "Inter_400Regular", fontSize: 11, marginTop: 3 },
+  libBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+  },
+  libBtnText: { fontFamily: "Inter_600SemiBold", fontSize: 12 },
+  histDel: { padding: 4 },
+
+  emptyCard: {
+    alignItems: "center",
+    gap: 8,
+    padding: 28,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  emptyTitle: { fontFamily: "Inter_700Bold", fontSize: 16 },
+  emptyBody: { fontFamily: "Inter_400Regular", fontSize: 13, lineHeight: 19, textAlign: "center" },
 });
