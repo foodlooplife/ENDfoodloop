@@ -22,7 +22,7 @@ import {
   LoopMatchHero,
   PartnerCard,
 } from "@/components/connect/parts";
-import { EmptyState, tapFeedback } from "@/components/ui";
+import { EmptyState, Skeleton, tapFeedback } from "@/components/ui";
 import {
   demoPartners,
   useFoodLoop,
@@ -159,9 +159,13 @@ function Entdecken({ score, onGoEmpfehlen }: { score: ScoreResult; onGoEmpfehlen
   // ── City (fixed list, AsyncStorage persisted) ───────────────────────
   const [city, setCity] = useState<string>("München");
   const [cityPickerOpen, setCityPickerOpen] = useState(false);
+  const [cityLoaded, setCityLoaded] = useState(false);
 
   useEffect(() => {
-    AsyncStorage.getItem(CITY_KEY).then((v) => { if (v) setCity(v); }).catch(() => {});
+    AsyncStorage.getItem(CITY_KEY)
+      .then((v) => { if (v) setCity(v); })
+      .catch(() => {})
+      .finally(() => setCityLoaded(true));
   }, []);
 
   const selectCity = (c: string) => {
@@ -324,7 +328,9 @@ function Entdecken({ score, onGoEmpfehlen }: { score: ScoreResult; onGoEmpfehlen
 
         {/* Partner list */}
         <View style={{ marginTop: 16, gap: 12 }}>
-          {filtered.length === 0 ? (
+          {!cityLoaded ? (
+            <PartnerSkeletonList />
+          ) : filtered.length === 0 ? (
             <EmptyState
               icon="search"
               title="Keine Partner gefunden"
@@ -362,6 +368,38 @@ function Entdecken({ score, onGoEmpfehlen }: { score: ScoreResult; onGoEmpfehlen
           </Text>
         ) : null}
       </View>
+    </View>
+  );
+}
+
+function PartnerSkeletonList() {
+  const c = useColors();
+  return (
+    <View style={{ gap: 12 }}>
+      {Array.from({ length: 5 }).map((_, i) => (
+        <View
+          key={i}
+          style={{
+            backgroundColor: c.surface,
+            borderRadius: c.radiusLg,
+            borderWidth: StyleSheet.hairlineWidth,
+            borderColor: c.border,
+            padding: 16,
+            gap: 10,
+          }}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <Skeleton width={44} height={44} radius={12} />
+            <View style={{ flex: 1, gap: 6 }}>
+              <Skeleton width="55%" height={14} />
+              <Skeleton width="35%" height={11} />
+            </View>
+            <Skeleton width={48} height={24} radius={12} />
+          </View>
+          <Skeleton width="80%" height={11} />
+          <Skeleton width="60%" height={11} />
+        </View>
+      ))}
     </View>
   );
 }

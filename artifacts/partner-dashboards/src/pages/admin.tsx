@@ -814,7 +814,7 @@ function RecommendationsTab() {
 export default function AdminPage() {
   const { isLoaded, isSignedIn } = useUser();
   const { data: me, isLoading: meLoading } = useGetMe({
-    query: { enabled: !!isSignedIn, queryKey: getGetMeQueryKey() },
+    query: { queryKey: getGetMeQueryKey(), enabled: !!isSignedIn },
   });
 
   if (!isLoaded || (isSignedIn && meLoading)) {

@@ -2,7 +2,6 @@ import { Feather } from "@expo/vector-icons";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
 import {
-  ActivityIndicator,
   Modal,
   Pressable,
   ScrollView,
@@ -25,7 +24,7 @@ import {
   StatusPill,
 } from "@/components/pillars/parts";
 import { MetricCorridor, TargetBand, ZoneScale } from "@/components/viz";
-import { ProgressBar, tapFeedback, withAlpha } from "@/components/ui";
+import { ProgressBar, Skeleton, tapFeedback, withAlpha } from "@/components/ui";
 import { ProtocolPlayer } from "@/components/ProtocolPlayer";
 import { BarcodeScanner } from "@/components/BarcodeScanner";
 import { PhotoFoodLogger } from "@/components/PhotoFoodLogger";
@@ -1215,7 +1214,6 @@ function FoodSearchAdd() {
           placeholderTextColor={c.tertiary}
           style={[styles.searchInput, { color: c.ink }]}
         />
-        {extLoading ? <ActivityIndicator size="small" color={c.tertiary} /> : null}
       </View>
 
       <View style={styles.placeholderRow}>
@@ -1287,7 +1285,28 @@ function FoodSearchAdd() {
         ))}
       </View>
 
-      {external.length ? (
+      {extLoading ? (
+        <View style={{ gap: 8, marginTop: 12 }}>
+          <Skeleton width="55%" height={11} />
+          {Array.from({ length: 3 }).map((_, i) => (
+            <View
+              key={i}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 10,
+                paddingVertical: 6,
+              }}
+            >
+              <View style={{ flex: 1, gap: 6 }}>
+                <Skeleton width="65%" height={13} />
+                <Skeleton width="45%" height={10} />
+              </View>
+              <Skeleton width={48} height={28} radius={8} />
+            </View>
+          ))}
+        </View>
+      ) : external.length ? (
         <View style={{ gap: 8, marginTop: 12 }}>
           <Text style={[styles.scanLabel, { color: c.tertiary }]}>AUS LEBENSMITTEL-DATENBANK</Text>
           {external.map((f) => (
