@@ -77,6 +77,12 @@
         {
           "cameraPermission": "FoodLoop nutzt die Kamera, um Lebensmittel-Barcodes zu scannen und Produkte automatisch zu finden."
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "FoodLoop greift auf deine Fotos zu, damit du optional ein Bild zu deinem Connect-Beitrag hinzufügen kannst."
+        }
       ]
     ],
     "experiments": {

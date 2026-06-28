@@ -634,6 +634,43 @@ export interface CommunityPost {
   kudos: number;
 }
 
+/**
+ * Qualitative Connect-feed reactions. Deliberately NOT a single "like" and
+ * never a public vanity count — the feed shows *which* reactions resonate, not
+ * how many. Strictly monochrome: differentiated by icon + wording, never hue.
+ */
+export type FeedReactionId = "stark" | "inspiriert" | "dabei" | "respekt";
+
+export interface FeedReactionDef {
+  id: FeedReactionId;
+  label: string;
+  icon: string; // Feather icon
+}
+
+export type FeedPostKind = "partner" | "achievement" | "user";
+
+/**
+ * A privacy-first Connect feed post. Partner posts carry a partner/session link
+ * so they route into the existing booking flow; achievement & user posts share
+ * relative progress only (never absolute health values, never follower counts).
+ */
+export interface FeedPost {
+  id: string;
+  kind: FeedPostKind;
+  author: string;
+  initial: string;
+  pillar: PillarKey; // monochrome accent + activity-matching dimension
+  category?: PartnerCategory;
+  intensity?: IntensityBand;
+  timeAgo: string;
+  text: string;
+  metric?: string; // relative progress only — never absolute health data
+  imageUri?: string; // optional attached photo (local uri)
+  partnerId?: string; // bookable partner posts deep-link here
+  sessionId?: string; // optional specific bookable session
+  createdAt?: number; // set for user-created posts (newest-first ordering)
+}
+
 export interface Challenge {
   id: string;
   title: string;

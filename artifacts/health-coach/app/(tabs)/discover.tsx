@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Gebucht } from "@/components/connect/Gebucht";
 import { Empfehlen } from "@/components/connect/Empfehlen";
+import { Feed } from "@/components/connect/Feed";
 import { PartnerMap } from "@/components/connect/PartnerMap";
 import {
   LoopMatchHero,
@@ -38,7 +39,7 @@ import {
   type ScoreResult,
 } from "@/lib/types";
 
-type SubTab = "entdecken" | "gebucht" | "empfehlen";
+type SubTab = "feed" | "entdecken" | "gebucht" | "empfehlen";
 type SortMode = "match" | "distance" | "price";
 type PriceFilter = "all" | "free" | "max10" | "max20";
 
@@ -47,6 +48,7 @@ const CITIES = ["München", "Berlin", "Hamburg", "Köln", "Frankfurt"] as const;
 const CITY_KEY = "@connect_city";
 
 const SUBS: [SubTab, string][] = [
+  ["feed", "Feed"],
   ["entdecken", "Entdecken"],
   ["gebucht", "Gebucht"],
   ["empfehlen", "Empfehlen"],
@@ -54,6 +56,7 @@ const SUBS: [SubTab, string][] = [
 
 function normalizeSub(raw?: string): SubTab {
   switch (raw) {
+    case "feed": return "feed";
     case "gebucht": return "gebucht";
     case "empfehlen": return "empfehlen";
     default: return "entdecken";
@@ -123,7 +126,9 @@ export default function ConnectScreen() {
           })}
         </View>
 
-        {sub === "entdecken" ? (
+        {sub === "feed" ? (
+          <Feed score={score} />
+        ) : sub === "entdecken" ? (
           <Entdecken score={score} onGoEmpfehlen={() => navigateToSub("empfehlen")} />
         ) : sub === "gebucht" ? (
           <Gebucht />

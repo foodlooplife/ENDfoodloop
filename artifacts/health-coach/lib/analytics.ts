@@ -32,6 +32,7 @@ export interface AnalyticsEventMap {
   purchase_completed: { items?: number; cents?: number; usedCredit?: boolean };
   subscription_started: { plan?: string };
   connect_booking_created: { category?: string };
+  feed_post_created: { topic?: string };
 }
 
 export type AnalyticsEvent = keyof AnalyticsEventMap;

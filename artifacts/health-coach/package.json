@@ -71,6 +71,7 @@
     "expo-av": "^16.0.8",
     "expo-camera": "~17.0.10",
     "expo-device": "~8.0.10",
+    "expo-image-picker": "~17.0.11",
     "expo-notifications": "~0.32.17",
     "expo-speech": "^56.0.3",
     "react-native-health": "1.19.0",

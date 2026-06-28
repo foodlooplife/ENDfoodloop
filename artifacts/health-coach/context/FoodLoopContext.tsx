@@ -51,6 +51,7 @@ import {
   demoChallenges,
   demoEvents,
   demoFeed,
+  demoFeedPosts,
   demoGroups,
   demoPartners,
   demoPreventionOffers,
@@ -97,6 +98,8 @@ import {
   DataSource,
   DayMetrics,
   EventFeedback,
+  FeedPost,
+  FeedReactionId,
   FoodLog,
   FuelIntake,
   HealthProfile,
@@ -106,6 +109,7 @@ import {
   MealFavorite,
   MatchFeedback,
   PartnerSuggestion,
+  PillarKey,
   PillarProtocolCompletion,
   PlanAction,
   ProductRecommendation,
@@ -189,6 +193,9 @@ interface FoodLoopState {
   onboarded: boolean;
   joinedChallenges: string[];
   likedPosts: string[];
+  // Connect feed: user-created posts + qualitative (multi-)reactions per post.
+  feedPosts: FeedPost[];
+  postReactions: Record<string, FeedReactionId[]>;
   joinedGroups: string[];
   eventRSVPs: string[];
   buddyConnections: string[];
@@ -286,6 +293,15 @@ interface FoodLoopState {
   resetOnboarding: () => void;
   toggleChallenge: (id: string) => void;
   toggleLike: (id: string) => void;
+  /** Toggle a qualitative reaction on a feed post (multiple allowed per post). */
+  toggleReaction: (postId: string, reaction: FeedReactionId) => void;
+  /** Create a user feed post (achievement/share). Returns the new post id. */
+  createPost: (input: {
+    text: string;
+    pillar: PillarKey;
+    metric?: string;
+    imageUri?: string;
+  }) => string;
   toggleGroup: (id: string) => void;
   toggleEventRSVP: (id: string) => void;
   requestBuddy: (id: string) => void;
@@ -326,6 +342,8 @@ interface Persisted {
   onboarded: boolean;
   joinedChallenges: string[];
   likedPosts: string[];
+  feedPosts: FeedPost[];
+  postReactions: Record<string, FeedReactionId[]>;
   joinedGroups: string[];
   eventRSVPs: string[];
   buddyConnections: string[];
@@ -464,6 +482,10 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const [onboarded, setOnboarded] = useState(false);
   const [joinedChallenges, setJoinedChallenges] = useState<string[]>([]);
   const [likedPosts, setLikedPosts] = useState<string[]>([]);
+  const [feedPosts, setFeedPosts] = useState<FeedPost[]>([]);
+  const [postReactions, setPostReactions] = useState<
+    Record<string, FeedReactionId[]>
+  >({});
   const [joinedGroups, setJoinedGroups] = useState<string[]>([]);
   const [eventRSVPs, setEventRSVPs] = useState<string[]>([]);
   const [buddyConnections, setBuddyConnections] = useState<string[]>([]);
@@ -758,6 +780,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           if (p.onboarded) setOnboarded(true);
           if (p.joinedChallenges) setJoinedChallenges(p.joinedChallenges);
           if (p.likedPosts) setLikedPosts(p.likedPosts);
+          if (p.feedPosts) setFeedPosts(p.feedPosts);
+          if (p.postReactions) setPostReactions(p.postReactions);
           if (p.joinedGroups) setJoinedGroups(p.joinedGroups);
           if (p.eventRSVPs) setEventRSVPs(p.eventRSVPs);
           if (p.buddyConnections) setBuddyConnections(p.buddyConnections);
@@ -838,6 +862,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         onboarded,
         joinedChallenges,
         likedPosts,
+        feedPosts,
+        postReactions,
         joinedGroups,
         eventRSVPs,
         buddyConnections,
@@ -864,7 +890,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       };
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(() => {});
     },
-    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, checkin, loggedMeals, foodLogs, mealFavorites, fuelIntakes, workoutSessions, runSessions, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, demoMode, autopilotEnabled, autopilotDecisions],
+    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, checkin, loggedMeals, foodLogs, mealFavorites, fuelIntakes, workoutSessions, runSessions, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, demoMode, autopilotEnabled, autopilotDecisions],
   );
 
   const submitCheckin = useCallback(
@@ -1594,6 +1620,67 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     [persist],
   );
 
+  const toggleReaction = useCallback(
+    (postId: string, reaction: FeedReactionId) => {
+      setPostReactions((prev) => {
+        const current = prev[postId] ?? [];
+        const nextForPost = current.includes(reaction)
+          ? current.filter((r) => r !== reaction)
+          : [...current, reaction];
+        const next = { ...prev };
+        if (nextForPost.length === 0) delete next[postId];
+        else next[postId] = nextForPost;
+        // Keep likedPosts in sync (id present iff ≥1 reaction) so the Life Score
+        // participation signal (lifeSignals.likedPosts) keeps working.
+        setLikedPosts((prevLiked) => {
+          const has = nextForPost.length > 0;
+          const already = prevLiked.includes(postId);
+          let nextLiked = prevLiked;
+          if (has && !already) nextLiked = [...prevLiked, postId];
+          else if (!has && already)
+            nextLiked = prevLiked.filter((x) => x !== postId);
+          if (nextLiked !== prevLiked) persist({ likedPosts: nextLiked });
+          return nextLiked;
+        });
+        persist({ postReactions: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  const createPost = useCallback(
+    (input: {
+      text: string;
+      pillar: PillarKey;
+      metric?: string;
+      imageUri?: string;
+    }) => {
+      const id = `up${Date.now()}`;
+      const name = profile.displayName?.trim() || "Du";
+      const post: FeedPost = {
+        id,
+        kind: "user",
+        author: name,
+        initial: name.charAt(0).toUpperCase() || "D",
+        pillar: input.pillar,
+        timeAgo: "gerade eben",
+        text: input.text.trim(),
+        metric: input.metric?.trim() || undefined,
+        imageUri: input.imageUri,
+        createdAt: Date.now(),
+      };
+      setFeedPosts((prev) => {
+        const next = [post, ...prev];
+        persist({ feedPosts: next });
+        return next;
+      });
+      track("feed_post_created", { topic: input.pillar });
+      return id;
+    },
+    [persist, profile.displayName],
+  );
+
   const toggleGroup = useCallback(
     (id: string) => {
       setJoinedGroups((prev) => {
@@ -1761,6 +1848,9 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     setPartnerSuggestions([]);
     setMatchFeedback([]);
     setPreventionRequests([]);
+    setLikedPosts([]);
+    setFeedPosts([]);
+    setPostReactions({});
     setJoinedGroups([]);
     setEventRSVPs([]);
     setBuddyConnections([]);
@@ -1794,6 +1884,9 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       partnerSuggestions: [],
       matchFeedback: [],
       preventionRequests: [],
+      likedPosts: [],
+      feedPosts: [],
+      postReactions: {},
       joinedGroups: [],
       eventRSVPs: [],
       buddyConnections: [],
@@ -1982,6 +2075,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     onboarded,
     joinedChallenges,
     likedPosts,
+    feedPosts,
+    postReactions,
     joinedGroups,
     eventRSVPs,
     buddyConnections,
@@ -2067,6 +2162,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     resetOnboarding,
     toggleChallenge,
     toggleLike,
+    toggleReaction,
+    createPost,
     toggleGroup,
     toggleEventRSVP,
     requestBuddy,
@@ -2101,6 +2198,7 @@ export {
   demoChallenges,
   demoEvents,
   demoFeed,
+  demoFeedPosts,
   demoGroups,
   demoPartners,
   demoProducts,

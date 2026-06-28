@@ -336,6 +336,7 @@ describe("analytics — all catalog events are health-data-free", () => {
     purchase_completed: { items: 3, cents: 2999, usedCredit: true },
     subscription_started: { plan: "premium_monthly" },
     connect_booking_created: { category: "yoga" },
+    feed_post_created: { topic: "move" },
   };
 
   for (const [eventName, props] of Object.entries(catalogSamples)) {

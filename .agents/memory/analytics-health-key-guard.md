@@ -12,3 +12,5 @@ The runtime `sanitizeProps` denylist in `artifacts/health-coach/lib/analytics.ts
 **Why:** belt-and-suspenders — runtime scrub stays, but review-time mistakes now fail typecheck (which includes `**/*.ts`, so `@ts-expect-error` type-tests in `analytics.test.ts` are validated too).
 
 **Gotcha:** the guard checks property keys (`keyof AnalyticsEventMap[E]`), NOT event names — event names like `score_viewed`/`recovery_mode_activated` legitimately contain denywords and must not be flagged.
+
+**Gotcha:** `pillar` and `metric` are both denywords. Innocuous-sounding analytics props named `pillar`/`metric` fail typecheck — name them `topic`/`highlight` etc. instead. When adding any new `AnalyticsEventMap` event, also add a sample row to the `catalogSamples` map in `analytics.test.ts` or its exhaustiveness check (TS2741) fails.
