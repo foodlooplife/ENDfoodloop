@@ -1,6 +1,15 @@
 import { Feather } from "@expo/vector-icons";
 import React, { useMemo, useState } from "react";
-import { LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, UIManager, View } from "react-native";
+import {
+  LayoutAnimation,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  UIManager,
+  View,
+} from "react-native";
 
 import { DriverCard } from "@/components/DriverCard";
 import { HealthGraphConstellation } from "@/components/HealthGraphConstellation";
@@ -14,8 +23,9 @@ import {
   categoryInterpretation,
   categoryLabelDE,
 } from "@/lib/scoreEngine";
-import { LIFE_COMPONENT_LABELS } from "@/lib/lifeScore";
-import { LifeComponentKey, SubScore } from "@/lib/types";
+import { LIFE_COMPONENT_LABELS, LIFE_COMPONENT_WEIGHTS } from "@/lib/lifeScore";
+import { LifeComponentKey, LifeScoreComponent, SubScore } from "@/lib/types";
+import { tapFeedback } from "@/components/ui";
 
 const ALGO_VERSION = "v1.0";
 
@@ -37,10 +47,197 @@ if (
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
 
+// ---------- Stacked breakdown bar ----------
+
+function LifeScoreBreakdownBar({
+  components,
+  total,
+  selectedKey,
+  onSelect,
+}: {
+  components: LifeScoreComponent[];
+  total: number;
+  selectedKey: LifeComponentKey | null;
+  onSelect: (key: LifeComponentKey) => void;
+}) {
+  const c = useColors();
+  const safeTotal = Math.max(total, 1);
+
+  const selected = selectedKey
+    ? components.find((comp) => comp.key === selectedKey) ?? null
+    : null;
+
+  return (
+    <View
+      style={[
+        styles.breakdownCard,
+        { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg },
+      ]}
+    >
+      <Text
+        style={{
+          fontFamily: "Inter_600SemiBold",
+          fontSize: 13,
+          color: c.secondary,
+          marginBottom: 10,
+          letterSpacing: 0.2,
+        }}
+      >
+        Anteil am Life Score
+      </Text>
+
+      {/* Stacked bar */}
+      <View
+        style={{
+          flexDirection: "row",
+          height: 28,
+          borderRadius: 8,
+          overflow: "hidden",
+          gap: 1.5,
+        }}
+      >
+        {components.map((comp) => {
+          const pct = (comp.contribution / safeTotal) * 100;
+          const isSelected = selectedKey === comp.key;
+          return (
+            <Pressable
+              key={comp.key}
+              onPress={() => {
+                tapFeedback();
+                onSelect(comp.key);
+              }}
+              style={[
+                {
+                  flex: pct,
+                  backgroundColor: COMPONENT_COLOR[comp.key],
+                  opacity: selectedKey && !isSelected ? 0.35 : 1,
+                  borderRadius: 3,
+                },
+                isSelected && {
+                  borderWidth: 2,
+                  borderColor: c.ink,
+                },
+              ]}
+            />
+          );
+        })}
+      </View>
+
+      {/* Legend dots */}
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          gap: 8,
+          marginTop: 10,
+        }}
+      >
+        {components.map((comp) => {
+          const isSelected = selectedKey === comp.key;
+          const pct = Math.round((comp.contribution / safeTotal) * 100);
+          return (
+            <Pressable
+              key={comp.key}
+              onPress={() => {
+                tapFeedback();
+                onSelect(comp.key);
+              }}
+              style={{ flexDirection: "row", alignItems: "center", gap: 5 }}
+            >
+              <View
+                style={{
+                  width: 8,
+                  height: 8,
+                  borderRadius: 4,
+                  backgroundColor: COMPONENT_COLOR[comp.key],
+                  opacity: selectedKey && !isSelected ? 0.35 : 1,
+                }}
+              />
+              <Text
+                style={{
+                  fontFamily: isSelected ? "Inter_600SemiBold" : "Inter_400Regular",
+                  fontSize: 12,
+                  color: isSelected ? c.ink : c.secondary,
+                }}
+              >
+                {comp.label} {pct}%
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {/* Selected component callout */}
+      {selected ? (
+        <View
+          style={[
+            styles.callout,
+            {
+              backgroundColor: withAlpha(COMPONENT_COLOR[selected.key], 0.07),
+              borderColor: withAlpha(COMPONENT_COLOR[selected.key], 0.2),
+            },
+          ]}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 6 }}>
+            <View
+              style={{
+                width: 10,
+                height: 10,
+                borderRadius: 5,
+                backgroundColor: COMPONENT_COLOR[selected.key],
+              }}
+            />
+            <Text style={{ fontFamily: "Inter_700Bold", fontSize: 14, color: c.ink }}>
+              {selected.label}
+              {selected.kind === "sub" ? " · Sub-Score" : " · Biologie"}
+            </Text>
+          </View>
+          <View style={{ flexDirection: "row", gap: 20 }}>
+            <CalloutStat label="Score" value={`${selected.score}`} />
+            <CalloutStat label="Gewicht" value={`${Math.round(selected.weight * 100)} %`} />
+            <CalloutStat
+              label="Beitrag"
+              value={`+${selected.contribution.toFixed(1)} Pkt.`}
+            />
+          </View>
+        </View>
+      ) : (
+        <Text
+          style={{
+            fontFamily: "Inter_400Regular",
+            fontSize: 12,
+            color: c.tertiary,
+            marginTop: 12,
+            lineHeight: 17,
+          }}
+        >
+          Tippe auf ein Segment oder eine Komponente, um den Beitrag zu sehen.
+        </Text>
+      )}
+    </View>
+  );
+}
+
+function CalloutStat({ label, value }: { label: string; value: string }) {
+  const c = useColors();
+  return (
+    <View>
+      <Text style={{ fontFamily: "Inter_700Bold", fontSize: 16, color: c.ink }}>{value}</Text>
+      <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary, marginTop: 1 }}>
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+// ---------- Main screen ----------
+
 export default function ScoreDetailScreen() {
   const c = useColors();
   const { score, lifeScore, lifeScoreSeries, history } = useFoodLoop();
   const [whyOpen, setWhyOpen] = useState(false);
+  const [selectedKey, setSelectedKey] = useState<LifeComponentKey | null>(null);
+
   const subScores: SubScore[] = [
     lifeScore.consistency,
     lifeScore.lifestyle,
@@ -56,18 +253,49 @@ export default function ScoreDetailScreen() {
     setWhyOpen((v) => !v);
   };
 
+  const handleSelectComponent = (key: LifeComponentKey) => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setSelectedKey((prev) => (prev === key ? null : key));
+  };
+
   return (
     <ScrollView
       style={{ backgroundColor: c.background }}
       contentContainerStyle={{ padding: 20, paddingBottom: 60 }}
       showsVerticalScrollIndicator={false}
     >
-      <View style={[styles.hero, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
-        <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 11, letterSpacing: 1.6, color: c.tertiary, marginBottom: 8 }}>
+      <View
+        style={[
+          styles.hero,
+          {
+            backgroundColor: c.surface,
+            borderColor: c.border,
+            borderRadius: c.radiusLg,
+          },
+        ]}
+      >
+        <Text
+          style={{
+            fontFamily: "Inter_600SemiBold",
+            fontSize: 11,
+            letterSpacing: 1.6,
+            color: c.tertiary,
+            marginBottom: 8,
+          }}
+        >
           FOODLOOP LIFE SCORE
         </Text>
         <ScoreRing value={lifeScore.total} category={lifeScore.category} size={200} />
-        <Text style={{ fontFamily: "Inter_500Medium", fontSize: 14, color: c.secondary, textAlign: "center", marginTop: 16, lineHeight: 20 }}>
+        <Text
+          style={{
+            fontFamily: "Inter_500Medium",
+            fontSize: 14,
+            color: c.secondary,
+            textAlign: "center",
+            marginTop: 16,
+            lineHeight: 20,
+          }}
+        >
           {categoryInterpretation(lifeScore.category)}
         </Text>
         <View style={[styles.confBox, { backgroundColor: c.backgroundAlt }]}>
@@ -79,7 +307,8 @@ export default function ScoreDetailScreen() {
         <View style={[styles.confBox, { backgroundColor: c.backgroundAlt, marginTop: 8 }]}>
           <Feather name="shield" size={14} color={c.ink} />
           <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.secondary }}>
-            Konfidenz {Math.round(score.confidence * 100)}% · Kategorie {categoryLabelDE(lifeScore.category)}
+            Konfidenz {Math.round(score.confidence * 100)}% · Kategorie{" "}
+            {categoryLabelDE(lifeScore.category)}
           </Text>
         </View>
       </View>
@@ -88,10 +317,27 @@ export default function ScoreDetailScreen() {
         <ScoreTrend life={lifeScoreSeries} bio={series} />
       </View>
 
+      {/* Stacked breakdown bar — tied visually to the trend above */}
+      <View style={{ marginTop: 12 }}>
+        <LifeScoreBreakdownBar
+          components={lifeScore.components}
+          total={lifeScore.total}
+          selectedKey={selectedKey}
+          onSelect={handleSelectComponent}
+        />
+      </View>
+
       {/* Why this score — expandable */}
       <Pressable
         onPress={toggleWhy}
-        style={[styles.whyHeader, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}
+        style={[
+          styles.whyHeader,
+          {
+            backgroundColor: c.surface,
+            borderColor: c.border,
+            borderRadius: c.radiusLg,
+          },
+        ]}
       >
         <View style={[styles.whyIcon, { backgroundColor: withAlpha(c.ink, 0.06) }]}>
           <Feather name="help-circle" size={18} color={c.ink} />
@@ -100,24 +346,52 @@ export default function ScoreDetailScreen() {
           <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: c.ink }}>
             Warum dieser Score?
           </Text>
-          <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary, marginTop: 1 }}>
+          <Text
+            style={{
+              fontFamily: "Inter_400Regular",
+              fontSize: 12,
+              color: c.tertiary,
+              marginTop: 1,
+            }}
+          >
             Kein Black-Box-Wert — hier ist die Herleitung.
           </Text>
         </View>
-        <Feather name={whyOpen ? "chevron-up" : "chevron-down"} size={20} color={c.tertiary} />
+        <Feather
+          name={whyOpen ? "chevron-up" : "chevron-down"}
+          size={20}
+          color={c.tertiary}
+        />
       </Pressable>
 
       {whyOpen ? (
-        <View style={[styles.whyBody, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
+        <View
+          style={[
+            styles.whyBody,
+            {
+              backgroundColor: c.surface,
+              borderColor: c.border,
+              borderRadius: c.radiusLg,
+            },
+          ]}
+        >
           <WhyLine
             icon="trending-down"
             title="Stärkster Gegenwind"
-            text={topNeg ? `${topNeg.title} — ${topNeg.explanation}` : "Heute kein klarer negativer Treiber."}
+            text={
+              topNeg
+                ? `${topNeg.title} — ${topNeg.explanation}`
+                : "Heute kein klarer negativer Treiber."
+            }
           />
           <WhyLine
             icon="trending-up"
             title="Stärkster Rückenwind"
-            text={topPos ? `${topPos.title} — ${topPos.explanation}` : "Heute kein klarer positiver Treiber."}
+            text={
+              topPos
+                ? `${topPos.title} — ${topPos.explanation}`
+                : "Heute kein klarer positiver Treiber."
+            }
           />
           <WhyLine
             icon="git-commit"
@@ -134,35 +408,83 @@ export default function ScoreDetailScreen() {
       ) : null}
 
       <Text style={styles.section(c)}>So setzt sich dein Life Score zusammen</Text>
-      <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
+      <View
+        style={[
+          styles.card,
+          { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg },
+        ]}
+      >
         {lifeScore.components.map((comp, i) => {
           const color = COMPONENT_COLOR[comp.key];
+          const isSelected = selectedKey === comp.key;
           return (
-            <View
+            <Pressable
               key={comp.key}
+              onPress={() => handleSelectComponent(comp.key)}
               style={[
                 styles.weightRow,
-                i < lifeScore.components.length - 1 && { borderBottomColor: c.border, borderBottomWidth: StyleSheet.hairlineWidth },
+                i < lifeScore.components.length - 1 && {
+                  borderBottomColor: c.border,
+                  borderBottomWidth: StyleSheet.hairlineWidth,
+                },
+                isSelected && {
+                  backgroundColor: withAlpha(color, 0.06),
+                  marginHorizontal: -16,
+                  paddingHorizontal: 16,
+                  borderRadius: 0,
+                },
               ]}
             >
-              <View style={[styles.dot, { backgroundColor: color }]} />
+              <View style={[styles.dot, { backgroundColor: color, opacity: isSelected ? 1 : 0.7 }]} />
               <View style={{ flex: 1 }}>
-                <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 6 }}>
-                  <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: c.ink }}>
+                <View
+                  style={{
+                    flexDirection: "row",
+                    justifyContent: "space-between",
+                    marginBottom: 6,
+                    alignItems: "center",
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontFamily: isSelected ? "Inter_700Bold" : "Inter_600SemiBold",
+                      fontSize: 15,
+                      color: c.ink,
+                    }}
+                  >
                     {comp.label}
-                    <Text style={{ color: c.tertiary }}>
+                    <Text style={{ color: c.tertiary, fontFamily: "Inter_400Regular" }}>
                       {"  ·  "}
                       {Math.round(comp.weight * 100)}%
                       {comp.kind === "sub" ? " · Sub" : ""}
                     </Text>
                   </Text>
-                  <Text style={{ fontFamily: "Inter_700Bold", fontSize: 15, color: c.ink }}>
-                    {comp.score}
-                  </Text>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                    {isSelected && (
+                      <Text
+                        style={{
+                          fontFamily: "Inter_400Regular",
+                          fontSize: 12,
+                          color: c.tertiary,
+                        }}
+                      >
+                        +{comp.contribution.toFixed(1)} Pkt.
+                      </Text>
+                    )}
+                    <Text
+                      style={{
+                        fontFamily: "Inter_700Bold",
+                        fontSize: 15,
+                        color: c.ink,
+                      }}
+                    >
+                      {comp.score}
+                    </Text>
+                  </View>
                 </View>
                 <ProgressBar value={comp.score} color={color} />
               </View>
-            </View>
+            </Pressable>
           );
         })}
       </View>
@@ -172,34 +494,96 @@ export default function ScoreDetailScreen() {
         {subScores.map((sub) => (
           <View
             key={sub.key}
-            style={[styles.card, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}
+            style={[
+              styles.card,
+              {
+                backgroundColor: c.surface,
+                borderColor: c.border,
+                borderRadius: c.radiusLg,
+              },
+            ]}
           >
-            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingTop: 14 }}>
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                paddingHorizontal: 16,
+                paddingTop: 14,
+              }}
+            >
               <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                <View style={[styles.dot, { backgroundColor: COMPONENT_COLOR[sub.key], marginTop: 0 }]} />
-                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: c.ink }}>
+                <View
+                  style={[
+                    styles.dot,
+                    { backgroundColor: COMPONENT_COLOR[sub.key], marginTop: 0 },
+                  ]}
+                />
+                <Text
+                  style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: c.ink }}
+                >
                   {LIFE_COMPONENT_LABELS[sub.key]}
                 </Text>
               </View>
-              <Text style={{ fontFamily: "Inter_700Bold", fontSize: 17, color: c.ink }}>{sub.score}</Text>
+              <Text
+                style={{ fontFamily: "Inter_700Bold", fontSize: 17, color: c.ink }}
+              >
+                {sub.score}
+              </Text>
             </View>
-            <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12.5, color: c.secondary, paddingHorizontal: 16, marginTop: 6, lineHeight: 18 }}>
+            <Text
+              style={{
+                fontFamily: "Inter_400Regular",
+                fontSize: 12.5,
+                color: c.secondary,
+                paddingHorizontal: 16,
+                marginTop: 6,
+                lineHeight: 18,
+              }}
+            >
               {sub.summary}
             </Text>
-            <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 14, gap: 12 }}>
+            <View
+              style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 14, gap: 12 }}
+            >
               {sub.factors.map((f) => (
                 <View key={f.key}>
-                  <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 4 }}>
-                    <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.ink }}>
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      justifyContent: "space-between",
+                      marginBottom: 4,
+                    }}
+                  >
+                    <Text
+                      style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.ink }}
+                    >
                       {f.label}
-                      <Text style={{ color: c.tertiary }}>{"  ·  "}{Math.round(f.weight * 100)}%</Text>
+                      <Text style={{ color: c.tertiary }}>
+                        {"  ·  "}
+                        {Math.round(f.weight * 100)}%
+                      </Text>
                     </Text>
-                    <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.secondary }}>
+                    <Text
+                      style={{
+                        fontFamily: "Inter_600SemiBold",
+                        fontSize: 13,
+                        color: c.secondary,
+                      }}
+                    >
                       {Math.round(f.value)}
                     </Text>
                   </View>
                   <ProgressBar value={f.value} color={COMPONENT_COLOR[sub.key]} />
-                  <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11.5, color: c.tertiary, marginTop: 4, lineHeight: 16 }}>
+                  <Text
+                    style={{
+                      fontFamily: "Inter_400Regular",
+                      fontSize: 11.5,
+                      color: c.tertiary,
+                      marginTop: 4,
+                      lineHeight: 16,
+                    }}
+                  >
                     {f.detail}
                   </Text>
                 </View>
@@ -217,7 +601,17 @@ export default function ScoreDetailScreen() {
       </View>
 
       <Text style={styles.section(c)}>Datenqualität & Konfidenz</Text>
-      <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg, paddingVertical: 4 }]}>
+      <View
+        style={[
+          styles.card,
+          {
+            backgroundColor: c.surface,
+            borderColor: c.border,
+            borderRadius: c.radiusLg,
+            paddingVertical: 4,
+          },
+        ]}
+      >
         <QualityRow label="Konfidenz" value={`${Math.round(score.confidence * 100)} %`} />
         <View style={{ paddingHorizontal: 16, paddingBottom: 14 }}>
           <ProgressBar value={score.confidence * 100} color={c.ink} />
@@ -230,9 +624,25 @@ export default function ScoreDetailScreen() {
 
       <HealthGraphConstellation scoreText={`${score.total}/100`} />
 
-      <View style={[styles.method, { backgroundColor: withAlpha(c.ink, 0.04), borderColor: withAlpha(c.ink, 0.1) }]}>
+      <View
+        style={[
+          styles.method,
+          {
+            backgroundColor: withAlpha(c.ink, 0.04),
+            borderColor: withAlpha(c.ink, 0.1),
+          },
+        ]}
+      >
         <Feather name="info" size={15} color={c.ink} />
-        <Text style={{ flex: 1, fontFamily: "Inter_400Regular", fontSize: 12, color: c.secondary, lineHeight: 18 }}>
+        <Text
+          style={{
+            flex: 1,
+            fontFamily: "Inter_400Regular",
+            fontSize: 12,
+            color: c.secondary,
+            lineHeight: 18,
+          }}
+        >
           Der Biological Score wird deterministisch berechnet. Der AI Coach erklärt
           dieses Ergebnis, verändert es aber nie.
         </Text>
@@ -254,13 +664,32 @@ function WhyLine({
 }) {
   const c = useColors();
   return (
-    <View style={[styles.whyLine, !last && { borderBottomColor: c.border, borderBottomWidth: StyleSheet.hairlineWidth }]}>
+    <View
+      style={[
+        styles.whyLine,
+        !last && { borderBottomColor: c.border, borderBottomWidth: StyleSheet.hairlineWidth },
+      ]}
+    >
       <Feather name={icon} size={15} color={c.ink} style={{ marginTop: 2 }} />
       <View style={{ flex: 1 }}>
-        <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.ink, marginBottom: 3 }}>
+        <Text
+          style={{
+            fontFamily: "Inter_600SemiBold",
+            fontSize: 13,
+            color: c.ink,
+            marginBottom: 3,
+          }}
+        >
           {title}
         </Text>
-        <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary, lineHeight: 19 }}>
+        <Text
+          style={{
+            fontFamily: "Inter_400Regular",
+            fontSize: 13,
+            color: c.secondary,
+            lineHeight: 19,
+          }}
+        >
           {text}
         </Text>
       </View>
@@ -288,8 +717,12 @@ function QualityRow({
         last && { paddingBottom: 14 },
       ]}
     >
-      <Text style={{ fontFamily: "Inter_500Medium", fontSize: 14, color: c.secondary }}>{label}</Text>
-      <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: c.ink }}>{value}</Text>
+      <Text style={{ fontFamily: "Inter_500Medium", fontSize: 14, color: c.secondary }}>
+        {label}
+      </Text>
+      <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: c.ink }}>
+        {value}
+      </Text>
     </View>
   );
 }
@@ -367,5 +800,15 @@ const styles = {
     borderRadius: 18,
     borderWidth: StyleSheet.hairlineWidth,
     marginTop: 24,
+  },
+  breakdownCard: {
+    padding: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  callout: {
+    marginTop: 14,
+    padding: 14,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
   },
 };
