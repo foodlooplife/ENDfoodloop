@@ -111,6 +111,27 @@ ${safeHtml ? `<meta http-equiv="refresh" content="0;url=${safeHtml}" />` : ""}
 const router: IRouter = Router();
 router.use(requireAuth);
 
+/**
+ * Detects a Stripe *client* error (HTTP 4xx) — e.g. an `invalid_request_error`
+ * raised when a deactivated/archived price ID is passed to checkout. These are
+ * caused by bad input (a stale price), not a server fault, so they must surface
+ * as a 4xx with an actionable message rather than a generic 500.
+ */
+function isStripeClientError(err: unknown): boolean {
+  if (typeof err !== "object" || err === null) return false;
+  const e = err as { statusCode?: unknown; type?: unknown };
+  if (
+    typeof e.statusCode === "number" &&
+    e.statusCode >= 400 &&
+    e.statusCode < 500
+  ) {
+    return true;
+  }
+  return (
+    e.type === "StripeInvalidRequestError" || e.type === "invalid_request_error"
+  );
+}
+
 function serverBaseUrl(): string | null {
   const domain = (process.env.REPLIT_DOMAINS ?? "").split(",")[0]?.trim();
   return domain ? `https://${domain}` : null;
@@ -244,6 +265,22 @@ router.post("/checkout", async (req, res) => {
 
     res.json(CreateBillingCheckoutResponse.parse({ url: session.url }));
   } catch (err) {
+    if (isStripeClientError(err)) {
+      // A 4xx from Stripe means the request itself was rejected — most often a
+      // deactivated/archived price ID from a stale plan. Log it as a warning
+      // (not a server fault) with the offending price for diagnostics, and tell
+      // the user to refresh the plans instead of swallowing it as a 500.
+      req.log?.warn(
+        { err, priceId: parsed.data.priceId },
+        "checkout rejected by Stripe (client error — likely inactive price)",
+      );
+      res.status(400).json({
+        error: "price_unavailable",
+        message:
+          "Dieser Tarif ist nicht mehr verfügbar. Bitte aktualisiere die Seite und wähle einen aktuellen Tarif.",
+      });
+      return;
+    }
     req.log?.error({ err }, "checkout failed");
     res
       .status(500)

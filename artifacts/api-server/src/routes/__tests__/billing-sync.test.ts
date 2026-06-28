@@ -433,6 +433,96 @@ describe("POST /billing/sync — Stripe available", () => {
 });
 
 // ---------------------------------------------------------------------------
+// Tests: POST /billing/checkout — deactivated / inactive price ID handling
+// ---------------------------------------------------------------------------
+
+/**
+ * Builds a Stripe SDK-shaped error for a deactivated price. The real SDK throws
+ * a `StripeInvalidRequestError` (HTTP 400, raw type `invalid_request_error`)
+ * when the price passed to checkout is archived/inactive.
+ */
+function makeStripeInvalidRequestError(message: string) {
+  return Object.assign(new Error(message), {
+    type: "StripeInvalidRequestError",
+    statusCode: 400,
+    code: "resource_missing",
+    rawType: "invalid_request_error",
+  });
+}
+
+describe("POST /billing/checkout — deactivated price ID", () => {
+  it("returns HTTP 400 (not 500) when Stripe rejects a deactivated price", async () => {
+    isStripeConfiguredMock.mockReturnValue(true);
+
+    const fakeStripe = {
+      checkout: {
+        sessions: {
+          create: vi
+            .fn()
+            .mockRejectedValue(
+              makeStripeInvalidRequestError(
+                "No such price: 'price_deactivated'",
+              ),
+            ),
+        },
+      },
+    };
+    getUncachableStripeClientMock.mockResolvedValue(fakeStripe);
+
+    // User already has a Stripe customer id, so ensureStripeCustomer returns
+    // early without calling Stripe.
+    const client = buildApp(makeUser({ stripeCustomerId: "cus_test123" }));
+    const res = await client
+      .post("/api/billing/checkout")
+      .send({ priceId: "price_deactivated" });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe("price_unavailable");
+    // German, user-readable message.
+    expect(res.body.message).toMatch(/Tarif/);
+    expect(fakeStripe.checkout.sessions.create).toHaveBeenCalledOnce();
+  });
+
+  it("still returns HTTP 500 for a genuine Stripe server/connection error", async () => {
+    isStripeConfiguredMock.mockReturnValue(true);
+
+    const fakeStripe = {
+      checkout: {
+        sessions: {
+          create: vi.fn().mockRejectedValue(
+            Object.assign(new Error("Stripe is down"), {
+              type: "StripeConnectionError",
+              statusCode: 500,
+            }),
+          ),
+        },
+      },
+    };
+    getUncachableStripeClientMock.mockResolvedValue(fakeStripe);
+
+    const client = buildApp(makeUser({ stripeCustomerId: "cus_test123" }));
+    const res = await client
+      .post("/api/billing/checkout")
+      .send({ priceId: "price_athlete" });
+
+    expect(res.status).toBe(500);
+    expect(res.body.error).toBe("checkout_error");
+  });
+
+  it("returns HTTP 503 when Stripe is not configured", async () => {
+    isStripeConfiguredMock.mockReturnValue(false);
+
+    const client = buildApp(makeUser());
+    const res = await client
+      .post("/api/billing/checkout")
+      .send({ priceId: "price_athlete" });
+
+    expect(res.status).toBe(503);
+    expect(res.body.error).toBe("stripe_not_configured");
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Syncing banner — code-inspection note
 // ---------------------------------------------------------------------------
 
