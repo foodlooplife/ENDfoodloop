@@ -5,3 +5,4 @@
 - [Breathwork effect mapping](breathwork-effect-mapping.md) — Mind actions move only the metric they honestly influence (breathwork→Mind adherence, walk→Move steps); never back-door a Recover bump.
 - [Consent block hydrate merge](consent-block-hydrate-merge.md) — new defaultConsents blocks need a hydrate merge over defaults by id, or returning users silently never get the new opt-in.
 - [Rewards ledger design](rewards-ledger-design.md) — FoodLoop rewards: earn entries are DERIVED (never persisted, stable idempotency keys) so reloads can't double-award; only redemptions persist; credit goes through wallet path.
+- [Life Score composition](life-score-composition.md) — Life Score = Biological Score (4 pillars, 80%) + 3 supplementary sub-scores (Consistency/Lifestyle/Social, 20%); computeScore untouched, sub-scores from existing data only.

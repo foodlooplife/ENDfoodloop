@@ -81,6 +81,80 @@ export interface ScoreResult {
   drivers: ScoreDriver[];
 }
 
+// ============================================================
+// FoodLoop Life Score
+// ------------------------------------------------------------
+// The Life Score wraps the deterministic Biological Score (the 4 scientific
+// pillars) and adds three SUPPLEMENTARY, equally deterministic sub-scores —
+// Consistency, Social and Lifestyle — derived only from existing demo data
+// (history metrics + logged engagement). The pillars stay dominant (80 % of the
+// composite); the three sub-scores add the remaining 20 %. No invented metrics.
+// ============================================================
+
+/** The three supplementary sub-score keys. */
+export type SubScoreKey = "consistency" | "social" | "lifestyle";
+
+/** Any weighted component of the Life Score (a pillar or a sub-score). */
+export type LifeComponentKey = PillarKey | SubScoreKey;
+
+/** A single transparent factor inside a sub-score (the "why"). */
+export interface SubScoreFactor {
+  key: string;
+  label: string;
+  value: number; // 0-100 normalized contribution
+  weight: number; // share within the sub-score (sums to 1)
+  detail: string; // human-readable derivation
+}
+
+/** A deterministic supplementary sub-score (0-100) with its factor breakdown. */
+export interface SubScore {
+  key: SubScoreKey;
+  label: string;
+  score: number; // 0-100
+  summary: string; // one-line interpretation
+  factors: SubScoreFactor[];
+}
+
+/** A weighted component row of the Life Score (pillar or sub-score). */
+export interface LifeScoreComponent {
+  key: LifeComponentKey;
+  label: string;
+  kind: "pillar" | "sub";
+  score: number; // 0-100
+  weight: number; // share of the Life Score (0-1, all components sum to 1)
+  contribution: number; // score * weight (points it adds to the total)
+}
+
+/** Runtime engagement signals feeding the Social and Consistency sub-scores. */
+export interface LifeScoreSignals {
+  // social / community
+  joinedGroups: number;
+  buddyConnections: number;
+  joinedChallenges: number;
+  eventRSVPs: number;
+  likedPosts: number;
+  bookings: number; // total partner bookings (active + past)
+  communityReach: number; // ambient: nearby community members (stable demo)
+  // consistency engagement (today)
+  checkinToday: boolean;
+  loggedActionsToday: number; // meals / sessions / protocols logged today
+}
+
+/** The composite Life Score: dominant pillars + supplementary sub-scores. */
+export interface LifeScoreResult {
+  date: string;
+  total: number; // 0-100 composite
+  category: ScoreCategory;
+  bioTotal: number; // the underlying Biological Score (4 pillars)
+  consistency: SubScore;
+  social: SubScore;
+  lifestyle: SubScore;
+  components: LifeScoreComponent[]; // all 7, weights sum to 1
+  deltaVsYesterday: number | null; // signed pp change vs yesterday's Life Score
+  topComponent: LifeScoreComponent | null; // strongest contributor
+  weakComponent: LifeScoreComponent | null; // biggest opportunity
+}
+
 export interface UserProfile {
   displayName: string;
   primaryGoal: string; // Energy | Performance | Weight | Recovery | Longevity | Stress

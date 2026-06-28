@@ -85,6 +85,7 @@ export default function TodayScreen() {
   const {
     profile,
     score,
+    lifeScore,
     plan,
     togglePlanAction,
     checkin,
@@ -171,9 +172,22 @@ export default function TodayScreen() {
             onPressIn={tapFeedback}
             style={({ pressed }) => [{ alignItems: "center" }, pressed && { opacity: 0.96 }]}
           >
-            <Text style={styles.heroEyebrow}>BIOLOGICAL SCORE</Text>
+            <Text style={styles.heroEyebrow}>FOODLOOP LIFE SCORE</Text>
             <View style={{ height: 6 }} />
-            <ScoreRing value={score.total} category={score.category} size={224} pillars={orbPillars} />
+            <ScoreRing value={lifeScore.total} category={lifeScore.category} size={224} pillars={orbPillars} />
+            {lifeScore.deltaVsYesterday !== null && lifeScore.deltaVsYesterday !== 0 ? (
+              <View style={styles.deltaRow}>
+                <Feather
+                  name={lifeScore.deltaVsYesterday > 0 ? "trending-up" : "trending-down"}
+                  size={13}
+                  color={c.secondary}
+                />
+                <Text style={styles.deltaText}>
+                  {lifeScore.deltaVsYesterday > 0 ? "+" : ""}
+                  {lifeScore.deltaVsYesterday} ggü. gestern
+                </Text>
+              </View>
+            ) : null}
             <View style={styles.verdict}>
               <Text style={styles.verdictTitle}>
                 {limiting
@@ -187,6 +201,11 @@ export default function TodayScreen() {
                   Deine vier Pillars sind heute in Balance — halte das Tempo.
                 </Text>
               )}
+              <Text style={styles.lifeBreakdown}>
+                Biologie {Math.round(lifeScore.bioTotal)} · Consistency{" "}
+                {lifeScore.consistency.score} · Social {lifeScore.social.score} · Lifestyle{" "}
+                {lifeScore.lifestyle.score}
+              </Text>
             </View>
           </Pressable>
 
@@ -619,6 +638,26 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginTop: 6,
     lineHeight: 20,
+  },
+  lifeBreakdown: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 12,
+    color: "#A1A1A6",
+    textAlign: "center",
+    marginTop: 10,
+    letterSpacing: 0.2,
+  },
+  deltaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    marginTop: 12,
+  },
+  deltaText: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 12,
+    color: "#6E6E73",
+    letterSpacing: 0.2,
   },
   readout: {
     flexDirection: "row",

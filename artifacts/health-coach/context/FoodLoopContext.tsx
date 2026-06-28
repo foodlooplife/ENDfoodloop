@@ -21,6 +21,11 @@ import {
   rewardsBalance,
 } from "@/lib/rewardsEngine";
 import {
+  buildLifeScoreSeries,
+  communityReachOf,
+  computeLifeScore,
+} from "@/lib/lifeScore";
+import {
   annaProfile,
   defaultAudit,
   defaultConsents,
@@ -71,6 +76,8 @@ import {
   EventFeedback,
   FoodLog,
   FuelIntake,
+  LifeScoreResult,
+  LifeScoreSignals,
   LoggedMeal,
   MealFavorite,
   MatchFeedback,
@@ -99,6 +106,7 @@ interface FoodLoopState {
   history: DayMetrics[];
   today: DayMetrics;
   score: ScoreResult;
+  lifeScore: LifeScoreResult;
   recommendations: Recommendation[];
   plan: PlanAction[];
   consents: ConsentBlock[];
@@ -372,6 +380,52 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     () => computeScore(today, baseHistory.slice(0, -1), scoreImpact.perPillar),
     [today, baseHistory, scoreImpact],
   );
+
+  // ---- FoodLoop Life Score ---------------------------------------------------
+  // The composite that frames the big value: the dominant scientific pillars
+  // (80 %) plus three supplementary, equally deterministic sub-scores (20 %) —
+  // Consistency, Social and Lifestyle — derived only from existing demo data.
+  const lifeSignals = useMemo<LifeScoreSignals>(() => {
+    const todayDate = today.date;
+    const loggedActionsToday =
+      loggedMeals.filter((m) => m.date === todayDate).length +
+      foodLogs.filter((f) => f.date === todayDate).length +
+      workoutSessions.filter((s) => s.date === todayDate).length +
+      runSessions.filter((r) => r.date === todayDate).length +
+      protocolCompletions.filter((p) => p.date === todayDate).length;
+    return {
+      joinedGroups: joinedGroups.length,
+      buddyConnections: buddyConnections.length,
+      joinedChallenges: joinedChallenges.length,
+      eventRSVPs: eventRSVPs.length,
+      likedPosts: likedPosts.length,
+      bookings: bookings.length,
+      communityReach: communityReachOf(demoGroups),
+      checkinToday: !!checkin && checkin.date === todayDate,
+      loggedActionsToday,
+    };
+  }, [
+    today.date,
+    loggedMeals,
+    foodLogs,
+    workoutSessions,
+    runSessions,
+    protocolCompletions,
+    joinedGroups,
+    buddyConnections,
+    joinedChallenges,
+    eventRSVPs,
+    likedPosts,
+    bookings,
+    checkin,
+  ]);
+
+  const lifeScore = useMemo<LifeScoreResult>(() => {
+    // Yesterday's Life Score (ambient social baseline) for the trend delta.
+    const series = buildLifeScoreSeries(history, lifeSignals, 2);
+    const prevTotal = series.length >= 2 ? series[0].total : null;
+    return computeLifeScore(score, history, lifeSignals, prevTotal);
+  }, [score, history, lifeSignals]);
 
   const walletAvail = useMemo(
     () => walletAvailableCents(walletEntries),
@@ -1265,6 +1319,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     history,
     today,
     score,
+    lifeScore,
     recommendations,
     plan,
     consents,
