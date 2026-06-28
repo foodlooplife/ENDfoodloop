@@ -40,7 +40,12 @@ import {
   mentalNextAction,
   breathDurationPresets,
   BREATHWORK_PATTERNS,
+  recoveryReadiness,
+  windDownPlan,
+  recoveryConnections,
+  protocolEffectEstimate,
 } from "./pillarEngines";
+import type { Protocol } from "./types";
 
 // ---------- fixtures ----------
 
@@ -311,4 +316,66 @@ test("breathDurationPresets map minutes to whole cycles", () => {
       assert.ok(p.cycles >= 1);
     });
   }
+});
+
+// ---------- Recover coach engines ----------
+
+test("recover coach engines are deterministic for the same input", () => {
+  const hist = histWithLoads(Array.from({ length: 10 }, () => 80));
+  const day = hist[hist.length - 1];
+  assert.deepEqual(
+    recoveryReadiness(day, hist, 62),
+    recoveryReadiness(day, hist, 62),
+  );
+  assert.deepEqual(windDownPlan(day, 62), windDownPlan(day, 62));
+  assert.deepEqual(recoveryConnections(day, hist), recoveryConnections(day, hist));
+});
+
+test("recoveryReadiness sleep-debt counts the last 7 nights inclusive", () => {
+  // Every night exactly 60 min under the 480 need → 7 × 60 = 420 over 7 nights.
+  const hist = histWithLoads(Array.from({ length: 14 }, () => 80)).map((d) => ({
+    ...d,
+    sleepDuration: 420,
+  }));
+  const r = recoveryReadiness(hist[hist.length - 1], hist, 50);
+  assert.equal(r.sleepDebtMin, 420);
+});
+
+test("recoveryReadiness resting-HR baseline excludes today", () => {
+  const hist = histWithLoads(Array.from({ length: 20 }, () => 80)).map((d) => ({
+    ...d,
+    restingHR: 50,
+  }));
+  // Spike only today; baseline (prior days) must stay at 50.
+  hist[hist.length - 1] = { ...hist[hist.length - 1], restingHR: 70 };
+  const r = recoveryReadiness(hist[hist.length - 1], hist, 50);
+  assert.equal(r.rhrBaseline, 50);
+  assert.equal(r.rhrDelta, 20);
+});
+
+test("recover coach engines stay finite on empty and single-day history", () => {
+  const day = mkDay();
+  for (const hist of [[] as ReturnType<typeof mkDay>[], [day]]) {
+    assertAllFinite(recoveryReadiness(day, hist, 50));
+    assertAllFinite(recoveryConnections(day, hist));
+  }
+  assertAllFinite(windDownPlan(day, 50));
+});
+
+test("protocolEffectEstimate is deterministic and finite", () => {
+  const proto: Protocol = {
+    id: "pr-test",
+    pillar: "recover",
+    title: "Test",
+    summary: "Test",
+    durationMin: 15,
+    triggerTags: ["recover-low"],
+    goalTags: ["hrv"],
+    steps: ["a"],
+    safetyNotes: [],
+    effect: { breathworkDone: true },
+    source: "internal",
+  };
+  assert.deepEqual(protocolEffectEstimate(proto), protocolEffectEstimate(proto));
+  assertAllFinite(protocolEffectEstimate(proto));
 });

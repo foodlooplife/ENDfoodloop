@@ -7,7 +7,7 @@
 // The Biological Score in scoreEngine.ts remains the single source of truth;
 // these engines never change it, they interpret it.
 
-import { DayMetrics } from "./types";
+import { DayMetrics, Protocol } from "./types";
 
 // ---------- math + deterministic helpers ----------
 export function clamp(v: number, min = 0, max = 100) {
@@ -329,6 +329,245 @@ export function biohackingLibrary(recoverScore: number): BiohackProtocol[] {
   const sorted = [...list].sort((a, b) => b.expectedHrvDelta - a.expectedHrvDelta);
   const topId = sorted[0].id;
   return sorted.map((p) => ({ ...p, recommended: p.id === topId }));
+}
+
+/** Human-friendly hour+minute duration, e.g. 95 → "1 h 35 Min". */
+function fmtHM(min: number): string {
+  const m = Math.round(Math.abs(min));
+  const h = Math.floor(m / 60);
+  const mm = m % 60;
+  if (h <= 0) return `${mm} Min`;
+  if (mm === 0) return `${h} h`;
+  return `${h} h ${mm} Min`;
+}
+
+export interface ReadinessReport {
+  recoverScore: number;
+  band: "niedrig" | "mittel" | "hoch";
+  sleepNeedMin: number;
+  lastNightMin: number;
+  sleepDebtMin: number; // accumulated deficit over the last 7 nights
+  consistency: number;
+  rhrToday: number;
+  rhrBaseline: number;
+  rhrDelta: number; // today − baseline (positive = elevated / worse)
+  why: string;
+  different: string;
+  measureTomorrow: string;
+}
+
+/**
+ * Consolidated sleep & readiness summary. Sleep-debt sums the last 7 nights
+ * (history INCLUDES today); the resting-HR and HRV baselines EXCLUDE today so
+ * today is compared against its own history.
+ */
+export function recoveryReadiness(
+  day: DayMetrics,
+  hist: DayMetrics[],
+  recoverScore: number,
+): ReadinessReport {
+  const need = 480; // 8 h reference need
+  const last7 = hist.slice(-7);
+  const sleepDebtMin = Math.round(
+    last7.reduce((s, d) => s + Math.max(0, need - d.sleepDuration), 0),
+  );
+  const prior = hist.length >= 2 ? hist.slice(0, -1) : hist;
+  const rhrBaseline = Math.round(
+    mean(prior.slice(-30).map((d) => d.restingHR)) || day.restingHR,
+  );
+  const hrvBaseline = Math.round(
+    mean(prior.slice(-30).map((d) => d.hrv)) || day.hrv,
+  );
+  const rhrDelta = Math.round(day.restingHR - rhrBaseline);
+  const yesterday = hist.length >= 2 ? hist[hist.length - 2] : day;
+
+  const band: ReadinessReport["band"] =
+    recoverScore >= 70 ? "hoch" : recoverScore >= 50 ? "mittel" : "niedrig";
+
+  let why: string;
+  if (sleepDebtMin >= 180)
+    why = `Über die letzten 7 Nächte hast du ${fmtHM(sleepDebtMin)} Schlafschuld angehäuft — das drückt deine Readiness.`;
+  else if (rhrDelta >= 3)
+    why = `Dein Ruhepuls liegt ${rhrDelta} bpm über deiner Baseline (${rhrBaseline} bpm) — ein Zeichen unvollständiger Erholung.`;
+  else if (day.sleepConsistency < 70)
+    why = `Deine Schlafzeiten schwanken (Konsistenz ${Math.round(day.sleepConsistency)}/100) — der Rhythmus ist noch nicht stabil.`;
+  else if (day.sleepDuration < need - 30)
+    why = `Letzte Nacht waren es nur ${fmtHM(day.sleepDuration)} — unter deinem Bedarf von ${fmtHM(need)}.`;
+  else
+    why = `Schlafdauer, Ruhepuls und Konsistenz liegen im grünen Bereich — dein System ist erholt.`;
+
+  const durDelta = day.sleepDuration - yesterday.sleepDuration;
+  const hrvDelta = day.hrv - yesterday.hrv;
+  const durPhrase =
+    Math.abs(durDelta) < 10
+      ? "ähnlich lang wie in der Vornacht"
+      : durDelta > 0
+        ? `${fmtHM(durDelta)} länger als in der Vornacht`
+        : `${fmtHM(-durDelta)} kürzer als in der Vornacht`;
+  const hrvPhrase =
+    Math.abs(hrvDelta) < 2
+      ? "die HRV blieb stabil"
+      : hrvDelta > 0
+        ? `die HRV stieg um ${Math.round(hrvDelta)} ms`
+        : `die HRV fiel um ${Math.round(-hrvDelta)} ms`;
+  const different = `Heute hast du ${durPhrase} geschlafen, ${hrvPhrase}.`;
+
+  const measureTomorrow = `Miss morgen früh direkt nach dem Aufwachen HRV und Ruhepuls: steigt die HRV über ${hrvBaseline} ms und nähert sich der Ruhepuls ${rhrBaseline} bpm, hat dein Körper die heutige Recovery angenommen.`;
+
+  return {
+    recoverScore: Math.round(recoverScore),
+    band,
+    sleepNeedMin: need,
+    lastNightMin: day.sleepDuration,
+    sleepDebtMin,
+    consistency: Math.round(day.sleepConsistency),
+    rhrToday: day.restingHR,
+    rhrBaseline,
+    rhrDelta,
+    why,
+    different,
+    measureTomorrow,
+  };
+}
+
+export interface WindDownStep {
+  offsetMin: number; // minutes before bedtime (0 = bedtime)
+  time: string;
+  title: string;
+  detail: string;
+}
+export interface WindDownPlan {
+  bedtime: string;
+  wake: string;
+  steps: WindDownStep[];
+  smartAlarmWindow: string;
+  smartAlarmNote: string;
+  routineNote: string;
+}
+
+/** Bedtime-anchored wind-down routine plus a modeled smart-alarm window. */
+export function windDownPlan(day: DayMetrics, recoverScore: number): WindDownPlan {
+  const bedtimeMin =
+    22 * 60 + 45 + Math.round((82 - day.sleepConsistency) * 1.2);
+  const caf = caffeineModel(day, recoverScore);
+  const intense = recoverScore < 55;
+  const raw: Omit<WindDownStep, "time">[] = [
+    {
+      offsetMin: 90,
+      title: "Letztes Koffein abgesetzt",
+      detail: `Seit ${caf.cutoff} Uhr kein Koffein mehr — schützt deinen Tiefschlaf.`,
+    },
+    {
+      offsetMin: 60,
+      title: "Licht dimmen, Screens dunkler",
+      detail: "Warmes, gedämpftes Licht signalisiert dem Körper die Melatonin-Freigabe.",
+    },
+    {
+      offsetMin: 45,
+      title: intense ? "10 Min sanfte Mobility" : "Leichtes Dehnen",
+      detail: "Spannung lösen und den Parasympathikus aktivieren — keine intensive Belastung.",
+    },
+    {
+      offsetMin: 20,
+      title: "Bildschirme weglegen",
+      detail: "Digital Sunset: blaues Licht und Reize raus aus dem Schlafzimmer.",
+    },
+    {
+      offsetMin: 10,
+      title: "Atemprotokoll 4-7-8",
+      detail: "Verlängerte Ausatmung senkt Herzfrequenz und Anspannung.",
+    },
+    {
+      offsetMin: 0,
+      title: "Schlafenszeit",
+      detail: `Zielzeit ${minutesToTime(bedtimeMin)} Uhr — gleiche Zeit stabilisiert den Rhythmus.`,
+    },
+  ];
+  const steps: WindDownStep[] = raw.map((s) => ({
+    ...s,
+    time: minutesToTime(bedtimeMin - s.offsetMin),
+  }));
+  const wakeMin = bedtimeMin + 480;
+  const smartAlarmWindow = `${minutesToTime(wakeMin - 20)}–${minutesToTime(wakeMin)}`;
+  return {
+    bedtime: minutesToTime(bedtimeMin),
+    wake: minutesToTime(wakeMin),
+    steps,
+    smartAlarmWindow,
+    smartAlarmNote:
+      "Der Smart-Alarm weckt dich innerhalb des Fensters in einer Leichtschlafphase. Platzhalter — die Wearable-Anbindung folgt; aktuell als Zielfenster modelliert.",
+    routineNote:
+      day.sleepConsistency >= 80
+        ? `Deine Zeiten sind bereits stabil (Konsistenz ${Math.round(day.sleepConsistency)}/100). Halte ${minutesToTime(bedtimeMin)}–${minutesToTime(wakeMin)} Uhr auch am Wochenende.`
+        : `Konsistenz ${Math.round(day.sleepConsistency)}/100 — ziele konsequent auf ${minutesToTime(bedtimeMin)} ins Bett und ${minutesToTime(wakeMin)} raus, auch am Wochenende (±30 Min).`,
+  };
+}
+
+export interface RecoveryLink {
+  id: string;
+  pillar: "fuel" | "move";
+  title: string;
+  detail: string;
+  route: string;
+  tone: "good" | "warn" | "neutral";
+}
+
+/** Cross-pillar links: how Fuel (meal-timing) and Move (load) drive recovery. */
+export function recoveryConnections(
+  day: DayMetrics,
+  hist: DayMetrics[],
+): RecoveryLink[] {
+  const yesterday = hist.length >= 2 ? hist[hist.length - 2] : day;
+  const loadBase =
+    mean(hist.slice(-28).map((d) => d.trainingLoad)) || yesterday.trainingLoad;
+
+  const mealWarn = day.mealTimingScore < 70;
+  const loadHigh = yesterday.trainingLoad > loadBase * 1.25;
+
+  return [
+    {
+      id: "fuel-meal-timing",
+      pillar: "fuel",
+      title: "Meal-Timing → Tiefschlaf",
+      detail: mealWarn
+        ? `Meal-Timing ${Math.round(day.mealTimingScore)}/100 — eine spätere, schwere Mahlzeit kostet dich Tiefschlaf. In Fuel die Chrono-Ernährung prüfen.`
+        : `Meal-Timing ${Math.round(day.mealTimingScore)}/100 — dein Essfenster stützt den Schlaf. In Fuel feinjustieren.`,
+      route: "/pillar/fuel",
+      tone: mealWarn ? "warn" : "good",
+    },
+    {
+      id: "move-load",
+      pillar: "move",
+      title: "Trainingslast → Nervensystem",
+      detail: loadHigh
+        ? `Gestern Last ${Math.round(yesterday.trainingLoad)} (Ø ${Math.round(loadBase)}) — hohe Nachbelastung hält dich wach. In Move heute auf Deload steuern.`
+        : `Gestern Last ${Math.round(yesterday.trainingLoad)} (Ø ${Math.round(loadBase)}) — moderate Belastung, die Erholung zulässt. Belastung in Move steuern.`,
+      route: "/pillar/move",
+      tone: loadHigh ? "warn" : "neutral",
+    },
+  ];
+}
+
+export interface ProtocolEffectEstimate {
+  hrvDelta: number; // expected ms uplift by next morning
+  recoverPoints: number; // expected recover-score nudge
+  note: string;
+}
+
+/** Deterministic, transparent estimate of a protocol's next-morning effect. */
+export function protocolEffectEstimate(p: Protocol): ProtocolEffectEstimate {
+  const tags = new Set([...p.goalTags, ...p.triggerTags]);
+  let hrv = 2 + Math.min(4, p.durationMin / 6);
+  if (p.effect.breathworkDone) hrv += 2.5;
+  if (p.effect.mobilityMinutes) hrv += Math.min(2, p.effect.mobilityMinutes * 0.12);
+  if (tags.has("hrv")) hrv += 1.5;
+  hrv = round(hrv, 1);
+  const recoverPoints = Math.max(1, Math.round(hrv * 0.45));
+  return {
+    hrvDelta: hrv,
+    recoverPoints,
+    note: `Erwartet bis morgen früh: HRV +${hrv} ms, Recover ≈ +${recoverPoints} Punkte.`,
+  };
 }
 
 // ============================================================

@@ -774,5 +774,7 @@ export interface PillarProtocolCompletion {
   pillar: PillarKey;
   title: string;
   effect: ActionMetricEffect;
+  /** Optional post-session feeling captured by the protocol player. */
+  feeling?: "ruhiger" | "gleich" | "unruhiger";
   at: number;
 }

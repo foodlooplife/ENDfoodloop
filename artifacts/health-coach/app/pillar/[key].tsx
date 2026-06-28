@@ -54,10 +54,14 @@ import {
   micronutrients,
   mobilityRoutine,
   periWorkout,
+  protocolEffectEstimate,
+  recoveryConnections,
+  recoveryReadiness,
   sleepArchitecture,
   sleepRootCause,
   supplementIntelligence,
   trainingCalibration,
+  windDownPlan,
 } from "@/lib/pillarEngines";
 import {
   buildMealPlan,
@@ -278,11 +282,22 @@ function RecoverFeatures({
   recoverScore: number;
 }) {
   const c = useColors();
+  const { protocolCompletions } = useFoodLoop();
   const arch = sleepArchitecture(today);
   const cause = sleepRootCause(today, history);
   const hrv = hrvFingerprint(today, history);
   const caf = caffeineModel(today, recoverScore);
   const hacks = biohackingLibrary(recoverScore);
+  const readiness = recoveryReadiness(today, history, recoverScore);
+  const wind = windDownPlan(today, recoverScore);
+  const links = recoveryConnections(today, history);
+  const recoProtoId = recoverScore < 55 ? "pr-nsdr-reset" : "pr-wind-down";
+
+  const lastDone = [...protocolCompletions]
+    .filter((p) => p.pillar === "recover")
+    .sort((a, b) => b.at - a.at)[0];
+  const lastProto = lastDone ? protocolProvider.get(lastDone.protocolId) : undefined;
+  const lastEffect = lastProto ? protocolEffectEstimate(lastProto) : undefined;
 
   const shades = { deep: c.g1, rem: c.g4, light: c.g6, awake: c.g7 };
   const track = view === "track";
@@ -292,6 +307,53 @@ function RecoverFeatures({
     <>
       {track && (
       <>
+      <FeatureSection
+        icon="sunrise"
+        title="Schlaf & Readiness"
+        summary={`Readiness ${readiness.band} · Recover ${readiness.recoverScore}`}
+        defaultOpen
+      >
+        <StatGrid
+          items={[
+            { label: "Schlaf gestern", value: fmtH(readiness.lastNightMin) },
+            { label: "Schlafschuld (7T)", value: fmtH(readiness.sleepDebtMin) },
+            { label: "Ruhepuls", value: `${readiness.rhrToday} bpm` },
+            { label: "Ø Ruhepuls", value: `${readiness.rhrBaseline} bpm` },
+            { label: "Δ Ruhepuls", value: `${readiness.rhrDelta > 0 ? "+" : ""}${readiness.rhrDelta} bpm` },
+            { label: "Konsistenz", value: `${readiness.consistency}/100` },
+          ]}
+        />
+        <Callout emphasis icon="info" text={readiness.why} />
+        <Text style={[styles.captionText, { color: c.tertiary, marginTop: 10 }]}>Was heute anders ist</Text>
+        <Text style={[styles.bodyText, { color: c.secondary }]}>{readiness.different}</Text>
+        <Text style={[styles.captionText, { color: c.tertiary, marginTop: 10 }]}>Was du morgen früh misst</Text>
+        <Text style={[styles.bodyText, { color: c.secondary }]}>{readiness.measureTomorrow}</Text>
+      </FeatureSection>
+
+      {lastDone && lastProto && lastEffect ? (
+        <FeatureSection
+          icon="repeat"
+          title="Feedback-Schleife"
+          summary={lastDone.date === today.date ? "Heute abgeschlossen" : "Aus den letzten Tagen"}
+          defaultOpen
+        >
+          <Callout
+            icon="check"
+            text={`${lastProto.title} ${lastDone.date === today.date ? "heute" : `am ${lastDone.date}`} abgeschlossen.`}
+          />
+          <Text style={[styles.bodyText, { color: c.secondary, marginTop: 8 }]}>
+            {lastDone.date === today.date
+              ? `${lastEffect.note} Recovery wirkt über Nacht — der Effekt erscheint morgen früh in HRV, Ruhepuls und Recover-Score.`
+              : `${lastEffect.note} Dieser Effekt fließt bereits in deinen heutigen Recover-Score ein.`}
+          </Text>
+          {lastDone.feeling ? (
+            <Text style={[styles.captionText, { color: c.tertiary, marginTop: 8 }]}>
+              Dein Feedback danach: {lastDone.feeling}.
+            </Text>
+          ) : null}
+        </FeatureSection>
+      ) : null}
+
       <FeatureSection icon="bar-chart-2" title="Schlafphasen-Analyse" tag="DEMO" summary={arch.note} defaultOpen>
         <StackedBar
           segments={arch.stages.map((s) => ({
@@ -354,6 +416,98 @@ function RecoverFeatures({
 
       {plan && (
       <>
+      <Pressable
+        onPress={() => {
+          tapFeedback();
+          router.push(`/protocol/${recoProtoId}` as any);
+        }}
+        style={({ pressed }) => [styles.nextAction, { backgroundColor: c.ink, opacity: pressed ? 0.85 : 1 }]}
+      >
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.nextLabel, { color: withAlpha("#ffffff", 0.6) }]}>Protokoll-Player</Text>
+          <Text style={[styles.nextText, { color: "#fff" }]}>Recovery-Protokoll starten</Text>
+        </View>
+        <Feather name="play" size={18} color="#fff" />
+      </Pressable>
+
+      <FeatureSection
+        icon="moon"
+        title="Abend-Wind-Down"
+        summary={`Routine ab ${wind.steps[0].time} Uhr bis Schlafenszeit ${wind.bedtime}.`}
+        defaultOpen
+      >
+        <View style={{ gap: 12 }}>
+          {wind.steps.map((s) => (
+            <View key={s.offsetMin} style={styles.rowStart}>
+              <Text style={[styles.windTime, { color: c.ink }]}>{s.time}</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.zoneLabel, { color: c.ink }]}>{s.title}</Text>
+                <Text style={[styles.protoDetail, { color: c.secondary }]}>{s.detail}</Text>
+              </View>
+            </View>
+          ))}
+        </View>
+      </FeatureSection>
+
+      <FeatureSection
+        icon="bell"
+        title="Smart-Alarm"
+        tag="PLATZHALTER"
+        summary={`Weckfenster ${wind.smartAlarmWindow} Uhr.`}
+      >
+        <StatGrid
+          items={[
+            { label: "Zielzeit Bett", value: wind.bedtime },
+            { label: "Weckfenster", value: wind.smartAlarmWindow },
+          ]}
+        />
+        <Callout icon="info" text={wind.smartAlarmNote} />
+      </FeatureSection>
+
+      <FeatureSection icon="repeat" title="Schlafroutine" summary="Konsistente Zeiten stabilisieren den Rhythmus.">
+        <Callout emphasis icon="target" text={wind.routineNote} />
+      </FeatureSection>
+
+      <FeatureSection icon="link" title="Verbindungen zu anderen Pillars" summary="Schlaf hängt an Ernährung & Belastung.">
+        <View style={{ gap: 10 }}>
+          {links.map((l) => (
+            <Pressable
+              key={l.id}
+              onPress={() => {
+                tapFeedback();
+                router.push(l.route as any);
+              }}
+              style={({ pressed }) => [styles.linkRow, { borderColor: c.border, opacity: pressed ? 0.7 : 1 }]}
+            >
+              <View style={{ flex: 1 }}>
+                <View style={styles.rowStart}>
+                  <Text style={[styles.zoneLabel, { color: c.ink }]}>{l.title}</Text>
+                  <StatusPill label={l.pillar === "fuel" ? "Fuel" : "Move"} tone={l.tone} />
+                </View>
+                <Text style={[styles.protoDetail, { color: c.secondary }]}>{l.detail}</Text>
+              </View>
+              <Feather name="chevron-right" size={18} color={c.tertiary} />
+            </Pressable>
+          ))}
+        </View>
+      </FeatureSection>
+
+      <FeatureSection icon="users" title="Recovery mit Begleitung" summary="Passende Recovery-Sessions & Partner in Connect.">
+        <Pressable
+          onPress={() => {
+            tapFeedback();
+            router.push("/discover" as any);
+          }}
+          style={({ pressed }) => [styles.connectCta, { borderColor: c.borderStrong, opacity: pressed ? 0.7 : 1 }]}
+        >
+          <Feather name="compass" size={16} color={c.ink} />
+          <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: c.ink, flex: 1 }}>
+            Recovery-Partner in Connect finden
+          </Text>
+          <Feather name="arrow-right" size={16} color={c.tertiary} />
+        </Pressable>
+      </FeatureSection>
+
       <FeatureSection icon="clock" title="Koffein-Timing" summary={caf.note} defaultOpen>
         <StatGrid
           items={[
@@ -1706,11 +1860,15 @@ function LibraryTab({ pk }: { pk: PillarKey }) {
               title={p.title}
               detail={`${p.summary}`}
               meta={`${p.durationMin} Min · ${p.goalTags.join(", ")}`}
-              actionLabel={done ? "Erledigt" : "Abschließen"}
+              actionLabel={done ? "Erledigt" : pk === "recover" ? "Starten" : "Abschließen"}
               done={done}
               onAction={() => {
                 if (done) return;
                 tapFeedback();
+                if (pk === "recover") {
+                  router.push(`/protocol/${p.id}` as any);
+                  return;
+                }
                 completeProtocol({
                   protocolId: p.id,
                   pillar: p.pillar,
@@ -2000,6 +2158,29 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   zoneLabel: { fontFamily: "Inter_600SemiBold", fontSize: 13 },
+  windTime: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 13,
+    width: 52,
+    fontVariant: ["tabular-nums"],
+  },
+  linkRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  connectCta: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    borderRadius: 14,
+    borderWidth: 1.5,
+  },
   zoneBpm: { fontFamily: "Inter_500Medium", fontSize: 12 },
 
   mealChips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },

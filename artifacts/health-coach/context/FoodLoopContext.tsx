@@ -306,9 +306,17 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           date: b.dateISO,
         };
       });
-    const protocols: CompletedProtocol[] = plan
+    const planProtocols: CompletedProtocol[] = plan
       .filter((a) => a.done)
       .map((a) => ({ id: a.id, pillar: a.pillar, date: todayDate }));
+    // Completed library/player protocols carry over on FOLLOWING days only
+    // (date < today). Today's effect already lands via the raw-metric feedback
+    // loop, so excluding today here prevents double-counting while still
+    // delivering the documented "next-morning" recover nudge.
+    const completionProtocols: CompletedProtocol[] = protocolCompletions
+      .filter((p) => p.date < todayDate)
+      .map((p) => ({ id: p.id, pillar: p.pillar, date: p.date }));
+    const protocols = [...planProtocols, ...completionProtocols];
     return computeImpactSummary({
       todayDate,
       baseConfidence: baseScore.confidence,
@@ -317,7 +325,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       sessions,
       protocols,
     });
-  }, [today.date, bookings, plan, baseScore.confidence, purchases, productUsage]);
+  }, [today.date, bookings, plan, baseScore.confidence, purchases, productUsage, protocolCompletions]);
 
   const score = useMemo(
     () => computeScore(today, baseHistory.slice(0, -1), scoreImpact.perPillar),
