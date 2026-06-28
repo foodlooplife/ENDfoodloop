@@ -1046,6 +1046,9 @@ export interface RunSession {
   at: number;
 }
 
+/** How a FoodLog entry was captured — drives the source badge in the Verlauf tab. */
+export type FoodLogSource = "photo" | "barcode" | "search" | "library" | "favorite";
+
 /** A richer food log entry (foundation for the Fuel tracker). */
 export interface FoodLog {
   id: string;
@@ -1059,6 +1062,7 @@ export interface FoodLog {
   fat: number;
   fiber: number;
   calories: number;
+  source?: FoodLogSource; // how it was logged (photo AI, barcode, search, …)
   at: number;
 }
 

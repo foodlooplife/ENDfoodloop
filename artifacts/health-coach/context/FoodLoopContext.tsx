@@ -1011,6 +1011,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           fat: food.fat,
           fiber: food.fiber,
           calories: food.calories,
+          source: "favorite" as const,
           id: uid(),
           date,
           at: now + i,

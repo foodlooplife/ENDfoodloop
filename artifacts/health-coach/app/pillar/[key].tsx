@@ -1180,6 +1180,7 @@ function FoodSearchAdd() {
         fat: food.fat,
         fiber: food.fiber,
         calories: food.calories,
+        source: "photo",
       });
     },
     [addFoodLog],
@@ -1213,7 +1214,7 @@ function FoodSearchAdd() {
   }, [search]);
 
   const logExternal = useCallback(
-    (f: ExternalFood) => {
+    (f: ExternalFood, source: "barcode" | "search" = "search") => {
       tapFeedback();
       addFoodLog({
         name: f.brand ? `${f.name} (${f.brand})` : f.name,
@@ -1224,6 +1225,7 @@ function FoodSearchAdd() {
         fat: f.fat,
         fiber: f.fiber,
         calories: f.calories,
+        source,
       });
     },
     [addFoodLog],
@@ -1293,7 +1295,7 @@ function FoodSearchAdd() {
       {scanned ? (
         <View style={{ marginTop: 6, gap: 6 }}>
           <Text style={[styles.scanLabel, { color: c.tertiary }]}>GESCANNTES PRODUKT</Text>
-          <ExternalFoodRow food={scanned} onAdd={() => { logExternal(scanned); setScanned(null); }} />
+          <ExternalFoodRow food={scanned} onAdd={() => { logExternal(scanned, "barcode"); setScanned(null); }} />
         </View>
       ) : null}
 
@@ -1319,6 +1321,7 @@ function FoodSearchAdd() {
                   fat: f.fat,
                   fiber: f.fiber,
                   calories: f.calories,
+                  source: "library",
                 });
               }}
               hitSlop={8}
@@ -2448,6 +2451,7 @@ function LibraryTab({ pk }: { pk: PillarKey }) {
                     fat: f.fat,
                     fiber: f.fiber,
                     calories: f.calories,
+                    source: "library",
                   });
                 }}
               />
@@ -2543,6 +2547,27 @@ function LibraryItem({
   );
 }
 
+// Maps a FoodLog source to its Verlauf badge (label + icon). Photo-logged
+// items get a camera icon so users can spot AI-analyzed meals at a glance.
+function foodLogSourceBadge(
+  source: FoodLog["source"],
+): { label: string; icon: keyof typeof Feather.glyphMap } | undefined {
+  switch (source) {
+    case "photo":
+      return { label: "Foto-KI", icon: "camera" };
+    case "barcode":
+      return { label: "Barcode", icon: "maximize" };
+    case "search":
+      return { label: "Datenbank", icon: "search" };
+    case "favorite":
+      return { label: "Favorit", icon: "star" };
+    case "library":
+      return { label: "Bibliothek", icon: "book-open" };
+    default:
+      return undefined;
+  }
+}
+
 // ============================================================
 // History: logged sessions / meals / protocols per pillar
 // ============================================================
@@ -2565,6 +2590,7 @@ function HistoryTab({ pk }: { pk: PillarKey }) {
     date: string;
     title: string;
     meta: string;
+    badge?: { label: string; icon: keyof typeof Feather.glyphMap };
     onRemove: () => void;
   };
 
@@ -2600,6 +2626,7 @@ function HistoryTab({ pk }: { pk: PillarKey }) {
         date: f.date,
         title: f.name,
         meta: `${f.mealType} · ${f.protein} g P · ${f.fiber} g Ballast · ${f.calories} kcal`,
+        badge: foodLogSourceBadge(f.source),
         onRemove: () => removeFoodLog(f.id),
       });
     }
@@ -2624,7 +2651,9 @@ function HistoryTab({ pk }: { pk: PillarKey }) {
           <Feather name="clock" size={22} color={c.tertiary} />
           <Text style={[styles.emptyTitle, { color: c.ink }]}>Noch kein Verlauf</Text>
           <Text style={[styles.emptyBody, { color: c.secondary }]}>
-            Schließe in der Library Aktionen ab — sie erscheinen hier und fließen in den heutigen Score.
+            {pk === "fuel"
+              ? "Logge Lebensmittel per Suche, Barcode oder Foto-KI — sie erscheinen hier und fließen in den heutigen Score."
+              : "Schließe in der Library Aktionen ab — sie erscheinen hier und fließen in den heutigen Score."}
           </Text>
         </View>
       </View>
@@ -2636,7 +2665,15 @@ function HistoryTab({ pk }: { pk: PillarKey }) {
       {entries.map((e) => (
         <View key={e.id} style={[styles.libRow, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radius }]}>
           <View style={{ flex: 1 }}>
-            <Text style={[styles.libTitle, { color: c.ink }]}>{e.title}</Text>
+            <View style={styles.histTitleRow}>
+              <Text style={[styles.libTitle, { color: c.ink }]}>{e.title}</Text>
+              {e.badge ? (
+                <View style={[styles.sourceBadge, { borderColor: c.borderStrong }]}>
+                  <Feather name={e.badge.icon} size={10} color={c.secondary} />
+                  <Text style={[styles.sourceBadgeText, { color: c.secondary }]}>{e.badge.label}</Text>
+                </View>
+              ) : null}
+            </View>
             <Text style={[styles.libMeta, { color: c.tertiary }]}>{e.meta}</Text>
             <Text style={[styles.libMeta, { color: c.tertiary }]}>{e.date}</Text>
           </View>
@@ -3041,6 +3078,17 @@ const styles = StyleSheet.create({
   libBtnText: { fontFamily: "Inter_600SemiBold", fontSize: 12 },
   libCta: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 13, borderRadius: 12 },
   histDel: { padding: 4 },
+  histTitleRow: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
+  sourceBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 999,
+    paddingVertical: 2,
+    paddingHorizontal: 7,
+  },
+  sourceBadgeText: { fontFamily: "Inter_600SemiBold", fontSize: 10 },
 
   emptyCard: {
     alignItems: "center",
