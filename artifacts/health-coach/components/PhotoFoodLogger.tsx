@@ -61,6 +61,28 @@ export function PhotoFoodLogger({
   const [phase, setPhase] = useState<Phase>("viewfinder");
   const [foods, setFoods] = useState<PhotoFood[]>([]);
   const [logged, setLogged] = useState<Set<number>>(new Set());
+  // Per-item portion multiplier (1 = AI estimate). Keyed by index.
+  const [portions, setPortions] = useState<Record<number, number>>({});
+
+  const portionOf = (i: number) => portions[i] ?? 1;
+
+  const adjustPortion = (i: number, delta: number) => {
+    tapFeedback();
+    setPortions((prev) => {
+      const next = Math.round(((prev[i] ?? 1) + delta) * 100) / 100;
+      return { ...prev, [i]: Math.min(10, Math.max(0.25, next)) };
+    });
+  };
+
+  // Scale an item's macros by its current multiplier (rounded to whole units).
+  const scaledFood = (f: PhotoFood, mult: number): PhotoFood => ({
+    ...f,
+    calories: Math.round(f.calories * mult),
+    protein: Math.round(f.protein * mult),
+    carbs: Math.round(f.carbs * mult),
+    fat: Math.round(f.fat * mult),
+    fiber: Math.round(f.fiber * mult),
+  });
 
   // ── Capture ────────────────────────────────────────────────────────────────
 
@@ -102,13 +124,13 @@ export function PhotoFoodLogger({
 
   const logItem = (i: number) => {
     tapFeedback();
-    onLog(foods[i]);
+    onLog(scaledFood(foods[i], portionOf(i)));
     setLogged((prev) => new Set([...prev, i]));
   };
 
   const logAll = () => {
     foods.forEach((f, i) => {
-      if (!logged.has(i)) onLog(f);
+      if (!logged.has(i)) onLog(scaledFood(f, portionOf(i)));
     });
     setLogged(new Set(foods.map((_, i) => i)));
   };
@@ -117,6 +139,7 @@ export function PhotoFoodLogger({
     setPhase("viewfinder");
     setFoods([]);
     setLogged(new Set());
+    setPortions({});
   };
 
   // ── Web fallback ──────────────────────────────────────────────────────────
@@ -191,47 +214,93 @@ export function PhotoFoodLogger({
           ) : (
             <>
               <Text style={[styles.hint, { color: c.tertiary }]}>
-                KI-Schätzung für die sichtbare Portion — tippe auf „+" um es zu loggen.
+                KI-Schätzung für die sichtbare Portion — passe die Portion an und tippe auf „+" um es zu loggen.
               </Text>
 
-              {foods.map((f, i) => (
-                <View
-                  key={i}
-                  style={[
-                    styles.foodCard,
-                    {
-                      backgroundColor: logged.has(i) ? c.surfaceSunken : c.surface,
-                      borderColor: c.border,
-                      opacity: logged.has(i) ? 0.6 : 1,
-                    },
-                  ]}
-                >
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.foodName, { color: c.ink }]}>{f.name}</Text>
-                    <Text style={[styles.foodPortion, { color: c.secondary }]}>{f.portion}</Text>
-                    <Text style={[styles.foodMacros, { color: c.tertiary }]}>
-                      {f.calories} kcal · {f.protein}g P · {f.carbs}g K · {f.fat}g F
-                      {f.fiber > 0 ? ` · ${f.fiber}g Ballast.` : ""}
-                    </Text>
-                  </View>
-                  {logged.has(i) ? (
-                    <View style={[styles.loggedBadge, { backgroundColor: c.ink }]}>
-                      <Feather name="check" size={14} color="#fff" />
+              {foods.map((f, i) => {
+                const mult = portionOf(i);
+                const s = scaledFood(f, mult);
+                const isLogged = logged.has(i);
+                return (
+                  <View
+                    key={i}
+                    style={[
+                      styles.foodCard,
+                      {
+                        backgroundColor: isLogged ? c.surfaceSunken : c.surface,
+                        borderColor: c.border,
+                        opacity: isLogged ? 0.6 : 1,
+                      },
+                    ]}
+                  >
+                    <View style={styles.foodTopRow}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.foodName, { color: c.ink }]}>{f.name}</Text>
+                        <Text style={[styles.foodPortion, { color: c.secondary }]}>{f.portion}</Text>
+                        <Text style={[styles.foodMacros, { color: c.tertiary }]}>
+                          {s.calories} kcal · {s.protein}g P · {s.carbs}g K · {s.fat}g F
+                          {s.fiber > 0 ? ` · ${s.fiber}g Ballast.` : ""}
+                        </Text>
+                      </View>
+                      {isLogged ? (
+                        <View style={[styles.loggedBadge, { backgroundColor: c.ink }]}>
+                          <Feather name="check" size={14} color="#fff" />
+                        </View>
+                      ) : (
+                        <Pressable
+                          onPress={() => logItem(i)}
+                          hitSlop={8}
+                          style={({ pressed }) => [
+                            styles.addBtn,
+                            { backgroundColor: c.ink, opacity: pressed ? 0.75 : 1 },
+                          ]}
+                        >
+                          <Feather name="plus" size={16} color="#fff" />
+                        </Pressable>
+                      )}
                     </View>
-                  ) : (
-                    <Pressable
-                      onPress={() => logItem(i)}
-                      hitSlop={8}
-                      style={({ pressed }) => [
-                        styles.addBtn,
-                        { backgroundColor: c.ink, opacity: pressed ? 0.75 : 1 },
-                      ]}
-                    >
-                      <Feather name="plus" size={16} color="#fff" />
-                    </Pressable>
-                  )}
-                </View>
-              ))}
+
+                    {!isLogged && (
+                      <View style={[styles.portionRow, { borderTopColor: c.border }]}>
+                        <Text style={[styles.portionLabel, { color: c.tertiary }]}>Portion</Text>
+                        <View style={styles.stepper}>
+                          <Pressable
+                            onPress={() => adjustPortion(i, -0.25)}
+                            disabled={mult <= 0.25}
+                            hitSlop={8}
+                            style={({ pressed }) => [
+                              styles.stepBtn,
+                              {
+                                borderColor: c.border,
+                                opacity: mult <= 0.25 ? 0.35 : pressed ? 0.6 : 1,
+                              },
+                            ]}
+                          >
+                            <Feather name="minus" size={16} color={c.ink} />
+                          </Pressable>
+                          <Text style={[styles.stepValue, { color: c.ink }]}>
+                            {mult.toFixed(2).replace(/\.?0+$/, "")}×
+                          </Text>
+                          <Pressable
+                            onPress={() => adjustPortion(i, 0.25)}
+                            disabled={mult >= 10}
+                            hitSlop={8}
+                            style={({ pressed }) => [
+                              styles.stepBtn,
+                              {
+                                borderColor: c.border,
+                                opacity: mult >= 10 ? 0.35 : pressed ? 0.6 : 1,
+                              },
+                            ]}
+                          >
+                            <Feather name="plus" size={16} color={c.ink} />
+                          </Pressable>
+                        </View>
+                      </View>
+                    )}
+                  </View>
+                );
+              })}
 
               {foods.length > 1 && logged.size < foods.length && (
                 <Pressable
@@ -394,12 +463,38 @@ const styles = StyleSheet.create({
   permSub: { fontFamily: "Inter_400Regular", fontSize: 15, color: "rgba(255,255,255,0.7)", textAlign: "center", lineHeight: 22, marginBottom: 24 },
 
   foodCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
     padding: 14,
     borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
+  },
+  foodTopRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  portionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  portionLabel: { fontFamily: "Inter_500Medium", fontSize: 13 },
+  stepper: { flexDirection: "row", alignItems: "center", gap: 14 },
+  stepBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  stepValue: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 15,
+    minWidth: 44,
+    textAlign: "center",
   },
   foodName: { fontFamily: "Inter_600SemiBold", fontSize: 15, marginBottom: 2 },
   foodPortion: { fontFamily: "Inter_400Regular", fontSize: 12, marginBottom: 3 },
