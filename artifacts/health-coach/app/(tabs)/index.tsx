@@ -1,7 +1,8 @@
 import { Feather } from "@expo/vector-icons";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useGetBillingSubscription } from "@workspace/api-client-react";
 import { useRouter } from "expo-router";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Platform,
   Pressable,
@@ -460,15 +461,60 @@ function serverScoreToScoreResult(ss: ServerScore): ScoreResult {
 
 // ── payment failure banner ───────────────────────────────────────────────────
 
+const PAYMENT_BANNER_DISMISS_KEY = "foodloop:paymentBannerDismissedKey";
+
 function PaymentFailureBanner({ onNavigate }: { onNavigate: (r: string) => void }) {
   const c = useColors();
   const subQuery = useGetBillingSubscription();
-  const [dismissed, setDismissed] = useState(false);
+  const subscription = subQuery.data?.subscription ?? null;
 
-  const status = subQuery.data?.subscription?.status;
+  const status = subscription?.status;
   const isPastDue = status === "past_due" || status === "unpaid";
 
-  if (!isPastDue || dismissed) return null;
+  // Identity of the *current* dunning episode. When the billing cycle rolls
+  // over (currentPeriodEnd changes) or the status flips, this key changes and a
+  // previous dismissal no longer applies — so the banner resurfaces.
+  const dismissKey = isPastDue
+    ? `${subscription?.subscriptionId ?? "sub"}:${status}:${subscription?.currentPeriodEnd ?? "na"}`
+    : null;
+
+  // null = not yet loaded from storage; string = the key the user dismissed.
+  const [dismissedKey, setDismissedKey] = useState<string | null | undefined>(
+    undefined,
+  );
+
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem(PAYMENT_BANNER_DISMISS_KEY)
+      .then((v) => {
+        if (active) setDismissedKey(v);
+      })
+      .catch(() => {
+        if (active) setDismissedKey(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Auto-clear a stale dismissal once the subscription is healthy again, so a
+  // future failed cycle always re-surfaces from a clean slate.
+  useEffect(() => {
+    if (!isPastDue && dismissedKey != null) {
+      AsyncStorage.removeItem(PAYMENT_BANNER_DISMISS_KEY).catch(() => {});
+      setDismissedKey(null);
+    }
+  }, [isPastDue, dismissedKey]);
+
+  const dismiss = useCallback(() => {
+    if (!dismissKey) return;
+    setDismissedKey(dismissKey);
+    AsyncStorage.setItem(PAYMENT_BANNER_DISMISS_KEY, dismissKey).catch(() => {});
+  }, [dismissKey]);
+
+  // Wait for storage so we never flash the banner before reading the dismissal.
+  if (!isPastDue || dismissedKey === undefined) return null;
+  if (dismissedKey === dismissKey) return null;
 
   return (
     <Animated.View entering={FadeInDown.duration(380)} style={{ marginBottom: 18 }}>
@@ -528,7 +574,7 @@ function PaymentFailureBanner({ onNavigate }: { onNavigate: (r: string) => void 
         <Pressable
           onPress={() => {
             tapFeedback();
-            setDismissed(true);
+            dismiss();
           }}
           hitSlop={12}
           style={{ padding: 4 }}
