@@ -25,7 +25,10 @@ import type {
   BillingSubscriptionResponse,
   CheckoutRequest,
   CheckoutResponse,
+  CoachMessageInput,
+  CoachPlanInput,
   CoachSummaryResponse,
+  CoachTextResponse,
   ConsentBlock,
   ConsentMutationRequest,
   DailyHealthSummary,
@@ -3078,4 +3081,285 @@ export function useGetPillarProtocol<TData = Awaited<ReturnType<typeof getPillar
 
 
 
+
+export const getSendCoachMessageUrl = () => {
+
+
+
+
+  return `/api/coach/message`
+}
+
+/**
+ * Streams the Coach's answer as text/event-stream. Each `data:` frame is a JSON object: `{ "content": "<delta>" }` for text chunks, optionally `{ "safetyOverride": "<text>" }` when the post-generation safety check replaces the answer, `{ "error": "<code>" }` on failure, and a final `{ "done": true }`. Consent-gated (ai_processing) and guardrailed before and after the model.
+ * @summary Stream an AI Coach answer (Server-Sent Events)
+ */
+export const sendCoachMessage = async (coachMessageInput: CoachMessageInput, options?: RequestInit): Promise<string> => {
+
+  return customFetch<string>(getSendCoachMessageUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(coachMessageInput)
+  }
+);}
+
+
+
+
+export const getSendCoachMessageMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendCoachMessage>>, TError,{data: BodyType<CoachMessageInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendCoachMessage>>, TError,{data: BodyType<CoachMessageInput>}, TContext> => {
+
+const mutationKey = ['sendCoachMessage'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendCoachMessage>>, {data: BodyType<CoachMessageInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  sendCoachMessage(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendCoachMessageMutationResult = NonNullable<Awaited<ReturnType<typeof sendCoachMessage>>>
+    export type SendCoachMessageMutationBody = BodyType<CoachMessageInput>
+    export type SendCoachMessageMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Stream an AI Coach answer (Server-Sent Events)
+ */
+export const useSendCoachMessage = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendCoachMessage>>, TError,{data: BodyType<CoachMessageInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof sendCoachMessage>>,
+        TError,
+        {data: BodyType<CoachMessageInput>},
+        TContext
+      > => {
+      return useMutation(getSendCoachMessageMutationOptions(options));
+    }
+
+export const getGetCoachDailyPlanUrl = () => {
+
+
+
+
+  return `/api/coach/daily-plan`
+}
+
+/**
+ * @summary Generate the AI Coach daily plan narrative
+ */
+export const getCoachDailyPlan = async (coachPlanInput: CoachPlanInput, options?: RequestInit): Promise<CoachTextResponse> => {
+
+  return customFetch<CoachTextResponse>(getGetCoachDailyPlanUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(coachPlanInput)
+  }
+);}
+
+
+
+
+export const getGetCoachDailyPlanMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getCoachDailyPlan>>, TError,{data: BodyType<CoachPlanInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof getCoachDailyPlan>>, TError,{data: BodyType<CoachPlanInput>}, TContext> => {
+
+const mutationKey = ['getCoachDailyPlan'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof getCoachDailyPlan>>, {data: BodyType<CoachPlanInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  getCoachDailyPlan(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GetCoachDailyPlanMutationResult = NonNullable<Awaited<ReturnType<typeof getCoachDailyPlan>>>
+    export type GetCoachDailyPlanMutationBody = BodyType<CoachPlanInput>
+    export type GetCoachDailyPlanMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Generate the AI Coach daily plan narrative
+ */
+export const useGetCoachDailyPlan = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getCoachDailyPlan>>, TError,{data: BodyType<CoachPlanInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof getCoachDailyPlan>>,
+        TError,
+        {data: BodyType<CoachPlanInput>},
+        TContext
+      > => {
+      return useMutation(getGetCoachDailyPlanMutationOptions(options));
+    }
+
+export const getGetCoachCheckInUrl = () => {
+
+
+
+
+  return `/api/coach/check-in`
+}
+
+/**
+ * @summary Generate the AI Coach check-in reflection
+ */
+export const getCoachCheckIn = async (coachPlanInput: CoachPlanInput, options?: RequestInit): Promise<CoachTextResponse> => {
+
+  return customFetch<CoachTextResponse>(getGetCoachCheckInUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(coachPlanInput)
+  }
+);}
+
+
+
+
+export const getGetCoachCheckInMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getCoachCheckIn>>, TError,{data: BodyType<CoachPlanInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof getCoachCheckIn>>, TError,{data: BodyType<CoachPlanInput>}, TContext> => {
+
+const mutationKey = ['getCoachCheckIn'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof getCoachCheckIn>>, {data: BodyType<CoachPlanInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  getCoachCheckIn(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GetCoachCheckInMutationResult = NonNullable<Awaited<ReturnType<typeof getCoachCheckIn>>>
+    export type GetCoachCheckInMutationBody = BodyType<CoachPlanInput>
+    export type GetCoachCheckInMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Generate the AI Coach check-in reflection
+ */
+export const useGetCoachCheckIn = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getCoachCheckIn>>, TError,{data: BodyType<CoachPlanInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof getCoachCheckIn>>,
+        TError,
+        {data: BodyType<CoachPlanInput>},
+        TContext
+      > => {
+      return useMutation(getGetCoachCheckInMutationOptions(options));
+    }
+
+export const getGetCoachWeeklyReviewUrl = () => {
+
+
+
+
+  return `/api/coach/weekly-review`
+}
+
+/**
+ * @summary Generate the AI Coach weekly review narrative
+ */
+export const getCoachWeeklyReview = async (coachPlanInput: CoachPlanInput, options?: RequestInit): Promise<CoachTextResponse> => {
+
+  return customFetch<CoachTextResponse>(getGetCoachWeeklyReviewUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(coachPlanInput)
+  }
+);}
+
+
+
+
+export const getGetCoachWeeklyReviewMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getCoachWeeklyReview>>, TError,{data: BodyType<CoachPlanInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof getCoachWeeklyReview>>, TError,{data: BodyType<CoachPlanInput>}, TContext> => {
+
+const mutationKey = ['getCoachWeeklyReview'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof getCoachWeeklyReview>>, {data: BodyType<CoachPlanInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  getCoachWeeklyReview(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GetCoachWeeklyReviewMutationResult = NonNullable<Awaited<ReturnType<typeof getCoachWeeklyReview>>>
+    export type GetCoachWeeklyReviewMutationBody = BodyType<CoachPlanInput>
+    export type GetCoachWeeklyReviewMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Generate the AI Coach weekly review narrative
+ */
+export const useGetCoachWeeklyReview = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getCoachWeeklyReview>>, TError,{data: BodyType<CoachPlanInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof getCoachWeeklyReview>>,
+        TError,
+        {data: BodyType<CoachPlanInput>},
+        TContext
+      > => {
+      return useMutation(getGetCoachWeeklyReviewMutationOptions(options));
+    }
 

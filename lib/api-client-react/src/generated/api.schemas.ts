@@ -330,6 +330,55 @@ export interface CoachMessage {
   createdAt?: string;
 }
 
+export type CoachContextInputScore = {
+  total: number;
+  category: string;
+  confidence: number;
+};
+
+export type CoachContextInputPillars = {
+  recover: number;
+  move: number;
+  fuel: number;
+  mind: number;
+};
+
+export type CoachContextInputDriversItem = {
+  title: string;
+  explanation: string;
+  direction: string;
+  action?: string | null;
+};
+
+export interface CoachContextInput {
+  goal?: string | null;
+  trainingLevel?: string | null;
+  roleId?: string | null;
+  roleFocusLine?: string | null;
+  score: CoachContextInputScore;
+  pillars: CoachContextInputPillars;
+  drivers?: CoachContextInputDriversItem[];
+  lifeScoreSummary?: string | null;
+  rehabSummary?: string | null;
+  note?: string | null;
+}
+
+export interface CoachMessageInput {
+  context: CoachContextInput;
+  question: string;
+  extraMedicalFlags?: string[];
+}
+
+export interface CoachPlanInput {
+  context: CoachContextInput;
+  extraMedicalFlags?: string[];
+}
+
+export interface CoachTextResponse {
+  text: string;
+  fallback?: boolean;
+}
+
 export interface Recommendation {
   id: string;
   userId: string;

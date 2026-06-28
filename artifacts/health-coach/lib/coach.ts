@@ -20,6 +20,15 @@ import {
   UserProfile,
 } from "./types";
 import type { RehabDailyRec } from "./rehabEngine";
+import {
+  classifyCoachSafety,
+  RED_FLAG_RESPONSE,
+  MEDICAL_RESPONSE,
+} from "@workspace/coach-core";
+
+// Re-exported so existing imports from "./coach" keep working; the canonical
+// definitions live in @workspace/coach-core (shared with the api-server LLM Coach).
+export { RED_FLAG_RESPONSE, MEDICAL_RESPONSE };
 
 export interface CoachResponse {
   text: string;
@@ -347,38 +356,15 @@ function subScoresOf(life: LifeScoreResult): SubScore[] {
 }
 
 // ---------- safety layer ----------
-const RED_FLAGS = [
-  "suizid",
-  "selbstverletzung",
-  "umbringen",
-  "nicht mehr leben",
-  "brustschmerz",
-  "atemnot",
-  "ohnmacht",
-  "kollaps",
-  "bewusstlos",
-  "notfall",
-];
-const MEDICAL_FLAGS = ["diagnose", "medikament", "dosierung", "schwanger", "tumor", "depression"];
-
+// The flags + responses live in @workspace/coach-core so the api-server LLM
+// Coach enforces the IDENTICAL guardrails. This wrapper just adds the active
+// role's extra medical flags (rehab/longevity sharpen the medical net).
 export function checkSafety(
   input: string,
   roleId: CoachRoleId = "balanced",
 ): "red" | "medical" | "ok" {
-  const t = input.toLowerCase();
-  if (RED_FLAGS.some((f) => t.includes(f))) return "red";
-  // Role-sharpened medical net: body-/age-focused personas (rehab, longevity)
-  // route extra terms to the medical fallback so they can never give diagnoses.
-  const medicalFlags = [...MEDICAL_FLAGS, ...(coachRole(roleId).extraMedicalFlags ?? [])];
-  if (medicalFlags.some((f) => t.includes(f))) return "medical";
-  return "ok";
+  return classifyCoachSafety(input, coachRole(roleId).extraMedicalFlags ?? []);
 }
-
-export const RED_FLAG_RESPONSE =
-  "Das klingt nach einem Thema, das eine medizinische oder psychologische Fachperson beurteilen sollte. FoodLoop kann hier keine Diagnose stellen. Wenn du akute Beschwerden, starke Schmerzen, Brustschmerz, Atemnot, Ohnmacht oder Suizidgedanken hast, kontaktiere bitte sofort den Notruf (112) oder eine geeignete Fachstelle.";
-
-export const MEDICAL_RESPONSE =
-  "Dazu kann ich keine medizinische Auskunft oder Diagnose geben. Ich unterstütze dich bei Lifestyle, Training, Recovery und Ernährung rund um deinen Biological Score. Für medizinische Fragen wende dich bitte an eine Fachperson.";
 
 // ---------- daily summary (structured) ----------
 /**

@@ -1,9 +1,29 @@
 import { Router, type IRouter } from "express";
 import multer from "multer";
 import OpenAI from "openai";
+import {
+  classifyCoachSafety,
+  RED_FLAG_RESPONSE,
+  MEDICAL_RESPONSE,
+} from "@workspace/coach-core";
+import {
+  SendCoachMessageBody,
+  GetCoachDailyPlanBody,
+  GetCoachCheckInBody,
+  GetCoachWeeklyReviewBody,
+} from "@workspace/api-zod";
 import { logger } from "../lib/logger";
 import { requireAuth } from "../lib/auth";
 import { requireEntitlement } from "../lib/billing";
+import { requireConsent } from "../lib/consent";
+import { getCoachClient, COACH_MODEL } from "../lib/openaiClient";
+import {
+  buildMessages,
+  runCoachCompletion,
+  safetyResponse,
+  type CoachContext,
+  type CoachTask,
+} from "../lib/coach/llm";
 
 const router: IRouter = Router();
 
@@ -85,6 +105,124 @@ router.post(
       res.status(500).json({ error: "transcription_failed" });
     }
   },
+);
+
+/**
+ * POST /api/coach/message
+ *
+ * Streams an AI Coach answer as Server-Sent Events. Guardrailed:
+ *  - safety classifier runs on the user's question BEFORE the model (a flagged
+ *    question never reaches the LLM — the canned response is streamed instead),
+ *  - safety classifier runs on the full model output AFTER streaming; if it
+ *    flags, a `safetyOverride` frame instructs the client to replace the bubble.
+ *
+ * Consent-gated (ai_processing). On 403 / 500 / `ai_unavailable` the client
+ * falls back to its deterministic Coach.
+ */
+router.post("/message", requireConsent("ai_processing"), async (req, res) => {
+  const parsed = SendCoachMessageBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "invalid_body" });
+    return;
+  }
+  const body = parsed.data;
+  const flags = body.extraMedicalFlags ?? [];
+
+  res.setHeader("Content-Type", "text/event-stream");
+  res.setHeader("Cache-Control", "no-cache, no-transform");
+  res.setHeader("Connection", "keep-alive");
+  res.flushHeaders?.();
+
+  const sse = (obj: unknown) => res.write(`data: ${JSON.stringify(obj)}\n\n`);
+
+  // Pre-model safety: a flagged question never reaches the LLM.
+  const pre = classifyCoachSafety(body.question, flags);
+  if (pre !== "ok") {
+    sse({ content: safetyResponse(pre) });
+    sse({ done: true });
+    res.end();
+    return;
+  }
+
+  const openai = getCoachClient();
+  if (!openai) {
+    sse({ error: "ai_unavailable" });
+    res.end();
+    return;
+  }
+
+  try {
+    const stream = await openai.chat.completions.create({
+      model: COACH_MODEL,
+      max_completion_tokens: 8192,
+      stream: true,
+      messages: buildMessages("message", body.context as CoachContext, body.question),
+    });
+
+    let full = "";
+    for await (const chunk of stream) {
+      const delta = chunk.choices[0]?.delta?.content;
+      if (delta) {
+        full += delta;
+        sse({ content: delta });
+      }
+    }
+
+    // Post-model safety: replace the answer if the output trips a guardrail.
+    const post = classifyCoachSafety(full, flags);
+    if (post !== "ok") {
+      sse({ safetyOverride: safetyResponse(post) });
+    }
+    sse({ done: true });
+    res.end();
+  } catch (err) {
+    req.log?.error({ err }, "Coach message stream failed");
+    sse({ error: "ai_error" });
+    res.end();
+  }
+});
+
+/** Shared handler for the three non-streaming Coach narratives. */
+function jsonCoachRoute(
+  task: CoachTask,
+  parse: (body: unknown) =>
+    | { success: true; data: { context: unknown; extraMedicalFlags?: string[] } }
+    | { success: false },
+) {
+  return async (req: import("express").Request, res: import("express").Response) => {
+    const parsed = parse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "invalid_body" });
+      return;
+    }
+    try {
+      const result = await runCoachCompletion({
+        task,
+        ctx: parsed.data.context as CoachContext,
+        extraMedicalFlags: parsed.data.extraMedicalFlags,
+      });
+      res.json({ text: result.text, fallback: false });
+    } catch (err) {
+      req.log?.error({ err, task }, "Coach completion failed");
+      res.status(502).json({ error: "ai_unavailable" });
+    }
+  };
+}
+
+router.post(
+  "/daily-plan",
+  requireConsent("ai_processing"),
+  jsonCoachRoute("daily-plan", (b) => GetCoachDailyPlanBody.safeParse(b)),
+);
+router.post(
+  "/check-in",
+  requireConsent("ai_processing"),
+  jsonCoachRoute("check-in", (b) => GetCoachCheckInBody.safeParse(b)),
+);
+router.post(
+  "/weekly-review",
+  requireConsent("ai_processing"),
+  jsonCoachRoute("weekly-review", (b) => GetCoachWeeklyReviewBody.safeParse(b)),
 );
 
 export default router;

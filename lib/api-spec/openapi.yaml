@@ -1016,6 +1016,110 @@ paths:
               schema:
                 $ref: "#/components/schemas/UpgradeRequiredResponse"
 
+  # ===== Coach (LLM) =====
+  /coach/message:
+    post:
+      operationId: sendCoachMessage
+      tags: [coach]
+      summary: Stream an AI Coach answer (Server-Sent Events)
+      description: >
+        Streams the Coach's answer as text/event-stream. Each `data:` frame is a
+        JSON object: `{ "content": "<delta>" }` for text chunks, optionally
+        `{ "safetyOverride": "<text>" }` when the post-generation safety check
+        replaces the answer, `{ "error": "<code>" }` on failure, and a final
+        `{ "done": true }`. Consent-gated (ai_processing) and guardrailed before
+        and after the model.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CoachMessageInput"
+      responses:
+        "200":
+          description: Server-Sent Events stream of the answer
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        "403":
+          description: Consent required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /coach/daily-plan:
+    post:
+      operationId: getCoachDailyPlan
+      tags: [coach]
+      summary: Generate the AI Coach daily plan narrative
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CoachPlanInput"
+      responses:
+        "200":
+          description: Coach text response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CoachTextResponse"
+        "403":
+          description: Consent required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /coach/check-in:
+    post:
+      operationId: getCoachCheckIn
+      tags: [coach]
+      summary: Generate the AI Coach check-in reflection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CoachPlanInput"
+      responses:
+        "200":
+          description: Coach text response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CoachTextResponse"
+        "403":
+          description: Consent required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /coach/weekly-review:
+    post:
+      operationId: getCoachWeeklyReview
+      tags: [coach]
+      summary: Generate the AI Coach weekly review narrative
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CoachPlanInput"
+      responses:
+        "200":
+          description: Coach text response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CoachTextResponse"
+        "403":
+          description: Consent required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   schemas:
     HealthStatus:
@@ -1644,6 +1748,118 @@ components:
       required:
         - role
         - content
+
+    # Pseudonymized Coach context. Carries NO raw personal data — no name, no
+    # email, no raw metric streams — only derived scores + short summaries the
+    # LLM needs to explain the Biological Score.
+    CoachContextInput:
+      type: object
+      properties:
+        goal:
+          type: string
+          nullable: true
+        trainingLevel:
+          type: string
+          nullable: true
+        roleId:
+          type: string
+          nullable: true
+        roleFocusLine:
+          type: string
+          nullable: true
+        score:
+          type: object
+          properties:
+            total:
+              type: number
+            category:
+              type: string
+            confidence:
+              type: number
+          required:
+            - total
+            - category
+            - confidence
+        pillars:
+          type: object
+          properties:
+            recover:
+              type: number
+            move:
+              type: number
+            fuel:
+              type: number
+            mind:
+              type: number
+          required:
+            - recover
+            - move
+            - fuel
+            - mind
+        drivers:
+          type: array
+          items:
+            type: object
+            properties:
+              title:
+                type: string
+              explanation:
+                type: string
+              direction:
+                type: string
+              action:
+                type: string
+                nullable: true
+            required:
+              - title
+              - explanation
+              - direction
+        lifeScoreSummary:
+          type: string
+          nullable: true
+        rehabSummary:
+          type: string
+          nullable: true
+        note:
+          type: string
+          nullable: true
+      required:
+        - score
+        - pillars
+    CoachMessageInput:
+      type: object
+      properties:
+        context:
+          $ref: "#/components/schemas/CoachContextInput"
+        question:
+          type: string
+        extraMedicalFlags:
+          type: array
+          items:
+            type: string
+      required:
+        - context
+        - question
+    CoachPlanInput:
+      type: object
+      properties:
+        context:
+          $ref: "#/components/schemas/CoachContextInput"
+        extraMedicalFlags:
+          type: array
+          items:
+            type: string
+      required:
+        - context
+    CoachTextResponse:
+      type: object
+      properties:
+        text:
+          type: string
+        fallback:
+          type: boolean
+      required:
+        - text
 
     # ----- Recommendations -----
     Recommendation:

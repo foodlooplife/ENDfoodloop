@@ -1,0 +1,208 @@
+// Client transport for the LLM AI Coach (api-server).
+//
+// React Native's fetch has no streaming `response.body`, so progressive SSE is
+// read via XMLHttpRequest (works on native AND web): we re-parse the growing
+// `responseText` on each progress tick and emit any newly-completed `data:` frames.
+//
+// Everything here is purely transport — the deterministic Coach in `lib/coach.ts`
+// stays the source of truth for action-chips and for the offline / no-consent /
+// error fallback. This module only ferries pseudonymized context up and streams
+// explanatory text back.
+
+import type {
+  CoachRoleId,
+  LifeScoreResult,
+  ScoreResult,
+  UserProfile,
+} from "./types";
+import { coachRole as resolveRole } from "./coach";
+
+const domain = process.env.EXPO_PUBLIC_DOMAIN ?? "";
+
+function coachUrl(path: string): string {
+  if (domain) return `https://${domain}/api/coach/${path}`;
+  return `/api/coach/${path}`;
+}
+
+/** Pseudonymized Coach context — mirrors the server `CoachContextInput` schema. */
+export interface CoachContextDTO {
+  goal?: string | null;
+  trainingLevel?: string | null;
+  roleId?: string | null;
+  roleFocusLine?: string | null;
+  score: { total: number; category: string; confidence: number };
+  pillars: { recover: number; move: number; fuel: number; mind: number };
+  drivers?: Array<{
+    title: string;
+    explanation: string;
+    direction: string;
+    action?: string | null;
+  }>;
+  lifeScoreSummary?: string | null;
+  rehabSummary?: string | null;
+  note?: string | null;
+}
+
+/**
+ * Build the pseudonymized context DTO from live app state. Carries ONLY derived
+ * scores + short summaries — never the user's name, email, city or raw metrics.
+ */
+export function buildCoachContextDTO(opts: {
+  score: ScoreResult;
+  profile: UserProfile;
+  roleId: CoachRoleId;
+  lifeScore?: LifeScoreResult | null;
+  rehabSummary?: string | null;
+}): CoachContextDTO {
+  const { score, profile, roleId, lifeScore, rehabSummary } = opts;
+  const role = resolveRole(roleId);
+
+  return {
+    goal: profile.primaryGoal || null,
+    trainingLevel: profile.trainingLevel || null,
+    roleId,
+    roleFocusLine: role.focusLine || null,
+    score: {
+      total: score.total,
+      category: score.category,
+      confidence: score.confidence,
+    },
+    pillars: {
+      recover: score.pillars.recover.score,
+      move: score.pillars.move.score,
+      fuel: score.pillars.fuel.score,
+      mind: score.pillars.mind.score,
+    },
+    drivers: score.drivers.slice(0, 5).map((d) => ({
+      title: d.title,
+      explanation: d.explanation,
+      direction: d.direction,
+      action: d.recommendedAction ?? null,
+    })),
+    lifeScoreSummary: lifeScore
+      ? `Life Score ${Math.round(lifeScore.total)}/100 (${lifeScore.category}).`
+      : null,
+    rehabSummary: rehabSummary ?? null,
+  };
+}
+
+/** One decoded SSE frame from the /coach/message stream. */
+interface StreamFrame {
+  content?: string;
+  safetyOverride?: string;
+  done?: boolean;
+  error?: string;
+}
+
+export interface StreamHandlers {
+  /** Called with each incremental text delta as it streams in. */
+  onDelta: (delta: string) => void;
+  /** Called once if the post-model safety layer replaces the whole answer. */
+  onSafetyOverride?: (text: string) => void;
+}
+
+export interface StreamResult {
+  /** The accumulated answer text (or the safety-override text if one fired). */
+  text: string;
+  /** True only when the model produced a complete answer (no error). */
+  ok: boolean;
+  /** Set when the request failed / was not permitted, e.g. "consent" | "ai" | "network". */
+  reason?: "consent" | "ai" | "network" | "unauthorized";
+}
+
+/**
+ * Stream a Coach answer over SSE via XHR. Resolves when the stream completes,
+ * errors, or is denied. Never throws — callers fall back to the deterministic
+ * Coach on any non-ok result.
+ */
+export function streamCoachMessage(opts: {
+  question: string;
+  context: CoachContextDTO;
+  extraMedicalFlags?: string[];
+  token?: string | null;
+  handlers: StreamHandlers;
+}): Promise<StreamResult> {
+  const { question, context, extraMedicalFlags, token, handlers } = opts;
+
+  return new Promise<StreamResult>((resolve) => {
+    const xhr = new XMLHttpRequest();
+    let acc = "";
+    let overrideText: string | null = null;
+    let cursor = 0; // index into xhr.responseText already parsed
+    let settled = false;
+
+    const finish = (result: StreamResult) => {
+      if (settled) return;
+      settled = true;
+      resolve(result);
+    };
+
+    const handleFrame = (frame: StreamFrame) => {
+      if (frame.content) {
+        acc += frame.content;
+        handlers.onDelta(frame.content);
+      }
+      if (frame.safetyOverride) {
+        overrideText = frame.safetyOverride;
+        handlers.onSafetyOverride?.(frame.safetyOverride);
+      }
+      if (frame.error) {
+        finish({ text: acc, ok: false, reason: "ai" });
+      }
+    };
+
+    // Parse any newly-arrived complete `data: …\n\n` frames from responseText.
+    const drain = () => {
+      const buf = xhr.responseText;
+      let idx: number;
+      while ((idx = buf.indexOf("\n\n", cursor)) !== -1) {
+        const chunk = buf.slice(cursor, idx);
+        cursor = idx + 2;
+        const line = chunk.trim();
+        if (!line.startsWith("data:")) continue;
+        const json = line.slice(5).trim();
+        if (!json) continue;
+        try {
+          handleFrame(JSON.parse(json) as StreamFrame);
+        } catch {
+          // ignore malformed frame
+        }
+      }
+    };
+
+    xhr.open("POST", coachUrl("message"));
+    xhr.setRequestHeader("Content-Type", "application/json");
+    xhr.setRequestHeader("Accept", "text/event-stream");
+    if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+
+    xhr.onreadystatechange = () => {
+      // HEADERS_RECEIVED — surface auth/consent failures early.
+      if (xhr.readyState === 2) {
+        if (xhr.status === 401) return finish({ text: "", ok: false, reason: "unauthorized" });
+        if (xhr.status === 403) return finish({ text: "", ok: false, reason: "consent" });
+      }
+      if (xhr.readyState === 3) drain();
+      if (xhr.readyState === 4) {
+        drain();
+        if (settled) return;
+        if (xhr.status >= 200 && xhr.status < 300) {
+          finish({ text: overrideText ?? acc, ok: overrideText ? false : acc.length > 0, reason: overrideText ? "ai" : undefined });
+        } else if (xhr.status === 403) {
+          finish({ text: "", ok: false, reason: "consent" });
+        } else if (xhr.status === 401) {
+          finish({ text: "", ok: false, reason: "unauthorized" });
+        } else {
+          finish({ text: acc, ok: false, reason: "ai" });
+        }
+      }
+    };
+    xhr.onerror = () => finish({ text: acc, ok: false, reason: "network" });
+    xhr.ontimeout = () => finish({ text: acc, ok: false, reason: "network" });
+
+    try {
+      xhr.send(JSON.stringify({ context, question, extraMedicalFlags }));
+    } catch {
+      finish({ text: "", ok: false, reason: "network" });
+    }
+  });
+}

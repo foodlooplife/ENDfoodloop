@@ -36,6 +36,7 @@ export const CONSENT_CATALOG: ConsentCatalogEntry[] = [
   { consentType: "partner_recommendations", block: "F", title: "Partner-Empfehlungen", purpose: "Connect & Shop (ohne Datenweitergabe)", required: false, defaultGranted: false },
   { consentType: "anonymous_research", block: "G", title: "Anonyme Forschung", purpose: "Pseudonymisierte Produktverbesserung", required: false, defaultGranted: false },
   { consentType: "prevention_sharing", block: "H", title: "Prävention & Erstattung", purpose: "Teilen mit Kasse/Versicherung — nur nach Opt-in", required: false, defaultGranted: false },
+  { consentType: "ai_processing", block: "J", title: "KI-Verarbeitung", purpose: "Coach-Antworten von einer KI generieren (pseudonymisiert)", required: false, defaultGranted: true },
 ];
 
 export const CONSENT_TYPES = CONSENT_CATALOG.map((c) => c.consentType);

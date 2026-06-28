@@ -873,3 +873,158 @@ export const GetPillarProtocolResponse = zod.object({
 })
 
 
+/**
+ * Streams the Coach's answer as text/event-stream. Each `data:` frame is a JSON object: `{ "content": "<delta>" }` for text chunks, optionally `{ "safetyOverride": "<text>" }` when the post-generation safety check replaces the answer, `{ "error": "<code>" }` on failure, and a final `{ "done": true }`. Consent-gated (ai_processing) and guardrailed before and after the model.
+ * @summary Stream an AI Coach answer (Server-Sent Events)
+ */
+export const SendCoachMessageBody = zod.object({
+  "context": zod.object({
+  "goal": zod.string().nullish(),
+  "trainingLevel": zod.string().nullish(),
+  "roleId": zod.string().nullish(),
+  "roleFocusLine": zod.string().nullish(),
+  "score": zod.object({
+  "total": zod.number(),
+  "category": zod.string(),
+  "confidence": zod.number()
+}),
+  "pillars": zod.object({
+  "recover": zod.number(),
+  "move": zod.number(),
+  "fuel": zod.number(),
+  "mind": zod.number()
+}),
+  "drivers": zod.array(zod.object({
+  "title": zod.string(),
+  "explanation": zod.string(),
+  "direction": zod.string(),
+  "action": zod.string().nullish()
+})).optional(),
+  "lifeScoreSummary": zod.string().nullish(),
+  "rehabSummary": zod.string().nullish(),
+  "note": zod.string().nullish()
+}),
+  "question": zod.string(),
+  "extraMedicalFlags": zod.array(zod.string()).optional()
+})
+
+export const SendCoachMessageResponse = zod.unknown()
+
+
+/**
+ * @summary Generate the AI Coach daily plan narrative
+ */
+export const GetCoachDailyPlanBody = zod.object({
+  "context": zod.object({
+  "goal": zod.string().nullish(),
+  "trainingLevel": zod.string().nullish(),
+  "roleId": zod.string().nullish(),
+  "roleFocusLine": zod.string().nullish(),
+  "score": zod.object({
+  "total": zod.number(),
+  "category": zod.string(),
+  "confidence": zod.number()
+}),
+  "pillars": zod.object({
+  "recover": zod.number(),
+  "move": zod.number(),
+  "fuel": zod.number(),
+  "mind": zod.number()
+}),
+  "drivers": zod.array(zod.object({
+  "title": zod.string(),
+  "explanation": zod.string(),
+  "direction": zod.string(),
+  "action": zod.string().nullish()
+})).optional(),
+  "lifeScoreSummary": zod.string().nullish(),
+  "rehabSummary": zod.string().nullish(),
+  "note": zod.string().nullish()
+}),
+  "extraMedicalFlags": zod.array(zod.string()).optional()
+})
+
+export const GetCoachDailyPlanResponse = zod.object({
+  "text": zod.string(),
+  "fallback": zod.boolean().optional()
+})
+
+
+/**
+ * @summary Generate the AI Coach check-in reflection
+ */
+export const GetCoachCheckInBody = zod.object({
+  "context": zod.object({
+  "goal": zod.string().nullish(),
+  "trainingLevel": zod.string().nullish(),
+  "roleId": zod.string().nullish(),
+  "roleFocusLine": zod.string().nullish(),
+  "score": zod.object({
+  "total": zod.number(),
+  "category": zod.string(),
+  "confidence": zod.number()
+}),
+  "pillars": zod.object({
+  "recover": zod.number(),
+  "move": zod.number(),
+  "fuel": zod.number(),
+  "mind": zod.number()
+}),
+  "drivers": zod.array(zod.object({
+  "title": zod.string(),
+  "explanation": zod.string(),
+  "direction": zod.string(),
+  "action": zod.string().nullish()
+})).optional(),
+  "lifeScoreSummary": zod.string().nullish(),
+  "rehabSummary": zod.string().nullish(),
+  "note": zod.string().nullish()
+}),
+  "extraMedicalFlags": zod.array(zod.string()).optional()
+})
+
+export const GetCoachCheckInResponse = zod.object({
+  "text": zod.string(),
+  "fallback": zod.boolean().optional()
+})
+
+
+/**
+ * @summary Generate the AI Coach weekly review narrative
+ */
+export const GetCoachWeeklyReviewBody = zod.object({
+  "context": zod.object({
+  "goal": zod.string().nullish(),
+  "trainingLevel": zod.string().nullish(),
+  "roleId": zod.string().nullish(),
+  "roleFocusLine": zod.string().nullish(),
+  "score": zod.object({
+  "total": zod.number(),
+  "category": zod.string(),
+  "confidence": zod.number()
+}),
+  "pillars": zod.object({
+  "recover": zod.number(),
+  "move": zod.number(),
+  "fuel": zod.number(),
+  "mind": zod.number()
+}),
+  "drivers": zod.array(zod.object({
+  "title": zod.string(),
+  "explanation": zod.string(),
+  "direction": zod.string(),
+  "action": zod.string().nullish()
+})).optional(),
+  "lifeScoreSummary": zod.string().nullish(),
+  "rehabSummary": zod.string().nullish(),
+  "note": zod.string().nullish()
+}),
+  "extraMedicalFlags": zod.array(zod.string()).optional()
+})
+
+export const GetCoachWeeklyReviewResponse = zod.object({
+  "text": zod.string(),
+  "fallback": zod.boolean().optional()
+})
+
+

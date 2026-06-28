@@ -551,6 +551,7 @@ export const defaultConsents: ConsentBlock[] = [
   { id: "G", title: "Anonyme Forschung", purpose: "Pseudonymisierte Produktverbesserung", enabled: false },
   { id: "H", title: "Prävention & Erstattung", purpose: "Teilen mit Kasse/Versicherung — nur nach Opt-in", enabled: false },
   { id: "I", title: "Push-Erinnerungen", purpose: "Tagesplan, Check-in & Coach als Push", enabled: false },
+  { id: "J", title: "KI-Verarbeitung", purpose: "Coach-Antworten von einer KI generieren (pseudonymisiert)", enabled: true },
 ];
 
 // ---------- data sources ----------

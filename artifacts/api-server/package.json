@@ -15,6 +15,7 @@
     "@replit/connectors-sdk": "^0.4.1",
     "@types/multer": "^2.1.0",
     "@workspace/api-zod": "workspace:*",
+    "@workspace/coach-core": "workspace:*",
     "@workspace/db": "workspace:*",
     "@workspace/score-engine": "workspace:*",
     "cookie-parser": "^1.4.7",

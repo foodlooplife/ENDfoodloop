@@ -191,6 +191,9 @@ importers:
       '@workspace/api-zod':
         specifier: workspace:*
         version: link:../../lib/api-zod
+      '@workspace/coach-core':
+        specifier: workspace:*
+        version: link:../../lib/coach-core
       '@workspace/db':
         specifier: workspace:*
         version: link:../../lib/db
@@ -310,6 +313,9 @@ importers:
       '@workspace/api-client-react':
         specifier: workspace:*
         version: link:../../lib/api-client-react
+      '@workspace/coach-core':
+        specifier: workspace:*
+        version: link:../../lib/coach-core
       '@workspace/score-engine':
         specifier: workspace:*
         version: link:../../lib/score-engine
@@ -814,6 +820,8 @@ importers:
       zod:
         specifier: 'catalog:'
         version: 3.25.76
+
+  lib/coach-core: {}
 
   lib/db:
     dependencies:

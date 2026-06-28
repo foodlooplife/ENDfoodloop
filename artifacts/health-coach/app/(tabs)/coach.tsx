@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import { useAuth } from "@clerk/expo";
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -41,8 +42,13 @@ import {
   latestEntry as rehabLatestEntry,
   rehabDailyRecommendation,
 } from "@/lib/rehabEngine";
+import { buildCoachContextDTO, streamCoachMessage } from "@/lib/coachStream";
+import { coachRole as resolveCoachRole } from "@/lib/coach";
 import { buildScoreSeries } from "@/lib/scoreEngine";
 import { CoachChip, CoachMessage } from "@/lib/types";
+
+/** Demo consent block id for KI-Verarbeitung (mirrors server `ai_processing`). */
+const AI_CONSENT_ID = "J";
 
 const QUICK: { label: string; icon: React.ComponentProps<typeof Feather>["name"]; value: string }[] = [
   { label: "Erklär warum", icon: "help-circle", value: "Warum ist mein Score heute so?" },
@@ -58,8 +64,11 @@ export default function CoachScreen() {
     score,
     lifeScore,
     history,
+    profile,
+    consents,
     coachMessages,
     addCoachMessage,
+    updateCoachMessage,
     shopRecommendations,
     rehabCase,
     rehabEntries,
@@ -67,6 +76,8 @@ export default function CoachScreen() {
     setCoachRole,
   } = useFoodLoop();
   const role = resolveRole(coachRole);
+  const { isSignedIn, getToken } = useAuth();
+  const aiConsent = consents.find((b) => b.id === AI_CONSENT_ID)?.enabled ?? false;
 
   // Proactive, day-accompanying entry — derived from the live score + active
   // role + the real clock. Deterministic for a given hour/weekday/score/role.
@@ -159,15 +170,19 @@ export default function CoachScreen() {
 
   const scrollEnd = () => scrollRef.current?.scrollToEnd({ animated: true });
 
-  const send = (text: string) => {
-    const t = text.trim();
-    if (!t || thinking) return;
-    addCoachMessage({ id: `u_${Date.now()}`, role: "user", text: t, timestamp: Date.now() });
-    setInput("");
-    setThinking(true);
-    setTimeout(scrollEnd, 80);
-    const res = generateCoachResponse(t, score, demoPartners, shopRecommendations, coachRole, lifeScore, rehabCtx);
-    setTimeout(() => {
+  // Deterministic Coach reply (offline / no-consent / signed-out / error path).
+  // Always also the SOURCE of the action-chips, even for LLM answers.
+  const respondDeterministic = useCallback(
+    (question: string) => {
+      const res = generateCoachResponse(
+        question,
+        score,
+        demoPartners,
+        shopRecommendations,
+        coachRole,
+        lifeScore,
+        rehabCtx,
+      );
       const id = `a_${Date.now()}`;
       liveIds.add(id);
       addCoachMessage({
@@ -179,7 +194,119 @@ export default function CoachScreen() {
       });
       setThinking(false);
       setTimeout(scrollEnd, 60);
-    }, 550);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [score, shopRecommendations, coachRole, lifeScore, rehabCtx],
+  );
+
+  const send = (text: string) => {
+    const t = text.trim();
+    if (!t || thinking) return;
+    addCoachMessage({ id: `u_${Date.now()}`, role: "user", text: t, timestamp: Date.now() });
+    setInput("");
+    setThinking(true);
+    setTimeout(scrollEnd, 80);
+
+    // LLM path requires sign-in AND explicit KI-Verarbeitung consent. Otherwise
+    // (or on any transport / model error) we fall back to the deterministic Coach.
+    if (!isSignedIn || !aiConsent) {
+      setTimeout(() => respondDeterministic(t), 450);
+      return;
+    }
+
+    void runLlm(t);
+  };
+
+  // Streams an LLM answer into a live bubble. Chips always come from the
+  // deterministic generator; safety overrides and any failure fall back cleanly.
+  const runLlm = async (question: string) => {
+    // Chips are deterministic — compute once so the LLM bubble carries the same
+    // action affordances as the offline Coach.
+    const det = generateCoachResponse(
+      question,
+      score,
+      demoPartners,
+      shopRecommendations,
+      coachRole,
+      lifeScore,
+      rehabCtx,
+    );
+    const id = `a_${Date.now()}`;
+    let opened = false;
+    const ensureBubble = () => {
+      if (opened) return;
+      opened = true;
+      setThinking(false);
+      addCoachMessage({ id, role: "assistant", text: "", timestamp: Date.now() });
+    };
+
+    let token: string | null = null;
+    try {
+      token = await getToken();
+    } catch {
+      token = null;
+    }
+    if (!token) {
+      respondDeterministic(question);
+      return;
+    }
+
+    const context = buildCoachContextDTO({
+      score,
+      profile,
+      roleId: coachRole,
+      lifeScore,
+      rehabSummary: rehabCtx ? rehabCtx.headline : null,
+    });
+    const extraMedicalFlags = resolveCoachRole(coachRole).extraMedicalFlags;
+
+    let acc = "";
+    const result = await streamCoachMessage({
+      question,
+      context,
+      extraMedicalFlags,
+      token,
+      handlers: {
+        onDelta: (delta) => {
+          ensureBubble();
+          acc += delta;
+          updateCoachMessage(id, { text: acc });
+          setTimeout(scrollEnd, 30);
+        },
+        onSafetyOverride: (textOverride) => {
+          ensureBubble();
+          acc = textOverride;
+          updateCoachMessage(id, { text: textOverride });
+        },
+      },
+    });
+
+    if (result.ok) {
+      // Attach the deterministic chips to the finished LLM answer.
+      updateCoachMessage(id, { chips: det.chips.length ? det.chips : undefined });
+      setTimeout(scrollEnd, 60);
+      return;
+    }
+
+    // Safety override produced replacement text but is not "ok" — keep it, just chips.
+    if (result.reason === "ai" && acc.length > 0) {
+      updateCoachMessage(id, { text: acc, chips: det.chips.length ? det.chips : undefined });
+      setThinking(false);
+      setTimeout(scrollEnd, 60);
+      return;
+    }
+
+    // Any failure with no usable text → deterministic fallback.
+    if (opened) {
+      updateCoachMessage(id, {
+        text: det.text,
+        chips: det.chips.length ? det.chips : undefined,
+      });
+      setThinking(false);
+      setTimeout(scrollEnd, 60);
+    } else {
+      respondDeterministic(question);
+    }
   };
 
   const onChip = (chip: CoachChip) => {

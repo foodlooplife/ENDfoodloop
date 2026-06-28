@@ -1,0 +1,159 @@
+import {
+  classifyCoachSafety,
+  RED_FLAG_RESPONSE,
+  MEDICAL_RESPONSE,
+} from "@workspace/coach-core";
+import { getCoachClient, COACH_MODEL } from "../openaiClient";
+
+/**
+ * Pseudonymized Coach context — mirrors the OpenAPI `CoachContextInput` schema.
+ * Carries only derived scores + short summaries, never raw personal data.
+ */
+export interface CoachContext {
+  goal?: string | null;
+  trainingLevel?: string | null;
+  roleId?: string | null;
+  roleFocusLine?: string | null;
+  score: { total: number; category: string; confidence: number };
+  pillars: { recover: number; move: number; fuel: number; mind: number };
+  drivers?: Array<{
+    title: string;
+    explanation: string;
+    direction: string;
+    action?: string | null;
+  }>;
+  lifeScoreSummary?: string | null;
+  rehabSummary?: string | null;
+  note?: string | null;
+}
+
+export type CoachTask = "message" | "daily-plan" | "check-in" | "weekly-review";
+
+const TASK_INSTRUCTION: Record<CoachTask, string> = {
+  message:
+    "Beantworte die Frage des Nutzers. Erkläre seinen Biological Score und gib konkrete, umsetzbare Lifestyle-Empfehlungen.",
+  "daily-plan":
+    "Formuliere einen kurzen Tagesplan: Was sollte der Nutzer heute tun, um seinen schwächsten Pillar zu stärken? Nenne 2–4 konkrete Schritte.",
+  "check-in":
+    "Formuliere eine kurze, ermutigende Check-in-Reflexion auf Basis des heutigen Scores. Hebe einen Fortschritt und einen Hebel hervor.",
+  "weekly-review":
+    "Formuliere eine kurze Wochenanalyse: Trend, stärkster und schwächster Bereich, ein Fokus für die kommende Woche.",
+};
+
+/**
+ * The Coach system prompt. Hard guardrails: it EXPLAINS the deterministic score,
+ * it never changes it, never diagnoses, never gives medication/dosage advice,
+ * and routes medical topics to a professional. German, calm, concise.
+ */
+export function buildSystemPrompt(task: CoachTask): string {
+  return [
+    "Du bist der FoodLoop AI Coach, ein ruhiger, kompetenter Gesundheits-Coach in einer Premium-App.",
+    "Sprache: ausschließlich Deutsch. Ton: ruhig, klar, unterstützend, ohne Hype. Halte dich kurz (max. ~120 Wörter).",
+    "",
+    "STRIKTE REGELN:",
+    "- Der Biological Score wird deterministisch aus den Rohdaten berechnet. Du ERKLÄRST den Score nur — du veränderst, berechnest oder schätzt ihn NIEMALS und erfindest keine Werte. Nutze ausschließlich die im Kontext gegebenen Zahlen.",
+    "- Stelle KEINE Diagnosen. Gib KEINE medizinischen Auskünfte, keine Medikamenten- oder Dosierungsempfehlungen.",
+    "- Bei medizinischen, psychischen oder akuten Themen verweise freundlich an eine Fachperson bzw. den Notruf.",
+    "- Empfehle nur Lifestyle-, Trainings-, Recovery-, Ernährungs- und Mindset-Maßnahmen.",
+    "- Behaupte nie, dass eine Maßnahme den Score garantiert verändert; sprich von Tendenzen.",
+    "",
+    `AUFGABE: ${TASK_INSTRUCTION[task]}`,
+  ].join("\n");
+}
+
+/** Renders the pseudonymized context into a compact German briefing block. */
+export function buildContextMessage(ctx: CoachContext): string {
+  const lines: string[] = [];
+  lines.push(
+    `Biological Score: ${Math.round(ctx.score.total)}/100 (${ctx.score.category}, Konfidenz ${Math.round(
+      ctx.score.confidence * 100,
+    )}%).`,
+  );
+  lines.push(
+    `Pillars: Recover ${Math.round(ctx.pillars.recover)}, Move ${Math.round(
+      ctx.pillars.move,
+    )}, Fuel ${Math.round(ctx.pillars.fuel)}, Mind ${Math.round(ctx.pillars.mind)} (jeweils /100).`,
+  );
+  if (ctx.goal) lines.push(`Ziel des Nutzers: ${ctx.goal}.`);
+  if (ctx.trainingLevel) lines.push(`Trainingslevel: ${ctx.trainingLevel}.`);
+  if (ctx.roleFocusLine) lines.push(`Coach-Fokus: ${ctx.roleFocusLine}.`);
+  if (ctx.drivers && ctx.drivers.length > 0) {
+    lines.push("Wichtigste Treiber:");
+    for (const d of ctx.drivers.slice(0, 5)) {
+      const arrow = d.direction === "negative" ? "↓" : d.direction === "positive" ? "↑" : "•";
+      const action = d.action ? ` Empfehlung: ${d.action}.` : "";
+      lines.push(`- ${arrow} ${d.title}: ${d.explanation}.${action}`);
+    }
+  }
+  if (ctx.lifeScoreSummary) lines.push(`Begleit-Scores: ${ctx.lifeScoreSummary}`);
+  if (ctx.rehabSummary) lines.push(`Reha-Status: ${ctx.rehabSummary}`);
+  if (ctx.note) lines.push(`Zusatzinfo: ${ctx.note}`);
+  return lines.join("\n");
+}
+
+/** Maps a non-ok safety verdict to the matching canned response. */
+export function safetyResponse(verdict: "red" | "medical"): string {
+  return verdict === "red" ? RED_FLAG_RESPONSE : MEDICAL_RESPONSE;
+}
+
+/**
+ * Builds the chat message array for a Coach completion. The userText is omitted
+ * for non-message tasks (daily-plan / check-in / weekly-review).
+ */
+export function buildMessages(
+  task: CoachTask,
+  ctx: CoachContext,
+  userText?: string,
+): Array<{ role: "system" | "user"; content: string }> {
+  const messages: Array<{ role: "system" | "user"; content: string }> = [
+    { role: "system", content: buildSystemPrompt(task) },
+    { role: "user", content: `Kontext (pseudonymisiert):\n${buildContextMessage(ctx)}` },
+  ];
+  if (userText && userText.trim()) {
+    messages.push({ role: "user", content: userText.trim() });
+  }
+  return messages;
+}
+
+export interface CoachResult {
+  /** True when the deterministic fallback / safety canned text is returned. */
+  blocked: boolean;
+  text: string;
+}
+
+/**
+ * Non-streaming guarded Coach completion (daily-plan / check-in / weekly-review).
+ * Runs the safety classifier BEFORE the model on any user text, then on the
+ * model OUTPUT after. Throws when the model is unavailable so the route can
+ * surface a deterministic fallback.
+ */
+export async function runCoachCompletion(opts: {
+  task: CoachTask;
+  ctx: CoachContext;
+  userText?: string;
+  extraMedicalFlags?: string[];
+}): Promise<CoachResult> {
+  const flags = opts.extraMedicalFlags ?? [];
+
+  if (opts.userText) {
+    const pre = classifyCoachSafety(opts.userText, flags);
+    if (pre !== "ok") return { blocked: true, text: safetyResponse(pre) };
+  }
+
+  const openai = getCoachClient();
+  if (!openai) throw new Error("ai_unavailable");
+
+  const completion = await openai.chat.completions.create({
+    model: COACH_MODEL,
+    max_completion_tokens: 8192,
+    messages: buildMessages(opts.task, opts.ctx, opts.userText),
+  });
+
+  const out = (completion.choices[0]?.message?.content ?? "").trim();
+  if (!out) throw new Error("ai_empty");
+
+  const post = classifyCoachSafety(out, flags);
+  if (post !== "ok") return { blocked: true, text: safetyResponse(post) };
+
+  return { blocked: false, text: out };
+}

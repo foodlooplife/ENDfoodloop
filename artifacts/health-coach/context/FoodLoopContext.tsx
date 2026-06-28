@@ -247,6 +247,7 @@ interface FoodLoopState {
   toggleConsent: (id: string) => void;
   toggleSource: (id: string) => void;
   addCoachMessage: (m: CoachMessage) => void;
+  updateCoachMessage: (id: string, patch: Partial<CoachMessage>) => void;
   clearCoach: () => void;
   setCoachRole: (role: CoachRoleId) => void;
   addToCart: (id: string, qty?: number) => void;
@@ -1210,6 +1211,15 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     setCoachMessages((prev) => [...prev, m]);
   }, []);
 
+  const updateCoachMessage = useCallback(
+    (id: string, patch: Partial<CoachMessage>) => {
+      setCoachMessages((prev) =>
+        prev.map((m) => (m.id === id ? { ...m, ...patch } : m)),
+      );
+    },
+    [],
+  );
+
   const clearCoach = useCallback(() => setCoachMessages([]), []);
 
   // Switching the Coach persona clears the conversation so the proactive entry
@@ -1936,6 +1946,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     toggleConsent,
     toggleSource,
     addCoachMessage,
+    updateCoachMessage,
     clearCoach,
     setCoachRole,
     addToCart,
