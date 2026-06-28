@@ -1,0 +1,308 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import {
+  applyActionsToDay,
+  runEffect,
+  workoutEffect,
+} from "./feedbackLoop";
+import {
+  DayMetrics,
+  FoodLog,
+  LoggedMeal,
+  PillarProtocolCompletion,
+  RunSession,
+  WorkoutSession,
+} from "./types";
+
+const TODAY = "2026-06-28";
+const YESTERDAY = "2026-06-27";
+
+function baseDay(overrides: Partial<DayMetrics> = {}): DayMetrics {
+  return {
+    date: TODAY,
+    // Recover
+    hrv: 60,
+    restingHR: 55,
+    sleepDuration: 420,
+    sleepEfficiency: 88,
+    sleepConsistency: 70,
+    subjectiveRecovery: 3,
+    // Move
+    steps: 5000,
+    activeMinutes: 30,
+    trainingLoad: 40,
+    mobilityMinutes: 0,
+    soreness: 2,
+    goalAdherence: 60,
+    // Fuel
+    protein: 80,
+    proteinTarget: 130,
+    fiber: 20,
+    hydration: 2,
+    calories: 1800,
+    calorieTarget: 2200,
+    mealTimingScore: 70,
+    supplementAdherence: 0.5,
+    // Mind
+    stress: 2,
+    mood: 3,
+    focus: 3,
+    breathworkDone: false,
+    ...overrides,
+  };
+}
+
+function meal(date: string, p: number, f: number, c: number): LoggedMeal {
+  return { id: `m_${date}_${p}`, date, name: "Test", protein: p, fiber: f, calories: c, at: 0 };
+}
+
+function foodLog(date: string, over: Partial<FoodLog> = {}): FoodLog {
+  return {
+    id: `fl_${date}`,
+    date,
+    name: "Log",
+    mealType: "Mittag",
+    servings: 1,
+    protein: 30,
+    carbs: 40,
+    fat: 10,
+    fiber: 8,
+    calories: 450,
+    at: 0,
+    ...over,
+  };
+}
+
+function workout(date: string, over: Partial<WorkoutSession> = {}): WorkoutSession {
+  return {
+    id: `w_${date}`,
+    date,
+    title: "Workout",
+    category: "strength",
+    sets: [],
+    durationMin: 45,
+    load: 50,
+    completed: true,
+    at: 0,
+    ...over,
+  };
+}
+
+function run(date: string, over: Partial<RunSession> = {}): RunSession {
+  return {
+    id: `r_${date}`,
+    date,
+    kind: "easy",
+    distanceKm: 5,
+    durationMin: 30,
+    avgPaceSecPerKm: 360,
+    load: 35,
+    completed: true,
+    at: 0,
+    ...over,
+  };
+}
+
+function protocol(date: string, effect: PillarProtocolCompletion["effect"]): PillarProtocolCompletion {
+  return {
+    id: `p_${date}`,
+    date,
+    protocolId: "proto1",
+    pillar: "mind",
+    title: "Protokoll",
+    effect,
+    at: 0,
+  };
+}
+
+// ---- purity ----
+
+test("applyActionsToDay does not mutate the base day", () => {
+  const base = baseDay();
+  const snapshot = { ...base };
+  const out = applyActionsToDay(base, {
+    loggedMeals: [meal(TODAY, 40, 10, 500)],
+    workoutSessions: [workout(TODAY)],
+  });
+  assert.deepEqual(base, snapshot, "base must be untouched");
+  assert.notEqual(out, base, "a new object must be returned");
+});
+
+test("no actions returns an identical (but new) day", () => {
+  const base = baseDay();
+  const out = applyActionsToDay(base, {});
+  assert.deepEqual(out, base);
+  assert.notEqual(out, base);
+});
+
+// ---- date gating ----
+
+test("only actions on the base day's date are applied", () => {
+  const base = baseDay();
+  const out = applyActionsToDay(base, {
+    loggedMeals: [meal(YESTERDAY, 40, 10, 500), meal(TODAY, 25, 5, 300)],
+    foodLogs: [foodLog(YESTERDAY)],
+    workoutSessions: [workout(YESTERDAY)],
+    runSessions: [run(YESTERDAY)],
+    protocolCompletions: [protocol(YESTERDAY, { breathworkDone: true })],
+  });
+  // Only the single TODAY meal applies.
+  assert.equal(out.protein, base.protein + 25);
+  assert.equal(out.fiber, base.fiber + 5);
+  assert.equal(out.calories, base.calories + 300);
+  // Yesterday's workout/run/protocol must NOT move Move/Mind inputs.
+  assert.equal(out.trainingLoad, base.trainingLoad);
+  assert.equal(out.steps, base.steps);
+  assert.equal(out.breathworkDone, false);
+});
+
+test("all off-day actions yield an unchanged day", () => {
+  const base = baseDay();
+  const out = applyActionsToDay(base, {
+    loggedMeals: [meal(YESTERDAY, 40, 10, 500)],
+    workoutSessions: [workout(YESTERDAY)],
+    runSessions: [run(YESTERDAY)],
+    protocolCompletions: [protocol(YESTERDAY, { protein: 50, breathworkDone: true })],
+  });
+  assert.deepEqual(out, base);
+});
+
+// ---- Fuel ----
+
+test("logged meals and food logs both add Fuel macros and nothing else", () => {
+  const base = baseDay();
+  const out = applyActionsToDay(base, {
+    loggedMeals: [meal(TODAY, 20, 4, 250)],
+    foodLogs: [foodLog(TODAY, { protein: 30, fiber: 8, calories: 450 })],
+  });
+  assert.equal(out.protein, base.protein + 50);
+  assert.equal(out.fiber, base.fiber + 12);
+  assert.equal(out.calories, base.calories + 700);
+  // Move/Recover/Mind inputs untouched.
+  assert.equal(out.trainingLoad, base.trainingLoad);
+  assert.equal(out.activeMinutes, base.activeMinutes);
+  assert.equal(out.steps, base.steps);
+  assert.equal(out.breathworkDone, base.breathworkDone);
+});
+
+// ---- Move ----
+
+test("workoutEffect maps a strength session to load + active minutes only", () => {
+  const s = workout(TODAY, { category: "strength", load: 50, durationMin: 45 });
+  assert.deepEqual(workoutEffect(s), {
+    trainingLoad: 50,
+    activeMinutes: 45,
+    mobilityMinutes: 0,
+  });
+});
+
+test("workoutEffect counts mobility/recovery sessions as mobility minutes", () => {
+  const mob = workout(TODAY, { category: "mobility", load: 10, durationMin: 20 });
+  assert.equal(workoutEffect(mob).mobilityMinutes, 20);
+  const rec = workout(TODAY, { category: "recovery", load: 8, durationMin: 25 });
+  assert.equal(workoutEffect(rec).mobilityMinutes, 25);
+});
+
+test("runEffect derives steps from distance (~1300/km)", () => {
+  const r = run(TODAY, { distanceKm: 5, load: 35, durationMin: 30 });
+  assert.deepEqual(runEffect(r), {
+    trainingLoad: 35,
+    activeMinutes: 30,
+    steps: 6500,
+  });
+});
+
+test("completed workouts/runs shift Move inputs; nothing else moves", () => {
+  const base = baseDay();
+  const out = applyActionsToDay(base, {
+    workoutSessions: [workout(TODAY, { load: 50, durationMin: 45 })],
+    runSessions: [run(TODAY, { load: 35, durationMin: 30, distanceKm: 5 })],
+  });
+  assert.equal(out.trainingLoad, base.trainingLoad + 85);
+  assert.equal(out.activeMinutes, base.activeMinutes + 75);
+  assert.equal(out.steps, base.steps + 6500);
+  // Fuel/Recover/Mind inputs untouched.
+  assert.equal(out.protein, base.protein);
+  assert.equal(out.fiber, base.fiber);
+  assert.equal(out.breathworkDone, base.breathworkDone);
+});
+
+test("incomplete sessions on the right day are ignored", () => {
+  const base = baseDay();
+  const out = applyActionsToDay(base, {
+    workoutSessions: [workout(TODAY, { completed: false })],
+    runSessions: [run(TODAY, { completed: false })],
+  });
+  assert.equal(out.trainingLoad, base.trainingLoad);
+  assert.equal(out.activeMinutes, base.activeMinutes);
+  assert.equal(out.steps, base.steps);
+});
+
+// ---- protocol completions ----
+
+test("protocol completions apply their declared effect", () => {
+  const base = baseDay({ supplementAdherence: 0.4 });
+  const out = applyActionsToDay(base, {
+    protocolCompletions: [
+      protocol(TODAY, { breathworkDone: true, supplementAdherence: 0.3, mobilityMinutes: 15 }),
+    ],
+  });
+  assert.equal(out.breathworkDone, true);
+  assert.equal(out.supplementAdherence, 0.7);
+  assert.equal(out.mobilityMinutes, base.mobilityMinutes + 15);
+});
+
+test("carbs and fat in an effect are tracked but never scored (not applied)", () => {
+  const base = baseDay();
+  // carbs/fat are not DayMetrics inputs — they must not throw or appear.
+  const out = applyActionsToDay(base, {
+    protocolCompletions: [protocol(TODAY, { carbs: 100, fat: 40, protein: 10 })],
+  });
+  assert.equal(out.protein, base.protein + 10);
+  const rec = out as unknown as Record<string, unknown>;
+  assert.equal(rec.carbs, undefined);
+  assert.equal(rec.fat, undefined);
+});
+
+// ---- clamping / guardrails ----
+
+test("trainingLoad is clamped to the 0–240 ceiling", () => {
+  const base = baseDay({ trainingLoad: 200 });
+  const out = applyActionsToDay(base, {
+    workoutSessions: [workout(TODAY, { load: 100, durationMin: 60 })],
+  });
+  assert.equal(out.trainingLoad, 240);
+});
+
+test("supplementAdherence is clamped to 0–1", () => {
+  const base = baseDay({ supplementAdherence: 0.9 });
+  const out = applyActionsToDay(base, {
+    protocolCompletions: [protocol(TODAY, { supplementAdherence: 0.5 })],
+  });
+  assert.equal(out.supplementAdherence, 1);
+});
+
+test("negative effects cannot push macros below zero", () => {
+  const base = baseDay({ protein: 5, fiber: 2, calories: 100 });
+  const out = applyActionsToDay(base, {
+    protocolCompletions: [protocol(TODAY, { protein: -50, fiber: -50, calories: -500 })],
+  });
+  assert.equal(out.protein, 0);
+  assert.equal(out.fiber, 0);
+  assert.equal(out.calories, 0);
+});
+
+// ---- determinism ----
+
+test("same inputs produce a deeply equal output (deterministic)", () => {
+  const actions = {
+    loggedMeals: [meal(TODAY, 20, 4, 250)],
+    workoutSessions: [workout(TODAY)],
+    runSessions: [run(TODAY)],
+    protocolCompletions: [protocol(TODAY, { breathworkDone: true })],
+  };
+  const a = applyActionsToDay(baseDay(), actions);
+  const b = applyActionsToDay(baseDay(), actions);
+  assert.deepEqual(a, b);
+});
