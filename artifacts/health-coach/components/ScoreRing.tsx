@@ -14,6 +14,8 @@ import Animated, {
 import Svg, {
   Circle,
   Defs,
+  Ellipse,
+  G,
   LinearGradient,
   RadialGradient,
   Stop,
@@ -24,6 +26,7 @@ import { categoryInterpretation, categoryLabelDE } from "@/lib/scoreEngine";
 import { ScoreCategory } from "@/lib/types";
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+const AnimatedEllipse = Animated.createAnimatedComponent(Ellipse);
 
 export type OrbPillar = { color: string; value: number };
 
@@ -37,16 +40,18 @@ function colorForCategory(cat: ScoreCategory, c: ReturnType<typeof useColors>) {
   }
 }
 
-// ─── Ring config ────────────────────────────────────────────────────────────
-const RINGS = [
-  // outermost: thin dashed halo, clockwise slow, tilted (scaleY depth)
-  { offsetFactor: 0.08, stroke: 1.5, dashes: 28, duration: 58000, dir: 1,  opacity: 0.35, scaleY: 0.82 },
-  // second ring: medium dashes, counter-clockwise
-  { offsetFactor: 0.04, stroke: 2.5, dashes: 18, duration: 34000, dir: -1, opacity: 0.50, scaleY: 1 },
-  // main progress arc ring: handled separately
-  // inner spinning ring: fast, thin
-  { offsetFactor: -0.12, stroke: 1.5, dashes: 10, duration: 12000, dir: 1, opacity: 0.40, scaleY: 1 },
+// ─── 4D gyroscope rings ───────────────────────────────────────────────────────
+// Three great-circle wireframe rings, each tilted on a different axis and
+// "spinning" in 3D by collapsing their vertical radius through |cos(t)| — the
+// exact projection of a circle rotating in space. Phase-offset + different
+// speeds give a true gyroscope/atom feel; depth is sold by a solid core disc
+// the rings pass behind, plus opacity that dims as each ring turns edge-on.
+const GYRO = [
+  { axis: 0,   duration: 9000  },
+  { axis: 60,  duration: 12500 },
+  { axis: 120, duration: 7200  },
 ];
+const FLAT_MIN = 0.12; // never fully collapse — keeps a sliver visible edge-on
 
 export function ScoreRing({
   value,
@@ -71,24 +76,26 @@ export function ScoreRing({
   const mainRadius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * mainRadius;
   const center = size / 2;
+  const rCore  = mainRadius * 0.58;          // solid core the rings pass behind
+  const rGyro  = mainRadius - stroke / 2 - 4; // wireframe sphere radius
 
   // ── Entry ────────────────────────────────────────────────────────────────
   const entry = useSharedValue(reduce ? 1 : 0);
   useEffect(() => {
     if (reduce) { entry.value = 1; return; }
-    entry.value = withTiming(1, { duration: 800, easing: Easing.out(Easing.cubic) });
+    entry.value = withTiming(1, { duration: 850, easing: Easing.out(Easing.cubic) });
   }, [reduce, entry]);
   const entryStyle = useAnimatedStyle(() => ({
     opacity: entry.value,
-    transform: [{ scale: interpolate(entry.value, [0, 1], [0.88, 1]) }],
+    transform: [{ scale: interpolate(entry.value, [0, 1], [0.86, 1]) }],
   }));
 
-  // ── Main progress arc sweep ──────────────────────────────────────────────
+  // ── Main progress arc sweep (the equator / score boundary) ────────────────
   const progress = useSharedValue(0);
   useEffect(() => {
     progress.value = reduce
       ? v / 100
-      : withTiming(v / 100, { duration: 1200, easing: Easing.out(Easing.cubic) });
+      : withTiming(v / 100, { duration: 1300, easing: Easing.out(Easing.cubic) });
   }, [v, progress, reduce]);
   const arcProps = useAnimatedProps(() => ({
     strokeDashoffset: circumference * (1 - progress.value),
@@ -96,73 +103,83 @@ export function ScoreRing({
 
   // ── Reactive breathing glow ──────────────────────────────────────────────
   const pulse = useSharedValue(0);
-  const baseOpacity = 0.28 + (v / 100) * 0.22;
-  const pulseDuration = 3200 - (v / 100) * 1200;
+  const baseOpacity = 0.26 + (v / 100) * 0.22;
+  const pulseDuration = 3400 - (v / 100) * 1300;
   useEffect(() => {
-    if (reduce) return;
+    if (reduce) { pulse.value = 0; return; } // assigning a value cancels any running loop
     pulse.value = withRepeat(
       withTiming(1, { duration: pulseDuration, easing: Easing.inOut(Easing.sin) }),
       -1, true,
     );
   }, [pulse, pulseDuration, reduce]);
   const glowStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(pulse.value, [0, 1], [baseOpacity, baseOpacity + 0.14]),
-    transform: [{ scale: interpolate(pulse.value, [0, 1], [0.93, 1.07]) }],
+    opacity: interpolate(pulse.value, [0, 1], [baseOpacity, baseOpacity + 0.16]),
+    transform: [{ scale: interpolate(pulse.value, [0, 1], [0.92, 1.08]) }],
   }));
 
-  // ── Inner radial energy pulse ─────────────────────────────────────────────
+  // ── Inner radial energy burst ─────────────────────────────────────────────
   const innerPulse = useSharedValue(0);
   useEffect(() => {
-    if (reduce) return;
+    if (reduce) { innerPulse.value = 0; return; }
     innerPulse.value = withRepeat(
       withSequence(
-        withTiming(1, { duration: 1800, easing: Easing.out(Easing.quad) }),
-        withTiming(0, { duration: 1800, easing: Easing.in(Easing.quad) }),
+        withTiming(1, { duration: 1900, easing: Easing.out(Easing.quad) }),
+        withTiming(0, { duration: 1900, easing: Easing.in(Easing.quad) }),
       ),
       -1, false,
     );
   }, [innerPulse, reduce]);
   const innerGlowStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(innerPulse.value, [0, 1], [0.06, 0.22]),
-    transform: [{ scale: interpolate(innerPulse.value, [0, 1], [0.6, 0.95]) }],
+    opacity: interpolate(innerPulse.value, [0, 1], [0.05, 0.20]),
+    transform: [{ scale: interpolate(innerPulse.value, [0, 1], [0.55, 0.92]) }],
   }));
 
-  // ── Rotating decorator rings ─────────────────────────────────────────────
-  const spins = [
-    useSharedValue(0),
-    useSharedValue(0),
-    useSharedValue(0),
-  ];
+  // ── Gyroscope phases (one continuous clock per ring) ──────────────────────
+  const g0 = useSharedValue(0);
+  const g1 = useSharedValue(0);
+  const g2 = useSharedValue(0);
   useEffect(() => {
-    if (reduce) return;
-    RINGS.forEach((ring, i) => {
-      spins[i].value = withRepeat(
-        withTiming(ring.dir * 360, {
-          duration: ring.duration,
-          easing: Easing.linear,
-        }),
-        -1, false,
-      );
-    });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reduce]);
+    if (reduce) { g0.value = 0; g1.value = 0; g2.value = 0; return; }
+    g0.value = withRepeat(withTiming(2 * Math.PI, { duration: GYRO[0].duration, easing: Easing.linear }), -1, false);
+    g1.value = withRepeat(withTiming(2 * Math.PI, { duration: GYRO[1].duration, easing: Easing.linear }), -1, false);
+    g2.value = withRepeat(withTiming(2 * Math.PI, { duration: GYRO[2].duration, easing: Easing.linear }), -1, false);
+  }, [g0, g1, g2, reduce]);
 
-  const ringStyles = [
-    useAnimatedStyle(() => ({ transform: [{ rotate: `${spins[0].value}deg` }, { scaleY: RINGS[0].scaleY }] })),
-    useAnimatedStyle(() => ({ transform: [{ rotate: `${spins[1].value}deg` }] })),
-    useAnimatedStyle(() => ({ transform: [{ rotate: `${spins[2].value}deg` }] })),
-  ];
+  const gyro0 = useAnimatedProps(() => {
+    const k = Math.abs(Math.cos(g0.value));
+    return { ry: rGyro * (FLAT_MIN + (1 - FLAT_MIN) * k), strokeOpacity: 0.22 + 0.5 * k };
+  });
+  const gyro1 = useAnimatedProps(() => {
+    const k = Math.abs(Math.cos(g1.value));
+    return { ry: rGyro * (FLAT_MIN + (1 - FLAT_MIN) * k), strokeOpacity: 0.22 + 0.5 * k };
+  });
+  const gyro2 = useAnimatedProps(() => {
+    const k = Math.abs(Math.cos(g2.value));
+    return { ry: rGyro * (FLAT_MIN + (1 - FLAT_MIN) * k), strokeOpacity: 0.22 + 0.5 * k };
+  });
 
-  // ── Pillar orbital dots – slow rotation ──────────────────────────────────
-  const orbSpin = useSharedValue(0);
+  // A bright node truly orbiting the fastest ring: parametric point on the
+  // ellipse (cx=cos, cy=sin·flattened-ry), dimming/shrinking as it goes "behind".
+  const nodeProps = useAnimatedProps(() => {
+    const a = g2.value;
+    const k = Math.abs(Math.cos(a));
+    const ry = rGyro * (FLAT_MIN + (1 - FLAT_MIN) * k);
+    const front = Math.sin(a) > 0; // lower half reads as "in front" of the core
+    return {
+      cx: center + rGyro * Math.cos(a),
+      cy: center + ry * Math.sin(a),
+      r: 2.4 + 2.2 * k,
+      fillOpacity: front ? 0.95 : 0.3,
+    };
+  });
+
+  // ── Whole-gyro slow yaw for extra dimensionality ──────────────────────────
+  const yaw = useSharedValue(0);
   useEffect(() => {
-    if (reduce) return;
-    orbSpin.value = withRepeat(
-      withTiming(360, { duration: 32000, easing: Easing.linear }),
-      -1, false,
-    );
-  }, [orbSpin, reduce]);
-  const orbitStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${orbSpin.value}deg` }] }));
+    if (reduce) { yaw.value = 0; return; }
+    yaw.value = withRepeat(withTiming(360, { duration: 46000, easing: Easing.linear }), -1, false);
+  }, [yaw, reduce]);
+  const yawStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${yaw.value}deg` }] }));
 
   // ── Count-up number ──────────────────────────────────────────────────────
   const [shown, setShown] = React.useState(reduce ? v : 0);
@@ -171,7 +188,7 @@ export function ScoreRing({
     let raf: number;
     const start = Date.now();
     const tick = () => {
-      const t = Math.min(1, (Date.now() - start) / 1200);
+      const t = Math.min(1, (Date.now() - start) / 1300);
       const eased = 1 - Math.pow(1 - t, 3);
       setShown(Math.round(v * eased));
       if (t < 1) raf = requestAnimationFrame(tick);
@@ -180,7 +197,7 @@ export function ScoreRing({
     return () => cancelAnimationFrame(raf);
   }, [v, reduce]);
 
-  // ── Pillar dots config ────────────────────────────────────────────────────
+  // ── Pillar ticks on the outer arc ─────────────────────────────────────────
   const defaultPillars: OrbPillar[] = [
     { color: c.g3, value: 60 },
     { color: c.g3, value: 60 },
@@ -188,8 +205,7 @@ export function ScoreRing({
     { color: c.g3, value: 60 },
   ];
   const orbPillars = pillars?.length ? pillars : defaultPillars;
-  const orbitR = mainRadius + stroke / 2 + 10;
-  const innerR = mainRadius - stroke / 2 - 3;
+  const tickR = mainRadius + stroke / 2 + 9;
 
   return (
     <Animated.View
@@ -215,6 +231,42 @@ export function ScoreRing({
         </Svg>
       </Animated.View>
 
+      {/* ── Gyroscope wireframe sphere (behind the core) ── */}
+      <Animated.View
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }, yawStyle]}
+      >
+        <Svg width={size} height={size}>
+          <G rotation={GYRO[0].axis} origin={`${center}, ${center}`}>
+            <AnimatedEllipse
+              cx={center} cy={center} rx={rGyro}
+              stroke={accent} strokeWidth={1.6} fill="none"
+              animatedProps={gyro0}
+            />
+          </G>
+          <G rotation={GYRO[1].axis} origin={`${center}, ${center}`}>
+            <AnimatedEllipse
+              cx={center} cy={center} rx={rGyro}
+              stroke={accent} strokeWidth={1.6} fill="none"
+              animatedProps={gyro1}
+            />
+          </G>
+          <G rotation={GYRO[2].axis} origin={`${center}, ${center}`}>
+            <AnimatedEllipse
+              cx={center} cy={center} rx={rGyro}
+              stroke={accent} strokeWidth={1.6} fill="none"
+              animatedProps={gyro2}
+            />
+            {/* node riding ring 2 */}
+            <AnimatedCircle
+              cx={center + rGyro} cy={center} r={3}
+              fill={accent}
+              animatedProps={nodeProps}
+            />
+          </G>
+        </Svg>
+      </Animated.View>
+
       {/* ── Inner radial energy burst ── */}
       <Animated.View
         pointerEvents="none"
@@ -228,94 +280,33 @@ export function ScoreRing({
               <Stop offset="1"   stopColor={accent} stopOpacity={0} />
             </RadialGradient>
           </Defs>
-          <Circle cx={center} cy={center} r={innerR * 0.8} fill="url(#innerBurst)" />
+          <Circle cx={center} cy={center} r={rCore * 0.9} fill="url(#innerBurst)" />
         </Svg>
       </Animated.View>
 
-      {/* ── Decorator ring 0: outermost dashed halo (tilted) ── */}
-      <Animated.View
-        pointerEvents="none"
-        style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }, ringStyles[0]]}
-      >
-        <Svg width={size} height={size}>
-          {Array.from({ length: RINGS[0].dashes }).map((_, i) => {
-            const r = mainRadius + stroke * RINGS[0].offsetFactor * (size / 8) + 14;
-            const totalArc = 2 * Math.PI * r;
-            const dashLen = totalArc / RINGS[0].dashes * 0.5;
-            const gapLen  = totalArc / RINGS[0].dashes * 0.5;
-            return i === 0 ? (
-              <Circle
-                key={i}
-                cx={center} cy={center} r={r}
-                stroke={accent}
-                strokeWidth={RINGS[0].stroke}
-                strokeDasharray={`${dashLen} ${gapLen}`}
-                strokeOpacity={RINGS[0].opacity}
-                fill="none"
-              />
-            ) : null;
-          })}
-          {(() => {
-            const r = mainRadius + 14;
-            const totalArc = 2 * Math.PI * r;
-            const dashLen = totalArc / RINGS[0].dashes * 0.45;
-            const gapLen  = totalArc / RINGS[0].dashes * 0.55;
-            return (
-              <Circle
-                cx={center} cy={center} r={r}
-                stroke={accent}
-                strokeWidth={RINGS[0].stroke}
-                strokeDasharray={`${dashLen} ${gapLen}`}
-                strokeOpacity={RINGS[0].opacity}
-                fill="none"
-              />
-            );
-          })()}
-        </Svg>
-      </Animated.View>
+      {/* ── Solid domed core (occludes ring middles → depth) ── */}
+      <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
+        <Defs>
+          <RadialGradient id="core" cx="50%" cy="34%" r="68%">
+            <Stop offset="0"    stopColor="#FFFFFF" stopOpacity={0.98} />
+            <Stop offset="0.55" stopColor="#FFFFFF" stopOpacity={0.86} />
+            <Stop offset="1"    stopColor={c.surfaceSunken} stopOpacity={0.96} />
+          </RadialGradient>
+        </Defs>
+        <Circle cx={center} cy={center} r={rCore} fill="url(#core)" />
+        <Circle cx={center} cy={center} r={rCore} stroke={c.border} strokeWidth={0.75} fill="none" />
+      </Svg>
 
-      {/* ── Decorator ring 1: medium counter-clockwise ── */}
-      <Animated.View
-        pointerEvents="none"
-        style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }, ringStyles[1]]}
-      >
-        <Svg width={size} height={size}>
-          {(() => {
-            const r = mainRadius - stroke - 8;
-            const totalArc = 2 * Math.PI * r;
-            const dashLen = totalArc / RINGS[1].dashes * 0.4;
-            const gapLen  = totalArc / RINGS[1].dashes * 0.6;
-            return (
-              <Circle
-                cx={center} cy={center} r={r}
-                stroke={accent}
-                strokeWidth={RINGS[1].stroke}
-                strokeDasharray={`${dashLen} ${gapLen}`}
-                strokeOpacity={RINGS[1].opacity}
-                fill="none"
-              />
-            );
-          })()}
-        </Svg>
-      </Animated.View>
-
-      {/* ── Main SVG: dome fill + track + progress arc + contour ── */}
+      {/* ── Main SVG: track + progress arc (the score equator) ── */}
       <Svg width={size} height={size}>
         <Defs>
           <LinearGradient id="arcGrad" x1="0" y1="0" x2="1" y2="1">
             <Stop offset="0" stopColor={accent} stopOpacity={0.6} />
             <Stop offset="1" stopColor={accent} stopOpacity={1} />
           </LinearGradient>
-          <RadialGradient id="dome" cx="50%" cy="36%" r="64%">
-            <Stop offset="0"    stopColor="#FFFFFF" stopOpacity={0.9} />
-            <Stop offset="0.5"  stopColor="#FFFFFF" stopOpacity={0.1} />
-            <Stop offset="1"    stopColor="#000000" stopOpacity={0.04} />
-          </RadialGradient>
         </Defs>
-        {/* Domed glass fill */}
-        <Circle cx={center} cy={center} r={innerR}        fill="url(#dome)" />
         {/* Track */}
-        <Circle cx={center} cy={center} r={mainRadius}    stroke={c.surfaceSunken} strokeWidth={stroke} fill="none" />
+        <Circle cx={center} cy={center} r={mainRadius} stroke={c.surfaceSunken} strokeWidth={stroke} fill="none" />
         {/* Progress arc */}
         <AnimatedCircle
           cx={center} cy={center} r={mainRadius}
@@ -327,44 +318,17 @@ export function ScoreRing({
           animatedProps={arcProps}
           transform={`rotate(-90 ${center} ${center})`}
         />
-        {/* Inner contour ring */}
-        <Circle cx={center} cy={center} r={innerR}        stroke={c.border} strokeWidth={0.75} fill="none" />
-        {/* Outer contour ring */}
+        {/* Outer hairline contour */}
         <Circle cx={center} cy={center} r={mainRadius + stroke / 2 + 1} stroke={c.border} strokeWidth={0.5} fill="none" />
       </Svg>
 
-      {/* ── Decorator ring 2: inner fast spinner ── */}
-      <Animated.View
-        pointerEvents="none"
-        style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }, ringStyles[2]]}
-      >
-        <Svg width={size} height={size}>
-          {(() => {
-            const r = innerR * 0.72;
-            const totalArc = 2 * Math.PI * r;
-            const dashLen = totalArc / RINGS[2].dashes * 0.35;
-            const gapLen  = totalArc / RINGS[2].dashes * 0.65;
-            return (
-              <Circle
-                cx={center} cy={center} r={r}
-                stroke={accent}
-                strokeWidth={RINGS[2].stroke}
-                strokeDasharray={`${dashLen} ${gapLen}`}
-                strokeOpacity={RINGS[2].opacity}
-                fill="none"
-              />
-            );
-          })()}
-        </Svg>
-      </Animated.View>
-
-      {/* ── Orbiting pillar dots ── */}
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, orbitStyle]}>
+      {/* ── Pillar ticks on the outer arc ── */}
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
         {orbPillars.map((p, i) => {
           const angle = (i / orbPillars.length) * Math.PI * 2 - Math.PI / 2;
-          const dotR  = 3.5 + (Math.max(0, Math.min(100, p.value)) / 100) * 3;
-          const x = center + orbitR * Math.cos(angle);
-          const y = center + orbitR * Math.sin(angle);
+          const dotR  = 2.5 + (Math.max(0, Math.min(100, p.value)) / 100) * 2.5;
+          const x = center + tickR * Math.cos(angle);
+          const y = center + tickR * Math.sin(angle);
           return (
             <View
               key={i}
@@ -376,18 +340,13 @@ export function ScoreRing({
                 height: dotR * 2,
                 borderRadius: dotR,
                 backgroundColor: p.color,
-                borderWidth: 1.5,
+                borderWidth: 1,
                 borderColor: "#fff",
-                shadowColor: p.color,
-                shadowOpacity: 0.6,
-                shadowRadius: 5,
-                shadowOffset: { width: 0, height: 0 },
-                elevation: 3,
               }}
             />
           );
         })}
-      </Animated.View>
+      </View>
 
       {/* ── Center headline ── */}
       <View style={{ position: "absolute", alignItems: "center", pointerEvents: "none" }}>
@@ -420,7 +379,7 @@ export function ScoreRing({
               fontSize: 11,
               color: c.tertiary,
               marginTop: 5,
-              maxWidth: size * 0.64,
+              maxWidth: size * 0.58,
               textAlign: "center",
               lineHeight: 15,
             }}
