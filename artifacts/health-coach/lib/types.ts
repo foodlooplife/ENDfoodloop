@@ -1392,6 +1392,41 @@ export interface RecoveryStrain {
   factors: RecoveryStrainFactor[]; // all factors (active first)
 }
 
+// ============================================================
+// Widget Board — configurable Today-screen widget layout
+// ============================================================
+
+/**
+ * The 8 standard configurable widget slots on the Today screen.
+ * Conditional system widgets (autopilot, travel, rehab, payment) are
+ * anchored to fixed positions and not part of this config.
+ */
+export type WidgetId =
+  | "nba"           // Next-Best-Action card
+  | "pillars"       // 2×2 Pillar grid
+  | "coach"         // AI Coach card
+  | "timeline"      // Today schedule rows
+  | "trend"         // Score-Verlauf chart
+  | "dailyplan"     // Full OperatingPlan (Tagesziel + pillar rows)
+  | "rewards"       // Rewards balance + next perk
+  | "healthgraph";  // HealthGraphConstellation card
+
+export const DEFAULT_WIDGET_ORDER: WidgetId[] = [
+  "nba",
+  "pillars",
+  "coach",
+  "timeline",
+  "trend",
+  "dailyplan",
+  "rewards",
+  "healthgraph",
+];
+
+export interface WidgetConfig {
+  ids: WidgetId[];        // ordered list of ALL widgets (visible + hidden)
+  hidden: WidgetId[];     // which ones are currently hidden
+}
+
 /** Where "now" sits relative to the configured window (wrap-around safe). */
 export interface RecoveryWindowState {
   phase: "before" | "inside" | "after";

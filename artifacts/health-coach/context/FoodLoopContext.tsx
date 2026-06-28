@@ -140,7 +140,10 @@ import {
   Trip,
   UserProfile,
   WalletEntry,
+  WidgetConfig,
+  WidgetId,
   WorkoutSession,
+  DEFAULT_WIDGET_ORDER,
 } from "@/lib/types";
 
 import { buildTravelPlan, TravelPlan } from "@/lib/pillarEngines";
@@ -244,6 +247,11 @@ interface FoodLoopState {
   rejectAutopilotProposal: (p: AutopilotProposal) => void;
   adjustAutopilotProposal: (p: AutopilotProposal) => void;
   clearAutopilotDecisions: () => void;
+
+  // ---- Widget Board ----------------------------------------------------------
+  widgetConfig: WidgetConfig;
+  reorderWidgets: (ids: WidgetId[]) => void;
+  toggleWidget: (id: WidgetId) => void;
 
   togglePlanAction: (id: string) => void;
   submitCheckin: (c: Omit<DailyCheckin, "at" | "date">) => void;
@@ -444,6 +452,13 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   // Real tandem buddies — stored under a separate key so they survive demo resets.
   const [myInviteCode, setMyInviteCode] = useState<string>(() => generateInviteCode());
   const [realBuddies, setRealBuddies] = useState<RealBuddy[]>([]);
+
+  // ---- Widget Board -----------------------------------------------------------
+  const WIDGET_STORAGE_KEY = "@foodloop/widgets";
+  const [widgetConfig, setWidgetConfig] = useState<WidgetConfig>({
+    ids: [...DEFAULT_WIDGET_ORDER],
+    hidden: [],
+  });
 
   // Today's metrics = generated baseline, overridden by the subjective check-in
   // and augmented by meals logged today (Foto-Logging). The score is genuinely
@@ -934,6 +949,27 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     [myInviteCode, realBuddies],
   );
 
+  // Widget Board: hydrate from its own lightweight AsyncStorage key so it
+  // doesn't inflate the main Persisted blob. Missing known widget ids (added
+  // in a later release) are appended at the end so no widget is ever lost.
+  useEffect(() => {
+    AsyncStorage.getItem(WIDGET_STORAGE_KEY)
+      .then((raw) => {
+        if (!raw) return;
+        try {
+          const parsed = JSON.parse(raw) as WidgetConfig;
+          // Merge: keep persisted order, but append any new ids not yet stored.
+          const knownSet = new Set(parsed.ids);
+          const merged: WidgetId[] = [
+            ...parsed.ids,
+            ...DEFAULT_WIDGET_ORDER.filter((id) => !knownSet.has(id)),
+          ];
+          setWidgetConfig({ ids: merged, hidden: parsed.hidden ?? [] });
+        } catch { /* ignore corrupt data */ }
+      })
+      .catch(() => {});
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // Analytics consent is driven by Privacy Center block G ("Anonyme Forschung"
   // / anonymous_research). When it is off, analytics no-ops entirely.
   useEffect(() => {
@@ -2277,6 +2313,30 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     persist({ autopilotDecisions: [] });
   }, [persist]);
 
+  // ---- Widget Board actions ---------------------------------------------------
+
+  const reorderWidgets = useCallback((ids: WidgetId[]) => {
+    setWidgetConfig((prev) => {
+      const next: WidgetConfig = { ...prev, ids };
+      AsyncStorage.setItem(WIDGET_STORAGE_KEY, JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const toggleWidget = useCallback((id: WidgetId) => {
+    setWidgetConfig((prev) => {
+      const isHidden = prev.hidden.includes(id);
+      const nextHidden = isHidden
+        ? prev.hidden.filter((h) => h !== id)
+        : [...prev.hidden, id];
+      const next: WidgetConfig = { ...prev, hidden: nextHidden };
+      AsyncStorage.setItem(WIDGET_STORAGE_KEY, JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const value: FoodLoopState = {
     account,
     profile,
@@ -2353,6 +2413,9 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     rejectAutopilotProposal,
     adjustAutopilotProposal,
     clearAutopilotDecisions,
+    widgetConfig,
+    reorderWidgets,
+    toggleWidget,
     togglePlanAction,
     submitCheckin,
     clearCheckin,
