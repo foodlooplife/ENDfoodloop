@@ -1,7 +1,8 @@
 import { Feather } from "@expo/vector-icons";
+import { ResizeMode, Video as ExpoVideo } from "expo-av";
 import { LinearGradient } from "expo-linear-gradient";
 import { Redirect, Stack, useRouter } from "expo-router";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Platform,
   Pressable,
@@ -107,7 +108,7 @@ const CATEGORY_LABEL: Record<ScoreCategory, string> = {
   Peak: "Spitze",
 };
 
-type Phase = "steps" | "generating" | "summary";
+type Phase = "intro" | "steps" | "generating" | "summary";
 
 function toggleIn<T>(arr: T[], v: T): T[] {
   return arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v];
@@ -131,7 +132,7 @@ export default function OnboardingScreen() {
     track("onboarding_started");
   }, []);
 
-  const [phase, setPhase] = useState<Phase>("steps");
+  const [phase, setPhase] = useState<Phase>("intro");
   const [step, setStep] = useState(0);
   const [name, setName] = useState("");
   const [selectedGoals, setSelectedGoals] = useState<string[]>([
@@ -225,6 +226,10 @@ export default function OnboardingScreen() {
 
   if (hydrated && onboarded) {
     return <Redirect href="/(tabs)" />;
+  }
+
+  if (phase === "intro") {
+    return <IntroVideo onDone={() => setPhase("steps")} />;
   }
 
   if (phase === "generating") {
@@ -1020,6 +1025,58 @@ export default function OnboardingScreen() {
           color={canProceed ? c.ink : c.tertiary}
         />
       </View>
+    </View>
+  );
+}
+
+function IntroVideo({ onDone }: { onDone: () => void }) {
+  const videoRef = useRef<ExpoVideo>(null);
+  const insets = useSafeAreaInsets();
+
+  return (
+    <View style={{ flex: 1, backgroundColor: "#000" }}>
+      <Stack.Screen options={{ headerShown: false }} />
+      <ExpoVideo
+        ref={videoRef}
+        source={require("../assets/videos/foodloop_intro.mp4")}
+        style={{ flex: 1 }}
+        resizeMode={ResizeMode.COVER}
+        shouldPlay
+        isLooping={false}
+        useNativeControls={false}
+        onPlaybackStatusUpdate={(status) => {
+          if (status.isLoaded && status.didJustFinish) {
+            onDone();
+          }
+        }}
+        onError={() => onDone()}
+      />
+      <Pressable
+        onPress={onDone}
+        hitSlop={12}
+        style={{
+          position: "absolute",
+          top: insets.top + 16,
+          right: 20,
+          paddingVertical: 8,
+          paddingHorizontal: 18,
+          backgroundColor: "rgba(255,255,255,0.18)",
+          borderRadius: 20,
+          borderWidth: 1,
+          borderColor: "rgba(255,255,255,0.25)",
+        }}
+      >
+        <Text
+          style={{
+            fontFamily: "Inter_500Medium",
+            fontSize: 14,
+            color: "#fff",
+            letterSpacing: 0.1,
+          }}
+        >
+          Überspringen
+        </Text>
+      </Pressable>
     </View>
   );
 }

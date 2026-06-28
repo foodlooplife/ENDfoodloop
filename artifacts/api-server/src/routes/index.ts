@@ -20,6 +20,7 @@ import billingRouter, { billingReturnRouter } from "./billing";
 import revenueCatWebhookRouter from "./revenueCatWebhook";
 import telemetryRouter from "./telemetry";
 import nutritionRouter from "./nutrition";
+import weatherRouter from "./weather";
 import wearableOAuthRouter from "./wearableOAuth";
 import { requireAuth } from "../lib/auth";
 
@@ -42,6 +43,10 @@ router.use("/telemetry", telemetryRouter);
 // generic foods). Intentionally public — it relays only impersonal food data
 // (no user records) and is consumed by plain fetch. API keys stay server-side.
 router.use("/nutrition", nutritionRouter);
+
+// Weather proxy (Open-Meteo, keyless). Intentionally public — relays only
+// anonymous location-based weather data, no user records touched.
+router.use("/weather", weatherRouter);
 
 // Authenticated account + role surface.
 router.use("/me", meRouter);
