@@ -20,6 +20,12 @@ import {
 import { ProgressBar, tapFeedback, withAlpha } from "@/components/ui";
 import { ProtocolPlayer } from "@/components/ProtocolPlayer";
 import {
+  RunPlanCard,
+  RunTracker,
+  WorkoutPlanCard,
+  WorkoutPlayer,
+} from "@/components/move/MoveWorkout";
+import {
   exerciseProvider,
   foodProvider,
   protocolProvider,
@@ -403,6 +409,20 @@ function MoveFeatures({
 
   return (
     <>
+      {plan && (
+        <>
+          <WorkoutPlanCard today={today} history={history} recoverScore={recoverScore} />
+          <RunPlanCard today={today} history={history} recoverScore={recoverScore} />
+        </>
+      )}
+
+      {track && (
+        <>
+          <WorkoutPlayer today={today} history={history} recoverScore={recoverScore} />
+          <RunTracker today={today} history={history} recoverScore={recoverScore} />
+        </>
+      )}
+
       {track && (
       <FeatureSection icon="trending-up" title="Belastungssteuerung" tag="ACWR" summary={load.note} defaultOpen>
         <BarSeries data={load.series} />
