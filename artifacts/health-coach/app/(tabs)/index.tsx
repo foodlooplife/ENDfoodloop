@@ -1,25 +1,25 @@
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React from "react";
+import React, { useMemo } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { ActionCard } from "@/components/ActionCard";
 import { DriverCard } from "@/components/DriverCard";
 import { HealthGraphConstellation } from "@/components/HealthGraphConstellation";
 import { LogoMark } from "@/components/Logo";
-import { PlanTimeline } from "@/components/PlanTimeline";
+import { OperatingPlan } from "@/components/OperatingPlan";
 import { ScoreRing } from "@/components/ScoreRing";
 import { ScoreTrend } from "@/components/ScoreTrend";
 import { Card, ProgressBar, SectionHeader, tapFeedback, withAlpha } from "@/components/ui";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
+import { buildDailyOperatingPlan } from "@/lib/dailyPlan";
 import { buildScoreSeries, PILLAR_META } from "@/lib/scoreEngine";
 import { getProduct } from "@/lib/shopServices";
 import { dailySummary } from "@/lib/coach";
 import { currentPhase, latestEntry as rehabLatestEntry, loadClearance } from "@/lib/rehabEngine";
-import { PillarKey, RecommendationType } from "@/lib/types";
+import { PillarKey } from "@/lib/types";
 
 function eyebrowLabel() {
   return new Date()
@@ -64,23 +64,6 @@ function pillarStatus(k: PillarKey, s: number): string {
   }
 }
 
-const RECO_ICON: Record<RecommendationType, React.ComponentProps<typeof Feather>["name"]> = {
-  recover: "moon",
-  move: "activity",
-  fuel: "coffee",
-  mind: "wind",
-  shop: "shopping-bag",
-  connect: "calendar",
-  rehab: "activity",
-};
-
-function recoRoute(type: RecommendationType, pillar: PillarKey): string {
-  if (type === "shop") return "/shop";
-  if (type === "connect") return "/(tabs)/discover";
-  if (type === "rehab") return "/rehab";
-  return `/pillar/${pillar}`;
-}
-
 export default function TodayScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
@@ -89,12 +72,10 @@ export default function TodayScreen() {
     profile,
     score,
     lifeScore,
-    plan,
-    togglePlanAction,
+    today,
     checkin,
     history,
     lifeScoreSeries,
-    recommendations,
     feedbackReminder,
     activeTravelPlan,
     rehabCase,
@@ -119,7 +100,13 @@ export default function TodayScreen() {
   const pillarKeys: PillarKey[] = ["recover", "move", "fuel", "mind"];
   const topDrivers = score.drivers.slice(0, 3);
   const limiting = score.drivers.find((d) => d.direction === "negative");
-  const focus = recommendations[0];
+
+  // The deterministic AI operating plan — recomputes live whenever the score,
+  // today's metrics or the check-in move.
+  const dailyPlan = useMemo(
+    () => buildDailyOperatingPlan(today, history, score, profile.primaryGoal),
+    [today, history, score, profile.primaryGoal],
+  );
 
   const pillarColor: Record<PillarKey, string> = {
     recover: c.recover,
@@ -261,36 +248,13 @@ export default function TodayScreen() {
           </View>
         </Animated.View>
 
-        {/* Fokus heute — the single most important next step */}
+        {/* AI Daily Operating Plan — "Was soll ich heute tun?" */}
         <View style={{ height: 24 }} />
         <Animated.View entering={FadeInDown.delay(110).duration(520)}>
-          <SectionHeader title="Fokus heute" />
-          <Card
-            onPress={() =>
-              focus
-                ? router.push(recoRoute(focus.type, focus.pillar) as never)
-                : router.push("/(tabs)/coach")
-            }
-            style={styles.focusCard}
-          >
-            <View style={[styles.focusIcon, { backgroundColor: withAlpha(c.ink, 0.06) }]}>
-              <Feather name={focus ? RECO_ICON[focus.type] : "check-circle"} size={22} color={c.ink} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.focusTitle}>
-                {focus ? focus.title : "Du bist auf Kurs"}
-              </Text>
-              <Text style={styles.focusReason} numberOfLines={2}>
-                {focus ? focus.reason : "Keine kritischen Treiber — folge deinem Plan und bleib konsistent."}
-              </Text>
-              <View style={styles.focusCta}>
-                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.ink }}>
-                  {focus ? focus.action : "Plan ansehen"}
-                </Text>
-                <Feather name="chevron-right" size={16} color={c.ink} />
-              </View>
-            </View>
-          </Card>
+          <OperatingPlan
+            plan={dailyPlan}
+            onNavigate={(route) => router.push(route as never)}
+          />
         </Animated.View>
 
         {/* Daily check-in — the daily hook */}
@@ -675,47 +639,6 @@ export default function TodayScreen() {
           </Card>
         </Animated.View>
 
-        {/* Recommended actions — driven by the live recommendation engine */}
-        <View style={{ height: 28 }} />
-        <Animated.View entering={FadeInDown.delay(360).duration(520)}>
-          <SectionHeader title="Empfohlene Aktionen" />
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: 12, paddingRight: 4, paddingVertical: 2 }}
-          >
-            {recommendations.length ? (
-              recommendations.map((r) => (
-                <ActionCard
-                  key={r.id}
-                  icon={RECO_ICON[r.type]}
-                  title={r.title}
-                  subtitle={r.reason}
-                  cta={r.action}
-                  onPress={() => router.push(recoRoute(r.type, r.pillar) as never)}
-                />
-              ))
-            ) : (
-              <>
-                <ActionCard
-                  icon="calendar"
-                  title="Mobility-Kurs buchen"
-                  subtitle="Beste Recovery-Aktion heute"
-                  cta="Verbinden"
-                  onPress={() => router.push("/(tabs)/discover")}
-                />
-                <ActionCard
-                  icon="edit-3"
-                  title="Check-in machen"
-                  subtitle="Sag FoodLoop, wie du dich fühlst"
-                  cta="Check-in"
-                  onPress={() => router.push("/checkin")}
-                />
-              </>
-            )}
-          </ScrollView>
-        </Animated.View>
-
         {/* Top drivers */}
         <View style={{ height: 28 }} />
         <Animated.View entering={FadeInDown.delay(410).duration(520)}>
@@ -725,13 +648,6 @@ export default function TodayScreen() {
               <DriverCard key={d.metricKey} driver={d} />
             ))}
           </View>
-        </Animated.View>
-
-        {/* Plan */}
-        <View style={{ height: 28 }} />
-        <Animated.View entering={FadeInDown.delay(460).duration(520)}>
-          <SectionHeader title="Heutiger Plan" />
-          <PlanTimeline plan={plan} onToggle={togglePlanAction} />
         </Animated.View>
 
         {/* Feedback loop — cinematic health-graph constellation */}
@@ -896,37 +812,6 @@ const styles = StyleSheet.create({
   confidence: { flexDirection: "row", alignItems: "center", gap: 6 },
   metaCaption: { fontFamily: "Inter_500Medium", fontSize: 12, color: "#A1A1A6" },
   detailLink: { flexDirection: "row", alignItems: "center", gap: 4 },
-  focusCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-  },
-  focusIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 15,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  focusTitle: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 16,
-    color: "#1D1D1F",
-    letterSpacing: -0.2,
-  },
-  focusReason: {
-    fontFamily: "Inter_400Regular",
-    fontSize: 13,
-    color: "#6E6E73",
-    marginTop: 3,
-    lineHeight: 18,
-  },
-  focusCta: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 2,
-    marginTop: 8,
-  },
   checkinIcon: {
     width: 44,
     height: 44,

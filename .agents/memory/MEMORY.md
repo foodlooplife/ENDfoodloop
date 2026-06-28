@@ -7,3 +7,4 @@
 - [Rewards ledger design](rewards-ledger-design.md) — FoodLoop rewards: earn entries are DERIVED (never persisted, stable idempotency keys) so reloads can't double-award; only redemptions persist; credit goes through wallet path.
 - [Life Score composition](life-score-composition.md) — Life Score = Biological Score (4 pillars, 80%) + 3 supplementary sub-scores (Consistency/Lifestyle/Social, 20%); computeScore untouched, sub-scores from existing data only.
 - [mockup-sandbox typecheck](mockup-sandbox-typecheck.md) — full-workspace typecheck fails in artifacts/mockup-sandbox (React 19 type conflicts); pre-existing, not your backend/lib regression.
+- [Today AI operating plan](today-operating-plan.md) — Today is one deterministic daily plan composing existing engines only; old Fokus/Empfohlene/PlanTimeline + plan-done loop deliberately dropped (don't re-add).
