@@ -19,6 +19,7 @@ import { setAuthTokenGetter, setBaseUrl } from "@workspace/api-client-react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { LaunchSequence } from "@/components/LaunchSequence";
 import { AccountSync } from "@/components/auth/AccountSync";
+import { PushRegistration } from "@/components/auth/PushRegistration";
 import { FoodLoopProvider } from "@/context/FoodLoopContext";
 
 SplashScreen.preventAutoHideAsync();
@@ -68,6 +69,10 @@ function RootLayoutNav() {
         <Stack.Screen
           name="checkin"
           options={{ title: "Check-in", presentation: "modal" }}
+        />
+        <Stack.Screen
+          name="notifications"
+          options={{ title: "Benachrichtigungen", presentation: "card" }}
         />
         <Stack.Screen
           name="breathwork"
@@ -164,6 +169,7 @@ export default function RootLayout() {
                 <KeyboardProvider>
                   <FoodLoopProvider>
                     <AccountSync />
+                    <PushRegistration />
                     <RootLayoutNav />
                     <LaunchSequence />
                   </FoodLoopProvider>

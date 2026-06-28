@@ -532,6 +532,7 @@ export const defaultConsents: ConsentBlock[] = [
   { id: "F", title: "Partner-Empfehlungen", purpose: "Connect & Shop (ohne Datenweitergabe)", enabled: false },
   { id: "G", title: "Anonyme Forschung", purpose: "Pseudonymisierte Produktverbesserung", enabled: false },
   { id: "H", title: "Prävention & Erstattung", purpose: "Teilen mit Kasse/Versicherung — nur nach Opt-in", enabled: false },
+  { id: "I", title: "Push-Erinnerungen", purpose: "Tagesplan, Check-in & Coach als Push", enabled: false },
 ];
 
 // ---------- data sources ----------

@@ -95,6 +95,31 @@ export const SendWelcomeMailResponse = zod.object({
 
 
 /**
+ * Registers (or re-registers) the Expo push token for the authenticated user's device. Tokens are unique per device install; re-registering the same token re-points it to the current user and re-enables it.
+ * @summary Register a device push token
+ */
+
+
+
+export const RegisterPushTokenBody = zod.object({
+  "token": zod.string().min(1),
+  "platform": zod.enum(['ios', 'android', 'web']).optional(),
+  "deviceName": zod.string().optional()
+})
+
+export const RegisterPushTokenResponse = zod.object({
+  "id": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "token": zod.string(),
+  "platform": zod.string().nullish(),
+  "deviceName": zod.string().nullish(),
+  "enabled": zod.boolean(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
  * Returns the full consent catalogue (A–H) merged with the user's stored decisions. On first access the catalogue's defaults are seeded.
  * @summary List the current user's consents
  */
@@ -121,6 +146,53 @@ export const SendWeeklyReviewMailResponse = zod.object({
   "provider": zod.string().nullish(),
   "id": zod.string().nullish().describe('Provider message id, when available.'),
   "error": zod.string().nullish()
+})
+
+
+/**
+ * Disables a previously registered push token (e.g. when the user withdraws consent or signs out). Idempotent.
+ * @summary Unregister a device push token
+ */
+
+
+
+export const UnregisterPushTokenBody = zod.object({
+  "token": zod.string().min(1)
+})
+
+export const UnregisterPushTokenResponse = zod.object({
+  "sent": zod.number(),
+  "failed": zod.number(),
+  "removed": zod.number(),
+  "message": zod.string().optional()
+})
+
+
+/**
+ * Sends a test push notification to every enabled device of the authenticated user. Demonstrable trigger path for the notification service. Real delivery requires a native/EAS build.
+ * @summary Send a test push to the current user
+ */
+export const SendTestNotificationResponse = zod.object({
+  "sent": zod.number(),
+  "failed": zod.number(),
+  "removed": zod.number(),
+  "message": zod.string().optional()
+})
+
+
+/**
+ * Sends a daily reminder (check-in or daily plan) to the authenticated user's enabled devices. The same code path a scheduler would invoke.
+ * @summary Trigger a reminder push to the current user
+ */
+export const TriggerReminderBody = zod.object({
+  "kind": zod.enum(['checkin', 'daily_plan'])
+})
+
+export const TriggerReminderResponse = zod.object({
+  "sent": zod.number(),
+  "failed": zod.number(),
+  "removed": zod.number(),
+  "message": zod.string().optional()
 })
 
 

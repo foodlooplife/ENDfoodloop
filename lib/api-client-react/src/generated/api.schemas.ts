@@ -53,6 +53,59 @@ export interface ErrorResponse {
   message?: string;
 }
 
+export interface PushToken {
+  id: string;
+  userId: string;
+  token: string;
+  /** @nullable */
+  platform?: string | null;
+  /** @nullable */
+  deviceName?: string | null;
+  enabled: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type PushTokenInputPlatform = typeof PushTokenInputPlatform[keyof typeof PushTokenInputPlatform];
+
+
+export const PushTokenInputPlatform = {
+  ios: 'ios',
+  android: 'android',
+  web: 'web',
+} as const;
+
+export interface PushTokenInput {
+  /** @minLength 1 */
+  token: string;
+  platform?: PushTokenInputPlatform;
+  deviceName?: string;
+}
+
+export interface PushTokenRef {
+  /** @minLength 1 */
+  token: string;
+}
+
+export type ReminderInputKind = typeof ReminderInputKind[keyof typeof ReminderInputKind];
+
+
+export const ReminderInputKind = {
+  checkin: 'checkin',
+  daily_plan: 'daily_plan',
+} as const;
+
+export interface ReminderInput {
+  kind: ReminderInputKind;
+}
+
+export interface NotificationSendResult {
+  sent: number;
+  failed: number;
+  removed: number;
+  message?: string;
+}
+
 /**
  * Health data source provider
  */

@@ -30,6 +30,8 @@ tags:
     description: Partner-facing dashboard and reporting
   - name: mail
     description: Transactional email (welcome, weekly review, magic link, report, invoice)
+  - name: notifications
+    description: Push notification device tokens and targeted sending
 paths:
   /healthz:
     get:
@@ -130,6 +132,34 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MailSendResult"
+  /notifications/tokens:
+    post:
+      operationId: registerPushToken
+      tags: [notifications]
+      summary: Register a device push token
+      description: >-
+        Registers (or re-registers) the Expo push token for the authenticated
+        user's device. Tokens are unique per device install; re-registering the
+        same token re-points it to the current user and re-enables it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushTokenInput"
+      responses:
+        "200":
+          description: The registered token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PushToken"
+        "400":
+          description: Invalid token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Unauthorized
           content:
@@ -176,6 +206,76 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MailSendResult"
+  /notifications/tokens/unregister:
+    post:
+      operationId: unregisterPushToken
+      tags: [notifications]
+      summary: Unregister a device push token
+      description: >-
+        Disables a previously registered push token (e.g. when the user
+        withdraws consent or signs out). Idempotent.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushTokenRef"
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationSendResult"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /notifications/test:
+    post:
+      operationId: sendTestNotification
+      tags: [notifications]
+      summary: Send a test push to the current user
+      description: >-
+        Sends a test push notification to every enabled device of the
+        authenticated user. Demonstrable trigger path for the notification
+        service. Real delivery requires a native/EAS build.
+      responses:
+        "200":
+          description: Send result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationSendResult"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /notifications/reminders:
+    post:
+      operationId: triggerReminder
+      tags: [notifications]
+      summary: Trigger a reminder push to the current user
+      description: >-
+        Sends a daily reminder (check-in or daily plan) to the authenticated
+        user's enabled devices. The same code path a scheduler would invoke.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReminderInput"
+      responses:
+        "200":
+          description: Send result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationSendResult"
         "401":
           description: Unauthorized
           content:
@@ -415,6 +515,82 @@ components:
           type: string
       required:
         - error
+
+    # ----- Notifications -----
+    PushToken:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        token:
+          type: string
+        platform:
+          type: ["string", "null"]
+        deviceName:
+          type: ["string", "null"]
+        enabled:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - userId
+        - token
+        - enabled
+        - createdAt
+        - updatedAt
+    PushTokenInput:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 1
+        platform:
+          type: string
+          enum: [ios, android, web]
+        deviceName:
+          type: string
+      required:
+        - token
+    PushTokenRef:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 1
+      required:
+        - token
+    ReminderInput:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum: [checkin, daily_plan]
+      required:
+        - kind
+    NotificationSendResult:
+      type: object
+      properties:
+        sent:
+          type: integer
+        failed:
+          type: integer
+        removed:
+          type: integer
+        message:
+          type: string
+      required:
+        - sent
+        - failed
+        - removed
 
     # ----- Health -----
     HealthProvider:

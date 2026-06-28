@@ -26,8 +26,13 @@ import type {
   ErrorResponse,
   HealthStatus,
   MailSendResult,
+  NotificationSendResult,
   PrivacyConnection,
   PrivacyExport,
+  PushToken,
+  PushTokenInput,
+  PushTokenRef,
+  ReminderInput,
   UpdateUserRequest,
   User
 } from './api.schemas';
@@ -390,7 +395,7 @@ export const sendWelcomeMail = async ( options?: RequestInit): Promise<MailSendR
 
 
 
-export const getSendWelcomeMailMutationOptions = <TError = ErrorType<ErrorResponse>,
+export const getSendWelcomeMailMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendWelcomeMail>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof sendWelcomeMail>>, TError,void, TContext> => {
 
@@ -419,12 +424,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type SendWelcomeMailMutationResult = NonNullable<Awaited<ReturnType<typeof sendWelcomeMail>>>
 
-    export type SendWelcomeMailMutationError = ErrorType<ErrorResponse>
+    export type SendWelcomeMailMutationError = ErrorType<unknown>
 
     /**
  * @summary Send the welcome email to the current user
  */
-export const useSendWelcomeMail = <TError = ErrorType<ErrorResponse>,
+export const useSendWelcomeMail = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendWelcomeMail>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof sendWelcomeMail>>,
@@ -433,6 +438,77 @@ export const useSendWelcomeMail = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getSendWelcomeMailMutationOptions(options));
+    }
+
+export const getRegisterPushTokenUrl = () => {
+
+
+
+
+  return `/api/notifications/tokens`
+}
+
+/**
+ * Registers (or re-registers) the Expo push token for the authenticated user's device. Tokens are unique per device install; re-registering the same token re-points it to the current user and re-enables it.
+ * @summary Register a device push token
+ */
+export const registerPushToken = async (pushTokenInput: PushTokenInput, options?: RequestInit): Promise<PushToken> => {
+
+  return customFetch<PushToken>(getRegisterPushTokenUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(pushTokenInput)
+  }
+);}
+
+
+
+
+export const getRegisterPushTokenMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registerPushToken>>, TError,{data: BodyType<PushTokenInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof registerPushToken>>, TError,{data: BodyType<PushTokenInput>}, TContext> => {
+
+const mutationKey = ['registerPushToken'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof registerPushToken>>, {data: BodyType<PushTokenInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  registerPushToken(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RegisterPushTokenMutationResult = NonNullable<Awaited<ReturnType<typeof registerPushToken>>>
+    export type RegisterPushTokenMutationBody = BodyType<PushTokenInput>
+    export type RegisterPushTokenMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Register a device push token
+ */
+export const useRegisterPushToken = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registerPushToken>>, TError,{data: BodyType<PushTokenInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof registerPushToken>>,
+        TError,
+        {data: BodyType<PushTokenInput>},
+        TContext
+      > => {
+      return useMutation(getRegisterPushTokenMutationOptions(options));
     }
 
 export const getListConsentsUrl = () => {
@@ -539,7 +615,7 @@ export const sendWeeklyReviewMail = async ( options?: RequestInit): Promise<Mail
 
 
 
-export const getSendWeeklyReviewMailMutationOptions = <TError = ErrorType<ErrorResponse>,
+export const getSendWeeklyReviewMailMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendWeeklyReviewMail>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof sendWeeklyReviewMail>>, TError,void, TContext> => {
 
@@ -568,12 +644,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type SendWeeklyReviewMailMutationResult = NonNullable<Awaited<ReturnType<typeof sendWeeklyReviewMail>>>
 
-    export type SendWeeklyReviewMailMutationError = ErrorType<ErrorResponse>
+    export type SendWeeklyReviewMailMutationError = ErrorType<unknown>
 
     /**
  * @summary Send the weekly review email to the current user
  */
-export const useSendWeeklyReviewMail = <TError = ErrorType<ErrorResponse>,
+export const useSendWeeklyReviewMail = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendWeeklyReviewMail>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof sendWeeklyReviewMail>>,
@@ -582,6 +658,219 @@ export const useSendWeeklyReviewMail = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getSendWeeklyReviewMailMutationOptions(options));
+    }
+
+export const getUnregisterPushTokenUrl = () => {
+
+
+
+
+  return `/api/notifications/tokens/unregister`
+}
+
+/**
+ * Disables a previously registered push token (e.g. when the user withdraws consent or signs out). Idempotent.
+ * @summary Unregister a device push token
+ */
+export const unregisterPushToken = async (pushTokenRef: PushTokenRef, options?: RequestInit): Promise<NotificationSendResult> => {
+
+  return customFetch<NotificationSendResult>(getUnregisterPushTokenUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(pushTokenRef)
+  }
+);}
+
+
+
+
+export const getUnregisterPushTokenMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unregisterPushToken>>, TError,{data: BodyType<PushTokenRef>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof unregisterPushToken>>, TError,{data: BodyType<PushTokenRef>}, TContext> => {
+
+const mutationKey = ['unregisterPushToken'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unregisterPushToken>>, {data: BodyType<PushTokenRef>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  unregisterPushToken(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnregisterPushTokenMutationResult = NonNullable<Awaited<ReturnType<typeof unregisterPushToken>>>
+    export type UnregisterPushTokenMutationBody = BodyType<PushTokenRef>
+    export type UnregisterPushTokenMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Unregister a device push token
+ */
+export const useUnregisterPushToken = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unregisterPushToken>>, TError,{data: BodyType<PushTokenRef>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof unregisterPushToken>>,
+        TError,
+        {data: BodyType<PushTokenRef>},
+        TContext
+      > => {
+      return useMutation(getUnregisterPushTokenMutationOptions(options));
+    }
+
+export const getSendTestNotificationUrl = () => {
+
+
+
+
+  return `/api/notifications/test`
+}
+
+/**
+ * Sends a test push notification to every enabled device of the authenticated user. Demonstrable trigger path for the notification service. Real delivery requires a native/EAS build.
+ * @summary Send a test push to the current user
+ */
+export const sendTestNotification = async ( options?: RequestInit): Promise<NotificationSendResult> => {
+
+  return customFetch<NotificationSendResult>(getSendTestNotificationUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getSendTestNotificationMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendTestNotification>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendTestNotification>>, TError,void, TContext> => {
+
+const mutationKey = ['sendTestNotification'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendTestNotification>>, void> = () => {
+
+
+          return  sendTestNotification(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendTestNotificationMutationResult = NonNullable<Awaited<ReturnType<typeof sendTestNotification>>>
+
+    export type SendTestNotificationMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Send a test push to the current user
+ */
+export const useSendTestNotification = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendTestNotification>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof sendTestNotification>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getSendTestNotificationMutationOptions(options));
+    }
+
+export const getTriggerReminderUrl = () => {
+
+
+
+
+  return `/api/notifications/reminders`
+}
+
+/**
+ * Sends a daily reminder (check-in or daily plan) to the authenticated user's enabled devices. The same code path a scheduler would invoke.
+ * @summary Trigger a reminder push to the current user
+ */
+export const triggerReminder = async (reminderInput: ReminderInput, options?: RequestInit): Promise<NotificationSendResult> => {
+
+  return customFetch<NotificationSendResult>(getTriggerReminderUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(reminderInput)
+  }
+);}
+
+
+
+
+export const getTriggerReminderMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof triggerReminder>>, TError,{data: BodyType<ReminderInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof triggerReminder>>, TError,{data: BodyType<ReminderInput>}, TContext> => {
+
+const mutationKey = ['triggerReminder'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof triggerReminder>>, {data: BodyType<ReminderInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  triggerReminder(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TriggerReminderMutationResult = NonNullable<Awaited<ReturnType<typeof triggerReminder>>>
+    export type TriggerReminderMutationBody = BodyType<ReminderInput>
+    export type TriggerReminderMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Trigger a reminder push to the current user
+ */
+export const useTriggerReminder = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof triggerReminder>>, TError,{data: BodyType<ReminderInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof triggerReminder>>,
+        TError,
+        {data: BodyType<ReminderInput>},
+        TContext
+      > => {
+      return useMutation(getTriggerReminderMutationOptions(options));
     }
 
 export const getGrantConsentUrl = () => {
