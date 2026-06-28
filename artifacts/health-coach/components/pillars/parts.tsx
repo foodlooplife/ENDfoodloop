@@ -102,11 +102,11 @@ export function Callout({
         },
       ]}
     >
-      <Feather name={icon} size={15} color={emphasis ? "#fff" : c.ink} />
+      <Feather name={icon} size={15} color={emphasis ? c.primaryForeground : c.ink} />
       <Text
         style={[
           styles.calloutText,
-          { color: emphasis ? "#fff" : c.ink },
+          { color: emphasis ? c.primaryForeground : c.ink },
         ]}
       >
         {text}
@@ -126,7 +126,7 @@ export function StatusPill({
   const c = useColors();
   // Monochrome encoding: good = solid black, warn = mid gray outline, neutral = light.
   const bg = tone === "good" ? c.ink : tone === "warn" ? c.surface : c.surfaceSunken;
-  const fg = tone === "good" ? "#fff" : tone === "warn" ? c.ink : c.secondary;
+  const fg = tone === "good" ? c.primaryForeground : tone === "warn" ? c.ink : c.secondary;
   const border = tone === "warn" ? c.borderStrong : "transparent";
   return (
     <View style={[styles.pill, { backgroundColor: bg, borderColor: border, borderWidth: tone === "warn" ? 1 : 0 }]}>
@@ -398,7 +398,7 @@ export function BulletList({ items, ordered = false }: { items: string[]; ordere
         <View key={i} style={styles.bulletRow}>
           {ordered ? (
             <View style={[styles.bulletNum, { backgroundColor: c.ink }]}>
-              <Text style={styles.bulletNumText}>{i + 1}</Text>
+              <Text style={[styles.bulletNumText, { color: c.primaryForeground }]}>{i + 1}</Text>
             </View>
           ) : (
             <View style={[styles.bulletDot, { backgroundColor: c.ink }]} />
@@ -502,6 +502,6 @@ const styles = StyleSheet.create({
   bulletRow: { flexDirection: "row", gap: 10, alignItems: "flex-start" },
   bulletDot: { width: 6, height: 6, borderRadius: 3, marginTop: 7 },
   bulletNum: { width: 18, height: 18, borderRadius: 9, alignItems: "center", justifyContent: "center" },
-  bulletNumText: { color: "#fff", fontFamily: "Inter_700Bold", fontSize: 11 },
+  bulletNumText: { fontFamily: "Inter_700Bold", fontSize: 11 },
   bulletText: { flex: 1, fontFamily: "Inter_400Regular", fontSize: 13, lineHeight: 19 },
 });

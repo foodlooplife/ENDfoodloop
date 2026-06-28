@@ -8,20 +8,49 @@ import { ProgressBar, withAlpha } from "@/components/ui";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { PILLAR_META } from "@/lib/scoreEngine";
-import { PillarKey } from "@/lib/types";
+import {
+  burnoutRisk,
+  injuryRisk,
+  micronutrients,
+  sleepRootCause,
+} from "@/lib/pillarEngines";
+import { DayMetrics, PillarKey } from "@/lib/types";
 
-const PILLAR_FEATURES: Record<PillarKey, string[]> = {
-  recover: ["Schlafphasen", "Ursachenanalyse", "HRV", "Koffein", "Biohacking"],
-  move: ["Belastung", "Kalibrierung", "Verletzungsrisiko", "HF-Zonen", "VO₂max"],
-  fuel: ["Foto-Logging", "Makros", "Mikronährstoffe", "Supplemente", "Chrono"],
-  mind: ["Kognition", "Burnout", "Meditation", "Dopamin"],
-};
+type KeySignal = { icon: React.ComponentProps<typeof Feather>["name"]; text: string };
+
+// Concise preview of each pillar's most important deterministic signal, derived
+// from the same engines the detail screens use (no static placeholders).
+function keySignal(k: PillarKey, today: DayMetrics, history: DayMetrics[]): KeySignal {
+  switch (k) {
+    case "recover": {
+      const rc = sleepRootCause(today, history);
+      return rc.hasIssue && rc.topCause
+        ? { icon: "git-branch", text: `Hauptursache: ${rc.topCause.label} · ${Math.round(rc.confidence)} %` }
+        : { icon: "check-circle", text: "Erholung ohne klaren Störfaktor" };
+    }
+    case "move": {
+      const ir = injuryRisk(today, history);
+      return { icon: "shield", text: `Verletzungsrisiko ${Math.round(ir.pct)} % · ${ir.level}` };
+    }
+    case "fuel": {
+      const mn = micronutrients(today);
+      return mn.lowCount > 0
+        ? { icon: "alert-triangle", text: `${mn.lowCount} Mikronährstoff${mn.lowCount === 1 ? "" : "e"} niedrig` }
+        : { icon: "check-circle", text: "Mikronährstoffe gedeckt" };
+    }
+    case "mind":
+    default: {
+      const br = burnoutRisk(today, history);
+      return { icon: "battery", text: `Burnout-Risiko ${Math.round(br.pct)} % · ${br.level}` };
+    }
+  }
+}
 
 export default function PillarsScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { score } = useFoodLoop();
+  const { score, today, history } = useFoodLoop();
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
   const bottomPad = Platform.OS === "web" ? 34 : 0;
@@ -51,6 +80,7 @@ export default function PillarsScreen() {
             const color = c[k];
             const top = [...pillar.metrics].sort((a, b) => b.score - a.score)[0];
             const low = [...pillar.metrics].sort((a, b) => a.score - b.score)[0];
+            const signal = keySignal(k, today, history);
             return (
               <Pressable
                 key={k}
@@ -98,14 +128,14 @@ export default function PillarsScreen() {
                   <Feather name="chevron-right" size={18} color={c.tertiary} />
                 </View>
 
-                <View style={[styles.featRow, { borderTopColor: c.border }]}>
-                  {PILLAR_FEATURES[k].map((f) => (
-                    <View key={f} style={[styles.featChip, { backgroundColor: c.surfaceSunken }]}>
-                      <Text style={{ fontFamily: "Inter_500Medium", fontSize: 11, color: c.secondary }} numberOfLines={1}>
-                        {f}
-                      </Text>
-                    </View>
-                  ))}
+                <View style={[styles.signalRow, { backgroundColor: c.surfaceSunken }]}>
+                  <Feather name={signal.icon} size={14} color={c.ink} />
+                  <Text
+                    style={{ flex: 1, fontFamily: "Inter_600SemiBold", fontSize: 12.5, color: c.ink }}
+                    numberOfLines={1}
+                  >
+                    {signal.text}
+                  </Text>
                 </View>
               </Pressable>
             );
@@ -141,17 +171,13 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   metaItem: { flexDirection: "row", alignItems: "center", gap: 6, flex: 1 },
-  featRow: {
+  signalRow: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 6,
+    alignItems: "center",
+    gap: 8,
     marginTop: 14,
-    paddingTop: 14,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  featChip: {
-    borderRadius: 999,
-    paddingVertical: 4,
-    paddingHorizontal: 9,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 12,
   },
 });
