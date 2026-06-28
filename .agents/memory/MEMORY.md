@@ -15,3 +15,4 @@
 - [api-zod schema naming](api-zod-schema-naming.md) — server validation imports `<OperationId>Body`/`Response` from @workspace/api-zod (Zod values); component names in api-client-react are types only.
 - [Autopilot design](autopilot-design.md) — proposals/week DERIVED (never persisted), only decisions persist; confirm routes through existing context loggers so score+rewards react identically; navigate=reminder only.
 - [Google Maps proxy](google-maps-proxy.md) — Connect map = Static Maps + Geocoding via public server proxy (not react-native-maps); key must have Static+Geocoding APIs enabled or 403.
+- [Server-side Biological Score pipeline](server-score-pipeline.md) — score runs server+app off shared @workspace/score-engine (never fork); raw→metrics→summary→scores→recs; neutral baselines; orval coerces dates→Date (slice back); useServerScore demo fallback.

@@ -17,6 +17,7 @@ import { ScoreRing } from "@/components/ScoreRing";
 import { ScoreTrend } from "@/components/ScoreTrend";
 import { ProgressBar, withAlpha } from "@/components/ui";
 import { useFoodLoop } from "@/context/FoodLoopContext";
+import { useServerScore } from "@/hooks/useServerScore";
 import { useColors } from "@/hooks/useColors";
 import {
   buildScoreSeries,
@@ -235,6 +236,10 @@ function CalloutStat({ label, value }: { label: string; value: string }) {
 export default function ScoreDetailScreen() {
   const c = useColors();
   const { score, lifeScore, lifeScoreSeries, history } = useFoodLoop();
+  const server = useServerScore();
+  const bioTotal = server.source === "server" ? server.total : score.total;
+  const bioConfidence =
+    server.source === "server" ? server.confidence : score.confidence;
   const [whyOpen, setWhyOpen] = useState(false);
   const [selectedKey, setSelectedKey] = useState<LifeComponentKey | null>(null);
 
@@ -301,14 +306,26 @@ export default function ScoreDetailScreen() {
         <View style={[styles.confBox, { backgroundColor: c.backgroundAlt }]}>
           <Feather name="layers" size={14} color={c.ink} />
           <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.secondary }}>
-            Biologie {Math.round(lifeScore.bioTotal)} (80 %) + 3 Sub-Scores (20 %)
+            Biologie {Math.round(bioTotal)} (80 %) + 3 Sub-Scores (20 %)
           </Text>
         </View>
         <View style={[styles.confBox, { backgroundColor: c.backgroundAlt, marginTop: 8 }]}>
           <Feather name="shield" size={14} color={c.ink} />
           <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.secondary }}>
-            Konfidenz {Math.round(score.confidence * 100)}% · Kategorie{" "}
+            Konfidenz {Math.round(bioConfidence * 100)}% · Kategorie{" "}
             {categoryLabelDE(lifeScore.category)}
+          </Text>
+        </View>
+        <View style={[styles.confBox, { backgroundColor: c.backgroundAlt, marginTop: 8 }]}>
+          <Feather
+            name={server.source === "server" ? "cloud" : "smartphone"}
+            size={14}
+            color={c.ink}
+          />
+          <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.secondary }}>
+            {server.source === "server"
+              ? "Quelle: Live-Gesundheitsdaten (serverberechnet)"
+              : "Quelle: Demo-Daten (offline)"}
           </Text>
         </View>
       </View>

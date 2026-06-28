@@ -1,0 +1,303 @@
+import { Router, type IRouter } from "express";
+import { and, desc, eq, gte, lt } from "drizzle-orm";
+import {
+  db,
+  rawHealthDataTable,
+  healthMetricsTable,
+  healthConnectionsTable,
+  dailyHealthSummaryTable,
+  type InsertDailyHealthSummary,
+} from "@workspace/db";
+import {
+  ListHealthConnectionsResponse,
+  ConnectHealthSourceBody,
+  ConnectHealthSourceResponse,
+  DisconnectHealthSourceBody,
+  DisconnectHealthSourceResponse,
+  ImportHealthDataBody,
+  ImportHealthDataResponse,
+  SyncHealthDataBody,
+  SyncHealthDataResponse,
+  ListHealthMetricsResponse,
+  GetHealthSummaryTodayResponse,
+  GetHealthSummaryByDateResponse,
+} from "@workspace/api-zod";
+import { requireConsent } from "../lib/consent";
+import { writeAudit } from "../lib/audit";
+import { normalizeSamples, aggregateDay } from "../lib/health/normalize";
+import { recomputeScoresForUser } from "../lib/health/score";
+
+const router: IRouter = Router();
+
+function todayISO(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+/** Upsert a daily summary keyed on (user, date). */
+async function upsertSummary(summary: InsertDailyHealthSummary): Promise<void> {
+  const { userId: _u, date: _d, ...metrics } = summary;
+  await db
+    .insert(dailyHealthSummaryTable)
+    .values(summary)
+    .onConflictDoUpdate({
+      target: [dailyHealthSummaryTable.userId, dailyHealthSummaryTable.date],
+      set: metrics,
+    });
+}
+
+/** Re-aggregate a single day's metrics into its daily summary. */
+async function aggregateDate(userId: string, date: string): Promise<void> {
+  const dayStart = new Date(`${date}T00:00:00.000Z`);
+  const dayEnd = new Date(dayStart.getTime() + 86_400_000);
+  const rows = await db
+    .select({
+      metricType: healthMetricsTable.metricType,
+      value: healthMetricsTable.value,
+    })
+    .from(healthMetricsTable)
+    .where(
+      and(
+        eq(healthMetricsTable.userId, userId),
+        gte(healthMetricsTable.startTime, dayStart),
+        lt(healthMetricsTable.startTime, dayEnd),
+      ),
+    );
+  await upsertSummary(aggregateDay(userId, date, rows));
+}
+
+// ----- Connections -----
+router.get("/connections", async (req, res) => {
+  const userId = req.dbUser!.id;
+  const rows = await db
+    .select()
+    .from(healthConnectionsTable)
+    .where(eq(healthConnectionsTable.userId, userId))
+    .orderBy(desc(healthConnectionsTable.updatedAt));
+  res.json(ListHealthConnectionsResponse.parse(rows));
+});
+
+router.post("/connect", requireConsent("wearable_sync"), async (req, res) => {
+  const userId = req.dbUser!.id;
+  const body = ConnectHealthSourceBody.parse(req.body);
+
+  const existing = await db
+    .select()
+    .from(healthConnectionsTable)
+    .where(
+      and(
+        eq(healthConnectionsTable.userId, userId),
+        eq(healthConnectionsTable.provider, body.provider),
+      ),
+    )
+    .limit(1);
+
+  let row;
+  if (existing[0]) {
+    [row] = await db
+      .update(healthConnectionsTable)
+      .set({
+        status: "connected",
+        grantedPermissions: body.grantedPermissions ?? existing[0].grantedPermissions,
+        updatedAt: new Date(),
+      })
+      .where(eq(healthConnectionsTable.id, existing[0].id))
+      .returning();
+  } else {
+    [row] = await db
+      .insert(healthConnectionsTable)
+      .values({
+        userId,
+        provider: body.provider,
+        status: "connected",
+        grantedPermissions: body.grantedPermissions ?? null,
+      })
+      .returning();
+  }
+
+  await writeAudit(userId, "health_source_connected", body.provider);
+  res.json(ConnectHealthSourceResponse.parse(row));
+});
+
+router.post("/disconnect", requireConsent("wearable_sync"), async (req, res) => {
+  const userId = req.dbUser!.id;
+  const body = DisconnectHealthSourceBody.parse(req.body);
+
+  const [row] = await db
+    .update(healthConnectionsTable)
+    .set({ status: "disconnected", updatedAt: new Date() })
+    .where(
+      and(
+        eq(healthConnectionsTable.userId, userId),
+        eq(healthConnectionsTable.provider, body.provider),
+      ),
+    )
+    .returning();
+
+  if (!row) {
+    res.status(404).json({ error: "not_connected", message: "No such connection" });
+    return;
+  }
+  await writeAudit(userId, "health_source_disconnected", body.provider);
+  res.json(DisconnectHealthSourceResponse.parse(row));
+});
+
+// ----- Import (raw -> normalized -> aggregated -> scored) -----
+router.post("/import", requireConsent("health_metrics"), async (req, res) => {
+  const userId = req.dbUser!.id;
+  const body = ImportHealthDataBody.parse(req.body);
+
+  // 1. Persist the raw payload (audit/replay).
+  await db.insert(rawHealthDataTable).values({
+    userId,
+    provider: body.provider,
+    rawPayloadJson: body.samples,
+  });
+
+  // 2. Normalize into canonical health_metrics.
+  const { metrics, dates } = normalizeSamples(userId, body.provider, body.samples);
+  if (metrics.length) {
+    await db.insert(healthMetricsTable).values(metrics);
+  }
+
+  // 3. Re-aggregate every affected day into daily_health_summary.
+  const affected = [...dates];
+  for (const date of affected) {
+    await aggregateDate(userId, date);
+  }
+
+  // 4. Recompute scores for the affected days.
+  const scores = affected.length
+    ? await recomputeScoresForUser(userId, affected)
+    : [];
+
+  await writeAudit(userId, "health_data_imported", body.provider, {
+    rawStored: body.samples.length,
+    metricsNormalized: metrics.length,
+    daysAffected: affected,
+  });
+
+  res.json(
+    ImportHealthDataResponse.parse({
+      provider: body.provider,
+      rawStored: body.samples.length,
+      metricsNormalized: metrics.length,
+      daysAffected: affected,
+      summariesUpserted: affected.length,
+      scoresRecomputed: scores.length,
+    }),
+  );
+});
+
+// ----- Sync (re-aggregate + recompute) -----
+router.post("/sync", requireConsent("wearable_sync"), async (req, res) => {
+  const userId = req.dbUser!.id;
+  const body = SyncHealthDataBody.parse(req.body ?? {});
+
+  const summaries = await db
+    .select({ date: dailyHealthSummaryTable.date })
+    .from(dailyHealthSummaryTable)
+    .where(eq(dailyHealthSummaryTable.userId, userId));
+
+  // Re-aggregate every known day from stored metrics, then recompute scores.
+  for (const s of summaries) {
+    await aggregateDate(userId, s.date);
+  }
+  const scores = await recomputeScoresForUser(userId);
+
+  // Stamp lastSyncAt on the affected connections.
+  const now = new Date();
+  if (body.provider) {
+    await db
+      .update(healthConnectionsTable)
+      .set({ lastSyncAt: now, updatedAt: now })
+      .where(
+        and(
+          eq(healthConnectionsTable.userId, userId),
+          eq(healthConnectionsTable.provider, body.provider),
+        ),
+      );
+  } else {
+    await db
+      .update(healthConnectionsTable)
+      .set({ lastSyncAt: now, updatedAt: now })
+      .where(eq(healthConnectionsTable.userId, userId));
+  }
+
+  await writeAudit(userId, "health_data_synced", body.provider ?? "all");
+  res.json(
+    SyncHealthDataResponse.parse({
+      provider: body.provider ?? null,
+      syncedAt: now,
+      daysAggregated: summaries.length,
+      scoresRecomputed: scores.length,
+    }),
+  );
+});
+
+// ----- Metrics -----
+router.get("/metrics", requireConsent("health_metrics"), async (req, res) => {
+  const userId = req.dbUser!.id;
+  const date = typeof req.query.date === "string" ? req.query.date : undefined;
+  const metricType =
+    typeof req.query.metricType === "string" ? req.query.metricType : undefined;
+  const limit =
+    typeof req.query.limit === "string" ? Math.min(Number(req.query.limit) || 200, 1000) : 200;
+
+  const conds = [eq(healthMetricsTable.userId, userId)];
+  if (metricType) conds.push(eq(healthMetricsTable.metricType, metricType));
+  if (date) {
+    const dayStart = new Date(`${date}T00:00:00.000Z`);
+    const dayEnd = new Date(dayStart.getTime() + 86_400_000);
+    conds.push(gte(healthMetricsTable.startTime, dayStart));
+    conds.push(lt(healthMetricsTable.startTime, dayEnd));
+  }
+
+  const rows = await db
+    .select()
+    .from(healthMetricsTable)
+    .where(and(...conds))
+    .orderBy(desc(healthMetricsTable.startTime))
+    .limit(limit);
+  res.json(ListHealthMetricsResponse.parse(rows));
+});
+
+// ----- Daily summaries -----
+router.get("/summary/today", requireConsent("health_metrics"), async (req, res) => {
+  const userId = req.dbUser!.id;
+  const [row] = await db
+    .select()
+    .from(dailyHealthSummaryTable)
+    .where(
+      and(
+        eq(dailyHealthSummaryTable.userId, userId),
+        eq(dailyHealthSummaryTable.date, todayISO()),
+      ),
+    )
+    .limit(1);
+  if (!row) {
+    res.status(404).json({ error: "not_found", message: "No summary for today" });
+    return;
+  }
+  res.json(GetHealthSummaryTodayResponse.parse(row));
+});
+
+router.get("/summary/:date", requireConsent("health_metrics"), async (req, res) => {
+  const userId = req.dbUser!.id;
+  const [row] = await db
+    .select()
+    .from(dailyHealthSummaryTable)
+    .where(
+      and(
+        eq(dailyHealthSummaryTable.userId, userId),
+        eq(dailyHealthSummaryTable.date, String(req.params.date)),
+      ),
+    )
+    .limit(1);
+  if (!row) {
+    res.status(404).json({ error: "not_found", message: "No summary for date" });
+    return;
+  }
+  res.json(GetHealthSummaryByDateResponse.parse(row));
+});
+
+export default router;

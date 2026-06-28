@@ -1,0 +1,279 @@
+import type { InsertHealthMetric, InsertDailyHealthSummary } from "@workspace/db";
+
+/**
+ * Health-data normalization.
+ *
+ * Raw provider samples (Apple Health, Health Connect, Whoop, …) arrive with
+ * provider-specific metric identifiers and units. We map each onto a small
+ * canonical metric vocabulary, then aggregate one day's canonical metrics into
+ * a single daily_health_summary row. This is the deterministic
+ * Raw -> Normalized -> Aggregated pipeline that feeds the score engine.
+ */
+
+export interface RawSample {
+  metricType: string;
+  value: number;
+  unit?: string | null;
+  startTime?: string | Date | null;
+  endTime?: string | Date | null;
+  timezone?: string | null;
+  sourceDevice?: string | null;
+  sourceApp?: string | null;
+}
+
+/** Canonical metric keys (one per meaningful signal). */
+export type CanonicalMetric =
+  | "steps"
+  | "active_energy"
+  | "exercise_minutes"
+  | "workouts_count"
+  | "sleep_duration"
+  | "deep_sleep"
+  | "rem_sleep"
+  | "resting_hr"
+  | "hrv"
+  | "respiratory_rate"
+  | "spo2"
+  | "vo2max"
+  | "weight"
+  | "body_fat"
+  | "training_load"
+  | "recovery_index"
+  | "stress_index";
+
+type Agg = "sum" | "avg" | "last" | "max" | "min";
+
+interface CanonicalSpec {
+  metric: CanonicalMetric;
+  agg: Agg;
+  // canonical unit the daily summary column expects
+  unit: string;
+}
+
+const SPECS: Record<CanonicalMetric, CanonicalSpec> = {
+  steps: { metric: "steps", agg: "sum", unit: "count" },
+  active_energy: { metric: "active_energy", agg: "sum", unit: "kcal" },
+  exercise_minutes: { metric: "exercise_minutes", agg: "sum", unit: "min" },
+  workouts_count: { metric: "workouts_count", agg: "sum", unit: "count" },
+  sleep_duration: { metric: "sleep_duration", agg: "sum", unit: "min" },
+  deep_sleep: { metric: "deep_sleep", agg: "sum", unit: "min" },
+  rem_sleep: { metric: "rem_sleep", agg: "sum", unit: "min" },
+  resting_hr: { metric: "resting_hr", agg: "avg", unit: "bpm" },
+  hrv: { metric: "hrv", agg: "avg", unit: "ms" },
+  respiratory_rate: { metric: "respiratory_rate", agg: "avg", unit: "rpm" },
+  spo2: { metric: "spo2", agg: "avg", unit: "%" },
+  vo2max: { metric: "vo2max", agg: "max", unit: "ml/kg/min" },
+  weight: { metric: "weight", agg: "last", unit: "kg" },
+  body_fat: { metric: "body_fat", agg: "last", unit: "%" },
+  training_load: { metric: "training_load", agg: "sum", unit: "au" },
+  recovery_index: { metric: "recovery_index", agg: "avg", unit: "%" },
+  stress_index: { metric: "stress_index", agg: "avg", unit: "%" },
+};
+
+/** Map a provider metric identifier onto a canonical metric (or null). */
+export function canonicalMetricFor(metricType: string): CanonicalMetric | null {
+  const k = metricType.trim().toLowerCase();
+  const has = (...subs: string[]) => subs.some((s) => k.includes(s));
+
+  // Sleep stages first (more specific than generic "sleep").
+  if (has("deep_sleep", "deepsleep", "sleepdeep")) return "deep_sleep";
+  if (has("rem_sleep", "remsleep", "sleeprem")) return "rem_sleep";
+  if (has("sleep", "asleep", "timeinbed")) return "sleep_duration";
+
+  if (has("step")) return "steps";
+  if (has("active_energy", "activeenergy", "active_calor", "activecalor"))
+    return "active_energy";
+  if (has("exercise", "active_minute", "activeminute", "movemin"))
+    return "exercise_minutes";
+  if (has("workout")) return "workouts_count";
+
+  if (has("resting_hr", "restinghr", "resting_heart", "restingheart"))
+    return "resting_hr";
+  if (has("hrv", "heart_rate_variability", "heartratevariability", "sdnn", "rmssd"))
+    return "hrv";
+  if (has("respirat", "breath")) return "respiratory_rate";
+  if (has("spo2", "oxygen", "saturation")) return "spo2";
+  if (has("vo2")) return "vo2max";
+
+  if (has("body_fat", "bodyfat", "fat_percent")) return "body_fat";
+  if (has("weight", "body_mass", "bodymass")) return "weight";
+
+  if (has("training_load", "trainingload", "load")) return "training_load";
+  if (has("recovery")) return "recovery_index";
+  if (has("stress")) return "stress_index";
+
+  return null;
+}
+
+/** Resolve the canonical unit a metric is stored in. */
+export function canonicalUnit(metric: CanonicalMetric): string {
+  return SPECS[metric].unit;
+}
+
+/** Convert a raw value into the canonical unit for its metric. */
+function toCanonicalValue(
+  metric: CanonicalMetric,
+  value: number,
+  unit?: string | null,
+): number {
+  const u = (unit ?? "").trim().toLowerCase();
+  const isHours = u === "h" || u === "hr" || u === "hrs" || u === "hour" || u === "hours";
+  const isSeconds = u === "s" || u === "sec" || u === "secs" || u === "second" || u === "seconds";
+
+  // Sleep / minute-based metrics: normalize to minutes.
+  if (metric === "sleep_duration" || metric === "deep_sleep" || metric === "rem_sleep") {
+    if (isHours) return value * 60;
+    if (isSeconds) return value / 60;
+    // Heuristic: a bare sleep value <= 24 is almost certainly hours.
+    if (!u && value > 0 && value <= 24) return value * 60;
+    return value;
+  }
+  if (metric === "active_energy") {
+    // kJ -> kcal
+    if (u === "kj") return value / 4.184;
+    return value;
+  }
+  return value;
+}
+
+/** The local calendar date (YYYY-MM-DD) a sample belongs to. */
+export function sampleDate(s: RawSample): string {
+  const raw = s.startTime ?? s.endTime;
+  const d = raw ? new Date(raw) : new Date();
+  if (Number.isNaN(d.getTime())) return new Date().toISOString().slice(0, 10);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Normalize raw samples into health_metrics insert rows. Unknown metric types
+ * are dropped (we never invent data). Returns canonical rows + the set of
+ * affected dates.
+ */
+export function normalizeSamples(
+  userId: string,
+  provider: string,
+  samples: RawSample[],
+): { metrics: InsertHealthMetric[]; dates: Set<string> } {
+  const metrics: InsertHealthMetric[] = [];
+  const dates = new Set<string>();
+
+  for (const s of samples) {
+    const metric = canonicalMetricFor(s.metricType);
+    if (!metric) continue;
+    if (typeof s.value !== "number" || Number.isNaN(s.value)) continue;
+    const value = toCanonicalValue(metric, s.value, s.unit);
+    const date = sampleDate(s);
+    dates.add(date);
+    // Always carry a resolvable startTime so day aggregation (a start_time range
+    // query) reliably finds every metric, even manual entries without a time.
+    const startTime = s.startTime
+      ? new Date(s.startTime)
+      : new Date(`${date}T12:00:00.000Z`);
+    metrics.push({
+      userId,
+      provider,
+      metricType: metric,
+      value,
+      unit: canonicalUnit(metric),
+      startTime,
+      endTime: s.endTime ? new Date(s.endTime) : null,
+      timezone: s.timezone ?? null,
+      sourceDevice: s.sourceDevice ?? null,
+      sourceApp: s.sourceApp ?? null,
+      qualityScore: null,
+      metadataJson: null,
+    });
+  }
+
+  return { metrics, dates };
+}
+
+interface MetricRow {
+  metricType: string;
+  value: number | null;
+}
+
+function aggregate(values: number[], agg: Agg): number {
+  if (!values.length) return 0;
+  switch (agg) {
+    case "sum":
+      return values.reduce((a, b) => a + b, 0);
+    case "avg":
+      return values.reduce((a, b) => a + b, 0) / values.length;
+    case "max":
+      return Math.max(...values);
+    case "min":
+      return Math.min(...values);
+    case "last":
+      return values[values.length - 1];
+  }
+}
+
+// The key daily-summary signals used to gauge completeness (data quality).
+const QUALITY_KEYS: CanonicalMetric[] = [
+  "steps",
+  "sleep_duration",
+  "resting_hr",
+  "hrv",
+  "active_energy",
+];
+
+/**
+ * Aggregate one day's canonical metric rows into a daily_health_summary insert
+ * row. `workouts_count` is the count of workout samples, not a value sum.
+ */
+export function aggregateDay(
+  userId: string,
+  date: string,
+  rows: MetricRow[],
+): InsertDailyHealthSummary {
+  const byMetric = new Map<CanonicalMetric, number[]>();
+  let workoutCount = 0;
+  for (const r of rows) {
+    const m = r.metricType as CanonicalMetric;
+    if (m === "workouts_count") {
+      workoutCount += 1;
+      continue;
+    }
+    if (!(m in SPECS)) continue;
+    if (r.value == null) continue;
+    const arr = byMetric.get(m) ?? [];
+    arr.push(r.value);
+    byMetric.set(m, arr);
+  }
+
+  const val = (m: CanonicalMetric): number | null => {
+    const arr = byMetric.get(m);
+    if (!arr || !arr.length) return null;
+    return aggregate(arr, SPECS[m].agg);
+  };
+
+  const present = QUALITY_KEYS.filter((m) => byMetric.has(m)).length;
+  const dataQuality = present / QUALITY_KEYS.length;
+
+  const round = (v: number | null, d = 0): number | null =>
+    v == null ? null : Math.round(v * 10 ** d) / 10 ** d;
+
+  return {
+    userId,
+    date,
+    steps: round(val("steps")) as number | null,
+    activeEnergy: round(val("active_energy"), 1),
+    workoutsCount: workoutCount > 0 ? workoutCount : null,
+    exerciseMinutes: round(val("exercise_minutes")) as number | null,
+    sleepDuration: round(val("sleep_duration")),
+    deepSleep: round(val("deep_sleep")),
+    remSleep: round(val("rem_sleep")),
+    restingHr: round(val("resting_hr"), 1),
+    avgHrv: round(val("hrv"), 1),
+    respiratoryRate: round(val("respiratory_rate"), 1),
+    spo2: round(val("spo2"), 1),
+    vo2max: round(val("vo2max"), 1),
+    weight: round(val("weight"), 1),
+    bodyFat: round(val("body_fat"), 1),
+    trainingLoad: round(val("training_load"), 1),
+    recoveryIndex: round(val("recovery_index"), 1),
+    stressIndex: round(val("stress_index"), 1),
+    dataQualityScore: Math.round(dataQuality * 100) / 100,
+  };
+}

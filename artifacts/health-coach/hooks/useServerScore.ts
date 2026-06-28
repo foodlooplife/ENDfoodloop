@@ -1,0 +1,190 @@
+import { useMemo } from "react";
+import { useAuth } from "@clerk/expo";
+import {
+  useGetScoreExplanation,
+  useListScoreHistory,
+  useListRecommendationsToday,
+  getGetScoreExplanationQueryKey,
+  getListScoreHistoryQueryKey,
+  getListRecommendationsTodayQueryKey,
+  type ScoreExplanation,
+} from "@workspace/api-client-react";
+
+import { useFoodLoop } from "@/context/FoodLoopContext";
+import { buildScoreSeries, PILLAR_META } from "@/lib/scoreEngine";
+import type { PillarKey, Recommendation, ScoreResult } from "@/lib/types";
+
+/** UI-facing, source-agnostic score shape. */
+export interface ServerScorePillar {
+  key: PillarKey;
+  label: string;
+  score: number;
+  weight: number;
+}
+
+export interface ServerScoreDriver {
+  direction: "positive" | "negative";
+  pillar: PillarKey;
+  metricKey: string;
+  title: string;
+  explanation: string;
+  recommendedAction?: string;
+}
+
+export interface ServerScore {
+  /** Whether the data is served from the backend or the offline demo. */
+  source: "server" | "demo";
+  loading: boolean;
+  total: number;
+  category: string;
+  categoryLabel: string;
+  interpretation: string;
+  confidence: number;
+  pillars: ServerScorePillar[];
+  drivers: ServerScoreDriver[];
+  /** date -> total trend series (ascending). */
+  trend: { date: string; total: number }[];
+  recommendations: {
+    id: string;
+    title: string;
+    reason: string;
+    category: string;
+    priority: number;
+    completed: boolean;
+  }[];
+}
+
+const PILLAR_WEIGHTS: Record<PillarKey, number> = {
+  recover: 0.35,
+  move: 0.25,
+  fuel: 0.25,
+  mind: 0.15,
+};
+
+function fromExplanation(exp: ScoreExplanation): {
+  pillars: ServerScorePillar[];
+  drivers: ServerScoreDriver[];
+} {
+  return {
+    pillars: exp.pillars.map((p) => ({
+      key: p.key as PillarKey,
+      label: p.label,
+      score: p.score,
+      weight: p.weight,
+    })),
+    drivers: exp.drivers.map((d) => ({
+      direction: d.direction,
+      pillar: d.pillar as PillarKey,
+      metricKey: d.metricKey,
+      title: d.title,
+      explanation: d.explanation,
+      recommendedAction: d.recommendedAction ?? undefined,
+    })),
+  };
+}
+
+function demoShape(
+  score: ScoreResult,
+  trend: { date: string; total: number }[],
+  recommendations: Recommendation[],
+): ServerScore {
+  return {
+    source: "demo",
+    loading: false,
+    total: score.total,
+    category: score.category,
+    categoryLabel: score.category,
+    interpretation: "",
+    confidence: score.confidence,
+    pillars: (Object.keys(score.pillars) as PillarKey[]).map((k) => ({
+      key: k,
+      label: PILLAR_META[k].label,
+      score: score.pillars[k].score,
+      weight: PILLAR_WEIGHTS[k],
+    })),
+    drivers: score.drivers.map((d) => ({
+      direction: d.direction,
+      pillar: d.pillar,
+      metricKey: d.metricKey,
+      title: d.title,
+      explanation: d.explanation,
+      recommendedAction: d.recommendedAction,
+    })),
+    trend,
+    recommendations: recommendations.map((r) => ({
+      id: r.id,
+      title: r.title,
+      reason: r.reason,
+      category: r.type,
+      priority: r.priority,
+      completed: false,
+    })),
+  };
+}
+
+/**
+ * Source-agnostic Biological Score: backend-computed when signed in (the
+ * deterministic engine runs server-side over imported health data), otherwise
+ * the identical offline demo computation from FoodLoopContext. Both paths use
+ * the same `@workspace/score-engine`, so the score never drifts.
+ */
+export function useServerScore(): ServerScore {
+  const { isSignedIn } = useAuth();
+  const demo = useFoodLoop();
+  const enabled = !!isSignedIn;
+
+  const explanationQ = useGetScoreExplanation(undefined, {
+    query: { enabled, queryKey: getGetScoreExplanationQueryKey() },
+  });
+  const historyQ = useListScoreHistory(undefined, {
+    query: { enabled, queryKey: getListScoreHistoryQueryKey() },
+  });
+  const recsQ = useListRecommendationsToday(undefined, {
+    query: { enabled, queryKey: getListRecommendationsTodayQueryKey() },
+  });
+
+  const demoTrend = useMemo(
+    () => buildScoreSeries(demo.history, 30),
+    [demo.history],
+  );
+
+  return useMemo<ServerScore>(() => {
+    const exp = explanationQ.data;
+    if (enabled && exp) {
+      const { pillars, drivers } = fromExplanation(exp);
+      return {
+        source: "server",
+        loading: explanationQ.isLoading || historyQ.isLoading || recsQ.isLoading,
+        total: exp.total,
+        category: exp.category,
+        categoryLabel: exp.categoryLabel,
+        interpretation: exp.interpretation,
+        confidence: exp.confidence,
+        pillars,
+        drivers,
+        trend: (historyQ.data ?? []).map((p) => ({ date: p.date, total: p.total })),
+        recommendations: (recsQ.data ?? []).map((r) => ({
+          id: r.id,
+          title: r.recommendationText,
+          reason: r.reason ?? "",
+          category: r.category ?? "",
+          priority: r.priority ?? 0,
+          completed: r.completed,
+        })),
+      };
+    }
+    // Offline / demo fallback (same deterministic engine).
+    return demoShape(demo.score, demoTrend, demo.recommendations);
+  }, [
+    enabled,
+    explanationQ.data,
+    explanationQ.isLoading,
+    historyQ.data,
+    historyQ.isLoading,
+    recsQ.data,
+    recsQ.isLoading,
+    demo.score,
+    demo.recommendations,
+    demoTrend,
+  ]);
+}

@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import healthRouter from "./health";
+import healthDataRouter from "./healthData";
 import meRouter from "./me";
 import adminRouter from "./admin";
 import scoresRouter from "./scores";
@@ -30,6 +31,10 @@ router.use("/maps", mapsRouter);
 // Authenticated account + role surface.
 router.use("/me", meRouter);
 router.use("/admin", adminRouter);
+
+// Authenticated health-data import, sources, metrics and daily summaries. The
+// public /healthz liveness check lives on healthRouter; this owns /health/*.
+router.use("/health", requireAuth, healthDataRouter);
 
 // All personal data routes require an authenticated session and operate only on
 // the requesting user's own record (enforced via requireAuth → req.dbUser).

@@ -392,3 +392,118 @@ export interface MailSendResult {
   error?: string | null;
 }
 
+export interface HealthConnectInput {
+  provider: HealthProvider;
+  grantedPermissions?: string[];
+}
+
+export interface HealthDisconnectInput {
+  provider: HealthProvider;
+}
+
+/**
+ * One raw health sample from a provider.
+ */
+export interface HealthSample {
+  metricType: string;
+  value: number;
+  unit?: string | null;
+  startTime?: string | null;
+  endTime?: string | null;
+  timezone?: string | null;
+  sourceDevice?: string | null;
+  sourceApp?: string | null;
+}
+
+export interface HealthImportInput {
+  provider: HealthProvider;
+  samples: HealthSample[];
+}
+
+export interface HealthImportResult {
+  provider: string;
+  rawStored: number;
+  metricsNormalized: number;
+  daysAffected: string[];
+  summariesUpserted: number;
+  scoresRecomputed: number;
+}
+
+export interface HealthSyncInput {
+  provider?: HealthProvider;
+}
+
+export interface HealthSyncResult {
+  provider?: string | null;
+  syncedAt: string;
+  daysAggregated: number;
+  scoresRecomputed: number;
+}
+
+export interface ScorePoint {
+  date: string;
+  total: number;
+}
+
+export interface ScoreRecomputeInput {
+  dates?: string[];
+}
+
+export interface ScorePillarBreakdown {
+  key: Pillar;
+  label: string;
+  score: number;
+  weight: number;
+}
+
+export type ScoreDriverDtoDirection = typeof ScoreDriverDtoDirection[keyof typeof ScoreDriverDtoDirection];
+
+
+export const ScoreDriverDtoDirection = {
+  positive: 'positive',
+  negative: 'negative',
+} as const;
+
+export interface ScoreDriverDto {
+  direction: ScoreDriverDtoDirection;
+  pillar: Pillar;
+  metricKey: string;
+  impact: number;
+  title: string;
+  explanation: string;
+  recommendedAction?: string | null;
+}
+
+export interface ScoreExplanation {
+  date: string;
+  total: number;
+  category: string;
+  categoryLabel: string;
+  interpretation: string;
+  confidence: number;
+  pillars: ScorePillarBreakdown[];
+  drivers: ScoreDriverDto[];
+}
+
+export interface RecommendationGenerateInput {
+  date?: string | null;
+}
+
+export type ListHealthMetricsParams = {
+date?: string;
+metricType?: string;
+limit?: number;
+};
+
+export type ListScoreHistoryParams = {
+window?: number;
+};
+
+export type GetScoreExplanationParams = {
+date?: string;
+};
+
+export type ListRecommendationsTodayParams = {
+date?: string;
+};
+

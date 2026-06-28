@@ -422,6 +422,385 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+
+  # ===== Health import, sources, summaries, metrics =====
+  /health/connections:
+    get:
+      operationId: listHealthConnections
+      tags: [health]
+      summary: List the user's health data source connections
+      responses:
+        "200":
+          description: Connections
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HealthConnection"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /health/connect:
+    post:
+      operationId: connectHealthSource
+      tags: [health]
+      summary: Connect (or update) a health data source
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HealthConnectInput"
+      responses:
+        "200":
+          description: The connection
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthConnection"
+        "403":
+          description: Consent required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /health/disconnect:
+    post:
+      operationId: disconnectHealthSource
+      tags: [health]
+      summary: Disconnect a health data source
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HealthDisconnectInput"
+      responses:
+        "200":
+          description: The updated connection
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthConnection"
+        "404":
+          description: Not connected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /health/import:
+    post:
+      operationId: importHealthData
+      tags: [health]
+      summary: Import raw health samples (stored, normalized, aggregated)
+      description: >-
+        Accepts raw samples from a provider, persists them to raw_health_data,
+        normalizes each into health_metrics, and re-aggregates the affected days
+        into daily_health_summary. Consent-gated.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HealthImportInput"
+      responses:
+        "200":
+          description: Import result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthImportResult"
+        "403":
+          description: Consent required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /health/sync:
+    post:
+      operationId: syncHealthData
+      tags: [health]
+      summary: Re-aggregate stored metrics into daily summaries and recompute scores
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HealthSyncInput"
+      responses:
+        "200":
+          description: Sync result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthSyncResult"
+        "403":
+          description: Consent required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /health/metrics:
+    get:
+      operationId: listHealthMetrics
+      tags: [health]
+      summary: List normalized health metrics
+      parameters:
+        - name: date
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: metricType
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Metrics
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HealthMetric"
+        "403":
+          description: Consent required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /health/summary/today:
+    get:
+      operationId: getHealthSummaryToday
+      tags: [health]
+      summary: Today's aggregated daily health summary
+      responses:
+        "200":
+          description: Summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyHealthSummary"
+        "404":
+          description: No summary for today
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /health/summary/{date}:
+    get:
+      operationId: getHealthSummaryByDate
+      tags: [health]
+      summary: Aggregated daily health summary for a date
+      parameters:
+        - name: date
+          in: path
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyHealthSummary"
+        "404":
+          description: No summary for date
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  # ===== Scores =====
+  /scores/today:
+    get:
+      operationId: getScoreToday
+      tags: [scores]
+      summary: Today's Biological Score
+      responses:
+        "200":
+          description: Score
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Score"
+        "404":
+          description: No score for today
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /scores/history:
+    get:
+      operationId: listScoreHistory
+      tags: [scores]
+      summary: Biological Score trend series
+      parameters:
+        - name: window
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Score points
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ScorePoint"
+        "403":
+          description: Consent required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /scores/explanation:
+    get:
+      operationId: getScoreExplanation
+      tags: [scores]
+      summary: Deterministic explanation of the latest score
+      parameters:
+        - name: date
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Explanation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScoreExplanation"
+        "404":
+          description: No score to explain
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /scores/recompute:
+    post:
+      operationId: recomputeScores
+      tags: [scores]
+      summary: Recompute scores from daily summaries
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScoreRecomputeInput"
+      responses:
+        "200":
+          description: Recomputed scores
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Score"
+        "403":
+          description: Consent required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  # ===== Recommendations =====
+  /recommendations/today:
+    get:
+      operationId: listRecommendationsToday
+      tags: [recommendations]
+      summary: Today's personalized recommendations
+      parameters:
+        - name: date
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Recommendations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Recommendation"
+        "403":
+          description: Consent required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /recommendations/generate:
+    post:
+      operationId: generateRecommendations
+      tags: [recommendations]
+      summary: Generate and persist recommendations from the current score
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecommendationGenerateInput"
+      responses:
+        "200":
+          description: Generated recommendations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Recommendation"
+        "403":
+          description: Consent required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /recommendations/{id}/complete:
+    post:
+      operationId: completeRecommendation
+      tags: [recommendations]
+      summary: Mark a recommendation as completed
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The updated recommendation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Recommendation"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   schemas:
     HealthStatus:
@@ -1185,3 +1564,217 @@ components:
       required:
         - status
         - template
+
+    # ----- Health import / sync -----
+    HealthConnectInput:
+      type: object
+      properties:
+        provider:
+          $ref: "#/components/schemas/HealthProvider"
+        grantedPermissions:
+          type: array
+          items:
+            type: string
+      required:
+        - provider
+    HealthDisconnectInput:
+      type: object
+      properties:
+        provider:
+          $ref: "#/components/schemas/HealthProvider"
+      required:
+        - provider
+    HealthSample:
+      type: object
+      description: One raw health sample from a provider.
+      properties:
+        metricType:
+          type: string
+        value:
+          type: number
+        unit:
+          type: string
+          nullable: true
+        startTime:
+          type: string
+          format: date-time
+          nullable: true
+        endTime:
+          type: string
+          format: date-time
+          nullable: true
+        timezone:
+          type: string
+          nullable: true
+        sourceDevice:
+          type: string
+          nullable: true
+        sourceApp:
+          type: string
+          nullable: true
+      required:
+        - metricType
+        - value
+    HealthImportInput:
+      type: object
+      properties:
+        provider:
+          $ref: "#/components/schemas/HealthProvider"
+        samples:
+          type: array
+          items:
+            $ref: "#/components/schemas/HealthSample"
+      required:
+        - provider
+        - samples
+    HealthImportResult:
+      type: object
+      properties:
+        provider:
+          type: string
+        rawStored:
+          type: integer
+        metricsNormalized:
+          type: integer
+        daysAffected:
+          type: array
+          items:
+            type: string
+        summariesUpserted:
+          type: integer
+        scoresRecomputed:
+          type: integer
+      required:
+        - provider
+        - rawStored
+        - metricsNormalized
+        - daysAffected
+        - summariesUpserted
+        - scoresRecomputed
+    HealthSyncInput:
+      type: object
+      properties:
+        provider:
+          $ref: "#/components/schemas/HealthProvider"
+    HealthSyncResult:
+      type: object
+      properties:
+        provider:
+          type: string
+          nullable: true
+        syncedAt:
+          type: string
+          format: date-time
+        daysAggregated:
+          type: integer
+        scoresRecomputed:
+          type: integer
+      required:
+        - syncedAt
+        - daysAggregated
+        - scoresRecomputed
+
+    # ----- Score explanation -----
+    ScorePoint:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        total:
+          type: number
+      required:
+        - date
+        - total
+    ScoreRecomputeInput:
+      type: object
+      properties:
+        dates:
+          type: array
+          items:
+            type: string
+            format: date
+    ScorePillarBreakdown:
+      type: object
+      properties:
+        key:
+          $ref: "#/components/schemas/Pillar"
+        label:
+          type: string
+        score:
+          type: number
+        weight:
+          type: number
+      required:
+        - key
+        - label
+        - score
+        - weight
+    ScoreDriverDto:
+      type: object
+      properties:
+        direction:
+          type: string
+          enum: [positive, negative]
+        pillar:
+          $ref: "#/components/schemas/Pillar"
+        metricKey:
+          type: string
+        impact:
+          type: number
+        title:
+          type: string
+        explanation:
+          type: string
+        recommendedAction:
+          type: string
+          nullable: true
+      required:
+        - direction
+        - pillar
+        - metricKey
+        - impact
+        - title
+        - explanation
+    ScoreExplanation:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        total:
+          type: number
+        category:
+          type: string
+        categoryLabel:
+          type: string
+        interpretation:
+          type: string
+        confidence:
+          type: number
+        pillars:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScorePillarBreakdown"
+        drivers:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScoreDriverDto"
+      required:
+        - date
+        - total
+        - category
+        - categoryLabel
+        - interpretation
+        - confidence
+        - pillars
+        - drivers
+
+    # ----- Recommendations input -----
+    RecommendationGenerateInput:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+          nullable: true

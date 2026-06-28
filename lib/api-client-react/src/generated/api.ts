@@ -23,8 +23,21 @@ import type {
   AuditLogEntry,
   ConsentBlock,
   ConsentMutationRequest,
+  DailyHealthSummary,
   ErrorResponse,
+  GetScoreExplanationParams,
+  HealthConnectInput,
+  HealthConnection,
+  HealthDisconnectInput,
+  HealthImportInput,
+  HealthImportResult,
+  HealthMetric,
   HealthStatus,
+  HealthSyncInput,
+  HealthSyncResult,
+  ListHealthMetricsParams,
+  ListRecommendationsTodayParams,
+  ListScoreHistoryParams,
   MailSendResult,
   NotificationSendResult,
   PrivacyConnection,
@@ -32,7 +45,13 @@ import type {
   PushToken,
   PushTokenInput,
   PushTokenRef,
+  Recommendation,
+  RecommendationGenerateInput,
   ReminderInput,
+  Score,
+  ScoreExplanation,
+  ScorePoint,
+  ScoreRecomputeInput,
   UpdateUserRequest,
   User
 } from './api.schemas';
@@ -1316,5 +1335,1140 @@ export const useDeletePrivacyAccount = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getDeletePrivacyAccountMutationOptions(options));
+    }
+
+export const getListHealthConnectionsUrl = () => {
+
+
+
+
+  return `/api/health/connections`
+}
+
+/**
+ * @summary List the user's health data source connections
+ */
+export const listHealthConnections = async ( options?: RequestInit): Promise<HealthConnection[]> => {
+
+  return customFetch<HealthConnection[]>(getListHealthConnectionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListHealthConnectionsQueryKey = () => {
+    return [
+    `/api/health/connections`
+    ] as const;
+    }
+
+
+export const getListHealthConnectionsQueryOptions = <TData = Awaited<ReturnType<typeof listHealthConnections>>, TError = ErrorType<ErrorResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listHealthConnections>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListHealthConnectionsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listHealthConnections>>> = ({ signal }) => listHealthConnections({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listHealthConnections>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListHealthConnectionsQueryResult = NonNullable<Awaited<ReturnType<typeof listHealthConnections>>>
+export type ListHealthConnectionsQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary List the user's health data source connections
+ */
+
+export function useListHealthConnections<TData = Awaited<ReturnType<typeof listHealthConnections>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listHealthConnections>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListHealthConnectionsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getConnectHealthSourceUrl = () => {
+
+
+
+
+  return `/api/health/connect`
+}
+
+/**
+ * @summary Connect (or update) a health data source
+ */
+export const connectHealthSource = async (healthConnectInput: HealthConnectInput, options?: RequestInit): Promise<HealthConnection> => {
+
+  return customFetch<HealthConnection>(getConnectHealthSourceUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(healthConnectInput)
+  }
+);}
+
+
+
+
+export const getConnectHealthSourceMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof connectHealthSource>>, TError,{data: BodyType<HealthConnectInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof connectHealthSource>>, TError,{data: BodyType<HealthConnectInput>}, TContext> => {
+
+const mutationKey = ['connectHealthSource'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof connectHealthSource>>, {data: BodyType<HealthConnectInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  connectHealthSource(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConnectHealthSourceMutationResult = NonNullable<Awaited<ReturnType<typeof connectHealthSource>>>
+    export type ConnectHealthSourceMutationBody = BodyType<HealthConnectInput>
+    export type ConnectHealthSourceMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Connect (or update) a health data source
+ */
+export const useConnectHealthSource = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof connectHealthSource>>, TError,{data: BodyType<HealthConnectInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof connectHealthSource>>,
+        TError,
+        {data: BodyType<HealthConnectInput>},
+        TContext
+      > => {
+      return useMutation(getConnectHealthSourceMutationOptions(options));
+    }
+
+export const getDisconnectHealthSourceUrl = () => {
+
+
+
+
+  return `/api/health/disconnect`
+}
+
+/**
+ * @summary Disconnect a health data source
+ */
+export const disconnectHealthSource = async (healthDisconnectInput: HealthDisconnectInput, options?: RequestInit): Promise<HealthConnection> => {
+
+  return customFetch<HealthConnection>(getDisconnectHealthSourceUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(healthDisconnectInput)
+  }
+);}
+
+
+
+
+export const getDisconnectHealthSourceMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof disconnectHealthSource>>, TError,{data: BodyType<HealthDisconnectInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof disconnectHealthSource>>, TError,{data: BodyType<HealthDisconnectInput>}, TContext> => {
+
+const mutationKey = ['disconnectHealthSource'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof disconnectHealthSource>>, {data: BodyType<HealthDisconnectInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  disconnectHealthSource(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DisconnectHealthSourceMutationResult = NonNullable<Awaited<ReturnType<typeof disconnectHealthSource>>>
+    export type DisconnectHealthSourceMutationBody = BodyType<HealthDisconnectInput>
+    export type DisconnectHealthSourceMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Disconnect a health data source
+ */
+export const useDisconnectHealthSource = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof disconnectHealthSource>>, TError,{data: BodyType<HealthDisconnectInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof disconnectHealthSource>>,
+        TError,
+        {data: BodyType<HealthDisconnectInput>},
+        TContext
+      > => {
+      return useMutation(getDisconnectHealthSourceMutationOptions(options));
+    }
+
+export const getImportHealthDataUrl = () => {
+
+
+
+
+  return `/api/health/import`
+}
+
+/**
+ * Accepts raw samples from a provider, persists them to raw_health_data, normalizes each into health_metrics, and re-aggregates the affected days into daily_health_summary. Consent-gated.
+ * @summary Import raw health samples (stored, normalized, aggregated)
+ */
+export const importHealthData = async (healthImportInput: HealthImportInput, options?: RequestInit): Promise<HealthImportResult> => {
+
+  return customFetch<HealthImportResult>(getImportHealthDataUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(healthImportInput)
+  }
+);}
+
+
+
+
+export const getImportHealthDataMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importHealthData>>, TError,{data: BodyType<HealthImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importHealthData>>, TError,{data: BodyType<HealthImportInput>}, TContext> => {
+
+const mutationKey = ['importHealthData'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importHealthData>>, {data: BodyType<HealthImportInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  importHealthData(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportHealthDataMutationResult = NonNullable<Awaited<ReturnType<typeof importHealthData>>>
+    export type ImportHealthDataMutationBody = BodyType<HealthImportInput>
+    export type ImportHealthDataMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Import raw health samples (stored, normalized, aggregated)
+ */
+export const useImportHealthData = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importHealthData>>, TError,{data: BodyType<HealthImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof importHealthData>>,
+        TError,
+        {data: BodyType<HealthImportInput>},
+        TContext
+      > => {
+      return useMutation(getImportHealthDataMutationOptions(options));
+    }
+
+export const getSyncHealthDataUrl = () => {
+
+
+
+
+  return `/api/health/sync`
+}
+
+/**
+ * @summary Re-aggregate stored metrics into daily summaries and recompute scores
+ */
+export const syncHealthData = async (healthSyncInput?: HealthSyncInput, options?: RequestInit): Promise<HealthSyncResult> => {
+
+  return customFetch<HealthSyncResult>(getSyncHealthDataUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(healthSyncInput)
+  }
+);}
+
+
+
+
+export const getSyncHealthDataMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof syncHealthData>>, TError,{data?: BodyType<HealthSyncInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof syncHealthData>>, TError,{data?: BodyType<HealthSyncInput>}, TContext> => {
+
+const mutationKey = ['syncHealthData'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof syncHealthData>>, {data?: BodyType<HealthSyncInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  syncHealthData(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SyncHealthDataMutationResult = NonNullable<Awaited<ReturnType<typeof syncHealthData>>>
+    export type SyncHealthDataMutationBody = BodyType<HealthSyncInput> | undefined
+    export type SyncHealthDataMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Re-aggregate stored metrics into daily summaries and recompute scores
+ */
+export const useSyncHealthData = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof syncHealthData>>, TError,{data?: BodyType<HealthSyncInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof syncHealthData>>,
+        TError,
+        {data?: BodyType<HealthSyncInput>},
+        TContext
+      > => {
+      return useMutation(getSyncHealthDataMutationOptions(options));
+    }
+
+export const getListHealthMetricsUrl = (params?: ListHealthMetricsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/health/metrics?${stringifiedParams}` : `/api/health/metrics`
+}
+
+/**
+ * @summary List normalized health metrics
+ */
+export const listHealthMetrics = async (params?: ListHealthMetricsParams, options?: RequestInit): Promise<HealthMetric[]> => {
+
+  return customFetch<HealthMetric[]>(getListHealthMetricsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListHealthMetricsQueryKey = (params?: ListHealthMetricsParams,) => {
+    return [
+    `/api/health/metrics`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListHealthMetricsQueryOptions = <TData = Awaited<ReturnType<typeof listHealthMetrics>>, TError = ErrorType<ErrorResponse>>(params?: ListHealthMetricsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listHealthMetrics>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListHealthMetricsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listHealthMetrics>>> = ({ signal }) => listHealthMetrics(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listHealthMetrics>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListHealthMetricsQueryResult = NonNullable<Awaited<ReturnType<typeof listHealthMetrics>>>
+export type ListHealthMetricsQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary List normalized health metrics
+ */
+
+export function useListHealthMetrics<TData = Awaited<ReturnType<typeof listHealthMetrics>>, TError = ErrorType<ErrorResponse>>(
+ params?: ListHealthMetricsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listHealthMetrics>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListHealthMetricsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetHealthSummaryTodayUrl = () => {
+
+
+
+
+  return `/api/health/summary/today`
+}
+
+/**
+ * @summary Today's aggregated daily health summary
+ */
+export const getHealthSummaryToday = async ( options?: RequestInit): Promise<DailyHealthSummary> => {
+
+  return customFetch<DailyHealthSummary>(getGetHealthSummaryTodayUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetHealthSummaryTodayQueryKey = () => {
+    return [
+    `/api/health/summary/today`
+    ] as const;
+    }
+
+
+export const getGetHealthSummaryTodayQueryOptions = <TData = Awaited<ReturnType<typeof getHealthSummaryToday>>, TError = ErrorType<ErrorResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getHealthSummaryToday>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetHealthSummaryTodayQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getHealthSummaryToday>>> = ({ signal }) => getHealthSummaryToday({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getHealthSummaryToday>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetHealthSummaryTodayQueryResult = NonNullable<Awaited<ReturnType<typeof getHealthSummaryToday>>>
+export type GetHealthSummaryTodayQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Today's aggregated daily health summary
+ */
+
+export function useGetHealthSummaryToday<TData = Awaited<ReturnType<typeof getHealthSummaryToday>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getHealthSummaryToday>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetHealthSummaryTodayQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetHealthSummaryByDateUrl = (date: string,) => {
+
+
+
+
+  return `/api/health/summary/${date}`
+}
+
+/**
+ * @summary Aggregated daily health summary for a date
+ */
+export const getHealthSummaryByDate = async (date: string, options?: RequestInit): Promise<DailyHealthSummary> => {
+
+  return customFetch<DailyHealthSummary>(getGetHealthSummaryByDateUrl(date),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetHealthSummaryByDateQueryKey = (date: string,) => {
+    return [
+    `/api/health/summary/${date}`
+    ] as const;
+    }
+
+
+export const getGetHealthSummaryByDateQueryOptions = <TData = Awaited<ReturnType<typeof getHealthSummaryByDate>>, TError = ErrorType<ErrorResponse>>(date: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getHealthSummaryByDate>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetHealthSummaryByDateQueryKey(date);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getHealthSummaryByDate>>> = ({ signal }) => getHealthSummaryByDate(date, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: date !== null && date !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getHealthSummaryByDate>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetHealthSummaryByDateQueryResult = NonNullable<Awaited<ReturnType<typeof getHealthSummaryByDate>>>
+export type GetHealthSummaryByDateQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Aggregated daily health summary for a date
+ */
+
+export function useGetHealthSummaryByDate<TData = Awaited<ReturnType<typeof getHealthSummaryByDate>>, TError = ErrorType<ErrorResponse>>(
+ date: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getHealthSummaryByDate>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetHealthSummaryByDateQueryOptions(date,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetScoreTodayUrl = () => {
+
+
+
+
+  return `/api/scores/today`
+}
+
+/**
+ * @summary Today's Biological Score
+ */
+export const getScoreToday = async ( options?: RequestInit): Promise<Score> => {
+
+  return customFetch<Score>(getGetScoreTodayUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetScoreTodayQueryKey = () => {
+    return [
+    `/api/scores/today`
+    ] as const;
+    }
+
+
+export const getGetScoreTodayQueryOptions = <TData = Awaited<ReturnType<typeof getScoreToday>>, TError = ErrorType<ErrorResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getScoreToday>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetScoreTodayQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getScoreToday>>> = ({ signal }) => getScoreToday({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getScoreToday>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetScoreTodayQueryResult = NonNullable<Awaited<ReturnType<typeof getScoreToday>>>
+export type GetScoreTodayQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Today's Biological Score
+ */
+
+export function useGetScoreToday<TData = Awaited<ReturnType<typeof getScoreToday>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getScoreToday>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetScoreTodayQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListScoreHistoryUrl = (params?: ListScoreHistoryParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/scores/history?${stringifiedParams}` : `/api/scores/history`
+}
+
+/**
+ * @summary Biological Score trend series
+ */
+export const listScoreHistory = async (params?: ListScoreHistoryParams, options?: RequestInit): Promise<ScorePoint[]> => {
+
+  return customFetch<ScorePoint[]>(getListScoreHistoryUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListScoreHistoryQueryKey = (params?: ListScoreHistoryParams,) => {
+    return [
+    `/api/scores/history`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListScoreHistoryQueryOptions = <TData = Awaited<ReturnType<typeof listScoreHistory>>, TError = ErrorType<ErrorResponse>>(params?: ListScoreHistoryParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listScoreHistory>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListScoreHistoryQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listScoreHistory>>> = ({ signal }) => listScoreHistory(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listScoreHistory>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListScoreHistoryQueryResult = NonNullable<Awaited<ReturnType<typeof listScoreHistory>>>
+export type ListScoreHistoryQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Biological Score trend series
+ */
+
+export function useListScoreHistory<TData = Awaited<ReturnType<typeof listScoreHistory>>, TError = ErrorType<ErrorResponse>>(
+ params?: ListScoreHistoryParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listScoreHistory>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListScoreHistoryQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetScoreExplanationUrl = (params?: GetScoreExplanationParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/scores/explanation?${stringifiedParams}` : `/api/scores/explanation`
+}
+
+/**
+ * @summary Deterministic explanation of the latest score
+ */
+export const getScoreExplanation = async (params?: GetScoreExplanationParams, options?: RequestInit): Promise<ScoreExplanation> => {
+
+  return customFetch<ScoreExplanation>(getGetScoreExplanationUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetScoreExplanationQueryKey = (params?: GetScoreExplanationParams,) => {
+    return [
+    `/api/scores/explanation`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetScoreExplanationQueryOptions = <TData = Awaited<ReturnType<typeof getScoreExplanation>>, TError = ErrorType<ErrorResponse>>(params?: GetScoreExplanationParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getScoreExplanation>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetScoreExplanationQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getScoreExplanation>>> = ({ signal }) => getScoreExplanation(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getScoreExplanation>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetScoreExplanationQueryResult = NonNullable<Awaited<ReturnType<typeof getScoreExplanation>>>
+export type GetScoreExplanationQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Deterministic explanation of the latest score
+ */
+
+export function useGetScoreExplanation<TData = Awaited<ReturnType<typeof getScoreExplanation>>, TError = ErrorType<ErrorResponse>>(
+ params?: GetScoreExplanationParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getScoreExplanation>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetScoreExplanationQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getRecomputeScoresUrl = () => {
+
+
+
+
+  return `/api/scores/recompute`
+}
+
+/**
+ * @summary Recompute scores from daily summaries
+ */
+export const recomputeScores = async (scoreRecomputeInput?: ScoreRecomputeInput, options?: RequestInit): Promise<Score[]> => {
+
+  return customFetch<Score[]>(getRecomputeScoresUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(scoreRecomputeInput)
+  }
+);}
+
+
+
+
+export const getRecomputeScoresMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recomputeScores>>, TError,{data?: BodyType<ScoreRecomputeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof recomputeScores>>, TError,{data?: BodyType<ScoreRecomputeInput>}, TContext> => {
+
+const mutationKey = ['recomputeScores'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof recomputeScores>>, {data?: BodyType<ScoreRecomputeInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  recomputeScores(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RecomputeScoresMutationResult = NonNullable<Awaited<ReturnType<typeof recomputeScores>>>
+    export type RecomputeScoresMutationBody = BodyType<ScoreRecomputeInput> | undefined
+    export type RecomputeScoresMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Recompute scores from daily summaries
+ */
+export const useRecomputeScores = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recomputeScores>>, TError,{data?: BodyType<ScoreRecomputeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof recomputeScores>>,
+        TError,
+        {data?: BodyType<ScoreRecomputeInput>},
+        TContext
+      > => {
+      return useMutation(getRecomputeScoresMutationOptions(options));
+    }
+
+export const getListRecommendationsTodayUrl = (params?: ListRecommendationsTodayParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/recommendations/today?${stringifiedParams}` : `/api/recommendations/today`
+}
+
+/**
+ * @summary Today's personalized recommendations
+ */
+export const listRecommendationsToday = async (params?: ListRecommendationsTodayParams, options?: RequestInit): Promise<Recommendation[]> => {
+
+  return customFetch<Recommendation[]>(getListRecommendationsTodayUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListRecommendationsTodayQueryKey = (params?: ListRecommendationsTodayParams,) => {
+    return [
+    `/api/recommendations/today`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListRecommendationsTodayQueryOptions = <TData = Awaited<ReturnType<typeof listRecommendationsToday>>, TError = ErrorType<ErrorResponse>>(params?: ListRecommendationsTodayParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listRecommendationsToday>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListRecommendationsTodayQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listRecommendationsToday>>> = ({ signal }) => listRecommendationsToday(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listRecommendationsToday>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListRecommendationsTodayQueryResult = NonNullable<Awaited<ReturnType<typeof listRecommendationsToday>>>
+export type ListRecommendationsTodayQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Today's personalized recommendations
+ */
+
+export function useListRecommendationsToday<TData = Awaited<ReturnType<typeof listRecommendationsToday>>, TError = ErrorType<ErrorResponse>>(
+ params?: ListRecommendationsTodayParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listRecommendationsToday>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListRecommendationsTodayQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGenerateRecommendationsUrl = () => {
+
+
+
+
+  return `/api/recommendations/generate`
+}
+
+/**
+ * @summary Generate and persist recommendations from the current score
+ */
+export const generateRecommendations = async (recommendationGenerateInput?: RecommendationGenerateInput, options?: RequestInit): Promise<Recommendation[]> => {
+
+  return customFetch<Recommendation[]>(getGenerateRecommendationsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(recommendationGenerateInput)
+  }
+);}
+
+
+
+
+export const getGenerateRecommendationsMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateRecommendations>>, TError,{data?: BodyType<RecommendationGenerateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof generateRecommendations>>, TError,{data?: BodyType<RecommendationGenerateInput>}, TContext> => {
+
+const mutationKey = ['generateRecommendations'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof generateRecommendations>>, {data?: BodyType<RecommendationGenerateInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  generateRecommendations(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GenerateRecommendationsMutationResult = NonNullable<Awaited<ReturnType<typeof generateRecommendations>>>
+    export type GenerateRecommendationsMutationBody = BodyType<RecommendationGenerateInput> | undefined
+    export type GenerateRecommendationsMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Generate and persist recommendations from the current score
+ */
+export const useGenerateRecommendations = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateRecommendations>>, TError,{data?: BodyType<RecommendationGenerateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof generateRecommendations>>,
+        TError,
+        {data?: BodyType<RecommendationGenerateInput>},
+        TContext
+      > => {
+      return useMutation(getGenerateRecommendationsMutationOptions(options));
+    }
+
+export const getCompleteRecommendationUrl = (id: string,) => {
+
+
+
+
+  return `/api/recommendations/${id}/complete`
+}
+
+/**
+ * @summary Mark a recommendation as completed
+ */
+export const completeRecommendation = async (id: string, options?: RequestInit): Promise<Recommendation> => {
+
+  return customFetch<Recommendation>(getCompleteRecommendationUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getCompleteRecommendationMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof completeRecommendation>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof completeRecommendation>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['completeRecommendation'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof completeRecommendation>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  completeRecommendation(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CompleteRecommendationMutationResult = NonNullable<Awaited<ReturnType<typeof completeRecommendation>>>
+
+    export type CompleteRecommendationMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Mark a recommendation as completed
+ */
+export const useCompleteRecommendation = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof completeRecommendation>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof completeRecommendation>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getCompleteRecommendationMutationOptions(options));
     }
 

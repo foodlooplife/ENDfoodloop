@@ -384,3 +384,342 @@ export const ExportPrivacyDataResponse = zod.object({
 export const DeletePrivacyAccountResponse = zod.void()
 
 
+/**
+ * @summary List the user's health data source connections
+ */
+export const ListHealthConnectionsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "provider": zod.enum(['apple_health', 'google_health_connect', 'whoop', 'garmin', 'fitbit', 'oura', 'strava', 'manual']).describe('Health data source provider'),
+  "status": zod.enum(['connected', 'disconnected', 'expired', 'error']),
+  "grantedPermissions": zod.array(zod.string()).optional(),
+  "expiresAt": zod.coerce.date().nullish(),
+  "lastSyncAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+export const ListHealthConnectionsResponse = zod.array(ListHealthConnectionsResponseItem)
+
+
+/**
+ * @summary Connect (or update) a health data source
+ */
+export const ConnectHealthSourceBody = zod.object({
+  "provider": zod.enum(['apple_health', 'google_health_connect', 'whoop', 'garmin', 'fitbit', 'oura', 'strava', 'manual']).describe('Health data source provider'),
+  "grantedPermissions": zod.array(zod.string()).optional()
+})
+
+export const ConnectHealthSourceResponse = zod.object({
+  "id": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "provider": zod.enum(['apple_health', 'google_health_connect', 'whoop', 'garmin', 'fitbit', 'oura', 'strava', 'manual']).describe('Health data source provider'),
+  "status": zod.enum(['connected', 'disconnected', 'expired', 'error']),
+  "grantedPermissions": zod.array(zod.string()).optional(),
+  "expiresAt": zod.coerce.date().nullish(),
+  "lastSyncAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Disconnect a health data source
+ */
+export const DisconnectHealthSourceBody = zod.object({
+  "provider": zod.enum(['apple_health', 'google_health_connect', 'whoop', 'garmin', 'fitbit', 'oura', 'strava', 'manual']).describe('Health data source provider')
+})
+
+export const DisconnectHealthSourceResponse = zod.object({
+  "id": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "provider": zod.enum(['apple_health', 'google_health_connect', 'whoop', 'garmin', 'fitbit', 'oura', 'strava', 'manual']).describe('Health data source provider'),
+  "status": zod.enum(['connected', 'disconnected', 'expired', 'error']),
+  "grantedPermissions": zod.array(zod.string()).optional(),
+  "expiresAt": zod.coerce.date().nullish(),
+  "lastSyncAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * Accepts raw samples from a provider, persists them to raw_health_data, normalizes each into health_metrics, and re-aggregates the affected days into daily_health_summary. Consent-gated.
+ * @summary Import raw health samples (stored, normalized, aggregated)
+ */
+export const ImportHealthDataBody = zod.object({
+  "provider": zod.enum(['apple_health', 'google_health_connect', 'whoop', 'garmin', 'fitbit', 'oura', 'strava', 'manual']).describe('Health data source provider'),
+  "samples": zod.array(zod.object({
+  "metricType": zod.string(),
+  "value": zod.number(),
+  "unit": zod.string().nullish(),
+  "startTime": zod.coerce.date().nullish(),
+  "endTime": zod.coerce.date().nullish(),
+  "timezone": zod.string().nullish(),
+  "sourceDevice": zod.string().nullish(),
+  "sourceApp": zod.string().nullish()
+}).describe('One raw health sample from a provider.'))
+})
+
+export const ImportHealthDataResponse = zod.object({
+  "provider": zod.string(),
+  "rawStored": zod.number(),
+  "metricsNormalized": zod.number(),
+  "daysAffected": zod.array(zod.string()),
+  "summariesUpserted": zod.number(),
+  "scoresRecomputed": zod.number()
+})
+
+
+/**
+ * @summary Re-aggregate stored metrics into daily summaries and recompute scores
+ */
+export const SyncHealthDataBody = zod.object({
+  "provider": zod.enum(['apple_health', 'google_health_connect', 'whoop', 'garmin', 'fitbit', 'oura', 'strava', 'manual']).optional().describe('Health data source provider')
+})
+
+export const SyncHealthDataResponse = zod.object({
+  "provider": zod.string().nullish(),
+  "syncedAt": zod.coerce.date(),
+  "daysAggregated": zod.number(),
+  "scoresRecomputed": zod.number()
+})
+
+
+/**
+ * @summary List normalized health metrics
+ */
+export const ListHealthMetricsQueryParams = zod.object({
+  "date": zod.date().optional(),
+  "metricType": zod.coerce.string().optional(),
+  "limit": zod.coerce.number().optional()
+})
+
+export const ListHealthMetricsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "provider": zod.enum(['apple_health', 'google_health_connect', 'whoop', 'garmin', 'fitbit', 'oura', 'strava', 'manual']).optional().describe('Health data source provider'),
+  "metricType": zod.string(),
+  "value": zod.number().nullish(),
+  "unit": zod.string().nullish(),
+  "startTime": zod.coerce.date().nullish(),
+  "endTime": zod.coerce.date().nullish(),
+  "timezone": zod.string().nullish(),
+  "sourceDevice": zod.string().nullish(),
+  "sourceApp": zod.string().nullish(),
+  "qualityScore": zod.number().nullish(),
+  "createdAt": zod.coerce.date()
+})
+export const ListHealthMetricsResponse = zod.array(ListHealthMetricsResponseItem)
+
+
+/**
+ * @summary Today's aggregated daily health summary
+ */
+export const GetHealthSummaryTodayResponse = zod.object({
+  "id": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "date": zod.coerce.date(),
+  "steps": zod.number().nullish(),
+  "activeEnergy": zod.number().nullish(),
+  "workoutsCount": zod.number().nullish(),
+  "exerciseMinutes": zod.number().nullish(),
+  "sleepDuration": zod.number().nullish(),
+  "deepSleep": zod.number().nullish(),
+  "remSleep": zod.number().nullish(),
+  "restingHr": zod.number().nullish(),
+  "avgHrv": zod.number().nullish(),
+  "respiratoryRate": zod.number().nullish(),
+  "spo2": zod.number().nullish(),
+  "vo2max": zod.number().nullish(),
+  "weight": zod.number().nullish(),
+  "bodyFat": zod.number().nullish(),
+  "trainingLoad": zod.number().nullish(),
+  "recoveryIndex": zod.number().nullish(),
+  "stressIndex": zod.number().nullish(),
+  "dataQualityScore": zod.number().nullish()
+})
+
+
+/**
+ * @summary Aggregated daily health summary for a date
+ */
+export const GetHealthSummaryByDateParams = zod.object({
+  "date": zod.date()
+})
+
+export const GetHealthSummaryByDateResponse = zod.object({
+  "id": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "date": zod.coerce.date(),
+  "steps": zod.number().nullish(),
+  "activeEnergy": zod.number().nullish(),
+  "workoutsCount": zod.number().nullish(),
+  "exerciseMinutes": zod.number().nullish(),
+  "sleepDuration": zod.number().nullish(),
+  "deepSleep": zod.number().nullish(),
+  "remSleep": zod.number().nullish(),
+  "restingHr": zod.number().nullish(),
+  "avgHrv": zod.number().nullish(),
+  "respiratoryRate": zod.number().nullish(),
+  "spo2": zod.number().nullish(),
+  "vo2max": zod.number().nullish(),
+  "weight": zod.number().nullish(),
+  "bodyFat": zod.number().nullish(),
+  "trainingLoad": zod.number().nullish(),
+  "recoveryIndex": zod.number().nullish(),
+  "stressIndex": zod.number().nullish(),
+  "dataQualityScore": zod.number().nullish()
+})
+
+
+/**
+ * @summary Today's Biological Score
+ */
+export const GetScoreTodayResponse = zod.object({
+  "id": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "date": zod.coerce.date(),
+  "foodloopLifeScore": zod.number().nullish(),
+  "biologicalScore": zod.number().nullish(),
+  "fuelScore": zod.number().nullish(),
+  "moveScore": zod.number().nullish(),
+  "recoverScore": zod.number().nullish(),
+  "mindScore": zod.number().nullish(),
+  "consistencyScore": zod.number().nullish(),
+  "lifestyleScore": zod.number().nullish(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Biological Score trend series
+ */
+export const ListScoreHistoryQueryParams = zod.object({
+  "window": zod.coerce.number().optional()
+})
+
+export const ListScoreHistoryResponseItem = zod.object({
+  "date": zod.coerce.date(),
+  "total": zod.number()
+})
+export const ListScoreHistoryResponse = zod.array(ListScoreHistoryResponseItem)
+
+
+/**
+ * @summary Deterministic explanation of the latest score
+ */
+export const GetScoreExplanationQueryParams = zod.object({
+  "date": zod.date().optional()
+})
+
+export const GetScoreExplanationResponse = zod.object({
+  "date": zod.coerce.date(),
+  "total": zod.number(),
+  "category": zod.string(),
+  "categoryLabel": zod.string(),
+  "interpretation": zod.string(),
+  "confidence": zod.number(),
+  "pillars": zod.array(zod.object({
+  "key": zod.enum(['recover', 'move', 'fuel', 'mind']),
+  "label": zod.string(),
+  "score": zod.number(),
+  "weight": zod.number()
+})),
+  "drivers": zod.array(zod.object({
+  "direction": zod.enum(['positive', 'negative']),
+  "pillar": zod.enum(['recover', 'move', 'fuel', 'mind']),
+  "metricKey": zod.string(),
+  "impact": zod.number(),
+  "title": zod.string(),
+  "explanation": zod.string(),
+  "recommendedAction": zod.string().nullish()
+}))
+})
+
+
+/**
+ * @summary Recompute scores from daily summaries
+ */
+export const RecomputeScoresBody = zod.object({
+  "dates": zod.array(zod.coerce.date()).optional()
+})
+
+export const RecomputeScoresResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "date": zod.coerce.date(),
+  "foodloopLifeScore": zod.number().nullish(),
+  "biologicalScore": zod.number().nullish(),
+  "fuelScore": zod.number().nullish(),
+  "moveScore": zod.number().nullish(),
+  "recoverScore": zod.number().nullish(),
+  "mindScore": zod.number().nullish(),
+  "consistencyScore": zod.number().nullish(),
+  "lifestyleScore": zod.number().nullish(),
+  "createdAt": zod.coerce.date()
+})
+export const RecomputeScoresResponse = zod.array(RecomputeScoresResponseItem)
+
+
+/**
+ * @summary Today's personalized recommendations
+ */
+export const ListRecommendationsTodayQueryParams = zod.object({
+  "date": zod.date().optional()
+})
+
+export const ListRecommendationsTodayResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "date": zod.coerce.date(),
+  "category": zod.string().nullish(),
+  "priority": zod.number().nullish(),
+  "recommendationText": zod.string(),
+  "reason": zod.string().nullish(),
+  "completed": zod.boolean(),
+  "createdAt": zod.coerce.date()
+})
+export const ListRecommendationsTodayResponse = zod.array(ListRecommendationsTodayResponseItem)
+
+
+/**
+ * @summary Generate and persist recommendations from the current score
+ */
+export const GenerateRecommendationsBody = zod.object({
+  "date": zod.coerce.date().nullish()
+})
+
+export const GenerateRecommendationsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "date": zod.coerce.date(),
+  "category": zod.string().nullish(),
+  "priority": zod.number().nullish(),
+  "recommendationText": zod.string(),
+  "reason": zod.string().nullish(),
+  "completed": zod.boolean(),
+  "createdAt": zod.coerce.date()
+})
+export const GenerateRecommendationsResponse = zod.array(GenerateRecommendationsResponseItem)
+
+
+/**
+ * @summary Mark a recommendation as completed
+ */
+export const CompleteRecommendationParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const CompleteRecommendationResponse = zod.object({
+  "id": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "date": zod.coerce.date(),
+  "category": zod.string().nullish(),
+  "priority": zod.number().nullish(),
+  "recommendationText": zod.string(),
+  "reason": zod.string().nullish(),
+  "completed": zod.boolean(),
+  "createdAt": zod.coerce.date()
+})
+
+
