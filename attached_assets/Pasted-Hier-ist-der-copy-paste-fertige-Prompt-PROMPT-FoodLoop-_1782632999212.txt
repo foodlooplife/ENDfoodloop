@@ -1,0 +1,548 @@
+Hier ist der copy-paste-fertige Prompt:
+
+⸻
+
+PROMPT: FoodLoop Home Screen komplett neu und moderner gestalten
+
+Du bist ein Weltklasse Product Designer, iOS UI/UX Designer, Motion Designer und Senior Frontend Engineer.
+Gestalte den FoodLoop Home Screen komplett neu. Der aktuelle Home Screen soll nicht nur verbessert, sondern als moderner, hochwertiger, Apple-inspirierter Health Operating System Startbildschirm neu gedacht werden.
+
+FoodLoop soll sich nicht wie eine normale Fitness-App anfühlen, sondern wie eine Premium-App von Apple, Whoop, Bevel, Strava, Superhuman und einer modernen AI-App kombiniert.
+
+Der Home Screen muss die wichtigste Frage des Nutzers sofort beantworten:
+
+„Wie geht es meinem Körper heute — und was soll ich jetzt tun?“
+
+⸻
+
+1. Grundidee des neuen Home Screens
+
+Der Home Screen soll der zentrale Startpunkt von FoodLoop sein.
+
+Er soll folgende Elemente kombinieren:
+
+* Daily Health Overview
+* FoodLoop Life Score
+* AI Daily Operating Plan
+* Quick Actions
+* AI Coach
+* Fuel / Move / Recover / Mind Übersicht
+* wichtigste Tagesempfehlung
+* nächster sinnvoller Schritt
+* moderner Shortcut-Button für schnelle Aktionen
+
+Der Screen darf nicht überladen wirken. Er muss extrem clean, hochwertig und sofort verständlich sein.
+
+Designrichtung:
+
+* Apple Style
+* schwarz-weiß
+* Premium Health-Tech
+* Dark Mode first
+* glassmorphism
+* weiche Schatten
+* moderne 3D Cards
+* animierte Score-Ringe
+* flüssige Übergänge
+* haptisches Feedback
+* dezente 4D-Microanimations
+* keine billige Fitness-App-Optik
+* kein überladenes Dashboard
+
+⸻
+
+2. Neuer Hero-Bereich oben
+
+Ganz oben soll ein extrem moderner Hero-Bereich stehen.
+
+Beispiel:
+
+Good morning, Benedict
+Your body is ready for a balanced day.
+
+Darunter:
+
+FoodLoop Life Score: 82
+
+Der Score soll als hochwertiger animierter Ring dargestellt werden.
+Beim Öffnen der App soll sich der Ring flüssig aufbauen.
+
+Unter dem Score steht eine kurze Interpretation:
+
+„Your recovery is stable, but your HRV is slightly below baseline. Focus on hydration, moderate movement and an early night.“
+
+Der Nutzer soll sofort verstehen:
+
+* wie sein Zustand heute ist
+* warum der Score so ist
+* was er heute tun sollte
+
+⸻
+
+3. Neuer zentraler Quick Action Button
+
+Baue einen auffälligen, modernen Quick Action Button.
+
+Dieser Button soll immer auf dem Home Screen sichtbar sein.
+
+Name:
+
+Quick Loop
+
+Oder alternativ:
+
++ Loop
+
+Der Button soll wie ein Premium Floating Action Button aussehen:
+
+* unten rechts oder zentral unten
+* rund oder pill-shaped
+* schwarz/weiß im Apple-Stil
+* leichter Glow
+* haptisches Feedback
+* flüssige Expansion
+* beim Tippen öffnet sich ein modernes Action Sheet / Radial Menu / Bottom Sheet
+
+Wenn der Nutzer auf den Button klickt, öffnet sich ein Menü mit schnellen Aktionen:
+
+Quick Actions
+
+1. Talk to AI Coach
+2. Log Food
+3. Start Workout
+4. Log Water
+5. Start Breathwork
+6. Check Recovery
+7. Scan Barcode
+8. Add Weight
+9. Start Sleep Routine
+10. Book Session
+11. Start Digital Recovery Mode
+12. Daily Check-in
+
+Das Menü soll extrem modern animiert sein.
+Keine langweilige Liste. Besser:
+
+* Floating Bottom Sheet
+* radial aufgeklappte Buttons
+* 3D Cards
+* Apple-like blur background
+* smooth spring animation
+* swipe down to close
+
+Beispiel:
+
+Nutzer tippt auf + Loop
+Hintergrund wird leicht unscharf
+Quick Actions fahren weich nach oben
+Nutzer kann sofort Food loggen, mit Coach sprechen oder Workout starten
+
+⸻
+
+4. AI Coach muss per Sprache nutzbar sein
+
+Der AI Coach darf nicht nur Chat sein.
+Baue zusätzlich eine Voice AI Coach Funktion.
+
+Der Nutzer muss mit dem Coach sprechen können.
+
+Funktionen:
+
+* Mikrofon-Button im Coach-Bereich
+* Sprachaufnahme starten
+* Nutzer spricht natürlich
+* Sprache wird in Text umgewandelt
+* AI Coach antwortet als Text
+* optional auch mit Voice Output
+* Verlauf wird im Coach gespeichert
+* wichtige Erkenntnisse fließen in Daily Plan und Scores ein
+
+Beispiel:
+
+Nutzer spricht:
+
+„Ich habe schlecht geschlafen und fühle mich müde. Soll ich heute trainieren?“
+
+Coach antwortet:
+
+„Deine HRV ist heute 9 % unter deiner Baseline und dein Schlaf war kürzer als üblich. Ich empfehle heute kein HIIT, sondern 30 Minuten Zone 2 oder Mobility. Fokus: Hydration, Protein und früher Schlaf.“
+
+Der Voice Coach soll auch über den Quick Action Button erreichbar sein:
+
++ Loop → Talk to AI Coach
+
+⸻
+
+5. AI Coach Card auf dem Home Screen
+
+Baue direkt auf dem Home Screen eine moderne Coach Card.
+
+Beispiel:
+
+AI Coach
+„Ask me what to eat, how to train, or how to recover today.“
+
+Buttons:
+
+* Speak
+* Chat
+* Today’s Recommendation
+
+Die Card soll aussehen wie ein hochwertiges Apple-Widget.
+
+Sie soll kontextuell sein:
+
+Wenn Recovery schlecht ist:
+
+„Want to adjust today’s training?“
+
+Wenn Ernährung fehlt:
+
+„Log your first meal to improve your Fuel Score.“
+
+Wenn Schlaf schlecht ist:
+
+„Start a 5-minute recovery protocol.“
+
+Wenn Abend ist:
+
+„Activate Digital Recovery Mode?“
+
+⸻
+
+6. Home Screen Struktur
+
+Baue den Home Screen in folgender Reihenfolge:
+
+1. Greeting + Status
+
+* Good morning / afternoon / evening
+* Name
+* kurzer Health-Zustand
+
+2. FoodLoop Life Score
+
+* großer Score Ring
+* Score 0–100
+* Trend zu gestern
+* wichtigste Ursache
+* wichtigste Aktion
+
+3. Next Best Action
+
+Eine zentrale Karte:
+
+Next Best Action
+„Do 30 minutes Zone 2 before 18:00.“
+Grund: „Your HRV is slightly low, but your sleep was stable.“
+
+Button:
+
+Start now
+
+4. Quick Loop Button
+
+Floating Button mit schnellen Aktionen:
+
+* Talk to AI Coach
+* Log Food
+* Start Workout
+* Log Water
+* Breathwork
+* Recovery Check
+* Sleep Routine
+* Book Session
+
+5. AI Coach Card
+
+* Speak
+* Chat
+* Recommendation
+
+6. Pillar Cards
+
+Vier kleine, hochwertige Cards:
+
+* Fuel
+* Move
+* Recover
+* Mind
+
+Jede Card zeigt:
+
+* Score
+* Status
+* wichtigste Empfehlung
+* Mini-Trend
+
+Beispiel:
+
+Fuel 74
+„Protein low today.“
+
+Move 82
+„Zone 2 recommended.“
+
+Recover 68
+„HRV below baseline.“
+
+Mind 79
+„Stress stable.“
+
+7. Today Timeline
+
+Eine elegante Tages-Timeline:
+
+* 08:00 Morning Check-in
+* 10:30 Hydration Reminder
+* 13:00 Lunch Recommendation
+* 17:30 Zone 2 Workout
+* 21:30 Sleep Routine
+* 22:00 Digital Recovery Mode
+
+8. Connect / Shop / Rewards Teaser
+
+Nur klein und elegant:
+
+* Recommended session
+* Relevant product
+* Challenge progress
+* Reward points
+
+Nicht zu dominant. Home bleibt Health-first.
+
+⸻
+
+7. Quick Loop Button im Detail
+
+Der Quick Loop Button ist ein zentrales Feature.
+
+Er soll sich wie ein intelligentes Control Center anfühlen.
+
+Wenn der Nutzer tippt, öffnet sich:
+
+Quick Loop Menu
+
+Top Actions
+
+* Talk to AI Coach
+* Log Food
+* Start Workout
+
+Health Actions
+
+* Log Water
+* Add Weight
+* Scan Barcode
+* Start Breathwork
+* Check Recovery
+
+Lifestyle Actions
+
+* Start Sleep Routine
+* Start Digital Recovery Mode
+* Book Session
+* Join Challenge
+
+Jede Aktion muss direkt funktionieren:
+
+* Log Food öffnet Kamera / Food Logging
+* Talk to AI Coach öffnet Voice Coach
+* Start Workout öffnet Move-Modul
+* Log Water öffnet schnellen Water Logger
+* Breathwork startet Atemübung
+* Book Session öffnet Connect
+* Sleep Routine startet Recover Flow
+* Digital Recovery Mode aktiviert App Blocking / Reminder Flow
+
+⸻
+
+8. Voice AI Coach technische Anforderungen
+
+Baue den Voice Coach modular.
+
+Benötigte Komponenten:
+
+* Speech-to-Text
+* AI Coach API
+* Text-to-Speech optional
+* Conversation Memory
+* Health Context Injection
+* Safety Guardrails
+* Medical Disclaimer Logic
+
+Mögliche Technologien:
+
+* iOS Speech Framework
+* Apple Speech Recognition
+* OpenAI Whisper API oder anderes STT
+* OpenAI Realtime / Chat API
+* ElevenLabs oder native Text-to-Speech optional
+* Backend Context Engine
+
+Der Coach soll Health-Kontext nutzen:
+
+* heutiger Score
+* Schlafdaten
+* HRV
+* Schritte
+* Workouts
+* Ernährung
+* Check-in
+* Ziele
+* Verletzungen
+* Recovery Status
+
+Aber immer datenschutzkonform und nur mit Zustimmung.
+
+⸻
+
+9. Beispiel für neuen Home Screen Text
+
+Nutze hochwertige, kurze Copy.
+
+Beispiel morgens:
+
+Good morning, Benedict
+Your body is ready for a controlled push.
+
+Life Score 82
+Recovery is stable. HRV is slightly below baseline.
+
+Next Best Action
+30 min Zone 2 before 18:00.
+This supports recovery without overloading your system.
+
+Buttons:
+
+Start Workout
+Talk to Coach
+
+Quick Button:
+
+* Loop
+
+Coach Card:
+
+AI Coach
+„Want to adjust your plan?“
+Speak · Chat
+
+Pillar Cards:
+
+Fuel 74 — Add protein
+Move 82 — Zone 2 today
+Recover 68 — Sleep early
+Mind 79 — Stress stable
+
+⸻
+
+10. Animationen
+
+Baue hochwertige Animationen:
+
+* Score Ring animiert beim Öffnen
+* Cards schweben leicht ein
+* Quick Button pulsiert dezent
+* Bottom Sheet fährt weich hoch
+* Buttons reagieren mit haptic feedback
+* Coach-Mikrofon animiert als Waveform
+* Voice Recording zeigt live Audio-Wellen
+* Timeline bewegt sich subtil
+* Pillar Cards reagieren auf Swipe / Tap
+* keine übertriebenen Effekte
+* alles premium und ruhig
+
+⸻
+
+11. Designregeln
+
+Der Home Screen muss:
+
+* extrem modern aussehen
+* sofort verständlich sein
+* nicht überladen sein
+* Apple-like wirken
+* schwarz-weiß bleiben
+* Health-first sein
+* KI sichtbar machen
+* Quick Actions sofort erreichbar machen
+* Voice Coach klar hervorheben
+* Scores emotional verständlich machen
+* täglich einen klaren Handlungsimpuls geben
+
+Vermeide:
+
+* zu viele Zahlen
+* billige Gamification
+* bunte Fitness-App-Optik
+* überladene Cards
+* unklare Icons
+* zu lange Texte
+* medizinisch riskante Aussagen
+* versteckte Hauptfunktionen
+
+⸻
+
+12. Technische Umsetzung
+
+Setze den Home Screen modular um.
+
+Komponenten:
+
+* HomeScreen
+* GreetingHeader
+* LifeScoreHero
+* NextBestActionCard
+* QuickLoopButton
+* QuickLoopMenu
+* AICoachCard
+* VoiceCoachModal
+* PillarScoreGrid
+* TodayTimeline
+* ConnectTeaser
+* RewardsTeaser
+
+State / Data:
+
+* todayScore
+* pillarScores
+* nextBestAction
+* dailyPlan
+* healthSummary
+* coachStatus
+* quickActions
+* timelineEvents
+* recoveryModeStatus
+
+APIs:
+
+* GET /api/scores/today
+* GET /api/coach/daily-plan
+* POST /api/coach/message
+* POST /api/coach/voice
+* POST /api/food/log
+* POST /api/workout/start
+* POST /api/recovery/breathwork/start
+* POST /api/recovery/digital-mode/start
+* GET /api/timeline/today
+
+⸻
+
+13. Ergebnis
+
+Das Ergebnis soll ein komplett neu gestalteter FoodLoop Home Screen sein, der sich wie das Zentrum eines Health Operating Systems anfühlt.
+
+Der Nutzer soll nach 3 Sekunden verstehen:
+
+1. Wie geht es mir heute?
+2. Was ist meine wichtigste Aktion?
+3. Wie spreche ich mit meinem AI Coach?
+4. Wie logge ich schnell Food, Wasser oder Training?
+5. Wie starte ich Recovery, Breathwork oder Digital Recovery Mode?
+
+Der Home Screen soll FoodLoop deutlich moderner, wertvoller und investorenfähiger machen.
+
+Ziel:
+
+FoodLoop Home wird nicht ein Dashboard. FoodLoop Home wird das tägliche Health Control Center des Nutzers.
