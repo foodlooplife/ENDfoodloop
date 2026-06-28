@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import { useGetBillingSubscription } from "@workspace/api-client-react";
 import { useRouter } from "expo-router";
 import { useClerk } from "@clerk/expo";
 import React from "react";
@@ -13,9 +14,10 @@ import {
   Text,
   View,
 } from "react-native";
+import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { withAlpha } from "@/components/ui";
+import { tapFeedback, withAlpha } from "@/components/ui";
 import { LEGAL_URLS, openLegalUrl } from "@/constants/legal";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { usePrivacyCenter } from "@/hooks/usePrivacyCenter";
@@ -31,6 +33,87 @@ const ROLE_LABELS: Record<string, string> = {
   physio: "Physiotherapeut",
   lab_partner: "Labor-Partner",
 };
+
+function PaymentFailureBanner() {
+  const c = useColors();
+  const router = useRouter();
+  const subQuery = useGetBillingSubscription();
+  const [dismissed, setDismissed] = React.useState(false);
+
+  const status = subQuery.data?.subscription?.status;
+  const isPastDue = status === "past_due" || status === "unpaid";
+
+  if (!isPastDue || dismissed) return null;
+
+  return (
+    <Animated.View entering={FadeInDown.duration(380)} style={{ marginBottom: 18 }}>
+      <View
+        style={{
+          backgroundColor: c.ink,
+          borderRadius: 16,
+          padding: 16,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 12,
+        }}
+      >
+        <View
+          style={{
+            width: 36,
+            height: 36,
+            borderRadius: 10,
+            backgroundColor: withAlpha("#FFFFFF", 0.12),
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Feather name="alert-circle" size={18} color="#fff" />
+        </View>
+
+        <Pressable
+          style={{ flex: 1 }}
+          onPress={() => {
+            tapFeedback();
+            router.push("/membership");
+          }}
+        >
+          <Text
+            style={{
+              fontFamily: "Inter_600SemiBold",
+              fontSize: 14,
+              color: "#fff",
+              lineHeight: 20,
+            }}
+          >
+            Zahlung fehlgeschlagen
+          </Text>
+          <Text
+            style={{
+              fontFamily: "Inter_400Regular",
+              fontSize: 12.5,
+              color: withAlpha("#FFFFFF", 0.75),
+              lineHeight: 18,
+              marginTop: 2,
+            }}
+          >
+            Deine Mitgliedschaft ist gefährdet. Jetzt Zahlungsmethode aktualisieren →
+          </Text>
+        </Pressable>
+
+        <Pressable
+          onPress={() => {
+            tapFeedback();
+            setDismissed(true);
+          }}
+          hitSlop={12}
+          style={{ padding: 4 }}
+        >
+          <Feather name="x" size={16} color={withAlpha("#FFFFFF", 0.5)} />
+        </Pressable>
+      </View>
+    </Animated.View>
+  );
+}
 
 export default function ProfileScreen() {
   const c = useColors();
@@ -114,6 +197,8 @@ export default function ProfileScreen() {
         }}
         showsVerticalScrollIndicator={false}
       >
+        <PaymentFailureBanner />
+
         {/* Profile header */}
         <View style={styles.profileHead}>
           <View style={[styles.avatar, { backgroundColor: c.ink }]}>
