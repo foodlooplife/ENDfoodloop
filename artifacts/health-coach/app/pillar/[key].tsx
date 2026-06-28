@@ -80,6 +80,7 @@ import {
   Exercise,
   FoodItem,
   FoodLog,
+  MealFavorite,
   MetricBreakdown,
   PillarKey,
   Protocol,
@@ -998,13 +999,46 @@ function GoalRow({
 
 function FuelTracker({ today }: { today: DayMetrics }) {
   const c = useColors();
-  const { addFoodLog, foodLogs, removeFoodLog } = useFoodLoop();
+  const {
+    addFoodLog,
+    foodLogs,
+    removeFoodLog,
+    mealFavorites,
+    saveMealFavorite,
+    removeMealFavorite,
+    logMealFavorite,
+  } = useFoodLoop();
   const [mealType, setMealType] = useState<MealType>("Frühstück");
   const [search, setSearch] = useState("");
   const [servings, setServings] = useState(1);
+  const [savingFor, setSavingFor] = useState<MealType | null>(null);
+  const [favName, setFavName] = useState("");
 
   const foods = foodProvider.list({ search }).slice(0, 8);
   const todays = foodLogs.filter((f) => f.date === today.date);
+
+  const saveFavorite = (mt: MealType) => {
+    const mealFoods = todays.filter((f) => f.mealType === mt);
+    if (!mealFoods.length) return;
+    const name = favName.trim() || mt;
+    saveMealFavorite({
+      name,
+      mealType: mt,
+      foods: mealFoods.map((f) => ({
+        foodItemId: f.foodItemId,
+        name: f.name,
+        servings: f.servings,
+        protein: f.protein,
+        carbs: f.carbs,
+        fat: f.fat,
+        fiber: f.fiber,
+        calories: f.calories,
+      })),
+    });
+    tapFeedback();
+    setSavingFor(null);
+    setFavName("");
+  };
 
   const totalP = todays.reduce((s, f) => s + f.protein, 0);
   const totalFi = todays.reduce((s, f) => s + f.fiber, 0);
@@ -1026,6 +1060,7 @@ function FuelTracker({ today }: { today: DayMetrics }) {
   };
 
   return (
+    <>
     <FeatureSection
       icon="edit-3"
       title="Mahlzeiten-Tracker"
@@ -1124,7 +1159,41 @@ function FuelTracker({ today }: { today: DayMetrics }) {
         <View style={{ gap: 8, marginTop: 4 }}>
           {MEAL_TYPES.filter((mt) => todays.some((f) => f.mealType === mt)).map((mt) => (
             <View key={mt} style={{ gap: 6 }}>
-              <Text style={[styles.trackerGroupLabel, { color: c.tertiary }]}>{mt}</Text>
+              <View style={styles.trackerGroupHeader}>
+                <Text style={[styles.trackerGroupLabel, { color: c.tertiary }]}>{mt}</Text>
+                <Pressable
+                  onPress={() => {
+                    tapFeedback();
+                    setFavName("");
+                    setSavingFor((cur) => (cur === mt ? null : mt));
+                  }}
+                  hitSlop={8}
+                  style={styles.favSaveLink}
+                >
+                  <Feather name="star" size={12} color={c.secondary} />
+                  <Text style={[styles.favSaveLinkText, { color: c.secondary }]}>
+                    {savingFor === mt ? "Abbrechen" : "Als Favorit"}
+                  </Text>
+                </Pressable>
+              </View>
+              {savingFor === mt && (
+                <View style={[styles.favSaveRow, { borderColor: c.border, backgroundColor: c.surfaceSunken }]}>
+                  <TextInput
+                    value={favName}
+                    onChangeText={setFavName}
+                    placeholder={`Name (z. B. „${mt} wie immer“)`}
+                    placeholderTextColor={c.tertiary}
+                    style={[styles.favNameInput, { color: c.ink }]}
+                  />
+                  <Pressable
+                    onPress={() => saveFavorite(mt)}
+                    style={({ pressed }) => [styles.libBtn, { backgroundColor: c.ink, borderColor: c.ink, opacity: pressed ? 0.8 : 1 }]}
+                  >
+                    <Feather name="check" size={13} color="#fff" />
+                    <Text style={[styles.libBtnText, { color: "#fff" }]}>Speichern</Text>
+                  </Pressable>
+                </View>
+              )}
               {todays
                 .filter((f) => f.mealType === mt)
                 .map((f) => (
@@ -1155,6 +1224,51 @@ function FuelTracker({ today }: { today: DayMetrics }) {
         </Text>
       )}
     </FeatureSection>
+
+    <FeatureSection
+      icon="star"
+      title="Favoriten"
+      tag="GESPEICHERT"
+      summary="Eigene Mahlzeiten als Favorit speichern und mit einem Tap erneut loggen."
+      defaultOpen={mealFavorites.length > 0}
+    >
+      {mealFavorites.length ? (
+        <View style={{ gap: 8 }}>
+          {mealFavorites.map((fav) => {
+            const p = fav.foods.reduce((s, x) => s + x.protein, 0);
+            const fi = fav.foods.reduce((s, x) => s + x.fiber, 0);
+            const cal = fav.foods.reduce((s, x) => s + x.calories, 0);
+            return (
+              <View key={fav.id} style={[styles.loggedRow, { backgroundColor: c.surfaceSunken }]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.loggedName, { color: c.ink }]}>{fav.name}</Text>
+                  <Text style={[styles.loggedMacros, { color: c.tertiary }]}>
+                    {fav.mealType} · {fav.foods.length} Lebensmittel · {p}g P · {fi}g Ballast. · {cal} kcal
+                  </Text>
+                </View>
+                <View style={styles.favActions}>
+                  <Pressable
+                    onPress={() => { tapFeedback(); logMealFavorite(fav.id); }}
+                    style={({ pressed }) => [styles.libBtn, { backgroundColor: c.ink, borderColor: c.ink, opacity: pressed ? 0.8 : 1 }]}
+                  >
+                    <Feather name="plus" size={13} color="#fff" />
+                    <Text style={[styles.libBtnText, { color: "#fff" }]}>Loggen</Text>
+                  </Pressable>
+                  <Pressable onPress={() => { tapFeedback(); removeMealFavorite(fav.id); }} hitSlop={8}>
+                    <Feather name="trash-2" size={16} color={c.tertiary} />
+                  </Pressable>
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      ) : (
+        <Text style={[styles.captionText, { color: c.tertiary }]}>
+          Noch keine Favoriten. Logge eine Mahlzeit und tippe „Als Favorit“, um sie hier zu speichern.
+        </Text>
+      )}
+    </FeatureSection>
+    </>
   );
 }
 
@@ -2318,6 +2432,34 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
     letterSpacing: 0.5,
   },
+  trackerGroupHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  favSaveLink: { flexDirection: "row", alignItems: "center", gap: 4 },
+  favSaveLinkText: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 11,
+    textTransform: "uppercase",
+    letterSpacing: 0.4,
+  },
+  favSaveRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  favNameInput: {
+    flex: 1,
+    fontFamily: "Inter_400Regular",
+    fontSize: 14,
+    padding: 0,
+  },
+  favActions: { flexDirection: "row", alignItems: "center", gap: 12 },
 
   microName: { fontFamily: "Inter_500Medium", fontSize: 13 },
   microPct: { fontFamily: "Inter_600SemiBold", fontSize: 12 },

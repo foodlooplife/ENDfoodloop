@@ -60,6 +60,7 @@ import {
   EventFeedback,
   FoodLog,
   LoggedMeal,
+  MealFavorite,
   MatchFeedback,
   PartnerSuggestion,
   PillarProtocolCompletion,
@@ -116,6 +117,7 @@ interface FoodLoopState {
   checkin: DailyCheckin | null;
   loggedMeals: LoggedMeal[];
   foodLogs: FoodLog[];
+  mealFavorites: MealFavorite[];
   workoutSessions: WorkoutSession[];
   runSessions: RunSession[];
   protocolCompletions: PillarProtocolCompletion[];
@@ -127,6 +129,9 @@ interface FoodLoopState {
   removeMeal: (id: string) => void;
   addFoodLog: (f: Omit<FoodLog, "id" | "at" | "date">) => void;
   removeFoodLog: (id: string) => void;
+  saveMealFavorite: (f: Omit<MealFavorite, "id" | "createdAt">) => void;
+  removeMealFavorite: (id: string) => void;
+  logMealFavorite: (id: string) => void;
   logWorkoutSession: (s: Omit<WorkoutSession, "id" | "at" | "date">) => void;
   removeWorkoutSession: (id: string) => void;
   logRunSession: (r: Omit<RunSession, "id" | "at" | "date">) => void;
@@ -194,6 +199,7 @@ interface Persisted {
   checkin: DailyCheckin | null;
   loggedMeals: LoggedMeal[];
   foodLogs: FoodLog[];
+  mealFavorites: MealFavorite[];
   workoutSessions: WorkoutSession[];
   runSessions: RunSession[];
   protocolCompletions: PillarProtocolCompletion[];
@@ -204,6 +210,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const [checkin, setCheckin] = useState<DailyCheckin | null>(null);
   const [loggedMeals, setLoggedMeals] = useState<LoggedMeal[]>([]);
   const [foodLogs, setFoodLogs] = useState<FoodLog[]>([]);
+  const [mealFavorites, setMealFavorites] = useState<MealFavorite[]>([]);
   const [workoutSessions, setWorkoutSessions] = useState<WorkoutSession[]>([]);
   const [runSessions, setRunSessions] = useState<RunSession[]>([]);
   const [protocolCompletions, setProtocolCompletions] = useState<
@@ -421,6 +428,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           // Executable-action history is kept in full (the History tab shows
           // past entries); the score effect is date-gated at compute time.
           if (p.foodLogs?.length) setFoodLogs(p.foodLogs);
+          if (p.mealFavorites?.length) setMealFavorites(p.mealFavorites);
           if (p.workoutSessions?.length) setWorkoutSessions(p.workoutSessions);
           if (p.runSessions?.length) setRunSessions(p.runSessions);
           if (p.protocolCompletions?.length)
@@ -463,6 +471,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         checkin,
         loggedMeals,
         foodLogs,
+        mealFavorites,
         workoutSessions,
         runSessions,
         protocolCompletions,
@@ -470,7 +479,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       };
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(() => {});
     },
-    [profile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, bookings, sessionRatings, partnerSuggestions, matchFeedback, onboarded, joinedChallenges, likedPosts, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, checkin, loggedMeals, foodLogs, workoutSessions, runSessions, protocolCompletions],
+    [profile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, bookings, sessionRatings, partnerSuggestions, matchFeedback, onboarded, joinedChallenges, likedPosts, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, checkin, loggedMeals, foodLogs, mealFavorites, workoutSessions, runSessions, protocolCompletions],
   );
 
   const submitCheckin = useCallback(
@@ -549,6 +558,62 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       });
     },
     [persist],
+  );
+
+  const saveMealFavorite = useCallback(
+    (f: Omit<MealFavorite, "id" | "createdAt">) => {
+      setMealFavorites((prev) => {
+        const next: MealFavorite[] = [
+          ...prev,
+          { ...f, id: uid(), createdAt: Date.now() },
+        ];
+        persist({ mealFavorites: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  const removeMealFavorite = useCallback(
+    (id: string) => {
+      setMealFavorites((prev) => {
+        const next = prev.filter((m) => m.id !== id);
+        persist({ mealFavorites: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  // Re-log a saved favorite: re-apply a FoodLog for each of its foods, dated to
+  // today so the macros flow into today's score (same path as addFoodLog).
+  const logMealFavorite = useCallback(
+    (id: string) => {
+      const fav = mealFavorites.find((m) => m.id === id);
+      if (!fav) return;
+      setFoodLogs((prev) => {
+        const date = baseHistory[baseHistory.length - 1].date;
+        const now = Date.now();
+        const added: FoodLog[] = fav.foods.map((food, i) => ({
+          foodItemId: food.foodItemId,
+          name: food.name,
+          mealType: fav.mealType,
+          servings: food.servings,
+          protein: food.protein,
+          carbs: food.carbs,
+          fat: food.fat,
+          fiber: food.fiber,
+          calories: food.calories,
+          id: uid(),
+          date,
+          at: now + i,
+        }));
+        const next = [...prev, ...added];
+        persist({ foodLogs: next });
+        return next;
+      });
+    },
+    [mealFavorites, persist, baseHistory],
   );
 
   const logWorkoutSession = useCallback(
@@ -993,6 +1058,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     setCheckin(null);
     setLoggedMeals([]);
     setFoodLogs([]);
+    setMealFavorites([]);
     setWorkoutSessions([]);
     setRunSessions([]);
     setProtocolCompletions([]);
@@ -1014,6 +1080,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       checkin: null,
       loggedMeals: [],
       foodLogs: [],
+      mealFavorites: [],
       workoutSessions: [],
       runSessions: [],
       protocolCompletions: [],
@@ -1056,6 +1123,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     checkin,
     loggedMeals,
     foodLogs,
+    mealFavorites,
     workoutSessions,
     runSessions,
     protocolCompletions,
@@ -1066,6 +1134,9 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     removeMeal,
     addFoodLog,
     removeFoodLog,
+    saveMealFavorite,
+    removeMealFavorite,
+    logMealFavorite,
     logWorkoutSession,
     removeWorkoutSession,
     logRunSession,

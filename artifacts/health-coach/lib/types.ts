@@ -766,6 +766,30 @@ export interface FoodLog {
   at: number;
 }
 
+/** One food inside a saved meal favorite (a re-loggable FoodLog payload). */
+export interface MealFavoriteFood {
+  foodItemId?: string; // optional link to the FoodItem library
+  name: string;
+  servings: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  fiber: number;
+  calories: number;
+}
+
+/**
+ * A user-saved, reusable meal — a named set of foods (with servings) for a
+ * given mealType. Re-logging a favorite re-applies addFoodLog for each food.
+ */
+export interface MealFavorite {
+  id: string;
+  name: string;
+  mealType: "Frühstück" | "Mittag" | "Abend" | "Snack";
+  foods: MealFavoriteFood[];
+  createdAt: number;
+}
+
 /** A completed pillar protocol — feeds the deterministic feedback loop. */
 export interface PillarProtocolCompletion {
   id: string;
