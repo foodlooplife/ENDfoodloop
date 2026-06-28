@@ -1,0 +1,880 @@
+Hier ist der copy-paste-fertige Prompt für Replit / Manus / Claude, damit FoodLoop ein ausführliches Onboarding und eine komplett neue, moderne Startseite/Home Experience bekommt:
+
+⸻
+
+PROMPT: FoodLoop Onboarding + neue Startseite perfekt bauen
+
+Baue für FoodLoop ein extrem hochwertiges, ausführliches und vollständig funktionsfähiges Onboarding-System sowie eine komplett neue Startseite/Home Experience im modernsten Apple-Design. Alles muss sich anfühlen wie eine Premium-App von Apple, Whoop, Bevel, Oura und einem High-End AI Health OS kombiniert – aber eigenständig als FoodLoop.
+
+FoodLoop ist kein einfacher Fitness-Tracker, sondern ein geschlossenes AI Health Operating System, das die vier Pillars Fuel, Move, Recover und Mind miteinander verbindet. Die Startseite muss diese vier Bereiche nicht nebeneinander isoliert darstellen, sondern als ein intelligentes, lernendes System zeigen: Fuel × Move × Recover × Mind = Biological Intelligence.
+
+Das Ziel ist: Der Nutzer versteht beim ersten Öffnen sofort, was FoodLoop macht, gibt im Onboarding alle wichtigen Daten ein, verbindet seine Datenquellen und landet danach auf einer Startseite, die jeden Tag konkret sagt: Was ist heute mit meinem Körper los? Was soll ich essen? Wie soll ich trainieren? Wie soll ich regenerieren? Wie geht es mir mental? Was ist die wichtigste Aktion des Tages?
+
+⸻
+
+1. Design-Richtung für die gesamte Experience
+
+Gestalte alles im hochwertigen, modernen Apple-Style:
+
+* schwarz-weißes Premium-Design
+* Glassmorphism
+* 3D Cards
+* flüssige 4D-artige Animationen
+* weiche Übergänge
+* Parallax-Effekte
+* Morphing-Animationen
+* haptisches Feedback
+* Microinteractions
+* große, ruhige Typografie
+* viel Weißraum
+* extrem saubere Icons
+* hochwertige Health-Visualisierungen
+* lebendige Score-Animationen
+* keine billigen Standard-Komponenten
+* keine bunten Fitness-App-Layouts
+* kein überladenes Dashboard
+
+Die App soll sich anfühlen wie ein biologisches Kontrollzentrum für den eigenen Körper.
+
+Jeder Screen braucht:
+
+* animierten Einstieg
+* klare Hierarchie
+* eine Hauptaktion
+* Kontext statt Datenmüll
+* hochwertige Transitions
+* echte Funktionalität
+* keine Dummy-Buttons
+* keine Platzhalter
+* echte Navigation
+* sauber gespeicherte Daten
+
+⸻
+
+2. Ausführliches Onboarding
+
+Erstelle ein mehrstufiges Onboarding, das sich hochwertig, ruhig und intelligent anfühlt. Es soll nicht wie ein Formular wirken, sondern wie ein personalisierter Health-Setup-Prozess.
+
+Onboarding-Struktur
+
+Das Onboarding soll folgende Phasen enthalten:
+
+1. Welcome
+2. Account Setup
+3. Gesundheitsziel
+4. Körperdaten
+5. Aktivitätslevel
+6. Ernährung
+7. Training
+8. Schlaf & Recovery
+9. Mentale Gesundheit
+10. Arbeitszeiten & Tagesrhythmus
+11. Wearables & Datenquellen
+12. Apple Health / Google Health Connect
+13. Datenschutz & Consent
+14. AI Health Profile Generierung
+15. Erste persönliche Empfehlung
+16. Übergang zur neuen Startseite
+
+⸻
+
+3. Welcome Screen
+
+Baue einen extrem hochwertigen Welcome Screen.
+
+Inhalt:
+
+Headline:
+“Your body. One intelligent loop.”
+
+Subline:
+“FoodLoop connects nutrition, movement, recovery and mind into one adaptive AI Health OS.”
+
+Elemente:
+
+* animiertes FoodLoop Logo
+* flüssiger Loop als 3D-Animation
+* vier Pillars erscheinen nacheinander: Fuel, Move, Recover, Mind
+* CTA: “Start your health profile”
+* Secondary CTA: “I already have an account”
+* dezente Hintergrundanimation, die wie biologische Datenströme wirkt
+
+Der Nutzer soll direkt verstehen: FoodLoop ist ein Premium-System, nicht einfach eine Tracking-App.
+
+⸻
+
+4. Account Setup
+
+Baue Registrierung und Login sauber ein:
+
+* E-Mail
+* Apple Login
+* Google Login
+* Passwortloser Login optional
+* Name
+* Geburtsdatum
+* Geschlecht
+* Land
+* Sprache
+* Zustimmung zu Datenschutz und Nutzungsbedingungen
+
+Alle Eingaben müssen validiert und gespeichert werden.
+
+⸻
+
+5. Gesundheitsziel
+
+Der Nutzer soll sein primäres Ziel auswählen:
+
+* Gewicht reduzieren
+* Muskeln aufbauen
+* Leistung steigern
+* besser schlafen
+* Stress reduzieren
+* Longevity verbessern
+* gesünder essen
+* Reha / Comeback
+* allgemeine Gesundheit verbessern
+
+Zusätzlich:
+
+* sekundäre Ziele auswählbar
+* Priorität per Drag & Drop sortierbar
+* AI erklärt kurz, wie FoodLoop das Ziel unterstützt
+* Ziel wird im Nutzerprofil gespeichert
+* Ziel beeinflusst Startseite, Empfehlungen und Scores
+
+Beispiel:
+“Because your priority is performance, FoodLoop will adapt your nutrition and training around recovery, HRV and daily readiness.”
+
+⸻
+
+6. Körperdaten
+
+Erfasse:
+
+* Größe
+* Gewicht
+* Zielgewicht
+* Körperfettanteil, falls bekannt
+* Muskelmasse, falls bekannt
+* Verletzungen
+* Erkrankungen optional
+* Medikamente optional
+* Allergien
+* Unverträglichkeiten
+
+Wichtig:
+
+* sensible Daten klar kennzeichnen
+* medizinischer Disclaimer
+* Nutzer kann Angaben überspringen
+* Daten später im Profil änderbar
+* Validierung für realistische Werte
+
+⸻
+
+7. Aktivitätslevel
+
+Erfasse:
+
+* Alltag überwiegend sitzend / aktiv / sehr aktiv
+* Schritte pro Tag, falls bekannt
+* Sporthäufigkeit pro Woche
+* Trainingsart
+* Berufliche Belastung
+* Stresslevel im Alltag
+* aktuelle Fitness-Einschätzung
+
+Die App soll daraus ein erstes Aktivitätsprofil erstellen.
+
+⸻
+
+8. Ernährung/Fuel-Onboarding
+
+Erfasse ausführlich:
+
+* Ernährungstyp: omnivor, vegetarisch, vegan, pescetarisch, low carb, high protein
+* Kalorienziel bekannt oder automatisch berechnen
+* Proteinpräferenz
+* Anzahl Mahlzeiten pro Tag
+* Frühstück ja/nein
+* Fastenfenster
+* Koffeinkonsum
+* Wasserziel
+* Lieblingslebensmittel
+* No-Go-Lebensmittel
+* Allergien
+* Unverträglichkeiten
+* Kochzeit pro Tag
+* Budget
+* Ziel: Fat Loss, Muskelaufbau, Performance, Longevity, Energie, Verdauung
+* Supplemente, die bereits genommen werden
+
+Danach muss FoodLoop ein erstes Fuel-Profil erstellen:
+
+* geschätzter Kalorienbedarf
+* Protein-Ziel
+* Makro-Verteilung
+* erste Mahlzeitenempfehlung
+* potenzielle Mikronährstoff-Lücken
+* sinnvoller Mahlzeitenrhythmus
+
+⸻
+
+9. Move-Onboarding
+
+Erfasse:
+
+* Trainingsziel
+* Sportarten
+* Gym vorhanden ja/nein
+* Equipment
+* aktuelles Fitnesslevel
+* Trainingshäufigkeit
+* bevorzugte Trainingsdauer
+* Verletzungen
+* Reha-Bedarf
+* Lauflevel
+* Kraftlevel
+* Mobilität
+* VO2max, falls bekannt
+* geplante Wettkämpfe oder Ziele
+
+Danach erstellt FoodLoop ein erstes Move-Profil:
+
+* Trainingsfrequenz
+* Belastbarkeit
+* empfohlene Intensität
+* erster Trainingsvorschlag
+* Risiko für Überlastung, falls Daten vorhanden
+
+⸻
+
+10. Recover-Onboarding
+
+Erfasse:
+
+* durchschnittliche Schlafdauer
+* Schlafenszeit
+* Aufwachzeit
+* Schlafqualität
+* Einschlafprobleme
+* nächtliches Aufwachen
+* Alkohol am Abend
+* Koffein nach 14 Uhr
+* Erholungsgefühl morgens
+* HRV-Daten, falls vorhanden
+* Ruhepuls, falls vorhanden
+* Krankheitssymptome optional
+
+Danach erstellt FoodLoop ein erstes Recover-Profil:
+
+* Schlafziel
+* empfohlene Schlafenszeit
+* Recovery-Risiken
+* erste Erholungsempfehlung
+
+⸻
+
+11. Mind-Onboarding
+
+Erfasse:
+
+* aktuelles Stresslevel
+* Fokuslevel
+* Energielevel
+* Stimmung
+* mentale Belastung
+* Burnout-Risiko-Selbsteinschätzung
+* Atemübungen Interesse
+* Meditation Interesse
+* Journaling Interesse
+* gewünschter Coaching-Stil
+
+Coaching-Stile:
+
+* direkt
+* motivierend
+* ruhig
+* wissenschaftlich
+* sehr kurz
+* ausführlich
+
+Danach erstellt FoodLoop ein erstes Mind-Profil:
+
+* Stress-Baseline
+* Fokus-Empfehlung
+* täglicher Check-in-Rhythmus
+* passende Mind-Protokolle
+
+⸻
+
+12. Arbeitszeiten & Tagesrhythmus
+
+Baue ein eigenes Onboarding-Modul für Arbeitszeiten und Alltag.
+
+Erfasse:
+
+* normale Arbeitstage
+* Arbeitsbeginn
+* Arbeitsende
+* Pausenzeiten
+* Schichtarbeit ja/nein
+* Homeoffice ja/nein
+* Pendelzeit
+* bevorzugte Trainingszeit
+* bevorzugte Essenszeiten
+* soziale Verpflichtungen
+* Abendroutine
+* Wochenende anders ja/nein
+
+Diese Daten müssen direkt genutzt werden für:
+
+* Mahlzeiten-Timing
+* Trainingsempfehlungen
+* Recovery-Protokolle
+* Koffein-Timing
+* Schlafenszeit
+* Mind-Check-ins
+* Push Notifications
+* Tagesplanung
+
+Beispiel:
+“Since you work from 09:00 to 18:00 and prefer training after work, FoodLoop will place your main carbohydrate intake before your evening session and avoid late heavy meals.”
+
+⸻
+
+13. Wearables & Datenquellen
+
+Baue eine hochwertige Verbindungsseite für:
+
+* Apple HealthKit
+* Google Health Connect
+* Garmin
+* Whoop
+* Oura
+* Fitbit
+* Polar
+* Strava
+* MyFitnessPal
+* Smart Scale
+* KardiaMobile
+* CGM optional
+
+Der Nutzer soll sehen:
+
+* welche Daten verbunden werden
+* welche Features dadurch freigeschaltet werden
+* welche Pillars davon profitieren
+* welche Daten fehlen
+* welche Funktionen auch ohne Wearable funktionieren
+
+Beispiel:
+“Connect Apple Health to unlock passive activity, sleep and HRV insights.”
+
+⸻
+
+14. Datenschutz & Consent
+
+Baue einen extrem vertrauenswürdigen Consent-Flow.
+
+Der Nutzer muss einzeln zustimmen können für:
+
+* Gesundheitsdaten
+* Wearable-Daten
+* Ernährungsdaten
+* Standort optional
+* Push Notifications
+* Shop-Personalisierung
+* Forschung / anonymisierte Daten optional
+* B2B / Corporate aggregierte Auswertung optional
+
+Wichtig:
+
+* alles DSGVO-konform formulieren
+* keine versteckte Zustimmung
+* klare Sprache
+* jederzeit widerrufbar
+* Datenexport
+* Datenlöschung
+* EU-Speicherung
+* keine Werbeweitergabe
+* sensible Gesundheitsdaten getrennt behandeln
+
+⸻
+
+15. AI Health Profile Generierung
+
+Nach dem Onboarding soll ein hochwertiger Generierungs-Screen erscheinen.
+
+Animation:
+
+* FoodLoop analysiert die vier Pillars
+* Fuel, Move, Recover, Mind werden nacheinander verbunden
+* Datenpunkte fließen in einen zentralen Biological Score
+* ein animierter Loop schließt sich
+* danach erscheint: “Your first Health Profile is ready.”
+
+Berechne initial:
+
+* Fuel Baseline
+* Move Baseline
+* Recover Baseline
+* Mind Baseline
+* initialer Biological Score
+* wichtigste Handlung des Tages
+* erste Empfehlungen
+
+Falls noch zu wenig Daten vorhanden sind, zeige klar:
+
+“Your score will become more accurate as FoodLoop learns from your data.”
+
+⸻
+
+16. Neue Startseite / Home Experience
+
+Baue eine komplett neue Startseite. Sie ist der wichtigste Screen der gesamten App.
+
+Die Startseite soll nicht einfach viele Karten zeigen, sondern wie ein tägliches AI Health Command Center funktionieren.
+
+⸻
+
+17. Home Screen Aufbau
+
+Die Startseite besteht aus:
+
+1. Personal Greeting
+2. Biological Score Hero
+3. Today’s Main Insight
+4. One Action That Matters
+5. Four Pillar Cards
+6. Daily Plan Timeline
+7. AI Coach Quick Access
+8. Quick Action Button
+9. Wearable Sync Status
+10. Trends & Progress
+11. Shop / Recommendation Teaser nur wenn sinnvoll
+
+⸻
+
+18. Personal Greeting
+
+Oben:
+
+“Good morning, Benedict.”
+
+Darunter dynamisch:
+
+* “Your recovery is slightly reduced today.”
+* “Today is a strong day for performance.”
+* “Your sleep was low, so FoodLoop adjusted your nutrition and training.”
+* “You are on track. Keep your rhythm.”
+
+Der Text muss abhängig sein von:
+
+* Uhrzeit
+* Schlaf
+* HRV
+* Stress
+* Training gestern
+* Ernährung gestern
+* Arbeitszeit heute
+* Wetter optional
+* Nutzerziel
+
+⸻
+
+19. Biological Score Hero
+
+Der Biological Score ist das Zentrum der Startseite.
+
+Baue eine extrem hochwertige, neue Animation:
+
+* kein normaler Ring
+* organische 3D-Loop-Struktur
+* flüssiges Morphing
+* Score 0–100
+* schwarz-weiß mit subtiler Tiefe
+* Partikel / Datenpunkte bewegen sich hinein
+* bei Verbesserung pulsiert der Loop leicht
+* bei schlechterem Score wirkt der Loop ruhiger und dichter
+* Tap öffnet Detailanalyse
+
+Zeige:
+
+* aktueller Score
+* Veränderung zu gestern
+* Confidence Level
+* wichtigste Einflussfaktoren
+* Kurzinterpretation
+
+Beispiel:
+
+“Biological Score: 78
+-4 vs yesterday
+Main driver: low sleep duration and late meal timing.”
+
+⸻
+
+20. Today’s Main Insight
+
+Direkt unter dem Score soll eine große AI Insight Card erscheinen.
+
+Beispiele:
+
+* “Your body needs recovery today, not intensity.”
+* “Your nutrition was strong yesterday, but sleep reduced your readiness.”
+* “You are under-fueled for today’s training load.”
+* “Your stress trend is rising. Move your hardest task before 14:00.”
+* “Protein and hydration are your highest leverage actions today.”
+
+Diese Insight muss aus Fuel, Move, Recover und Mind kombiniert werden.
+
+⸻
+
+21. One Action That Matters
+
+Baue eine Karte mit genau einer wichtigsten Aktion des Tages.
+
+Beispiele:
+
+* “Eat 40g protein before 10:00.”
+* “Do Zone 2 instead of HIIT today.”
+* “Take a 10-minute walk after lunch.”
+* “No caffeine after 13:30.”
+* “Go to bed by 22:45.”
+* “Do 3 minutes breathing before your next meeting.”
+
+Diese Aktion muss:
+
+* ausführbar sein
+* klein genug sein
+* messbar sein
+* direkt mit dem Score verbunden sein
+* nach Erledigung abhaken können
+* mit haptischem Feedback belohnt werden
+
+⸻
+
+22. Vier Pillar Cards
+
+Erstelle vier hochwertige Karten:
+
+Fuel Card
+
+Zeigt:
+
+* Fuel Score
+* Kalorienstatus
+* Proteinstatus
+* Wasserstatus
+* nächster Ernährungsvorschlag
+* Button: “Log food”
+* Button: “What should I eat?”
+
+Move Card
+
+Zeigt:
+
+* heutige Trainingsempfehlung
+* Belastbarkeit
+* Schritte
+* Trainingsstatus
+* Button: “Start workout”
+* Button: “Open plan”
+
+Recover Card
+
+Zeigt:
+
+* Schlafdauer
+* HRV / Recovery
+* Ruhepuls
+* Erholungsempfehlung
+* Button: “Recovery protocol”
+
+Mind Card
+
+Zeigt:
+
+* Stresslevel
+* Fokusstatus
+* Stimmung
+* Check-in
+* Atemübung
+* Button: “Talk to coach”
+
+Jede Karte muss animiert sein und sich beim Öffnen flüssig in die Detailseite transformieren.
+
+⸻
+
+23. Daily Plan Timeline
+
+Baue eine Tages-Timeline:
+
+* Aufstehen
+* Frühstück
+* Arbeit
+* Koffein-Cutoff
+* Training
+* Mittagessen
+* Bewegungspause
+* Abendessen
+* Mind-Check-in
+* Schlafroutine
+
+Die Timeline muss aus Onboarding, Arbeitszeiten, Kalender, Trainingsziel, Schlaf und Ernährung berechnet werden.
+
+Beispiel:
+
+08:00 Wake
+08:30 Protein breakfast
+10:30 Focus block
+12:30 Lunch + 10 min walk
+17:45 Zone 2 workout
+20:00 Light dinner
+22:30 Sleep routine
+
+⸻
+
+24. Quick Action Button
+
+Baue einen zentralen Floating Action Button.
+
+Beim Tippen öffnet sich ein modernes Action-Menü mit:
+
+* Food loggen
+* Barcode scannen
+* Mahlzeit fotografieren
+* Workout starten
+* Check-in machen
+* AI Coach öffnen
+* Wasser loggen
+* Supplement eintragen
+* Gewicht eintragen
+* Symptome eintragen
+* Atemübung starten
+
+Das Menü soll hochwertig animiert erscheinen, mit Blur, Depth und weichem Spring-Effekt.
+
+⸻
+
+25. AI Coach auf der Startseite
+
+Der AI Coach muss dauerhaft leicht erreichbar sein.
+
+Funktionen:
+
+* Textchat
+* Voice Input
+* “Ask FoodLoop anything”
+* Schnellfragen
+* kontextbasierte Antwort
+* Zugriff auf heutige Daten
+* Zugriff auf Ziele
+* Zugriff auf Onboarding-Profil
+* Zugriff auf alle Pillars
+
+Schnellfragen:
+
+* “What should I eat now?”
+* “Should I train today?”
+* “Why is my score lower?”
+* “How can I improve today?”
+* “Plan my day.”
+* “Analyze my week.”
+
+⸻
+
+26. Wetteranzeige
+
+Baue eine dezente Wetteranzeige auf der Startseite ein.
+
+Sie soll genutzt werden für:
+
+* Laufempfehlungen
+* Outdoor-Training
+* Vitamin-D-Hinweise
+* Hydration
+* Hitze-/Kältebelastung
+* Schlafempfehlungen
+* Tagesplanung
+
+Beispiel:
+
+“18°C and cloudy — good conditions for Zone 2 outdoor training.”
+
+Wetter darf nicht dominant sein, sondern intelligent in Empfehlungen einfließen.
+
+⸻
+
+27. Animationen
+
+Überall müssen hochwertige Animationen eingebaut werden:
+
+* Onboarding Progress Morphing
+* Pillar Reveal Animation
+* Biological Score Loop
+* Card Expansion
+* Floating Action Menu
+* AI Typing Motion
+* Data Stream Background
+* Microinteractions
+* Haptic Success Feedback
+* Swipe Transitions
+* Tab Bar Morphing
+* Pull-to-refresh Animation
+* Loading Skeletons
+* Empty State Animationen
+
+Animationen müssen elegant sein, nicht verspielt oder billig.
+
+⸻
+
+28. Navigation
+
+Baue eine moderne Navigation:
+
+Bottom Navigation:
+
+* Home
+* Fuel
+* Move
+* Recover
+* Mind
+* Coach
+
+Optional über Floating Hub:
+
+* Shop
+* Connect
+* Profile
+* Reports
+* Settings
+
+Die Startseite muss der zentrale Einstieg bleiben.
+
+⸻
+
+29. Technische Anforderungen
+
+Setze alles sauber um:
+
+* echtes State Management
+* gespeichertes Onboarding-Profil
+* persistente Nutzerdaten
+* Loading States
+* Error States
+* Empty States
+* Offline Handling
+* API-ready Architektur
+* sauberes Komponenten-System
+* wiederverwendbare UI-Komponenten
+* Score Engine vorbereitet
+* Apple Health / Health Connect vorbereitet
+* Wetter-API vorbereitet
+* Notification-System vorbereitet
+* Consent-System vorbereitet
+* keine hardcoded Fake-Daten außer Demo-Modus
+
+⸻
+
+30. Datenmodell
+
+Erstelle mindestens folgende Datenstrukturen:
+
+* UserProfile
+* HealthGoal
+* OnboardingAnswer
+* WorkSchedule
+* NutritionProfile
+* TrainingProfile
+* RecoveryProfile
+* MindProfile
+* ConnectedDevice
+* ConsentSettings
+* DailyHealthSnapshot
+* BiologicalScore
+* PillarScore
+* DailyRecommendation
+* DailyTimelineItem
+* CoachMessage
+* QuickAction
+* WeatherContext
+
+⸻
+
+31. Logik für die Startseite
+
+Die Startseite darf nicht statisch sein.
+
+Sie muss sich täglich anpassen anhand von:
+
+* Schlaf
+* HRV
+* Ruhepuls
+* Stress
+* Aktivität
+* Training
+* Ernährung
+* Wasser
+* Supplemente
+* Arbeitszeiten
+* Wetter
+* Ziel
+* Tageszeit
+* Nutzerverhalten
+* Check-in
+* Wearable-Sync
+
+Wenn Daten fehlen, soll die App intelligente Fallbacks nutzen und erklären, welche Verbindung den Score verbessert.
+
+⸻
+
+32. Demo-Modus
+
+Falls noch keine echten APIs verbunden sind, baue einen hochwertigen Demo-Modus:
+
+* Demo-Daten klar gekennzeichnet
+* Nutzer kann Demo überspringen
+* alle Screens funktionieren
+* keine leeren Bereiche
+* später leicht durch echte APIs ersetzbar
+
+⸻
+
+33. Qualitätsanforderung
+
+Das Ergebnis muss so gut sein, dass es als App-Store-reifer Premium-Prototyp gezeigt werden kann.
+
+Wichtig:
+
+* keine toten Buttons
+* keine kaputten Navigationen
+* keine schlechten Animationen
+* keine Standard-Optik
+* keine überladene Startseite
+* keine generischen Texte
+* keine unlogischen Empfehlungen
+* kein billiger Fitness-App-Look
+
+Alles muss hochwertig, ruhig, intelligent, modern und extrem professionell wirken.
+
+⸻
+
+34. Finales Ziel
+
+Baue FoodLoop so, dass der Nutzer nach dem Onboarding denkt:
+
+“Diese App versteht meinen Körper besser als jede andere App.”
+
+Die neue Startseite muss jeden Tag beantworten:
+
+1. Wie geht es meinem Körper heute?
+2. Warum ist das so?
+3. Was soll ich konkret tun?
+4. Wie hängen Ernährung, Bewegung, Erholung und Mind zusammen?
+5. Was verbessert meinen Biological Score heute am stärksten?
+
+FoodLoop soll sich anfühlen wie das modernste AI Health Command Center der Welt.
