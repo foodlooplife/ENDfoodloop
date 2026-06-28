@@ -42,6 +42,23 @@ import {
   isWhoopConfigured,
   WHOOP_GRANTED_PERMISSIONS,
 } from "../lib/health/wearable/whoop";
+import {
+  buildGarminAuthUrl,
+  exchangeGarminCode,
+  refreshGarminToken,
+  fetchGarminSamples,
+  generateGarminPkce,
+  isGarminConfigured,
+  GARMIN_GRANTED_PERMISSIONS,
+} from "../lib/health/wearable/garmin";
+import {
+  buildFitbitAuthUrl,
+  exchangeFitbitCode,
+  refreshFitbitToken,
+  fetchFitbitSamples,
+  isFitbitConfigured,
+  FITBIT_GRANTED_PERMISSIONS,
+} from "../lib/health/wearable/fitbit";
 import type { RawSample } from "../lib/health/normalize";
 
 const router: IRouter = Router();
@@ -69,6 +86,8 @@ interface StatePayload {
   provider: string;
   ts: number;
   demo?: boolean;
+  /** PKCE code_verifier (Garmin OAuth 2.0 PKCE). Signed, short-lived. */
+  cv?: string;
 }
 
 /** Reason a signed state failed to verify — used for diagnostics + deep-link. */
@@ -360,8 +379,27 @@ router.get("/oauth/url", requireAuth, async (req, res) => {
       const demoState = signState({ userId, provider, ts: Date.now(), demo: true });
       authUrl = `${origin}/api/health/oauth/demo-connect?state=${encodeURIComponent(demoState)}`;
     }
+  } else if (provider === "garmin") {
+    if (isGarminConfigured()) {
+      // OAuth 2.0 PKCE: stash the verifier in the signed (tamper-proof) state.
+      const { verifier, challenge } = generateGarminPkce();
+      const pkceState = signState({ userId, provider, ts: Date.now(), cv: verifier });
+      authUrl = buildGarminAuthUrl(callbackUrl, pkceState, challenge);
+    } else {
+      demoMode = true;
+      const demoState = signState({ userId, provider, ts: Date.now(), demo: true });
+      authUrl = `${origin}/api/health/oauth/demo-connect?state=${encodeURIComponent(demoState)}`;
+    }
+  } else if (provider === "fitbit") {
+    if (isFitbitConfigured()) {
+      authUrl = buildFitbitAuthUrl(callbackUrl, state);
+    } else {
+      demoMode = true;
+      const demoState = signState({ userId, provider, ts: Date.now(), demo: true });
+      authUrl = `${origin}/api/health/oauth/demo-connect?state=${encodeURIComponent(demoState)}`;
+    }
   } else {
-    // garmin, fitbit, strava — demo mode only (no live API integration yet)
+    // strava — demo mode only (fitness-tracking platform, not a health API)
     demoMode = true;
     const demoState = signState({ userId, provider, ts: Date.now(), demo: true });
     authUrl = `${origin}/api/health/oauth/demo-connect?state=${encodeURIComponent(demoState)}`;
@@ -414,6 +452,20 @@ router.get("/oauth/callback", async (req, res) => {
       const tokens = await exchangeWhoopCode(code, callbackUrl);
       samples = await fetchWhoopSamples(tokens.accessToken, since);
       grantedPermissions = WHOOP_GRANTED_PERMISSIONS;
+      await upsertConnection(userId, provider, tokens.accessToken, tokens.refreshToken, tokens.expiresAt, grantedPermissions);
+    } else if (provider === "garmin") {
+      if (!payload.cv) {
+        res.status(400).send(errorPage("Fehlender PKCE-Code. Bitte erneut verbinden."));
+        return;
+      }
+      const tokens = await exchangeGarminCode(code, callbackUrl, payload.cv);
+      samples = await fetchGarminSamples(tokens.accessToken, since);
+      grantedPermissions = GARMIN_GRANTED_PERMISSIONS;
+      await upsertConnection(userId, provider, tokens.accessToken, tokens.refreshToken, tokens.expiresAt, grantedPermissions);
+    } else if (provider === "fitbit") {
+      const tokens = await exchangeFitbitCode(code, callbackUrl);
+      samples = await fetchFitbitSamples(tokens.accessToken, since);
+      grantedPermissions = FITBIT_GRANTED_PERMISSIONS;
       await upsertConnection(userId, provider, tokens.accessToken, tokens.refreshToken, tokens.expiresAt, grantedPermissions);
     } else {
       res.status(400).send(errorPage("Unbekannter Anbieter."));
@@ -487,9 +539,9 @@ function demoPermissionsFor(provider: string): string[] {
     case "whoop":
       return WHOOP_GRANTED_PERMISSIONS;
     case "garmin":
-      return ["steps", "active_energy", "exercise_minutes", "hrv", "resting_hr", "vo2max", "stress_index", "workouts_count"];
+      return GARMIN_GRANTED_PERMISSIONS;
     case "fitbit":
-      return ["steps", "active_energy", "sleep_duration", "resting_hr", "spo2", "exercise_minutes"];
+      return FITBIT_GRANTED_PERMISSIONS;
     case "strava":
       return ["exercise_minutes", "active_energy", "workouts_count", "training_load", "vo2max"];
     default:
@@ -557,6 +609,30 @@ router.post("/wearable-sync", requireAuth, requireConsent("wearable_sync"), asyn
               updatedAt: new Date(),
             })
             .where(eq(healthConnectionsTable.id, conn.id));
+        } else if (provider === "garmin") {
+          const fresh = await refreshGarminToken(refreshToken);
+          accessToken = fresh.accessToken;
+          await db
+            .update(healthConnectionsTable)
+            .set({
+              accessTokenEncrypted: encryptToken(fresh.accessToken),
+              refreshTokenEncrypted: encryptToken(fresh.refreshToken),
+              expiresAt: fresh.expiresAt,
+              updatedAt: new Date(),
+            })
+            .where(eq(healthConnectionsTable.id, conn.id));
+        } else if (provider === "fitbit") {
+          const fresh = await refreshFitbitToken(refreshToken);
+          accessToken = fresh.accessToken;
+          await db
+            .update(healthConnectionsTable)
+            .set({
+              accessTokenEncrypted: encryptToken(fresh.accessToken),
+              refreshTokenEncrypted: encryptToken(fresh.refreshToken),
+              expiresAt: fresh.expiresAt,
+              updatedAt: new Date(),
+            })
+            .where(eq(healthConnectionsTable.id, conn.id));
         }
       }
 
@@ -564,8 +640,12 @@ router.post("/wearable-sync", requireAuth, requireConsent("wearable_sync"), asyn
         samples = await fetchOuraSamples(accessToken, since);
       } else if (provider === "whoop") {
         samples = await fetchWhoopSamples(accessToken, since);
+      } else if (provider === "garmin") {
+        samples = await fetchGarminSamples(accessToken, since);
+      } else if (provider === "fitbit") {
+        samples = await fetchFitbitSamples(accessToken, since);
       } else {
-        // garmin/fitbit/strava: demo data only for now
+        // strava: demo data only (no live health API integration)
         samples = generateDemoSamples(userId, provider);
       }
     }
