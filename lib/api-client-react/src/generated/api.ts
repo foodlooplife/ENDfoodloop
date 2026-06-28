@@ -20,6 +20,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AdminOverviewResponse,
   AuditLogEntry,
   BillingPlansResponse,
   BillingSubscriptionResponse,
@@ -31,8 +32,10 @@ import type {
   CoachTextResponse,
   ConsentBlock,
   ConsentMutationRequest,
+  ContentReport,
   DailyHealthSummary,
   ErrorResponse,
+  FeatureFlag,
   GetScoreExplanationParams,
   GetWearableOAuthUrlParams,
   HealthConnectInput,
@@ -47,28 +50,38 @@ import type {
   HealthStatus,
   HealthSyncInput,
   HealthSyncResult,
+  ListContentReportsParams,
   ListHealthMetricsParams,
+  ListPrivacyRequestsParams,
   ListRecommendationsTodayParams,
   ListScoreHistoryParams,
   MailSendResult,
   NotificationSendResult,
+  PartnerRecommendation,
   PillarProtocolResponse,
   PortalRequest,
   PortalResponse,
   PrivacyConnection,
   PrivacyExport,
+  PrivacyRequest,
   PushToken,
   PushTokenInput,
   PushTokenRef,
   Recommendation,
   RecommendationGenerateInput,
   ReminderInput,
+  ResolveContentReportRequest,
+  RewardTrigger,
   Score,
   ScoreExplanation,
   ScorePoint,
   ScoreRecomputeInput,
+  SetFeatureFlagRequest,
+  TriggerRewardRequest,
+  UpdatePrivacyRequestRequest,
   UpdateUserRequest,
   UpgradeRequiredResponse,
+  UpsertPartnerRecommendationRequest,
   User,
   WearableOAuthUrl,
   WearableSyncInput,
@@ -406,6 +419,836 @@ export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TErr
 
 
 
+
+export const getGetAdminOverviewUrl = () => {
+
+
+
+
+  return `/api/admin/overview`
+}
+
+/**
+ * Returns aggregated, privacy-safe operating KPIs (users, partners, sessions, revenue, open moderation + privacy queues). Personal cohort rows are suppressed below the k-anonymity threshold (n≥10).
+ * @summary Aggregated operating KPIs (admin only)
+ */
+export const getAdminOverview = async ( options?: RequestInit): Promise<AdminOverviewResponse> => {
+
+  return customFetch<AdminOverviewResponse>(getGetAdminOverviewUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminOverviewQueryKey = () => {
+    return [
+    `/api/admin/overview`
+    ] as const;
+    }
+
+
+export const getGetAdminOverviewQueryOptions = <TData = Awaited<ReturnType<typeof getAdminOverview>>, TError = ErrorType<ErrorResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminOverview>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminOverviewQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminOverview>>> = ({ signal }) => getAdminOverview({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminOverview>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAdminOverviewQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminOverview>>>
+export type GetAdminOverviewQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Aggregated operating KPIs (admin only)
+ */
+
+export function useGetAdminOverview<TData = Awaited<ReturnType<typeof getAdminOverview>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminOverview>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAdminOverviewQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListFeatureFlagsUrl = () => {
+
+
+
+
+  return `/api/admin/feature-flags`
+}
+
+/**
+ * @summary List feature flags (admin only)
+ */
+export const listFeatureFlags = async ( options?: RequestInit): Promise<FeatureFlag[]> => {
+
+  return customFetch<FeatureFlag[]>(getListFeatureFlagsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListFeatureFlagsQueryKey = () => {
+    return [
+    `/api/admin/feature-flags`
+    ] as const;
+    }
+
+
+export const getListFeatureFlagsQueryOptions = <TData = Awaited<ReturnType<typeof listFeatureFlags>>, TError = ErrorType<ErrorResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listFeatureFlags>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListFeatureFlagsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listFeatureFlags>>> = ({ signal }) => listFeatureFlags({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listFeatureFlags>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListFeatureFlagsQueryResult = NonNullable<Awaited<ReturnType<typeof listFeatureFlags>>>
+export type ListFeatureFlagsQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary List feature flags (admin only)
+ */
+
+export function useListFeatureFlags<TData = Awaited<ReturnType<typeof listFeatureFlags>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listFeatureFlags>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListFeatureFlagsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSetFeatureFlagUrl = (key: string,) => {
+
+
+
+
+  return `/api/admin/feature-flags/${key}`
+}
+
+/**
+ * @summary Toggle a feature flag (admin only)
+ */
+export const setFeatureFlag = async (key: string,
+    setFeatureFlagRequest: SetFeatureFlagRequest, options?: RequestInit): Promise<FeatureFlag> => {
+
+  return customFetch<FeatureFlag>(getSetFeatureFlagUrl(key),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(setFeatureFlagRequest)
+  }
+);}
+
+
+
+
+export const getSetFeatureFlagMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setFeatureFlag>>, TError,{key: string;data: BodyType<SetFeatureFlagRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setFeatureFlag>>, TError,{key: string;data: BodyType<SetFeatureFlagRequest>}, TContext> => {
+
+const mutationKey = ['setFeatureFlag'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setFeatureFlag>>, {key: string;data: BodyType<SetFeatureFlagRequest>}> = (props) => {
+          const {key,data} = props ?? {};
+
+          return  setFeatureFlag(key,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetFeatureFlagMutationResult = NonNullable<Awaited<ReturnType<typeof setFeatureFlag>>>
+    export type SetFeatureFlagMutationBody = BodyType<SetFeatureFlagRequest>
+    export type SetFeatureFlagMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Toggle a feature flag (admin only)
+ */
+export const useSetFeatureFlag = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setFeatureFlag>>, TError,{key: string;data: BodyType<SetFeatureFlagRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setFeatureFlag>>,
+        TError,
+        {key: string;data: BodyType<SetFeatureFlagRequest>},
+        TContext
+      > => {
+      return useMutation(getSetFeatureFlagMutationOptions(options));
+    }
+
+export const getListContentReportsUrl = (params?: ListContentReportsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/content-reports?${stringifiedParams}` : `/api/admin/content-reports`
+}
+
+/**
+ * @summary Moderation queue (admin only)
+ */
+export const listContentReports = async (params?: ListContentReportsParams, options?: RequestInit): Promise<ContentReport[]> => {
+
+  return customFetch<ContentReport[]>(getListContentReportsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListContentReportsQueryKey = (params?: ListContentReportsParams,) => {
+    return [
+    `/api/admin/content-reports`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListContentReportsQueryOptions = <TData = Awaited<ReturnType<typeof listContentReports>>, TError = ErrorType<ErrorResponse>>(params?: ListContentReportsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listContentReports>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListContentReportsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listContentReports>>> = ({ signal }) => listContentReports(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listContentReports>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListContentReportsQueryResult = NonNullable<Awaited<ReturnType<typeof listContentReports>>>
+export type ListContentReportsQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Moderation queue (admin only)
+ */
+
+export function useListContentReports<TData = Awaited<ReturnType<typeof listContentReports>>, TError = ErrorType<ErrorResponse>>(
+ params?: ListContentReportsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listContentReports>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListContentReportsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getResolveContentReportUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/content-reports/${id}/resolve`
+}
+
+/**
+ * @summary Resolve or dismiss a report (admin only)
+ */
+export const resolveContentReport = async (id: string,
+    resolveContentReportRequest: ResolveContentReportRequest, options?: RequestInit): Promise<ContentReport> => {
+
+  return customFetch<ContentReport>(getResolveContentReportUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(resolveContentReportRequest)
+  }
+);}
+
+
+
+
+export const getResolveContentReportMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resolveContentReport>>, TError,{id: string;data: BodyType<ResolveContentReportRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resolveContentReport>>, TError,{id: string;data: BodyType<ResolveContentReportRequest>}, TContext> => {
+
+const mutationKey = ['resolveContentReport'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resolveContentReport>>, {id: string;data: BodyType<ResolveContentReportRequest>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  resolveContentReport(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResolveContentReportMutationResult = NonNullable<Awaited<ReturnType<typeof resolveContentReport>>>
+    export type ResolveContentReportMutationBody = BodyType<ResolveContentReportRequest>
+    export type ResolveContentReportMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Resolve or dismiss a report (admin only)
+ */
+export const useResolveContentReport = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resolveContentReport>>, TError,{id: string;data: BodyType<ResolveContentReportRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof resolveContentReport>>,
+        TError,
+        {id: string;data: BodyType<ResolveContentReportRequest>},
+        TContext
+      > => {
+      return useMutation(getResolveContentReportMutationOptions(options));
+    }
+
+export const getListPrivacyRequestsUrl = (params?: ListPrivacyRequestsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/privacy-requests?${stringifiedParams}` : `/api/admin/privacy-requests`
+}
+
+/**
+ * @summary Data-subject request queue (admin only)
+ */
+export const listPrivacyRequests = async (params?: ListPrivacyRequestsParams, options?: RequestInit): Promise<PrivacyRequest[]> => {
+
+  return customFetch<PrivacyRequest[]>(getListPrivacyRequestsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPrivacyRequestsQueryKey = (params?: ListPrivacyRequestsParams,) => {
+    return [
+    `/api/admin/privacy-requests`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListPrivacyRequestsQueryOptions = <TData = Awaited<ReturnType<typeof listPrivacyRequests>>, TError = ErrorType<ErrorResponse>>(params?: ListPrivacyRequestsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPrivacyRequests>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPrivacyRequestsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPrivacyRequests>>> = ({ signal }) => listPrivacyRequests(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPrivacyRequests>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListPrivacyRequestsQueryResult = NonNullable<Awaited<ReturnType<typeof listPrivacyRequests>>>
+export type ListPrivacyRequestsQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Data-subject request queue (admin only)
+ */
+
+export function useListPrivacyRequests<TData = Awaited<ReturnType<typeof listPrivacyRequests>>, TError = ErrorType<ErrorResponse>>(
+ params?: ListPrivacyRequestsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPrivacyRequests>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListPrivacyRequestsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdatePrivacyRequestUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/privacy-requests/${id}`
+}
+
+/**
+ * @summary Advance a data-subject request (admin only)
+ */
+export const updatePrivacyRequest = async (id: string,
+    updatePrivacyRequestRequest: UpdatePrivacyRequestRequest, options?: RequestInit): Promise<PrivacyRequest> => {
+
+  return customFetch<PrivacyRequest>(getUpdatePrivacyRequestUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(updatePrivacyRequestRequest)
+  }
+);}
+
+
+
+
+export const getUpdatePrivacyRequestMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePrivacyRequest>>, TError,{id: string;data: BodyType<UpdatePrivacyRequestRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updatePrivacyRequest>>, TError,{id: string;data: BodyType<UpdatePrivacyRequestRequest>}, TContext> => {
+
+const mutationKey = ['updatePrivacyRequest'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updatePrivacyRequest>>, {id: string;data: BodyType<UpdatePrivacyRequestRequest>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updatePrivacyRequest(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdatePrivacyRequestMutationResult = NonNullable<Awaited<ReturnType<typeof updatePrivacyRequest>>>
+    export type UpdatePrivacyRequestMutationBody = BodyType<UpdatePrivacyRequestRequest>
+    export type UpdatePrivacyRequestMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Advance a data-subject request (admin only)
+ */
+export const useUpdatePrivacyRequest = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePrivacyRequest>>, TError,{id: string;data: BodyType<UpdatePrivacyRequestRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updatePrivacyRequest>>,
+        TError,
+        {id: string;data: BodyType<UpdatePrivacyRequestRequest>},
+        TContext
+      > => {
+      return useMutation(getUpdatePrivacyRequestMutationOptions(options));
+    }
+
+export const getListPartnerRecommendationsUrl = () => {
+
+
+
+
+  return `/api/admin/partner-recommendations`
+}
+
+/**
+ * @summary Curated partner recommendations (admin only)
+ */
+export const listPartnerRecommendations = async ( options?: RequestInit): Promise<PartnerRecommendation[]> => {
+
+  return customFetch<PartnerRecommendation[]>(getListPartnerRecommendationsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPartnerRecommendationsQueryKey = () => {
+    return [
+    `/api/admin/partner-recommendations`
+    ] as const;
+    }
+
+
+export const getListPartnerRecommendationsQueryOptions = <TData = Awaited<ReturnType<typeof listPartnerRecommendations>>, TError = ErrorType<ErrorResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPartnerRecommendations>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPartnerRecommendationsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPartnerRecommendations>>> = ({ signal }) => listPartnerRecommendations({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPartnerRecommendations>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListPartnerRecommendationsQueryResult = NonNullable<Awaited<ReturnType<typeof listPartnerRecommendations>>>
+export type ListPartnerRecommendationsQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Curated partner recommendations (admin only)
+ */
+
+export function useListPartnerRecommendations<TData = Awaited<ReturnType<typeof listPartnerRecommendations>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPartnerRecommendations>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListPartnerRecommendationsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpsertPartnerRecommendationUrl = () => {
+
+
+
+
+  return `/api/admin/partner-recommendations`
+}
+
+/**
+ * @summary Create or update a partner recommendation (admin only)
+ */
+export const upsertPartnerRecommendation = async (upsertPartnerRecommendationRequest: UpsertPartnerRecommendationRequest, options?: RequestInit): Promise<PartnerRecommendation> => {
+
+  return customFetch<PartnerRecommendation>(getUpsertPartnerRecommendationUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(upsertPartnerRecommendationRequest)
+  }
+);}
+
+
+
+
+export const getUpsertPartnerRecommendationMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof upsertPartnerRecommendation>>, TError,{data: BodyType<UpsertPartnerRecommendationRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof upsertPartnerRecommendation>>, TError,{data: BodyType<UpsertPartnerRecommendationRequest>}, TContext> => {
+
+const mutationKey = ['upsertPartnerRecommendation'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof upsertPartnerRecommendation>>, {data: BodyType<UpsertPartnerRecommendationRequest>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  upsertPartnerRecommendation(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpsertPartnerRecommendationMutationResult = NonNullable<Awaited<ReturnType<typeof upsertPartnerRecommendation>>>
+    export type UpsertPartnerRecommendationMutationBody = BodyType<UpsertPartnerRecommendationRequest>
+    export type UpsertPartnerRecommendationMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Create or update a partner recommendation (admin only)
+ */
+export const useUpsertPartnerRecommendation = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof upsertPartnerRecommendation>>, TError,{data: BodyType<UpsertPartnerRecommendationRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof upsertPartnerRecommendation>>,
+        TError,
+        {data: BodyType<UpsertPartnerRecommendationRequest>},
+        TContext
+      > => {
+      return useMutation(getUpsertPartnerRecommendationMutationOptions(options));
+    }
+
+export const getListRewardTriggersUrl = () => {
+
+
+
+
+  return `/api/admin/reward-triggers`
+}
+
+/**
+ * @summary Reward trigger history (admin only)
+ */
+export const listRewardTriggers = async ( options?: RequestInit): Promise<RewardTrigger[]> => {
+
+  return customFetch<RewardTrigger[]>(getListRewardTriggersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListRewardTriggersQueryKey = () => {
+    return [
+    `/api/admin/reward-triggers`
+    ] as const;
+    }
+
+
+export const getListRewardTriggersQueryOptions = <TData = Awaited<ReturnType<typeof listRewardTriggers>>, TError = ErrorType<ErrorResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listRewardTriggers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListRewardTriggersQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listRewardTriggers>>> = ({ signal }) => listRewardTriggers({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listRewardTriggers>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListRewardTriggersQueryResult = NonNullable<Awaited<ReturnType<typeof listRewardTriggers>>>
+export type ListRewardTriggersQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Reward trigger history (admin only)
+ */
+
+export function useListRewardTriggers<TData = Awaited<ReturnType<typeof listRewardTriggers>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listRewardTriggers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListRewardTriggersQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getTriggerRewardUrl = () => {
+
+
+
+
+  return `/api/admin/reward-triggers`
+}
+
+/**
+ * @summary Trigger a reward campaign (admin only)
+ */
+export const triggerReward = async (triggerRewardRequest: TriggerRewardRequest, options?: RequestInit): Promise<RewardTrigger> => {
+
+  return customFetch<RewardTrigger>(getTriggerRewardUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(triggerRewardRequest)
+  }
+);}
+
+
+
+
+export const getTriggerRewardMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof triggerReward>>, TError,{data: BodyType<TriggerRewardRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof triggerReward>>, TError,{data: BodyType<TriggerRewardRequest>}, TContext> => {
+
+const mutationKey = ['triggerReward'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof triggerReward>>, {data: BodyType<TriggerRewardRequest>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  triggerReward(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TriggerRewardMutationResult = NonNullable<Awaited<ReturnType<typeof triggerReward>>>
+    export type TriggerRewardMutationBody = BodyType<TriggerRewardRequest>
+    export type TriggerRewardMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Trigger a reward campaign (admin only)
+ */
+export const useTriggerReward = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof triggerReward>>, TError,{data: BodyType<TriggerRewardRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof triggerReward>>,
+        TError,
+        {data: BodyType<TriggerRewardRequest>},
+        TContext
+      > => {
+      return useMutation(getTriggerRewardMutationOptions(options));
+    }
 
 export const getSendWelcomeMailUrl = () => {
 

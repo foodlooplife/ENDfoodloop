@@ -10,3 +10,8 @@ export * from "./partnerEvents";
 export * from "./purchases";
 export * from "./auditLog";
 export * from "./pushTokens";
+export * from "./featureFlags";
+export * from "./contentReports";
+export * from "./privacyRequests";
+export * from "./partnerRecommendations";
+export * from "./rewardTriggers";

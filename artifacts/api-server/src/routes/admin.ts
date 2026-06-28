@@ -1,7 +1,38 @@
 import { Router, type IRouter } from "express";
-import { db, usersTable } from "@workspace/db";
-import { ListUsersResponse } from "@workspace/api-zod";
+import { and, desc, eq, gte } from "drizzle-orm";
+import {
+  db,
+  usersTable,
+  partnerEventsTable,
+  purchasesTable,
+  featureFlagsTable,
+  contentReportsTable,
+  privacyRequestsTable,
+  partnerRecommendationsTable,
+  rewardTriggersTable,
+  type UserRole,
+} from "@workspace/db";
+import {
+  ListUsersResponse,
+  GetAdminOverviewResponse,
+  ListFeatureFlagsResponse,
+  SetFeatureFlagBody,
+  SetFeatureFlagResponse,
+  ListContentReportsResponse,
+  ResolveContentReportBody,
+  ResolveContentReportResponse,
+  ListPrivacyRequestsResponse,
+  UpdatePrivacyRequestBody,
+  UpdatePrivacyRequestResponse,
+  ListPartnerRecommendationsResponse,
+  UpsertPartnerRecommendationBody,
+  UpsertPartnerRecommendationResponse,
+  TriggerRewardBody,
+  TriggerRewardResponse,
+  ListRewardTriggersResponse,
+} from "@workspace/api-zod";
 import { requireAuth, requireRole } from "../lib/auth";
+import { writeAudit } from "../lib/audit";
 
 const router: IRouter = Router();
 
@@ -9,9 +40,569 @@ const router: IRouter = Router();
 // by the client.
 router.use(requireAuth, requireRole("admin"));
 
+// k-anonymity minimum: personal cohort rows below this size are suppressed so an
+// individual can never be re-identified from an aggregate. Mirrors the web
+// privacy helper (MIN_COHORT_N) but enforced server-side too.
+const MIN_COHORT_N = 10;
+
+// Reward rules mirror the app's deterministic rewards engine (lib/rewardsEngine
+// EARN_POINTS + labels). Artifacts can't import each other, so the catalog is
+// duplicated here as the server-side source of truth for what an admin may fire.
+const REWARD_RULES: Record<string, { label: string; points: number }> = {
+  checkin: { label: "Check-in gemacht", points: 10 },
+  meal: { label: "Gesunde Mahlzeit geloggt", points: 15 },
+  breathwork: { label: "Atemübung abgeschlossen", points: 15 },
+  workout: { label: "Training abgeschlossen", points: 25 },
+  sleep: { label: "Schlafziel erreicht", points: 20 },
+  recovery: { label: "Recovery-Window eingehalten", points: 15 },
+  booking: { label: "Connect-Session abgeschlossen", points: 40 },
+  challenge: { label: "Challenge beendet", points: 100 },
+  consistency: { label: "Konstante Woche", points: 50 },
+  improvement: { label: "Score verbessert", points: 10 },
+};
+
+// ---------------------------------------------------------------------------
+// Deterministic demo seeds. Each table is seeded once (only when empty), the
+// same way the privacy routes seed consents on first read, so the operating
+// dashboard always has meaningful content without any random/non-deterministic
+// values. Admin mutations then act on these real rows.
+// ---------------------------------------------------------------------------
+
+async function seedFeatureFlags(): Promise<void> {
+  const existing = await db.select().from(featureFlagsTable).limit(1);
+  if (existing.length > 0) return;
+  await db.insert(featureFlagsTable).values([
+    {
+      key: "connect_loop_match",
+      label: "Connect Loop-Match",
+      description: "Deterministisches Partner-Matching nach schwächster Säule.",
+      enabled: true,
+    },
+    {
+      key: "ai_coach_streaming",
+      label: "AI-Coach Streaming",
+      description: "Antworten des AI-Coachs progressiv streamen.",
+      enabled: true,
+    },
+    {
+      key: "rewards_program",
+      label: "Rewards-Programm",
+      description: "Punkte sammeln & einlösen.",
+      enabled: true,
+    },
+    {
+      key: "shop_checkout",
+      label: "Shop-Checkout",
+      description: "Bezahlvorgang im FoodLoop-Shop (Demo).",
+      enabled: false,
+    },
+    {
+      key: "corporate_dashboard",
+      label: "Corporate-Dashboard",
+      description: "Aggregiertes, anonymisiertes Arbeitgeber-Dashboard (n≥10).",
+      enabled: true,
+    },
+    {
+      key: "photo_food_logging",
+      label: "Foto-Ernährungsanalyse",
+      description: "Mahlzeiten per Kamera erfassen (GPT-4o Vision).",
+      enabled: true,
+    },
+  ]);
+}
+
+async function seedContentReports(): Promise<void> {
+  const existing = await db.select().from(contentReportsTable).limit(1);
+  if (existing.length > 0) return;
+  await db.insert(contentReportsTable).values([
+    {
+      targetType: "community_post",
+      targetId: "post_8841",
+      excerpt: "Kauf jetzt mein Supplement mit Code …",
+      reason: "Spam / Werbung",
+      status: "open",
+    },
+    {
+      targetType: "community_comment",
+      targetId: "cmt_5521",
+      excerpt: "Beleidigende Antwort auf einen Challenge-Beitrag.",
+      reason: "Belästigung",
+      status: "open",
+    },
+    {
+      targetType: "partner_review",
+      targetId: "rev_113",
+      excerpt: "Bewertung mit nachweislich falschen Angaben.",
+      reason: "Falschangabe",
+      status: "open",
+    },
+    {
+      targetType: "community_post",
+      targetId: "post_8702",
+      excerpt: "Heile Krankheit X mit dieser Methode …",
+      reason: "Medizinische Fehlinformation",
+      status: "resolved",
+      resolutionNote: "Beitrag entfernt, Nutzer verwarnt.",
+      resolvedAt: new Date(),
+    },
+  ]);
+}
+
+async function seedPrivacyRequests(): Promise<void> {
+  const existing = await db.select().from(privacyRequestsTable).limit(1);
+  if (existing.length > 0) return;
+  const now = Date.now();
+  const day = 24 * 60 * 60 * 1000;
+  await db.insert(privacyRequestsTable).values([
+    {
+      subjectEmail: "anna.demo@foodloop.life",
+      type: "export",
+      status: "open",
+      note: "Vollständiger Datenexport angefragt.",
+      dueAt: new Date(now + 30 * day),
+    },
+    {
+      subjectEmail: "max.muster@example.com",
+      type: "deletion",
+      status: "open",
+      note: "Löschung des Kontos angefragt (Art. 17 DSGVO).",
+      dueAt: new Date(now + 30 * day),
+    },
+    {
+      subjectEmail: "lena.berg@example.com",
+      type: "correction",
+      status: "in_progress",
+      note: "Korrektur des Geburtsdatums.",
+      dueAt: new Date(now + 14 * day),
+    },
+    {
+      subjectEmail: "tom.fischer@example.com",
+      type: "export",
+      status: "completed",
+      note: "Export bereitgestellt.",
+      resolvedAt: new Date(now - 2 * day),
+    },
+  ]);
+}
+
+async function seedPartnerRecommendations(adminId: string): Promise<void> {
+  const existing = await db.select().from(partnerRecommendationsTable).limit(1);
+  if (existing.length > 0) return;
+  await db.insert(partnerRecommendationsTable).values([
+    {
+      partnerId: "p_recover_sleeplab",
+      partnerName: "SchlafLab München",
+      pillar: "recover",
+      headline: "Schlafanalyse & Erholungs-Coaching",
+      blurb: "Für Nutzer mit schwacher Recover-Säule.",
+      rank: 1,
+      active: true,
+      curatedBy: adminId,
+    },
+    {
+      partnerId: "p_move_athletica",
+      partnerName: "Athletica Performance",
+      pillar: "move",
+      headline: "Krafttraining & Belastungssteuerung",
+      blurb: "ACWR-bewusste Trainingspläne.",
+      rank: 1,
+      active: true,
+      curatedBy: adminId,
+    },
+    {
+      partnerId: "p_fuel_nutricoach",
+      partnerName: "NutriCoach Berlin",
+      pillar: "fuel",
+      headline: "Ernährungsberatung & Makro-Coaching",
+      blurb: "Proteindichte Pläne für die Fuel-Säule.",
+      rank: 1,
+      active: true,
+      curatedBy: adminId,
+    },
+    {
+      partnerId: "p_mind_calmspace",
+      partnerName: "CalmSpace Studio",
+      pillar: "mind",
+      headline: "Meditation & Stressregulation",
+      blurb: "Burnout-Prävention & Fokus.",
+      rank: 1,
+      active: false,
+      curatedBy: adminId,
+    },
+  ]);
+}
+
+// ---------------------------------------------------------------------------
+// Deterministic demo baseline for KPIs. Real DB rows are folded on top so the
+// numbers move with actual activity while always reading as a populated demo.
+// ---------------------------------------------------------------------------
+const DEMO_BASELINE = {
+  users: 1284,
+  usersActive30d: 912,
+  usersNewThisWeek: 47,
+  usersByRole: {
+    user: 1180,
+    coach: 32,
+    partner: 48,
+    admin: 3,
+    corporate_admin: 12,
+    insurance_admin: 4,
+    physio: 3,
+    lab_partner: 2,
+  } as Record<UserRole, number>,
+  partners: 64,
+  sessions: 3120,
+  sessionsLast30d: 412,
+  sessionsCompleted: 2740,
+  revenueTotalCents: 4_215_000,
+  revenueLast30dCents: 286_500,
+};
+
 router.get("/users", async (_req, res) => {
   const rows = await db.select().from(usersTable);
   res.json(ListUsersResponse.parse(rows));
+});
+
+router.get("/overview", async (_req, res) => {
+  const now = Date.now();
+  const since30 = new Date(now - 30 * 24 * 60 * 60 * 1000);
+  const since7 = new Date(now - 7 * 24 * 60 * 60 * 1000);
+
+  const [users, partnerEvents, purchases, activeRecos] = await Promise.all([
+    db.select().from(usersTable),
+    db.select().from(partnerEventsTable),
+    db.select().from(purchasesTable),
+    db
+      .select()
+      .from(partnerRecommendationsTable)
+      .where(eq(partnerRecommendationsTable.active, true)),
+  ]);
+
+  // Users
+  const realByRole = new Map<UserRole, number>();
+  for (const u of users) {
+    realByRole.set(u.role, (realByRole.get(u.role) ?? 0) + 1);
+  }
+  const roles = Object.keys(DEMO_BASELINE.usersByRole) as UserRole[];
+  const usersByRole = roles.map((role) => ({
+    role,
+    count: DEMO_BASELINE.usersByRole[role] + (realByRole.get(role) ?? 0),
+  }));
+  const usersNewThisWeek =
+    DEMO_BASELINE.usersNewThisWeek +
+    users.filter((u) => u.createdAt && u.createdAt >= since7).length;
+
+  // Partners — demo baseline + distinct real partner ids across events + recos.
+  const partnerIds = new Set<string>();
+  for (const e of partnerEvents) partnerIds.add(e.partnerId);
+  const partnersTotal = DEMO_BASELINE.partners + partnerIds.size;
+
+  // Sessions
+  const completedReal = partnerEvents.filter(
+    (e) => e.status === "completed" || e.eventType === "session_completed",
+  ).length;
+  const sessionsLast30d =
+    DEMO_BASELINE.sessionsLast30d +
+    partnerEvents.filter((e) => e.createdAt && e.createdAt >= since30).length;
+
+  // Revenue — purchases.amount is numeric (string). Only count settled rows.
+  const settled = new Set(["paid", "completed", "succeeded"]);
+  const sumCents = (rows: typeof purchases) =>
+    rows.reduce((acc, p) => {
+      if (!p.amount || (p.status && !settled.has(p.status))) return acc;
+      return acc + Math.round(Number(p.amount) * 100);
+    }, 0);
+  const realRevenueCents = sumCents(purchases);
+  const realRevenue30Cents = sumCents(
+    purchases.filter((p) => p.createdAt && p.createdAt >= since30),
+  );
+  const currency =
+    purchases.find((p) => p.currency)?.currency?.toUpperCase() ?? "EUR";
+  const revenueTotalCents = DEMO_BASELINE.revenueTotalCents + realRevenueCents;
+  const revenueByTier = [
+    { tier: "athlete", amountCents: 1_980_000 },
+    { tier: "longevity", amountCents: 1_740_000 },
+    { tier: "partner", amountCents: 495_000 + realRevenueCents },
+  ];
+
+  // Open queues (real)
+  const [openReports, openPrivacy] = await Promise.all([
+    db
+      .select()
+      .from(contentReportsTable)
+      .where(eq(contentReportsTable.status, "open")),
+    db
+      .select()
+      .from(privacyRequestsTable)
+      .where(eq(privacyRequestsTable.status, "open")),
+  ]);
+
+  // Personal cohorts — deterministic, demonstrating the n≥10 suppression rule.
+  const rawCohorts: { label: string; members: number; avgScore: number }[] = [
+    { label: "Recover-Fokus", members: 142, avgScore: 64 },
+    { label: "Move-Fokus", members: 98, avgScore: 71 },
+    { label: "Fuel-Fokus", members: 60, avgScore: 58 },
+    { label: "Mind-Fokus", members: 8, avgScore: 55 },
+    { label: "Corporate · Acme GmbH", members: 23, avgScore: 69 },
+    { label: "Corporate · Nova AG", members: 6, avgScore: 73 },
+  ];
+  const cohorts = rawCohorts.map((c) => {
+    const suppressed = c.members < MIN_COHORT_N;
+    return {
+      label: c.label,
+      members: c.members,
+      avgScore: suppressed ? null : c.avgScore,
+      suppressed,
+    };
+  });
+
+  const overview = {
+    generatedAt: new Date(),
+    usersTotal: DEMO_BASELINE.users + users.length,
+    usersActive30d: DEMO_BASELINE.usersActive30d,
+    usersNewThisWeek,
+    usersByRole,
+    partnersTotal,
+    partnerActiveRecommendations: activeRecos.length,
+    sessionsTotal: DEMO_BASELINE.sessions + partnerEvents.length,
+    sessionsLast30d,
+    sessionsCompleted: DEMO_BASELINE.sessionsCompleted + completedReal,
+    revenueTotalCents,
+    revenueLast30dCents: DEMO_BASELINE.revenueLast30dCents + realRevenue30Cents,
+    currency,
+    revenueByTier,
+    moderationOpen: openReports.length,
+    privacyOpen: openPrivacy.length,
+    cohorts,
+  };
+
+  res.json(GetAdminOverviewResponse.parse(overview));
+});
+
+// ----- Feature flags -----
+
+router.get("/feature-flags", async (_req, res) => {
+  await seedFeatureFlags();
+  const rows = await db
+    .select()
+    .from(featureFlagsTable)
+    .orderBy(featureFlagsTable.label);
+  res.json(ListFeatureFlagsResponse.parse(rows));
+});
+
+router.put("/feature-flags/:key", async (req, res) => {
+  const parsed = SetFeatureFlagBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "invalid_body" });
+    return;
+  }
+  await seedFeatureFlags();
+  const updated = await db
+    .update(featureFlagsTable)
+    .set({
+      enabled: parsed.data.enabled,
+      updatedBy: req.dbUser!.id,
+      updatedAt: new Date(),
+    })
+    .where(eq(featureFlagsTable.key, req.params.key))
+    .returning();
+  if (!updated[0]) {
+    res.status(404).json({ error: "unknown_flag" });
+    return;
+  }
+  await writeAudit(
+    req.dbUser!.id,
+    "admin_feature_flag_set",
+    `${req.params.key} → ${parsed.data.enabled ? "an" : "aus"}`,
+    { key: req.params.key, enabled: parsed.data.enabled },
+  );
+  res.json(SetFeatureFlagResponse.parse(updated[0]));
+});
+
+// ----- Moderation -----
+
+router.get("/content-reports", async (req, res) => {
+  await seedContentReports();
+  const status =
+    typeof req.query.status === "string" ? req.query.status : undefined;
+  const rows = await db
+    .select()
+    .from(contentReportsTable)
+    .where(status ? eq(contentReportsTable.status, status) : undefined)
+    .orderBy(desc(contentReportsTable.createdAt));
+  res.json(ListContentReportsResponse.parse(rows));
+});
+
+router.post("/content-reports/:id/resolve", async (req, res) => {
+  const parsed = ResolveContentReportBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "invalid_body" });
+    return;
+  }
+  const updated = await db
+    .update(contentReportsTable)
+    .set({
+      status: parsed.data.action,
+      resolutionNote: parsed.data.note ?? null,
+      resolvedByUserId: req.dbUser!.id,
+      resolvedAt: new Date(),
+    })
+    .where(eq(contentReportsTable.id, req.params.id))
+    .returning();
+  if (!updated[0]) {
+    res.status(404).json({ error: "unknown_report" });
+    return;
+  }
+  await writeAudit(
+    req.dbUser!.id,
+    "admin_content_report_resolved",
+    `${req.params.id} → ${parsed.data.action}`,
+    { id: req.params.id, action: parsed.data.action },
+  );
+  res.json(ResolveContentReportResponse.parse(updated[0]));
+});
+
+// ----- Privacy requests -----
+
+router.get("/privacy-requests", async (req, res) => {
+  await seedPrivacyRequests();
+  const status =
+    typeof req.query.status === "string" ? req.query.status : undefined;
+  const rows = await db
+    .select()
+    .from(privacyRequestsTable)
+    .where(status ? eq(privacyRequestsTable.status, status) : undefined)
+    .orderBy(desc(privacyRequestsTable.createdAt));
+  res.json(ListPrivacyRequestsResponse.parse(rows));
+});
+
+router.post("/privacy-requests/:id", async (req, res) => {
+  const parsed = UpdatePrivacyRequestBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "invalid_body" });
+    return;
+  }
+  const resolved = parsed.data.status === "completed";
+  const updated = await db
+    .update(privacyRequestsTable)
+    .set({
+      status: parsed.data.status,
+      note: parsed.data.note ?? null,
+      resolvedAt: resolved ? new Date() : null,
+    })
+    .where(eq(privacyRequestsTable.id, req.params.id))
+    .returning();
+  if (!updated[0]) {
+    res.status(404).json({ error: "unknown_request" });
+    return;
+  }
+  await writeAudit(
+    req.dbUser!.id,
+    "admin_privacy_request_updated",
+    `${req.params.id} → ${parsed.data.status}`,
+    { id: req.params.id, status: parsed.data.status },
+  );
+  res.json(UpdatePrivacyRequestResponse.parse(updated[0]));
+});
+
+// ----- Partner recommendations -----
+
+router.get("/partner-recommendations", async (req, res) => {
+  await seedPartnerRecommendations(req.dbUser!.id);
+  const rows = await db
+    .select()
+    .from(partnerRecommendationsTable)
+    .orderBy(partnerRecommendationsTable.pillar, partnerRecommendationsTable.rank);
+  res.json(ListPartnerRecommendationsResponse.parse(rows));
+});
+
+router.post("/partner-recommendations", async (req, res) => {
+  const parsed = UpsertPartnerRecommendationBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "invalid_body" });
+    return;
+  }
+  const { id, ...data } = parsed.data;
+  const values = {
+    partnerId: data.partnerId,
+    partnerName: data.partnerName,
+    pillar: data.pillar,
+    headline: data.headline,
+    blurb: data.blurb ?? null,
+    rank: data.rank ?? 0,
+    active: data.active ?? true,
+    curatedBy: req.dbUser!.id,
+    updatedAt: new Date(),
+  };
+
+  let row;
+  if (id) {
+    const updated = await db
+      .update(partnerRecommendationsTable)
+      .set(values)
+      .where(eq(partnerRecommendationsTable.id, id))
+      .returning();
+    if (!updated[0]) {
+      res.status(404).json({ error: "unknown_recommendation" });
+      return;
+    }
+    row = updated[0];
+  } else {
+    const inserted = await db
+      .insert(partnerRecommendationsTable)
+      .values(values)
+      .returning();
+    row = inserted[0];
+  }
+
+  await writeAudit(
+    req.dbUser!.id,
+    "admin_partner_recommendation_upsert",
+    `${row.partnerName} (${row.pillar})`,
+    { id: row.id, active: row.active },
+  );
+  res.json(UpsertPartnerRecommendationResponse.parse(row));
+});
+
+// ----- Reward triggers -----
+
+router.get("/reward-triggers", async (_req, res) => {
+  const rows = await db
+    .select()
+    .from(rewardTriggersTable)
+    .orderBy(desc(rewardTriggersTable.createdAt));
+  res.json(ListRewardTriggersResponse.parse(rows));
+});
+
+router.post("/reward-triggers", async (req, res) => {
+  const parsed = TriggerRewardBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "invalid_body" });
+    return;
+  }
+  const rule = REWARD_RULES[parsed.data.ruleId];
+  if (!rule) {
+    res.status(400).json({ error: "unknown_rule" });
+    return;
+  }
+  const inserted = await db
+    .insert(rewardTriggersTable)
+    .values({
+      ruleId: parsed.data.ruleId,
+      label: rule.label,
+      points: rule.points,
+      audience: parsed.data.audience,
+      note: parsed.data.note ?? null,
+      triggeredBy: req.dbUser!.id,
+    })
+    .returning();
+  await writeAudit(
+    req.dbUser!.id,
+    "admin_reward_triggered",
+    `${rule.label} (+${rule.points}) → ${parsed.data.audience}`,
+    { ruleId: parsed.data.ruleId, audience: parsed.data.audience },
+  );
+  res.json(TriggerRewardResponse.parse(inserted[0]));
 });
 
 export default router;

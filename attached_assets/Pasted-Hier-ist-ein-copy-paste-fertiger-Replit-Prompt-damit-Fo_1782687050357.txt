@@ -1,0 +1,846 @@
+Hier ist ein copy-paste-fertiger Replit Prompt, damit FoodLoop sauber mit Versionen, Feature-Gates, Demo Account und Upselling gebaut wird:
+
+⸻
+
+Replit Prompt: FoodLoop Versionen, Feature-Gates, Demo Account & Upselling
+
+Baue in der FoodLoop App ein professionelles Subscription-, Feature-Gating- und Demo-System ein. FoodLoop ist ein geschlossenes AI Health Operating System mit den vier Pillars Fuel, Move, Recover und Mind. Die App soll verschiedene Versionen / Tiers haben, aber der Demo Account muss alle Features vollständig freigeschaltet haben, damit Investoren, Partner und Tester die komplette Vision erleben können.
+
+FoodLoop basiert auf drei Hauptversionen:
+
+1. Free
+2. Athlete
+3. Longevity
+4. Zusätzlich: Demo Account mit vollständigem Zugriff auf alle Features
+
+Die Feature-Struktur soll sich an der bestehenden FoodLoop Produktlogik orientieren: Free als Einstieg, Athlete als Conversion-Tier mit täglichem Biological Score und Longevity als Premium Health Tier mit Biological Age, Deep Health Report, SmartScale, KardiaMobile 6L und Bluttests. FoodLoop arbeitet mit Apple HealthKit, Google Health Connect und Wearables und schaltet Features abhängig von Tier und verfügbaren Daten frei.  
+
+⸻
+
+1. Subscription-System / Versionen
+
+Implementiere ein zentrales Feature-Gating-System im Backend und Frontend.
+
+Erstelle dafür eine klare Datenstruktur:
+
+type UserTier = "free" | "athlete" | "longevity" | "demo";
+type FeatureKey =
+  | "photo_food_logging"
+  | "barcode_food_logging"
+  | "macro_tracking"
+  | "chrono_nutrition"
+  | "micronutrient_analysis"
+  | "supplement_analysis"
+  | "biomarker_nutrition"
+  | "cgm_integration"
+  | "basic_activity_log"
+  | "adaptive_training_plan"
+  | "hr_zone_analysis"
+  | "vo2max_tracking"
+  | "atl_ctl_injury_prevention"
+  | "basic_sleep_tracking"
+  | "sleep_architecture"
+  | "hrv_monitoring"
+  | "predictive_illness_detection"
+  | "kardia_6l_ecg"
+  | "blood_tests"
+  | "daily_checkin"
+  | "stress_indicator"
+  | "burnout_prevention"
+  | "unlimited_ai_coach"
+  | "cortisol_tracking"
+  | "mental_performance_protocols"
+  | "breathing_exercises"
+  | "biological_score"
+  | "biological_age"
+  | "digital_twin_preview"
+  | "deep_health_report"
+  | "hl7_fhir_export"
+  | "shop_access"
+  | "partner_rewards"
+  | "connect_community"
+  | "premium_challenges";
+
+Lege zentral fest, welche Features pro Tier verfügbar sind. Die Logik darf nicht überall im Code verteilt sein. Es muss eine einzige Datei / ein einziges Modul geben, z. B.:
+
+featureAccess.ts
+subscriptionConfig.ts
+
+Jede Seite und jedes Feature muss über diese Funktion prüfen:
+
+canAccessFeature(userTier, featureKey)
+
+Der Demo Account muss immer true zurückgeben.
+
+⸻
+
+2. Tier: Free
+
+Die Free Version ist der Einstieg. Ziel: Nutzer aktivieren, Vertrauen aufbauen und sie zum Upgrade bewegen.
+
+Free Features
+
+Free beinhaltet:
+
+Fuel
+
+* Foto-KI Ernährungslogging
+* Barcode-Scan
+* Basis-Ernährungslogging
+* Makronährstoff-Tracking
+* einfache Tagesübersicht
+* einfache Ernährungsempfehlungen
+
+Move
+
+* Basis-Aktivitätslog
+* Schritte
+* manuelle Workouts
+* einfache Bewegungsempfehlungen
+
+Recover
+
+* Basis-Schlaftracking
+* Schlafdauer
+* einfache Recovery-Einschätzung
+
+Mind
+
+* täglicher 15-Sekunden-Check-in
+* Atemübungen
+* einfache Stressreduktion
+
+AI Coach
+
+* limitierter AI Coach
+* maximal 3 Antworten pro Tag oder 10 pro Woche
+* keine tiefen Analysen
+* kein vollständiger Verlauf
+
+Empfehlungen
+
+* KI-Empfehlungen 3× pro Woche
+* keine täglichen adaptiven Empfehlungen
+
+Integrationen
+
+* Apple HealthKit / Google Health Connect Basic Sync
+* keine erweiterten Wearable-Auswertungen
+
+Nicht verfügbar in Free
+
+* kein täglicher Biological Score
+* kein Biological Age
+* kein Digital Twin
+* keine HRV-Tiefenanalyse
+* keine Schlafarchitektur
+* kein adaptiver Trainingsplan
+* keine Predictive Illness Detection
+* kein Deep Health Report
+* kein HL7 FHIR Export
+
+Wenn ein Free User auf gesperrte Features klickt, soll kein harter Fehler erscheinen. Stattdessen soll ein hochwertiges Upselling-Modul erscheinen.
+
+⸻
+
+3. Tier: Athlete
+
+Athlete ist das empfohlene Hauptprodukt für aktive Nutzer, Sportler, Fitnessnutzer und Health Optimizer.
+
+Preis anzeigen:
+
+€11,99 / Monat
+
+Athlete beinhaltet alles aus Free plus:
+
+Fuel
+
+* Chronobiologie
+* Mahlzeiten-Timing
+* Mikronährstoff-Analyse
+* Supplement-Analyse
+* Performance Nutrition Protocols
+* erweiterte Ernährungsempfehlungen
+
+Move
+
+* adaptiver KI-Trainingsplan
+* tägliche Trainingsanpassung
+* HR-Zonen-Analyse Z1–Z5
+* VO2max Tracking
+* ATL/CTL Belastungssteuerung
+* Verletzungsprävention KI
+* Trainingsfortschritt
+* Fitness- und Gym-Module
+* Running, Strength, Mobility und Recovery Workouts
+
+Recover
+
+* HRV Monitoring
+* Schlafarchitektur
+* Recovery Score
+* Readiness
+* Temperatur / SpO2 / Atemfrequenz falls Wearable vorhanden
+* Predictive Illness Detection, wenn passende Daten vorhanden sind
+
+Mind
+
+* HRV-basierter Stressindikator
+* Burnout-Prävention
+* mentale Performance-Protokolle
+* Fokus-Protokolle
+* Stress- und Check-in-Trends
+
+AI Coach
+
+* Unlimited AI Coach
+* 7 Tage pro Woche verfügbar
+* Zugriff auf persönliche Daten aus Fuel, Move, Recover und Mind
+* tägliche Empfehlungen
+* Voice-Chat optional vorbereiten
+
+Biological Intelligence
+
+* täglicher Biological Score 0–100
+* Cross-Domain-Korrelation aus Fuel × Move × Recover × Mind
+* tägliche adaptive Empfehlungen
+
+Daten & Export
+
+* HL7 FHIR Datenexport
+* erweiterte Wearable Integration
+* Apple HealthKit / Google Health Connect Full Sync
+
+Nicht enthalten:
+
+* Biological Age
+* 4 Bluttests pro Jahr
+* KardiaMobile 6L inklusive
+* SmartScale inklusive
+* vollständiger Digital Twin
+* Deep Health Report als Core Feature
+
+Diese Features sollen als Upgrade zu Longevity angezeigt werden.
+
+⸻
+
+4. Tier: Longevity
+
+Longevity ist das Premium-Produkt und soll als hochwertiges Health- und Prevention-System wirken.
+
+Preis anzeigen:
+
+€99 / Monat
+
+Longevity beinhaltet alles aus Athlete plus:
+
+Hardware & Diagnostik
+
+* FoodLoop SmartScale inklusive
+* KardiaMobile 6L inklusive
+* 4 Bluttests pro Jahr inklusive
+* Gentest-Import optional
+* CGM-Integration optional
+* Körperzusammensetzung
+* 6-Kanal-EKG
+* Biomarker Upload
+* Laborwerte
+* Quartalsweise Health Updates
+
+Fuel
+
+* biomarker-basierte Ernährung
+* blutwertbasierte Mikronährstoff-Empfehlungen
+* genetische Prädispositionen, falls importiert
+* CGM-Glukose-Analyse
+* Entzündungs- und metabolische Hinweise
+* Deep Supplement Stack
+
+Move
+
+* Training basierend auf Biomarkern, HRV, Schlaf, Körperzusammensetzung und Belastungsdaten
+* Longevity Training
+* Strength Preservation
+* Zone 2 / VO2max Optimierung
+* Reha- und Präventionspläne
+
+Recover
+
+* Biological Age quartalsweise
+* Deep Recovery Analyse
+* Kardia EKG Reports
+* Predictive Illness Detection vollständig
+* Deep Sleep Optimization
+* langfristige Gesundheitsrisiken als nicht-diagnostische Hinweise
+
+Mind
+
+* Cortisol Tracking
+* Burnout Risk Trend
+* Deep Mental Performance Report
+* Stress Load Analyse
+* Executive Performance Mode
+
+Biological Intelligence
+
+* Biological Age
+* Digital Twin Preview
+* Deep Health Report
+* Longevity Score
+* quartalsweiser Health Report
+* langfristige Verlaufsauswertung
+
+Partner / Shop
+
+* Premium Shop Benefits
+* Partner Rewards
+* Supplement Empfehlungen
+* Health Add-ons
+* priorisierte Partnerangebote
+
+Wichtig: Alle medizinischen Aussagen müssen als Wellness-, Präventions- und Informationshinweise formuliert werden. Die App darf keine Diagnose stellen. Bei kritischen Werten soll immer ein Hinweis erscheinen: “Bitte ärztlich abklären lassen.”
+
+⸻
+
+5. Demo Account
+
+Erstelle einen speziellen Demo Account für Investoren, Partner, Team und Replit-Tests.
+
+Demo Login
+
+Erstelle eine Demo-Logik:
+
+email: demo@foodloop.life
+password: FoodLoopDemo2026!
+tier: demo
+
+Oder alternativ über Environment Variables:
+
+DEMO_EMAIL=demo@foodloop.life
+DEMO_PASSWORD=FoodLoopDemo2026!
+
+Demo Account Regeln
+
+Der Demo Account muss:
+
+* alle Free Features sehen
+* alle Athlete Features sehen
+* alle Longevity Features sehen
+* alle Add-ons sehen
+* alle Shop Features sehen
+* alle Connect Features sehen
+* alle Partner Features sehen
+* alle Premium Screens sehen
+* alle Reports sehen
+* alle Scores sehen
+* keine echten Zahlungsaufforderungen bekommen
+* keine echten Hardware-Bestellungen auslösen
+* keine echten Laborprozesse starten
+* mit Demo-Daten gefüllt sein
+* besonders beeindruckend aussehen
+
+Für den Demo Account soll canAccessFeature() immer true zurückgeben.
+
+if (user.tier === "demo") return true;
+
+Demo Daten
+
+Erstelle hochwertige Dummy-Daten:
+
+Biological Score
+
+* Score: 87 / 100
+* Trend: +6 Punkte in 14 Tagen
+* Status: “Optimized but slightly under-recovered”
+
+Fuel
+
+* Tagesziel Kalorien
+* Makros
+* Mikronährstoffe
+* Mahlzeiten-Timing
+* Supplement Empfehlungen
+* CGM Demo Graph
+* Biomarker Hinweise
+
+Move
+
+* Trainingsplan für heute
+* Running Session
+* Strength Session
+* Mobility Session
+* HR-Zonen
+* VO2max
+* ATL / CTL Load Graph
+* Injury Risk: niedrig bis mittel
+
+Recover
+
+* Schlafdauer
+* Deep Sleep
+* REM
+* HRV
+* Ruhepuls
+* Temperaturabweichung
+* Predictive Illness Status
+* Recovery Score
+
+Mind
+
+* Stress Score
+* Burnout Risk
+* Fokus-Protokoll
+* Atemübung
+* Mental Performance Score
+* AI Coach Verlauf
+
+Longevity
+
+* Biological Age: 24.7
+* Chronological Age: 26
+* Longevity Score: 91
+* Deep Health Report
+* Biomarker Panel
+* Kardia EKG Demo Report
+* Körperzusammensetzung
+* Digital Twin Preview
+
+Die Demo muss zeigen, dass FoodLoop kein einzelner Tracker ist, sondern ein geschlossenes System, das Ernährung, Training, Schlaf, Erholung und mentale Performance miteinander verbindet. Genau diese geschlossene Feedback-Loop-Logik ist der zentrale USP von FoodLoop.  
+
+⸻
+
+6. Upselling-System
+
+Baue ein starkes, modernes Upselling-System ein. Es soll nicht nervig wirken, sondern wie ein hochwertiges Apple-ähnliches Premium-Erlebnis.
+
+Wenn Nutzer ein gesperrtes Feature anklicken
+
+Zeige ein Modal oder eine Premium Preview.
+
+Beispiel:
+
+Unlock your Biological Score
+Your Biological Score combines Fuel, Move, Recover and Mind into one daily adaptive health score.
+Available in Athlete and Longevity.
+
+Buttons:
+
+Upgrade to Athlete — €11.99/month
+Compare Plans
+Maybe Later
+
+Für Longevity Features:
+
+Unlock Biological Age
+Get quarterly biological age analysis based on biomarkers, body composition, HRV and ECG insights.
+Available in Longevity.
+
+Buttons:
+
+Upgrade to Longevity — €99/month
+See what’s included
+Maybe Later
+
+Upselling darf erscheinen bei:
+
+* Biological Score
+* Biological Age
+* Digital Twin
+* Deep Health Report
+* HRV Analyse
+* Schlafarchitektur
+* adaptiver Trainingsplan
+* Injury Prevention
+* Unlimited AI Coach
+* Biomarker Nutrition
+* CGM Integration
+* Kardia ECG
+* Blood Tests
+* HL7 FHIR Export
+* Premium Challenges
+* Connect Pro Features
+* Shop Premium Offers
+
+⸻
+
+7. Pricing Page
+
+Baue eine moderne Pricing Page im Apple Design.
+
+Design
+
+* schwarz-weiß
+* sehr hochwertig
+* klare Karten
+* sanfte Animationen
+* Premium Glassmorphism
+* dezente 3D-Effekte
+* Apple-ähnliche Typografie
+* klare Unterschiede zwischen Free, Athlete und Longevity
+* Athlete als “Recommended” markieren
+* Longevity als “Most Advanced” markieren
+
+Pricing Cards
+
+Free
+
+Free
+€0 / month
+For getting started with your health loop.
+Included:
+- Photo food logging
+- Macro tracking
+- Basic activity log
+- Basic sleep tracking
+- Daily check-in
+- Basic Apple Health / Health Connect sync
+- AI recommendations 3× per week
+
+CTA:
+
+Start Free
+
+Athlete
+
+Athlete
+€11.99 / month
+For people who want daily adaptive health optimization.
+Everything in Free, plus:
+- Daily Biological Score
+- Adaptive AI training plan
+- HR zones
+- HRV & sleep architecture
+- Injury prevention AI
+- Unlimited AI Coach
+- Full wearable integration
+- HL7 FHIR export
+
+CTA:
+
+Upgrade to Athlete
+
+Badge:
+
+Recommended
+
+Longevity
+
+Longevity
+€99 / month
+For deep prevention, biomarkers and long-term health optimization.
+Everything in Athlete, plus:
+- Biological Age quarterly
+- FoodLoop SmartScale included
+- KardiaMobile 6L included
+- 4 blood tests / year included
+- Deep Health Report
+- Digital Twin Preview
+- Biomarker-based nutrition
+- Premium partner benefits
+
+CTA:
+
+Upgrade to Longevity
+
+Badge:
+
+Most Advanced
+
+⸻
+
+8. Upgrade Flow
+
+Baue einen sauberen Upgrade Flow:
+
+1. Nutzer klickt auf gesperrtes Feature
+2. Premium Preview öffnet sich
+3. Nutzer sieht Nutzen des Features
+4. Nutzer klickt auf Upgrade
+5. Pricing Page oder Checkout öffnet sich
+6. Nach erfolgreicher Zahlung wird Tier aktualisiert
+7. Feature wird sofort freigeschaltet
+
+Für den MVP darf der Checkout als Mock oder Stripe-Ready Placeholder gebaut werden, aber die Architektur muss später Stripe, RevenueCat oder App Store Subscriptions unterstützen.
+
+Baue dafür vorbereitete Interfaces:
+
+createCheckoutSession(tier)
+updateUserSubscription(userId, tier)
+getCurrentSubscription(userId)
+cancelSubscription(userId)
+restorePurchase(userId)
+
+⸻
+
+9. Add-ons
+
+Zusätzlich zu den Tiers soll es Add-ons geben.
+
+Add-ons
+
+* CGM Glucose Monitoring
+* Advanced Biomarker Panel
+* Extra Blood Test
+* Deep Health Report
+* Priority AI Insights
+* Supplement Plans
+* Premium Training Programs
+* SmartScale
+* KardiaMobile EKG
+* 1:1 Partner Coaching
+* Rehab Protocol Add-on
+* Corporate Health Access
+* Insurance Prevention Report
+
+Add-ons sollen auf allen Tiers sichtbar sein, aber je nach Tier unterschiedlich behandelt werden:
+
+Free
+
+* Add-ons sichtbar, aber mit starkem Upgrade-Hinweis
+
+Athlete
+
+* Add-ons teilweise buchbar
+* Longevity Upgrade wird empfohlen
+
+Longevity
+
+* viele Add-ons inklusive oder rabattiert
+
+Demo
+
+* alle Add-ons freigeschaltet, aber keine echte Zahlung
+
+⸻
+
+10. Feature Badges
+
+Jedes Feature soll einen Status haben:
+
+Included
+Premium
+Requires Athlete
+Requires Longevity
+Device Required
+Demo Enabled
+Coming Soon
+Optional Add-on
+
+Beispiele:
+
+* Biological Score → Requires Athlete
+* Biological Age → Requires Longevity
+* CGM → Optional Add-on
+* Predictive Illness Detection → Device Required
+* Kardia EKG → Requires Longevity
+* AI Coach Unlimited → Requires Athlete
+* Food Logging → Included
+
+⸻
+
+11. Navigation & Locked States
+
+Gesperrte Features sollen nicht komplett versteckt werden. Sie sollen sichtbar bleiben, damit Nutzer verstehen, was FoodLoop kann.
+
+Verhalten:
+
+* Free User sieht Premium Features als Preview
+* Gesperrte Karten haben Blur / Lock Icon
+* Klick öffnet Upsell Modal
+* kurze Erklärung des Nutzens
+* kein kaputtes UI
+* keine leeren Seiten
+* keine technischen Fehlermeldungen
+
+Beispiel UI:
+
+Biological Age
+Locked
+Understand how your body is aging based on biomarkers, HRV, ECG and body composition.
+Unlock with Longevity.
+
+⸻
+
+12. Admin / Internal Testing
+
+Baue eine einfache Admin-Logik, damit man Nutzer-Tiers manuell setzen kann.
+
+Nur für Development / Admin:
+
+setUserTier(userId, "free")
+setUserTier(userId, "athlete")
+setUserTier(userId, "longevity")
+setUserTier(userId, "demo")
+
+In der Datenbank soll beim User gespeichert werden:
+
+{
+  id: string;
+  email: string;
+  tier: "free" | "athlete" | "longevity" | "demo";
+  subscriptionStatus: "active" | "trialing" | "cancelled" | "past_due" | "demo";
+  subscriptionStartedAt?: Date;
+  subscriptionEndsAt?: Date;
+  isDemoAccount: boolean;
+}
+
+⸻
+
+13. Trial System
+
+Baue optional ein Trial-System:
+
+* 7 Tage Athlete Trial
+* 14 Tage Longevity Trial für ausgewählte Nutzer
+* Demo Account dauerhaft freigeschaltet
+* Trial Countdown im UI
+* Upgrade CTA vor Trial-Ende
+* nach Trial-Ende automatisches Downgrade auf Free, falls kein Abo aktiv ist
+
+UI Beispiel:
+
+Your Athlete Trial ends in 4 days.
+Keep your Biological Score, AI Coach and adaptive training plan active.
+
+Button:
+
+Continue with Athlete
+
+⸻
+
+14. Connect & Community Upselling
+
+FoodLoop Connect soll ebenfalls Tier-abhängig funktionieren.
+
+Free
+
+* Community lesen
+* einfache Challenges beitreten
+* Basis-Profil
+* maximal 3 Posts pro Woche
+* keine Premium Gruppen
+
+Athlete
+
+* unbegrenzte Posts
+* Premium Challenges
+* Sport- und Run-Club Gruppen
+* Trainingsvergleiche
+* Leaderboards
+* Coach Feedback
+* Events speichern
+
+Longevity
+
+* exklusive Longevity Gruppen
+* Health Optimization Circles
+* Partner Events
+* Prevention Challenges
+* Premium Expert Sessions
+* Reports mit Partnern teilen
+
+Demo
+
+* alles freigeschaltet
+* Beispiel-Community mit Dummy Posts
+* Beispiel-Challenges
+* Beispiel-Run-Club
+* Beispiel-Fitnessstudio
+* Beispiel-Coach
+
+⸻
+
+15. Shop Upselling
+
+Der Shop soll in die Tiers integriert werden.
+
+Free
+
+* Shop sichtbar
+* allgemeine Empfehlungen
+* wenig Personalisierung
+
+Athlete
+
+* personalisierte Supplement Empfehlungen
+* Performance Bundles
+* Trainingsbezogene Empfehlungen
+* Rabatte / Partner Benefits
+
+Longevity
+
+* biomarkerbasierte Empfehlungen
+* Premium Bundles
+* Longevity Packs
+* SmartScale / Kardia inklusive oder rabattiert
+* Bluttest / CGM Empfehlungen
+
+Demo
+
+* kompletter Shop sichtbar
+* keine echte Bestellung
+* Button zeigt: “Demo Mode — no real order placed”
+
+⸻
+
+16. Copywriting für Upselling
+
+Verwende hochwertige Texte. Keine billigen Sales-Texte.
+
+Beispiele:
+
+Your body is connected. Your app should be too.
+Upgrade to unlock the full FoodLoop intelligence layer.
+The Biological Score turns scattered health data into one clear daily signal.
+Longevity unlocks the clinical layer of FoodLoop — biomarkers, ECG, body composition and quarterly Biological Age.
+Free helps you start. Athlete helps you improve. Longevity helps you understand your long-term health.
+Unlock the full loop: Fuel, Move, Recover and Mind working together.
+
+⸻
+
+17. Technische Anforderungen
+
+Baue das System sauber, skalierbar und produktionsnah.
+
+Anforderungen
+
+* keine Hardcoded Feature Checks in einzelnen Komponenten
+* zentrale Feature-Matrix
+* klare Tier-Logik
+* Demo Account mit Override
+* Mock Payment vorbereiten
+* Stripe / RevenueCat / App Store Subscription-ready
+* saubere Datenbankstruktur
+* mobile-first UI
+* Apple Design
+* Animationen mit Framer Motion
+* Skeleton States
+* Loading States
+* Empty States
+* Locked States
+* Error Handling
+* DSGVO-freundliche Struktur
+* keine echten medizinischen Diagnosen
+* klare Disclaimer bei Health Reports
+
+⸻
+
+18. Wichtigste Regel
+
+Der Demo Account muss die beste Version von FoodLoop zeigen.
+
+Er soll nicht wie ein normaler Account wirken, sondern wie ein vollständig gefülltes Premium-Szenario:
+
+Demo Account = Full FoodLoop Vision
+
+Er muss Investoren zeigen:
+
+* wie die vier Pillars zusammenarbeiten
+* wie der Biological Score entsteht
+* wie Upselling funktioniert
+* wie Free Nutzer zu Athlete konvertieren
+* wie Athlete Nutzer zu Longevity konvertieren
+* wie Shop, Connect, Coach und Reports zusammen ein Ökosystem bilden
+* warum FoodLoop nicht nur eine App ist, sondern ein AI Health Operating System
+
+Baue alles so, dass die App sofort verständlich, hochwertig, modern und investorenfähig wirkt.

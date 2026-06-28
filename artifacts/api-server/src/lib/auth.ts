@@ -15,6 +15,33 @@ declare global {
   }
 }
 
+/** Parsed, lowercased ADMIN_EMAILS allowlist (comma-separated env var). */
+function adminEmailAllowlist(): Set<string> {
+  return new Set(
+    (process.env.ADMIN_EMAILS ?? "")
+      .split(",")
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean),
+  );
+}
+
+/**
+ * Promote a just-resolved user to the admin role when their verified email is in
+ * the ADMIN_EMAILS allowlist. Idempotent — a no-op once the user is already an
+ * admin or when the allowlist is empty. Returns the (possibly updated) record.
+ */
+async function maybePromoteAdmin(user: User): Promise<User> {
+  if (user.role === "admin") return user;
+  const allow = adminEmailAllowlist();
+  if (allow.size === 0 || !allow.has(user.email.toLowerCase())) return user;
+  const updated = await db
+    .update(usersTable)
+    .set({ role: "admin" })
+    .where(eq(usersTable.id, user.id))
+    .returning();
+  return updated[0] ?? user;
+}
+
 /**
  * requireAuth resolves the Clerk session from the incoming request and links it
  * to a row in our own `users` table (just-in-time provisioning). On the first
@@ -84,6 +111,12 @@ export const requireAuth: RequestHandler = async (
       res.status(500).json({ error: "user_provisioning_failed" });
       return;
     }
+
+    // Admin bootstrap: signed-in users whose verified email is listed in the
+    // ADMIN_EMAILS env (comma-separated) are promoted to the admin role. This is
+    // how a real admin comes to exist for the operating dashboard — there is no
+    // silent fallback; without the env var, no one is auto-promoted.
+    user = await maybePromoteAdmin(user);
 
     req.dbUser = user;
     next();

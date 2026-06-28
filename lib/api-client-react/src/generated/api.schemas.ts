@@ -48,6 +48,173 @@ export interface UpdateUserRequest {
   country?: string | null;
 }
 
+export interface AdminUserRoleCount {
+  role: UserRole;
+  count: number;
+}
+
+export interface AdminRevenueTier {
+  tier: string;
+  amountCents: number;
+}
+
+/**
+ * A personal cohort row. `avgScore` is null and `suppressed` is true when the cohort has fewer than the k-anonymity minimum (n≥10) members.
+ */
+export interface AdminCohortRow {
+  label: string;
+  members: number;
+  avgScore?: number | null;
+  suppressed: boolean;
+}
+
+export interface AdminOverviewResponse {
+  generatedAt: string;
+  usersTotal: number;
+  usersActive30d: number;
+  usersNewThisWeek: number;
+  usersByRole: AdminUserRoleCount[];
+  partnersTotal: number;
+  partnerActiveRecommendations: number;
+  sessionsTotal: number;
+  sessionsLast30d: number;
+  sessionsCompleted: number;
+  revenueTotalCents: number;
+  revenueLast30dCents: number;
+  currency: string;
+  revenueByTier: AdminRevenueTier[];
+  moderationOpen: number;
+  privacyOpen: number;
+  cohorts: AdminCohortRow[];
+}
+
+export interface FeatureFlag {
+  key: string;
+  label: string;
+  description?: string | null;
+  enabled: boolean;
+  updatedBy?: string | null;
+  updatedAt: string;
+}
+
+export interface SetFeatureFlagRequest {
+  enabled: boolean;
+}
+
+export interface ContentReport {
+  id: string;
+  reporterUserId?: string | null;
+  targetType: string;
+  targetId: string;
+  excerpt?: string | null;
+  reason: string;
+  status: string;
+  resolutionNote?: string | null;
+  resolvedByUserId?: string | null;
+  createdAt: string;
+  resolvedAt?: string | null;
+}
+
+export type ResolveContentReportRequestAction = typeof ResolveContentReportRequestAction[keyof typeof ResolveContentReportRequestAction];
+
+
+export const ResolveContentReportRequestAction = {
+  resolved: 'resolved',
+  dismissed: 'dismissed',
+} as const;
+
+export interface ResolveContentReportRequest {
+  action: ResolveContentReportRequestAction;
+  note?: string | null;
+}
+
+export interface PrivacyRequest {
+  id: string;
+  userId?: string | null;
+  subjectEmail?: string | null;
+  type: string;
+  status: string;
+  note?: string | null;
+  createdAt: string;
+  dueAt?: string | null;
+  resolvedAt?: string | null;
+}
+
+export type UpdatePrivacyRequestRequestStatus = typeof UpdatePrivacyRequestRequestStatus[keyof typeof UpdatePrivacyRequestRequestStatus];
+
+
+export const UpdatePrivacyRequestRequestStatus = {
+  open: 'open',
+  in_progress: 'in_progress',
+  completed: 'completed',
+} as const;
+
+export interface UpdatePrivacyRequestRequest {
+  status: UpdatePrivacyRequestRequestStatus;
+  note?: string | null;
+}
+
+export interface PartnerRecommendation {
+  id: string;
+  partnerId: string;
+  partnerName: string;
+  pillar: string;
+  headline: string;
+  blurb?: string | null;
+  rank: number;
+  active: boolean;
+  curatedBy?: string | null;
+  updatedAt: string;
+}
+
+export type UpsertPartnerRecommendationRequestPillar = typeof UpsertPartnerRecommendationRequestPillar[keyof typeof UpsertPartnerRecommendationRequestPillar];
+
+
+export const UpsertPartnerRecommendationRequestPillar = {
+  recover: 'recover',
+  move: 'move',
+  fuel: 'fuel',
+  mind: 'mind',
+} as const;
+
+export interface UpsertPartnerRecommendationRequest {
+  id?: string | null;
+  partnerId: string;
+  partnerName: string;
+  pillar: UpsertPartnerRecommendationRequestPillar;
+  headline: string;
+  blurb?: string | null;
+  rank?: number;
+  active?: boolean;
+}
+
+export interface RewardTrigger {
+  id: string;
+  ruleId: string;
+  label: string;
+  points: number;
+  audience: string;
+  note?: string | null;
+  triggeredBy?: string | null;
+  createdAt: string;
+}
+
+export type TriggerRewardRequestAudience = typeof TriggerRewardRequestAudience[keyof typeof TriggerRewardRequestAudience];
+
+
+export const TriggerRewardRequestAudience = {
+  all: 'all',
+  new_users: 'new_users',
+  at_risk: 'at_risk',
+  partner_bookers: 'partner_bookers',
+} as const;
+
+export interface TriggerRewardRequest {
+  ruleId: string;
+  audience: TriggerRewardRequestAudience;
+  note?: string | null;
+}
+
 export interface ErrorResponse {
   error: string;
   message?: string;
@@ -709,6 +876,32 @@ export interface WearableSyncResult {
 export interface RecommendationGenerateInput {
   date?: string | null;
 }
+
+export type ListContentReportsParams = {
+status?: ListContentReportsStatus;
+};
+
+export type ListContentReportsStatus = typeof ListContentReportsStatus[keyof typeof ListContentReportsStatus];
+
+
+export const ListContentReportsStatus = {
+  open: 'open',
+  resolved: 'resolved',
+  dismissed: 'dismissed',
+} as const;
+
+export type ListPrivacyRequestsParams = {
+status?: ListPrivacyRequestsStatus;
+};
+
+export type ListPrivacyRequestsStatus = typeof ListPrivacyRequestsStatus[keyof typeof ListPrivacyRequestsStatus];
+
+
+export const ListPrivacyRequestsStatus = {
+  open: 'open',
+  in_progress: 'in_progress',
+  completed: 'completed',
+} as const;
 
 export type ListHealthMetricsParams = {
 date?: string;

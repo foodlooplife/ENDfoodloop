@@ -118,6 +118,376 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /admin/overview:
+    get:
+      operationId: getAdminOverview
+      tags: [admin]
+      summary: Aggregated operating KPIs (admin only)
+      description: >-
+        Returns aggregated, privacy-safe operating KPIs (users, partners,
+        sessions, revenue, open moderation + privacy queues). Personal cohort
+        rows are suppressed below the k-anonymity threshold (n≥10).
+      responses:
+        "200":
+          description: Operating overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminOverviewResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /admin/feature-flags:
+    get:
+      operationId: listFeatureFlags
+      tags: [admin]
+      summary: List feature flags (admin only)
+      responses:
+        "200":
+          description: All feature flags
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FeatureFlag"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /admin/feature-flags/{key}:
+    put:
+      operationId: setFeatureFlag
+      tags: [admin]
+      summary: Toggle a feature flag (admin only)
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetFeatureFlagRequest"
+      responses:
+        "200":
+          description: The updated flag
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeatureFlag"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Unknown flag
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /admin/content-reports:
+    get:
+      operationId: listContentReports
+      tags: [admin]
+      summary: Moderation queue (admin only)
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [open, resolved, dismissed]
+      responses:
+        "200":
+          description: Reported content
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ContentReport"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /admin/content-reports/{id}/resolve:
+    post:
+      operationId: resolveContentReport
+      tags: [admin]
+      summary: Resolve or dismiss a report (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResolveContentReportRequest"
+      responses:
+        "200":
+          description: The updated report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContentReport"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Unknown report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /admin/privacy-requests:
+    get:
+      operationId: listPrivacyRequests
+      tags: [admin]
+      summary: Data-subject request queue (admin only)
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [open, in_progress, completed]
+      responses:
+        "200":
+          description: Privacy requests
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PrivacyRequest"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /admin/privacy-requests/{id}:
+    post:
+      operationId: updatePrivacyRequest
+      tags: [admin]
+      summary: Advance a data-subject request (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePrivacyRequestRequest"
+      responses:
+        "200":
+          description: The updated request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivacyRequest"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Unknown request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /admin/partner-recommendations:
+    get:
+      operationId: listPartnerRecommendations
+      tags: [admin]
+      summary: Curated partner recommendations (admin only)
+      responses:
+        "200":
+          description: Partner recommendations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PartnerRecommendation"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    post:
+      operationId: upsertPartnerRecommendation
+      tags: [admin]
+      summary: Create or update a partner recommendation (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpsertPartnerRecommendationRequest"
+      responses:
+        "200":
+          description: The saved recommendation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerRecommendation"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Unknown recommendation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /admin/reward-triggers:
+    get:
+      operationId: listRewardTriggers
+      tags: [admin]
+      summary: Reward trigger history (admin only)
+      responses:
+        "200":
+          description: Reward triggers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RewardTrigger"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    post:
+      operationId: triggerReward
+      tags: [admin]
+      summary: Trigger a reward campaign (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TriggerRewardRequest"
+      responses:
+        "200":
+          description: The recorded trigger
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RewardTrigger"
+        "400":
+          description: Unknown reward rule
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /mail/welcome:
     post:
       operationId: sendWelcomeMail
@@ -1301,6 +1671,363 @@ components:
         country:
           type: string
           nullable: true
+
+    # ----- Admin / Operating dashboard -----
+    AdminUserRoleCount:
+      type: object
+      properties:
+        role:
+          $ref: "#/components/schemas/UserRole"
+        count:
+          type: integer
+      required:
+        - role
+        - count
+    AdminRevenueTier:
+      type: object
+      properties:
+        tier:
+          type: string
+        amountCents:
+          type: integer
+      required:
+        - tier
+        - amountCents
+    AdminCohortRow:
+      type: object
+      description: >-
+        A personal cohort row. `avgScore` is null and `suppressed` is true when
+        the cohort has fewer than the k-anonymity minimum (n≥10) members.
+      properties:
+        label:
+          type: string
+        members:
+          type: integer
+        avgScore:
+          type: number
+          nullable: true
+        suppressed:
+          type: boolean
+      required:
+        - label
+        - members
+        - suppressed
+    AdminOverviewResponse:
+      type: object
+      properties:
+        generatedAt:
+          type: string
+          format: date-time
+        usersTotal:
+          type: integer
+        usersActive30d:
+          type: integer
+        usersNewThisWeek:
+          type: integer
+        usersByRole:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminUserRoleCount"
+        partnersTotal:
+          type: integer
+        partnerActiveRecommendations:
+          type: integer
+        sessionsTotal:
+          type: integer
+        sessionsLast30d:
+          type: integer
+        sessionsCompleted:
+          type: integer
+        revenueTotalCents:
+          type: integer
+        revenueLast30dCents:
+          type: integer
+        currency:
+          type: string
+        revenueByTier:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminRevenueTier"
+        moderationOpen:
+          type: integer
+        privacyOpen:
+          type: integer
+        cohorts:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminCohortRow"
+      required:
+        - generatedAt
+        - usersTotal
+        - usersActive30d
+        - usersNewThisWeek
+        - usersByRole
+        - partnersTotal
+        - partnerActiveRecommendations
+        - sessionsTotal
+        - sessionsLast30d
+        - sessionsCompleted
+        - revenueTotalCents
+        - revenueLast30dCents
+        - currency
+        - revenueByTier
+        - moderationOpen
+        - privacyOpen
+        - cohorts
+    FeatureFlag:
+      type: object
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        description:
+          type: string
+          nullable: true
+        enabled:
+          type: boolean
+        updatedBy:
+          type: string
+          format: uuid
+          nullable: true
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - key
+        - label
+        - enabled
+        - updatedAt
+    SetFeatureFlagRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+      required:
+        - enabled
+    ContentReport:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        reporterUserId:
+          type: string
+          format: uuid
+          nullable: true
+        targetType:
+          type: string
+        targetId:
+          type: string
+        excerpt:
+          type: string
+          nullable: true
+        reason:
+          type: string
+        status:
+          type: string
+        resolutionNote:
+          type: string
+          nullable: true
+        resolvedByUserId:
+          type: string
+          format: uuid
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        resolvedAt:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+        - id
+        - targetType
+        - targetId
+        - reason
+        - status
+        - createdAt
+    ResolveContentReportRequest:
+      type: object
+      properties:
+        action:
+          type: string
+          enum:
+            - resolved
+            - dismissed
+        note:
+          type: string
+          nullable: true
+      required:
+        - action
+    PrivacyRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+          nullable: true
+        subjectEmail:
+          type: string
+          nullable: true
+        type:
+          type: string
+        status:
+          type: string
+        note:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        dueAt:
+          type: string
+          format: date-time
+          nullable: true
+        resolvedAt:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+        - id
+        - type
+        - status
+        - createdAt
+    UpdatePrivacyRequestRequest:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - open
+            - in_progress
+            - completed
+        note:
+          type: string
+          nullable: true
+      required:
+        - status
+    PartnerRecommendation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        partnerId:
+          type: string
+        partnerName:
+          type: string
+        pillar:
+          type: string
+        headline:
+          type: string
+        blurb:
+          type: string
+          nullable: true
+        rank:
+          type: integer
+        active:
+          type: boolean
+        curatedBy:
+          type: string
+          format: uuid
+          nullable: true
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - partnerId
+        - partnerName
+        - pillar
+        - headline
+        - rank
+        - active
+        - updatedAt
+    UpsertPartnerRecommendationRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          nullable: true
+        partnerId:
+          type: string
+        partnerName:
+          type: string
+        pillar:
+          type: string
+          enum:
+            - recover
+            - move
+            - fuel
+            - mind
+        headline:
+          type: string
+        blurb:
+          type: string
+          nullable: true
+        rank:
+          type: integer
+        active:
+          type: boolean
+      required:
+        - partnerId
+        - partnerName
+        - pillar
+        - headline
+    RewardTrigger:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        ruleId:
+          type: string
+        label:
+          type: string
+        points:
+          type: integer
+        audience:
+          type: string
+        note:
+          type: string
+          nullable: true
+        triggeredBy:
+          type: string
+          format: uuid
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - ruleId
+        - label
+        - points
+        - audience
+        - createdAt
+    TriggerRewardRequest:
+      type: object
+      properties:
+        ruleId:
+          type: string
+        audience:
+          type: string
+          enum:
+            - all
+            - new_users
+            - at_risk
+            - partner_bookers
+        note:
+          type: string
+          nullable: true
+      required:
+        - ruleId
+        - audience
 
     # ----- Shared -----
     ErrorResponse:

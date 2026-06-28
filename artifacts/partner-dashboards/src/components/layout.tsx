@@ -1,7 +1,16 @@
 import React from "react";
 import { Link, useLocation } from "wouter";
 import { partnerRoles } from "@/lib/data";
-import { ArrowLeft, Building2, Dumbbell, Footprints, HeartPulse, ShieldCheck, Menu } from "lucide-react";
+import { Show, useUser, useClerk } from "@clerk/react";
+import {
+  Building2,
+  Dumbbell,
+  Footprints,
+  HeartPulse,
+  ShieldCheck,
+  Lock,
+  LogOut,
+} from "lucide-react";
 
 const ICONS: Record<string, React.ElementType> = {
   Dumbbell,
@@ -11,6 +20,42 @@ const ICONS: Record<string, React.ElementType> = {
   HeartPulse,
 };
 
+const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+function AuthControls() {
+  const { user } = useUser();
+  const { signOut } = useClerk();
+
+  return (
+    <>
+      <Show when="signed-out">
+        <Link
+          href="/sign-in"
+          className="flex items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <Lock className="h-4 w-4" />
+          Anmelden
+        </Link>
+      </Show>
+      <Show when="signed-in">
+        <div className="flex items-center gap-3">
+          <span className="hidden text-sm text-muted-foreground lg:inline">
+            {user?.primaryEmailAddress?.emailAddress ?? "Angemeldet"}
+          </span>
+          <button
+            type="button"
+            onClick={() => signOut({ redirectUrl: basePath || "/" })}
+            className="flex items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <LogOut className="h-4 w-4" />
+            Abmelden
+          </button>
+        </div>
+      </Show>
+    </>
+  );
+}
+
 export function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
 
@@ -19,7 +64,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-40 w-full border-b border-border bg-background/80 backdrop-blur-md">
         <div className="container mx-auto flex h-14 items-center justify-between px-4 sm:px-8">
           <div className="flex items-center gap-4">
-            <Link href="/" className="font-semibold text-lg tracking-tight hover:opacity-70 transition-opacity">
+            <Link
+              href="/"
+              className="font-semibold text-lg tracking-tight hover:opacity-70 transition-opacity"
+            >
               FoodLoop <span className="font-normal text-muted-foreground">Partner</span>
             </Link>
           </div>
@@ -40,12 +88,25 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 </Link>
               );
             })}
+            <Show when="signed-in">
+              <Link
+                href="/admin"
+                className={`flex items-center gap-2 text-sm font-medium transition-colors ${
+                  location === "/admin"
+                    ? "text-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Lock className="w-4 h-4" />
+                Admin
+              </Link>
+            </Show>
+            <div className="h-4 w-px bg-border" />
+            <AuthControls />
           </nav>
         </div>
       </header>
-      <main className="flex-1 container mx-auto px-4 sm:px-8 py-8">
-        {children}
-      </main>
+      <main className="flex-1 container mx-auto px-4 sm:px-8 py-8">{children}</main>
     </div>
   );
 }

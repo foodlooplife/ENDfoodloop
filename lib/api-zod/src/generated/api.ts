@@ -82,6 +82,256 @@ export const ListUsersResponse = zod.array(ListUsersResponseItem)
 
 
 /**
+ * Returns aggregated, privacy-safe operating KPIs (users, partners, sessions, revenue, open moderation + privacy queues). Personal cohort rows are suppressed below the k-anonymity threshold (n≥10).
+ * @summary Aggregated operating KPIs (admin only)
+ */
+export const GetAdminOverviewResponse = zod.object({
+  "generatedAt": zod.coerce.date(),
+  "usersTotal": zod.number(),
+  "usersActive30d": zod.number(),
+  "usersNewThisWeek": zod.number(),
+  "usersByRole": zod.array(zod.object({
+  "role": zod.enum(['user', 'coach', 'partner', 'admin', 'corporate_admin', 'insurance_admin', 'physio', 'lab_partner']).describe('Server-enforced role of a user'),
+  "count": zod.number()
+})),
+  "partnersTotal": zod.number(),
+  "partnerActiveRecommendations": zod.number(),
+  "sessionsTotal": zod.number(),
+  "sessionsLast30d": zod.number(),
+  "sessionsCompleted": zod.number(),
+  "revenueTotalCents": zod.number(),
+  "revenueLast30dCents": zod.number(),
+  "currency": zod.string(),
+  "revenueByTier": zod.array(zod.object({
+  "tier": zod.string(),
+  "amountCents": zod.number()
+})),
+  "moderationOpen": zod.number(),
+  "privacyOpen": zod.number(),
+  "cohorts": zod.array(zod.object({
+  "label": zod.string(),
+  "members": zod.number(),
+  "avgScore": zod.number().nullish(),
+  "suppressed": zod.boolean()
+}).describe('A personal cohort row. `avgScore` is null and `suppressed` is true when the cohort has fewer than the k-anonymity minimum (n≥10) members.'))
+})
+
+
+/**
+ * @summary List feature flags (admin only)
+ */
+export const ListFeatureFlagsResponseItem = zod.object({
+  "key": zod.string(),
+  "label": zod.string(),
+  "description": zod.string().nullish(),
+  "enabled": zod.boolean(),
+  "updatedBy": zod.string().uuid().nullish(),
+  "updatedAt": zod.coerce.date()
+})
+export const ListFeatureFlagsResponse = zod.array(ListFeatureFlagsResponseItem)
+
+
+/**
+ * @summary Toggle a feature flag (admin only)
+ */
+export const SetFeatureFlagParams = zod.object({
+  "key": zod.coerce.string()
+})
+
+export const SetFeatureFlagBody = zod.object({
+  "enabled": zod.boolean()
+})
+
+export const SetFeatureFlagResponse = zod.object({
+  "key": zod.string(),
+  "label": zod.string(),
+  "description": zod.string().nullish(),
+  "enabled": zod.boolean(),
+  "updatedBy": zod.string().uuid().nullish(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Moderation queue (admin only)
+ */
+export const ListContentReportsQueryParams = zod.object({
+  "status": zod.enum(['open', 'resolved', 'dismissed']).optional()
+})
+
+export const ListContentReportsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "reporterUserId": zod.string().uuid().nullish(),
+  "targetType": zod.string(),
+  "targetId": zod.string(),
+  "excerpt": zod.string().nullish(),
+  "reason": zod.string(),
+  "status": zod.string(),
+  "resolutionNote": zod.string().nullish(),
+  "resolvedByUserId": zod.string().uuid().nullish(),
+  "createdAt": zod.coerce.date(),
+  "resolvedAt": zod.coerce.date().nullish()
+})
+export const ListContentReportsResponse = zod.array(ListContentReportsResponseItem)
+
+
+/**
+ * @summary Resolve or dismiss a report (admin only)
+ */
+export const ResolveContentReportParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const ResolveContentReportBody = zod.object({
+  "action": zod.enum(['resolved', 'dismissed']),
+  "note": zod.string().nullish()
+})
+
+export const ResolveContentReportResponse = zod.object({
+  "id": zod.string().uuid(),
+  "reporterUserId": zod.string().uuid().nullish(),
+  "targetType": zod.string(),
+  "targetId": zod.string(),
+  "excerpt": zod.string().nullish(),
+  "reason": zod.string(),
+  "status": zod.string(),
+  "resolutionNote": zod.string().nullish(),
+  "resolvedByUserId": zod.string().uuid().nullish(),
+  "createdAt": zod.coerce.date(),
+  "resolvedAt": zod.coerce.date().nullish()
+})
+
+
+/**
+ * @summary Data-subject request queue (admin only)
+ */
+export const ListPrivacyRequestsQueryParams = zod.object({
+  "status": zod.enum(['open', 'in_progress', 'completed']).optional()
+})
+
+export const ListPrivacyRequestsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "userId": zod.string().uuid().nullish(),
+  "subjectEmail": zod.string().nullish(),
+  "type": zod.string(),
+  "status": zod.string(),
+  "note": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "dueAt": zod.coerce.date().nullish(),
+  "resolvedAt": zod.coerce.date().nullish()
+})
+export const ListPrivacyRequestsResponse = zod.array(ListPrivacyRequestsResponseItem)
+
+
+/**
+ * @summary Advance a data-subject request (admin only)
+ */
+export const UpdatePrivacyRequestParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const UpdatePrivacyRequestBody = zod.object({
+  "status": zod.enum(['open', 'in_progress', 'completed']),
+  "note": zod.string().nullish()
+})
+
+export const UpdatePrivacyRequestResponse = zod.object({
+  "id": zod.string().uuid(),
+  "userId": zod.string().uuid().nullish(),
+  "subjectEmail": zod.string().nullish(),
+  "type": zod.string(),
+  "status": zod.string(),
+  "note": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "dueAt": zod.coerce.date().nullish(),
+  "resolvedAt": zod.coerce.date().nullish()
+})
+
+
+/**
+ * @summary Curated partner recommendations (admin only)
+ */
+export const ListPartnerRecommendationsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "partnerId": zod.string(),
+  "partnerName": zod.string(),
+  "pillar": zod.string(),
+  "headline": zod.string(),
+  "blurb": zod.string().nullish(),
+  "rank": zod.number(),
+  "active": zod.boolean(),
+  "curatedBy": zod.string().uuid().nullish(),
+  "updatedAt": zod.coerce.date()
+})
+export const ListPartnerRecommendationsResponse = zod.array(ListPartnerRecommendationsResponseItem)
+
+
+/**
+ * @summary Create or update a partner recommendation (admin only)
+ */
+export const UpsertPartnerRecommendationBody = zod.object({
+  "id": zod.string().uuid().nullish(),
+  "partnerId": zod.string(),
+  "partnerName": zod.string(),
+  "pillar": zod.enum(['recover', 'move', 'fuel', 'mind']),
+  "headline": zod.string(),
+  "blurb": zod.string().nullish(),
+  "rank": zod.number().optional(),
+  "active": zod.boolean().optional()
+})
+
+export const UpsertPartnerRecommendationResponse = zod.object({
+  "id": zod.string().uuid(),
+  "partnerId": zod.string(),
+  "partnerName": zod.string(),
+  "pillar": zod.string(),
+  "headline": zod.string(),
+  "blurb": zod.string().nullish(),
+  "rank": zod.number(),
+  "active": zod.boolean(),
+  "curatedBy": zod.string().uuid().nullish(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Reward trigger history (admin only)
+ */
+export const ListRewardTriggersResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "ruleId": zod.string(),
+  "label": zod.string(),
+  "points": zod.number(),
+  "audience": zod.string(),
+  "note": zod.string().nullish(),
+  "triggeredBy": zod.string().uuid().nullish(),
+  "createdAt": zod.coerce.date()
+})
+export const ListRewardTriggersResponse = zod.array(ListRewardTriggersResponseItem)
+
+
+/**
+ * @summary Trigger a reward campaign (admin only)
+ */
+export const TriggerRewardBody = zod.object({
+  "ruleId": zod.string(),
+  "audience": zod.enum(['all', 'new_users', 'at_risk', 'partner_bookers']),
+  "note": zod.string().nullish()
+})
+
+export const TriggerRewardResponse = zod.object({
+  "id": zod.string().uuid(),
+  "ruleId": zod.string(),
+  "label": zod.string(),
+  "points": zod.number(),
+  "audience": zod.string(),
+  "note": zod.string().nullish(),
+  "triggeredBy": zod.string().uuid().nullish(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
  * (Re)sends the transactional welcome email to the authenticated user's own verified address. The welcome email is normally sent automatically on first sign-in; this endpoint is a manual re-send.
  * @summary Send the welcome email to the current user
  */
