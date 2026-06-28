@@ -45,6 +45,7 @@ import {
   recoveryConnections,
   protocolEffectEstimate,
   buildTravelPlan,
+  metabolismFingerprint,
 } from "./pillarEngines";
 import type { Protocol, Trip } from "./types";
 
@@ -437,4 +438,89 @@ test("offset 0 means no jetlag and no shift", () => {
 test("buildTravelPlan stays finite on a minimal history", () => {
   const day = mkDay();
   assertAllFinite(buildTravelPlan(mkTrip(), day, [day], 50));
+});
+
+// ============================================================
+// Metabolism fingerprint (adaptive TDEE)
+// ============================================================
+
+/** History whose last element is today; weight declines, intake fixed. */
+function histWeightLoss(days: number, startWeight: number, perDayKg: number, intake: number): DayMetrics[] {
+  const start = Date.UTC(2026, 0, 1); // 2026-01-01, advances by real calendar days
+  return Array.from({ length: days }, (_, i) =>
+    mkDay({
+      date: new Date(start + i * 86_400_000).toISOString().slice(0, 10),
+      calories: intake,
+      weightKg: Math.round((startWeight - perDayKg * i) * 10) / 10,
+    }),
+  );
+}
+
+test("metabolismFingerprint needs at least 14 weight-logged days", () => {
+  const m = metabolismFingerprint(histWeightLoss(10, 72, 0.02, 2200), "maintenance");
+  assert.equal(m.status, "insufficient");
+  assert.equal(m.daysAvailable, 10);
+});
+
+test("metabolismFingerprint is deterministic and finite", () => {
+  const hist = histWeightLoss(56, 73, 0.02, 2200);
+  assert.deepStrictEqual(
+    metabolismFingerprint(hist, "maintenance"),
+    metabolismFingerprint(hist, "maintenance"),
+  );
+  assertAllFinite(metabolismFingerprint(hist, "maintenance"));
+});
+
+test("a steady deficit yields TDEE above intake (energy balance)", () => {
+  // Losing 0.02 kg/day on 2200 kcal → deficit ≈ 154 kcal/day → TDEE ≈ 2354.
+  const m = metabolismFingerprint(histWeightLoss(56, 73, 0.02, 2200), "maintenance");
+  assert.equal(m.status, "ok");
+  assert.ok(m.tdee > m.avgIntake, "TDEE must exceed intake while losing weight");
+  assert.ok(Math.abs(m.tdee - 2354) <= 5, `TDEE ≈ 2354 expected, got ${m.tdee}`);
+  assert.equal(m.trend, "abnehmend");
+  assert.ok(m.dailyBalance < 0, "balance must be a deficit");
+});
+
+test("weight stable → TDEE equals intake and trend is stable", () => {
+  const hist = histWeightLoss(40, 70, 0, 2300);
+  const m = metabolismFingerprint(hist, "maintenance");
+  assert.equal(m.trend, "stabil");
+  assert.ok(Math.abs(m.tdee - 2300) <= 2, `TDEE ≈ intake expected, got ${m.tdee}`);
+});
+
+test("goal drives the recommended intake direction", () => {
+  const hist = histWeightLoss(56, 73, 0, 2400); // stable → TDEE ≈ 2400
+  const cut = metabolismFingerprint(hist, "weightloss");
+  const build = metabolismFingerprint(hist, "muscle");
+  const maintain = metabolismFingerprint(hist, "longevity");
+  assert.ok(cut.recommendedIntake < maintain.recommendedIntake, "cut < maintain");
+  assert.ok(build.recommendedIntake > maintain.recommendedIntake, "build > maintain");
+  assert.equal(cut.goalLabel, "Abnehmen");
+  assert.equal(build.goalLabel, "Muskelaufbau");
+});
+
+test("window is capped at 56 days even with a longer history", () => {
+  const m = metabolismFingerprint(histWeightLoss(90, 75, 0.018, 2250), "maintenance");
+  assert.equal(m.windowDays, 56);
+  assert.equal(m.daysAvailable, 90);
+  assert.equal(m.confidence, "hoch");
+});
+
+test("sparse/gapped weight logs use calendar-day deltas, not unit steps", () => {
+  // 20 weigh-ins, one every 2 calendar days, losing 0.04 kg per weigh-in
+  // → 0.02 kg/day → deficit ≈ 154 kcal → TDEE ≈ 2354. An index-based slope
+  // would (wrongly) read 0.04 kg/day and double the deficit.
+  const start = new Date(Date.UTC(2026, 2, 1)); // 2026-03-01
+  const hist = Array.from({ length: 20 }, (_, i) => {
+    const d = new Date(start.getTime() + i * 2 * 86_400_000);
+    return mkDay({
+      date: d.toISOString().slice(0, 10),
+      calories: 2200,
+      weightKg: Math.round((73 - 0.04 * i) * 100) / 100,
+    });
+  });
+  const m = metabolismFingerprint(hist, "maintenance");
+  assert.equal(m.status, "ok");
+  assert.ok(Math.abs(m.weeklyRateKg - -0.14) <= 0.02, `~ -0.14 kg/week, got ${m.weeklyRateKg}`);
+  assert.ok(Math.abs(m.tdee - 2354) <= 8, `TDEE ≈ 2354 expected, got ${m.tdee}`);
 });

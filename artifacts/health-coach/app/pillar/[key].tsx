@@ -62,6 +62,7 @@ import {
   macroSplit,
   MEAL_LIBRARY,
   meditationRec,
+  metabolismFingerprint,
   MentalAction,
   mentalNextAction,
   mentalTracking,
@@ -180,7 +181,7 @@ export default function PillarDetailScreen() {
             {(pk === "recover" || pk === "mind") && <GuidedProtocols pk={pk} />}
             {pk === "recover" && <RecoverFeatures view="plan" today={today} history={history} recoverScore={pillar.score} />}
             {pk === "move" && <MoveFeatures view="plan" today={today} history={history} recoverScore={score.pillars.recover.score} />}
-            {pk === "fuel" && <FuelFeatures view="plan" today={today} score={score} />}
+            {pk === "fuel" && <FuelFeatures view="plan" today={today} history={history} score={score} />}
             {pk === "mind" && <MindFeatures view="plan" today={today} history={history} recoverScore={score.pillars.recover.score} />}
             <SectionTitle text="Protokoll heute" />
             <ProtocolCard pk={pk} score={score} today={today} />
@@ -191,7 +192,7 @@ export default function PillarDetailScreen() {
           <View style={{ gap: 12, marginTop: 16 }}>
             {pk === "recover" && <RecoverFeatures view="track" today={today} history={history} recoverScore={pillar.score} />}
             {pk === "move" && <MoveFeatures view="track" today={today} history={history} recoverScore={score.pillars.recover.score} />}
-            {pk === "fuel" && <FuelFeatures view="track" today={today} score={score} />}
+            {pk === "fuel" && <FuelFeatures view="track" today={today} history={history} score={score} />}
             {pk === "mind" && <MindFeatures view="track" today={today} history={history} recoverScore={score.pillars.recover.score} />}
             <SectionTitle text="Metriken" />
             <View style={{ gap: 12 }}>
@@ -831,15 +832,18 @@ function MoveFeatures({
 function FuelFeatures({
   view,
   today,
+  history,
   score,
 }: {
   view: PillarView;
   today: DayMetrics;
+  history: DayMetrics[];
   score: ScoreResult;
 }) {
   const c = useColors();
   const { loggedMeals, logMeal, removeMeal, profile } = useFoodLoop();
   const macro = macroSplit(today);
+  const metabolism = metabolismFingerprint(history, profile.primaryGoal);
   const micro = micronutrients(today);
   const supps = supplementIntelligence(today, micro);
   const chrono = chronoNutrition(today);
@@ -962,6 +966,75 @@ function FuelFeatures({
       {plan && (
       <>
       <MealPlanner today={today} profile={profile} weakPillar={weakPillar} />
+
+      <FeatureSection
+        icon="trending-down"
+        title="Stoffwechsel-Fingerprint"
+        tag={metabolism.status === "ok" ? metabolism.confidence.toUpperCase() : "SAMMELT"}
+        summary={metabolism.note}
+        defaultOpen
+      >
+        {metabolism.status === "ok" ? (
+          <View style={{ gap: 14 }}>
+            <Text style={[styles.bodyText, { color: c.secondary }]}>{metabolism.detail}</Text>
+            <StatGrid
+              items={[
+                { label: "Tagesverbrauch (TDEE)", value: `${metabolism.tdee} kcal` },
+                { label: "Ø Zufuhr", value: `${metabolism.avgIntake} kcal` },
+                {
+                  label: "Energiebilanz",
+                  value: `${metabolism.dailyBalance > 0 ? "+" : ""}${metabolism.dailyBalance} kcal`,
+                },
+                {
+                  label: "Gewichtstrend",
+                  value: `${metabolism.weeklyRateKg > 0 ? "+" : ""}${metabolism.weeklyRateKg.toString().replace(".", ",")} kg/Wo`,
+                },
+              ]}
+            />
+            <View>
+              <View style={styles.rowBetween}>
+                <Text style={[styles.captionText, { color: c.tertiary }]}>
+                  Gewicht · letzte {metabolism.windowDays} Tage
+                </Text>
+                <StatusPill
+                  label={metabolism.trend}
+                  tone={metabolism.trend === "stabil" ? "neutral" : "good"}
+                />
+              </View>
+              <Sparkline data={metabolism.weightSeries} />
+            </View>
+            <View style={[styles.protoRow, { borderColor: c.border }]}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.nextLabel, { color: c.tertiary }]}>
+                  Empfohlene Zufuhr · {metabolism.goalLabel}
+                </Text>
+                <Text style={[styles.nextText, { color: c.ink }]}>
+                  {metabolism.recommendedIntake} kcal / Tag
+                </Text>
+              </View>
+            </View>
+            {metabolism.adapted ? (
+              <Callout
+                icon="alert-triangle"
+                text={`Metabolische Anpassung: dein Verbrauch ist im Defizit um ${Math.abs(metabolism.adaptationPct).toString().replace(".", ",")} % gesunken. Eine Diätpause oder ein Refeed-Tag kann ihn wieder anheben.`}
+              />
+            ) : (
+              <Callout
+                icon="check"
+                text="Gemessen aus deiner echten Energiebilanz (Zufuhr − Gewichtstrend), nicht über eine Formel geschätzt."
+              />
+            )}
+          </View>
+        ) : (
+          <View style={{ gap: 10 }}>
+            <Text style={[styles.bodyText, { color: c.secondary }]}>{metabolism.detail}</Text>
+            <Callout
+              icon="clock"
+              text={`Noch ${Math.max(0, 14 - metabolism.daysAvailable)} Tage Gewichts- & Kalorienverlauf bis zur ersten Messung.`}
+            />
+          </View>
+        )}
+      </FeatureSection>
 
       <FeatureSection icon="moon" title="Food-to-Recovery" tag="VERKNÜPFT" summary={f2r.headline} defaultOpen>
         <Text style={[styles.bodyText, { color: c.secondary }]}>{f2r.detail}</Text>

@@ -95,6 +95,12 @@ export function generateHistory(): DayMetrics[] {
     const hydration = clampN(2.4 + Math.sin(i * 0.4) * 0.5 + rng() * 0.3 - dip * 0.25, 1.2, 3.4);
     const calorieTarget = 2250;
     const calories = Math.round(clampN(2250 + Math.sin(i * 0.35) * 260 + (rng() - 0.5) * 320, 1600, 2900));
+    // Body weight series (i counts backwards: i=0 is today, larger i = older).
+    // Anna is in a gentle deficit, so she was slightly heavier in the past
+    // (~0.018 kg/day ≈ 0.5 kg/month down-trend), overlaid with daily water-weight noise.
+    const weightKg = round1(
+      clampN(71.6 + i * 0.018 + Math.sin(i * 0.7) * 0.28 + (rng() - 0.5) * 0.5, 68, 78),
+    );
     let mealTimingScore = clampN(72 + Math.sin(i * 0.5) * 16 + rng() * 10 - dip * 8, 30, 96);
     const supplementAdherence = clampN(0.7 + Math.sin(i * 0.3) * 0.2 + rng() * 0.1, 0.3, 1);
 
@@ -139,6 +145,7 @@ export function generateHistory(): DayMetrics[] {
       hydration: round1(hydration),
       calories,
       calorieTarget,
+      weightKg,
       mealTimingScore: Math.round(mealTimingScore),
       supplementAdherence: round1(supplementAdherence),
       stress: round1(clampN(stress, 1, 5)),

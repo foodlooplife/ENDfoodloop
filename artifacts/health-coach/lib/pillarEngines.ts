@@ -939,6 +939,207 @@ export function micronutrients(day: DayMetrics): MicronutrientReport {
   return { items, lowCount, borderlineCount, summary };
 }
 
+// ---------- Metabolism Fingerprint (adaptive TDEE) ----------
+//
+// "Measured, not estimated": instead of a population BMR formula, the true daily
+// energy expenditure is back-calculated from the energy-balance identity over a
+// trailing window — average intake minus the energy implied by the body-weight
+// trend (7700 kcal per kg of body mass). This needs only logged calories + a
+// body-weight series; no height/age/sex assumptions enter the TDEE itself.
+//
+// Metabolic adaptation (the well-documented slowdown during sustained deficits)
+// is surfaced by comparing the measured TDEE of the window's first half vs its
+// second half. The Biological Score is never touched.
+
+export interface MetabolismFingerprint {
+  status: "ok" | "insufficient";
+  windowDays: number; // days actually used
+  daysAvailable: number; // weight-logged days in history
+  tdee: number; // kcal/day, measured via energy balance
+  avgIntake: number; // kcal/day mean over the window
+  weightChangeKg: number; // net trend change over the window (− = loss)
+  weeklyRateKg: number; // kg/week trend
+  dailyBalance: number; // kcal/day surplus(+)/deficit(−)
+  trend: "abnehmend" | "stabil" | "zunehmend";
+  confidence: "erste Schätzung" | "mittel" | "hoch";
+  adaptationPct: number; // % change late-half vs early-half TDEE (− = slowed)
+  adapted: boolean; // meaningful metabolic adaptation detected
+  recommendedIntake: number; // kcal/day for the goal
+  goalLabel: string;
+  note: string;
+  detail: string;
+  weightSeries: number[]; // window, oldest → newest
+  intakeSeries: number[]; // window, oldest → newest
+}
+
+/** Parse an ISO `YYYY-MM-DD` date into an integer day number (days since epoch). */
+function isoToDayNum(date: string): number {
+  const t = Date.parse(`${date}T00:00:00Z`);
+  return Number.isFinite(t) ? Math.round(t / 86_400_000) : 0;
+}
+
+/**
+ * Least-squares slope of `ys` over explicit `xs` positions (per-unit-x change).
+ * Using real calendar-day positions (not array indices) keeps the rate correct
+ * even when weight logs are sparse or have gaps.
+ */
+function slopeXY(xs: number[], ys: number[]): number {
+  const n = ys.length;
+  if (n < 2) return 0;
+  const xm = mean(xs);
+  const ym = mean(ys);
+  let num = 0;
+  let den = 0;
+  for (let i = 0; i < n; i++) {
+    num += (xs[i] - xm) * (ys[i] - ym);
+    den += (xs[i] - xm) ** 2;
+  }
+  return den ? num / den : 0;
+}
+
+/** Energy-balance TDEE for a window slice (oldest → newest), day-delta aware. */
+function tdeeFromWindow(days: number[], weights: number[], intakes: number[]): number {
+  if (weights.length < 2) return mean(intakes);
+  const slope = slopeXY(days, weights); // kg/day
+  const dailyBalance = slope * 7700; // kcal/day stored (+ gain / − loss)
+  return mean(intakes) - dailyBalance;
+}
+
+const KCAL_PER_KG = 7700;
+const MAX_TDEE_WINDOW = 56;
+const MIN_TDEE_WINDOW = 14;
+
+/**
+ * Adaptive TDEE / metabolism fingerprint from the body-weight + intake trend.
+ * `hist` is the full history INCLUDING today as its last element.
+ */
+export function metabolismFingerprint(
+  hist: DayMetrics[],
+  goal: string,
+): MetabolismFingerprint {
+  // Use the most recent contiguous run of weight-logged days.
+  const logged = hist.filter((d) => typeof d.weightKg === "number");
+  const daysAvailable = logged.length;
+  const goalKey = normGoal(goal);
+  const goalLabel = GOAL_LABEL[goalKey];
+
+  if (daysAvailable < MIN_TDEE_WINDOW) {
+    return {
+      status: "insufficient",
+      windowDays: daysAvailable,
+      daysAvailable,
+      tdee: 0,
+      avgIntake: 0,
+      weightChangeKg: 0,
+      weeklyRateKg: 0,
+      dailyBalance: 0,
+      trend: "stabil",
+      confidence: "erste Schätzung",
+      adaptationPct: 0,
+      adapted: false,
+      recommendedIntake: 0,
+      goalLabel,
+      note: `Stoffwechsel-Fingerprint sammelt noch Daten (${daysAvailable}/${MIN_TDEE_WINDOW} Tage).`,
+      detail:
+        "Sobald genug Gewichts- und Kalorienverläufe vorliegen, wird dein realer Tagesverbrauch aus der Energiebilanz berechnet — gemessen statt geschätzt.",
+      weightSeries: logged.map((d) => d.weightKg as number),
+      intakeSeries: logged.map((d) => d.calories),
+    };
+  }
+
+  const windowDays = Math.min(MAX_TDEE_WINDOW, daysAvailable);
+  const win = logged.slice(daysAvailable - windowDays); // oldest → newest
+  const weights = win.map((d) => d.weightKg as number);
+  const intakes = win.map((d) => d.calories);
+  const dayNums = win.map((d) => isoToDayNum(d.date));
+  const spanDays = dayNums[dayNums.length - 1] - dayNums[0]; // calendar days covered
+
+  const avgIntake = Math.round(mean(intakes));
+  const slope = slopeXY(dayNums, weights); // kg/day
+  const weightChangeKg = round(slope * spanDays, 1);
+  const weeklyRateKg = round(slope * 7, 2);
+  const dailyBalance = Math.round(slope * KCAL_PER_KG);
+  const tdee = Math.round(avgIntake - dailyBalance);
+
+  const trend: MetabolismFingerprint["trend"] =
+    weeklyRateKg <= -0.1 ? "abnehmend" : weeklyRateKg >= 0.1 ? "zunehmend" : "stabil";
+
+  const confidence: MetabolismFingerprint["confidence"] =
+    windowDays >= 56 ? "hoch" : windowDays >= 30 ? "mittel" : "erste Schätzung";
+
+  // Metabolic adaptation: early vs late half measured TDEE.
+  const half = Math.floor(windowDays / 2);
+  let adaptationPct = 0;
+  if (half >= 7) {
+    const earlyTdee = tdeeFromWindow(
+      dayNums.slice(0, half),
+      weights.slice(0, half),
+      intakes.slice(0, half),
+    );
+    const lateTdee = tdeeFromWindow(
+      dayNums.slice(windowDays - half),
+      weights.slice(windowDays - half),
+      intakes.slice(windowDays - half),
+    );
+    if (earlyTdee > 0) adaptationPct = round(((lateTdee - earlyTdee) / earlyTdee) * 100, 1);
+  }
+  // Only flag a slowdown that coincides with an actual deficit (weight loss).
+  const adapted = adaptationPct <= -4 && weightChangeKg < 0;
+
+  // Goal-aware target intake.
+  let recommendedIntake = tdee;
+  if (goalKey === "cut") recommendedIntake = Math.round(Math.max(tdee * 0.8, tdee - 450));
+  else if (goalKey === "build") recommendedIntake = tdee + 250;
+
+  const rateAbs = Math.abs(weeklyRateKg).toFixed(2).replace(".", ",");
+  const note =
+    trend === "stabil"
+      ? `Gemessener Verbrauch ≈ ${tdee} kcal/Tag · Gewicht stabil.`
+      : `Gemessener Verbrauch ≈ ${tdee} kcal/Tag · ${rateAbs} kg/Woche ${trend === "abnehmend" ? "abnehmend" : "zunehmend"}.`;
+
+  const detail = adapted
+    ? `Über ${windowDays} Tage liegt dein Verbrauch bei ~${tdee} kcal — aus der Energiebilanz berechnet, nicht über eine Formel geschätzt. Dein Stoffwechsel hat sich im Defizit um ${Math.abs(adaptationPct)
+        .toString()
+        .replace(".", ",")} % verlangsamt (Adaption). Ein Refeed-Tag oder eine Diätpause kann ihn wieder anheben.`
+    : `Über ${windowDays} Tage liegt dein Verbrauch bei ~${tdee} kcal — berechnet aus Ø ${avgIntake} kcal Zufuhr und einem Gewichtstrend von ${weightChangeKg
+        .toString()
+        .replace(".", ",")} kg. Das ist dein gemessener Tagesumsatz, nicht eine Schätzung.`;
+
+  return {
+    status: "ok",
+    windowDays,
+    daysAvailable,
+    tdee,
+    avgIntake,
+    weightChangeKg,
+    weeklyRateKg,
+    dailyBalance,
+    trend,
+    confidence,
+    adaptationPct,
+    adapted,
+    recommendedIntake,
+    goalLabel,
+    note,
+    detail,
+    weightSeries: weights,
+    intakeSeries: intakes,
+  };
+}
+
+type GoalKey = "cut" | "build" | "maintain";
+const GOAL_LABEL: Record<GoalKey, string> = {
+  cut: "Abnehmen",
+  build: "Muskelaufbau",
+  maintain: "Gewicht halten",
+};
+function normGoal(goal: string): GoalKey {
+  const g = goal.toLowerCase();
+  if (/weight|loss|abnehm|gewicht|fett|cut|defizit/.test(g)) return "cut";
+  if (/muscle|muskel|aufbau|build|performance|leistung|mass/.test(g)) return "build";
+  return "maintain";
+}
+
 export interface SupplementRec {
   name: string;
   evidence: "Stark" | "Moderat" | "Aufkommend";

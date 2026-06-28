@@ -34,6 +34,7 @@ export interface DayMetrics {
   calorieTarget: number; // kcal
   mealTimingScore: number; // 0-100 (last meal vs bedtime)
   supplementAdherence: number; // 0-1
+  weightKg?: number; // body weight (optional; powers adaptive-TDEE / metabolism fingerprint, never used by the score)
   // Mind
   stress: number; // 1-5 (higher = worse)
   mood: number; // 1-5
