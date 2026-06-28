@@ -2,6 +2,7 @@ import { Feather } from "@expo/vector-icons";
 import {
   getGetBillingPlansQueryKey,
   getGetBillingSubscriptionQueryKey,
+  getGetCoachSummaryQueryKey,
   useCreateBillingCheckout,
   useCreateBillingPortal,
   useGetBillingPlans,
@@ -282,6 +283,7 @@ export default function MembershipScreen() {
   const refresh = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: getGetBillingPlansQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetBillingSubscriptionQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetCoachSummaryQueryKey() });
   }, [queryClient]);
 
   /**
