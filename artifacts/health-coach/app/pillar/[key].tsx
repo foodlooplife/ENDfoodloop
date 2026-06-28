@@ -1,7 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import { Stack, router, useLocalSearchParams } from "expo-router";
-import React from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import React, { useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import {
   BarSeries,
@@ -359,9 +359,9 @@ function FuelFeatures({ today }: { today: DayMetrics }) {
 
   return (
     <>
-      <FeatureSection icon="camera" title="Foto-Logging" tag="INTERAKTIV" summary="Mahlzeit auswählen — Makros werden erkannt und fließen live in deinen Score." defaultOpen>
+      <FeatureSection icon="camera" title="Foto-Logging" tag="INTERAKTIV" summary="Mahlzeit erkennen oder selbst eingeben — Makros fließen live in deinen Score." defaultOpen>
         <Text style={[styles.bodyText, { color: c.secondary }]}>
-          Wähle eine erkannte Mahlzeit (Demo). Protein & Ballaststoffe erhöhen Fuel und damit den Biological Score.
+          Wähle eine erkannte Mahlzeit (Demo) oder gib eine eigene ein. Protein & Ballaststoffe erhöhen Fuel und damit den Biological Score.
         </Text>
         <View style={styles.mealChips}>
           {MEAL_LIBRARY.map((m) => (
@@ -383,6 +383,8 @@ function FuelFeatures({ today }: { today: DayMetrics }) {
             </Pressable>
           ))}
         </View>
+
+        <CustomMealForm onAdd={logMeal} />
 
         {todaysMeals.length ? (
           <View style={{ gap: 8, marginTop: 4 }}>
@@ -485,6 +487,118 @@ function FuelFeatures({ today }: { today: DayMetrics }) {
         </View>
       </FeatureSection>
     </>
+  );
+}
+
+function CustomMealForm({
+  onAdd,
+}: {
+  onAdd: (m: { name: string; protein: number; fiber: number; calories: number }) => void;
+}) {
+  const c = useColors();
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [protein, setProtein] = useState("");
+  const [fiber, setFiber] = useState("");
+  const [calories, setCalories] = useState("");
+
+  const parseNum = (s: string) => {
+    const n = Math.round(Number(s.replace(",", ".")));
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  };
+  const p = parseNum(protein);
+  const f = parseNum(fiber);
+  const cal = parseNum(calories);
+  const valid = name.trim().length > 1 && (p > 0 || f > 0 || cal > 0);
+
+  const reset = () => {
+    setName("");
+    setProtein("");
+    setFiber("");
+    setCalories("");
+    setOpen(false);
+  };
+
+  const submit = () => {
+    if (!valid) return;
+    tapFeedback();
+    onAdd({ name: name.trim(), protein: p, fiber: f, calories: cal });
+    reset();
+  };
+
+  if (!open) {
+    return (
+      <Pressable
+        onPress={() => {
+          tapFeedback();
+          setOpen(true);
+        }}
+        style={({ pressed }) => [styles.customAdd, { borderColor: c.borderStrong, opacity: pressed ? 0.6 : 1 }]}
+      >
+        <Feather name="edit-3" size={14} color={c.ink} />
+        <Text style={[styles.mealChipText, { color: c.ink }]}>Eigene Mahlzeit eingeben</Text>
+      </Pressable>
+    );
+  }
+
+  return (
+    <View style={[styles.customForm, { backgroundColor: c.surfaceSunken, borderColor: c.border }]}>
+      <TextInput
+        value={name}
+        onChangeText={setName}
+        placeholder="Name der Mahlzeit"
+        placeholderTextColor={c.tertiary}
+        style={[styles.customInput, { backgroundColor: c.surface, borderColor: c.border, color: c.ink }]}
+      />
+      <View style={styles.customMacroRow}>
+        <View style={styles.customMacroField}>
+          <Text style={[styles.customMacroLabel, { color: c.secondary }]}>Protein (g)</Text>
+          <TextInput
+            value={protein}
+            onChangeText={setProtein}
+            placeholder="0"
+            placeholderTextColor={c.tertiary}
+            keyboardType="number-pad"
+            style={[styles.customInput, { backgroundColor: c.surface, borderColor: c.border, color: c.ink }]}
+          />
+        </View>
+        <View style={styles.customMacroField}>
+          <Text style={[styles.customMacroLabel, { color: c.secondary }]}>Ballast. (g)</Text>
+          <TextInput
+            value={fiber}
+            onChangeText={setFiber}
+            placeholder="0"
+            placeholderTextColor={c.tertiary}
+            keyboardType="number-pad"
+            style={[styles.customInput, { backgroundColor: c.surface, borderColor: c.border, color: c.ink }]}
+          />
+        </View>
+        <View style={styles.customMacroField}>
+          <Text style={[styles.customMacroLabel, { color: c.secondary }]}>kcal</Text>
+          <TextInput
+            value={calories}
+            onChangeText={setCalories}
+            placeholder="0"
+            placeholderTextColor={c.tertiary}
+            keyboardType="number-pad"
+            style={[styles.customInput, { backgroundColor: c.surface, borderColor: c.border, color: c.ink }]}
+          />
+        </View>
+      </View>
+      <View style={styles.customActions}>
+        <Pressable onPress={reset} style={[styles.customCancel, { borderColor: c.borderStrong }]}>
+          <Text style={[styles.mealChipText, { color: c.secondary }]}>Abbrechen</Text>
+        </Pressable>
+        <Pressable
+          onPress={submit}
+          disabled={!valid}
+          style={[styles.customSubmit, { backgroundColor: valid ? c.ink : c.surface, borderColor: valid ? c.ink : c.border }]}
+        >
+          <Feather name="plus" size={14} color={valid ? "#fff" : c.tertiary} />
+          <Text style={[styles.mealChipText, { color: valid ? "#fff" : c.tertiary }]}>Hinzufügen</Text>
+        </Pressable>
+      </View>
+    </View>
   );
 }
 
@@ -772,6 +886,52 @@ const styles = StyleSheet.create({
     paddingHorizontal: 11,
   },
   mealChipText: { fontFamily: "Inter_500Medium", fontSize: 12 },
+  customAdd: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 999,
+    paddingVertical: 11,
+    paddingHorizontal: 14,
+  },
+  customForm: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 14,
+    padding: 12,
+    gap: 10,
+  },
+  customInput: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontFamily: "Inter_400Regular",
+    fontSize: 14,
+  },
+  customMacroRow: { flexDirection: "row", gap: 8 },
+  customMacroField: { flex: 1, gap: 6 },
+  customMacroLabel: { fontFamily: "Inter_500Medium", fontSize: 11 },
+  customActions: { flexDirection: "row", gap: 8, marginTop: 2 },
+  customCancel: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 10,
+    paddingVertical: 11,
+  },
+  customSubmit: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 10,
+    paddingVertical: 11,
+  },
   loggedRow: {
     flexDirection: "row",
     alignItems: "center",
