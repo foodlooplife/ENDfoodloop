@@ -1,0 +1,798 @@
+Hier ist der ergänzende Replit-Prompt, den du direkt an deinen bestehenden Pillar-Prompt anhängen kannst. Er erweitert Fuel, Move, Recover und Mind so, dass FoodLoop perspektivisch andere Fitness-, Running-, Gym-, Nutrition-, Recovery- und Mental-Apps ersetzen kann.
+
+⸻
+
+Ergänzung für Replit: Pillars müssen vollständige App-Systeme ersetzen können
+
+Erweitere FoodLoop so, dass jeder Pillar nicht nur ein Analysebereich ist, sondern ein vollständiges, funktionsfähiges Subsystem. FoodLoop soll langfristig nicht nur Daten anderer Apps anzeigen, sondern für Nutzer so vollständig werden, dass sie viele Einzellösungen nicht mehr brauchen.
+
+Wichtig: FoodLoop bleibt trotzdem kein Feature-Chaos. Jedes Feature muss mit dem Biological Score, dem AI Coach und dem Feedback Loop verbunden sein.
+
+Die Logik lautet:
+
+Jeder Pillar kann allein stark sein. Zusammen werden sie unschlagbar.
+
+FoodLoop soll folgende Systeme funktional ersetzen können:
+
+* Running App wie Adidas Running, Strava oder Nike Run Club
+* Gym App / Workout Planner
+* Nutrition App / Meal Planner / Macro Tracker
+* Sleep & Recovery App
+* Meditation / Breathwork / Mental Performance App
+* Habit Tracker
+* Community Challenge App
+* Partner- und Booking-App
+* Health Coach App
+
+Aber: Alles muss in FoodLoop deutlich intelligenter sein, weil jede Funktion mit Score, Recovery, Training, Ernährung, Stress, Coach und Feedback verbunden ist.
+
+⸻
+
+1. Neue Grundregel für alle Pillars
+
+Jeder Pillar muss drei Ebenen haben:
+
+Ebene 1: Analyse
+
+Der Pillar misst, bewertet und erklärt.
+
+Beispiele:
+
+* Fuel Score
+* Move Score
+* Recover Score
+* Mind Score
+* Trends
+* Datenqualität
+* Treiber
+* Confidence
+
+Ebene 2: Planung
+
+Der Pillar erstellt konkrete Pläne.
+
+Beispiele:
+
+* Ernährungsplan
+* Trainingsplan
+* Laufplan
+* Gym-Plan
+* Mobility-Plan
+* Schlafroutine
+* Fokusplan
+* Stressreduktionsplan
+
+Ebene 3: Ausführung
+
+Der Nutzer kann die Handlung direkt in FoodLoop ausführen.
+
+Beispiele:
+
+* Workout starten
+* Lauf aufzeichnen
+* Übung durchführen
+* Mahlzeit loggen
+* Atemübung starten
+* Schlafroutine starten
+* Challenge teilnehmen
+* Partner buchen
+* Produkt kaufen
+* Feedback geben
+
+Dadurch wird FoodLoop nicht nur eine Analyse-App, sondern eine echte Ausführungsplattform.
+
+⸻
+
+2. MOVE muss wie Adidas Running + Gym App + Personal Trainer funktionieren
+
+Erweitere den Move Pillar massiv. Move soll nicht nur Trainingsbereitschaft anzeigen, sondern alles können, was Nutzer von einer modernen Running-, Fitness- und Gym-App erwarten.
+
+Move muss langfristig folgende Systeme ersetzen können:
+
+* Adidas Running
+* Nike Run Club
+* Strava Basic
+* Freeletics
+* Strong
+* Fitbod
+* Gym Workout Tracker
+* Mobility App
+* Personal Trainer App
+
+Aber mit FoodLoop-Vorteil: Jede Trainingsempfehlung wird durch Recovery, Fuel, Mind und Biological Score angepasst.
+
+⸻
+
+2.1 Running Features wie Adidas Running
+
+Baue in Move ein vollständiges Running-System.
+
+Move muss können:
+
+* Lauf starten
+* Lauf pausieren
+* Lauf beenden
+* Distanz tracken
+* Dauer tracken
+* Pace anzeigen
+* Durchschnittspace
+* aktuelle Pace
+* Höhenmeter als Demo/optional
+* Kalorien als Schätzung
+* Herzfrequenzzonen, wenn Daten vorhanden
+* GPS-Route als API-/Mock-Placeholder
+* Laufhistorie
+* Wochenkilometer
+* Monatskilometer
+* persönliche Bestzeiten
+* 5K / 10K / Halbmarathon / Marathon Ziele
+* Trainingspläne für Laufziele
+* Intervalltraining
+* Zone-2-Läufe
+* Long Runs
+* Recovery Runs
+* Tempo Runs
+* Easy Runs
+* Laufanalyse
+* Schuh-Tracking optional
+* Lauf-Challenges
+* Run Club Integration
+* Community-Vergleich nur relativ und privacy-first
+
+Für Replit:
+
+* Baue GPS als Demo-/Mock-Modus.
+* Baue später eine Abstraktion für echte Smartphone-GPS-Integration.
+* Die UI soll wie eine Premium-Running-App wirken, aber im FoodLoop Apple-Stil.
+* Lauf starten muss als Demo funktionieren: Timer, Pace-Simulation, Distanz-Simulation, Herzfrequenz-Zonen-Simulation.
+
+Beispiel-Flow:
+
+Der Nutzer öffnet Move. FoodLoop erkennt: Recover 82, Fuel 76, Mind 70. Move empfiehlt: „Heute ist ein guter Tag für einen progressiven 45-min Zone-2-Lauf.“ Der Nutzer tippt auf „Run starten“. Danach sieht er Timer, Pace, Distanz, Zone, Route-Demo und Feedback nach dem Lauf.
+
+Wenn Recover niedrig ist, soll Move automatisch sagen:
+
+„Heute kein intensiver Lauf. Empfehlung: 25 Minuten Easy Run oder Mobility.“
+
+⸻
+
+2.2 Gym-App Features
+
+Move muss auch wie eine moderne Gym-App funktionieren.
+
+Baue ein vollständiges Gym-System mit:
+
+* Trainingsplan erstellen
+* Trainingsplan automatisch anpassen
+* Übungen auswählen
+* Übungsbibliothek
+* Sätze
+* Wiederholungen
+* Gewicht
+* RPE
+* Pausentimer
+* Supersätze
+* Warm-up Sets
+* Progression
+* Deload-Wochen
+* Muskelgruppenverteilung
+* Volumen pro Muskelgruppe
+* Kraftwerte
+* persönliche Rekorde
+* 1RM-Schätzung
+* Trainingshistorie
+* Übungsausführung mit Anleitung
+* Video-/Animation-Placeholder
+* Mobility- und Warm-up-Empfehlungen
+* Verletzungs-/Überlastungshinweise als Lifestyle-Hinweis
+* Trainingsnotizen
+* Workout Templates
+* Push/Pull/Legs
+* Upper/Lower
+* Full Body
+* Running + Strength Hybrid Plan
+* Rehab-/Prehab-Modus
+
+Jede Gym-Einheit muss mit Recover verbunden sein.
+
+Beispiel:
+
+Wenn Recover niedrig:
+
+* weniger Volumen
+* weniger Intensität
+* längere Pausen
+* keine Max-Versuche
+* Mobility statt schweres Lower Body
+
+Wenn Recover hoch:
+
+* Progression erlauben
+* schwerere Hauptübung
+* normale Belastung
+* optional Performance Session
+
+⸻
+
+2.3 Übungsbibliothek via API
+
+Baue Move so, dass Übungen über eine externe Exercise API eingebunden werden können.
+
+Die App muss eine Exercise-Abstraktion besitzen:
+
+type Exercise = {
+  id: string;
+  name: string;
+  category: "strength" | "mobility" | "running" | "conditioning" | "yoga" | "rehab" | "warmup";
+  primaryMuscles: string[];
+  secondaryMuscles: string[];
+  equipment: string[];
+  difficulty: "beginner" | "intermediate" | "advanced";
+  instructions: string[];
+  contraindications?: string[];
+  mediaUrl?: string;
+  animationUrl?: string;
+  source: "internal" | "api" | "partner" | "coach";
+};
+
+Baue einen exerciseProviderService, der später verschiedene APIs anbinden kann:
+
+* ExerciseDB
+* Wger
+* API-Football/Running nicht nötig für Übungen, aber Bewegungsdaten später
+* eigene FoodLoop Exercise Library
+* Partner-APIs von Studios oder Coaches
+* interne Kuratierung durch FoodLoop
+
+Für Replit:
+
+* Erstelle zuerst eine interne Demo-Übungsbibliothek mit mindestens 60 Übungen.
+* Baue die Architektur aber so, dass Übungen später aus APIs geladen werden können.
+* Jede Übung braucht Name, Muskelgruppe, Equipment, Schwierigkeit, Anleitung, Ziel und passende Pillar-Verbindung.
+
+Übungskategorien:
+
+Strength
+
+* Squat
+* Deadlift
+* Bench Press
+* Overhead Press
+* Row
+* Pull-up
+* Lat Pulldown
+* Hip Thrust
+* Lunges
+* Split Squat
+* Leg Press
+* Romanian Deadlift
+* Push-up
+* Plank
+* Farmer Carry
+
+Running
+
+* Easy Run
+* Zone 2 Run
+* Tempo Run
+* Interval Run
+* Long Run
+* Hill Sprints
+* Recovery Run
+* Run Walk
+
+Mobility
+
+* Hip Mobility Flow
+* Thoracic Rotation
+* Ankle Mobility
+* Couch Stretch
+* Hamstring Flow
+* Shoulder CARs
+* Deep Squat Hold
+* Spine Flow
+
+Recovery / Rehab / Prehab
+
+* Glute Activation
+* Knee Stability
+* Core Stability
+* Rotator Cuff
+* Calf Raises
+* Tibialis Raises
+* Balance Drill
+* Breathing Reset
+
+Mind-Linked Movement
+
+* Walk & Breathe
+* Light Yoga Flow
+* NSDR Stretch
+* Stress Reset Walk
+
+⸻
+
+2.4 Workout Builder
+
+Baue einen intelligenten Workout Builder.
+
+Der Nutzer kann wählen:
+
+* Ziel
+* Dauer
+* Equipment
+* Ort
+* Fitnesslevel
+* Muskelgruppen
+* Intensität
+* Verletzungshinweise optional
+* heutiger Score wird automatisch berücksichtigt
+
+Workout-Typen:
+
+* Strength
+* Hypertrophy
+* Fat Loss
+* Running
+* Mobility
+* Recovery
+* Hybrid
+* Rehab / Prehab
+* Longevity
+* Beginner
+* Travel Workout
+* No Equipment
+
+Der AI Coach darf das Workout erklären, aber die eigentliche Übungsauswahl muss regelbasiert und kontrollierbar sein.
+
+⸻
+
+2.5 Workout Player
+
+Baue einen echten Workout Player:
+
+* Übung anzeigen
+* Satz 1 / 2 / 3
+* Wiederholungen
+* Gewicht
+* Timer
+* Pause
+* nächster Satz
+* Übungsanleitung
+* alternative Übung
+* „zu schwer“
+* „zu leicht“
+* „Schmerz / unangenehm“
+* „ersetzen“
+* „abgeschlossen“
+
+Bei „Schmerz“ darf FoodLoop nicht weiterpushen, sondern soll vorsichtig abbrechen oder Alternative vorschlagen und bei Bedarf Fachperson empfehlen.
+
+⸻
+
+2.6 Running Player
+
+Baue einen Running Player:
+
+* Start
+* Pause
+* Stop
+* Timer
+* Distanz
+* Pace
+* Herzfrequenz-Zone als Demo
+* Trainingsziel
+* Audio-Coach-Text als Demo
+* Kilometer-Splits
+* RPE nach Lauf
+* Kommentar
+* „Wie hast du dich gefühlt?“
+* automatische Anpassung des nächsten Plans
+
+⸻
+
+2.7 Move ersetzt andere Apps durch Integration
+
+Move muss enthalten:
+
+Andere App	FoodLoop-Ersatz
+Adidas Running	Lauftracking, Trainingspläne, Challenges
+Strava	Aktivitäten, Feed, Clubs, relative Vergleiche
+Strong	Gym-Logging, Sätze, Gewichte, PRs
+Freeletics	adaptive Workouts
+Mobility App	Beweglichkeitsroutinen
+Nike Run Club	Laufpläne, Audio-Coach-Logik
+Personal Trainer App	AI Coach + Plananpassung
+
+Aber FoodLoop muss klar besser sein, weil Move nicht isoliert ist, sondern mit Fuel, Recover und Mind verbunden ist.
+
+⸻
+
+3. FUEL muss Nutrition App + Meal Planner + Supplement System ersetzen
+
+Fuel soll nicht nur tracken, sondern eine komplette Nutrition App ersetzen.
+
+Fuel muss langfristig ersetzen können:
+
+* MyFitnessPal
+* Yazio
+* Lifesum
+* MacroFactor light
+* Meal Planner Apps
+* Supplement Tracker
+* Barcode Scanner Apps
+
+Fuel muss zusätzlich können:
+
+* vollständiger Makro-Tracker
+* Kalorienziel
+* Zielabhängige Makros
+* Proteinplanung
+* Mahlzeitenplanung
+* Rezepte
+* Einkaufsliste
+* Barcode-Scan-API später
+* Food Database API
+* Open Food Facts Integration
+* Meal Templates
+* Foto-KI später
+* Supplement-Protokoll
+* Hydration Tracker
+* Koffein Tracker
+* Alkohol optional
+* Allergien / Präferenzen
+* Ernährungsstil
+* Einkaufsliste
+* Meal Prep
+* Restaurant-Optionen später
+* Score-to-Cart
+* Food-to-Recovery Feedback
+
+Fuel braucht ebenfalls eine externe Daten-Abstraktion:
+
+type FoodItem = {
+  id: string;
+  name: string;
+  brand?: string;
+  barcode?: string;
+  calories: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+  fiberG?: number;
+  sugarG?: number;
+  sodiumMg?: number;
+  micronutrients?: Record<string, number>;
+  source: "manual" | "open_food_facts" | "usda" | "partner" | "internal";
+};
+
+Baue einen foodDataProviderService mit späterer API-Fähigkeit:
+
+* Open Food Facts
+* USDA FoodData Central
+* DACH Food Database
+* Partner-Produktdaten
+* interne Demo-Daten
+
+Für Replit:
+
+* Baue zuerst 80 Demo-Foods.
+* Baue Barcode-Scan als Placeholder.
+* Baue Foto-KI als Placeholder.
+* Baue Meal Planning funktionsfähig mit Demo-Daten.
+
+⸻
+
+4. RECOVER muss Sleep App + Recovery Coach ersetzen
+
+Recover soll langfristig Sleep- und Recovery-Apps ersetzen können.
+
+Recover muss ersetzen können:
+
+* Sleep Cycle light
+* Oura Readiness light
+* Whoop Recovery light
+* Calm Sleep Routine light
+* Recovery Coach Apps
+
+Recover muss können:
+
+* Schlafdauer
+* Schlafqualität
+* Schlafphasen Demo
+* HRV
+* Ruhepuls
+* Schlafkonsistenz
+* Schlafschuld
+* Schlafroutine
+* Smart Alarm Placeholder
+* Wind-down Plan
+* Koffein-Cutoff
+* Meal Timing Verbindung
+* Training Load Verbindung
+* Recovery Protocols
+* NSDR
+* Breathwork
+* Mobility Recovery
+* Sauna / Cold Protocol optional
+* Jetlag Protocol später
+* Recovery Score
+* Readiness Erklärung
+* Recovery Actions
+* Connect Recovery Sessions
+* Feedback am nächsten Morgen
+
+Recover soll nicht nur sagen: „Du hast schlecht geschlafen.“
+Recover muss sagen: „Warum wahrscheinlich, was heute anders, was morgen messen.“
+
+⸻
+
+5. MIND muss Mental Performance App + Breathwork + Focus Planner ersetzen
+
+Mind soll nicht nur Stimmung tracken. Mind soll eine vollständige Mental-Performance-App ersetzen.
+
+Mind muss ersetzen können:
+
+* Headspace light
+* Calm light
+* Breathwork App
+* Focus Planner
+* Habit App
+* Stress Tracker
+* Journaling App light
+
+Mind muss können:
+
+* Daily Check-in
+* Stress Score
+* Mood Tracking
+* Focus Tracking
+* Energy Tracking
+* Breathwork Player
+* Focus Timer
+* Deep Work Planner
+* Stress Reset
+* NSDR
+* Journaling Prompt
+* Digital Detox Challenge
+* Walk & Talk
+* Meditation Placeholder
+* Mental Performance Protocol
+* Overload Trend als Wellbeing Signal
+* Safety Layer bei kritischen Eingaben
+* Community nur privacy-first
+
+Baue einen Mind Protocol Player:
+
+* Protokoll auswählen
+* Dauer
+* Atemanimation
+* Start / Pause / Ende
+* Feedback
+* Wirkung auf Mind Score / Recover Score am nächsten Tag
+
+⸻
+
+6. Jede Pillar braucht eigene Content-/Exercise-/Protocol-Libraries
+
+Baue für jeden Pillar eine eigene Library-Struktur.
+
+type Protocol = {
+  id: string;
+  pillar: "fuel" | "move" | "recover" | "mind";
+  title: string;
+  category: string;
+  durationMinutes?: number;
+  difficulty: "easy" | "medium" | "hard";
+  goalTags: string[];
+  triggerTags: string[];
+  instructions: string[];
+  safetyNotes?: string[];
+  connectedActions?: string[];
+  source: "internal" | "api" | "partner" | "expert";
+};
+
+Beispiele:
+
+Fuel Protocols:
+
+* High Protein Breakfast
+* Recovery Dinner
+* Hydration Reset
+* Pre-Workout Fuel
+* Post-Workout Recovery Meal
+* Better Sleep Meal Timing
+* Meal Prep Sunday
+
+Move Protocols:
+
+* Zone 2 Run
+* Full Body Strength
+* Push Pull Legs
+* Lower Body Strength
+* Mobility Reset
+* Recovery Walk
+* 5K Plan
+* Beginner Gym Plan
+
+Recover Protocols:
+
+* Sleep Reset
+* 8-Minute Breathdown
+* NSDR
+* Mobility Before Bed
+* Caffeine Cutoff Plan
+* Recovery Evening
+* HRV Recovery Day
+
+Mind Protocols:
+
+* Box Breathing
+* 4-7-8 Breathing
+* Focus Sprint
+* Stress Reset
+* Walk & Talk
+* Evening Journal
+* Deep Work Block
+
+⸻
+
+7. Wichtig: Alles soll andere Systeme ersetzen, aber nicht überladen wirken
+
+FoodLoop darf sehr viel können, aber die UI muss ruhig bleiben.
+
+Deshalb:
+
+* Today Screen zeigt nur die wichtigste Aktion.
+* Pillar Detail zeigt mehr Tiefe.
+* Advanced Features liegen in Unterbereichen.
+* Coach erklärt nur, was relevant ist.
+* Nutzer kann tief gehen, muss aber nicht.
+* Keine Feature-Wand.
+* Keine überladenen Menüs.
+* Keine 30 Buttons auf einem Screen.
+
+Struktur pro Pillar:
+
+Übersicht
+
+* Score
+* heutiger Zustand
+* nächste Aktion
+* Top Driver
+
+Plan
+
+* Tagesplan / Wochenplan
+
+Track
+
+* Logging / Recording / Ausführung
+
+Library
+
+* Übungen / Mahlzeiten / Protokolle
+
+History
+
+* Verlauf / Fortschritt / Feedback
+
+⸻
+
+8. Datenmodell-Erweiterung
+
+Ergänze folgende Entities:
+
+type WorkoutPlan = {
+  id: string;
+  userId: string;
+  goal: string;
+  startDate: string;
+  endDate?: string;
+  planType: "running" | "strength" | "hybrid" | "mobility" | "recovery";
+  adaptive: boolean;
+};
+type WorkoutSession = {
+  id: string;
+  userId: string;
+  planId?: string;
+  type: "run" | "strength" | "mobility" | "yoga" | "hiit" | "recovery";
+  startedAt: string;
+  endedAt?: string;
+  durationMinutes?: number;
+  rpe?: number;
+  notes?: string;
+};
+type ExerciseSet = {
+  id: string;
+  sessionId: string;
+  exerciseId: string;
+  setNumber: number;
+  reps?: number;
+  weightKg?: number;
+  durationSeconds?: number;
+  distanceMeters?: number;
+  completed: boolean;
+};
+type RunSession = {
+  id: string;
+  userId: string;
+  startedAt: string;
+  durationSeconds: number;
+  distanceMeters: number;
+  avgPaceSecPerKm: number;
+  avgHeartRate?: number;
+  splitsJson?: any;
+  routeJson?: any;
+  demoMode: boolean;
+};
+type FoodLog = {
+  id: string;
+  userId: string;
+  eatenAt: string;
+  items: FoodItem[];
+  mealType: "breakfast" | "lunch" | "dinner" | "snack";
+  confidence: number;
+};
+type PillarProtocolCompletion = {
+  id: string;
+  userId: string;
+  protocolId: string;
+  completedAt: string;
+  feedbackRating?: number;
+  feedbackText?: string;
+};
+
+⸻
+
+9. API-Erweiterungen
+
+Baue oder plane folgende API-Routen:
+
+Move
+
+* GET /api/move/exercises
+* GET /api/move/exercises/:id
+* POST /api/move/workout-plans
+* GET /api/move/workout-plans/current
+* POST /api/move/workout-sessions/start
+* POST /api/move/workout-sessions/:id/complete
+* POST /api/move/run/start
+* POST /api/move/run/:id/update
+* POST /api/move/run/:id/finish
+* GET /api/move/history
+* GET /api/move/personal-records
+
+Fuel
+
+* GET /api/fuel/foods
+* POST /api/fuel/foods/search
+* POST /api/fuel/meals/log
+* POST /api/fuel/meal-plan/generate
+* GET /api/fuel/meal-plan/today
+* POST /api/fuel/barcode/lookup
+* POST /api/fuel/photo/analyze-placeholder
+* GET /api/fuel/shopping-list
+
+Recover
+
+* GET /api/recover/protocols
+* POST /api/recover/protocols/:id/start
+* POST /api/recover/protocols/:id/complete
+* GET /api/recover/sleep-plan
+* POST /api/recover/wind-down/start
+
+Mind
+
+* GET /api/mind/protocols
+* POST /api/mind/checkin
+* POST /api/mind/breathwork/start
+* POST /api/mind/breathwork/:id/complete
+* GET /api/mind/focus-plan
+* POST /api/mind/journal
+
+⸻
+
+10. Finaler Zusatzauftrag für Replit
+
+Füge zu FoodLoop hinzu, dass jeder Pillar ein vollständiges, ausführbares Subsystem wird. Move muss nicht nur Readiness anzeigen, sondern Running-App, Gym-App, Workout-Tracker, Übungsbibliothek, Lauftracking, Trainingsplanung, Workout Player, Running Player, Challenges und Community-/Connect-Integration abbilden — ähnlich wie Adidas Running, Strava, Strong und moderne Fitness-Apps, aber intelligenter, weil alles durch Biological Score, Recover, Fuel und Mind gesteuert wird. Fuel muss Nutrition-App, Meal Planner, Macro Tracker, Supplement Tracker und Food Database ersetzen. Recover muss Sleep-App, HRV-/Readiness-App und Recovery Coach ersetzen. Mind muss Breathwork-App, Focus Planner, Stress Tracker, Journaling- und Mental Performance App ersetzen. Baue für jeden Pillar eigene Libraries für Übungen, Mahlzeiten, Protokolle, Routinen und Empfehlungen. Baue API-Abstraktionen, damit Übungen, Foods und Protokolle später aus externen APIs oder Partnerdaten geladen werden können. Für Replit erstelle hochwertige Demo-Daten und interne Libraries. Alles muss mobile-first, Apple-like, extrem modern, ruhig, visuell beeindruckend und mit 4D-artigen Animationen dargestellt werden. Trotz Feature-Tiefe darf die App nicht überladen wirken: Today zeigt nur die wichtigste nächste Handlung, Pillar-Details enthalten die Tiefe. Ziel: FoodLoop soll langfristig mehrere Einzellösungen ersetzen und zur zentralen Health Super App werden.
