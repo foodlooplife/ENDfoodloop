@@ -31,8 +31,10 @@ import type {
 import { buildShopRecommendations, type ShopContext } from "./shopEngine";
 import {
   buildCoachContext,
+  dailySummary,
   generateCoachResponse,
   explainProductRecommendation,
+  suggestedQuestions,
 } from "./coach";
 
 const TODAY = "2026-06-28";
@@ -307,4 +309,76 @@ test("buildCoachContext exposes the supplementary sub-scores read-only", () => {
 test("buildCoachContext omits the Life Score when none is supplied", () => {
   const ctx = buildCoachContext(mkScore(), mkProfile());
   assert.equal(ctx.lifeScore, undefined);
+});
+
+// ============================================================
+// suggestedQuestions — Life Score awareness
+// ============================================================
+
+test("suggestedQuestions without a life score returns the 4 static questions", () => {
+  const qs = suggestedQuestions();
+  assert.equal(qs.length, 4);
+  assert.ok(qs.includes("Was ist heute mein wichtigster Hebel?"));
+  assert.ok(qs.includes("Warum ist mein Recovery niedrig?"));
+});
+
+test("suggestedQuestions replaces the last question with a streak prompt when Consistency is the weakest low sub-score", () => {
+  const life = mkLife({ consistency: 35, social: 70, lifestyle: 65 });
+  const qs = suggestedQuestions(life);
+  assert.equal(qs.length, 4, "list length stays constant");
+  assert.ok(qs.includes("Wie steht es um meinen Streak?"), "includes the consistency question");
+  assert.ok(!qs.includes("Warum ist mein Recovery niedrig?"), "replaced the last static entry");
+});
+
+test("suggestedQuestions injects community question when Social is the weakest low sub-score", () => {
+  const life = mkLife({ consistency: 72, social: 28, lifestyle: 68 });
+  const qs = suggestedQuestions(life);
+  assert.ok(qs.includes("Wie ist meine Community-Einbindung?"));
+});
+
+test("suggestedQuestions injects rhythm question when Lifestyle is the weakest low sub-score", () => {
+  const life = mkLife({ consistency: 75, social: 70, lifestyle: 42 });
+  const qs = suggestedQuestions(life);
+  assert.ok(qs.includes("Wie ist mein Alltag-Rhythmus?"));
+});
+
+test("suggestedQuestions returns static list when all sub-scores are healthy (≥60)", () => {
+  const life = mkLife({ consistency: 80, social: 65, lifestyle: 70 });
+  const qs = suggestedQuestions(life);
+  assert.ok(qs.includes("Warum ist mein Recovery niedrig?"), "unchanged last entry");
+  assert.ok(!qs.includes("Wie steht es um meinen Streak?"));
+  assert.ok(!qs.includes("Wie ist meine Community-Einbindung?"));
+  assert.ok(!qs.includes("Wie ist mein Alltag-Rhythmus?"));
+});
+
+// ============================================================
+// dailySummary — Life Score awareness
+// ============================================================
+
+test("dailySummary without a life score produces a clean biological-only sentence", () => {
+  const score = mkScore({ pillars: { recover: 40, move: 60, fuel: 60, mind: 60 } });
+  const text = dailySummary(score);
+  assert.ok(text.includes("50/100"), "includes the total");
+  assert.ok(!text.includes("Begleit-Score"), "no sub-score mention without life");
+});
+
+test("dailySummary appends a sub-score nudge when the weakest sub-score is below 60", () => {
+  const life = mkLife({ consistency: 80, social: 25, lifestyle: 72 });
+  const score = mkScore();
+  const text = dailySummary(score, life);
+  assert.ok(text.includes("Begleit-Score"), "appends the nudge");
+  assert.ok(text.includes("Social"), "names the weakest sub-score");
+  assert.ok(text.includes("25/100"), "includes the value");
+});
+
+test("dailySummary does not append a nudge when all sub-scores are healthy", () => {
+  const life = mkLife({ consistency: 75, social: 68, lifestyle: 80 });
+  const score = mkScore();
+  const text = dailySummary(score, life);
+  assert.ok(!text.includes("Begleit-Score"), "no nudge when all subs are ≥60");
+});
+
+test("dailySummary with null life is identical to calling without a life score", () => {
+  const score = mkScore();
+  assert.equal(dailySummary(score, null), dailySummary(score));
 });

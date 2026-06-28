@@ -153,14 +153,14 @@ export default function CoachScreen() {
                 HEUTIGE EINSCHÄTZUNG
               </Text>
               <Text style={{ fontFamily: "Inter_500Medium", fontSize: 16, color: c.ink, lineHeight: 24 }}>
-                {dailySummary(score)}
+                {dailySummary(score, lifeScore)}
               </Text>
             </View>
             <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: c.secondary, marginTop: 24, marginBottom: 12 }}>
               Vorschläge
             </Text>
             <View style={{ gap: 10 }}>
-              {suggestedQuestions().map((q, idx) => (
+              {suggestedQuestions(lifeScore).map((q, idx) => (
                 <EntryView key={q} delay={120 + idx * 70}>
                   <Pressable
                     onPress={() => send(q)}

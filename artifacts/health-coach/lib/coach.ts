@@ -145,15 +145,23 @@ export const MEDICAL_RESPONSE =
   "Dazu kann ich keine medizinische Auskunft oder Diagnose geben. Ich unterstütze dich bei Lifestyle, Training, Recovery und Ernährung rund um deinen Biological Score. Für medizinische Fragen wende dich bitte an eine Fachperson.";
 
 // ---------- daily summary (structured) ----------
-export function dailySummary(score: ScoreResult): string {
+/**
+ * One-sentence overview of today's Biological Score, optionally enriched with
+ * a nudge about the weakest supplementary sub-score when it is below 60.
+ */
+export function dailySummary(score: ScoreResult, life?: LifeScoreResult | null): string {
   const cat = categoryLabelDE(score.category).toLowerCase();
   const limiting = score.drivers.find((d) => d.direction === "negative");
-  const lines: string[] = [];
-  lines.push(
+  let text =
     `Dein Score liegt heute bei ${score.total}/100 (${cat}).` +
-      (limiting ? ` Der limitierende Faktor ist ${pillarName(limiting.pillar)}: ${limiting.explanation}` : ""),
-  );
-  return lines.join(" ");
+    (limiting ? ` Der limitierende Faktor ist ${pillarName(limiting.pillar)}: ${limiting.explanation}` : "");
+
+  if (life) {
+    const nudge = weakSubScoreNudge(life);
+    if (nudge) text += ` — ${nudge}`;
+  }
+
+  return text;
 }
 
 function pillarName(p: string) {
@@ -261,15 +269,34 @@ function weakSubScoreNudge(life: LifeScoreResult): string | null {
 }
 
 // ---------- response generator ----------
-const SUGGESTED_QUESTIONS = [
+const SUGGESTED_QUESTIONS_BASE = [
   "Was ist heute mein wichtigster Hebel?",
   "Soll ich heute intensiv trainieren?",
   "Was esse ich nach dem Training?",
   "Warum ist mein Recovery niedrig?",
 ];
 
-export function suggestedQuestions(): string[] {
-  return SUGGESTED_QUESTIONS;
+/** Sub-score-specific suggested questions, keyed by SubScoreKey. */
+const SUB_SCORE_QUESTIONS: Record<SubScoreKey, string> = {
+  consistency: "Wie steht es um meinen Streak?",
+  social: "Wie ist meine Community-Einbindung?",
+  lifestyle: "Wie ist mein Alltag-Rhythmus?",
+};
+
+/**
+ * Returns suggested Coach questions, enriched with a prompt about the weakest
+ * supplementary sub-score when it is below 60. The sub-score question replaces
+ * the last static entry so the list length stays constant. Deterministic.
+ */
+export function suggestedQuestions(life?: LifeScoreResult | null): string[] {
+  if (!life) return SUGGESTED_QUESTIONS_BASE;
+
+  const subs = subScoresOf(life);
+  const weakest = [...subs].sort((a, b) => a.score - b.score)[0];
+  if (!weakest || weakest.score >= 60) return SUGGESTED_QUESTIONS_BASE;
+
+  const subQuestion = SUB_SCORE_QUESTIONS[weakest.key];
+  return [...SUGGESTED_QUESTIONS_BASE.slice(0, -1), subQuestion];
 }
 
 /** Backward-compatible plain-text reply (delegates to the structured generator). */
