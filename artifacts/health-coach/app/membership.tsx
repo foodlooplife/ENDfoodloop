@@ -35,7 +35,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Badge, Card, tapFeedback, withAlpha } from "@/components/ui";
 import { useColors } from "@/hooks/useColors";
-import { billingActionForResult } from "@/lib/billingSync";
+import {
+  billingActionForResult,
+  shouldSurfaceSyncFailure,
+} from "@/lib/billingSync";
 import {
   UNLOCK_DISMISS_MS,
   parseSuccessParam,
@@ -100,6 +103,16 @@ const CHECKOUT_PENDING_KEY = "foodloop_checkout_pending_v1";
  */
 const CHECKOUT_SESSION_PREFIX = "foodloop_checkout_session_v1:";
 const CHECKOUT_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Persisted count of *consecutive* failed recovery syncs while a pending
+ * checkout marker is still set. Survives relaunches so transient failures that
+ * keep recurring across cold starts accumulate rather than resetting to zero on
+ * every launch. Cleared the moment a sync succeeds. Once it crosses
+ * `MAX_SILENT_SYNC_FAILS` the membership screen surfaces a dismissible
+ * stale-tier notice instead of silently showing the old plan.
+ */
+const SYNC_FAIL_COUNT_KEY = "foodloop_checkout_sync_fails_v1";
 
 type PersistedCheckout = { url: string; returnUrl: string; ts: number };
 
@@ -281,6 +294,15 @@ export default function MembershipScreen() {
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showUnlock, setShowUnlock] = useState(false);
+  // Set once the recovery sync has failed enough consecutive times that the
+  // user would otherwise be stuck on a stale tier with no explanation. Drives
+  // the dismissible stale-tier notice.
+  const [syncFailed, setSyncFailed] = useState(false);
+  // Once the user explicitly dismisses the stale-tier notice we don't auto
+  // re-surface it on the next background recovery failure — only a manual retry
+  // (or a success) resets this. Avoids the card flapping back after every
+  // foreground resume the user clearly chose to ignore.
+  const syncFailDismissedRef = useRef(false);
   // Resumable checkout sessions keyed by priceId — populated from AsyncStorage
   // on mount/resume so an interrupted (force-quit) checkout shows a "Checkout
   // fortsetzen" card instead of a fresh Subscribe button.
@@ -352,22 +374,50 @@ export default function MembershipScreen() {
    */
   const syncAndRefresh = useCallback(async () => {
     setSyncing(true);
+    let ok = false;
     try {
       await syncEntitlement.mutateAsync();
+      ok = true;
       refresh();
     } catch {
       refresh();
     } finally {
-      // The sync has resolved (or failed and fallen back to a cache refresh),
-      // so the pending checkout is no longer in-flight. Clear the persisted
-      // marker so we don't re-sync forever on every focus/resume.
-      await AsyncStorage.removeItem(CHECKOUT_PENDING_KEY).catch(() => {});
       setSyncing(false);
-      // Show the unlock confirmation card as soon as checkout succeeds.
-      // This is the authoritative trigger on native (ASWebAuthenticationSession
-      // path) where the router may not have processed the deep-link params yet.
-      // Latched so a later focus/resume recovery sync can't re-show it.
-      triggerUnlock();
+      if (ok) {
+        // Sync succeeded — the entitlement is now fresh. Clear the pending
+        // marker so we don't re-sync forever on every focus/resume, reset the
+        // consecutive-failure count, and dismiss any stale-tier notice.
+        await AsyncStorage.removeItem(CHECKOUT_PENDING_KEY).catch(() => {});
+        await AsyncStorage.removeItem(SYNC_FAIL_COUNT_KEY).catch(() => {});
+        syncFailDismissedRef.current = false;
+        setSyncFailed(false);
+        // Show the unlock confirmation card as soon as checkout succeeds. This
+        // is the authoritative trigger on native (ASWebAuthenticationSession
+        // path) where the router may not have processed the deep-link params
+        // yet. Latched so a later focus/resume recovery sync can't re-show it.
+        triggerUnlock();
+      } else {
+        // Sync failed. Keep the pending marker set so the recovery sync retries
+        // on the next relaunch/foreground. Bump the persisted consecutive
+        // failure count and, once it crosses the threshold, surface the
+        // dismissible stale-tier notice instead of leaving the user stuck on a
+        // silent old tier.
+        let count = 0;
+        try {
+          const raw = await AsyncStorage.getItem(SYNC_FAIL_COUNT_KEY);
+          const parsed = raw ? parseInt(raw, 10) : 0;
+          count = Number.isFinite(parsed) ? parsed : 0;
+        } catch {
+          count = 0;
+        }
+        count += 1;
+        await AsyncStorage.setItem(SYNC_FAIL_COUNT_KEY, String(count)).catch(
+          () => {},
+        );
+        if (shouldSurfaceSyncFailure(count) && !syncFailDismissedRef.current) {
+          setSyncFailed(true);
+        }
+      }
     }
   }, [syncEntitlement, refresh, triggerUnlock]);
 
@@ -492,19 +542,67 @@ export default function MembershipScreen() {
     }
   }, [syncAndRefresh]);
 
+  /**
+   * On mount/resume, surface the stale-tier notice immediately if a pending
+   * checkout marker is still set AND prior sessions already accumulated enough
+   * consecutive failures — so the user gets the explanation right away instead
+   * of waiting for the in-flight recovery sync to fail once more first. A
+   * concurrent successful recovery clears it again.
+   */
+  const loadSyncFailureState = useCallback(async () => {
+    if (syncFailDismissedRef.current) return;
+    let pending: string | null = null;
+    let raw: string | null = null;
+    try {
+      pending = await AsyncStorage.getItem(CHECKOUT_PENDING_KEY);
+      raw = await AsyncStorage.getItem(SYNC_FAIL_COUNT_KEY);
+    } catch {
+      return;
+    }
+    if (pending !== "1") return;
+    const parsed = raw ? parseInt(raw, 10) : 0;
+    const count = Number.isFinite(parsed) ? parsed : 0;
+    if (shouldSurfaceSyncFailure(count)) setSyncFailed(true);
+  }, []);
+
   useEffect(() => {
     // Run once on mount (covers the relaunch-after-kill case) and again every
     // time the app transitions back to "active".
+    loadSyncFailureState();
     recoverPendingCheckout();
     loadResumableSessions();
     const sub = AppState.addEventListener("change", (state) => {
       if (state === "active") {
+        loadSyncFailureState();
         recoverPendingCheckout();
         loadResumableSessions();
       }
     });
     return () => sub.remove();
-  }, [recoverPendingCheckout, loadResumableSessions]);
+  }, [recoverPendingCheckout, loadResumableSessions, loadSyncFailureState]);
+
+  /**
+   * Manual "Erneut versuchen" — re-runs the direct-Stripe recovery sync from the
+   * stale-tier notice. Clears the dismissal latch so the notice can re-surface
+   * if this attempt also fails.
+   */
+  const onRetrySync = useCallback(() => {
+    if (syncing) return;
+    tapFeedback();
+    syncFailDismissedRef.current = false;
+    syncAndRefresh();
+  }, [syncing, syncAndRefresh]);
+
+  /**
+   * Dismiss the stale-tier notice. Keeps the pending marker and failure count
+   * intact (background recovery still retries) but won't auto-re-surface the
+   * card until a manual retry or a successful sync.
+   */
+  const onDismissSyncFailure = useCallback(() => {
+    tapFeedback();
+    syncFailDismissedRef.current = true;
+    setSyncFailed(false);
+  }, []);
 
   const onSubscribe = useCallback(
     async (plan: BillingPlan) => {
@@ -753,6 +851,69 @@ export default function MembershipScreen() {
             <Text style={{ flex: 1, fontFamily: "Inter_500Medium", fontSize: 13, color: c.ink, lineHeight: 19 }}>
               Abo wird aktualisiert…
             </Text>
+          </Card>
+        ) : null}
+
+        {/* Persistent recovery-sync failure notice. Surfaces only after several
+            consecutive failed background syncs so the user understands why the
+            tier may look stale, with a manual retry and a dismiss action. */}
+        {syncFailed && !syncing ? (
+          <Card style={{ marginTop: 12, gap: 12 }}>
+            <View style={{ flexDirection: "row", gap: 12, alignItems: "flex-start" }}>
+              <Feather name="refresh-cw" size={18} color={c.ink} style={{ marginTop: 2 }} />
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={{
+                    fontFamily: "Inter_600SemiBold",
+                    fontSize: 14,
+                    color: c.ink,
+                    lineHeight: 20,
+                  }}
+                >
+                  Abo konnte nicht aktualisiert werden
+                </Text>
+                <Text
+                  style={{
+                    fontFamily: "Inter_400Regular",
+                    fontSize: 13,
+                    color: c.secondary,
+                    lineHeight: 19,
+                    marginTop: 2,
+                  }}
+                >
+                  Wir konnten dein Abo nicht aktualisieren — bitte später erneut versuchen.
+                </Text>
+              </View>
+              <Pressable
+                onPress={onDismissSyncFailure}
+                hitSlop={8}
+                style={{ padding: 2 }}
+              >
+                <Feather name="x" size={16} color={c.tertiary} />
+              </Pressable>
+            </View>
+            <Pressable
+              onPress={onRetrySync}
+              disabled={syncing}
+              style={({ pressed }) => [
+                {
+                  alignSelf: "flex-start",
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 8,
+                  paddingVertical: 10,
+                  paddingHorizontal: 16,
+                  borderRadius: 12,
+                  backgroundColor: c.ink,
+                },
+                pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] },
+              ]}
+            >
+              <Feather name="refresh-cw" size={15} color="#fff" />
+              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: "#fff" }}>
+                Erneut versuchen
+              </Text>
+            </Pressable>
           </Card>
         ) : null}
 

@@ -38,3 +38,29 @@ export function billingActionForResult(
 ): BillingPostBrowserAction {
   return resultType === "success" ? "sync" : "refresh";
 }
+
+/**
+ * How many consecutive recovery syncs may fail silently before the membership
+ * screen surfaces a gentle "we couldn't update your subscription" notice.
+ *
+ * The recovery sync (POST /billing/sync on relaunch/foreground) can fail for
+ * transient reasons — the network is down, Stripe is briefly unavailable. A
+ * single blip shouldn't alarm the user, so we keep retrying quietly. But once
+ * the failures pile up the user is left staring at a stale tier with no
+ * explanation, which looks broken. After this many consecutive failures we
+ * stop staying silent and show a dismissible error/retry card.
+ */
+export const MAX_SILENT_SYNC_FAILS = 3;
+
+/**
+ * Decide whether the persisted consecutive-failure count has crossed the
+ * threshold at which the stale-tier notice should be surfaced. Kept as a pure
+ * function so the threshold behaviour is unit-testable without AsyncStorage or
+ * the React screen.
+ */
+export function shouldSurfaceSyncFailure(
+  consecutiveFails: number,
+  threshold: number = MAX_SILENT_SYNC_FAILS,
+): boolean {
+  return Number.isFinite(consecutiveFails) && consecutiveFails >= threshold;
+}
