@@ -31,7 +31,8 @@ import { Card, SectionHeader, tapFeedback, withAlpha } from "@/components/ui";
 import { BandedBar } from "@/components/viz";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
-import { useServerScore, type ServerScore } from "@/hooks/useServerScore";
+import { useServerScore } from "@/hooks/useServerScore";
+import { serverScoreToScoreResult } from "@/lib/serverScoreAdapter";
 import { buildDailyOperatingPlan } from "@/lib/dailyPlan";
 import { demoPartners } from "@/lib/demoData";
 import { topLoopMatch } from "@/lib/loopMatch";
@@ -39,7 +40,7 @@ import { track } from "@/lib/analytics";
 import { buildScoreSeries, PILLAR_META } from "@/lib/scoreEngine";
 import { getProduct } from "@/lib/shopServices";
 import { currentPhase, latestEntry as rehabLatestEntry, loadClearance } from "@/lib/rehabEngine";
-import type { PillarKey, ScoreResult, PillarResult, ScoreCategory } from "@/lib/types";
+import type { PillarKey, ScoreResult } from "@/lib/types";
 
 // ── helpers ────────────────────────────────────────────────────────────────
 
@@ -430,33 +431,6 @@ function CollapsiblePlan({
       ) : null}
     </View>
   );
-}
-
-// ── server-score adapter ─────────────────────────────────────────────────────
-// Converts the UI-facing ServerScore (array-based pillars) to the ScoreResult
-// record shape that buildDailyOperatingPlan and other engines expect.
-
-function serverScoreToScoreResult(ss: ServerScore): ScoreResult {
-  const pillars = {} as Record<PillarKey, PillarResult>;
-  for (const p of ss.pillars) {
-    pillars[p.key] = { key: p.key, score: p.score, metrics: [] };
-  }
-  return {
-    date: new Date().toISOString().slice(0, 10),
-    total: ss.total,
-    category: ss.category as ScoreCategory,
-    confidence: ss.confidence,
-    pillars,
-    drivers: ss.drivers.map((d) => ({
-      direction: d.direction,
-      pillar: d.pillar,
-      metricKey: d.metricKey,
-      impact: d.direction === "positive" ? 1 : -1,
-      title: d.title,
-      explanation: d.explanation,
-      recommendedAction: d.recommendedAction,
-    })),
-  };
 }
 
 // ── payment failure banner ───────────────────────────────────────────────────

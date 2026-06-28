@@ -14,6 +14,8 @@ import assert from "node:assert/strict";
 import type { DayMetrics } from "./types";
 import { computeScore } from "./scoreEngine";
 import { buildDailyOperatingPlan } from "./dailyPlan";
+import { serverScoreToScoreResult } from "./serverScoreAdapter";
+import type { ServerScore } from "@/hooks/useServerScore";
 
 /** A neutral, mid-range day. Override only the fields a test cares about. */
 function mkDay(over: Partial<DayMetrics> = {}): DayMetrics {
@@ -134,4 +136,65 @@ test("plan recomputes when the score moves (limiting pillar reflected)", () => {
   // A depleted Recover day must surface a recover-limited goal detail.
   assert.ok(plan.limitingPillar !== null);
   assert.ok(plan.goalDetail.length > 0);
+});
+
+/** A minimal server score fixture (array-based pillars, no per-metric data). */
+function mkServerScore(over: Partial<ServerScore> = {}): ServerScore {
+  return {
+    source: "server",
+    loading: false,
+    total: 71,
+    category: "Solid",
+    categoryLabel: "Solid",
+    interpretation: "",
+    confidence: 0.8,
+    pillars: [
+      { key: "recover", label: "Recover", score: 62, weight: 0.35 },
+      { key: "move", label: "Move", score: 74, weight: 0.25 },
+      { key: "fuel", label: "Fuel", score: 78, weight: 0.25 },
+      { key: "mind", label: "Mind", score: 70, weight: 0.15 },
+    ],
+    drivers: [
+      {
+        direction: "negative",
+        pillar: "recover",
+        metricKey: "hrv",
+        title: "HRV unter Baseline",
+        explanation: "Deine HRV liegt unter dem 28-Tage-Schnitt.",
+        recommendedAction: "Heute leichter trainieren.",
+      },
+    ],
+    trend: [{ date: "2026-06-28", total: 71 }],
+    recommendations: [],
+    ...over,
+  };
+}
+
+test("server-sourced score adapts into a valid, non-empty operating plan", () => {
+  const day = mkDay();
+  const hist = histOf(day);
+  const score = serverScoreToScoreResult(mkServerScore());
+
+  // The adapter path must yield the record shape the engine expects.
+  assert.equal(Object.keys(score.pillars).length, 4);
+  for (const k of ["recover", "move", "fuel", "mind"] as const) {
+    assert.ok(score.pillars[k], `pillar ${k} must be present`);
+    assert.deepEqual(score.pillars[k].metrics, []);
+  }
+
+  const plan = buildDailyOperatingPlan(day, hist, score, GOAL);
+
+  // Plan never crashes or returns empty rows when scores come from the server.
+  assert.equal(plan.pillarRows.length, 4);
+  assert.deepEqual(
+    plan.pillarRows.map((r) => r.pillar),
+    ["recover", "move", "fuel", "mind"],
+  );
+  assert.ok(plan.scheduleRows.length > 0, "schedule rows must be non-empty");
+
+  for (const row of [...plan.pillarRows, ...plan.scheduleRows, ...plan.warnings]) {
+    assert.ok(row.route.startsWith("/"), `route must be a deep link: ${row.route}`);
+    assert.ok(row.label.length > 0, "label must be non-empty");
+    assert.ok(row.reason.length > 0, "reason must be non-empty");
+  }
 });
