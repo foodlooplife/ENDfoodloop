@@ -735,7 +735,15 @@ export default function TodayScreen() {
             onPressIn={tapFeedback}
             style={({ pressed }) => [{ alignItems: "center" }, pressed && { opacity: 0.96 }]}
           >
-            <Text style={[mainStyles.heroEyebrow, { color: c.tertiary }]}>FOODLOOP LIFE SCORE</Text>
+            <View style={mainStyles.heroEyebrowRow}>
+              <Text style={[mainStyles.heroEyebrow, { color: c.tertiary }]}>FOODLOOP LIFE SCORE</Text>
+              {serverScore.source === "server" ? (
+                <View style={[mainStyles.liveBadge, { borderColor: c.ink }]}>
+                  <View style={[mainStyles.liveDot, { backgroundColor: c.ink }]} />
+                  <Text style={[mainStyles.liveBadgeText, { color: c.ink }]}>ECHTE DATEN</Text>
+                </View>
+              ) : null}
+            </View>
             <View style={{ height: 6 }} />
             <ScoreRing value={orbValue} category={serverScore.source === "server" ? activeScore.category : lifeScore.category} size={224} pillars={orbPillars} />
             {lifeScore.deltaVsYesterday !== null && lifeScore.deltaVsYesterday !== 0 ? (
@@ -1216,10 +1224,34 @@ const mainStyles = StyleSheet.create({
     alignItems: "center",
     paddingTop: 8,
   },
+  heroEyebrowRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
   heroEyebrow: {
     fontFamily: "Inter_600SemiBold",
     fontSize: 11,
     letterSpacing: 1.6,
+  },
+  liveBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  liveDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 999,
+  },
+  liveBadgeText: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 9,
+    letterSpacing: 1.2,
   },
   verdict: {
     marginTop: 18,
