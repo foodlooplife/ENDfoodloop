@@ -48,6 +48,9 @@ import {
   macroSplit,
   MEAL_LIBRARY,
   meditationRec,
+  MentalAction,
+  mentalNextAction,
+  mentalTracking,
   micronutrients,
   mobilityRoutine,
   periWorkout,
@@ -65,6 +68,7 @@ import {
   PROTEIN_TARGET,
   weakestPillarFrom,
 } from "@/lib/mealPlanner";
+import { checkSafety, MEDICAL_RESPONSE, RED_FLAG_RESPONSE } from "@/lib/coach";
 import { pillarProtocol } from "@/lib/protocols";
 import { PILLAR_META } from "@/lib/scoreEngine";
 import {
@@ -1131,6 +1135,8 @@ function MindFeatures({
   const burn = burnoutRisk(today, history);
   const med = meditationRec(today, recoverScore);
   const dop = dopamineState(today);
+  const mt = mentalTracking(today, history);
+  const next = mentalNextAction(today, history, recoverScore);
   const track = view === "track";
   const plan = view === "plan";
 
@@ -1138,7 +1144,41 @@ function MindFeatures({
     <>
       {track && (
       <>
-      <FeatureSection icon="trending-up" title="Kognitive Tagesprognose" summary={fc.note} defaultOpen>
+      <FeatureSection
+        icon="sliders"
+        title="Mentales Tracking"
+        summary={`Energie ${mt.energy}/100 · ${mt.energyLabel}`}
+        defaultOpen
+      >
+        <StatGrid
+          items={[
+            { label: "Stress", value: `${mt.stress.toFixed(1)}/5` },
+            { label: "Stimmung", value: `${mt.mood.toFixed(1)}/5` },
+            { label: "Fokus", value: `${mt.focus.toFixed(1)}/5` },
+            { label: "Energie", value: `${mt.energy}/100` },
+          ]}
+        />
+        <Callout
+          icon="edit-3"
+          text="Werte stammen aus deinem täglichen Check-in — aktualisiere sie dort, um den Score live zu bewegen."
+        />
+      </FeatureSection>
+
+      <FeatureSection icon="activity" title="Überlastungs-Trend" summary={mt.note} defaultOpen>
+        <View style={styles.rowBetween}>
+          <Text style={[styles.bigPct, { color: c.ink }]}>{mt.overloadToday}%</Text>
+          <StatusPill
+            label={`Trend ${mt.trend}`}
+            tone={mt.trend === "sinkend" ? "good" : mt.trend === "steigend" ? "warn" : "neutral"}
+          />
+        </View>
+        <Sparkline data={mt.overloadSeries} />
+        <Text style={[styles.captionText, { color: c.tertiary, marginTop: 6 }]}>
+          14-Tage mentale Last (höher = mehr Belastung)
+        </Text>
+      </FeatureSection>
+
+      <FeatureSection icon="trending-up" title="Kognitive Tagesprognose" summary={fc.note}>
         <CurveChart points={fc.hours} peakHour={fc.peakHour} dipHour={fc.dipHour} />
         <StatGrid
           items={[
@@ -1148,7 +1188,7 @@ function MindFeatures({
         />
       </FeatureSection>
 
-      <FeatureSection icon="alert-octagon" title="Burnout-Früherkennung" summary={burn.note} defaultOpen>
+      <FeatureSection icon="alert-octagon" title="Burnout-Früherkennung" summary={burn.note}>
         <View style={styles.rowBetween}>
           <Text style={[styles.bigPct, { color: c.ink }]}>{burn.pct}%</Text>
           <StatusPill label={burn.level} tone={burn.level === "niedrig" ? "good" : "warn"} />
@@ -1161,7 +1201,73 @@ function MindFeatures({
 
       {plan && (
       <>
-      <FeatureSection icon="wind" title="Meditations-Empfehlung" summary={`${med.type} · ${med.durationMin} Min`}>
+      <MindNextActionCard action={next} />
+
+      <FeatureSection
+        icon="wind"
+        title="Atem-Player"
+        summary="Geführte Atemübungen mit Live-Animation."
+        defaultOpen
+      >
+        <ToolRow
+          icon="square"
+          title="Box Breathing"
+          detail="4 · 4 · 4 · 4 — beruhigt und fokussiert."
+          onPress={() => {
+            tapFeedback();
+            router.push("/breathwork?pattern=box");
+          }}
+        />
+        <ToolRow
+          icon="moon"
+          title="4-7-8 Atmung"
+          detail="Lange Ausatmung — ideal zum Herunterfahren."
+          onPress={() => {
+            tapFeedback();
+            router.push("/breathwork?pattern=478");
+          }}
+        />
+      </FeatureSection>
+
+      <FeatureSection icon="target" title="Fokus & Planung" summary="Deep-Work, Bewegung und mentale Resets.">
+        <ToolRow
+          icon="clock"
+          title="Fokus-Timer"
+          detail="Ablenkungsfreier Deep-Work-Block."
+          onPress={() => {
+            tapFeedback();
+            router.push("/focus");
+          }}
+        />
+        <ToolRow
+          icon="navigation"
+          title="Walk & Talk"
+          detail="Bewegtes Denken — Klarheit und Stimmung."
+          onPress={() => {
+            tapFeedback();
+            router.push("/focus?mode=walk");
+          }}
+        />
+        <ToolRow
+          icon="moon"
+          title="NSDR-Mentalreset"
+          detail="Nicht-Schlaf-Tiefenruhe, 4-7-8 geführt."
+          onPress={() => {
+            tapFeedback();
+            router.push("/breathwork?pattern=478");
+          }}
+        />
+        <ToolRow
+          icon="circle"
+          title="Meditation (Audio)"
+          detail="Geführte Audio-Sessions — in Kürze."
+          disabled
+        />
+      </FeatureSection>
+
+      <JournalPrompt today={today} />
+
+      <FeatureSection icon="feather" title="Meditations-Empfehlung" summary={`${med.type} · ${med.durationMin} Min`}>
         <Callout emphasis icon="target" text={med.reason} />
         <StatGrid
           items={[
@@ -1185,6 +1291,140 @@ function MindFeatures({
       </>
       )}
     </>
+  );
+}
+
+// ---------- Mind plan helpers ----------
+function MindNextActionCard({ action }: { action: MentalAction }) {
+  const c = useColors();
+  return (
+    <View style={[styles.miniCard, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
+      <Text style={[styles.miniLabel, { color: c.tertiary }]}>Mental-Performance · nächste Aktion</Text>
+      <Text style={[styles.miniHeadline, { color: c.ink }]}>{action.title}</Text>
+      <Text style={[styles.miniBody, { color: c.secondary }]}>{action.reason}</Text>
+      <Pressable
+        onPress={() => {
+          tapFeedback();
+          router.push(action.href as any);
+        }}
+        style={({ pressed }) => [styles.nextAction, { backgroundColor: c.ink, opacity: pressed ? 0.85 : 1, marginTop: 14 }]}
+      >
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.nextLabel, { color: withAlpha("#ffffff", 0.6) }]}>{action.durationMin} Min</Text>
+          <Text style={[styles.nextText, { color: "#fff" }]}>{action.ctaLabel}</Text>
+        </View>
+        <Feather name="arrow-right" size={18} color="#fff" />
+      </Pressable>
+    </View>
+  );
+}
+
+function ToolRow({
+  icon,
+  title,
+  detail,
+  onPress,
+  disabled,
+}: {
+  icon: any;
+  title: string;
+  detail: string;
+  onPress?: () => void;
+  disabled?: boolean;
+}) {
+  const c = useColors();
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      style={[styles.toolRow, { borderColor: c.border, opacity: disabled ? 0.5 : 1 }]}
+    >
+      <View style={[styles.toolIcon, { backgroundColor: c.surfaceSunken }]}>
+        <Feather name={icon} size={16} color={c.ink} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={[styles.toolTitle, { color: c.ink }]}>{title}</Text>
+        <Text style={[styles.toolDetail, { color: c.secondary }]}>{detail}</Text>
+      </View>
+      {disabled ? (
+        <View style={[styles.soonTag, { borderColor: c.borderStrong }]}>
+          <Text style={[styles.soonText, { color: c.tertiary }]}>BALD</Text>
+        </View>
+      ) : (
+        <Feather name="arrow-right" size={18} color={c.tertiary} />
+      )}
+    </Pressable>
+  );
+}
+
+function JournalPrompt({ today }: { today: DayMetrics }) {
+  const c = useColors();
+  const { completeProtocol } = useFoodLoop();
+  const [text, setText] = useState("");
+  const [status, setStatus] = useState<null | { type: "ok" | "safety"; msg: string }>(null);
+
+  const prompt =
+    today.mood <= 2.5
+      ? "Was hat dich heute belastet — und was war ein kleiner Lichtblick?"
+      : today.stress >= 3.5
+        ? "Was kostet dich gerade Energie, das du heute loslassen kannst?"
+        : "Wofür bist du heute dankbar, und was ist dein nächster kleiner Schritt?";
+
+  const submit = () => {
+    const t = text.trim();
+    if (!t) return;
+    tapFeedback();
+    const safety = checkSafety(t);
+    if (safety === "red") {
+      setStatus({ type: "safety", msg: RED_FLAG_RESPONSE });
+      return;
+    }
+    if (safety === "medical") {
+      setStatus({ type: "safety", msg: MEDICAL_RESPONSE });
+      return;
+    }
+    completeProtocol({
+      protocolId: "pr-journaling",
+      pillar: "mind",
+      title: "Reflexions-Journal",
+      effect: {},
+    });
+    setStatus({ type: "ok", msg: "Gespeichert — notiert in deinem Verlauf." });
+    setText("");
+  };
+
+  return (
+    <FeatureSection icon="edit-3" title="Journaling" summary="Kurze geführte Reflexion mit Sicherheits-Check.">
+      <Callout icon="help-circle" text={prompt} />
+      <TextInput
+        value={text}
+        onChangeText={(v) => {
+          setText(v);
+          if (status) setStatus(null);
+        }}
+        placeholder="Schreib ein paar Zeilen…"
+        placeholderTextColor={c.tertiary}
+        multiline
+        style={[styles.journalInput, { color: c.ink, borderColor: c.border, backgroundColor: c.surfaceSunken }]}
+      />
+      {status ? (
+        <View
+          style={[
+            styles.journalNote,
+            {
+              borderColor: status.type === "safety" ? c.borderStrong : c.border,
+              backgroundColor: c.surfaceSunken,
+            },
+          ]}
+        >
+          <Feather name={status.type === "safety" ? "alert-triangle" : "check"} size={15} color={c.ink} />
+          <Text style={[styles.journalNoteText, { color: c.secondary }]}>{status.msg}</Text>
+        </View>
+      ) : null}
+      <Pressable onPress={submit} style={[styles.journalBtn, { backgroundColor: c.ink }]}>
+        <Text style={[styles.journalBtnText, { color: c.primaryForeground }]}>Eintrag speichern</Text>
+      </Pressable>
+    </FeatureSection>
   );
 }
 
@@ -1980,4 +2220,49 @@ const styles = StyleSheet.create({
   },
   emptyTitle: { fontFamily: "Inter_700Bold", fontSize: 16 },
   emptyBody: { fontFamily: "Inter_400Regular", fontSize: 13, lineHeight: 19, textAlign: "center" },
+
+  toolRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 14,
+    padding: 12,
+  },
+  toolIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  toolTitle: { fontFamily: "Inter_600SemiBold", fontSize: 14 },
+  toolDetail: { fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 17, marginTop: 2 },
+  soonTag: { borderWidth: 1, borderRadius: 999, paddingVertical: 3, paddingHorizontal: 8 },
+  soonText: { fontFamily: "Inter_600SemiBold", fontSize: 10, letterSpacing: 0.6 },
+
+  journalInput: {
+    minHeight: 88,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 12,
+    padding: 12,
+    fontFamily: "Inter_400Regular",
+    fontSize: 14,
+    lineHeight: 20,
+    textAlignVertical: "top",
+  },
+  journalNote: {
+    flexDirection: "row",
+    gap: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 12,
+    padding: 12,
+  },
+  journalNoteText: { flex: 1, fontFamily: "Inter_400Regular", fontSize: 13, lineHeight: 19 },
+  journalBtn: {
+    alignItems: "center",
+    borderRadius: 14,
+    paddingVertical: 14,
+  },
+  journalBtnText: { fontFamily: "Inter_600SemiBold", fontSize: 15 },
 });

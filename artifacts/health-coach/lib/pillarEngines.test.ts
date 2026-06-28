@@ -35,6 +35,11 @@ import {
   burnoutRisk,
   meditationRec,
   dopamineState,
+  mentalTracking,
+  energyLevel,
+  mentalNextAction,
+  breathDurationPresets,
+  BREATHWORK_PATTERNS,
 } from "./pillarEngines";
 
 // ---------- fixtures ----------
@@ -256,4 +261,54 @@ test("biohackingLibrary recommends exactly one protocol", () => {
   const lib = biohackingLibrary(45);
   assertAllFinite(lib);
   assert.equal(lib.filter((p) => p.recommended).length, 1);
+});
+
+// ============================================================
+// 5. Mind — Mental-Performance-System
+// ============================================================
+
+test("mentalTracking + energyLevel are deterministic and bounded", () => {
+  const day = mkDay();
+  const hist = histWithLoads(Array.from({ length: 20 }, () => 80));
+  assert.deepStrictEqual(mentalTracking(day, hist), mentalTracking(day, hist));
+  assert.deepStrictEqual(energyLevel(day, hist), energyLevel(day, hist));
+
+  const mt = mentalTracking(day, hist);
+  assertAllFinite(mt);
+  assert.ok(mt.energy >= 0 && mt.energy <= 100);
+  assert.ok(mt.overloadToday >= 0 && mt.overloadToday <= 100);
+  assert.ok(mt.overloadSeries.length <= 14);
+  mt.overloadSeries.forEach((v) => assert.ok(v >= 0 && v <= 100));
+  assert.ok(["steigend", "stabil", "sinkend"].includes(mt.trend));
+});
+
+test("mentalTracking is robust on a minimal history", () => {
+  const day = mkDay();
+  const mt = mentalTracking(day, [day]);
+  assertAllFinite(mt);
+  assert.ok(mt.overloadSeries.length >= 1);
+});
+
+test("mentalNextAction prioritizes high stress, then low recovery", () => {
+  const hist = histWithLoads(Array.from({ length: 14 }, () => 80));
+  const stressed = mentalNextAction(mkDay({ stress: 4.2 }), hist, 80);
+  assert.equal(stressed.key, "breath");
+  assert.match(stressed.href, /breathwork/);
+
+  const lowRecover = mentalNextAction(mkDay({ stress: 2 }), hist, 50);
+  assert.equal(lowRecover.key, "nsdr");
+
+  const balanced = mentalNextAction(mkDay({ stress: 2, mood: 4, focus: 4.5 }), hist, 80);
+  assert.equal(balanced.key, "walk");
+});
+
+test("breathDurationPresets map minutes to whole cycles", () => {
+  for (const id of ["box", "478"] as const) {
+    const presets = breathDurationPresets(BREATHWORK_PATTERNS[id]);
+    assert.equal(presets.length, 3);
+    presets.forEach((p) => {
+      assert.ok(Number.isInteger(p.cycles));
+      assert.ok(p.cycles >= 1);
+    });
+  }
 });

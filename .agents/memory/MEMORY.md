@@ -2,3 +2,4 @@
 - [Pillar engine test runner](pillar-engine-tests.md) — pillarEngines regression tests run via `node --import tsx --test`; native node type-stripping fails on value-position type imports.
 - [expo-router typed routes](expo-router-typed-routes.md) — new screens fail typecheck (path not assignable) until the expo workflow regenerates route types; restart it before typechecking.
 - [Screenshots blocked by LaunchSequence](screenshot-launch-sequence.md) — app_preview often captures only the splash logo; verify via typecheck + clean bundle, not screenshots.
+- [Breathwork effect mapping](breathwork-effect-mapping.md) — Mind actions move only the metric they honestly influence (breathwork→Mind adherence, walk→Move steps); never back-door a Recover bump.

@@ -43,6 +43,14 @@ function RootLayoutNav() {
         options={{ title: "Check-in", presentation: "modal" }}
       />
       <Stack.Screen
+        name="breathwork"
+        options={{ title: "Atem-Player", presentation: "modal" }}
+      />
+      <Stack.Screen
+        name="focus"
+        options={{ title: "Fokus", presentation: "modal" }}
+      />
+      <Stack.Screen
         name="wallet"
         options={{ title: "Wallet", presentation: "card" }}
       />

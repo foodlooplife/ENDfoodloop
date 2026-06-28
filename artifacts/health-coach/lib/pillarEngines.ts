@@ -1061,3 +1061,211 @@ export function dopamineState(day: DayMetrics): DopamineState {
         ];
   return { level, pct: balance, signals, protocol };
 }
+
+// ============================================================
+// MIND — Mental-Performance-System (Breathwork + Focus)
+// ============================================================
+
+export interface BreathPhase {
+  key: "in" | "hold" | "out" | "hold2";
+  label: string;
+  seconds: number;
+  scaleTo: number; // animated circle scale target (0.5–1)
+}
+export interface BreathPattern {
+  id: "box" | "478";
+  name: string;
+  subtitle: string;
+  description: string;
+  phases: BreathPhase[];
+  cycleSeconds: number;
+}
+
+/** Deterministic breathwork patterns for the player (no integrations). */
+export const BREATHWORK_PATTERNS: Record<"box" | "478", BreathPattern> = {
+  box: {
+    id: "box",
+    name: "Box Breathing",
+    subtitle: "4 · 4 · 4 · 4",
+    description:
+      "Gleichmäßige Vier-Phasen-Atmung beruhigt das Nervensystem und schärft den Fokus.",
+    phases: [
+      { key: "in", label: "Einatmen", seconds: 4, scaleTo: 1 },
+      { key: "hold", label: "Halten", seconds: 4, scaleTo: 1 },
+      { key: "out", label: "Ausatmen", seconds: 4, scaleTo: 0.55 },
+      { key: "hold2", label: "Halten", seconds: 4, scaleTo: 0.55 },
+    ],
+    cycleSeconds: 16,
+  },
+  "478": {
+    id: "478",
+    name: "4-7-8 Atmung",
+    subtitle: "4 · 7 · 8",
+    description:
+      "Die verlängerte Ausatmung aktiviert den Parasympathikus — ideal zum Herunterfahren.",
+    phases: [
+      { key: "in", label: "Einatmen", seconds: 4, scaleTo: 1 },
+      { key: "hold", label: "Halten", seconds: 7, scaleTo: 1 },
+      { key: "out", label: "Ausatmen", seconds: 8, scaleTo: 0.5 },
+    ],
+    cycleSeconds: 19,
+  },
+};
+
+export interface BreathDurationPreset {
+  label: string;
+  minutes: number;
+  cycles: number;
+}
+
+/** Map nominal minute presets to whole breathing cycles for a pattern. */
+export function breathDurationPresets(pattern: BreathPattern): BreathDurationPreset[] {
+  return [2, 5, 8].map((m) => ({
+    label: `${m} Min`,
+    minutes: m,
+    cycles: Math.max(1, Math.round((m * 60) / pattern.cycleSeconds)),
+  }));
+}
+
+export interface EnergyEstimate {
+  value: number; // 0-100
+  label: "niedrig" | "moderat" | "hoch";
+}
+
+/** Derived mental energy from sleep, HRV vs. baseline, stress and recovery. */
+export function energyLevel(day: DayMetrics, hist: DayMetrics[]): EnergyEstimate {
+  const priorHist = hist.length >= 2 ? hist.slice(0, -1) : hist;
+  const hrvBase = mean(priorHist.slice(-28).map((d) => d.hrv)) || day.hrv;
+  const sleepScore = clamp((day.sleepDuration / 480) * 100);
+  const hrvScore = clamp((day.hrv / (hrvBase || day.hrv)) * 60 + 20);
+  const stressScore = clamp(((5 - day.stress) / 4) * 100);
+  const recoveryScore = clamp((day.subjectiveRecovery / 5) * 100);
+  const value = clamp(
+    round(0.35 * sleepScore + 0.25 * hrvScore + 0.2 * stressScore + 0.2 * recoveryScore),
+  );
+  const label: EnergyEstimate["label"] =
+    value >= 70 ? "hoch" : value >= 45 ? "moderat" : "niedrig";
+  return { value, label };
+}
+
+/** Per-day mental overload index (0-100, higher = more loaded). */
+function overloadIndex(d: DayMetrics, hrvBase: number): number {
+  const stressLoad = ((d.stress - 1) / 4) * 45; // 0–45
+  const sleepDebt = Math.max(0, 460 - d.sleepDuration);
+  const sleepLoad = clamp((sleepDebt / 120) * 30, 0, 30); // 0–30
+  const hrvDeficit =
+    hrvBase > 0 ? clamp(((hrvBase - d.hrv) / hrvBase) * 100 * 0.25, 0, 25) : 0;
+  return clamp(round(stressLoad + sleepLoad + hrvDeficit));
+}
+
+export interface MentalTracking {
+  stress: number; // 1-5 (higher = worse)
+  mood: number; // 1-5
+  focus: number; // 1-5
+  energy: number; // 0-100 derived
+  energyLabel: EnergyEstimate["label"];
+  overloadToday: number; // 0-100
+  overloadSeries: number[]; // last 14 days
+  trend: "steigend" | "stabil" | "sinkend";
+  note: string;
+}
+
+/** Subjective Mind metrics plus a 14-day overload/burnout trend. */
+export function mentalTracking(day: DayMetrics, hist: DayMetrics[]): MentalTracking {
+  const priorHist = hist.length >= 2 ? hist.slice(0, -1) : hist;
+  const hrvBase = mean(priorHist.slice(-28).map((d) => d.hrv)) || day.hrv;
+  const en = energyLevel(day, hist);
+  const series = hist.slice(-14).map((d) => overloadIndex(d, hrvBase));
+  const overloadToday =
+    series.length > 0 ? series[series.length - 1] : overloadIndex(day, hrvBase);
+  const recentAvg = mean(series.slice(-3));
+  const priorAvg = mean(series.slice(0, Math.max(1, series.length - 3)));
+  const diff = recentAvg - priorAvg;
+  const trend: MentalTracking["trend"] =
+    diff > 6 ? "steigend" : diff < -6 ? "sinkend" : "stabil";
+  const note =
+    overloadToday >= 55
+      ? "Deine mentale Last ist heute hoch — plane bewusst Entlastung ein."
+      : trend === "steigend"
+        ? "Die Belastung zieht über die letzten Tage an — frühzeitig gegensteuern."
+        : "Deine mentale Last liegt im handhabbaren Bereich.";
+  return {
+    stress: day.stress,
+    mood: day.mood,
+    focus: day.focus,
+    energy: en.value,
+    energyLabel: en.label,
+    overloadToday,
+    overloadSeries: series,
+    trend,
+    note,
+  };
+}
+
+export interface MentalAction {
+  key: "breath" | "nsdr" | "calm" | "focus" | "walk";
+  title: string;
+  reason: string;
+  durationMin: number;
+  ctaLabel: string;
+  href: string;
+}
+
+/** The single most sensible mental-performance action for today. */
+export function mentalNextAction(
+  day: DayMetrics,
+  hist: DayMetrics[],
+  recoverScore: number,
+): MentalAction {
+  const fc = cognitiveForecast(day, hist);
+  if (day.stress >= 3.5) {
+    return {
+      key: "breath",
+      title: "Box-Breathing jetzt",
+      reason: `Stress liegt bei ${day.stress.toFixed(1)}/5 — strukturierte Atmung senkt die akute Anspannung in wenigen Minuten.`,
+      durationMin: 5,
+      ctaLabel: "Atem-Player öffnen",
+      href: "/breathwork?pattern=box",
+    };
+  }
+  if (recoverScore < 58) {
+    return {
+      key: "nsdr",
+      title: "NSDR-Reset einlegen",
+      reason:
+        "Niedrige Recovery — eine kurze Nicht-Schlaf-Tiefenruhe stützt Regeneration und HRV.",
+      durationMin: 15,
+      ctaLabel: "4-7-8 Atmung starten",
+      href: "/breathwork?pattern=478",
+    };
+  }
+  if (day.mood <= 2.5) {
+    return {
+      key: "calm",
+      title: "Stimmung stabilisieren",
+      reason: `Stimmung bei ${day.mood.toFixed(1)}/5 — ruhige Atmung plus eine kurze Reflexion heben den emotionalen Zustand.`,
+      durationMin: 8,
+      ctaLabel: "4-7-8 Atmung starten",
+      href: "/breathwork?pattern=478",
+    };
+  }
+  if (day.focus <= 3) {
+    return {
+      key: "focus",
+      title: "Deep-Work-Block",
+      reason: `Fokus bei ${day.focus.toFixed(1)}/5 — nutze dein Leistungsfenster gegen ${fc.peakHour}:00 Uhr für einen ablenkungsfreien Block.`,
+      durationMin: 50,
+      ctaLabel: "Fokus-Timer starten",
+      href: "/focus",
+    };
+  }
+  return {
+    key: "walk",
+    title: "Walk & Talk",
+    reason:
+      "Stabiler mentaler Zustand — ein Bewegungs-Block hält Klarheit und Stimmung oben.",
+    durationMin: 20,
+    ctaLabel: "Walk-Timer starten",
+    href: "/focus?mode=walk",
+  };
+}
