@@ -41,20 +41,20 @@ const ACTIONS: { group: string; rows: ActionRow[] }[] = [
   {
     group: "Gesundheit",
     rows: [
-      { id: "food", icon: "plus-circle", label: "Mahlzeit loggen", route: "/pillar/fuel" },
-      { id: "water", icon: "droplet", label: "Wasser loggen", route: "/pillar/fuel" },
-      { id: "workout", icon: "activity", label: "Training starten", route: "/pillar/move" },
-      { id: "breathwork", icon: "wind", label: "Atemübung", route: "/pillar/recover" },
+      { id: "food", icon: "plus-circle", label: "Mahlzeit loggen", route: "/pillar/fuel?tab=track" },
+      { id: "water", icon: "droplet", label: "Wasser loggen", route: "/pillar/fuel?tab=track" },
+      { id: "workout", icon: "activity", label: "Training starten", route: "/pillar/move?tab=track" },
+      { id: "breathwork", icon: "wind", label: "Atemübung", route: "/breathwork" },
       { id: "recovery", icon: "heart", label: "Recovery Check", route: "/checkin" },
-      { id: "sleep", icon: "moon", label: "Schlaf-Routine", route: "/pillar/recover" },
+      { id: "sleep", icon: "moon", label: "Schlaf-Routine", route: "/pillar/recover?tab=plan" },
     ],
   },
   {
     group: "Lifestyle",
     rows: [
-      { id: "barcode", icon: "camera", label: "Barcode scannen", route: "/pillar/fuel" },
-      { id: "weight", icon: "trending-up", label: "Gewicht eintragen", route: "/pillar/move" },
-      { id: "digital", icon: "smartphone", label: "Digital Recovery Mode", route: "/pillar/recover" },
+      { id: "barcode", icon: "camera", label: "Barcode scannen", route: "/pillar/fuel?tab=track" },
+      { id: "weight", icon: "trending-up", label: "Gewicht eintragen", route: "/pillar/fuel?tab=plan" },
+      { id: "digital", icon: "smartphone", label: "Digital Recovery Mode", route: "/recovery" },
       { id: "book", icon: "calendar", label: "Session buchen", route: "/(tabs)/discover" },
     ],
   },

@@ -126,7 +126,7 @@ function uid() {
 
 export default function PillarDetailScreen() {
   const c = useColors();
-  const { key } = useLocalSearchParams<{ key: string }>();
+  const { key, tab: tabParam } = useLocalSearchParams<{ key: string; tab?: string }>();
   const { score, history, today } = useFoodLoop();
 
   const pk = (VALID.includes(key as PillarKey) ? key : "recover") as PillarKey;
@@ -134,7 +134,6 @@ export default function PillarDetailScreen() {
   const meta = PILLAR_META[pk];
   const color = c[pk];
 
-  const [tab, setTab] = useState("uebersicht");
   const TABS = [
     { key: "uebersicht", label: "Übersicht" },
     { key: "plan", label: "Plan" },
@@ -142,6 +141,8 @@ export default function PillarDetailScreen() {
     { key: "library", label: "Library" },
     { key: "history", label: "Verlauf" },
   ];
+  const initialTab = TABS.some((t) => t.key === tabParam) ? (tabParam as string) : "uebersicht";
+  const [tab, setTab] = useState(initialTab);
 
   return (
     <>

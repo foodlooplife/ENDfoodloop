@@ -3,7 +3,6 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  Alert,
   Modal,
   Platform,
   Pressable,
@@ -199,10 +198,6 @@ function Entdecken({ score, onGoEmpfehlen }: { score: ScoreResult; onGoEmpfehlen
     return filtered.filter((p) => p.id !== hero.id);
   }, [filtered, hero, recommended]);
 
-  const showMapModal = () => {
-    Alert.alert("Karte – demnächst verfügbar", "Die Vollbild-Karte folgt in einem der nächsten Updates.", [{ text: "OK" }]);
-  };
-
   return (
     <View style={{ marginTop: 18 }}>
       {/* Row 1: City picker + search + filter */}
@@ -313,18 +308,14 @@ function Entdecken({ score, onGoEmpfehlen }: { score: ScoreResult; onGoEmpfehlen
         </Text>
       </View>
 
-      {/* Static map card — always visible; tap opens "demnächst" modal */}
+      {/* Static map card — tap a pin to open the partner profile */}
       <View style={{ marginTop: 22 }}>
         <View style={styles.listHead}>
           <Text style={[styles.listHeadLabel, { color: c.tertiary }]}>IN DEINER NÄHE</Text>
-          <Pressable onPress={() => { tapFeedback(); showMapModal(); }} hitSlop={8}>
-            <Text style={[styles.listHeadAction, { color: c.ink }]}>Karte →</Text>
-          </Pressable>
+          <Text style={[styles.listHeadAction, { color: c.tertiary }]}>Tippe auf einen Pin</Text>
         </View>
 
-        <Pressable onPress={showMapModal}>
-          <PartnerMap partners={filtered.slice(0, 5)} userLocation={null} />
-        </Pressable>
+        <PartnerMap partners={filtered.slice(0, 5)} userLocation={null} />
 
         {/* Partner list */}
         <View style={{ marginTop: 16, gap: 12 }}>
