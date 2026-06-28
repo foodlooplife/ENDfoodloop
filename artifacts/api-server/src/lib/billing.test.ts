@@ -1,0 +1,297 @@
+/**
+ * Unit tests: reconcileEntitlement + requireEntitlement gate for stale entitlements.
+ *
+ * Goal
+ * ----
+ * Confirm that a user whose subscription moves to `past_due` in the Stripe
+ * schema is always downgraded to "free" on the next reconciliation — even when
+ * their `users.entitlement` column still carries a stale "athlete" value written
+ * by an earlier successful payment cycle.
+ *
+ * How reconcileEntitlement works with past_due
+ * --------------------------------------------
+ * `activeSubscriptionForCustomer` queries the local `stripe` schema with a
+ * status filter of `('active', 'trialing')` only. A `past_due` subscription
+ * never appears in that result set, so `stripeTier` stays "free". The
+ * `storeEntitlement` path is short-circuited when `storeEntitlement` is null.
+ * The effective tier ("free") differs from the stale row value ("athlete"), so
+ * `reconcileEntitlement` writes the correction back to `users` and returns "free".
+ *
+ * Mock strategy
+ * -------------
+ * We stub `@workspace/db` at module level with vi.hoisted handles (same pattern
+ * as the route integration tests). External clients (Stripe live API,
+ * RevenueCat) are mocked so no network is needed. Logger is silenced.
+ */
+
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import express, { type Request, type Response, type NextFunction } from "express";
+import supertest from "supertest";
+
+// ---------------------------------------------------------------------------
+// Shared DB mock handles — declared with vi.hoisted so they're available
+// inside the vi.mock factory closures that run before module resolution.
+// ---------------------------------------------------------------------------
+
+const { dbExecuteMock, dbUpdateChain, dbSelectChain, dbInsertChain } =
+  vi.hoisted(() => {
+    const dbExecuteMock = vi.fn<() => Promise<{ rows: unknown[] }>>();
+
+    const dbUpdateChain = {
+      set: vi.fn().mockReturnThis() as unknown as { set: unknown; where: unknown },
+      where: vi.fn().mockResolvedValue(undefined) as unknown as { set: unknown; where: unknown },
+    };
+
+    const dbInsertChain = {
+      values: vi.fn().mockResolvedValue(undefined) as unknown as {
+        values: unknown;
+        onConflictDoUpdate: unknown;
+        returning: unknown;
+      },
+      onConflictDoUpdate: vi.fn().mockReturnThis() as unknown as {
+        values: unknown;
+        onConflictDoUpdate: unknown;
+        returning: unknown;
+      },
+      returning: vi.fn().mockResolvedValue([]) as unknown as {
+        values: unknown;
+        onConflictDoUpdate: unknown;
+        returning: unknown;
+      },
+    };
+
+    const dbSelectChain = {
+      from: vi.fn().mockReturnThis() as unknown as {
+        from: unknown;
+        where: unknown;
+        limit: unknown;
+      },
+      where: vi.fn().mockReturnThis() as unknown as {
+        from: unknown;
+        where: unknown;
+        limit: unknown;
+      },
+      limit: vi.fn().mockResolvedValue([]) as unknown as {
+        from: unknown;
+        where: unknown;
+        limit: unknown;
+      },
+    };
+
+    return { dbExecuteMock, dbUpdateChain, dbSelectChain, dbInsertChain };
+  });
+
+// ---------------------------------------------------------------------------
+// Module mocks
+// ---------------------------------------------------------------------------
+
+vi.mock("@workspace/db", () => ({
+  db: {
+    execute: dbExecuteMock,
+    select: vi.fn(() => dbSelectChain),
+    insert: vi.fn(() => dbInsertChain),
+    update: vi.fn(() => dbUpdateChain),
+  },
+  usersTable: {},
+  purchasesTable: {},
+  consentsTable: {},
+}));
+
+vi.mock("./stripeClient", () => ({
+  isStripeConfigured: () => false,
+  getUncachableStripeClient: async () => null,
+}));
+
+vi.mock("./revenueCatClient", () => ({
+  getSubscriberInfo: async () => null,
+  resolveRCTier: () => "free",
+}));
+
+vi.mock("./logger", () => ({
+  logger: {
+    info: () => {},
+    warn: () => {},
+    error: () => {},
+    debug: () => {},
+    child: () => ({
+      info: () => {},
+      warn: () => {},
+      error: () => {},
+      debug: () => {},
+    }),
+  },
+}));
+
+// ---------------------------------------------------------------------------
+// Imports after mocks
+// ---------------------------------------------------------------------------
+
+import { reconcileEntitlement, requireEntitlement } from "./billing";
+
+// ---------------------------------------------------------------------------
+// Fixtures
+// ---------------------------------------------------------------------------
+
+type EntitlementTier = "free" | "athlete" | "longevity";
+
+/**
+ * A user whose DB row carries a stale "athlete" entitlement — as would happen
+ * when a previously active subscription transitions to past_due between
+ * reconciliation cycles.
+ */
+function makeStaleAthleteUser() {
+  return {
+    id: "user-stale-athlete",
+    clerkUserId: "clerk-stale-athlete",
+    email: "stale@example.com",
+    name: "Stale Athlete",
+    entitlement: "athlete" as EntitlementTier,
+    role: "user" as const,
+    stripeCustomerId: "cus_past_due",
+    stripeSubscriptionId: "sub_past_due",
+    storeEntitlement: null,
+    storeEntitlementExpiresAt: null,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+}
+
+/**
+ * Configures dbExecuteMock so that reconcileEntitlement sees:
+ *   1st call — stripeSchemaReady → the stripe schema exists
+ *   2nd call — activeSubscriptionForCustomer → empty (past_due is excluded by
+ *              the query's status filter: only 'active' and 'trialing' qualify)
+ *
+ * This is the core of the test: the SQL query deliberately excludes past_due
+ * rows, so stripeTier stays "free" regardless of what was stored before.
+ */
+function stubPastDueSubscription() {
+  dbExecuteMock
+    .mockResolvedValueOnce({ rows: [{ t: "stripe.subscriptions" }] }) // stripeSchemaReady
+    .mockResolvedValueOnce({ rows: [] }); // activeSubscriptionForCustomer → no active/trialing row
+}
+
+// ---------------------------------------------------------------------------
+// Setup / teardown
+// ---------------------------------------------------------------------------
+
+beforeEach(() => {
+  dbExecuteMock.mockReset();
+  vi.mocked(dbSelectChain.limit).mockResolvedValue([]);
+});
+
+// ---------------------------------------------------------------------------
+// Tests: reconcileEntitlement with a past_due subscription
+// ---------------------------------------------------------------------------
+
+describe("reconcileEntitlement — past_due subscription", () => {
+  it("returns 'free' when the only subscription row is past_due", async () => {
+    stubPastDueSubscription();
+    const user = makeStaleAthleteUser();
+
+    const tier = await reconcileEntitlement(user);
+
+    expect(tier).toBe("free");
+  });
+
+  it("overwrites the stale 'athlete' DB value with 'free'", async () => {
+    stubPastDueSubscription();
+    const user = makeStaleAthleteUser();
+
+    await reconcileEntitlement(user);
+
+    // db.update must have been called to correct the stale entitlement column
+    const { db } = await import("@workspace/db");
+    expect(db.update).toHaveBeenCalled();
+    expect(vi.mocked(dbUpdateChain.set)).toHaveBeenCalledWith(
+      expect.objectContaining({ entitlement: "free" }),
+    );
+  });
+
+  it("does not grant access to athlete features after past_due", async () => {
+    stubPastDueSubscription();
+    const user = makeStaleAthleteUser();
+
+    const tier = await reconcileEntitlement(user);
+
+    // Must not pass an "athlete" or "longevity" gate
+    expect(["athlete", "longevity"]).not.toContain(tier);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Tests: requireEntitlement middleware with a past_due subscription
+// ---------------------------------------------------------------------------
+
+describe("requireEntitlement('athlete') — past_due subscription", () => {
+  function buildApp(
+    user: ReturnType<typeof makeStaleAthleteUser>,
+    requiredTier: EntitlementTier,
+  ) {
+    const app = express();
+    app.use(express.json());
+
+    // Inject the user the way requireAuth would on a real request
+    app.use((req: Request, _res: Response, next: NextFunction) => {
+      req.dbUser = user;
+      next();
+    });
+
+    // Mount the gate under test, followed by a 200 sentinel
+    app.get(
+      "/premium",
+      requireEntitlement(requiredTier),
+      (_req: Request, res: Response) => {
+        res.json({ ok: true });
+      },
+    );
+
+    return supertest(app);
+  }
+
+  it("returns 402 for a user whose subscription is past_due", async () => {
+    stubPastDueSubscription();
+    const client = buildApp(makeStaleAthleteUser(), "athlete");
+
+    const res = await client.get("/premium");
+
+    expect(res.status).toBe(402);
+  });
+
+  it("response body signals upgrade_required for past_due user", async () => {
+    stubPastDueSubscription();
+    const client = buildApp(makeStaleAthleteUser(), "athlete");
+
+    const res = await client.get("/premium");
+
+    expect(res.body).toMatchObject({ error: "upgrade_required" });
+    expect(typeof res.body.message).toBe("string");
+  });
+
+  it("stale 'athlete' value in DB does not pass the gate", async () => {
+    // The user object starts with entitlement: "athlete" (stale DB value).
+    // reconcileEntitlement must reconcile it to "free" before the gate runs.
+    stubPastDueSubscription();
+    const user = makeStaleAthleteUser();
+    // Extra safety: assert the fixture's starting state is "athlete"
+    expect(user.entitlement).toBe("athlete");
+
+    const client = buildApp(user, "athlete");
+    const res = await client.get("/premium");
+
+    // Despite the stale DB value, the gate must reject the request
+    expect(res.status).toBe(402);
+    expect(res.body.error).toBe("upgrade_required");
+  });
+
+  it("does not reach the protected handler for a past_due user", async () => {
+    stubPastDueSubscription();
+    const client = buildApp(makeStaleAthleteUser(), "athlete");
+
+    const res = await client.get("/premium");
+
+    // The sentinel 200 with { ok: true } must never be sent
+    expect(res.status).not.toBe(200);
+    expect(res.body.ok).toBeUndefined();
+  });
+});
