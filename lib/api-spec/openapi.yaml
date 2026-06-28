@@ -9,7 +9,23 @@ servers:
     description: Base API path
 tags:
   - name: health
-    description: Health operations
+    description: Health data import, sync, metrics and daily summaries
+  - name: scores
+    description: Biological Score and pillar scores
+  - name: coach
+    description: AI Coach messages, daily plan and check-ins
+  - name: recommendations
+    description: Personalized daily recommendations
+  - name: consent
+    description: Consent management and privacy controls (GDPR)
+  - name: connect
+    description: Connect partners, bookings and events
+  - name: shop
+    description: Shop products, recommendations and orders
+  - name: community
+    description: Community challenges and feed
+  - name: partner
+    description: Partner-facing dashboard and reporting
 paths:
   /healthz:
     get:
@@ -34,3 +50,456 @@ components:
       required:
         - status
 
+    # ----- Shared -----
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+      required:
+        - error
+
+    # ----- Health -----
+    HealthProvider:
+      type: string
+      description: Health data source provider
+      enum:
+        - apple_health
+        - google_health_connect
+        - whoop
+        - garmin
+        - fitbit
+        - oura
+        - strava
+        - manual
+    HealthConnection:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        provider:
+          $ref: "#/components/schemas/HealthProvider"
+        status:
+          type: string
+          enum: [connected, disconnected, expired, error]
+        grantedPermissions:
+          type: array
+          items:
+            type: string
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+        lastSyncAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - userId
+        - provider
+        - status
+        - createdAt
+        - updatedAt
+    HealthMetric:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        provider:
+          $ref: "#/components/schemas/HealthProvider"
+        metricType:
+          type: string
+        value:
+          type: number
+          nullable: true
+        unit:
+          type: string
+          nullable: true
+        startTime:
+          type: string
+          format: date-time
+          nullable: true
+        endTime:
+          type: string
+          format: date-time
+          nullable: true
+        timezone:
+          type: string
+          nullable: true
+        sourceDevice:
+          type: string
+          nullable: true
+        sourceApp:
+          type: string
+          nullable: true
+        qualityScore:
+          type: number
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - userId
+        - metricType
+        - createdAt
+    DailyHealthSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+        steps:
+          type: integer
+          nullable: true
+        activeEnergy:
+          type: number
+          nullable: true
+        workoutsCount:
+          type: integer
+          nullable: true
+        exerciseMinutes:
+          type: integer
+          nullable: true
+        sleepDuration:
+          type: number
+          nullable: true
+        deepSleep:
+          type: number
+          nullable: true
+        remSleep:
+          type: number
+          nullable: true
+        restingHr:
+          type: number
+          nullable: true
+        avgHrv:
+          type: number
+          nullable: true
+        respiratoryRate:
+          type: number
+          nullable: true
+        spo2:
+          type: number
+          nullable: true
+        vo2max:
+          type: number
+          nullable: true
+        weight:
+          type: number
+          nullable: true
+        bodyFat:
+          type: number
+          nullable: true
+        trainingLoad:
+          type: number
+          nullable: true
+        recoveryIndex:
+          type: number
+          nullable: true
+        stressIndex:
+          type: number
+          nullable: true
+        dataQualityScore:
+          type: number
+          nullable: true
+      required:
+        - id
+        - userId
+        - date
+
+    # ----- Scores -----
+    Pillar:
+      type: string
+      enum: [recover, move, fuel, mind]
+    Score:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+        foodloopLifeScore:
+          type: number
+          nullable: true
+        biologicalScore:
+          type: number
+          nullable: true
+        fuelScore:
+          type: number
+          nullable: true
+        moveScore:
+          type: number
+          nullable: true
+        recoverScore:
+          type: number
+          nullable: true
+        mindScore:
+          type: number
+          nullable: true
+        consistencyScore:
+          type: number
+          nullable: true
+        lifestyleScore:
+          type: number
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - userId
+        - date
+        - createdAt
+
+    # ----- Coach -----
+    CoachMessage:
+      type: object
+      properties:
+        id:
+          type: string
+        role:
+          type: string
+          enum: [user, assistant]
+        content:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - role
+        - content
+
+    # ----- Recommendations -----
+    Recommendation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+        category:
+          type: string
+          nullable: true
+        priority:
+          type: integer
+          nullable: true
+        recommendationText:
+          type: string
+        reason:
+          type: string
+          nullable: true
+        completed:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - userId
+        - date
+        - recommendationText
+        - completed
+        - createdAt
+
+    # ----- Consent -----
+    Consent:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        consentType:
+          type: string
+        status:
+          type: string
+          enum: [granted, revoked, pending]
+        legalTextVersion:
+          type: string
+          nullable: true
+        grantedAt:
+          type: string
+          format: date-time
+          nullable: true
+        revokedAt:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+        - id
+        - userId
+        - consentType
+        - status
+
+    # ----- Connect / Partner -----
+    Partner:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        category:
+          type: string
+        bio:
+          type: string
+          nullable: true
+      required:
+        - id
+        - name
+        - category
+    PartnerEvent:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        partnerId:
+          type: string
+        eventType:
+          type: string
+        bookingId:
+          type: string
+          nullable: true
+        status:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - userId
+        - partnerId
+        - eventType
+        - createdAt
+
+    # ----- Shop -----
+    Product:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        price:
+          type: number
+        currency:
+          type: string
+      required:
+        - id
+        - name
+        - price
+        - currency
+    Purchase:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        provider:
+          type: string
+          nullable: true
+        productId:
+          type: string
+          nullable: true
+        amount:
+          type: number
+          nullable: true
+        currency:
+          type: string
+          nullable: true
+        status:
+          type: string
+          nullable: true
+        partnerId:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - userId
+        - createdAt
+
+    # ----- Community -----
+    Challenge:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        joined:
+          type: boolean
+      required:
+        - id
+        - title
+        - joined
+    FeedPost:
+      type: object
+      properties:
+        id:
+          type: string
+        authorName:
+          type: string
+        content:
+          type: string
+        likes:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - content
+        - likes
