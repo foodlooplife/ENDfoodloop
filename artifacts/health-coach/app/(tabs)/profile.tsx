@@ -16,6 +16,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { withAlpha } from "@/components/ui";
+import { LEGAL_URLS, openLegalUrl } from "@/constants/legal";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { usePrivacyCenter } from "@/hooks/usePrivacyCenter";
 import { useColors } from "@/hooks/useColors";
@@ -185,6 +186,23 @@ export default function ProfileScreen() {
               />
             </View>
           ))}
+        </View>
+
+        {/* Legal */}
+        <SectionLabel icon="file-text" title="Rechtliches" subtitle="Datenschutzerklärung & Nutzungsbedingungen" />
+        <View style={{ gap: 10 }}>
+          <ControlRow
+            icon="shield"
+            label="Datenschutzerklärung"
+            color={c.ink}
+            onPress={() => void openLegalUrl(LEGAL_URLS.privacy)}
+          />
+          <ControlRow
+            icon="file-text"
+            label="Nutzungsbedingungen"
+            color={c.ink}
+            onPress={() => void openLegalUrl(LEGAL_URLS.terms)}
+          />
         </View>
 
         {/* Data sources */}

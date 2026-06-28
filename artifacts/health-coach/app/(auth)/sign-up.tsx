@@ -14,6 +14,7 @@ import { type Href, Link, useRouter } from "expo-router";
 import { useAuth, useSignUp } from "@clerk/expo";
 import { LogoFull } from "@/components/Logo";
 import { SSOButtons } from "@/components/auth/SSOButtons";
+import { LEGAL_URLS, openLegalUrl } from "@/constants/legal";
 import { useColors } from "@/hooks/useColors";
 
 export default function SignUpScreen() {
@@ -170,6 +171,24 @@ export default function SignUpScreen() {
                 <Text style={styles.primaryText}>Registrieren</Text>
               </Pressable>
 
+              <Text style={[styles.legal, { color: c.tertiary }]}>
+                Mit der Registrierung stimmst du unserer{" "}
+                <Text
+                  style={[styles.legalLink, { color: c.ink }]}
+                  onPress={() => void openLegalUrl(LEGAL_URLS.privacy)}
+                >
+                  Datenschutzerklärung
+                </Text>{" "}
+                und unseren{" "}
+                <Text
+                  style={[styles.legalLink, { color: c.ink }]}
+                  onPress={() => void openLegalUrl(LEGAL_URLS.terms)}
+                >
+                  Nutzungsbedingungen
+                </Text>{" "}
+                zu.
+              </Text>
+
               <View style={styles.footer}>
                 <Text style={[styles.footerText, { color: c.secondary }]}>
                   Schon registriert?{" "}
@@ -219,6 +238,14 @@ const styles = StyleSheet.create({
   dividerRow: { flexDirection: "row", alignItems: "center", gap: 12, marginVertical: 22 },
   divider: { flex: 1, height: StyleSheet.hairlineWidth },
   dividerText: { fontFamily: "Inter_400Regular", fontSize: 13 },
+  legal: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 12,
+    lineHeight: 18,
+    textAlign: "center",
+    marginTop: 16,
+  },
+  legalLink: { fontFamily: "Inter_600SemiBold", fontSize: 12 },
   footer: { flexDirection: "row", justifyContent: "center", marginTop: 26 },
   footerText: { fontFamily: "Inter_400Regular", fontSize: 14 },
   footerLink: { fontFamily: "Inter_600SemiBold", fontSize: 14 },
