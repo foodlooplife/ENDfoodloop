@@ -446,3 +446,82 @@ describe("requireEntitlement('athlete') — cancel_at_period_end (grace period)"
     expect(res.body).toMatchObject({ error: "upgrade_required" });
   });
 });
+
+// ---------------------------------------------------------------------------
+// Tests: lazy store-entitlement expiry (missed RevenueCat EXPIRATION webhook)
+// ---------------------------------------------------------------------------
+
+/**
+ * A user whose cached RevenueCat store entitlement has lapsed: the tier is
+ * still "athlete" but `storeEntitlementExpiresAt` is in the past — exactly the
+ * state left behind when the EXPIRATION webhook was never delivered. No Stripe
+ * customer, so the only entitlement source is the (expired) store cache.
+ */
+function makeExpiredStoreUser() {
+  return {
+    id: "user-expired-store",
+    clerkUserId: "clerk-expired-store",
+    email: "expired@example.com",
+    name: "Expired Store",
+    entitlement: "athlete" as EntitlementTier,
+    role: "user" as const,
+    stripeCustomerId: null,
+    stripeSubscriptionId: null,
+    storeEntitlement: "athlete" as EntitlementTier,
+    storeEntitlementExpiresAt: new Date(Date.now() - 24 * 60 * 60 * 1000), // yesterday
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+}
+
+describe("reconcileEntitlement — expired store entitlement (missed webhook)", () => {
+  it("returns 'free' when storeEntitlementExpiresAt is in the past", async () => {
+    const user = makeExpiredStoreUser();
+
+    const tier = await reconcileEntitlement(user);
+
+    expect(tier).toBe("free");
+  });
+
+  it("clears the stale cached store entitlement columns", async () => {
+    const user = makeExpiredStoreUser();
+
+    await reconcileEntitlement(user);
+
+    // The lazy expiry check must wipe the cached store columns so a missed
+    // webhook can never keep the user premium indefinitely.
+    const { db } = await import("@workspace/db");
+    expect(db.update).toHaveBeenCalled();
+    expect(vi.mocked(dbUpdateChain.set)).toHaveBeenCalledWith(
+      expect.objectContaining({
+        storeEntitlement: null,
+        storeEntitlementExpiresAt: null,
+      }),
+    );
+  });
+});
+
+describe("requireEntitlement('athlete') — expired store entitlement", () => {
+  it("returns 402 despite a stale 'athlete' store cache", async () => {
+    const user = makeExpiredStoreUser();
+
+    const app = express();
+    app.use(express.json());
+    app.use((req: Request, _res: Response, next: NextFunction) => {
+      req.dbUser = user;
+      next();
+    });
+    app.get(
+      "/premium",
+      requireEntitlement("athlete"),
+      (_req: Request, res: Response) => {
+        res.json({ ok: true });
+      },
+    );
+
+    const res = await supertest(app).get("/premium");
+
+    expect(res.status).toBe(402);
+    expect(res.body.error).toBe("upgrade_required");
+  });
+});
