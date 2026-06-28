@@ -52,6 +52,10 @@ import {
   demoWallet,
   generateHistory,
 } from "@/lib/demoData";
+import {
+  demoHealthProfile,
+  mergeHealthProfile,
+} from "@/lib/onboardingData";
 import { tryShareOffer } from "@/lib/preventionHub";
 import { DEFAULT_RECOVERY_CONFIG } from "@/lib/recoveryMode";
 import {
@@ -89,6 +93,7 @@ import {
   EventFeedback,
   FoodLog,
   FuelIntake,
+  HealthProfile,
   LifeScoreResult,
   LifeScoreSignals,
   LoggedMeal,
@@ -268,8 +273,10 @@ interface FoodLoopState {
   sendMatchFeedback: (f: Omit<MatchFeedback, "id" | "createdAt">) => void;
   requestPrevention: (offerId: string) => boolean;
   updateProfile: (p: Partial<UserProfile>) => void;
+  healthProfile: HealthProfile;
+  updateHealthProfile: (hp: HealthProfile) => void;
   setAccount: (a: Account | null) => void;
-  completeOnboarding: (p: Partial<UserProfile>) => void;
+  completeOnboarding: (p: Partial<UserProfile>, hp?: HealthProfile) => void;
   resetOnboarding: () => void;
   toggleChallenge: (id: string) => void;
   toggleLike: (id: string) => void;
@@ -295,6 +302,7 @@ const STORAGE_KEY = "foodloop_state_v1";
 
 interface Persisted {
   profile: UserProfile;
+  healthProfile: HealthProfile;
   consents: ConsentBlock[];
   sources: DataSource[];
   completedPlan: string[];
@@ -418,6 +426,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   );
 
   const [profile, setProfile] = useState<UserProfile>(annaProfile);
+  const [healthProfile, setHealthProfile] =
+    useState<HealthProfile>(demoHealthProfile);
   const [account, setAccountState] = useState<Account | null>(null);
   const [consents, setConsents] = useState<ConsentBlock[]>(defaultConsents);
   const [sources, setSources] = useState<DataSource[]>(defaultSources);
@@ -685,6 +695,11 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         try {
           const p: Persisted = JSON.parse(raw);
           if (p.profile) setProfile(p.profile);
+          // Merge any health-profile fields added since the cache was written
+          // over the current defaults so returning users never lose data and
+          // always pick up newly added profile fields.
+          if (p.healthProfile)
+            setHealthProfile(mergeHealthProfile(p.healthProfile));
           if (p.consents) {
             // Merge any consent blocks added since the cache was written (e.g.
             // the Prevention opt-in "H") so new opt-ins always appear.
@@ -772,6 +787,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     (patch: Partial<Persisted>) => {
       const data: Persisted = {
         profile,
+        healthProfile,
         consents,
         sources,
         completedPlan: plan.filter((a) => a.done).map((a) => a.id),
@@ -815,7 +831,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       };
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(() => {});
     },
-    [profile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, checkin, loggedMeals, foodLogs, mealFavorites, fuelIntakes, workoutSessions, runSessions, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, demoMode, autopilotEnabled, autopilotDecisions],
+    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, checkin, loggedMeals, foodLogs, mealFavorites, fuelIntakes, workoutSessions, runSessions, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, demoMode, autopilotEnabled, autopilotDecisions],
   );
 
   const submitCheckin = useCallback(
@@ -1473,12 +1489,25 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const updateHealthProfile = useCallback(
+    (hp: HealthProfile) => {
+      setHealthProfile(hp);
+      persist({ healthProfile: hp });
+    },
+    [persist],
+  );
+
   const completeOnboarding = useCallback(
-    (p: Partial<UserProfile>) => {
+    (p: Partial<UserProfile>, hp?: HealthProfile) => {
       setOnboarded(true);
+      if (hp) setHealthProfile(hp);
       setProfile((prev) => {
         const next = { ...prev, ...p };
-        persist({ profile: next, onboarded: true });
+        persist(
+          hp
+            ? { profile: next, healthProfile: hp, onboarded: true }
+            : { profile: next, onboarded: true },
+        );
         return next;
       });
       track("onboarding_completed", {
@@ -1988,6 +2017,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     sendMatchFeedback,
     requestPrevention,
     updateProfile,
+    healthProfile,
+    updateHealthProfile,
     setAccount,
     completeOnboarding,
     resetOnboarding,

@@ -107,6 +107,130 @@ export interface UserProfile {
   activities: string[];
 }
 
+// ============================================================
+// Extended onboarding health profile
+// ------------------------------------------------------------
+// A structured, persistent profile captured during the multi-step onboarding.
+// It is CONTEXT/DEFAULTS only — it never feeds the deterministic Biological
+// Score (the score stays sourced from DayMetrics). Sensitive blocks (body,
+// medical) are consent-gated and skippable. Every field has a sensible default
+// (see makeDefaultHealthProfile) so returning users migrate without data loss.
+// ============================================================
+
+export type Gender = "weiblich" | "maennlich" | "divers" | "keine_angabe";
+
+/** A user goal with an explicit priority rank (1 = highest). */
+export interface GoalPriority {
+  goalId: string; // matches a goalOptions id
+  rank: number;
+}
+
+export type ActivityLevel =
+  | "sitzend"
+  | "leicht_aktiv"
+  | "aktiv"
+  | "sehr_aktiv";
+
+/** Sensitive body & medical data — consent-gated, skippable. */
+export interface BodyProfile {
+  heightCm: number | null;
+  weightKg: number | null;
+  targetWeightKg: number | null;
+  bodyFatPct: number | null;
+  muscleMassKg: number | null;
+  injuries: string[];
+  allergies: string[];
+  intolerances: string[];
+  conditions: string[]; // chronische Erkrankungen
+  notes: string;
+}
+
+export interface ActivityProfile {
+  level: ActivityLevel;
+  sportsPerWeek: number;
+  jobStrain: "sitzend" | "gemischt" | "koerperlich";
+  fitnessSelf: number; // 1-5 self-assessment
+}
+
+export interface NutritionProfile {
+  dietType: string;
+  mealsPerDay: number;
+  eatsBreakfast: boolean;
+  intermittentFasting: boolean;
+  fastingWindow: string; // "16:8" | "" 
+  caffeinePerDay: number; // cups/day
+  waterGoalL: number;
+  preferences: string[];
+  noGos: string[];
+  supplements: string[];
+  cookingTime: "wenig" | "mittel" | "viel";
+}
+
+export interface TrainingProfile {
+  goal: string;
+  sports: string[];
+  hasGym: boolean;
+  equipment: string[];
+  level: string; // reuses trainingLevels
+  sessionsPerWeek: number;
+  sessionDurationMin: number;
+  preferredTime: "morgens" | "mittags" | "abends" | "flexibel";
+  rehabActive: boolean;
+  rehabNote: string;
+}
+
+export interface RecoveryProfile {
+  avgSleepHours: number;
+  bedtime: string; // "23:00"
+  wakeTime: string; // "06:30"
+  sleepQuality: number; // 1-5
+  troubleFallingAsleep: boolean;
+  nightWaking: boolean;
+  alcoholEvening: "nie" | "selten" | "regelmaessig";
+  caffeineAfter14: boolean;
+  morningFeeling: number; // 1-5
+}
+
+export interface MindProfile {
+  stressLevel: number; // 1-5
+  focusLevel: number; // 1-5
+  energyLevel: number; // 1-5
+  mood: number; // 1-5
+  mentalLoad: "niedrig" | "mittel" | "hoch";
+  interests: string[]; // Atemarbeit | Meditation | Journaling | ...
+  coachingStyle: "sanft" | "direkt" | "analytisch" | "motivierend";
+}
+
+export type WeekdayKey = "mo" | "di" | "mi" | "do" | "fr" | "sa" | "so";
+
+export interface WorkSchedule {
+  workDays: WeekdayKey[];
+  workStart: string; // "09:00"
+  workEnd: string; // "18:00"
+  shiftWork: boolean;
+  homeOffice: "nie" | "teilweise" | "immer";
+  preferredTrainingTime: "morgens" | "mittags" | "abends" | "flexibel";
+  weekendDiffers: boolean;
+}
+
+/** The full structured onboarding profile, persisted across restarts. */
+export interface HealthProfile {
+  version: number;
+  completedAt: string | null; // ISO date when onboarding finished
+  gender: Gender;
+  dateOfBirth: string; // YYYY-MM-DD | ""
+  country: string;
+  language: string;
+  goalPriorities: GoalPriority[];
+  body: BodyProfile;
+  activity: ActivityProfile;
+  nutrition: NutritionProfile;
+  training: TrainingProfile;
+  recovery: RecoveryProfile;
+  mind: MindProfile;
+  work: WorkSchedule;
+}
+
 export interface ConsentBlock {
   id: string; // A-G
   title: string;

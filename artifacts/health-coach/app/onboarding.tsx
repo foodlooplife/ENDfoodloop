@@ -1,30 +1,117 @@
 import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { Redirect, Stack, useRouter } from "expo-router";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   View,
 } from "react-native";
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { LogoMark } from "@/components/Logo";
-import { PrimaryButton, withAlpha } from "@/components/ui";
+import {
+  Chip,
+  ChipWrap,
+  ChoiceTile,
+  Disclaimer,
+  Field,
+  GroupLabel,
+  PriorityList,
+  ScaleRow,
+  SegmentRow,
+  StepShell,
+  Stepper,
+  ToggleRow,
+} from "@/components/onboarding/parts";
+import { EntryView, PrimaryButton, shadow, withAlpha } from "@/components/ui";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { track } from "@/lib/analytics";
+import { goalOptions, trainingLevels } from "@/lib/demoData";
 import {
-  dietaryStyles,
-  goalOptions,
-  trainingLevels,
-} from "@/lib/demoData";
+  activityLevelOptions,
+  alcoholOptions,
+  coachingStyleOptions,
+  cookingTimeOptions,
+  countryOptions,
+  dietTypeOptions,
+  equipmentOptions,
+  firstFocusForGoal,
+  foodNoGoOptions,
+  foodPreferenceOptions,
+  genderOptions,
+  homeOfficeOptions,
+  jobStrainOptions,
+  languageOptions,
+  makeDefaultHealthProfile,
+  mentalLoadOptions,
+  mindInterestOptions,
+  profileInsights,
+  sportOptions,
+  supplementOptions,
+  trainingTimeOptions,
+  weekdayOptions,
+} from "@/lib/onboardingData";
+import type {
+  Gender,
+  HealthProfile,
+  PillarKey,
+  ScoreCategory,
+  WeekdayKey,
+} from "@/lib/types";
 
-const STEPS = ["Ziel", "Datenquellen", "Privatsphäre", "Baseline"];
+const INJURY_OPTIONS = ["Knie", "Schulter", "Rücken", "Sprunggelenk", "Hüfte", "Handgelenk", "Nacken"];
+const ALLERGY_OPTIONS = ["Nüsse", "Erdnüsse", "Gluten", "Laktose", "Soja", "Eier", "Fisch", "Schalentiere"];
+const INTOLERANCE_OPTIONS = ["Laktose", "Fruktose", "Histamin", "Gluten", "Sorbit"];
+const CONDITION_OPTIONS = ["Bluthochdruck", "Diabetes", "Schilddrüse", "Asthma", "Migräne", "PCOS"];
+
+const STEP_TITLES = [
+  "Willkommen",
+  "Basisdaten",
+  "Ziele",
+  "Körper",
+  "Aktivität",
+  "Ernährung",
+  "Training",
+  "Schlaf",
+  "Mind",
+  "Tagesrhythmus",
+  "Datenquellen",
+  "Datenschutz",
+];
+
+const PILLAR_LABEL: Record<PillarKey, string> = {
+  recover: "Recover",
+  move: "Move",
+  fuel: "Fuel",
+  mind: "Mind",
+};
+
+const CATEGORY_LABEL: Record<ScoreCategory, string> = {
+  Low: "Niedrig",
+  Caution: "Achtung",
+  Balanced: "Ausgeglichen",
+  Strong: "Stark",
+  Peak: "Spitze",
+};
+
+type Phase = "steps" | "generating" | "summary";
+
+function toggleIn<T>(arr: T[], v: T): T[] {
+  return arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v];
+}
 
 export default function OnboardingScreen() {
   const c = useColors();
@@ -44,46 +131,142 @@ export default function OnboardingScreen() {
     track("onboarding_started");
   }, []);
 
+  const [phase, setPhase] = useState<Phase>("steps");
   const [step, setStep] = useState(0);
-  const [goal, setGoal] = useState<string>(goalOptions[0].label);
-  const [level, setLevel] = useState<string>(trainingLevels[1]);
-  const [diet, setDiet] = useState<string>(dietaryStyles[0]);
+  const [name, setName] = useState("");
+  const [selectedGoals, setSelectedGoals] = useState<string[]>([
+    goalOptions[0].id,
+  ]);
+  const [draft, setDraft] = useState<HealthProfile>(() =>
+    makeDefaultHealthProfile(),
+  );
 
   const topPad = Platform.OS === "web" ? 24 : insets.top;
   const bottomPad = (Platform.OS === "web" ? 24 : insets.bottom) + 16;
 
-  const last = step === STEPS.length - 1;
+  const setBody = (patch: Partial<HealthProfile["body"]>) =>
+    setDraft((d) => ({ ...d, body: { ...d.body, ...patch } }));
+  const setActivity = (patch: Partial<HealthProfile["activity"]>) =>
+    setDraft((d) => ({ ...d, activity: { ...d.activity, ...patch } }));
+  const setNutrition = (patch: Partial<HealthProfile["nutrition"]>) =>
+    setDraft((d) => ({ ...d, nutrition: { ...d.nutrition, ...patch } }));
+  const setTraining = (patch: Partial<HealthProfile["training"]>) =>
+    setDraft((d) => ({ ...d, training: { ...d.training, ...patch } }));
+  const setRecovery = (patch: Partial<HealthProfile["recovery"]>) =>
+    setDraft((d) => ({ ...d, recovery: { ...d.recovery, ...patch } }));
+  const setMind = (patch: Partial<HealthProfile["mind"]>) =>
+    setDraft((d) => ({ ...d, mind: { ...d.mind, ...patch } }));
+  const setWork = (patch: Partial<HealthProfile["work"]>) =>
+    setDraft((d) => ({ ...d, work: { ...d.work, ...patch } }));
+
+  const moveGoal = (id: string, dir: -1 | 1) =>
+    setSelectedGoals((prev) => {
+      const i = prev.indexOf(id);
+      const j = i + dir;
+      if (i < 0 || j < 0 || j >= prev.length) return prev;
+      const next = [...prev];
+      [next[i], next[j]] = [next[j], next[i]];
+      return next;
+    });
+
+  const canProceed = useMemo(() => {
+    if (step === 1) return name.trim().length >= 2;
+    if (step === 2) return selectedGoals.length >= 1;
+    return true;
+  }, [step, name, selectedGoals]);
+
+  const isLast = step === STEP_TITLES.length - 1;
 
   const next = () => {
-    if (last) {
-      completeOnboarding({
-        primaryGoal: goal,
-        trainingLevel: level,
-        dietaryStyle: diet,
-      });
-      router.replace("/(tabs)");
+    if (!canProceed) return;
+    if (isLast) {
+      setPhase("generating");
       return;
     }
     setStep((s) => s + 1);
+  };
+
+  const back = () => setStep((s) => Math.max(0, s - 1));
+
+  const skipBody = () => {
+    setBody({
+      heightCm: null,
+      weightKg: null,
+      targetWeightKg: null,
+      bodyFatPct: null,
+      muscleMassKg: null,
+      injuries: [],
+      allergies: [],
+      intolerances: [],
+      conditions: [],
+      notes: "",
+    });
+    setStep((s) => s + 1);
+  };
+
+  const finish = () => {
+    const topGoal = goalOptions.find((g) => g.id === selectedGoals[0]);
+    const finalProfile: HealthProfile = {
+      ...draft,
+      completedAt: new Date().toISOString().slice(0, 10),
+      goalPriorities: selectedGoals.map((id, i) => ({ goalId: id, rank: i + 1 })),
+    };
+    completeOnboarding(
+      {
+        displayName: name.trim(),
+        primaryGoal: topGoal?.label ?? goalOptions[0].label,
+        trainingLevel: draft.training.level,
+        dietaryStyle: draft.nutrition.dietType,
+      },
+      finalProfile,
+    );
+    router.replace("/(tabs)");
   };
 
   if (hydrated && onboarded) {
     return <Redirect href="/(tabs)" />;
   }
 
+  if (phase === "generating") {
+    return <Generating onDone={() => setPhase("summary")} />;
+  }
+
+  if (phase === "summary") {
+    return (
+      <Summary
+        profile={draft}
+        goalIds={selectedGoals}
+        name={name}
+        onStart={finish}
+      />
+    );
+  }
+
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
       <Stack.Screen options={{ headerShown: false }} />
       <View style={{ paddingTop: topPad + 8, paddingHorizontal: 20 }}>
-        {/* Brand + progress */}
         <View style={styles.brandRow}>
-          <LogoMark size={30} color={c.ink} />
-          <Text style={{ fontFamily: "Inter_700Bold", fontSize: 17, color: c.ink, letterSpacing: -0.3 }}>
+          <LogoMark size={28} color={c.ink} />
+          <Text
+            style={{
+              fontFamily: "Inter_700Bold",
+              fontSize: 17,
+              color: c.ink,
+              letterSpacing: -0.3,
+            }}
+          >
             FoodLoop
           </Text>
           {step > 0 ? (
-            <Pressable onPress={() => setStep((s) => s - 1)} hitSlop={10} style={{ marginLeft: "auto" }}>
-              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: c.tertiary }}>
+            <Pressable onPress={back} hitSlop={10} style={{ marginLeft: "auto" }}>
+              <Text
+                style={{
+                  fontFamily: "Inter_600SemiBold",
+                  fontSize: 14,
+                  color: c.tertiary,
+                }}
+              >
                 Zurück
               </Text>
             </Pressable>
@@ -91,265 +274,1135 @@ export default function OnboardingScreen() {
         </View>
 
         <View style={styles.progress}>
-          {STEPS.map((_, i) => (
+          {STEP_TITLES.map((_, i) => (
             <View
               key={i}
               style={{
                 flex: 1,
                 height: 4,
                 borderRadius: 999,
-                backgroundColor: i <= step ? c.indigo : c.surfaceSunken,
+                backgroundColor: i <= step ? c.ink : c.surfaceSunken,
               }}
             />
           ))}
         </View>
-        <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.tertiary, marginTop: 12 }}>
-          Schritt {step + 1} von {STEPS.length} · {STEPS[step]}
+        <Text
+          style={{
+            fontFamily: "Inter_500Medium",
+            fontSize: 13,
+            color: c.tertiary,
+            marginTop: 12,
+          }}
+        >
+          Schritt {step + 1} von {STEP_TITLES.length} · {STEP_TITLES[step]}
         </Text>
       </View>
 
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 18, paddingBottom: 20 }}
+        contentContainerStyle={{
+          paddingHorizontal: 20,
+          paddingTop: 18,
+          paddingBottom: 24,
+        }}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
-        {step === 0 && (
-          <StepWrap
-            title="Was ist dein Hauptziel?"
-            subtitle="Dein Ziel gewichtet deine Empfehlungen — der Biological Score bleibt davon unberührt."
-          >
-            <View style={{ gap: 10 }}>
-              {goalOptions.map((g) => {
-                const active = goal === g.label;
-                return (
-                  <Pressable
+        <EntryView key={step} duration={420} distance={12}>
+          {step === 0 && <WelcomeStep />}
+
+          {step === 1 && (
+            <StepShell
+              title="Erzähl uns von dir"
+              subtitle="Diese Basis hilft, deinen Plan persönlich zu machen. Du kannst alles später ändern."
+            >
+              <Field
+                label="Wie sollen wir dich nennen?"
+                value={name}
+                onChangeText={setName}
+                placeholder="Vorname"
+                autoFocus
+              />
+              <Field
+                label="Geburtsdatum (optional)"
+                value={draft.dateOfBirth}
+                onChangeText={(t) => setDraft((d) => ({ ...d, dateOfBirth: t }))}
+                placeholder="JJJJ-MM-TT"
+              />
+              <GroupLabel>Geschlecht</GroupLabel>
+              <ChipWrap>
+                {genderOptions.map((g) => (
+                  <Chip
                     key={g.id}
-                    onPress={() => setGoal(g.label)}
+                    label={g.label}
+                    active={draft.gender === g.id}
+                    onPress={() =>
+                      setDraft((d) => ({ ...d, gender: g.id as Gender }))
+                    }
+                  />
+                ))}
+              </ChipWrap>
+              <View style={{ height: 18 }} />
+              <GroupLabel>Land</GroupLabel>
+              <ChipWrap>
+                {countryOptions.map((co) => (
+                  <Chip
+                    key={co}
+                    label={co}
+                    active={draft.country === co}
+                    onPress={() => setDraft((d) => ({ ...d, country: co }))}
+                  />
+                ))}
+              </ChipWrap>
+              <View style={{ height: 18 }} />
+              <GroupLabel>Sprache</GroupLabel>
+              <ChipWrap>
+                {languageOptions.map((l) => (
+                  <Chip
+                    key={l}
+                    label={l}
+                    active={draft.language === l}
+                    onPress={() => setDraft((d) => ({ ...d, language: l }))}
+                  />
+                ))}
+              </ChipWrap>
+            </StepShell>
+          )}
+
+          {step === 2 && (
+            <StepShell
+              title="Was ist dein Fokus?"
+              subtitle="Wähle bis zu drei Ziele und ordne sie nach Priorität. Dein Ziel gewichtet Empfehlungen — der Biological Score bleibt davon unberührt."
+            >
+              <GroupLabel>Ziele auswählen</GroupLabel>
+              <View style={{ gap: 10, marginBottom: 20 }}>
+                {goalOptions.map((g) => {
+                  const active = selectedGoals.includes(g.id);
+                  const full = selectedGoals.length >= 3;
+                  return (
+                    <ChoiceTile
+                      key={g.id}
+                      icon={g.icon}
+                      label={g.label}
+                      detail={g.detail}
+                      active={active}
+                      onPress={() => {
+                        if (!active && full) return;
+                        setSelectedGoals((prev) => toggleIn(prev, g.id));
+                      }}
+                    />
+                  );
+                })}
+              </View>
+              {selectedGoals.length > 1 ? (
+                <>
+                  <GroupLabel>Priorität (1 = wichtigstes)</GroupLabel>
+                  <PriorityList
+                    items={selectedGoals.map((id) => {
+                      const g = goalOptions.find((x) => x.id === id)!;
+                      return { id, label: g.label, detail: g.detail };
+                    })}
+                    onMove={moveGoal}
+                  />
+                </>
+              ) : null}
+            </StepShell>
+          )}
+
+          {step === 3 && (
+            <StepShell
+              title="Deine Körperdaten"
+              subtitle="Verfeinert Kalorien-, Makro- und Trainingsempfehlungen."
+              sensitive
+              onSkip={skipBody}
+            >
+              <Stepper
+                label="Größe"
+                unit="cm"
+                value={draft.body.heightCm ?? 172}
+                onChange={(v) => setBody({ heightCm: v })}
+                min={120}
+                max={220}
+              />
+              <Stepper
+                label="Gewicht"
+                unit="kg"
+                value={draft.body.weightKg ?? 72}
+                onChange={(v) => setBody({ weightKg: v })}
+                min={35}
+                max={250}
+              />
+              <Stepper
+                label="Zielgewicht"
+                unit="kg"
+                value={draft.body.targetWeightKg ?? draft.body.weightKg ?? 70}
+                onChange={(v) => setBody({ targetWeightKg: v })}
+                min={35}
+                max={250}
+              />
+              <Stepper
+                label="Körperfett (optional)"
+                unit="%"
+                value={draft.body.bodyFatPct ?? 22}
+                onChange={(v) => setBody({ bodyFatPct: v })}
+                min={3}
+                max={60}
+              />
+              <View style={{ height: 6 }} />
+              <GroupLabel>Verletzungen</GroupLabel>
+              <ChipWrap>
+                {INJURY_OPTIONS.map((o) => (
+                  <Chip
+                    key={o}
+                    label={o}
+                    active={draft.body.injuries.includes(o)}
+                    onPress={() =>
+                      setBody({ injuries: toggleIn(draft.body.injuries, o) })
+                    }
+                  />
+                ))}
+              </ChipWrap>
+              <View style={{ height: 18 }} />
+              <GroupLabel>Allergien</GroupLabel>
+              <ChipWrap>
+                {ALLERGY_OPTIONS.map((o) => (
+                  <Chip
+                    key={o}
+                    label={o}
+                    active={draft.body.allergies.includes(o)}
+                    onPress={() =>
+                      setBody({ allergies: toggleIn(draft.body.allergies, o) })
+                    }
+                  />
+                ))}
+              </ChipWrap>
+              <View style={{ height: 18 }} />
+              <GroupLabel>Unverträglichkeiten</GroupLabel>
+              <ChipWrap>
+                {INTOLERANCE_OPTIONS.map((o) => (
+                  <Chip
+                    key={o}
+                    label={o}
+                    active={draft.body.intolerances.includes(o)}
+                    onPress={() =>
+                      setBody({
+                        intolerances: toggleIn(draft.body.intolerances, o),
+                      })
+                    }
+                  />
+                ))}
+              </ChipWrap>
+              <View style={{ height: 18 }} />
+              <GroupLabel>Vorerkrankungen</GroupLabel>
+              <ChipWrap>
+                {CONDITION_OPTIONS.map((o) => (
+                  <Chip
+                    key={o}
+                    label={o}
+                    active={draft.body.conditions.includes(o)}
+                    onPress={() =>
+                      setBody({ conditions: toggleIn(draft.body.conditions, o) })
+                    }
+                  />
+                ))}
+              </ChipWrap>
+              <Disclaimer>
+                FoodLoop ist kein Medizinprodukt und ersetzt keine ärztliche
+                Beratung. Diese Angaben dienen nur zur Personalisierung deiner
+                Empfehlungen.
+              </Disclaimer>
+            </StepShell>
+          )}
+
+          {step === 4 && (
+            <StepShell
+              title="Wie aktiv bist du?"
+              subtitle="Dein Alltag bestimmt den Energiebedarf und die Trainingslast."
+            >
+              <GroupLabel>Aktivitätslevel</GroupLabel>
+              <View style={{ gap: 10, marginBottom: 18 }}>
+                {activityLevelOptions.map((o) => (
+                  <ChoiceTile
+                    key={o.id}
+                    label={o.label}
+                    detail={o.detail}
+                    active={draft.activity.level === o.id}
+                    onPress={() => setActivity({ level: o.id })}
+                  />
+                ))}
+              </View>
+              <GroupLabel>Belastung im Job</GroupLabel>
+              <SegmentRow
+                options={jobStrainOptions}
+                value={draft.activity.jobStrain}
+                onChange={(v) => setActivity({ jobStrain: v })}
+              />
+              <View style={{ height: 18 }} />
+              <Stepper
+                label="Sporteinheiten / Woche"
+                value={draft.activity.sportsPerWeek}
+                onChange={(v) => setActivity({ sportsPerWeek: v })}
+                min={0}
+                max={14}
+              />
+              <ScaleRow
+                label="Wie fit fühlst du dich?"
+                value={draft.activity.fitnessSelf}
+                onChange={(v) => setActivity({ fitnessSelf: v })}
+                lowLabel="Untrainiert"
+                highLabel="Topform"
+              />
+            </StepShell>
+          )}
+
+          {step === 5 && (
+            <StepShell
+              title="Deine Ernährung"
+              subtitle="Damit Fuel-Empfehlungen zu deinem Alltag passen."
+            >
+              <GroupLabel>Ernährungsstil</GroupLabel>
+              <ChipWrap>
+                {dietTypeOptions.map((d) => (
+                  <Chip
+                    key={d}
+                    label={d}
+                    active={draft.nutrition.dietType === d}
+                    onPress={() => setNutrition({ dietType: d })}
+                  />
+                ))}
+              </ChipWrap>
+              <View style={{ height: 18 }} />
+              <Stepper
+                label="Mahlzeiten / Tag"
+                value={draft.nutrition.mealsPerDay}
+                onChange={(v) => setNutrition({ mealsPerDay: v })}
+                min={1}
+                max={8}
+              />
+              <Stepper
+                label="Wasserziel"
+                unit="l"
+                value={draft.nutrition.waterGoalL}
+                onChange={(v) => setNutrition({ waterGoalL: v })}
+                min={0.5}
+                max={6}
+                step={0.1}
+                decimals={1}
+              />
+              <Stepper
+                label="Koffein / Tag"
+                unit="Tassen"
+                value={draft.nutrition.caffeinePerDay}
+                onChange={(v) => setNutrition({ caffeinePerDay: v })}
+                min={0}
+                max={10}
+              />
+              <ToggleRow
+                label="Frühstück"
+                detail="Isst du morgens regelmäßig?"
+                value={draft.nutrition.eatsBreakfast}
+                onToggle={(v) => setNutrition({ eatsBreakfast: v })}
+              />
+              <ToggleRow
+                label="Intervallfasten"
+                detail="Begrenztes Essensfenster"
+                value={draft.nutrition.intermittentFasting}
+                onToggle={(v) => setNutrition({ intermittentFasting: v })}
+              />
+              <GroupLabel>Kochzeit</GroupLabel>
+              <SegmentRow
+                options={cookingTimeOptions}
+                value={draft.nutrition.cookingTime}
+                onChange={(v) => setNutrition({ cookingTime: v })}
+              />
+              <View style={{ height: 18 }} />
+              <GroupLabel>Vorlieben</GroupLabel>
+              <ChipWrap>
+                {foodPreferenceOptions.map((o) => (
+                  <Chip
+                    key={o}
+                    label={o}
+                    active={draft.nutrition.preferences.includes(o)}
+                    onPress={() =>
+                      setNutrition({
+                        preferences: toggleIn(draft.nutrition.preferences, o),
+                      })
+                    }
+                  />
+                ))}
+              </ChipWrap>
+              <View style={{ height: 18 }} />
+              <GroupLabel>No-Gos</GroupLabel>
+              <ChipWrap>
+                {foodNoGoOptions.map((o) => (
+                  <Chip
+                    key={o}
+                    label={o}
+                    active={draft.nutrition.noGos.includes(o)}
+                    onPress={() =>
+                      setNutrition({ noGos: toggleIn(draft.nutrition.noGos, o) })
+                    }
+                  />
+                ))}
+              </ChipWrap>
+              <View style={{ height: 18 }} />
+              <GroupLabel>Supplemente</GroupLabel>
+              <ChipWrap>
+                {supplementOptions.map((o) => (
+                  <Chip
+                    key={o}
+                    label={o}
+                    active={draft.nutrition.supplements.includes(o)}
+                    onPress={() =>
+                      setNutrition({
+                        supplements: toggleIn(draft.nutrition.supplements, o),
+                      })
+                    }
+                  />
+                ))}
+              </ChipWrap>
+            </StepShell>
+          )}
+
+          {step === 6 && (
+            <StepShell
+              title="Dein Training"
+              subtitle="Move-Empfehlungen richten sich nach Sportarten, Equipment und Häufigkeit."
+            >
+              <GroupLabel>Sportarten</GroupLabel>
+              <ChipWrap>
+                {sportOptions.map((o) => (
+                  <Chip
+                    key={o}
+                    label={o}
+                    active={draft.training.sports.includes(o)}
+                    onPress={() =>
+                      setTraining({ sports: toggleIn(draft.training.sports, o) })
+                    }
+                  />
+                ))}
+              </ChipWrap>
+              <View style={{ height: 18 }} />
+              <GroupLabel>Trainingsniveau</GroupLabel>
+              <ChipWrap>
+                {trainingLevels.map((t) => (
+                  <Chip
+                    key={t}
+                    label={t}
+                    active={draft.training.level === t}
+                    onPress={() => setTraining({ level: t })}
+                  />
+                ))}
+              </ChipWrap>
+              <View style={{ height: 18 }} />
+              <Stepper
+                label="Einheiten / Woche"
+                value={draft.training.sessionsPerWeek}
+                onChange={(v) => setTraining({ sessionsPerWeek: v })}
+                min={0}
+                max={14}
+              />
+              <Stepper
+                label="Dauer pro Einheit"
+                unit="min"
+                value={draft.training.sessionDurationMin}
+                onChange={(v) => setTraining({ sessionDurationMin: v })}
+                min={10}
+                max={180}
+                step={5}
+              />
+              <ToggleRow
+                label="Zugang zum Gym"
+                value={draft.training.hasGym}
+                onToggle={(v) => setTraining({ hasGym: v })}
+              />
+              <GroupLabel>Equipment zu Hause</GroupLabel>
+              <ChipWrap>
+                {equipmentOptions.map((o) => (
+                  <Chip
+                    key={o}
+                    label={o}
+                    active={draft.training.equipment.includes(o)}
+                    onPress={() =>
+                      setTraining({
+                        equipment: toggleIn(draft.training.equipment, o),
+                      })
+                    }
+                  />
+                ))}
+              </ChipWrap>
+              <View style={{ height: 18 }} />
+              <GroupLabel>Bevorzugte Trainingszeit</GroupLabel>
+              <SegmentRow
+                options={trainingTimeOptions}
+                value={draft.training.preferredTime}
+                onChange={(v) => setTraining({ preferredTime: v })}
+              />
+              <View style={{ height: 18 }} />
+              <ToggleRow
+                label="Aktuell in Reha / Wiederaufbau"
+                detail="Wir passen die Belastung behutsam an"
+                value={draft.training.rehabActive}
+                onToggle={(v) => setTraining({ rehabActive: v })}
+              />
+            </StepShell>
+          )}
+
+          {step === 7 && (
+            <StepShell
+              title="Schlaf & Erholung"
+              subtitle="Recovery ist die Basis deines Biological Scores."
+            >
+              <Field
+                label="Übliche Schlafenszeit"
+                value={draft.recovery.bedtime}
+                onChangeText={(t) => setRecovery({ bedtime: t })}
+                placeholder="23:00"
+              />
+              <Field
+                label="Übliche Aufwachzeit"
+                value={draft.recovery.wakeTime}
+                onChangeText={(t) => setRecovery({ wakeTime: t })}
+                placeholder="06:30"
+              />
+              <Stepper
+                label="Durchschnittlicher Schlaf"
+                unit="h"
+                value={draft.recovery.avgSleepHours}
+                onChange={(v) => setRecovery({ avgSleepHours: v })}
+                min={3}
+                max={12}
+                step={0.5}
+                decimals={1}
+              />
+              <ScaleRow
+                label="Schlafqualität"
+                value={draft.recovery.sleepQuality}
+                onChange={(v) => setRecovery({ sleepQuality: v })}
+                lowLabel="Schlecht"
+                highLabel="Erholsam"
+              />
+              <ScaleRow
+                label="Gefühl am Morgen"
+                value={draft.recovery.morningFeeling}
+                onChange={(v) => setRecovery({ morningFeeling: v })}
+                lowLabel="Erschöpft"
+                highLabel="Frisch"
+              />
+              <ToggleRow
+                label="Einschlafprobleme"
+                value={draft.recovery.troubleFallingAsleep}
+                onToggle={(v) => setRecovery({ troubleFallingAsleep: v })}
+              />
+              <ToggleRow
+                label="Nächtliches Aufwachen"
+                value={draft.recovery.nightWaking}
+                onToggle={(v) => setRecovery({ nightWaking: v })}
+              />
+              <ToggleRow
+                label="Koffein nach 14 Uhr"
+                value={draft.recovery.caffeineAfter14}
+                onToggle={(v) => setRecovery({ caffeineAfter14: v })}
+              />
+              <GroupLabel>Alkohol am Abend</GroupLabel>
+              <SegmentRow
+                options={alcoholOptions}
+                value={draft.recovery.alcoholEvening}
+                onChange={(v) => setRecovery({ alcoholEvening: v })}
+              />
+            </StepShell>
+          )}
+
+          {step === 8 && (
+            <StepShell
+              title="Kopf & Stimmung"
+              subtitle="Damit der Coach im richtigen Ton mit dir spricht."
+            >
+              <ScaleRow
+                label="Stresslevel"
+                value={draft.mind.stressLevel}
+                onChange={(v) => setMind({ stressLevel: v })}
+                lowLabel="Entspannt"
+                highLabel="Hoch"
+              />
+              <ScaleRow
+                label="Fokus"
+                value={draft.mind.focusLevel}
+                onChange={(v) => setMind({ focusLevel: v })}
+                lowLabel="Zerstreut"
+                highLabel="Klar"
+              />
+              <ScaleRow
+                label="Energie"
+                value={draft.mind.energyLevel}
+                onChange={(v) => setMind({ energyLevel: v })}
+                lowLabel="Müde"
+                highLabel="Voller Energie"
+              />
+              <ScaleRow
+                label="Stimmung"
+                value={draft.mind.mood}
+                onChange={(v) => setMind({ mood: v })}
+                lowLabel="Gedrückt"
+                highLabel="Gut"
+              />
+              <GroupLabel>Mentale Belastung</GroupLabel>
+              <SegmentRow
+                options={mentalLoadOptions}
+                value={draft.mind.mentalLoad}
+                onChange={(v) => setMind({ mentalLoad: v })}
+              />
+              <View style={{ height: 18 }} />
+              <GroupLabel>Interessen</GroupLabel>
+              <ChipWrap>
+                {mindInterestOptions.map((o) => (
+                  <Chip
+                    key={o}
+                    label={o}
+                    active={draft.mind.interests.includes(o)}
+                    onPress={() =>
+                      setMind({ interests: toggleIn(draft.mind.interests, o) })
+                    }
+                  />
+                ))}
+              </ChipWrap>
+              <View style={{ height: 18 }} />
+              <GroupLabel>Coaching-Stil</GroupLabel>
+              <View style={{ gap: 10 }}>
+                {coachingStyleOptions.map((o) => (
+                  <ChoiceTile
+                    key={o.id}
+                    label={o.label}
+                    detail={o.detail}
+                    active={draft.mind.coachingStyle === o.id}
+                    onPress={() => setMind({ coachingStyle: o.id })}
+                  />
+                ))}
+              </View>
+            </StepShell>
+          )}
+
+          {step === 9 && (
+            <StepShell
+              title="Dein Tagesrhythmus"
+              subtitle="So legt der Coach Trainings-, Essens- und Fokusfenster passend an."
+            >
+              <GroupLabel>Arbeitstage</GroupLabel>
+              <ChipWrap>
+                {weekdayOptions.map((d) => (
+                  <Chip
+                    key={d.id}
+                    label={d.label}
+                    active={draft.work.workDays.includes(d.id)}
+                    onPress={() =>
+                      setWork({
+                        workDays: toggleIn(draft.work.workDays, d.id) as WeekdayKey[],
+                      })
+                    }
+                  />
+                ))}
+              </ChipWrap>
+              <View style={{ height: 16 }} />
+              <Field
+                label="Arbeitsbeginn"
+                value={draft.work.workStart}
+                onChangeText={(t) => setWork({ workStart: t })}
+                placeholder="09:00"
+              />
+              <Field
+                label="Arbeitsende"
+                value={draft.work.workEnd}
+                onChangeText={(t) => setWork({ workEnd: t })}
+                placeholder="18:00"
+              />
+              <GroupLabel>Homeoffice</GroupLabel>
+              <SegmentRow
+                options={homeOfficeOptions}
+                value={draft.work.homeOffice}
+                onChange={(v) => setWork({ homeOffice: v })}
+              />
+              <View style={{ height: 16 }} />
+              <ToggleRow
+                label="Schichtarbeit"
+                value={draft.work.shiftWork}
+                onToggle={(v) => setWork({ shiftWork: v })}
+              />
+              <ToggleRow
+                label="Wochenende anders"
+                detail="Anderer Rhythmus am Wochenende"
+                value={draft.work.weekendDiffers}
+                onToggle={(v) => setWork({ weekendDiffers: v })}
+              />
+            </StepShell>
+          )}
+
+          {step === 10 && (
+            <StepShell
+              title="Verbinde deine Daten"
+              subtitle="Je mehr Quellen, desto höher die Konfidenz deines Scores. Du kannst alles später ändern."
+            >
+              <View
+                style={[
+                  styles.panel,
+                  { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg },
+                ]}
+              >
+                {sources.map((s, i) => (
+                  <View
+                    key={s.id}
                     style={[
-                      styles.choiceRow,
-                      {
-                        backgroundColor: c.surface,
-                        borderColor: active ? c.indigo : c.border,
-                        borderWidth: active ? 1.5 : StyleSheet.hairlineWidth,
-                        borderRadius: c.radius,
+                      styles.sourceRow,
+                      i < sources.length - 1 && {
+                        borderBottomColor: c.border,
+                        borderBottomWidth: StyleSheet.hairlineWidth,
                       },
                     ]}
                   >
-                    <View style={[styles.choiceIcon, { backgroundColor: withAlpha(c.indigo, 0.12) }]}>
-                      <Feather name={g.icon as any} size={18} color={c.indigo} />
+                    <View style={[styles.sourceIcon, { backgroundColor: c.backgroundAlt }]}>
+                      <Feather name="activity" size={16} color={c.ink} />
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: c.ink }}>
-                        {g.label}
+                        {s.name}
                       </Text>
-                      <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary, marginTop: 1 }}>
-                        {g.detail}
+                      <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary }}>
+                        Zuverlässigkeit {Math.round(s.reliability * 100)}%
                       </Text>
                     </View>
-                    <Feather
-                      name={active ? "check-circle" : "circle"}
-                      size={20}
-                      color={active ? c.indigo : c.tertiary}
-                    />
-                  </Pressable>
-                );
-              })}
-            </View>
-          </StepWrap>
-        )}
-
-        {step === 1 && (
-          <StepWrap
-            title="Verbinde deine Daten"
-            subtitle="Je mehr Quellen, desto höher die Konfidenz deines Scores. Du kannst alles später ändern."
-          >
-            <View style={[styles.panel, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
-              {sources.map((s, i) => (
-                <View
-                  key={s.id}
-                  style={[
-                    styles.sourceRow,
-                    i < sources.length - 1 && { borderBottomColor: c.border, borderBottomWidth: StyleSheet.hairlineWidth },
-                  ]}
-                >
-                  <View style={[styles.sourceIcon, { backgroundColor: c.backgroundAlt }]}>
-                    <Feather name="activity" size={16} color={c.indigo} />
+                    <Pressable
+                      onPress={() => toggleSource(s.id)}
+                      style={[
+                        styles.sourceBtn,
+                        { backgroundColor: s.connected ? c.surfaceSunken : c.ink },
+                      ]}
+                    >
+                      <Text
+                        style={{
+                          fontFamily: "Inter_600SemiBold",
+                          fontSize: 13,
+                          color: s.connected ? c.ink : "#fff",
+                        }}
+                      >
+                        {s.connected ? "Aktiv" : "Verbinden"}
+                      </Text>
+                    </Pressable>
                   </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: c.ink }}>
-                      {s.name}
-                    </Text>
-                    <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary }}>
-                      Zuverlässigkeit {Math.round(s.reliability * 100)}%
-                    </Text>
-                  </View>
-                  <Pressable
-                    onPress={() => toggleSource(s.id)}
-                    style={[
-                      styles.sourceBtn,
-                      { backgroundColor: s.connected ? withAlpha(c.green, 0.12) : c.ink },
-                    ]}
-                  >
-                    <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: s.connected ? c.green : "#fff" }}>
-                      {s.connected ? "Aktiv" : "Verbinden"}
-                    </Text>
-                  </Pressable>
-                </View>
-              ))}
-            </View>
-          </StepWrap>
-        )}
+                ))}
+              </View>
+            </StepShell>
+          )}
 
-        {step === 2 && (
-          <StepWrap
-            title="Du besitzt deine Daten"
-            subtitle="Granulare Einwilligung pro Zweck. Standardmäßig teilen wir nichts mit Partnern."
-          >
-            <View style={[styles.panel, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
-              {consents.map((block, i) => (
-                <View
-                  key={block.id}
-                  style={[
-                    styles.consentRow,
-                    i < consents.length - 1 && { borderBottomColor: c.border, borderBottomWidth: StyleSheet.hairlineWidth },
-                  ]}
-                >
-                  <View style={{ flex: 1, paddingRight: 12 }}>
-                    <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: c.ink }}>
-                      {block.title}
-                    </Text>
-                    <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary, marginTop: 2, lineHeight: 17 }}>
-                      {block.purpose}
-                    </Text>
-                  </View>
-                  <Switch
-                    value={block.enabled}
-                    onValueChange={() => toggleConsent(block.id)}
-                    trackColor={{ false: c.surfaceSunken, true: c.green }}
-                    thumbColor="#fff"
-                    ios_backgroundColor={c.surfaceSunken}
-                  />
-                </View>
-              ))}
-            </View>
-          </StepWrap>
-        )}
-
-        {step === 3 && (
-          <StepWrap
-            title="Deine Baseline"
-            subtitle="Hilft uns, Empfehlungen und Plan auf dein Niveau abzustimmen."
-          >
-            <Text style={styles.groupLabel}>Trainingsniveau</Text>
-            <View style={styles.chipWrap}>
-              {trainingLevels.map((t) => (
-                <SelectChip key={t} label={t} active={level === t} onPress={() => setLevel(t)} />
-              ))}
-            </View>
-
-            <Text style={[styles.groupLabel, { marginTop: 22 }]}>Ernährungsstil</Text>
-            <View style={styles.chipWrap}>
-              {dietaryStyles.map((d) => (
-                <SelectChip key={d} label={d} active={diet === d} onPress={() => setDiet(d)} />
-              ))}
-            </View>
-
-            <LinearGradient
-              colors={[c.surface, c.backgroundAlt]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={[styles.summary, { borderColor: c.border, borderRadius: c.radiusLg }]}
+          {step === 11 && (
+            <StepShell
+              title="Du besitzt deine Daten"
+              subtitle="Granulare Einwilligung pro Zweck. Standardmäßig teilen wir nichts mit Partnern."
             >
-              <Feather name="check-circle" size={22} color={c.green} />
-              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: c.ink, marginTop: 10, textAlign: "center" }}>
-                Alles bereit, {goal} anzugehen.
-              </Text>
-              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary, marginTop: 4, textAlign: "center", lineHeight: 19 }}>
-                Wir berechnen jetzt deinen ersten Biological Score aus deiner 90-Tage-Baseline.
-              </Text>
-            </LinearGradient>
-          </StepWrap>
-        )}
+              <View style={{ gap: 12 }}>
+                {consents.map((block) => (
+                  <ToggleRow
+                    key={block.id}
+                    label={block.title}
+                    detail={block.purpose}
+                    value={block.enabled}
+                    onToggle={() => toggleConsent(block.id)}
+                  />
+                ))}
+              </View>
+            </StepShell>
+          )}
+        </EntryView>
       </ScrollView>
 
       <View style={{ paddingHorizontal: 20, paddingBottom: bottomPad }}>
         <PrimaryButton
-          label={last ? "Score berechnen" : "Weiter"}
-          icon={last ? "zap" : "arrow-right"}
+          label={isLast ? "AI-Profil erstellen" : "Weiter"}
+          icon={isLast ? "zap" : "arrow-right"}
           onPress={next}
+          color={canProceed ? c.ink : c.tertiary}
         />
       </View>
     </View>
   );
 }
 
-function StepWrap({
-  title,
-  subtitle,
-  children,
-}: {
-  title: string;
-  subtitle: string;
-  children: React.ReactNode;
-}) {
+function WelcomeStep() {
   const c = useColors();
+  const pillars = [
+    { icon: "moon", label: "Recover", detail: "Schlaf & Erholung" },
+    { icon: "activity", label: "Move", detail: "Bewegung & Kraft" },
+    { icon: "coffee", label: "Fuel", detail: "Ernährung & Energie" },
+    { icon: "wind", label: "Mind", detail: "Fokus & Stress" },
+  ];
   return (
     <View>
-      <Text style={{ fontFamily: "Inter_700Bold", fontSize: 26, color: c.ink, letterSpacing: -0.6, marginBottom: 6 }}>
-        {title}
+      <LogoMark size={56} color={c.ink} />
+      <Text
+        style={{
+          fontFamily: "Inter_700Bold",
+          fontSize: 30,
+          color: c.ink,
+          letterSpacing: -0.8,
+          marginTop: 18,
+          lineHeight: 36,
+        }}
+      >
+        Willkommen bei{"\n"}FoodLoop.
       </Text>
-      <Text style={{ fontFamily: "Inter_400Regular", fontSize: 14, color: c.tertiary, marginBottom: 20, lineHeight: 20 }}>
-        {subtitle}
+      <Text
+        style={{
+          fontFamily: "Inter_400Regular",
+          fontSize: 15,
+          color: c.secondary,
+          marginTop: 10,
+          lineHeight: 22,
+        }}
+      >
+        In wenigen Minuten erstellen wir dein persönliches AI-Health-Profil. Aus
+        deinen Angaben entsteht ein erster Biological Score und ein Plan für
+        heute.
       </Text>
-      {children}
+      <View style={{ gap: 10, marginTop: 24 }}>
+        {pillars.map((p) => (
+          <View
+            key={p.label}
+            style={[
+              styles.pillarRow,
+              { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radius },
+            ]}
+          >
+            <View style={[styles.pillarIcon, { backgroundColor: c.backgroundAlt }]}>
+              <Feather name={p.icon as any} size={18} color={c.ink} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: c.ink }}>
+                {p.label}
+              </Text>
+              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary }}>
+                {p.detail}
+              </Text>
+            </View>
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
 
-function SelectChip({
-  label,
-  active,
-  onPress,
+const GEN_MESSAGES = [
+  "Daten werden gesichtet …",
+  "Säulen werden verbunden …",
+  "Baseline wird berechnet …",
+  "Erste Empfehlung wird abgeleitet …",
+];
+
+function Generating({ onDone }: { onDone: () => void }) {
+  const c = useColors();
+  const reduce = useReducedMotion();
+  const [msg, setMsg] = useState(0);
+  const rot = useSharedValue(0);
+  const pulse = useSharedValue(0);
+
+  useEffect(() => {
+    if (!reduce) {
+      rot.value = withRepeat(
+        withTiming(1, { duration: 3600, easing: Easing.linear }),
+        -1,
+      );
+      pulse.value = withRepeat(
+        withTiming(1, { duration: 1400, easing: Easing.inOut(Easing.quad) }),
+        -1,
+        true,
+      );
+    }
+    const stepMs = 700;
+    const timers = GEN_MESSAGES.map((_, i) =>
+      setTimeout(() => setMsg(i), i * stepMs),
+    );
+    const done = setTimeout(onDone, GEN_MESSAGES.length * stepMs + 350);
+    return () => {
+      timers.forEach(clearTimeout);
+      clearTimeout(done);
+    };
+  }, [reduce, onDone, rot, pulse]);
+
+  const ringStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${rot.value * 360}deg` }],
+  }));
+  const pulseStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: 1 + pulse.value * 0.08 }],
+    opacity: 0.5 + pulse.value * 0.5,
+  }));
+
+  const nodes = [
+    { icon: "moon", angle: -90 },
+    { icon: "activity", angle: 0 },
+    { icon: "coffee", angle: 90 },
+    { icon: "wind", angle: 180 },
+  ];
+  const R = 78;
+
+  return (
+    <View style={[styles.center, { backgroundColor: c.background }]}>
+      <Stack.Screen options={{ headerShown: false }} />
+      <View style={{ width: 220, height: 220, alignItems: "center", justifyContent: "center" }}>
+        <Animated.View
+          style={[
+            styles.ring,
+            { borderColor: c.border },
+            ringStyle,
+          ]}
+        >
+          <View style={[styles.ringDot, { backgroundColor: c.ink, top: -4, left: 96 }]} />
+        </Animated.View>
+        {nodes.map((n, i) => {
+          const rad = (n.angle * Math.PI) / 180;
+          const x = Math.cos(rad) * R;
+          const y = Math.sin(rad) * R;
+          const active = i <= msg;
+          return (
+            <View
+              key={n.icon}
+              style={[
+                styles.node,
+                {
+                  transform: [{ translateX: x }, { translateY: y }],
+                  backgroundColor: active ? c.ink : c.surface,
+                  borderColor: active ? c.ink : c.border,
+                },
+              ]}
+            >
+              <Feather
+                name={n.icon as any}
+                size={16}
+                color={active ? "#fff" : c.tertiary}
+              />
+            </View>
+          );
+        })}
+        <Animated.View style={pulseStyle}>
+          <LogoMark size={48} color={c.ink} />
+        </Animated.View>
+      </View>
+
+      <Text
+        style={{
+          fontFamily: "Inter_700Bold",
+          fontSize: 22,
+          color: c.ink,
+          letterSpacing: -0.5,
+          marginTop: 40,
+          textAlign: "center",
+        }}
+      >
+        Dein AI-Health-Profil{"\n"}wird erstellt
+      </Text>
+      <Text
+        style={{
+          fontFamily: "Inter_500Medium",
+          fontSize: 14,
+          color: c.tertiary,
+          marginTop: 12,
+          textAlign: "center",
+        }}
+      >
+        {GEN_MESSAGES[msg]}
+      </Text>
+    </View>
+  );
+}
+
+function Summary({
+  profile,
+  goalIds,
+  name,
+  onStart,
 }: {
-  label: string;
-  active: boolean;
-  onPress: () => void;
+  profile: HealthProfile;
+  goalIds: string[];
+  name: string;
+  onStart: () => void;
 }) {
   const c = useColors();
+  const insets = useSafeAreaInsets();
+  const { score, recommendations } = useFoodLoop();
+  const topPad = Platform.OS === "web" ? 24 : insets.top;
+  const bottomPad = (Platform.OS === "web" ? 24 : insets.bottom) + 16;
+
+  const goalPriorities = goalIds.map((id, i) => ({ goalId: id, rank: i + 1 }));
+  const focus = firstFocusForGoal(goalPriorities);
+  const insights = useMemo(
+    () => profileInsights({ ...profile, goalPriorities }),
+    [profile, goalIds],
+  );
+  const rec = recommendations[0];
+  const pillarKeys: PillarKey[] = ["recover", "move", "fuel", "mind"];
+
   return (
-    <Pressable
-      onPress={onPress}
-      style={[
-        styles.selectChip,
-        {
-          backgroundColor: active ? c.ink : c.surface,
-          borderColor: active ? c.ink : c.border,
-        },
-      ]}
-    >
-      <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: active ? "#fff" : c.secondary }}>
-        {label}
-      </Text>
-    </Pressable>
+    <View style={{ flex: 1, backgroundColor: c.background }}>
+      <Stack.Screen options={{ headerShown: false }} />
+      <ScrollView
+        contentContainerStyle={{
+          paddingHorizontal: 20,
+          paddingTop: topPad + 16,
+          paddingBottom: bottomPad,
+        }}
+        showsVerticalScrollIndicator={false}
+      >
+        <EntryView>
+          <View style={{ alignItems: "center" }}>
+            <LogoMark size={40} color={c.ink} />
+            <Text
+              style={{
+                fontFamily: "Inter_700Bold",
+                fontSize: 26,
+                color: c.ink,
+                letterSpacing: -0.6,
+                marginTop: 14,
+                textAlign: "center",
+              }}
+            >
+              {name.trim() ? `${name.trim()}, dein Profil ist bereit` : "Dein Profil ist bereit"}
+            </Text>
+            <Text
+              style={{
+                fontFamily: "Inter_400Regular",
+                fontSize: 14,
+                color: c.secondary,
+                marginTop: 8,
+                textAlign: "center",
+                lineHeight: 20,
+              }}
+            >
+              {focus}
+            </Text>
+          </View>
+        </EntryView>
+
+        <EntryView delay={80}>
+          <LinearGradient
+            colors={[c.surface, c.backgroundAlt]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={[
+              styles.scoreCard,
+              { borderColor: c.border, borderRadius: c.radiusLg },
+              shadow.md,
+            ]}
+          >
+            <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.tertiary }}>
+              Erster Biological Score
+            </Text>
+            <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8, marginTop: 6 }}>
+              <Text style={{ fontFamily: "Inter_700Bold", fontSize: 54, color: c.ink, letterSpacing: -1.5 }}>
+                {score.total}
+              </Text>
+              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: c.secondary, marginBottom: 12 }}>
+                {CATEGORY_LABEL[score.category]}
+              </Text>
+            </View>
+            <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary, marginBottom: 16 }}>
+              Konfidenz {Math.round(score.confidence * 100)}% · berechnet aus deiner 90-Tage-Baseline
+            </Text>
+            <View style={{ gap: 10 }}>
+              {pillarKeys.map((k) => {
+                const v = score.pillars[k].score;
+                return (
+                  <View key={k} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                    <Text style={{ width: 64, fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.secondary }}>
+                      {PILLAR_LABEL[k]}
+                    </Text>
+                    <View style={{ flex: 1, height: 6, borderRadius: 999, backgroundColor: c.surfaceSunken, overflow: "hidden" }}>
+                      <View
+                        style={{
+                          width: `${Math.max(0, Math.min(100, v))}%`,
+                          height: "100%",
+                          backgroundColor: c.ink,
+                          borderRadius: 999,
+                        }}
+                      />
+                    </View>
+                    <Text style={{ width: 28, textAlign: "right", fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.ink }}>
+                      {v}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          </LinearGradient>
+        </EntryView>
+
+        {insights.length > 0 ? (
+          <EntryView delay={140}>
+            <View style={styles.insightGrid}>
+              {insights.map((it) => (
+                <View
+                  key={it.label}
+                  style={[
+                    styles.insightCell,
+                    { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radius },
+                  ]}
+                >
+                  <Feather name={it.icon as any} size={15} color={c.secondary} />
+                  <Text style={{ fontFamily: "Inter_700Bold", fontSize: 17, color: c.ink, marginTop: 6, letterSpacing: -0.3 }}>
+                    {it.value}
+                  </Text>
+                  <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary, marginTop: 1 }}>
+                    {it.label}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </EntryView>
+        ) : null}
+
+        {rec ? (
+          <EntryView delay={200}>
+            <View
+              style={[
+                styles.recCard,
+                { backgroundColor: c.ink, borderRadius: c.radiusLg },
+                shadow.md,
+              ]}
+            >
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <View style={[styles.recBadge, { backgroundColor: withAlpha("#FFFFFF", 0.16) }]}>
+                  <Feather name="zap" size={13} color="#fff" />
+                </View>
+                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: withAlpha("#FFFFFF", 0.7), letterSpacing: 0.3 }}>
+                  ERSTE EMPFEHLUNG
+                </Text>
+              </View>
+              <Text style={{ fontFamily: "Inter_700Bold", fontSize: 18, color: "#fff", marginTop: 12, letterSpacing: -0.3 }}>
+                {rec.title}
+              </Text>
+              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: withAlpha("#FFFFFF", 0.75), marginTop: 6, lineHeight: 19 }}>
+                {rec.reason}
+              </Text>
+              <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: "#fff", marginTop: 10 }}>
+                → {rec.action}
+              </Text>
+            </View>
+          </EntryView>
+        ) : null}
+      </ScrollView>
+
+      <View style={{ paddingHorizontal: 20, paddingBottom: bottomPad }}>
+        <PrimaryButton label="In die App starten" icon="arrow-right" onPress={onStart} />
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   brandRow: { flexDirection: "row", alignItems: "center", gap: 9 },
-  logoMark: {
-    width: 30,
-    height: 30,
-    borderRadius: 10,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  progress: { flexDirection: "row", gap: 6, marginTop: 22 },
-  choiceRow: {
+  progress: { flexDirection: "row", gap: 5, marginTop: 22 },
+  pillarRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 14,
     padding: 14,
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  choiceIcon: {
+  pillarIcon: {
     width: 40,
     height: 40,
     borderRadius: 13,
@@ -369,24 +1422,56 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   sourceBtn: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999 },
-  consentRow: { flexDirection: "row", alignItems: "center", paddingVertical: 14 },
-  groupLabel: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 13,
-    color: "#6E6E73",
-    marginBottom: 10,
-  },
-  chipWrap: { flexDirection: "row", flexWrap: "wrap", gap: 9 },
-  selectChip: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+  center: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 28 },
+  ring: {
+    position: "absolute",
+    width: 196,
+    height: 196,
     borderRadius: 999,
+    borderWidth: 1.5,
+    borderStyle: "dashed",
+  },
+  ringDot: {
+    position: "absolute",
+    width: 8,
+    height: 8,
+    borderRadius: 999,
+  },
+  node: {
+    position: "absolute",
+    width: 40,
+    height: 40,
+    borderRadius: 999,
+    alignItems: "center",
+    justifyContent: "center",
     borderWidth: StyleSheet.hairlineWidth,
   },
-  summary: {
-    alignItems: "center",
-    padding: 22,
-    marginTop: 26,
+  scoreCard: {
+    padding: 20,
+    marginTop: 22,
     borderWidth: StyleSheet.hairlineWidth,
+  },
+  insightGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+    marginTop: 14,
+  },
+  insightCell: {
+    width: "47.5%",
+    flexGrow: 1,
+    padding: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  recCard: {
+    padding: 18,
+    marginTop: 14,
+  },
+  recBadge: {
+    width: 24,
+    height: 24,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
   },
 });
