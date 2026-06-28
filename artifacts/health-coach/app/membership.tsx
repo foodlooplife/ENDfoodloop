@@ -14,7 +14,8 @@ import type {
   BillingPrice,
   EntitlementTier,
 } from "@workspace/api-client-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "@clerk/expo";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Linking from "expo-linking";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -46,6 +47,11 @@ import {
   shouldRenderUnlockCard,
   unlockFeaturesFor,
 } from "@/lib/unlockCard";
+import {
+  useSubscription,
+  isRevenueCatConfigured,
+  REVENUECAT_ENTITLEMENT_IDENTIFIER,
+} from "@/lib/revenuecat";
 
 const TIER_META: Record<
   EntitlementTier,
@@ -271,10 +277,39 @@ function formatPrice(p: BillingPrice): string {
 }
 
 function pickPrice(plan: BillingPlan): BillingPrice | undefined {
-  // Prefer monthly, then the cheapest available.
   const monthly = plan.prices.find((p) => p.interval === "month");
   if (monthly) return monthly;
   return plan.prices[0];
+}
+
+/**
+ * POST /api/billing/iap/sync — call this after a RevenueCat native purchase
+ * to eagerly reconcile the entitlement without waiting for the webhook.
+ * Uses `customFetch` from api-client-react so the base URL and auth header
+ * are applied automatically.
+ */
+function useIapSync() {
+  const queryClient = useQueryClient();
+  const { getToken } = useAuth();
+  return useMutation({
+    mutationFn: async () => {
+      const base = process.env.EXPO_PUBLIC_DOMAIN
+        ? `https://${process.env.EXPO_PUBLIC_DOMAIN}`
+        : "";
+      const token = await getToken();
+      const headers: Record<string, string> = {};
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+      const resp = await fetch(`${base}/api/billing/iap/sync`, {
+        method: "POST",
+        headers,
+      });
+      if (!resp.ok) throw new Error("iap_sync_failed");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: getGetBillingPlansQueryKey() });
+      queryClient.invalidateQueries({ queryKey: getGetBillingSubscriptionQueryKey() });
+    },
+  });
 }
 
 export default function MembershipScreen() {
@@ -288,11 +323,15 @@ export default function MembershipScreen() {
   const subQuery = useGetBillingSubscription();
   const checkout = useCreateBillingCheckout();
   const portal = useCreateBillingPortal();
-
   const syncEntitlement = useSyncBillingEntitlement();
+  const iapSync = useIapSync();
+
+  // RevenueCat native IAP hook (no-op when RC not configured).
+  const rcSubscription = useSubscription();
 
   const [busyTier, setBusyTier] = useState<EntitlementTier | null>(null);
   const [syncing, setSyncing] = useState(false);
+  const [restoring, setRestoring] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showUnlock, setShowUnlock] = useState(false);
   // Set once the recovery sync has failed enough consecutive times that the
@@ -614,8 +653,61 @@ export default function MembershipScreen() {
     setSyncFailed(false);
   }, []);
 
+  /**
+   * Native IAP purchase via RevenueCat (iOS / Android).
+   * After purchase succeeds, POST /billing/iap/sync reconciles the server DB
+   * so the Biological Score gates and server-side features unlock immediately.
+   */
+  const onNativePurchase = useCallback(
+    async (tier: EntitlementTier) => {
+      tapFeedback();
+      setError(null);
+      setBusyTier(tier);
+      try {
+        // Find the matching RC package by tier name in the product identifier.
+        const pkg = rcSubscription.currentPackages.find((p) => {
+          const id = p.product.identifier.toLowerCase();
+          return tier === "longevity" ? id.includes("longevity") : id.includes("athlete");
+        }) ?? rcSubscription.currentPackages[0];
+
+        if (!pkg) {
+          setError("Kein Angebot verfügbar. Bitte erneut versuchen.");
+          return;
+        }
+
+        await rcSubscription.purchase(pkg);
+
+        // Eagerly sync entitlement to the server.
+        setSyncing(true);
+        try {
+          await iapSync.mutateAsync();
+        } catch {
+          refresh();
+        } finally {
+          setSyncing(false);
+        }
+      } catch (err: unknown) {
+        // User cancelled — don't show an error.
+        const code = (err as { userCancelled?: boolean })?.userCancelled;
+        if (!code) {
+          setError("Kauf fehlgeschlagen. Bitte erneut versuchen.");
+        }
+      } finally {
+        setBusyTier(null);
+      }
+    },
+    [rcSubscription, iapSync, refresh],
+  );
+
   const onSubscribe = useCallback(
     async (plan: BillingPlan) => {
+      // On native iOS/Android with RC configured, use the native IAP path.
+      if (Platform.OS !== "web" && isRevenueCatConfigured()) {
+        await onNativePurchase(plan.tier);
+        return;
+      }
+
+      // Web / no RC → Stripe checkout.
       const price = pickPrice(plan);
       if (!price) {
         setError("Für dieses Paket ist aktuell kein Preis verfügbar.");
@@ -647,7 +739,7 @@ export default function MembershipScreen() {
         setBusyTier(null);
       }
     },
-    [checkout, openInBrowser],
+    [checkout, openInBrowser, onNativePurchase],
   );
 
   /**
@@ -680,6 +772,31 @@ export default function MembershipScreen() {
     [clearCheckoutSession],
   );
 
+  /**
+   * "Käufe wiederherstellen":
+   *  - On native + RC configured: restore via RC SDK → sync to server.
+   *  - Elsewhere: re-sync from Stripe directly.
+   */
+  const onRestore = useCallback(async () => {
+    tapFeedback();
+    setError(null);
+    setRestoring(true);
+    try {
+      if (Platform.OS !== "web" && isRevenueCatConfigured()) {
+        await rcSubscription.restore();
+        // Sync the restored entitlement to the server.
+        await iapSync.mutateAsync();
+      } else {
+        await syncEntitlement.mutateAsync();
+        refresh();
+      }
+    } catch {
+      setError("Wiederherstellung fehlgeschlagen. Bitte erneut versuchen.");
+    } finally {
+      setRestoring(false);
+    }
+  }, [rcSubscription, iapSync, syncEntitlement, refresh]);
+
   const onManage = useCallback(async () => {
     tapFeedback();
     setError(null);
@@ -697,6 +814,8 @@ export default function MembershipScreen() {
 
   const topPad = Platform.OS === "web" ? 12 : insets.top;
   const bottomPad = Platform.OS === "web" ? 34 : insets.bottom;
+
+  const isNativeIap = Platform.OS !== "web" && isRevenueCatConfigured();
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
@@ -768,7 +887,7 @@ export default function MembershipScreen() {
               </Text>
             </View>
           ) : null}
-          {currentTier !== "free" ? (
+          {currentTier !== "free" && !isNativeIap ? (
             <Pressable
               onPress={onManage}
               disabled={busyTier != null}
@@ -796,8 +915,8 @@ export default function MembershipScreen() {
           ) : null}
         </Card>
 
-        {/* Past-due / unpaid payment failure banner */}
-        {isPastDue ? (
+        {/* Past-due / unpaid payment failure banner (Stripe only) */}
+        {isPastDue && !isNativeIap ? (
           <Pressable
             onPress={onManage}
             disabled={busyTier != null}
@@ -927,7 +1046,7 @@ export default function MembershipScreen() {
           </Card>
         ) : null}
 
-        {!configured ? (
+        {!configured && !isNativeIap ? (
           <Card style={{ marginTop: 12, flexDirection: "row", gap: 12, alignItems: "flex-start" }}>
             <Feather name="info" size={18} color={c.secondary} style={{ marginTop: 2 }} />
             <Text style={{ flex: 1, fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary, lineHeight: 19 }}>
@@ -988,7 +1107,20 @@ export default function MembershipScreen() {
                   </View>
 
                   <Text style={{ fontFamily: "Inter_700Bold", fontSize: 22, color: c.ink, letterSpacing: -0.4 }}>
-                    {isFree ? "Kostenlos" : price ? formatPrice(price) : "—"}
+                    {isFree
+                      ? "Kostenlos"
+                      : isNativeIap
+                        ? (rcSubscription.currentPackages
+                            .find((p) => {
+                              const id = p.product.identifier.toLowerCase();
+                              return plan.tier === "longevity"
+                                ? id.includes("longevity")
+                                : id.includes("athlete");
+                            })
+                            ?.product.priceString ?? (price ? formatPrice(price) : "—"))
+                        : price
+                          ? formatPrice(price)
+                          : "—"}
                   </Text>
 
                   <View style={{ gap: 8 }}>
@@ -1075,7 +1207,7 @@ export default function MembershipScreen() {
                     </View>
                   ) : (
                     <Pressable
-                      onPress={() => onSubscribe(plan)}
+                      onPress={() => void onSubscribe(plan)}
                       disabled={busyTier != null}
                       style={({ pressed }) => [
                         styles.subscribeBtn,
@@ -1101,8 +1233,8 @@ export default function MembershipScreen() {
           </View>
         )}
 
-        {/* Invoices */}
-        {invoices.length > 0 ? (
+        {/* Invoices (Stripe only) */}
+        {invoices.length > 0 && !isNativeIap ? (
           <>
             <Text style={{ fontFamily: "Inter_700Bold", fontSize: 17, color: c.ink, marginTop: 26, marginBottom: 12 }}>
               Rechnungen
@@ -1150,17 +1282,51 @@ export default function MembershipScreen() {
           </>
         ) : null}
 
+        {/* Restore purchases */}
+        {(configured || isNativeIap) ? (
+          <Pressable
+            onPress={() => void onRestore()}
+            disabled={restoring || busyTier != null || syncing}
+            style={({ pressed }) => ({
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 8,
+              marginTop: 24,
+              paddingVertical: 14,
+              opacity: pressed || restoring ? 0.6 : 1,
+            })}
+          >
+            {restoring ? (
+              <ActivityIndicator size="small" color={c.secondary} />
+            ) : (
+              <Feather name="refresh-cw" size={14} color={c.secondary} />
+            )}
+            <Text
+              style={{
+                fontFamily: "Inter_500Medium",
+                fontSize: 13,
+                color: c.secondary,
+              }}
+            >
+              {restoring ? "Wird wiederhergestellt…" : "Käufe wiederherstellen"}
+            </Text>
+          </Pressable>
+        ) : null}
+
         <Text
           style={{
             fontFamily: "Inter_400Regular",
             fontSize: 11,
             color: c.tertiary,
             textAlign: "center",
-            marginTop: 20,
+            marginTop: (configured || isNativeIap) ? 8 : 20,
             lineHeight: 16,
           }}
         >
-          Zahlungen, Rechnungen und Kündigungen werden sicher über Stripe abgewickelt.
+          {isNativeIap
+            ? "Zahlungen werden über den App Store abgewickelt."
+            : "Zahlungen, Rechnungen und Kündigungen werden sicher über Stripe abgewickelt."}
         </Text>
       </ScrollView>
     </View>

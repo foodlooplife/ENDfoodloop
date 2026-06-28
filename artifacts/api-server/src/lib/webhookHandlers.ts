@@ -12,9 +12,10 @@ import { logger } from "./logger";
  * entitlement for payment-failure events so access is revoked without waiting
  * for the next request.
  *
- * Handled events:
+ * Handled events (eager entitlement reconciliation):
  *   invoice.payment_failed          — card declined / retry exhausted
- *   customer.subscription.updated   — status transition to past_due / unpaid
+ *   customer.subscription.updated   — status transitions (active→past_due etc.)
+ *   customer.subscription.deleted   — immediate cancellation; revokes access now
  *
  * All other events are still forwarded to stripe-replit-sync for schema
  * mirroring; we just skip the extra reconcile step for them.
@@ -84,13 +85,16 @@ export class WebhookHandlers {
     await sync.processWebhook(payload, signature);
 
     // After the schema is updated, eagerly reconcile entitlement for events
-    // that indicate a payment problem.
-    const isPaymentFailure =
+    // that indicate a payment status change. This covers:
+    //   invoice.payment_failed          — card declined / retry exhausted
+    //   customer.subscription.updated   — status transitions (active→past_due etc.)
+    //   customer.subscription.deleted   — immediate cancellation revokes access
+    const isEntitlementEvent =
       eventType === "invoice.payment_failed" ||
-      (eventType === "customer.subscription.updated" &&
-        customerId !== undefined);
+      eventType === "customer.subscription.updated" ||
+      eventType === "customer.subscription.deleted";
 
-    if (isPaymentFailure && customerId) {
+    if (isEntitlementEvent && customerId) {
       try {
         await reconcileEntitlementByCustomerId(customerId);
       } catch {

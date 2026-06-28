@@ -20,6 +20,18 @@ import {
   listInvoices,
   ensureStripeCustomer,
 } from "../lib/billing";
+import {
+  getUncachableRevenueCatClient,
+  isRevenueCatConfigured,
+} from "../lib/revenueCatClient";
+import {
+  getCustomer,
+  listCustomerActiveEntitlements,
+  listSubscriptions,
+  getProduct,
+} from "@replit/revenuecat-sdk";
+import { eq } from "drizzle-orm";
+import { db, usersTable, purchasesTable, type EntitlementTier } from "@workspace/db";
 
 /**
  * Public sub-router: the post-checkout/portal return bridge. Stripe requires
@@ -176,6 +188,137 @@ router.post("/sync", async (req, res) => {
     res
       .status(500)
       .json({ error: "sync_error", message: "Synchronisation fehlgeschlagen." });
+  }
+});
+
+/**
+ * POST /billing/iap/sync — called by the native app immediately after a
+ * RevenueCat purchase (INITIAL_PURCHASE, RENEWAL, or restore) to eagerly
+ * reconcile the user's entitlement without waiting for the webhook.
+ *
+ * Flow: client purchases → RC SDK → client calls this → server reads RC →
+ * updates users.entitlement → returns the updated plans payload.
+ */
+router.post("/iap/sync", async (req, res) => {
+  if (!isRevenueCatConfigured()) {
+    res.status(503).json({
+      error: "revenuecat_not_configured",
+      message: "RevenueCat ist nicht verbunden.",
+    });
+    return;
+  }
+
+  const user = req.dbUser!;
+
+  try {
+    const client = await getUncachableRevenueCatClient();
+    const projectId = process.env.REVENUECAT_PROJECT_ID!;
+
+    // Ensure the RC customer record exists (upsert-style: getCustomer returns
+    // the customer if it already exists, and creates it on first call).
+    await getCustomer({
+      client,
+      path: { project_id: projectId, customer_id: user.id },
+    });
+
+    // Fetch active entitlements and subscriptions in parallel.
+    const [entitlementsResult, subscriptionsResult] = await Promise.all([
+      listCustomerActiveEntitlements({
+        client,
+        path: { project_id: projectId, customer_id: user.id },
+        query: { limit: 20 },
+      }),
+      listSubscriptions({
+        client,
+        path: { project_id: projectId, customer_id: user.id },
+        query: { limit: 20 },
+      }),
+    ]);
+
+    if (entitlementsResult.error) {
+      res.status(502).json({
+        error: "rc_fetch_failed",
+        message: "RevenueCat-Kundendaten konnten nicht abgerufen werden.",
+      });
+      return;
+    }
+
+    const hasActiveEntitlement = (entitlementsResult.data?.items?.length ?? 0) > 0;
+
+    // Derive tier. Default to "athlete" when entitlement is active; upgrade to
+    // "longevity" when the RC product_id on an active subscription references a
+    // product whose store_identifier contains "longevity".
+    let tier: EntitlementTier = "free";
+    let storeProductIdentifier: string | null = null;
+
+    if (hasActiveEntitlement) {
+      tier = "athlete";
+
+      // Try to find the longevity product via active subscriptions.
+      const activeSubs = (subscriptionsResult.data?.items ?? []).filter(
+        (s) => !s.current_period_ends_at || s.current_period_ends_at > Date.now(),
+      );
+
+      for (const sub of activeSubs) {
+        if (!sub.product_id) continue;
+        const { data: productData } = await getProduct({
+          client,
+          path: { project_id: projectId, product_id: sub.product_id },
+        });
+        const storeId = productData?.store_identifier ?? "";
+        if (!storeProductIdentifier) storeProductIdentifier = storeId;
+        if (storeId.includes("longevity")) {
+          tier = "longevity";
+          break;
+        }
+      }
+    }
+
+    // Write to DB only when the tier actually changed.
+    if (user.entitlement !== tier) {
+      await db
+        .update(usersTable)
+        .set({ entitlement: tier })
+        .where(eq(usersTable.id, user.id));
+    }
+
+    // Record a purchase row for audit purposes (idempotent: skip if one exists).
+    if (tier !== "free" && storeProductIdentifier) {
+      const existing = await db
+        .select({ id: purchasesTable.id })
+        .from(purchasesTable)
+        .where(eq(purchasesTable.userId, user.id))
+        .limit(1);
+      if (existing.length === 0) {
+        await db.insert(purchasesTable).values({
+          userId: user.id,
+          provider: "revenuecat",
+          productId: storeProductIdentifier,
+          status: "active",
+        });
+      }
+    }
+
+    // Return the same shape as GET /billing/plans so the client can reuse its cache key.
+    const plans = await listPlans();
+    const data = GetBillingPlansResponse.parse({
+      configured: isStripeConfigured(),
+      currentTier: tier,
+      plans: plans.map((p) => ({
+        tier: p.tier,
+        name: p.name,
+        description: p.description,
+        prices: p.prices,
+        current: p.tier === tier,
+      })),
+    });
+    res.json(data);
+  } catch (err) {
+    req.log?.error({ err }, "iap/sync failed");
+    res.status(500).json({
+      error: "iap_sync_error",
+      message: "IAP-Synchronisation fehlgeschlagen.",
+    });
   }
 });
 

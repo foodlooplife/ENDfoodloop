@@ -28,6 +28,10 @@ import {
   installGlobalErrorHandlers,
   reportClientError,
 } from "@/lib/clientTelemetry";
+import {
+  initializeRevenueCat,
+  SubscriptionProvider,
+} from "@/lib/revenuecat";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -35,6 +39,13 @@ SplashScreen.preventAutoHideAsync();
 // wired up once at startup, before the tree renders.
 initAnalytics();
 installGlobalErrorHandlers();
+
+// Initialize RevenueCat at module load (no-op when keys not configured).
+try {
+  initializeRevenueCat();
+} catch {
+  // RevenueCat unavailable — app continues in Stripe-only mode.
+}
 
 const queryClient = new QueryClient();
 
@@ -193,18 +204,20 @@ export default function RootLayout() {
         >
           <ClerkLoaded>
             <QueryClientProvider client={queryClient}>
-              <GestureHandlerRootView style={{ flex: 1 }}>
-                <KeyboardProvider>
-                  <FoodLoopProvider>
-                    <AccountSync />
-                    <HealthAutoSync />
-                    <PushRegistration />
-                    <RootLayoutNav />
-                    <ToastHost />
-                    <LaunchSequence />
-                  </FoodLoopProvider>
-                </KeyboardProvider>
-              </GestureHandlerRootView>
+              <SubscriptionProvider>
+                <GestureHandlerRootView style={{ flex: 1 }}>
+                  <KeyboardProvider>
+                    <FoodLoopProvider>
+                      <AccountSync />
+                      <HealthAutoSync />
+                      <PushRegistration />
+                      <RootLayoutNav />
+                      <ToastHost />
+                      <LaunchSequence />
+                    </FoodLoopProvider>
+                  </KeyboardProvider>
+                </GestureHandlerRootView>
+              </SubscriptionProvider>
             </QueryClientProvider>
           </ClerkLoaded>
         </ClerkProvider>

@@ -17,6 +17,7 @@ import mailRouter from "./mail";
 import notificationsRouter from "./notifications";
 import mapsRouter from "./maps";
 import billingRouter, { billingReturnRouter } from "./billing";
+import revenueCatWebhookRouter from "./revenueCatWebhook";
 import telemetryRouter from "./telemetry";
 import nutritionRouter from "./nutrition";
 import wearableOAuthRouter from "./wearableOAuth";
@@ -75,5 +76,10 @@ router.use("/notifications", requireAuth, notificationsRouter);
 // the rest is authed and operates on the requesting user's own subscription.
 router.use("/billing", billingReturnRouter);
 router.use("/billing", billingRouter);
+
+// RevenueCat webhook — public (RC posts without a user auth token).
+// The handler validates the optional HMAC signature internally.
+// Register this URL in the RC dashboard: Project Settings → Integrations → Webhooks.
+router.use("/revenuecat/webhook", revenueCatWebhookRouter);
 
 export default router;
