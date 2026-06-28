@@ -8,3 +8,4 @@ export * from "./recommendations";
 export * from "./consents";
 export * from "./partnerEvents";
 export * from "./purchases";
+export * from "./auditLog";

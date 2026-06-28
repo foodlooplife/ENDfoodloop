@@ -6,10 +6,14 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './auditLogEntry';
 export * from './challenge';
 export * from './coachMessage';
 export * from './coachMessageRole';
 export * from './consent';
+export * from './consentBlock';
+export * from './consentBlockStatus';
+export * from './consentMutationRequest';
 export * from './consentStatus';
 export * from './dailyHealthSummary';
 export * from './errorResponse';
@@ -24,6 +28,8 @@ export * from './mailSendResultStatus';
 export * from './partner';
 export * from './partnerEvent';
 export * from './pillar';
+export * from './privacyConnection';
+export * from './privacyExport';
 export * from './product';
 export * from './purchase';
 export * from './recommendation';

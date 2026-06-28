@@ -95,6 +95,23 @@ export const SendWelcomeMailResponse = zod.object({
 
 
 /**
+ * Returns the full consent catalogue (A–H) merged with the user's stored decisions. On first access the catalogue's defaults are seeded.
+ * @summary List the current user's consents
+ */
+export const ListConsentsResponseItem = zod.object({
+  "consentType": zod.string(),
+  "title": zod.string(),
+  "purpose": zod.string(),
+  "status": zod.enum(['granted', 'revoked', 'pending']),
+  "required": zod.boolean(),
+  "legalTextVersion": zod.string().nullish(),
+  "grantedAt": zod.coerce.date().nullish(),
+  "revokedAt": zod.coerce.date().nullish()
+}).describe('A consent catalogue entry merged with the user\'s decision.')
+export const ListConsentsResponse = zod.array(ListConsentsResponseItem)
+
+
+/**
  * Sends the weekly review email to the authenticated user's own verified address. Detailed health values are only included when the user has granted the email health-details consent; otherwise a privacy-safe summary is sent that points back into the app.
  * @summary Send the weekly review email to the current user
  */
@@ -105,5 +122,193 @@ export const SendWeeklyReviewMailResponse = zod.object({
   "id": zod.string().nullish().describe('Provider message id, when available.'),
   "error": zod.string().nullish()
 })
+
+
+/**
+ * @summary Grant a consent
+ */
+export const GrantConsentBody = zod.object({
+  "consentType": zod.string()
+})
+
+export const GrantConsentResponse = zod.object({
+  "consentType": zod.string(),
+  "title": zod.string(),
+  "purpose": zod.string(),
+  "status": zod.enum(['granted', 'revoked', 'pending']),
+  "required": zod.boolean(),
+  "legalTextVersion": zod.string().nullish(),
+  "grantedAt": zod.coerce.date().nullish(),
+  "revokedAt": zod.coerce.date().nullish()
+}).describe('A consent catalogue entry merged with the user\'s decision.')
+
+
+/**
+ * @summary Revoke a consent
+ */
+export const RevokeConsentBody = zod.object({
+  "consentType": zod.string()
+})
+
+export const RevokeConsentResponse = zod.object({
+  "consentType": zod.string(),
+  "title": zod.string(),
+  "purpose": zod.string(),
+  "status": zod.enum(['granted', 'revoked', 'pending']),
+  "required": zod.boolean(),
+  "legalTextVersion": zod.string().nullish(),
+  "grantedAt": zod.coerce.date().nullish(),
+  "revokedAt": zod.coerce.date().nullish()
+}).describe('A consent catalogue entry merged with the user\'s decision.')
+
+
+/**
+ * Returns the supported health data sources merged with the user's real connection status (reflects the connections table).
+ * @summary List data-source connections
+ */
+export const ListPrivacyConnectionsResponseItem = zod.object({
+  "provider": zod.string(),
+  "name": zod.string(),
+  "connected": zod.boolean(),
+  "status": zod.string(),
+  "reliability": zod.number(),
+  "lastSyncAt": zod.coerce.date().nullish()
+}).describe('A supported data source with the user\'s real connection status.')
+export const ListPrivacyConnectionsResponse = zod.array(ListPrivacyConnectionsResponseItem)
+
+
+/**
+ * Transparent, append-only record of privacy-relevant actions.
+ * @summary List the user's audit log
+ */
+export const ListPrivacyAuditResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "action": zod.string(),
+  "detail": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})
+export const ListPrivacyAuditResponse = zod.array(ListPrivacyAuditResponseItem)
+
+
+/**
+ * Returns a structured export of every record stored for the user.
+ * @summary Export all of the user's data (GDPR data portability)
+ */
+export const ExportPrivacyDataResponse = zod.object({
+  "exportedAt": zod.coerce.date(),
+  "user": zod.object({
+  "id": zod.string().uuid(),
+  "email": zod.string(),
+  "name": zod.string().nullish(),
+  "role": zod.enum(['user', 'coach', 'partner', 'admin', 'corporate_admin', 'insurance_admin', 'physio', 'lab_partner']).describe('Server-enforced role of a user'),
+  "dateOfBirth": zod.coerce.date().nullish(),
+  "gender": zod.string().nullish(),
+  "height": zod.number().nullish(),
+  "timezone": zod.string().nullish(),
+  "country": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+}),
+  "consents": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "consentType": zod.string(),
+  "status": zod.enum(['granted', 'revoked', 'pending']),
+  "legalTextVersion": zod.string().nullish(),
+  "grantedAt": zod.coerce.date().nullish(),
+  "revokedAt": zod.coerce.date().nullish()
+})).optional(),
+  "connections": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "provider": zod.enum(['apple_health', 'google_health_connect', 'whoop', 'garmin', 'fitbit', 'oura', 'strava', 'manual']).describe('Health data source provider'),
+  "status": zod.enum(['connected', 'disconnected', 'expired', 'error']),
+  "grantedPermissions": zod.array(zod.string()).optional(),
+  "expiresAt": zod.coerce.date().nullish(),
+  "lastSyncAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})).optional(),
+  "dailySummaries": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "date": zod.coerce.date(),
+  "steps": zod.number().nullish(),
+  "activeEnergy": zod.number().nullish(),
+  "workoutsCount": zod.number().nullish(),
+  "exerciseMinutes": zod.number().nullish(),
+  "sleepDuration": zod.number().nullish(),
+  "deepSleep": zod.number().nullish(),
+  "remSleep": zod.number().nullish(),
+  "restingHr": zod.number().nullish(),
+  "avgHrv": zod.number().nullish(),
+  "respiratoryRate": zod.number().nullish(),
+  "spo2": zod.number().nullish(),
+  "vo2max": zod.number().nullish(),
+  "weight": zod.number().nullish(),
+  "bodyFat": zod.number().nullish(),
+  "trainingLoad": zod.number().nullish(),
+  "recoveryIndex": zod.number().nullish(),
+  "stressIndex": zod.number().nullish(),
+  "dataQualityScore": zod.number().nullish()
+})).optional(),
+  "scores": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "date": zod.coerce.date(),
+  "foodloopLifeScore": zod.number().nullish(),
+  "biologicalScore": zod.number().nullish(),
+  "fuelScore": zod.number().nullish(),
+  "moveScore": zod.number().nullish(),
+  "recoverScore": zod.number().nullish(),
+  "mindScore": zod.number().nullish(),
+  "consistencyScore": zod.number().nullish(),
+  "lifestyleScore": zod.number().nullish(),
+  "createdAt": zod.coerce.date()
+})).optional(),
+  "recommendations": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "date": zod.coerce.date(),
+  "category": zod.string().nullish(),
+  "priority": zod.number().nullish(),
+  "recommendationText": zod.string(),
+  "reason": zod.string().nullish(),
+  "completed": zod.boolean(),
+  "createdAt": zod.coerce.date()
+})).optional(),
+  "partnerEvents": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "partnerId": zod.string(),
+  "eventType": zod.string(),
+  "bookingId": zod.string().nullish(),
+  "status": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})).optional(),
+  "purchases": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "provider": zod.string().nullish(),
+  "productId": zod.string().nullish(),
+  "amount": zod.number().nullish(),
+  "currency": zod.string().nullish(),
+  "status": zod.string().nullish(),
+  "partnerId": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})).optional(),
+  "auditLog": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "action": zod.string(),
+  "detail": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})).optional()
+}).describe('A structured export of all data stored for the user (GDPR).')
+
+
+/**
+ * Permanently deletes the authenticated user and cascades to all of their data. This cannot be undone.
+ * @summary Delete the user's account and all associated data (GDPR erasure)
+ */
+export const DeletePrivacyAccountResponse = zod.void()
 
 

@@ -203,11 +203,50 @@ export interface Consent {
   revokedAt?: string | null;
 }
 
-export interface Partner {
-  id: string;
+export type ConsentBlockStatus = typeof ConsentBlockStatus[keyof typeof ConsentBlockStatus];
+
+
+export const ConsentBlockStatus = {
+  granted: 'granted',
+  revoked: 'revoked',
+  pending: 'pending',
+} as const;
+
+/**
+ * A consent catalogue entry merged with the user's decision.
+ */
+export interface ConsentBlock {
+  consentType: string;
+  title: string;
+  purpose: string;
+  status: ConsentBlockStatus;
+  required: boolean;
+  legalTextVersion?: string | null;
+  grantedAt?: string | null;
+  revokedAt?: string | null;
+}
+
+export interface ConsentMutationRequest {
+  consentType: string;
+}
+
+/**
+ * A supported data source with the user's real connection status.
+ */
+export interface PrivacyConnection {
+  provider: string;
   name: string;
-  category: string;
-  bio?: string | null;
+  connected: boolean;
+  status: string;
+  reliability: number;
+  lastSyncAt?: string | null;
+}
+
+export interface AuditLogEntry {
+  id: string;
+  action: string;
+  detail?: string | null;
+  createdAt: string;
 }
 
 export interface PartnerEvent {
@@ -220,14 +259,6 @@ export interface PartnerEvent {
   createdAt: string;
 }
 
-export interface Product {
-  id: string;
-  name: string;
-  description?: string | null;
-  price: number;
-  currency: string;
-}
-
 export interface Purchase {
   id: string;
   userId: string;
@@ -238,6 +269,37 @@ export interface Purchase {
   status?: string | null;
   partnerId?: string | null;
   createdAt: string;
+}
+
+/**
+ * A structured export of all data stored for the user (GDPR).
+ */
+export interface PrivacyExport {
+  exportedAt: string;
+  user: User;
+  consents?: Consent[];
+  connections?: HealthConnection[];
+  dailySummaries?: DailyHealthSummary[];
+  scores?: Score[];
+  recommendations?: Recommendation[];
+  partnerEvents?: PartnerEvent[];
+  purchases?: Purchase[];
+  auditLog?: AuditLogEntry[];
+}
+
+export interface Partner {
+  id: string;
+  name: string;
+  category: string;
+  bio?: string | null;
+}
+
+export interface Product {
+  id: string;
+  name: string;
+  description?: string | null;
+  price: number;
+  currency: string;
 }
 
 export interface Challenge {

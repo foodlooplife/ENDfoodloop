@@ -20,9 +20,14 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AuditLogEntry,
+  ConsentBlock,
+  ConsentMutationRequest,
   ErrorResponse,
   HealthStatus,
   MailSendResult,
+  PrivacyConnection,
+  PrivacyExport,
   UpdateUserRequest,
   User
 } from './api.schemas';
@@ -430,6 +435,84 @@ export const useSendWelcomeMail = <TError = ErrorType<ErrorResponse>,
       return useMutation(getSendWelcomeMailMutationOptions(options));
     }
 
+export const getListConsentsUrl = () => {
+
+
+
+
+  return `/api/consents`
+}
+
+/**
+ * Returns the full consent catalogue (A–H) merged with the user's stored decisions. On first access the catalogue's defaults are seeded.
+ * @summary List the current user's consents
+ */
+export const listConsents = async ( options?: RequestInit): Promise<ConsentBlock[]> => {
+
+  return customFetch<ConsentBlock[]>(getListConsentsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListConsentsQueryKey = () => {
+    return [
+    `/api/consents`
+    ] as const;
+    }
+
+
+export const getListConsentsQueryOptions = <TData = Awaited<ReturnType<typeof listConsents>>, TError = ErrorType<ErrorResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listConsents>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListConsentsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listConsents>>> = ({ signal }) => listConsents({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listConsents>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListConsentsQueryResult = NonNullable<Awaited<ReturnType<typeof listConsents>>>
+export type ListConsentsQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary List the current user's consents
+ */
+
+export function useListConsents<TData = Awaited<ReturnType<typeof listConsents>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listConsents>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListConsentsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getSendWeeklyReviewMailUrl = () => {
 
 
@@ -499,5 +582,450 @@ export const useSendWeeklyReviewMail = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getSendWeeklyReviewMailMutationOptions(options));
+    }
+
+export const getGrantConsentUrl = () => {
+
+
+
+
+  return `/api/consents/grant`
+}
+
+/**
+ * @summary Grant a consent
+ */
+export const grantConsent = async (consentMutationRequest: ConsentMutationRequest, options?: RequestInit): Promise<ConsentBlock> => {
+
+  return customFetch<ConsentBlock>(getGrantConsentUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(consentMutationRequest)
+  }
+);}
+
+
+
+
+export const getGrantConsentMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof grantConsent>>, TError,{data: BodyType<ConsentMutationRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof grantConsent>>, TError,{data: BodyType<ConsentMutationRequest>}, TContext> => {
+
+const mutationKey = ['grantConsent'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof grantConsent>>, {data: BodyType<ConsentMutationRequest>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  grantConsent(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GrantConsentMutationResult = NonNullable<Awaited<ReturnType<typeof grantConsent>>>
+    export type GrantConsentMutationBody = BodyType<ConsentMutationRequest>
+    export type GrantConsentMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Grant a consent
+ */
+export const useGrantConsent = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof grantConsent>>, TError,{data: BodyType<ConsentMutationRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof grantConsent>>,
+        TError,
+        {data: BodyType<ConsentMutationRequest>},
+        TContext
+      > => {
+      return useMutation(getGrantConsentMutationOptions(options));
+    }
+
+export const getRevokeConsentUrl = () => {
+
+
+
+
+  return `/api/consents/revoke`
+}
+
+/**
+ * @summary Revoke a consent
+ */
+export const revokeConsent = async (consentMutationRequest: ConsentMutationRequest, options?: RequestInit): Promise<ConsentBlock> => {
+
+  return customFetch<ConsentBlock>(getRevokeConsentUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(consentMutationRequest)
+  }
+);}
+
+
+
+
+export const getRevokeConsentMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeConsent>>, TError,{data: BodyType<ConsentMutationRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof revokeConsent>>, TError,{data: BodyType<ConsentMutationRequest>}, TContext> => {
+
+const mutationKey = ['revokeConsent'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof revokeConsent>>, {data: BodyType<ConsentMutationRequest>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  revokeConsent(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RevokeConsentMutationResult = NonNullable<Awaited<ReturnType<typeof revokeConsent>>>
+    export type RevokeConsentMutationBody = BodyType<ConsentMutationRequest>
+    export type RevokeConsentMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Revoke a consent
+ */
+export const useRevokeConsent = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeConsent>>, TError,{data: BodyType<ConsentMutationRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof revokeConsent>>,
+        TError,
+        {data: BodyType<ConsentMutationRequest>},
+        TContext
+      > => {
+      return useMutation(getRevokeConsentMutationOptions(options));
+    }
+
+export const getListPrivacyConnectionsUrl = () => {
+
+
+
+
+  return `/api/privacy/connections`
+}
+
+/**
+ * Returns the supported health data sources merged with the user's real connection status (reflects the connections table).
+ * @summary List data-source connections
+ */
+export const listPrivacyConnections = async ( options?: RequestInit): Promise<PrivacyConnection[]> => {
+
+  return customFetch<PrivacyConnection[]>(getListPrivacyConnectionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPrivacyConnectionsQueryKey = () => {
+    return [
+    `/api/privacy/connections`
+    ] as const;
+    }
+
+
+export const getListPrivacyConnectionsQueryOptions = <TData = Awaited<ReturnType<typeof listPrivacyConnections>>, TError = ErrorType<ErrorResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPrivacyConnections>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPrivacyConnectionsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPrivacyConnections>>> = ({ signal }) => listPrivacyConnections({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPrivacyConnections>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListPrivacyConnectionsQueryResult = NonNullable<Awaited<ReturnType<typeof listPrivacyConnections>>>
+export type ListPrivacyConnectionsQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary List data-source connections
+ */
+
+export function useListPrivacyConnections<TData = Awaited<ReturnType<typeof listPrivacyConnections>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPrivacyConnections>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListPrivacyConnectionsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListPrivacyAuditUrl = () => {
+
+
+
+
+  return `/api/privacy/audit`
+}
+
+/**
+ * Transparent, append-only record of privacy-relevant actions.
+ * @summary List the user's audit log
+ */
+export const listPrivacyAudit = async ( options?: RequestInit): Promise<AuditLogEntry[]> => {
+
+  return customFetch<AuditLogEntry[]>(getListPrivacyAuditUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPrivacyAuditQueryKey = () => {
+    return [
+    `/api/privacy/audit`
+    ] as const;
+    }
+
+
+export const getListPrivacyAuditQueryOptions = <TData = Awaited<ReturnType<typeof listPrivacyAudit>>, TError = ErrorType<ErrorResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPrivacyAudit>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPrivacyAuditQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPrivacyAudit>>> = ({ signal }) => listPrivacyAudit({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPrivacyAudit>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListPrivacyAuditQueryResult = NonNullable<Awaited<ReturnType<typeof listPrivacyAudit>>>
+export type ListPrivacyAuditQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary List the user's audit log
+ */
+
+export function useListPrivacyAudit<TData = Awaited<ReturnType<typeof listPrivacyAudit>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPrivacyAudit>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListPrivacyAuditQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getExportPrivacyDataUrl = () => {
+
+
+
+
+  return `/api/privacy/export`
+}
+
+/**
+ * Returns a structured export of every record stored for the user.
+ * @summary Export all of the user's data (GDPR data portability)
+ */
+export const exportPrivacyData = async ( options?: RequestInit): Promise<PrivacyExport> => {
+
+  return customFetch<PrivacyExport>(getExportPrivacyDataUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getExportPrivacyDataQueryKey = () => {
+    return [
+    `/api/privacy/export`
+    ] as const;
+    }
+
+
+export const getExportPrivacyDataQueryOptions = <TData = Awaited<ReturnType<typeof exportPrivacyData>>, TError = ErrorType<ErrorResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof exportPrivacyData>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getExportPrivacyDataQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportPrivacyData>>> = ({ signal }) => exportPrivacyData({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportPrivacyData>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ExportPrivacyDataQueryResult = NonNullable<Awaited<ReturnType<typeof exportPrivacyData>>>
+export type ExportPrivacyDataQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Export all of the user's data (GDPR data portability)
+ */
+
+export function useExportPrivacyData<TData = Awaited<ReturnType<typeof exportPrivacyData>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof exportPrivacyData>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getExportPrivacyDataQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getDeletePrivacyAccountUrl = () => {
+
+
+
+
+  return `/api/privacy/account`
+}
+
+/**
+ * Permanently deletes the authenticated user and cascades to all of their data. This cannot be undone.
+ * @summary Delete the user's account and all associated data (GDPR erasure)
+ */
+export const deletePrivacyAccount = async ( options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getDeletePrivacyAccountUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeletePrivacyAccountMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePrivacyAccount>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deletePrivacyAccount>>, TError,void, TContext> => {
+
+const mutationKey = ['deletePrivacyAccount'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deletePrivacyAccount>>, void> = () => {
+
+
+          return  deletePrivacyAccount(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeletePrivacyAccountMutationResult = NonNullable<Awaited<ReturnType<typeof deletePrivacyAccount>>>
+
+    export type DeletePrivacyAccountMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Delete the user's account and all associated data (GDPR erasure)
+ */
+export const useDeletePrivacyAccount = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePrivacyAccount>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deletePrivacyAccount>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getDeletePrivacyAccountMutationOptions(options));
     }
 

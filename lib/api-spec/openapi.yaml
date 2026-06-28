@@ -136,6 +136,29 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /consents:
+    get:
+      operationId: listConsents
+      tags: [consent]
+      summary: List the current user's consents
+      description: >-
+        Returns the full consent catalogue (A–H) merged with the user's stored
+        decisions. On first access the catalogue's defaults are seeded.
+      responses:
+        "200":
+          description: Consent blocks
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ConsentBlock"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /mail/weekly-review:
     post:
       operationId: sendWeeklyReviewMail
@@ -153,6 +176,146 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MailSendResult"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /consents/grant:
+    post:
+      operationId: grantConsent
+      tags: [consent]
+      summary: Grant a consent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsentMutationRequest"
+      responses:
+        "200":
+          description: The updated consent block
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsentBlock"
+        "400":
+          description: Invalid consent type
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /consents/revoke:
+    post:
+      operationId: revokeConsent
+      tags: [consent]
+      summary: Revoke a consent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsentMutationRequest"
+      responses:
+        "200":
+          description: The updated consent block
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsentBlock"
+        "400":
+          description: Invalid or required consent type
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /privacy/connections:
+    get:
+      operationId: listPrivacyConnections
+      tags: [consent]
+      summary: List data-source connections
+      description: >-
+        Returns the supported health data sources merged with the user's real
+        connection status (reflects the connections table).
+      responses:
+        "200":
+          description: Data source connections
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PrivacyConnection"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /privacy/audit:
+    get:
+      operationId: listPrivacyAudit
+      tags: [consent]
+      summary: List the user's audit log
+      description: Transparent, append-only record of privacy-relevant actions.
+      responses:
+        "200":
+          description: Audit entries (newest first)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AuditLogEntry"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /privacy/export:
+    get:
+      operationId: exportPrivacyData
+      tags: [consent]
+      summary: Export all of the user's data (GDPR data portability)
+      description: Returns a structured export of every record stored for the user.
+      responses:
+        "200":
+          description: The structured data export
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivacyExport"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /privacy/account:
+    delete:
+      operationId: deletePrivacyAccount
+      tags: [consent]
+      summary: Delete the user's account and all associated data (GDPR erasure)
+      description: >-
+        Permanently deletes the authenticated user and cascades to all of their
+        data. This cannot be undone.
+      responses:
+        "204":
+          description: Deleted
         "401":
           description: Unauthorized
           content:
@@ -558,6 +721,131 @@ components:
         - userId
         - consentType
         - status
+    ConsentBlock:
+      type: object
+      description: A consent catalogue entry merged with the user's decision.
+      properties:
+        consentType:
+          type: string
+        title:
+          type: string
+        purpose:
+          type: string
+        status:
+          type: string
+          enum: [granted, revoked, pending]
+        required:
+          type: boolean
+        legalTextVersion:
+          type: string
+          nullable: true
+        grantedAt:
+          type: string
+          format: date-time
+          nullable: true
+        revokedAt:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+        - consentType
+        - title
+        - purpose
+        - status
+        - required
+    ConsentMutationRequest:
+      type: object
+      properties:
+        consentType:
+          type: string
+      required:
+        - consentType
+    PrivacyConnection:
+      type: object
+      description: A supported data source with the user's real connection status.
+      properties:
+        provider:
+          type: string
+        name:
+          type: string
+        connected:
+          type: boolean
+        status:
+          type: string
+        reliability:
+          type: number
+        lastSyncAt:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+        - provider
+        - name
+        - connected
+        - status
+        - reliability
+    AuditLogEntry:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        action:
+          type: string
+        detail:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - action
+        - createdAt
+    PrivacyExport:
+      type: object
+      description: A structured export of all data stored for the user (GDPR).
+      properties:
+        exportedAt:
+          type: string
+          format: date-time
+        user:
+          $ref: "#/components/schemas/User"
+        consents:
+          type: array
+          items:
+            $ref: "#/components/schemas/Consent"
+        connections:
+          type: array
+          items:
+            $ref: "#/components/schemas/HealthConnection"
+        dailySummaries:
+          type: array
+          items:
+            $ref: "#/components/schemas/DailyHealthSummary"
+        scores:
+          type: array
+          items:
+            $ref: "#/components/schemas/Score"
+        recommendations:
+          type: array
+          items:
+            $ref: "#/components/schemas/Recommendation"
+        partnerEvents:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartnerEvent"
+        purchases:
+          type: array
+          items:
+            $ref: "#/components/schemas/Purchase"
+        auditLog:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditLogEntry"
+      required:
+        - exportedAt
+        - user
 
     # ----- Connect / Partner -----
     Partner:

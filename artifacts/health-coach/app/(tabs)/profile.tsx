@@ -3,9 +3,11 @@ import { useRouter } from "expo-router";
 import { useClerk } from "@clerk/expo";
 import React from "react";
 import {
+  Alert,
   Platform,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   Switch,
   Text,
@@ -15,6 +17,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { withAlpha } from "@/components/ui";
 import { useFoodLoop } from "@/context/FoodLoopContext";
+import { usePrivacyCenter } from "@/hooks/usePrivacyCenter";
 import { useColors } from "@/hooks/useColors";
 
 const ROLE_LABELS: Record<string, string> = {
@@ -36,14 +39,64 @@ export default function ProfileScreen() {
   const {
     account,
     profile,
+    reseed,
+    resetOnboarding,
+  } = useFoodLoop();
+  const {
     consents,
     sources,
     audit,
     toggleConsent,
     toggleSource,
-    reseed,
-    resetOnboarding,
-  } = useFoodLoop();
+    exportData,
+    deleteAccount,
+  } = usePrivacyCenter();
+
+  const onExport = React.useCallback(async () => {
+    try {
+      const data = await exportData();
+      if (!data) {
+        Alert.alert(
+          "Export nicht verfügbar",
+          "Melde dich an, um deine gespeicherten Daten als Datei zu exportieren.",
+        );
+        return;
+      }
+      await Share.share({
+        title: "FoodLoop Datenexport",
+        message: JSON.stringify(data, null, 2),
+      });
+    } catch {
+      Alert.alert("Export fehlgeschlagen", "Bitte versuche es später erneut.");
+    }
+  }, [exportData]);
+
+  const onDeleteAccount = React.useCallback(() => {
+    Alert.alert(
+      "Alle Daten löschen?",
+      "Dadurch werden dein Konto und sämtliche gespeicherten Daten unwiderruflich gelöscht.",
+      [
+        { text: "Abbrechen", style: "cancel" },
+        {
+          text: "Endgültig löschen",
+          style: "destructive",
+          onPress: () => {
+            void (async () => {
+              try {
+                await deleteAccount();
+                await signOut();
+              } catch {
+                Alert.alert(
+                  "Löschen fehlgeschlagen",
+                  "Bitte versuche es später erneut.",
+                );
+              }
+            })();
+          },
+        },
+      ],
+    );
+  }, [deleteAccount, signOut]);
 
   const roleLabel = account ? (ROLE_LABELS[account.role] ?? account.role) : null;
 
@@ -124,6 +177,7 @@ export default function ProfileScreen() {
               </View>
               <Switch
                 value={block.enabled}
+                disabled={block.required}
                 onValueChange={() => toggleConsent(block.id)}
                 trackColor={{ false: c.surfaceSunken, true: c.green }}
                 thumbColor="#fff"
@@ -262,9 +316,9 @@ export default function ProfileScreen() {
         {/* Data controls */}
         <SectionLabel icon="sliders" title="Datenkontrolle" />
         <View style={{ gap: 10 }}>
-          <ControlRow icon="download" label="Daten exportieren" color={c.blue} />
+          <ControlRow icon="download" label="Daten exportieren" color={c.blue} onPress={() => void onExport()} />
           <ControlRow icon="refresh-ccw" label="Demo zurücksetzen" color={c.orange} onPress={reseed} />
-          <ControlRow icon="trash-2" label="Alle Daten löschen" color={c.red} />
+          <ControlRow icon="trash-2" label="Alle Daten löschen" color={c.red} onPress={onDeleteAccount} />
         </View>
 
         {/* Account */}
