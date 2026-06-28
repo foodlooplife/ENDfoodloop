@@ -1,0 +1,99 @@
+name: EAS Preview Build (FoodLoop)
+
+# Automatically triggers an EAS preview build for the FoodLoop mobile app on
+# every merge to `main`. The build runs on EAS's cloud builders, so the only
+# prerequisite is an EXPO_TOKEN repository secret (Settings -> Secrets and
+# variables -> Actions). Create the token at https://expo.dev/settings/access-tokens
+# after running `eas init` once locally to link the project.
+#
+# `workflow_dispatch` also lets you trigger a build manually (and pick the
+# platform) from the GitHub Actions tab without pushing a commit.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      # Only rebuild when something that affects the native app changes.
+      - "artifacts/health-coach/**"
+      - "lib/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/eas-preview-build.yml"
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: "Platform to build"
+        type: choice
+        default: all
+        options:
+          - all
+          - ios
+          - android
+      profile:
+        description: "EAS build profile"
+        type: choice
+        default: preview
+        options:
+          - preview
+          - development
+          - production
+
+concurrency:
+  # Never run two builds for the same ref at once; cancel the older one.
+  group: eas-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Trigger EAS build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: artifacts/health-coach
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.26.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Verify EXPO_TOKEN is configured
+        if: ${{ env.EXPO_TOKEN == '' }}
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          echo "::error::EXPO_TOKEN secret is missing. Add it under Settings -> Secrets and variables -> Actions before EAS builds can run."
+          exit 1
+
+      - name: Set up EAS CLI
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Install workspace dependencies
+        # Install at the monorepo root so workspace packages resolve correctly.
+        working-directory: ${{ github.workspace }}
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck mobile app
+        run: pnpm run typecheck
+
+      - name: Trigger EAS build
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          eas build \
+            --platform "${{ github.event.inputs.platform || 'all' }}" \
+            --profile "${{ github.event.inputs.profile || 'preview' }}" \
+            --non-interactive \
+            --no-wait

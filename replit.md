@@ -8,6 +8,7 @@ FoodLoop is a premium native Expo (iOS) AI Health Super App. It turns daily heal
 - `pnpm --filter @workspace/health-coach run typecheck` — typecheck the app
 - `pnpm --filter @workspace/api-server run dev` — run the shared API server (port 5000)
 - `pnpm run typecheck` — full typecheck across all packages
+- **Native device builds** via EAS: `pnpm --filter @workspace/health-coach run build:preview` (also `build:dev`/`build:production`). One-time account/credential setup (Expo, Apple, Google Play) is documented in `artifacts/health-coach/EAS_BUILD.md`. CI auto-builds a preview on every merge to `main` via `.github/workflows/eas-preview-build.yml` (needs an `EXPO_TOKEN` GitHub secret).
 
 ## Stack
 
