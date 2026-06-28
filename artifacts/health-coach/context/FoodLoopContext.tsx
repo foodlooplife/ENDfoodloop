@@ -710,6 +710,10 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       bookings,
       joinedChallenges,
       challenges: demoChallenges,
+      challengeCheckins: challengeCheckins.map((ci) => ({
+        challengeId: ci.challengeId,
+        date: ci.date,
+      })),
     };
     return computeEarnEntries(ctx);
   }, [
@@ -723,6 +727,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     protocolCompletions,
     bookings,
     joinedChallenges,
+    challengeCheckins,
   ]);
 
   const rewardsEarnedTotal = useMemo(

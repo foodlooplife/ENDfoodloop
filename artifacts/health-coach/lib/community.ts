@@ -317,7 +317,9 @@ export function challengeTargetDays(ch: Challenge): number {
   return 7;
 }
 
-const CHALLENGE_REWARD_POINTS = 75;
+/** Advertised reward for completing a challenge. Must stay in sync with
+ *  EARN_POINTS.challenge in rewardsEngine.ts — both express the same promise. */
+export const CHALLENGE_REWARD_POINTS = 75;
 
 export function challengeStatus(
   ch: Challenge,

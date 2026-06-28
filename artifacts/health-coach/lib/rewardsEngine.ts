@@ -29,6 +29,7 @@ import {
   WalletEntry,
   WorkoutSession,
 } from "./types";
+import { challengeTargetDays } from "./community";
 
 /** How far back metric/score/action rules look (days, inclusive of today). */
 export const EARN_WINDOW_DAYS = 14;
@@ -49,7 +50,9 @@ export const EARN_POINTS: Record<RewardRuleId, number> = {
   sleep: 20,
   recovery: 15,
   booking: 40,
-  challenge: 100,
+  // Must match CHALLENGE_REWARD_POINTS in community.ts — single source of truth
+  // for the "75 Punkte bei Abschluss" promise shown on the challenge detail screen.
+  challenge: 75,
   consistency: 50,
   improvement: 10,
 };
@@ -146,6 +149,8 @@ export interface RewardContext {
   bookings: Booking[];
   joinedChallenges: string[];
   challenges: Challenge[];
+  /** Per-challenge day-stamped personal check-ins (drives personal completion). */
+  challengeCheckins: { challengeId: string; date: string }[];
 }
 
 function isoMinusDays(iso: string, days: number): string {
@@ -248,9 +253,24 @@ export function computeEarnEntries(ctx: RewardContext): RewardEarnEntry[] {
   }
 
   const challengeById = new Map(ctx.challenges.map((c) => [c.id, c]));
+  // Build a map of unique check-in dates per challenge for O(1) lookup.
+  const checkinsByChallenge = new Map<string, Set<string>>();
+  for (const ci of ctx.challengeCheckins) {
+    if (!checkinsByChallenge.has(ci.challengeId)) {
+      checkinsByChallenge.set(ci.challengeId, new Set());
+    }
+    checkinsByChallenge.get(ci.challengeId)!.add(ci.date);
+  }
   for (const id of ctx.joinedChallenges) {
     const ch = challengeById.get(id);
-    if (ch && ch.progress >= 100) {
+    if (!ch) continue;
+    // Personal completion: unique days the user checked in vs. the challenge
+    // target duration. This is the same logic as `challengeStatus()` in
+    // community.ts — derived here to avoid an extra import cycle and keep the
+    // rewards engine dependency-light.
+    const personalDays = checkinsByChallenge.get(id)?.size ?? 0;
+    const targetDays = challengeTargetDays(ch);
+    if (personalDays >= targetDays) {
       add(entry("challenge", id, ctx.todayDate, ch.pillar, ch.title));
     }
   }

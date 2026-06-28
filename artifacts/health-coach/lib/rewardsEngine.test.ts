@@ -46,6 +46,7 @@ function baseCtx(overrides: Partial<RewardContext> = {}): RewardContext {
     bookings: [],
     joinedChallenges: [],
     challenges: [],
+    challengeCheckins: [],
     ...overrides,
   };
 }
@@ -88,6 +89,8 @@ test("sleep goal awards per qualifying day, recovery window too", () => {
 });
 
 test("workout, booking and challenge rules award per item", () => {
+  // "7-Tage Challenge" → challengeTargetDays = 7; supply 7 unique check-in dates.
+  const checkinDates = Array.from({ length: 7 }, (_, i) => isoMinusDays(TODAY, 6 - i));
   const ctx = baseCtx({
     workoutSessions: [
       { id: "w1", date: TODAY, completed: true } as never,
@@ -95,12 +98,58 @@ test("workout, booking and challenge rules award per item", () => {
     ],
     bookings: [{ id: "b1", dateISO: isoMinusDays(TODAY, 2) } as never],
     joinedChallenges: ["c1"],
-    challenges: [{ id: "c1", title: "Test", pillar: "move", progress: 100 } as never],
+    challenges: [{ id: "c1", title: "7-Tage Challenge", pillar: "move", progress: 40 } as never],
+    challengeCheckins: checkinDates.map((date) => ({ challengeId: "c1", date })),
   });
   const entries = computeEarnEntries(ctx);
   assert.equal(entries.filter((e) => e.ruleId === "workout").length, 1);
   assert.equal(entries.filter((e) => e.ruleId === "booking").length, 1);
   assert.equal(entries.filter((e) => e.ruleId === "challenge").length, 1);
+});
+
+test("challenge: incomplete personal progress does not award (even if community progress=100)", () => {
+  // Only 3 out of 7 required days checked in — no award.
+  const checkinDates = Array.from({ length: 3 }, (_, i) => isoMinusDays(TODAY, 2 - i));
+  const ctx = baseCtx({
+    joinedChallenges: ["c2"],
+    challenges: [{ id: "c2", title: "7-Tage Challenge", pillar: "recover", progress: 100 } as never],
+    challengeCheckins: checkinDates.map((date) => ({ challengeId: "c2", date })),
+  });
+  const entries = computeEarnEntries(ctx);
+  assert.equal(entries.filter((e) => e.ruleId === "challenge").length, 0);
+});
+
+test("challenge: reaching personal target awards exactly once per challenge (idempotent)", () => {
+  // 7 check-ins for a 7-day challenge — award fires; duplicate dates don't double-count.
+  const dates = Array.from({ length: 7 }, (_, i) => isoMinusDays(TODAY, 6 - i));
+  const withDuplicates = [...dates, dates[0], dates[1]]; // intentional duplicates
+  const ctx = baseCtx({
+    joinedChallenges: ["c3"],
+    challenges: [{ id: "c3", title: "7-Tage Challenge", pillar: "fuel", progress: 30 } as never],
+    challengeCheckins: withDuplicates.map((date) => ({ challengeId: "c3", date })),
+  });
+  const entries = computeEarnEntries(ctx);
+  assert.equal(entries.filter((e) => e.ruleId === "challenge").length, 1);
+  assert.equal(entries.find((e) => e.ruleId === "challenge")?.points, EARN_POINTS.challenge);
+});
+
+test("challenge award is exactly 75 points — matches the '75 Punkte' promise shown in the UI", () => {
+  // Regression guard: the user-facing challenge detail screen advertises 75 points
+  // (CHALLENGE_REWARD_POINTS in community.ts). EARN_POINTS.challenge must equal that
+  // value or the promise is broken. Asserting the literal 75 here so a silent
+  // constant drift is caught at test time, not in production.
+  assert.equal(EARN_POINTS.challenge, 75);
+
+  const dates = Array.from({ length: 7 }, (_, i) => isoMinusDays(TODAY, 6 - i));
+  const ctx = baseCtx({
+    joinedChallenges: ["c4"],
+    challenges: [{ id: "c4", title: "7-Tage Challenge", pillar: "move", progress: 10 } as never],
+    challengeCheckins: dates.map((date) => ({ challengeId: "c4", date })),
+  });
+  const entries = computeEarnEntries(ctx);
+  const challengeEntry = entries.find((e) => e.ruleId === "challenge");
+  assert.ok(challengeEntry, "challenge entry must exist after personal completion");
+  assert.equal(challengeEntry!.points, 75);
 });
 
 test("window: entries outside the earn window are excluded", () => {
