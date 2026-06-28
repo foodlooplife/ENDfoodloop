@@ -58,8 +58,11 @@ import {
 } from "@/lib/pillarEngines";
 import {
   buildMealPlan,
+  CALORIE_TARGET,
+  FIBER_TARGET,
   MealType,
   PlannedMeal,
+  PROTEIN_TARGET,
   weakestPillarFrom,
 } from "@/lib/mealPlanner";
 import { pillarProtocol } from "@/lib/protocols";
@@ -803,6 +806,38 @@ function PlanTotal({ label, value, target }: { label: string; value: string; tar
 // ---- Fuel: per-mealtype food tracker (addFoodLog with servings) ------------
 const MEAL_TYPES: MealType[] = ["Frühstück", "Mittag", "Abend", "Snack"];
 
+function GoalRow({
+  label,
+  value,
+  target,
+  unit,
+}: {
+  label: string;
+  value: number;
+  target: number;
+  unit: string;
+}) {
+  const c = useColors();
+  const pct = target > 0 ? (value / target) * 100 : 0;
+  const reached = value >= target;
+  return (
+    <View style={styles.goalRow}>
+      <View style={styles.goalRowHeader}>
+        <Text style={[styles.goalLabel, { color: c.secondary }]}>{label}</Text>
+        <Text style={[styles.goalValue, { color: c.ink }]}>
+          {Math.round(value)}
+          <Text style={{ color: c.tertiary }}>
+            {" / "}
+            {target} {unit}
+          </Text>
+          {reached ? <Text style={{ color: c.ink }}>{"  ✓"}</Text> : null}
+        </Text>
+      </View>
+      <ProgressBar value={pct} color={c.ink} />
+    </View>
+  );
+}
+
 function FuelTracker({ today }: { today: DayMetrics }) {
   const c = useColors();
   const { addFoodLog, foodLogs, removeFoodLog } = useFoodLoop();
@@ -840,6 +875,13 @@ function FuelTracker({ today }: { today: DayMetrics }) {
       summary="Pro Mahlzeit loggen — mit Portionen. Makros fließen live in Fuel & Score."
       defaultOpen
     >
+      <View style={[styles.goalCard, { backgroundColor: c.surfaceSunken, borderColor: c.border }]}>
+        <Text style={[styles.goalTitle, { color: c.ink }]}>Tagesziele</Text>
+        <GoalRow label="Protein" value={totalP} target={PROTEIN_TARGET} unit="g" />
+        <GoalRow label="Ballaststoffe" value={totalFi} target={FIBER_TARGET} unit="g" />
+        <GoalRow label="Kalorien" value={totalCal} target={CALORIE_TARGET} unit="kcal" />
+      </View>
+
       <View style={styles.trackerChips}>
         {MEAL_TYPES.map((mt) => (
           <Pressable
@@ -1819,6 +1861,17 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
 
+  goalCard: { borderWidth: 1, borderRadius: 16, padding: 14, gap: 12 },
+  goalTitle: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 11,
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+  },
+  goalRow: { gap: 6 },
+  goalRowHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  goalLabel: { fontFamily: "Inter_500Medium", fontSize: 13 },
+  goalValue: { fontFamily: "Inter_600SemiBold", fontSize: 13 },
   trackerChips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   trackerChip: {
     borderWidth: 1,
