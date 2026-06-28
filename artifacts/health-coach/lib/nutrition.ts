@@ -42,7 +42,11 @@ export function sourceLabel(s: ExternalFood["source"]): string {
   return SOURCE_LABEL[s];
 }
 
-/** Search real foods (generic + branded) through the server proxy. */
+/** Search real foods (generic + branded) through the server proxy.
+ *
+ * Throws on real network/server failures so callers can show a retry.
+ * Abort-signal cancellations re-throw the AbortError (callers should ignore it).
+ */
 export async function searchExternalFoods(
   query: string,
   signal?: AbortSignal,
@@ -50,17 +54,13 @@ export async function searchExternalFoods(
   const base = apiBase();
   const q = query.trim();
   if (!base || q.length < 2) return [];
-  try {
-    const res = await fetch(
-      `${base}/search?q=${encodeURIComponent(q)}&limit=12`,
-      { signal },
-    );
-    if (!res.ok) return [];
-    const data = (await res.json()) as { items?: ExternalFood[] };
-    return Array.isArray(data.items) ? data.items : [];
-  } catch {
-    return [];
-  }
+  const res = await fetch(
+    `${base}/search?q=${encodeURIComponent(q)}&limit=12`,
+    { signal },
+  );
+  if (!res.ok) throw new Error(`search_failed: ${res.status}`);
+  const data = (await res.json()) as { items?: ExternalFood[] };
+  return Array.isArray(data.items) ? data.items : [];
 }
 
 export type BarcodeLookup =

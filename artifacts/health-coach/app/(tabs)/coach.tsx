@@ -26,7 +26,7 @@ import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 
 import { VoiceCaptureBar } from "@/components/VoiceCaptureBar";
 import { UpgradeGate } from "@/components/UpgradeGate";
-import { EntryView, tapFeedback } from "@/components/ui";
+import { EntryView, ErrorState, tapFeedback } from "@/components/ui";
 import { demoPartners, useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import {
@@ -110,6 +110,8 @@ export default function CoachScreen() {
   }, [rehabCase, rehabEntries, score.date, score.pillars.recover.score]);
   const [input, setInput] = useState("");
   const [thinking, setThinking] = useState(false);
+  const [llmFailed, setLlmFailed] = useState(false);
+  const [retryQ, setRetryQ] = useState("");
   const scrollRef = useRef<ScrollView>(null);
   const inputRef = useRef<TextInput>(null);
   // ids created in this session animate their typing; persisted ones do not.
@@ -214,6 +216,7 @@ export default function CoachScreen() {
   const send = (text: string) => {
     const t = text.trim();
     if (!t || thinking) return;
+    setLlmFailed(false);
     addCoachMessage({ id: `u_${Date.now()}`, role: "user", text: t, timestamp: Date.now() });
     setInput("");
     setThinking(true);
@@ -296,6 +299,7 @@ export default function CoachScreen() {
     if (result.ok) {
       // Attach the deterministic chips to the finished LLM answer.
       updateCoachMessage(id, { chips: det.chips.length ? det.chips : undefined });
+      setLlmFailed(false);
       setTimeout(scrollEnd, 60);
       return;
     }
@@ -306,6 +310,12 @@ export default function CoachScreen() {
       setThinking(false);
       setTimeout(scrollEnd, 60);
       return;
+    }
+
+    // Network failure → deterministic fallback + surface a retry affordance.
+    if (result.reason === "network") {
+      setRetryQ(question);
+      setLlmFailed(true);
     }
 
     // Any failure with no usable text → deterministic fallback.
@@ -472,6 +482,21 @@ export default function CoachScreen() {
               />
             ))}
             {thinking ? <ThinkingBubble /> : null}
+            {llmFailed && !thinking ? (
+              <ErrorState
+                compact
+                title="KI-Antwort nicht verfügbar"
+                message="Verbindung zum Server unterbrochen. Die Antwort oben kommt vom Offline-Coach."
+                retryLabel="KI erneut versuchen"
+                onRetry={() => {
+                  if (!retryQ) return;
+                  setLlmFailed(false);
+                  setThinking(true);
+                  setTimeout(scrollEnd, 80);
+                  void runLlm(retryQ);
+                }}
+              />
+            ) : null}
           </View>
         )}
       </ScrollView>

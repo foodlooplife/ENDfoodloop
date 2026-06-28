@@ -24,7 +24,7 @@ import {
   StatusPill,
 } from "@/components/pillars/parts";
 import { MetricCorridor, TargetBand, ZoneScale } from "@/components/viz";
-import { ProgressBar, Skeleton, tapFeedback, withAlpha } from "@/components/ui";
+import { ErrorState, ProgressBar, Skeleton, tapFeedback, withAlpha } from "@/components/ui";
 import { ProtocolPlayer } from "@/components/ProtocolPlayer";
 import { BarcodeScanner } from "@/components/BarcodeScanner";
 import { PhotoFoodLogger } from "@/components/PhotoFoodLogger";
@@ -1115,6 +1115,8 @@ function FoodSearchAdd() {
   const [scanned, setScanned] = useState<ExternalFood | null>(null);
   const [external, setExternal] = useState<ExternalFood[]>([]);
   const [extLoading, setExtLoading] = useState(false);
+  const [extError, setExtError] = useState(false);
+  const [lastSearch, setLastSearch] = useState("");
 
   const openPhotoLogger = useCallback(async () => {
     tapFeedback();
@@ -1147,26 +1149,37 @@ function FoodSearchAdd() {
   const loggedToday = foodLogs.filter((f) => f.date === today.date);
 
   // Debounced external search through the server proxy.
-  useEffect(() => {
-    const q = search.trim();
-    if (q.length < 2) {
-      setExternal([]);
-      setExtLoading(false);
-      return;
-    }
+  const runExternalSearch = useCallback((q: string) => {
     setExtLoading(true);
+    setExtError(false);
     const ctrl = new AbortController();
     const handle = setTimeout(() => {
-      void searchExternalFoods(q, ctrl.signal).then((items) => {
+      searchExternalFoods(q, ctrl.signal).then((items) => {
         setExternal(items);
         setExtLoading(false);
+      }).catch((err: unknown) => {
+        if (err instanceof Error && err.name === "AbortError") return;
+        setExtLoading(false);
+        setExtError(true);
       });
     }, 450);
     return () => {
       clearTimeout(handle);
       ctrl.abort();
     };
-  }, [search]);
+  }, []);
+
+  useEffect(() => {
+    const q = search.trim();
+    setLastSearch(q);
+    if (q.length < 2) {
+      setExternal([]);
+      setExtLoading(false);
+      setExtError(false);
+      return;
+    }
+    return runExternalSearch(q);
+  }, [search, runExternalSearch]);
 
   const logExternal = useCallback(
     (f: ExternalFood, source: "barcode" | "search" = "search") => {
@@ -1244,7 +1257,29 @@ function FoodSearchAdd() {
       {phNote ? <Callout icon="info" text={phNote} /> : null}
       {scanState === "looking" ? <Callout icon="search" text="Produkt wird gesucht…" /> : null}
       {scanState === "notfound" ? <Callout icon="info" text="Produkt nicht in der Datenbank gefunden. Versuche die Textsuche." /> : null}
-      {scanState === "error" ? <Callout icon="alert-triangle" text="Suche derzeit nicht möglich. Bitte später erneut versuchen." /> : null}
+      {scanState === "error" ? (
+        <ErrorState
+          compact
+          title="Barcode-Suche fehlgeschlagen"
+          message="Server nicht erreichbar. Bitte Verbindung prüfen."
+          retryLabel="Erneut scannen"
+          onRetry={() => {
+            setScanState("idle");
+            setScannerOpen(true);
+          }}
+        />
+      ) : null}
+      {extError ? (
+        <ErrorState
+          compact
+          title="Lebensmittel-Datenbank nicht erreichbar"
+          message="Server nicht erreichbar. Bitte Verbindung prüfen."
+          retryLabel="Erneut suchen"
+          onRetry={() => {
+            if (lastSearch.length >= 2) runExternalSearch(lastSearch);
+          }}
+        />
+      ) : null}
 
       {scanned ? (
         <View style={{ marginTop: 6, gap: 6 }}>

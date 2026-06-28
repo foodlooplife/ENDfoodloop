@@ -28,7 +28,7 @@ import {
   View,
 } from "react-native";
 
-import { tapFeedback, withAlpha } from "@/components/ui";
+import { ErrorState, tapFeedback, withAlpha } from "@/components/ui";
 import { useColors } from "@/hooks/useColors";
 import { analyzePhoto, type PhotoFood } from "@/lib/nutrition";
 
@@ -340,19 +340,18 @@ export function PhotoFoodLogger({
       <View style={[styles.fill, { backgroundColor: c.background }]}>
         <CloseBar onClose={onClose} title="Foto-Analyse" light={false} c={c} />
         <View style={styles.center}>
-          <Feather name={isUnav ? "lock" : "alert-triangle"} size={36} color={c.tertiary} style={{ marginBottom: 14 }} />
-          <Text style={[styles.msg, { color: c.ink }]}>
-            {isUnav ? "Anmeldung erforderlich" : "Analyse nicht möglich"}
-          </Text>
-          <Text style={[styles.sub, { color: c.tertiary }]}>
-            {isUnav
-              ? "Melde dich an, um die KI-Foto-Analyse zu nutzen."
-              : "Die KI-Analyse ist derzeit nicht verfügbar. Bitte versuche es später erneut oder nutze die Suche."}
-          </Text>
-          {!isUnav && (
-            <Pressable onPress={retry} style={[styles.primaryBtn, { backgroundColor: c.ink, marginTop: 20 }]}>
-              <Text style={styles.primaryBtnText}>Nochmal versuchen</Text>
-            </Pressable>
+          {isUnav ? (
+            <ErrorState
+              title="Anmeldung erforderlich"
+              message="Melde dich an, um die KI-Foto-Analyse zu nutzen."
+            />
+          ) : (
+            <ErrorState
+              title="Analyse nicht möglich"
+              message="Die KI-Analyse ist derzeit nicht verfügbar. Bitte Verbindung prüfen oder Suche nutzen."
+              retryLabel="Nochmal versuchen"
+              onRetry={retry}
+            />
           )}
         </View>
       </View>
