@@ -378,3 +378,84 @@ test("an off-day action produces NO change in the recomputed score", () => {
   assert.equal(offDay.total, noAction.total);
   assert.deepEqual(offDay, noAction);
 });
+
+// ---- day rollover: a completed action carries into the NEXT day ----
+//
+// `feedbackLoop.ts` documents a second promise beyond same-day gating: "On a
+// real day rollover the prior day's applied inputs become part of history,
+// which is how a completed action carries into the next day." The context
+// realizes this because `today` is derived as
+// `applyActionsToDay(baseHistory[last], actions)` and the score is
+// `computeScore(today, baseHistory.slice(0, -1))`. On a real rollover
+// baseHistory grows by one: yesterday's APPLIED day (not the bare base day)
+// becomes the last element of history. The Move pillar's load windows
+// (ATL/CTL/ACWR/TSB) read straight from that history, so a workout logged on
+// day N still shapes day N+1's score even though the action object itself is
+// date-gated out of day N+1. The tests below pin both halves of that contract.
+
+const DAY_N = "2026-06-27";
+const DAY_N1 = "2026-06-28";
+
+/** A heavy completed strength session — big enough to move the load windows. */
+const heavyWorkout = (date: string) =>
+  workout(date, { load: 120, durationMin: 90 });
+
+test("an action folded into history still shapes the next day's score", () => {
+  // Stable prior window that EXCLUDES day N (mirrors baseHistory.slice(0, -1)).
+  const priorBeforeN = priorHistory(28);
+  const dayN = baseDay({ date: DAY_N });
+
+  // Rollover WITHOUT a day-N action: the bare base day enters history.
+  const dayNplain = applyActionsToDay(dayN, {});
+  const histNoCarry = [...priorBeforeN, dayNplain];
+
+  // Rollover WITH a heavy day-N workout: the APPLIED day enters history.
+  const dayNapplied = applyActionsToDay(dayN, {
+    workoutSessions: [heavyWorkout(DAY_N)],
+  });
+  const histWithCarry = [...priorBeforeN, dayNapplied];
+
+  // Sanity: the workout actually raised day N's load before it was folded in.
+  assert.ok(
+    dayNapplied.trainingLoad > dayNplain.trainingLoad,
+    "the day-N workout must raise day N's training load",
+  );
+
+  // Day N+1 itself has NO same-day actions; only history differs.
+  const dayNext = baseDay({ date: DAY_N1 });
+  const nextNoCarry = computeScore(dayNext, histNoCarry);
+  const nextWithCarry = computeScore(dayNext, histWithCarry);
+
+  // The carried-over load reaches day N+1 through the Move load windows — the
+  // next day is NOT reset to a clean slate.
+  assert.notEqual(
+    nextWithCarry.pillars.move.score,
+    nextNoCarry.pillars.move.score,
+    "yesterday's workout must still move today's Move pillar",
+  );
+  assert.notEqual(
+    nextWithCarry.total,
+    nextNoCarry.total,
+    "yesterday's workout must still move today's total score",
+  );
+  // A heavy prior-day session lifts acute load vs the fitness base, which the
+  // engine reads as reduced readiness (lower TSB / higher ACWR) → lower Move.
+  assert.ok(
+    nextWithCarry.pillars.move.score < nextNoCarry.pillars.move.score,
+    `expected carried load to lower Move, got ${nextNoCarry.pillars.move.score} -> ${nextWithCarry.pillars.move.score}`,
+  );
+});
+
+test("the carried-over action does not double-count as a same-day action on N+1", () => {
+  const dayNext = baseDay({ date: DAY_N1 });
+  // The day-N action object is still present in the actions list on N+1 (the
+  // app keeps full executable-action history) but it is dated day N.
+  const appliedOnNext = applyActionsToDay(dayNext, {
+    workoutSessions: [heavyWorkout(DAY_N)],
+    loggedMeals: [meal(DAY_N, 50, 10, 400)],
+    protocolCompletions: [protocol(DAY_N, { breathworkDone: true })],
+  });
+  // Date-gating must drop it: today's raw inputs are untouched, so it lives
+  // ONLY in history and is never re-applied a second time.
+  assert.deepEqual(appliedOnNext, dayNext);
+});
