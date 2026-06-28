@@ -231,6 +231,55 @@ function stubPremiumSubscription(tier: "athlete" | "longevity") {
     });
 }
 
+/**
+ * Models a user whose denormalized `entitlement` still reads as a paid tier but
+ * whose Stripe subscription has lapsed (cancelled / past_due / unpaid).
+ *
+ * `activeSubscriptionForCustomer` only matches rows with
+ * `status IN ('active', 'trialing')` (the ENTITLED_STATUSES contract), so a
+ * cancelled or past_due subscription is filtered out by the SQL and the query
+ * returns zero rows. reconcileEntitlement then derives "free", writes it back,
+ * and the gate must 402 on the SAME request — even though the cached column
+ * said "athlete" when the request began.
+ *
+ *   1st execute — stripeSchemaReady → the stripe schema exists
+ *   2nd execute — activeSubscriptionForCustomer → no entitling subscription
+ */
+function stubLapsedSubscription() {
+  dbExecuteMock
+    .mockResolvedValueOnce({ rows: [{ t: "stripe.subscriptions" }] })
+    .mockResolvedValueOnce({ rows: [] });
+}
+
+/**
+ * Models the "cancel at period end, grace period already lapsed" case: the
+ * synced row is still `active` (a delayed/lost cancellation webhook left it
+ * that way) but `cancel_at_period_end` is true and `current_period_end` is in
+ * the past. stripeRowTier downgrades this to "free" so access closes once the
+ * paid period actually ends.
+ *
+ *   1st execute — stripeSchemaReady → the stripe schema exists
+ *   2nd execute — activeSubscriptionForCustomer → active row, period lapsed
+ */
+function stubGracePeriodLapsed(tier: "athlete" | "longevity") {
+  dbExecuteMock
+    .mockResolvedValueOnce({ rows: [{ t: "stripe.subscriptions" }] })
+    .mockResolvedValueOnce({
+      rows: [
+        {
+          subscription_id: `sub_${tier}`,
+          status: "active",
+          current_period_end: Math.floor(Date.now() / 1000) - 86_400,
+          cancel_at_period_end: true,
+          price_id: `price_${tier}`,
+          unit_amount: 1990,
+          currency: "eur",
+          tier,
+        },
+      ],
+    });
+}
+
 // ---------------------------------------------------------------------------
 // Test app factory
 // ---------------------------------------------------------------------------
@@ -312,6 +361,48 @@ describe("GET /api/coach/summary — premium gate", () => {
       focusLine: expect.stringContaining("Longevity"),
     });
   });
+
+  it("returns 402 when an athlete's subscription has been cancelled mid-session", async () => {
+    // The user row still says "athlete", but the active-subscription query
+    // returns nothing (the cancelled row is excluded by ENTITLED_STATUSES).
+    stubLapsedSubscription();
+    const client = buildApp(makePremiumUser("athlete"));
+    const res = await client.get("/api/coach/summary");
+
+    expect(res.status).toBe(402);
+    expect(res.body).toMatchObject({ error: "upgrade_required" });
+  });
+
+  it("returns 402 when an athlete's subscription is past_due", async () => {
+    // past_due / unpaid are also excluded by the active-subscription SQL, so
+    // reconciliation downgrades the cached "athlete" tier to "free".
+    stubLapsedSubscription();
+    const client = buildApp(makePremiumUser("athlete"));
+    const res = await client.get("/api/coach/summary");
+
+    expect(res.status).toBe(402);
+    expect(res.body).toMatchObject({ error: "upgrade_required" });
+  });
+
+  it("returns 402 when a longevity subscription has lapsed", async () => {
+    stubLapsedSubscription();
+    const client = buildApp(makePremiumUser("longevity"));
+    const res = await client.get("/api/coach/summary");
+
+    expect(res.status).toBe(402);
+    expect(res.body).toMatchObject({ error: "upgrade_required" });
+  });
+
+  it("returns 402 once a cancel-at-period-end grace period has lapsed", async () => {
+    // Row is still `active` (delayed cancellation webhook) but cancel_at_period_end
+    // is true and current_period_end is in the past → stripeRowTier → free.
+    stubGracePeriodLapsed("athlete");
+    const client = buildApp(makePremiumUser("athlete"));
+    const res = await client.get("/api/coach/summary");
+
+    expect(res.status).toBe(402);
+    expect(res.body).toMatchObject({ error: "upgrade_required" });
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -374,6 +465,15 @@ describe("GET /api/pillar/:key/protocol — premium gate", () => {
 
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ key: "mind", tier: "longevity" });
+  });
+
+  it("returns 402 on the protocol when an athlete's subscription lapsed mid-session", async () => {
+    stubLapsedSubscription();
+    const client = buildApp(makePremiumUser("athlete"));
+    const res = await client.get("/api/pillar/recover/protocol");
+
+    expect(res.status).toBe(402);
+    expect(res.body).toMatchObject({ error: "upgrade_required" });
   });
 
   it("returns 400 for an invalid pillar key even when user is premium", async () => {
