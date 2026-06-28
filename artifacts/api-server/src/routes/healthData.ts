@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { and, desc, eq, gte, lt } from "drizzle-orm";
+import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
 import {
   db,
   rawHealthDataTable,
@@ -236,10 +236,34 @@ router.post("/import", requireConsent("health_metrics"), async (req, res) => {
     rawPayloadJson: body.samples,
   });
 
-  // 2. Normalize into canonical health_metrics.
+  // 2. Normalize into canonical health_metrics. Upsert on the sample's natural
+  // identity (user, provider, metricType, startTime) so re-importing the same
+  // window — e.g. after a delete -> reconnect resets the sync anchor to 90 days
+  // ago — overwrites the existing row instead of inserting a duplicate that
+  // would double-count in the daily summary and score.
   const { metrics, dates } = normalizeSamples(userId, body.provider, body.samples);
   if (metrics.length) {
-    await db.insert(healthMetricsTable).values(metrics);
+    await db
+      .insert(healthMetricsTable)
+      .values(metrics)
+      .onConflictDoUpdate({
+        target: [
+          healthMetricsTable.userId,
+          healthMetricsTable.provider,
+          healthMetricsTable.metricType,
+          healthMetricsTable.startTime,
+        ],
+        set: {
+          value: sql`excluded.value`,
+          unit: sql`excluded.unit`,
+          endTime: sql`excluded.end_time`,
+          timezone: sql`excluded.timezone`,
+          sourceDevice: sql`excluded.source_device`,
+          sourceApp: sql`excluded.source_app`,
+          qualityScore: sql`excluded.quality_score`,
+          metadataJson: sql`excluded.metadata_json`,
+        },
+      });
   }
 
   // 3. Re-aggregate every affected day into daily_health_summary.

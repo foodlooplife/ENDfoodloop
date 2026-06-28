@@ -216,13 +216,61 @@ describe("normalizeSamples", () => {
   });
 
   it("handles 100-sample batch without errors", () => {
+    // Distinct instants so each sample is its own upsert key (real time-series).
     const samples: RawSample[] = Array.from({ length: 100 }, (_, i) => ({
       metricType: "steps",
       value: 100 + i,
-      startTime: `2026-06-${String(1 + (i % 28)).padStart(2, "0")}T08:00:00Z`,
+      startTime: `2026-06-${String(1 + (i % 28)).padStart(2, "0")}T${String(i % 24).padStart(2, "0")}:${String(i % 60).padStart(2, "0")}:00Z`,
     }));
     const { metrics } = normalizeSamples("user-1", "apple_health", samples);
     expect(metrics.length).toBe(100);
+  });
+
+  // The DB upsert key is (userId, provider, metricType, startTime). Two samples
+  // in one batch that collapse to the same key would make Postgres reject the
+  // ON CONFLICT DO UPDATE ("cannot affect row a second time"), so the batch is
+  // pre-deduped here with the last sample winning.
+  it("dedupes batch rows that share the upsert key (same metric + instant)", () => {
+    const { metrics } = normalizeSamples("user-1", "apple_health", [
+      makeSample({ metricType: "steps", value: 5000, startTime: "2026-06-28T08:00:00Z" }),
+      makeSample({ metricType: "steps", value: 8000, startTime: "2026-06-28T08:00:00Z" }),
+    ]);
+    expect(metrics.length).toBe(1);
+    expect(metrics[0].value).toBe(8000); // last write wins
+  });
+
+  it("dedupes missing-startTime samples that both fall to the noon fallback", () => {
+    const { metrics } = normalizeSamples("user-1", "apple_health", [
+      { metricType: "weight", value: 80, startTime: null, unit: "kg" },
+      { metricType: "weight", value: 79.5, startTime: null, unit: "kg" },
+    ]);
+    expect(metrics.length).toBe(1);
+    expect(metrics[0].value).toBe(79.5);
+  });
+
+  it("keeps same-metric samples at distinct instants (real time-series)", () => {
+    const { metrics } = normalizeSamples("user-1", "apple_health", [
+      makeSample({ metricType: "steps", value: 5000, startTime: "2026-06-28T08:00:00Z" }),
+      makeSample({ metricType: "steps", value: 3000, startTime: "2026-06-28T16:00:00Z" }),
+    ]);
+    expect(metrics.length).toBe(2);
+  });
+
+  // Re-importing the same window must produce byte-identical rows so the DB
+  // upsert overwrites in place rather than appending duplicates that would
+  // double-count in the daily summary after a delete -> reconnect cycle.
+  it("is idempotent: re-normalizing the same samples yields identical rows", () => {
+    const raw: RawSample[] = [
+      makeSample({ metricType: "steps", value: 9500, startTime: "2026-06-28T08:00:00Z" }),
+      makeSample({ metricType: "hrv", value: 62, startTime: "2026-06-28T06:30:00Z" }),
+      makeSample({ metricType: "sleep_duration", value: 7, unit: "h", startTime: "2026-06-28T00:30:00Z" }),
+    ];
+    const first = normalizeSamples("user-1", "apple_health", raw);
+    const second = normalizeSamples("user-1", "apple_health", raw);
+    expect(second.metrics.length).toBe(first.metrics.length);
+    const key = (m: (typeof first.metrics)[number]) =>
+      `${m.metricType}|${(m.startTime as Date).toISOString()}|${m.value}`;
+    expect(second.metrics.map(key).sort()).toEqual(first.metrics.map(key).sort());
   });
 });
 

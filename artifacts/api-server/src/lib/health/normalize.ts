@@ -154,7 +154,13 @@ export function normalizeSamples(
   provider: string,
   samples: RawSample[],
 ): { metrics: InsertHealthMetric[]; dates: Set<string> } {
-  const metrics: InsertHealthMetric[] = [];
+  // Keyed by the natural sample identity (metricType + startTime instant) so a
+  // single import batch never carries two rows that collide on the upsert key —
+  // Postgres rejects an ON CONFLICT DO UPDATE that would touch a row twice. The
+  // last sample for an identity wins, which matches the upsert's own semantics.
+  // (userId + provider are constant within a batch, so they're left out of the
+  // in-memory key.)
+  const byKey = new Map<string, InsertHealthMetric>();
   const dates = new Set<string>();
 
   for (const s of samples) {
@@ -169,7 +175,8 @@ export function normalizeSamples(
     const startTime = s.startTime
       ? new Date(s.startTime)
       : new Date(`${date}T12:00:00.000Z`);
-    metrics.push({
+    const key = `${metric}|${startTime.toISOString()}`;
+    byKey.set(key, {
       userId,
       provider,
       metricType: metric,
@@ -185,7 +192,7 @@ export function normalizeSamples(
     });
   }
 
-  return { metrics, dates };
+  return { metrics: [...byKey.values()], dates };
 }
 
 interface MetricRow {
