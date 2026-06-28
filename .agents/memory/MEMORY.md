@@ -18,3 +18,5 @@
 - [Server-side Biological Score pipeline](server-score-pipeline.md) — score runs server+app off shared @workspace/score-engine (never fork); raw→metrics→summary→scores→recs; neutral baselines; orval coerces dates→Date (slice back); useServerScore demo fallback.
 - [stripe-replit-sync quirks](stripe-replit-sync-quirks.md) — credential proxy uses `settings.secret`+`x-replit-token` header; must be esbuild-external; use syncProducts/syncPrices not syncBackfill.
 - [Analytics & error monitoring](analytics-monitoring.md) — PostHog+Sentry via plain fetch (no SDKs: @sentry/node's OTEL breaks drizzle peer resolution); consent-gated, health-scrubbed, no-op without keys.
+- [Metro static require](metro-static-require.md) — guarded native-module loading must use string-literal require per module, not require(variable); typecheck passes but Metro bundle fails. Verify the bundle, not just tsc.
+- [Stale workspace symlinks](stale-workspace-symlinks.md) — "Cannot find module @workspace/X" in a leaf can mean the pnpm node_modules symlink is missing despite lockfile having it; `pnpm install` relinks.

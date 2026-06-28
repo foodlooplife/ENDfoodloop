@@ -18,6 +18,8 @@ import {
   ImportHealthDataResponse,
   SyncHealthDataBody,
   SyncHealthDataResponse,
+  DeleteHealthDataBody,
+  DeleteHealthDataResponse,
   ListHealthMetricsResponse,
   GetHealthSummaryTodayResponse,
   GetHealthSummaryByDateResponse,
@@ -139,6 +141,87 @@ router.post("/disconnect", requireConsent("wearable_sync"), async (req, res) => 
   }
   await writeAudit(userId, "health_source_disconnected", body.provider);
   res.json(DisconnectHealthSourceResponse.parse(row));
+});
+
+// ----- Delete imported data (GDPR / user control) -----
+// Always available to the user, even if a consent was revoked, so they can
+// always erase what was imported. Resets the connection but keeps the row.
+router.post("/delete", async (req, res) => {
+  const userId = req.dbUser!.id;
+  const body = DeleteHealthDataBody.parse(req.body);
+
+  // Determine which days are affected before we delete the metrics.
+  const metricRows = await db
+    .select({ startTime: healthMetricsTable.startTime })
+    .from(healthMetricsTable)
+    .where(
+      and(
+        eq(healthMetricsTable.userId, userId),
+        eq(healthMetricsTable.provider, body.provider),
+      ),
+    );
+  const affectedSet = new Set<string>();
+  for (const r of metricRows) {
+    if (r.startTime) affectedSet.add(r.startTime.toISOString().slice(0, 10));
+  }
+  const affected = [...affectedSet];
+
+  // Delete normalized metrics + raw payloads for this provider.
+  const deletedMetrics = await db
+    .delete(healthMetricsTable)
+    .where(
+      and(
+        eq(healthMetricsTable.userId, userId),
+        eq(healthMetricsTable.provider, body.provider),
+      ),
+    )
+    .returning({ id: healthMetricsTable.id });
+  const deletedRaw = await db
+    .delete(rawHealthDataTable)
+    .where(
+      and(
+        eq(rawHealthDataTable.userId, userId),
+        eq(rawHealthDataTable.provider, body.provider),
+      ),
+    )
+    .returning({ id: rawHealthDataTable.id });
+
+  // Re-aggregate the affected days from whatever metrics remain (other
+  // providers), then recompute scores.
+  for (const date of affected) {
+    await aggregateDate(userId, date);
+  }
+  const scores = affected.length
+    ? await recomputeScoresForUser(userId, affected)
+    : [];
+
+  // Reset the connection row (kept so the user can re-import) and clear sync.
+  await db
+    .update(healthConnectionsTable)
+    .set({ status: "disconnected", lastSyncAt: null, updatedAt: new Date() })
+    .where(
+      and(
+        eq(healthConnectionsTable.userId, userId),
+        eq(healthConnectionsTable.provider, body.provider),
+      ),
+    );
+
+  await writeAudit(userId, "health_data_deleted", body.provider, {
+    rawDeleted: deletedRaw.length,
+    metricsDeleted: deletedMetrics.length,
+    daysAffected: affected,
+  });
+
+  res.json(
+    DeleteHealthDataResponse.parse({
+      provider: body.provider,
+      rawDeleted: deletedRaw.length,
+      metricsDeleted: deletedMetrics.length,
+      daysAffected: affected,
+      summariesUpserted: affected.length,
+      scoresRecomputed: scores.length,
+    }),
+  );
 });
 
 // ----- Import (raw -> normalized -> aggregated -> scored) -----

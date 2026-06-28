@@ -47,10 +47,10 @@ export default function ProfileScreen() {
     sources,
     audit,
     toggleConsent,
-    toggleSource,
     exportData,
     deleteAccount,
   } = usePrivacyCenter();
+  const connectedCount = sources.filter((s) => s.connected).length;
 
   const onExport = React.useCallback(async () => {
     try {
@@ -188,40 +188,27 @@ export default function ProfileScreen() {
         </View>
 
         {/* Data sources */}
-        <SectionLabel icon="link" title="Datenquellen" subtitle="Wearables & Health-Apps verbinden" />
+        <SectionLabel icon="link" title="Datenquellen" subtitle="Apps & Geräte verbinden" />
         <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
-          {sources.map((s, i) => (
-            <View
-              key={s.id}
-              style={[
-                styles.sourceRow,
-                i < sources.length - 1 && { borderBottomColor: c.border, borderBottomWidth: StyleSheet.hairlineWidth },
-              ]}
-            >
-              <View style={[styles.sourceIcon, { backgroundColor: c.backgroundAlt }]}>
-                <Feather name="activity" size={16} color={c.indigo} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: c.ink }}>
-                  {s.name}
-                </Text>
-                <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary }}>
-                  {s.connected ? `Verbunden · ${s.lastSync ?? ""}` : "Nicht verbunden"} · Zuverlässigkeit {Math.round(s.reliability * 100)}%
-                </Text>
-              </View>
-              <Pressable
-                onPress={() => toggleSource(s.id)}
-                style={[
-                  styles.sourceBtn,
-                  { backgroundColor: s.connected ? withAlpha(c.green, 0.12) : c.ink },
-                ]}
-              >
-                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: s.connected ? c.green : "#fff" }}>
-                  {s.connected ? "Aktiv" : "Verbinden"}
-                </Text>
-              </Pressable>
+          <Pressable
+            onPress={() => router.push("/connected-apps")}
+            style={({ pressed }) => [styles.sourceRow, pressed && { opacity: 0.9 }]}
+          >
+            <View style={[styles.sourceIcon, { backgroundColor: c.backgroundAlt }]}>
+              <Feather name="heart" size={16} color={c.ink} />
             </View>
-          ))}
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: c.ink }}>
+                Apps & Geräte verwalten
+              </Text>
+              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary }}>
+                {connectedCount > 0
+                  ? `${connectedCount} ${connectedCount === 1 ? "Quelle" : "Quellen"} verbunden`
+                  : "Apple Health, Health Connect & mehr"}
+              </Text>
+            </View>
+            <Feather name="chevron-right" size={18} color={c.tertiary} />
+          </Pressable>
         </View>
 
         {/* Audit log */}

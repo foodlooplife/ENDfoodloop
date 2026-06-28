@@ -136,6 +136,7 @@ function RootLayoutNav() {
           name="recovery"
           options={{ title: "Recovery Mode", presentation: "card" }}
         />
+        <Stack.Screen name="connected-apps" options={{ headerShown: false, presentation: "card" }} />
         <Stack.Screen name="autopilot" options={{ headerShown: false, presentation: "card" }} />
         <Stack.Screen name="protocol/[id]" options={{ headerShown: false, presentation: "modal" }} />
         <Stack.Screen name="shop" options={{ headerShown: false, presentation: "card" }} />

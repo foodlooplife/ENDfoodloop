@@ -545,6 +545,19 @@ export interface HealthSyncResult {
   scoresRecomputed: number;
 }
 
+export interface HealthDeleteInput {
+  provider: HealthProvider;
+}
+
+export interface HealthDeleteResult {
+  provider: string;
+  rawDeleted: number;
+  metricsDeleted: number;
+  daysAffected: string[];
+  summariesUpserted: number;
+  scoresRecomputed: number;
+}
+
 export interface ScorePoint {
   date: string;
   total: number;

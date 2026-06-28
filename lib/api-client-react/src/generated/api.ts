@@ -33,6 +33,8 @@ import type {
   GetScoreExplanationParams,
   HealthConnectInput,
   HealthConnection,
+  HealthDeleteInput,
+  HealthDeleteResult,
   HealthDisconnectInput,
   HealthImportInput,
   HealthImportResult,
@@ -2000,6 +2002,77 @@ export const useSyncHealthData = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getSyncHealthDataMutationOptions(options));
+    }
+
+export const getDeleteHealthDataUrl = () => {
+
+
+
+
+  return `/api/health/delete`
+}
+
+/**
+ * Permanently deletes the stored raw samples and normalized metrics for the given provider, then re-aggregates and recomputes the affected days. The connection row itself is kept (status reset) so the user can re-import.
+ * @summary Delete all imported health data for a provider
+ */
+export const deleteHealthData = async (healthDeleteInput: HealthDeleteInput, options?: RequestInit): Promise<HealthDeleteResult> => {
+
+  return customFetch<HealthDeleteResult>(getDeleteHealthDataUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(healthDeleteInput)
+  }
+);}
+
+
+
+
+export const getDeleteHealthDataMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteHealthData>>, TError,{data: BodyType<HealthDeleteInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteHealthData>>, TError,{data: BodyType<HealthDeleteInput>}, TContext> => {
+
+const mutationKey = ['deleteHealthData'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteHealthData>>, {data: BodyType<HealthDeleteInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  deleteHealthData(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteHealthDataMutationResult = NonNullable<Awaited<ReturnType<typeof deleteHealthData>>>
+    export type DeleteHealthDataMutationBody = BodyType<HealthDeleteInput>
+    export type DeleteHealthDataMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Delete all imported health data for a provider
+ */
+export const useDeleteHealthData = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteHealthData>>, TError,{data: BodyType<HealthDeleteInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteHealthData>>,
+        TError,
+        {data: BodyType<HealthDeleteInput>},
+        TContext
+      > => {
+      return useMutation(getDeleteHealthDataMutationOptions(options));
     }
 
 export const getListHealthMetricsUrl = (params?: ListHealthMetricsParams,) => {

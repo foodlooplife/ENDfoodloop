@@ -32,6 +32,8 @@ export * from './getScoreExplanationParams';
 export * from './healthConnectInput';
 export * from './healthConnection';
 export * from './healthConnectionStatus';
+export * from './healthDeleteInput';
+export * from './healthDeleteResult';
 export * from './healthDisconnectInput';
 export * from './healthImportInput';
 export * from './healthImportResult';

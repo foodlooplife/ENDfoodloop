@@ -565,6 +565,24 @@ export const SyncHealthDataResponse = zod.object({
 
 
 /**
+ * Permanently deletes the stored raw samples and normalized metrics for the given provider, then re-aggregates and recomputes the affected days. The connection row itself is kept (status reset) so the user can re-import.
+ * @summary Delete all imported health data for a provider
+ */
+export const DeleteHealthDataBody = zod.object({
+  "provider": zod.enum(['apple_health', 'google_health_connect', 'whoop', 'garmin', 'fitbit', 'oura', 'strava', 'manual']).describe('Health data source provider')
+})
+
+export const DeleteHealthDataResponse = zod.object({
+  "provider": zod.string(),
+  "rawDeleted": zod.number(),
+  "metricsDeleted": zod.number(),
+  "daysAffected": zod.array(zod.string()),
+  "summariesUpserted": zod.number(),
+  "scoresRecomputed": zod.number()
+})
+
+
+/**
  * @summary List normalized health metrics
  */
 export const ListHealthMetricsQueryParams = zod.object({

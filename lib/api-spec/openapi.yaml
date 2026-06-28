@@ -646,6 +646,34 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /health/delete:
+    post:
+      operationId: deleteHealthData
+      tags: [health]
+      summary: Delete all imported health data for a provider
+      description: >-
+        Permanently deletes the stored raw samples and normalized metrics for the
+        given provider, then re-aggregates and recomputes the affected days. The
+        connection row itself is kept (status reset) so the user can re-import.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HealthDeleteInput"
+      responses:
+        "200":
+          description: Delete result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthDeleteResult"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /health/metrics:
     get:
       operationId: listHealthMetrics
@@ -2058,6 +2086,37 @@ components:
       required:
         - syncedAt
         - daysAggregated
+        - scoresRecomputed
+    HealthDeleteInput:
+      type: object
+      properties:
+        provider:
+          $ref: "#/components/schemas/HealthProvider"
+      required:
+        - provider
+    HealthDeleteResult:
+      type: object
+      properties:
+        provider:
+          type: string
+        rawDeleted:
+          type: integer
+        metricsDeleted:
+          type: integer
+        daysAffected:
+          type: array
+          items:
+            type: string
+        summariesUpserted:
+          type: integer
+        scoresRecomputed:
+          type: integer
+      required:
+        - provider
+        - rawDeleted
+        - metricsDeleted
+        - daysAffected
+        - summariesUpserted
         - scoresRecomputed
 
     # ----- Score explanation -----

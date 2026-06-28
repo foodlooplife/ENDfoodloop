@@ -14,9 +14,30 @@
       "backgroundColor": "#F5F5F7"
     },
     "ios": {
-      "supportsTablet": false
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSHealthShareUsageDescription": "FoodLoop liest deine Health-Daten (Schritte, Schlaf, Herzfrequenz, HRV u. a.), um deinen Biological Score zu berechnen und dir Empfehlungen zu geben.",
+        "NSHealthUpdateUsageDescription": "FoodLoop benötigt Zugriff auf Apple Health, um deine Gesundheitsdaten zu synchronisieren."
+      },
+      "entitlements": {
+        "com.apple.developer.healthkit": true
+      }
     },
-    "android": {},
+    "android": {
+      "permissions": [
+        "android.permission.health.READ_STEPS",
+        "android.permission.health.READ_ACTIVE_CALORIES_BURNED",
+        "android.permission.health.READ_EXERCISE",
+        "android.permission.health.READ_SLEEP",
+        "android.permission.health.READ_RESTING_HEART_RATE",
+        "android.permission.health.READ_HEART_RATE_VARIABILITY",
+        "android.permission.health.READ_RESPIRATORY_RATE",
+        "android.permission.health.READ_OXYGEN_SATURATION",
+        "android.permission.health.READ_VO2_MAX",
+        "android.permission.health.READ_WEIGHT",
+        "android.permission.health.READ_BODY_FAT"
+      ]
+    },
     "web": {
       "favicon": "./assets/images/icon.png"
     },
@@ -35,7 +56,16 @@
           "icon": "./assets/images/icon.png",
           "color": "#000000"
         }
-      ]
+      ],
+      [
+        "react-native-health",
+        {
+          "isClinicalDataEnabled": false,
+          "healthSharePermission": "FoodLoop liest deine Health-Daten (Schritte, Schlaf, Herzfrequenz, HRV u. a.), um deinen Biological Score zu berechnen.",
+          "healthUpdatePermission": "FoodLoop benötigt Zugriff auf Apple Health, um deine Gesundheitsdaten zu synchronisieren."
+        }
+      ],
+      "react-native-health-connect"
     ],
     "experiments": {
       "typedRoutes": true,
