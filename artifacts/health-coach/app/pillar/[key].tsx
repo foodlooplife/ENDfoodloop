@@ -58,14 +58,15 @@ import {
   windDownPlan,
 } from "@/lib/pillarEngines";
 import {
-  buildMealPlan,
-  CALORIE_TARGET,
-  FIBER_TARGET,
-  MealType,
+  buildDayMealPlan,
+  buildShoppingList,
+  buildWeekMealPlan,
+  dietTagFromStyle,
+  foodToRecovery,
+  macroTargets,
+  MealPlanOptions,
   PlannedMeal,
-  PROTEIN_TARGET,
-  weakestPillarFrom,
-} from "@/lib/mealPlanner";
+} from "@/lib/fuelPlanner";
 import { checkSafety, MEDICAL_RESPONSE, RED_FLAG_RESPONSE } from "@/lib/coach";
 import {
   RUN_KIND_META,
@@ -86,7 +87,6 @@ import { PILLAR_META } from "@/lib/scoreEngine";
 import {
   DayMetrics,
   Exercise,
-  FoodItem,
   FoodLog,
   MealFavorite,
   MetricBreakdown,
@@ -818,34 +818,49 @@ function FuelFeatures({
   score: ScoreResult;
 }) {
   const c = useColors();
-  const { loggedMeals, logMeal, removeMeal } = useFoodLoop();
+  const { loggedMeals, logMeal, removeMeal, profile } = useFoodLoop();
   const macro = macroSplit(today);
   const micro = micronutrients(today);
   const supps = supplementIntelligence(today, micro);
   const chrono = chronoNutrition(today);
   const peri = periWorkout(today);
+  const targets = macroTargets(today, profile.primaryGoal);
+  const f2r = foodToRecovery(today);
   const track = view === "track";
   const plan = view === "plan";
 
-  const weakest = weakestPillarFrom({
-    recover: score.pillars.recover.score,
-    move: score.pillars.move.score,
-    fuel: score.pillars.fuel.score,
-    mind: score.pillars.mind.score,
-  });
+  const weakPillar = (Object.keys(score.pillars) as PillarKey[]).sort(
+    (a, b) => score.pillars[a].score - score.pillars[b].score,
+  )[0];
 
   const todaysMeals = loggedMeals.filter((m) => m.date === today.date);
 
   return (
     <>
-      {plan && <MealPlanner today={today} weakest={weakest} />}
-
-      {track && <FuelTracker today={today} />}
-
       {track && (
       <>
-      <FeatureSection icon="camera" title="Foto-Logging" tag="INTERAKTIV" summary="Mahlzeit erkennen oder selbst eingeben — Makros fließen live in deinen Score.">
+      <FeatureSection icon="target" title="Makro-Tracker" tag="LIVE" summary={`${targets.calories} / ${targets.calorieTarget} kcal · noch ${targets.remainingProtein} g Protein`} defaultOpen>
+        <Text style={[styles.bodyText, { color: c.secondary }]}>
+          Zielwerte für {targets.goalLabel}. Soll vs. Ist — alles Geloggte fließt live in den Biological Score.
+        </Text>
+        <View style={{ gap: 14, marginTop: 4 }}>
+          <MacroTargetRow label="Kalorien" unit="kcal" value={targets.calories} target={targets.calorieTarget} pct={targets.caloriePct} />
+          <MacroTargetRow label="Protein" unit="g" value={targets.protein} target={targets.proteinTarget} pct={targets.proteinPct} />
+          <MacroTargetRow label="Kohlenhydrate" unit="g" value={targets.carbs} target={targets.carbsTarget} pct={targets.carbsPct} />
+          <MacroTargetRow label="Fett" unit="g" value={targets.fat} target={targets.fatTarget} pct={targets.fatPct} />
+        </View>
+        <Callout icon="zap" text={targets.remainingProtein > 0 ? `Noch ${targets.remainingProtein} g Protein & ${targets.remainingCalories} kcal bis zum Tagesziel.` : "Protein-Ziel erreicht — stark für Regeneration & Muskelaufbau."} />
+      </FeatureSection>
 
+      <FoodSearchAdd />
+
+      <HydrationTracker today={today} />
+
+      <CaffeineTracker today={today} recoverScore={score.pillars.recover.score} />
+
+      <SupplementTracker today={today} supps={supps} />
+
+      <FeatureSection icon="camera" title="Foto-Logging" tag="INTERAKTIV" summary="Mahlzeit erkennen oder selbst eingeben — Makros fließen live in deinen Score." defaultOpen>
         <Text style={[styles.bodyText, { color: c.secondary }]}>
           Wähle eine erkannte Mahlzeit (Demo) oder gib eine eigene ein. Protein & Ballaststoffe erhöhen Fuel und damit den Biological Score.
         </Text>
@@ -926,6 +941,20 @@ function FuelFeatures({
 
       {plan && (
       <>
+      <MealPlanner today={today} profile={profile} weakPillar={weakPillar} />
+
+      <FeatureSection icon="moon" title="Food-to-Recovery" tag="VERKNÜPFT" summary={f2r.headline} defaultOpen>
+        <Text style={[styles.bodyText, { color: c.secondary }]}>{f2r.detail}</Text>
+        <View style={[styles.f2rRow, { borderColor: c.border }]}>
+          {f2r.signals.map((s) => (
+            <View key={s.label} style={styles.f2rSignal}>
+              <StatusPill label={s.status === "gut" ? "gut" : s.status === "ok" ? "ok" : "achten"} tone={s.status === "gut" ? "good" : s.status === "ok" ? "neutral" : "warn"} />
+              <Text style={[styles.f2rLabel, { color: c.secondary }]}>{s.label}</Text>
+            </View>
+          ))}
+        </View>
+      </FeatureSection>
+
       <FeatureSection icon="package" title="Supplement-Intelligenz" summary={supps.length ? `${supps.length} priorisierte Empfehlungen.` : "Keine Lücken — keine Supplemente nötig."}>
         {supps.length ? (
           <View style={{ gap: 12 }}>
@@ -941,6 +970,16 @@ function FuelFeatures({
                 </View>
               </View>
             ))}
+            <Pressable
+              onPress={() => { tapFeedback(); router.push("/shop" as any); }}
+              style={({ pressed }) => [styles.scoreToCart, { backgroundColor: c.ink, opacity: pressed ? 0.85 : 1 }]}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.nextLabel, { color: withAlpha("#ffffff", 0.6) }]}>Score-to-Cart</Text>
+                <Text style={[styles.nextText, { color: "#fff" }]}>Passende Produkte im Shop ansehen</Text>
+              </View>
+              <Feather name="shopping-bag" size={17} color="#fff" />
+            </Pressable>
           </View>
         ) : (
           <Callout icon="check" text="Deine Nährstoffabdeckung ist solide — Supplemente aktuell nicht erforderlich." />
@@ -982,378 +1021,364 @@ function FuelFeatures({
   );
 }
 
-// ---- Fuel: deterministic daily meal plan (ranked by weakest pillar) --------
-function MealPlanner({ today, weakest }: { today: DayMetrics; weakest: PillarKey }) {
-  const c = useColors();
-  const { addFoodLog, foodLogs } = useFoodLoop();
-
-  const meal = buildMealPlan(today, weakest);
-  const weakestLabel = PILLAR_META[weakest].label;
-
-  const loggedFoodIds = new Set(
-    foodLogs.filter((f) => f.date === today.date).map((f) => `${f.mealType}::${f.foodItemId}`),
-  );
-  const isMealLogged = (m: PlannedMeal) =>
-    m.foods.every((pf) => loggedFoodIds.has(`${m.mealType}::${pf.food.id}`));
-
-  const logMealPlan = (m: PlannedMeal) => {
-    tapFeedback();
-    for (const pf of m.foods) {
-      addFoodLog({
-        foodItemId: pf.food.id,
-        name: pf.food.name,
-        mealType: m.mealType,
-        servings: pf.servings,
-        protein: Math.round(pf.food.protein * pf.servings),
-        carbs: Math.round(pf.food.carbs * pf.servings),
-        fat: Math.round(pf.food.fat * pf.servings),
-        fiber: Math.round(pf.food.fiber * pf.servings),
-        calories: Math.round(pf.food.calories * pf.servings),
-      });
-    }
-  };
-
-  return (
-    <FeatureSection
-      icon="calendar"
-      title="Tagesplan"
-      tag="PLAN"
-      summary={meal.note}
-      defaultOpen
-    >
-      <Callout
-        emphasis
-        icon="target"
-        text={`Heute ausgerichtet auf ${weakestLabel} — dein aktuell schwächster Pillar.`}
-      />
-
-      <View style={styles.planTotals}>
-        <PlanTotal label="Protein" value={`${meal.totalProtein}`} target={`${meal.proteinTarget}g`} />
-        <PlanTotal label="Ballast." value={`${meal.totalFiber}`} target={`${meal.fiberTarget}g`} />
-        <PlanTotal label="Kalorien" value={`${meal.totalCalories}`} target={`${meal.calorieTarget}`} />
-      </View>
-
-      <View style={{ gap: 12, marginTop: 4 }}>
-        {meal.meals.map((m) => {
-          const done = isMealLogged(m);
-          return (
-            <View key={m.mealType} style={[styles.planMeal, { borderColor: c.border }]}>
-              <View style={styles.rowBetween}>
-                <Text style={[styles.planMealTitle, { color: c.ink }]}>{m.title}</Text>
-                <Text style={[styles.planMealMacros, { color: c.tertiary }]}>
-                  {m.protein}g P · {m.fiber}g B · {m.calories} kcal
-                </Text>
-              </View>
-              <View style={{ gap: 4, marginTop: 8 }}>
-                {m.foods.map((pf) => (
-                  <View key={pf.food.id} style={styles.rowBetween}>
-                    <Text style={[styles.planFood, { color: c.secondary }]} numberOfLines={1}>
-                      {pf.servings > 1 ? `${pf.servings}× ` : ""}{pf.food.name}
-                    </Text>
-                    <Text style={[styles.planFoodServing, { color: c.tertiary }]}>{pf.food.servingLabel}</Text>
-                  </View>
-                ))}
-              </View>
-              <Text style={[styles.planRationale, { color: c.tertiary }]}>{m.rationale}</Text>
-              <Pressable
-                onPress={() => !done && logMealPlan(m)}
-                disabled={done}
-                style={({ pressed }) => [
-                  styles.planLogBtn,
-                  {
-                    backgroundColor: done ? "transparent" : c.ink,
-                    borderColor: done ? c.border : c.ink,
-                    opacity: pressed ? 0.8 : 1,
-                  },
-                ]}
-              >
-                {done ? <Feather name="check" size={13} color={c.tertiary} /> : <Feather name="plus" size={13} color="#fff" />}
-                <Text style={[styles.libBtnText, { color: done ? c.tertiary : "#fff" }]}>
-                  {done ? "Geloggt" : `${m.title} loggen`}
-                </Text>
-              </Pressable>
-            </View>
-          );
-        })}
-      </View>
-      <Text style={[styles.captionText, { color: c.tertiary }]}>
-        Deterministisch aus der Lebensmittel-Bibliothek — geloggte Mahlzeiten fließen sofort in Fuel & deinen Score.
-      </Text>
-    </FeatureSection>
-  );
-}
-
-function PlanTotal({ label, value, target }: { label: string; value: string; target: string }) {
-  const c = useColors();
-  return (
-    <View style={[styles.planTotal, { borderColor: c.border }]}>
-      <Text style={[styles.planTotalLabel, { color: c.tertiary }]}>{label}</Text>
-      <Text style={[styles.planTotalValue, { color: c.ink }]}>{value}</Text>
-      <Text style={[styles.planTotalTarget, { color: c.tertiary }]}>/ {target}</Text>
-    </View>
-  );
-}
-
-// ---- Fuel: per-mealtype food tracker (addFoodLog with servings) ------------
-const MEAL_TYPES: MealType[] = ["Frühstück", "Mittag", "Abend", "Snack"];
-
-function GoalRow({
+function MacroTargetRow({
   label,
+  unit,
   value,
   target,
-  unit,
+  pct,
 }: {
   label: string;
+  unit: string;
   value: number;
   target: number;
-  unit: string;
+  pct: number;
 }) {
   const c = useColors();
-  const pct = target > 0 ? (value / target) * 100 : 0;
-  const reached = value >= target;
   return (
-    <View style={styles.goalRow}>
-      <View style={styles.goalRowHeader}>
-        <Text style={[styles.goalLabel, { color: c.secondary }]}>{label}</Text>
-        <Text style={[styles.goalValue, { color: c.ink }]}>
-          {Math.round(value)}
-          <Text style={{ color: c.tertiary }}>
-            {" / "}
-            {target} {unit}
-          </Text>
-          {reached ? <Text style={{ color: c.ink }}>{"  ✓"}</Text> : null}
+    <View>
+      <View style={styles.rowBetween}>
+        <Text style={[styles.macroTargetLabel, { color: c.ink }]}>{label}</Text>
+        <Text style={[styles.macroTargetVal, { color: c.secondary }]}>
+          {value} / {target} {unit} · {pct}%
         </Text>
       </View>
-      <ProgressBar value={pct} color={c.ink} />
+      <View style={{ marginTop: 6 }}>
+        <ProgressBar value={Math.min(100, pct)} color={c.g1} />
+      </View>
     </View>
   );
 }
 
-function FuelTracker({ today }: { today: DayMetrics }) {
+// Food search & add (uses foodProvider — internal library, no external API).
+function FoodSearchAdd() {
   const c = useColors();
-  const {
-    addFoodLog,
-    foodLogs,
-    removeFoodLog,
-    mealFavorites,
-    saveMealFavorite,
-    removeMealFavorite,
-    logMealFavorite,
-  } = useFoodLoop();
-  const [mealType, setMealType] = useState<MealType>("Frühstück");
+  const { addFoodLog, foodLogs, today } = useFoodLoop();
   const [search, setSearch] = useState("");
-  const [servings, setServings] = useState(1);
-  const [savingFor, setSavingFor] = useState<MealType | null>(null);
-  const [favName, setFavName] = useState("");
-
-  const foods = foodProvider.list({ search }).slice(0, 8);
-  const todays = foodLogs.filter((f) => f.date === today.date);
-
-  const saveFavorite = (mt: MealType) => {
-    const mealFoods = todays.filter((f) => f.mealType === mt);
-    if (!mealFoods.length) return;
-    const name = favName.trim() || mt;
-    saveMealFavorite({
-      name,
-      mealType: mt,
-      foods: mealFoods.map((f) => ({
-        foodItemId: f.foodItemId,
-        name: f.name,
-        servings: f.servings,
-        protein: f.protein,
-        carbs: f.carbs,
-        fat: f.fat,
-        fiber: f.fiber,
-        calories: f.calories,
-      })),
-    });
-    tapFeedback();
-    setSavingFor(null);
-    setFavName("");
-  };
-
-  const totalP = todays.reduce((s, f) => s + f.protein, 0);
-  const totalFi = todays.reduce((s, f) => s + f.fiber, 0);
-  const totalCal = todays.reduce((s, f) => s + f.calories, 0);
-
-  const log = (f: FoodItem) => {
-    tapFeedback();
-    addFoodLog({
-      foodItemId: f.id,
-      name: f.name,
-      mealType,
-      servings,
-      protein: Math.round(f.protein * servings),
-      carbs: Math.round(f.carbs * servings),
-      fat: Math.round(f.fat * servings),
-      fiber: Math.round(f.fiber * servings),
-      calories: Math.round(f.calories * servings),
-    });
-  };
+  const [phNote, setPhNote] = useState<string | null>(null);
+  const results = search.trim().length
+    ? foodProvider.list({ search }).slice(0, 8)
+    : foodProvider.list({}).slice(0, 6);
+  const loggedToday = foodLogs.filter((f) => f.date === today.date);
 
   return (
-    <>
     <FeatureSection
-      icon="edit-3"
-      title="Mahlzeiten-Tracker"
-      tag="INTERAKTIV"
-      summary="Pro Mahlzeit loggen — mit Portionen. Makros fließen live in Fuel & Score."
-      defaultOpen
+      icon="search"
+      title="Lebensmittel suchen"
+      tag="DATENBANK"
+      summary={`${foodProvider.list({}).length} Lebensmittel · per Suche oder Scan hinzufügen.`}
     >
-      <View style={[styles.goalCard, { backgroundColor: c.surfaceSunken, borderColor: c.border }]}>
-        <Text style={[styles.goalTitle, { color: c.ink }]}>Tagesziele</Text>
-        <GoalRow label="Protein" value={totalP} target={PROTEIN_TARGET} unit="g" />
-        <GoalRow label="Ballaststoffe" value={totalFi} target={FIBER_TARGET} unit="g" />
-        <GoalRow label="Kalorien" value={totalCal} target={CALORIE_TARGET} unit="kcal" />
-      </View>
-
-      <View style={styles.trackerChips}>
-        {MEAL_TYPES.map((mt) => (
-          <Pressable
-            key={mt}
-            onPress={() => {
-              tapFeedback();
-              setMealType(mt);
-            }}
-            style={({ pressed }) => [
-              styles.trackerChip,
-              {
-                backgroundColor: mealType === mt ? c.ink : "transparent",
-                borderColor: mealType === mt ? c.ink : c.borderStrong,
-                opacity: pressed ? 0.7 : 1,
-              },
-            ]}
-          >
-            <Text style={[styles.mealChipText, { color: mealType === mt ? "#fff" : c.ink }]}>{mt}</Text>
-          </Pressable>
-        ))}
-      </View>
-
-      <View style={styles.servingRow}>
-        <Text style={[styles.servingLabel, { color: c.secondary }]}>Portionen</Text>
-        <View style={styles.servingStepper}>
-          <Pressable
-            onPress={() => {
-              tapFeedback();
-              setServings((s) => Math.max(1, s - 1));
-            }}
-            hitSlop={8}
-            style={[styles.stepperBtn, { borderColor: c.borderStrong }]}
-          >
-            <Feather name="minus" size={14} color={c.ink} />
-          </Pressable>
-          <Text style={[styles.servingValue, { color: c.ink }]}>{servings}</Text>
-          <Pressable
-            onPress={() => {
-              tapFeedback();
-              setServings((s) => Math.min(6, s + 1));
-            }}
-            hitSlop={8}
-            style={[styles.stepperBtn, { borderColor: c.borderStrong }]}
-          >
-            <Feather name="plus" size={14} color={c.ink} />
-          </Pressable>
-        </View>
-      </View>
-
-      <View style={[styles.searchBox, { backgroundColor: c.surfaceSunken, borderColor: c.border }]}>
+      <View style={[styles.searchBox, { backgroundColor: c.surface, borderColor: c.border }]}>
         <Feather name="search" size={16} color={c.tertiary} />
         <TextInput
           value={search}
           onChangeText={setSearch}
-          placeholder="Lebensmittel suchen…"
+          placeholder="z. B. Skyr, Linsen, Lachs…"
           placeholderTextColor={c.tertiary}
           style={[styles.searchInput, { color: c.ink }]}
         />
       </View>
 
-      <View style={{ gap: 8 }}>
-        {foods.map((f) => (
+      <View style={styles.placeholderRow}>
+        {[
+          { icon: "maximize", label: "Barcode scannen", note: "Barcode-Scan ist in dieser Demo ein Platzhalter — nutze Suche oder manuelle Eingabe." },
+          { icon: "camera", label: "Foto-Analyse", note: "Foto-KI ist in dieser Demo ein Platzhalter — die Foto-Logging-Mahlzeiten unten sind voll funktional." },
+        ].map((b) => (
+          <Pressable
+            key={b.label}
+            onPress={() => { tapFeedback(); setPhNote(b.note); }}
+            style={({ pressed }) => [styles.placeholderBtn, { borderColor: c.borderStrong, opacity: pressed ? 0.6 : 1 }]}
+          >
+            <Feather name={b.icon as any} size={14} color={c.ink} />
+            <Text style={[styles.placeholderText, { color: c.ink }]}>{b.label}</Text>
+            <View style={[styles.demoTag, { backgroundColor: c.surfaceSunken }]}>
+              <Text style={[styles.demoTagText, { color: c.tertiary }]}>DEMO</Text>
+            </View>
+          </Pressable>
+        ))}
+      </View>
+      {phNote ? <Callout icon="info" text={phNote} /> : null}
+
+      <View style={{ gap: 8, marginTop: 4 }}>
+        {results.map((f) => (
           <View key={f.id} style={[styles.loggedRow, { backgroundColor: c.surfaceSunken }]}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.loggedName, { color: c.ink }]}>{f.name}</Text>
               <Text style={[styles.loggedMacros, { color: c.tertiary }]}>
-                {f.category} · {f.servingLabel} · {Math.round(f.protein * servings)}g P · {Math.round(f.calories * servings)} kcal
+                {f.servingLabel} · {f.protein}g P · {f.fiber}g Ballast. · {f.calories} kcal
               </Text>
             </View>
             <Pressable
-              onPress={() => log(f)}
-              style={({ pressed }) => [styles.libBtn, { backgroundColor: c.ink, borderColor: c.ink, opacity: pressed ? 0.8 : 1 }]}
+              onPress={() => {
+                tapFeedback();
+                addFoodLog({
+                  foodItemId: f.id,
+                  name: f.name,
+                  mealType: "Snack",
+                  servings: 1,
+                  protein: f.protein,
+                  carbs: f.carbs,
+                  fat: f.fat,
+                  fiber: f.fiber,
+                  calories: f.calories,
+                });
+              }}
+              hitSlop={8}
+              style={({ pressed }) => [styles.addPill, { backgroundColor: c.ink, opacity: pressed ? 0.8 : 1 }]}
             >
               <Feather name="plus" size={13} color="#fff" />
-              <Text style={[styles.libBtnText, { color: "#fff" }]}>Loggen</Text>
             </Pressable>
           </View>
         ))}
       </View>
+      {loggedToday.length ? (
+        <Callout icon="zap" text={`${loggedToday.length} Lebensmittel heute geloggt · +${loggedToday.reduce((s, f) => s + f.protein, 0)}g Protein — im Score verrechnet. Verwalten im Verlauf.`} />
+      ) : null}
+    </FeatureSection>
+  );
+}
 
+const HYDRATION_STEPS = [
+  { label: "Glas (0,25 L)", amount: 0.25 },
+  { label: "Flasche (0,5 L)", amount: 0.5 },
+];
+
+function HydrationTracker({ today }: { today: DayMetrics }) {
+  const c = useColors();
+  const { fuelIntakes, addFuelIntake, removeFuelIntake } = useFoodLoop();
+  const todays = fuelIntakes.filter((i) => i.date === today.date && i.kind === "hydration");
+  const pct = Math.min(100, Math.round((today.hydration / 2.5) * 100));
+
+  return (
+    <FeatureSection
+      icon="droplet"
+      title="Hydration"
+      tag="LIVE"
+      summary={`${today.hydration.toFixed(1)} / 2,5 L · ${pct}%`}
+    >
+      <View style={{ marginBottom: 12 }}>
+        <ProgressBar value={pct} color={c.g1} />
+      </View>
+      <View style={styles.mealChips}>
+        {HYDRATION_STEPS.map((s) => (
+          <Pressable
+            key={s.label}
+            onPress={() => { tapFeedback(); addFuelIntake({ kind: "hydration", label: s.label, amount: s.amount }); }}
+            style={({ pressed }) => [styles.mealChip, { borderColor: c.borderStrong, opacity: pressed ? 0.6 : 1 }]}
+          >
+            <Feather name="plus" size={13} color={c.ink} />
+            <Text style={[styles.mealChipText, { color: c.ink }]}>{s.label}</Text>
+          </Pressable>
+        ))}
+      </View>
       {todays.length ? (
-        <View style={{ gap: 8, marginTop: 4 }}>
-          {MEAL_TYPES.filter((mt) => todays.some((f) => f.mealType === mt)).map((mt) => (
-            <View key={mt} style={{ gap: 6 }}>
-              <View style={styles.trackerGroupHeader}>
-                <Text style={[styles.trackerGroupLabel, { color: c.tertiary }]}>{mt}</Text>
-                <Pressable
-                  onPress={() => {
-                    tapFeedback();
-                    setFavName("");
-                    setSavingFor((cur) => (cur === mt ? null : mt));
-                  }}
-                  hitSlop={8}
-                  style={styles.favSaveLink}
-                >
-                  <Feather name="star" size={12} color={c.secondary} />
-                  <Text style={[styles.favSaveLinkText, { color: c.secondary }]}>
-                    {savingFor === mt ? "Abbrechen" : "Als Favorit"}
-                  </Text>
-                </Pressable>
-              </View>
-              {savingFor === mt && (
-                <View style={[styles.favSaveRow, { borderColor: c.border, backgroundColor: c.surfaceSunken }]}>
-                  <TextInput
-                    value={favName}
-                    onChangeText={setFavName}
-                    placeholder={`Name (z. B. „${mt} wie immer“)`}
-                    placeholderTextColor={c.tertiary}
-                    style={[styles.favNameInput, { color: c.ink }]}
-                  />
-                  <Pressable
-                    onPress={() => saveFavorite(mt)}
-                    style={({ pressed }) => [styles.libBtn, { backgroundColor: c.ink, borderColor: c.ink, opacity: pressed ? 0.8 : 1 }]}
-                  >
-                    <Feather name="check" size={13} color="#fff" />
-                    <Text style={[styles.libBtnText, { color: "#fff" }]}>Speichern</Text>
-                  </Pressable>
-                </View>
-              )}
-              {todays
-                .filter((f) => f.mealType === mt)
-                .map((f) => (
-                  <View key={f.id} style={[styles.loggedRow, { backgroundColor: c.surfaceSunken }]}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.loggedName, { color: c.ink }]}>
-                        {f.servings > 1 ? `${f.servings}× ` : ""}{f.name}
-                      </Text>
-                      <Text style={[styles.loggedMacros, { color: c.tertiary }]}>
-                        {f.protein}g P · {f.fiber}g Ballast. · {f.calories} kcal
-                      </Text>
-                    </View>
-                    <Pressable onPress={() => { tapFeedback(); removeFoodLog(f.id); }} hitSlop={8}>
-                      <Feather name="x" size={18} color={c.tertiary} />
-                    </Pressable>
-                  </View>
-                ))}
+        <View style={{ gap: 6, marginTop: 4 }}>
+          {todays.map((i) => (
+            <View key={i.id} style={[styles.loggedRow, { backgroundColor: c.surfaceSunken }]}>
+              <Text style={[styles.loggedName, { color: c.ink, flex: 1 }]}>{i.label}</Text>
+              <Pressable onPress={() => { tapFeedback(); removeFuelIntake(i.id); }} hitSlop={8}>
+                <Feather name="x" size={17} color={c.tertiary} />
+              </Pressable>
             </View>
           ))}
-          <Callout
-            icon="zap"
-            text={`Heute geloggt: ${totalP}g Protein · ${totalFi}g Ballaststoffe · ${totalCal} kcal — bereits im Score verrechnet.`}
-          />
         </View>
-      ) : (
-        <Text style={[styles.captionText, { color: c.tertiary }]}>
-          Noch nichts geloggt. Wähle Mahlzeit & Portionen, dann ein Lebensmittel.
-        </Text>
+      ) : null}
+    </FeatureSection>
+  );
+}
+
+const CAFFEINE_SOURCES = [
+  { label: "Kaffee", mg: 95 },
+  { label: "Espresso", mg: 63 },
+  { label: "Grüntee", mg: 30 },
+];
+
+function CaffeineTracker({ today, recoverScore }: { today: DayMetrics; recoverScore: number }) {
+  const c = useColors();
+  const { fuelIntakes, addFuelIntake, removeFuelIntake } = useFoodLoop();
+  const todays = fuelIntakes.filter((i) => i.date === today.date && i.kind === "caffeine");
+  const totalMg = todays.reduce((s, i) => s + i.amount, 0);
+  const caf = caffeineModel(today, recoverScore);
+
+  return (
+    <FeatureSection
+      icon="coffee"
+      title="Koffein"
+      tag="RECOVER-LINK"
+      summary={`${totalMg} mg heute · Cutoff ${caf.cutoff} Uhr`}
+    >
+      <Text style={[styles.bodyText, { color: c.secondary }]}>{caf.note}</Text>
+      <View style={styles.mealChips}>
+        {CAFFEINE_SOURCES.map((s) => (
+          <Pressable
+            key={s.label}
+            onPress={() => { tapFeedback(); addFuelIntake({ kind: "caffeine", label: s.label, amount: s.mg }); }}
+            style={({ pressed }) => [styles.mealChip, { borderColor: c.borderStrong, opacity: pressed ? 0.6 : 1 }]}
+          >
+            <Feather name="plus" size={13} color={c.ink} />
+            <Text style={[styles.mealChipText, { color: c.ink }]}>{s.label} · {s.mg} mg</Text>
+          </Pressable>
+        ))}
+      </View>
+      {todays.length ? (
+        <View style={{ gap: 6, marginTop: 4 }}>
+          {todays.map((i) => (
+            <View key={i.id} style={[styles.loggedRow, { backgroundColor: c.surfaceSunken }]}>
+              <Text style={[styles.loggedName, { color: c.ink, flex: 1 }]}>{i.label} · {i.amount} mg</Text>
+              <Pressable onPress={() => { tapFeedback(); removeFuelIntake(i.id); }} hitSlop={8}>
+                <Feather name="x" size={17} color={c.tertiary} />
+              </Pressable>
+            </View>
+          ))}
+          <Callout icon="moon" text={`Koffein wirkt auf Recover, nicht direkt auf den Fuel-Score. Letzte Tasse bis ${caf.cutoff} Uhr für ungestörten Tiefschlaf.`} />
+        </View>
+      ) : null}
+    </FeatureSection>
+  );
+}
+
+function SupplementTracker({
+  today,
+  supps,
+}: {
+  today: DayMetrics;
+  supps: { name: string; timing: string }[];
+}) {
+  const c = useColors();
+  const { fuelIntakes, addFuelIntake, removeFuelIntake } = useFoodLoop();
+  const todays = fuelIntakes.filter((i) => i.date === today.date && i.kind === "supplement");
+  const stack = supps.length
+    ? supps.map((s) => s.name)
+    : ["Vitamin D3 + K2", "Omega-3", "Magnesium"];
+  const perItem = Math.round((1 / stack.length) * 100) / 100;
+  const takenNames = new Set(todays.map((i) => i.label));
+  const pct = Math.min(100, Math.round(today.supplementAdherence * 100));
+
+  return (
+    <FeatureSection
+      icon="check-circle"
+      title="Supplement-Protokoll"
+      tag="LIVE"
+      summary={`${takenNames.size}/${stack.length} genommen · Adhärenz ${pct}%`}
+    >
+      <View style={{ marginBottom: 12 }}>
+        <ProgressBar value={pct} color={c.g1} />
+      </View>
+      <View style={{ gap: 8 }}>
+        {stack.map((name) => {
+          const taken = takenNames.has(name);
+          const entry = todays.find((i) => i.label === name);
+          return (
+            <Pressable
+              key={name}
+              onPress={() => {
+                tapFeedback();
+                if (taken && entry) removeFuelIntake(entry.id);
+                else addFuelIntake({ kind: "supplement", label: name, amount: perItem });
+              }}
+              style={({ pressed }) => [styles.suppRow, { borderColor: taken ? c.ink : c.border, backgroundColor: taken ? c.surfaceSunken : "transparent", opacity: pressed ? 0.7 : 1 }]}
+            >
+              <View style={[styles.checkbox, { borderColor: taken ? c.ink : c.borderStrong, backgroundColor: taken ? c.ink : "transparent" }]}>
+                {taken ? <Feather name="check" size={12} color="#fff" /> : null}
+              </View>
+              <Text style={[styles.suppName, { color: c.ink }]}>{name}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Text style={[styles.captionText, { color: c.tertiary }]}>Abhaken erhöht die Supplement-Adhärenz und damit den Fuel-Score live.</Text>
+    </FeatureSection>
+  );
+}
+
+function MealPlanner({
+  today,
+  profile,
+  weakPillar,
+}: {
+  today: DayMetrics;
+  profile: { dietaryStyle: string; primaryGoal: string };
+  weakPillar: PillarKey;
+}) {
+  const c = useColors();
+  const { logMeal, mealFavorites, logMealFavorite, removeMealFavorite } = useFoodLoop();
+  const [mode, setMode] = useState("tag");
+  const opts: MealPlanOptions = {
+    diet: dietTagFromStyle(profile.dietaryStyle),
+    weakPillar,
+    goal: profile.primaryGoal,
+  };
+  const dayPlan = buildDayMealPlan(today.date, opts);
+  const week = buildWeekMealPlan(today.date, opts);
+  const shopping = buildShoppingList(week.map((w) => w.plan));
+
+  return (
+    <>
+    <FeatureSection
+      icon="calendar"
+      title="Mahlzeitenplanung"
+      tag="GENERIERT"
+      summary={`${opts.diet} · auf ${weakPillar} & ${dayPlan.protein} g Protein/Tag abgestimmt.`}
+      defaultOpen
+    >
+      <View style={{ marginBottom: 12 }}>
+        <SegmentedTabs
+          tabs={[
+            { key: "tag", label: "Tag" },
+            { key: "woche", label: "Woche" },
+            { key: "einkauf", label: "Einkauf" },
+          ]}
+          active={mode}
+          onChange={setMode}
+        />
+      </View>
+
+      {mode === "tag" && (
+        <View style={{ gap: 10 }}>
+          {dayPlan.meals.map((m) => (
+            <PlannedMealCard key={m.template.id} meal={m} onLog={logMeal} />
+          ))}
+          <Callout icon="zap" text={`Tagessumme: ${dayPlan.calories} kcal · ${dayPlan.protein} g Protein · ${dayPlan.fiber} g Ballaststoffe.`} />
+        </View>
+      )}
+
+      {mode === "woche" && (
+        <View style={{ gap: 10 }}>
+          {week.map((w) => (
+            <View key={w.offset} style={[styles.weekRow, { borderColor: c.border }]}>
+              <View style={[styles.weekDay, { backgroundColor: c.surfaceSunken }]}>
+                <Text style={[styles.weekDayText, { color: c.ink }]}>{w.dayLabel}</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                {w.plan.meals.map((m) => (
+                  <Text key={m.template.id} style={[styles.weekMeal, { color: c.secondary }]} numberOfLines={1}>
+                    {m.template.slot}: {m.template.name}
+                  </Text>
+                ))}
+                <Text style={[styles.weekTotals, { color: c.tertiary }]}>{w.plan.calories} kcal · {w.plan.protein} g P</Text>
+              </View>
+            </View>
+          ))}
+        </View>
+      )}
+
+      {mode === "einkauf" && (
+        <View style={{ gap: 8 }}>
+          <Text style={[styles.bodyText, { color: c.secondary }]}>
+            Aus dem Wochenplan zusammengefasst — {shopping.length} Positionen.
+          </Text>
+          {shopping.map((s) => (
+            <View key={s.food.id} style={[styles.loggedRow, { backgroundColor: c.surfaceSunken }]}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.loggedName, { color: c.ink }]}>{s.food.name}</Text>
+                <Text style={[styles.loggedMacros, { color: c.tertiary }]}>{s.category} · {s.food.servingLabel}</Text>
+              </View>
+              <View style={[styles.countPill, { borderColor: c.borderStrong }]}>
+                <Text style={[styles.countPillText, { color: c.ink }]}>×{s.count}</Text>
+              </View>
+            </View>
+          ))}
+        </View>
       )}
     </FeatureSection>
 
@@ -1401,6 +1426,47 @@ function FuelTracker({ today }: { today: DayMetrics }) {
       )}
     </FeatureSection>
     </>
+  );
+}
+
+function PlannedMealCard({
+  meal,
+  onLog,
+}: {
+  meal: PlannedMeal;
+  onLog: (m: { name: string; protein: number; fiber: number; calories: number }) => void;
+}) {
+  const c = useColors();
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={[styles.plannedCard, { borderColor: c.border, backgroundColor: c.surface }]}>
+      <Pressable onPress={() => { tapFeedback(); setOpen((o) => !o); }} style={styles.plannedHead}>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.plannedSlot, { color: c.tertiary }]}>{meal.template.slot.toUpperCase()}</Text>
+          <Text style={[styles.plannedName, { color: c.ink }]}>{meal.template.name}</Text>
+          <Text style={[styles.loggedMacros, { color: c.secondary }]}>
+            {meal.protein}g P · {meal.carbs}g KH · {meal.fat}g F · {meal.calories} kcal
+          </Text>
+        </View>
+        <Feather name={open ? "chevron-up" : "chevron-down"} size={18} color={c.tertiary} />
+      </Pressable>
+      {open ? (
+        <View style={{ marginTop: 10, gap: 10 }}>
+          <View style={[styles.prepBox, { backgroundColor: c.surfaceSunken }]}>
+            <Text style={[styles.prepLabel, { color: c.tertiary }]}>MEAL-PREP</Text>
+            <Text style={[styles.protoDetail, { color: c.secondary }]}>{meal.template.prep}</Text>
+          </View>
+          <BulletList items={meal.template.steps} />
+          <Pressable
+            onPress={() => { tapFeedback(); onLog({ name: meal.template.name, protein: meal.protein, fiber: meal.fiber, calories: meal.calories }); }}
+            style={({ pressed }) => [styles.logMealBtn, { borderColor: c.ink, opacity: pressed ? 0.7 : 1 }]}
+          >
+            <Feather name="plus" size={14} color={c.ink} />
+            <Text style={[styles.mealChipText, { color: c.ink }]}>Als Mahlzeit loggen</Text>
+          </Pressable>
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -2746,4 +2812,76 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
   },
   journalBtnText: { fontFamily: "Inter_600SemiBold", fontSize: 15 },
+
+  // Fuel u2014 macro tracker
+  macroTargetLabel: { fontFamily: "Inter_600SemiBold", fontSize: 13 },
+  macroTargetVal: { fontFamily: "Inter_500Medium", fontSize: 12 },
+
+  // Fuel u2014 food search / placeholders
+  placeholderRow: { flexDirection: "row", gap: 8, marginTop: 10, marginBottom: 4 },
+  placeholderBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+  },
+  placeholderText: { fontFamily: "Inter_500Medium", fontSize: 11, flex: 1 },
+  demoTag: { borderRadius: 4, paddingHorizontal: 4, paddingVertical: 2 },
+  demoTagText: { fontFamily: "Inter_700Bold", fontSize: 8, letterSpacing: 0.5 },
+  addPill: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center" },
+
+  // Fuel u2014 supplement checklist
+  suppRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+  },
+  checkbox: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
+  suppName: { fontFamily: "Inter_600SemiBold", fontSize: 13, flex: 1 },
+
+  // Fuel u2014 meal planner
+  plannedCard: { borderWidth: 1, borderRadius: 14, padding: 14 },
+  plannedHead: { flexDirection: "row", alignItems: "center", gap: 10 },
+  plannedSlot: { fontFamily: "Inter_700Bold", fontSize: 9, letterSpacing: 1 },
+  plannedName: { fontFamily: "Inter_700Bold", fontSize: 15, marginTop: 2, marginBottom: 3 },
+  prepBox: { borderRadius: 10, padding: 12 },
+  prepLabel: { fontFamily: "Inter_700Bold", fontSize: 9, letterSpacing: 1, marginBottom: 4 },
+  logMealBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingVertical: 9,
+  },
+  weekRow: { flexDirection: "row", gap: 12, borderWidth: 1, borderRadius: 12, padding: 12 },
+  weekDay: { width: 40, height: 40, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  weekDayText: { fontFamily: "Inter_700Bold", fontSize: 13 },
+  weekMeal: { fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 18 },
+  weekTotals: { fontFamily: "Inter_500Medium", fontSize: 11, marginTop: 4 },
+  countPill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  countPillText: { fontFamily: "Inter_700Bold", fontSize: 12 },
+
+  // Fuel — score-to-cart / food-to-recovery
+  scoreToCart: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderRadius: 14,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    marginTop: 4,
+  },
+  f2rRow: { flexDirection: "row", gap: 10, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 14, marginTop: 4 },
+  f2rSignal: { flex: 1, alignItems: "flex-start", gap: 6 },
+  f2rLabel: { fontFamily: "Inter_500Medium", fontSize: 11, lineHeight: 15 },
 });

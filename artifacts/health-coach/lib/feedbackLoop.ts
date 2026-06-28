@@ -17,6 +17,7 @@ import {
   ActionMetricEffect,
   DayMetrics,
   FoodLog,
+  FuelIntake,
   LoggedMeal,
   PillarProtocolCompletion,
   RunSession,
@@ -26,6 +27,7 @@ import {
 export interface DayActions {
   loggedMeals?: LoggedMeal[];
   foodLogs?: FoodLog[];
+  fuelIntakes?: FuelIntake[];
   workoutSessions?: WorkoutSession[];
   runSessions?: RunSession[];
   protocolCompletions?: PillarProtocolCompletion[];
@@ -89,6 +91,13 @@ export function applyActionsToDay(
     d.protein += f.protein;
     d.fiber += f.fiber;
     d.calories += f.calories;
+  }
+  // FUEL — hydration & supplement intakes move their score inputs directly;
+  // caffeine is tracked for the Recover link only (no direct score metric).
+  for (const i of onDay(actions.fuelIntakes)) {
+    if (i.kind === "hydration") d.hydration += i.amount;
+    else if (i.kind === "supplement")
+      d.supplementAdherence = clamp01(d.supplementAdherence + i.amount);
   }
 
   // MOVE — completed sessions add load / minutes / steps.

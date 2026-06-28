@@ -802,6 +802,21 @@ export interface MealFavorite {
   createdAt: number;
 }
 
+/**
+ * A logged hydration / caffeine / supplement intake. Hydration and supplement
+ * intakes move TODAY's score inputs through the same deterministic feedback
+ * loop as meals; caffeine is tracked for the Recover (caffeine-timing) link but
+ * has no direct score metric.
+ */
+export interface FuelIntake {
+  id: string;
+  date: string; // YYYY-MM-DD
+  kind: "hydration" | "caffeine" | "supplement";
+  label: string;
+  amount: number; // hydration: liters · caffeine: mg · supplement: adherence fraction
+  at: number;
+}
+
 /** A completed pillar protocol — feeds the deterministic feedback loop. */
 export interface PillarProtocolCompletion {
   id: string;
