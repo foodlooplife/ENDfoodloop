@@ -89,6 +89,12 @@ import {
   walletCheckout,
 } from "@/lib/shopServices";
 import {
+  generateInviteCode,
+  normalizeCode,
+  isValidCode,
+} from "@/lib/buddyInvite";
+
+import {
   AuditEntry,
   Booking,
   CartLine,
@@ -122,6 +128,7 @@ import {
   RecoveryOverrideReason,
   RecoveryWindowLog,
   Recommendation,
+  RealBuddy,
   RewardEarnEntry,
   RewardRedemption,
   RehabCase,
@@ -314,6 +321,22 @@ interface FoodLoopState {
   toggleGroup: (id: string) => void;
   toggleEventRSVP: (id: string) => void;
   requestBuddy: (id: string) => void;
+  /** My own invite code to share with friends (persists across demo resets). */
+  myInviteCode: string;
+  /** Real tandem buddies connected via invite code (persist across demo resets). */
+  realBuddies: RealBuddy[];
+  /**
+   * Connect to a buddy by entering the code they shared.
+   * Returns "ok" | "invalid_code" | "already_connected".
+   */
+  connectBuddy: (code: string, name: string) => "ok" | "invalid_code" | "already_connected";
+  /** Remove a real buddy connection. */
+  disconnectBuddy: (id: string) => void;
+  /**
+   * Mark that your buddy checked in today (can only be called once per day).
+   * Returns false if already confirmed today.
+   */
+  confirmBuddyCheckin: (buddyId: string) => boolean;
   sendEventFeedback: (f: Omit<EventFeedback, "id" | "createdAt">) => void;
   trip: Trip | null;
   travelActive: boolean;
@@ -330,6 +353,12 @@ interface FoodLoopState {
 const FoodLoopContext = createContext<FoodLoopState | null>(null);
 
 const STORAGE_KEY = "foodloop_state_v1";
+const BUDDY_STORAGE_KEY = "foodloop_buddy_v1";
+
+interface BuddyPersisted {
+  myInviteCode: string;
+  realBuddies: RealBuddy[];
+}
 
 interface Persisted {
   profile: UserProfile;
@@ -405,6 +434,10 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const [autopilotDecisions, setAutopilotDecisions] = useState<
     AutopilotDecision[]
   >([]);
+
+  // Real tandem buddies — stored under a separate key so they survive demo resets.
+  const [myInviteCode, setMyInviteCode] = useState<string>(() => generateInviteCode());
+  const [realBuddies, setRealBuddies] = useState<RealBuddy[]>([]);
 
   // Today's metrics = generated baseline, overridden by the subjective check-in
   // and augmented by meals logged today (Foto-Logging). The score is genuinely
@@ -852,6 +885,33 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       })
       .finally(() => setHydrated(true));
   }, []);
+
+  // Load real buddy data from its own storage key (survives demo resets).
+  useEffect(() => {
+    AsyncStorage.getItem(BUDDY_STORAGE_KEY)
+      .then((raw) => {
+        if (!raw) return;
+        try {
+          const b: BuddyPersisted = JSON.parse(raw);
+          if (b.myInviteCode) setMyInviteCode(b.myInviteCode);
+          if (b.realBuddies) setRealBuddies(b.realBuddies);
+        } catch {
+          // ignore corrupt cache
+        }
+      });
+  }, []);
+
+  const persistBuddy = useCallback(
+    (patch: Partial<BuddyPersisted>) => {
+      const data: BuddyPersisted = {
+        myInviteCode,
+        realBuddies,
+        ...patch,
+      };
+      AsyncStorage.setItem(BUDDY_STORAGE_KEY, JSON.stringify(data)).catch(() => {});
+    },
+    [myInviteCode, realBuddies],
+  );
 
   // Analytics consent is driven by Privacy Center block G ("Anonyme Forschung"
   // / anonymous_research). When it is off, analytics no-ops entirely.
@@ -1781,6 +1841,66 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     [persist],
   );
 
+  const connectBuddy = useCallback(
+    (code: string, name: string): "ok" | "invalid_code" | "already_connected" => {
+      const normalized = normalizeCode(code);
+      if (!isValidCode(normalized)) return "invalid_code";
+      const existing = realBuddies.find(
+        (b) => normalizeCode(b.inviteCode) === normalized,
+      );
+      if (existing) return "already_connected";
+      const trimmed = name.trim();
+      const displayName = trimmed.length ? trimmed : "Buddy";
+      const newBuddy: RealBuddy = {
+        id: uid(),
+        name: displayName,
+        initial: displayName.charAt(0).toUpperCase(),
+        inviteCode: normalized,
+        connectedAt: new Date().toISOString().slice(0, 10),
+        checkinDates: [],
+      };
+      setRealBuddies((prev) => {
+        const next = [...prev, newBuddy];
+        persistBuddy({ realBuddies: next });
+        return next;
+      });
+      return "ok";
+    },
+    [realBuddies, persistBuddy],
+  );
+
+  const disconnectBuddy = useCallback(
+    (id: string) => {
+      setRealBuddies((prev) => {
+        const next = prev.filter((b) => b.id !== id);
+        persistBuddy({ realBuddies: next });
+        return next;
+      });
+    },
+    [persistBuddy],
+  );
+
+  const confirmBuddyCheckin = useCallback(
+    (buddyId: string): boolean => {
+      const todayISO = baseHistory[baseHistory.length - 1].date;
+      let alreadyDone = false;
+      setRealBuddies((prev) => {
+        const next = prev.map((b) => {
+          if (b.id !== buddyId) return b;
+          if (b.checkinDates.includes(todayISO)) {
+            alreadyDone = true;
+            return b;
+          }
+          return { ...b, checkinDates: [...b.checkinDates, todayISO] };
+        });
+        persistBuddy({ realBuddies: next });
+        return next;
+      });
+      return !alreadyDone;
+    },
+    [baseHistory, persistBuddy],
+  );
+
   const sendEventFeedback = useCallback(
     (f: Omit<EventFeedback, "id" | "createdAt">) => {
       setEventFeedback((prev) => {
@@ -2242,6 +2362,11 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     toggleGroup,
     toggleEventRSVP,
     requestBuddy,
+    myInviteCode,
+    realBuddies,
+    connectBuddy,
+    disconnectBuddy,
+    confirmBuddyCheckin,
     sendEventFeedback,
     trip,
     travelActive,

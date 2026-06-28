@@ -14,7 +14,8 @@
 
 import { computeConsistency } from "./lifeScore";
 import { buildScoreSeries, clamp } from "./scoreEngine";
-import type { Buddy, Challenge, DayMetrics, PillarKey, ScoreResult } from "./types";
+import { buddyCheckinStreak } from "./buddyInvite";
+import type { Buddy, Challenge, DayMetrics, PillarKey, RealBuddy, ScoreResult } from "./types";
 
 // ---------- deterministic RNG (seeded, stable across reloads) ----------
 
@@ -252,6 +253,29 @@ export interface SharedFlame {
 export function sharedFlame(buddy: Buddy, yourStreak: number): SharedFlame {
   const rng = mulberry32(hashStr(`flame::${buddy.id}`));
   const buddyStreak = 2 + Math.floor(rng() * 18); // 2–19
+  const sharedStreak = Math.max(0, Math.min(yourStreak, buddyStreak));
+  const level: SharedFlame["level"] =
+    sharedStreak >= 10 ? "blazing" : sharedStreak >= 4 ? "steady" : "spark";
+  const label =
+    level === "blazing"
+      ? "Lodernde Flamme"
+      : level === "steady"
+        ? "Stabile Flamme"
+        : "Frischer Funke";
+  return { buddyStreak, sharedStreak, level, label };
+}
+
+/**
+ * Compute the shared flame for a *real* tandem buddy connected via invite code.
+ * The buddy's streak is derived from the dates you confirmed they checked in.
+ * The shared streak is the lower of your two engaged streaks.
+ */
+export function realBuddyFlame(
+  buddy: RealBuddy,
+  yourStreak: number,
+  todayDate: string,
+): SharedFlame {
+  const buddyStreak = buddyCheckinStreak(buddy.checkinDates, todayDate);
   const sharedStreak = Math.max(0, Math.min(yourStreak, buddyStreak));
   const level: SharedFlame["level"] =
     sharedStreak >= 10 ? "blazing" : sharedStreak >= 4 ? "steady" : "spark";

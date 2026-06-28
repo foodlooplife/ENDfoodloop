@@ -26,6 +26,7 @@ export default function WrappedScreen() {
     joinedChallenges,
     bookings,
     buddyConnections,
+    realBuddies,
     challengeCheckins,
   } = useFoodLoop();
 
@@ -42,11 +43,11 @@ export default function WrappedScreen() {
         counts: {
           challenges: joinedChallenges.length,
           bookings: bookings.length,
-          buddies: buddyConnections.length,
+          buddies: buddyConnections.length + realBuddies.length,
           checkins: challengeCheckins.length,
         },
       }),
-    [history, score, profile.displayName, period, joinedChallenges.length, bookings.length, buddyConnections.length, challengeCheckins.length],
+    [history, score, profile.displayName, period, joinedChallenges.length, bookings.length, buddyConnections.length, realBuddies.length, challengeCheckins.length],
   );
 
   const topPad = Platform.OS === "web" ? 12 : insets.top;

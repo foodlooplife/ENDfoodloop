@@ -2,11 +2,14 @@ import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React, { useMemo, useState } from "react";
 import {
+  Alert,
   Platform,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -19,10 +22,12 @@ import {
   challengeStatus,
   challengeTargetDays,
   COMMUNITY_GUIDELINES,
+  realBuddyFlame,
   REPORT_REASONS,
   sharedFlame,
   type RpiBand,
 } from "@/lib/community";
+import { formatCode } from "@/lib/buddyInvite";
 import { demoBuddies, demoChallenges, demoFeed } from "@/lib/demoData";
 import { rankBuddies } from "@/lib/loopMatch";
 import type { PillarKey } from "@/lib/types";
@@ -60,16 +65,27 @@ export default function CommunityScreen() {
     reportedPosts,
     reportPost,
     today,
+    myInviteCode,
+    realBuddies,
+    connectBuddy,
+    disconnectBuddy,
+    confirmBuddyCheckin,
   } = useFoodLoop();
 
   const [reportFor, setReportFor] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
+  // Invite flow state
+  const [showInvite, setShowInvite] = useState(false);
+  const [codeInput, setCodeInput] = useState("");
+  const [nameInput, setNameInput] = useState("");
+  const [connectError, setConnectError] = useState<string | null>(null);
+
   const leaderboard = useMemo(
     () => buildLeaderboard(rpi, profile.displayName),
     [rpi, profile.displayName],
   );
-  const buddies = useMemo(() => rankBuddies(demoBuddies, profile).slice(0, 3), [profile]);
+  const demoBuddiesSorted = useMemo(() => rankBuddies(demoBuddies, profile).slice(0, 3), [profile]);
 
   const visibleFeed = demoFeed.filter((p) => !reportedPosts.includes(p.id));
 
@@ -81,6 +97,78 @@ export default function CommunityScreen() {
     reportPost(postId);
     setReportFor(null);
     setToast(`Danke — Beitrag gemeldet (${reason}). Er wird ausgeblendet und geprüft.`);
+  };
+
+  const handleShareCode = async () => {
+    tapFeedback();
+    const msg = `Verbinde dich mit mir als Tandem-Buddy in FoodLoop!\nMein Einladungscode: ${myInviteCode}\n\nGib ihn in der App unter Community → Tandem ein.`;
+    if (Platform.OS === "web") {
+      try {
+        await navigator.clipboard.writeText(myInviteCode);
+        setToast("Code kopiert — schick ihn deinem Buddy!");
+      } catch {
+        setToast(`Dein Code: ${myInviteCode}`);
+      }
+    } else {
+      try {
+        await Share.share({ message: msg, title: "FoodLoop Tandem-Einladung" });
+      } catch {
+        // user cancelled or share failed — silently ignore
+      }
+    }
+  };
+
+  const handleConnect = () => {
+    tapFeedback();
+    setConnectError(null);
+    const result = connectBuddy(codeInput, nameInput);
+    if (result === "invalid_code") {
+      setConnectError("Kein gültiger Code — bitte prüfe ob er 8 Zeichen hat.");
+      return;
+    }
+    if (result === "already_connected") {
+      setConnectError("Ihr seid schon verbunden.");
+      return;
+    }
+    const name = nameInput.trim() || "Buddy";
+    setToast(`Verbunden mit ${name}! 🎉 Eure geteilte Flamme startet heute.`);
+    setShowInvite(false);
+    setCodeInput("");
+    setNameInput("");
+  };
+
+  const handleConfirmCheckin = (buddyId: string, buddyName: string) => {
+    tapFeedback();
+    const ok = confirmBuddyCheckin(buddyId);
+    if (ok) {
+      setToast(`${buddyName} heute bestätigt — eure Flamme brennt weiter!`);
+    } else {
+      setToast("Heute schon bestätigt.");
+    }
+  };
+
+  const handleDisconnect = (buddyId: string, buddyName: string) => {
+    if (Platform.OS === "web") {
+      if (!window.confirm(`Verbindung mit ${buddyName} trennen?`)) return;
+      tapFeedback();
+      disconnectBuddy(buddyId);
+    } else {
+      Alert.alert(
+        "Verbindung trennen?",
+        `Die geteilte Flamme mit ${buddyName} erlischt.`,
+        [
+          { text: "Abbrechen", style: "cancel" },
+          {
+            text: "Trennen",
+            style: "destructive",
+            onPress: () => {
+              tapFeedback();
+              disconnectBuddy(buddyId);
+            },
+          },
+        ],
+      );
+    }
   };
 
   return (
@@ -156,6 +244,9 @@ export default function CommunityScreen() {
             <Text style={{ flex: 1, fontFamily: "Inter_500Medium", fontSize: 13, color: c.ink, lineHeight: 18 }}>
               {toast}
             </Text>
+            <Pressable onPress={() => setToast(null)} hitSlop={8}>
+              <Feather name="x" size={15} color={c.tertiary} />
+            </Pressable>
           </View>
         ) : null}
 
@@ -300,8 +391,241 @@ export default function CommunityScreen() {
         {/* Tandem / Shared flame */}
         <View style={{ height: 26 }} />
         <SectionHeader title="Tandem — geteilte Flamme" />
+
+        {/* My invite code + connect CTA */}
+        <Card style={{ marginBottom: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <View style={[styles.icon, { backgroundColor: withAlpha(c.ink, 0.06) }]}>
+              <Feather name="user-plus" size={18} color={c.ink} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: c.ink }}>
+                Freund einladen
+              </Text>
+              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.secondary, marginTop: 2, lineHeight: 17 }}>
+                Teile deinen Code oder gib den Code deines Buddys ein.
+              </Text>
+            </View>
+          </View>
+
+          {/* My code row */}
+          <View style={{ marginTop: 14, flexDirection: "row", alignItems: "center", gap: 10 }}>
+            <View style={{ flex: 1, backgroundColor: withAlpha(c.ink, 0.05), borderRadius: 10, paddingVertical: 10, paddingHorizontal: 14 }}>
+              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary, marginBottom: 3 }}>
+                Dein Einladungscode
+              </Text>
+              <Text style={{ fontFamily: "Inter_700Bold", fontSize: 20, color: c.ink, letterSpacing: 2 }}>
+                {formatCode(myInviteCode)}
+              </Text>
+            </View>
+            <Pressable
+              onPress={handleShareCode}
+              style={({ pressed }) => [{
+                backgroundColor: c.ink,
+                borderRadius: 10,
+                paddingVertical: 10,
+                paddingHorizontal: 16,
+                opacity: pressed ? 0.8 : 1,
+              }]}
+            >
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                <Feather name={Platform.OS === "web" ? "copy" : "share-2"} size={15} color="#fff" />
+                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: "#fff" }}>
+                  {Platform.OS === "web" ? "Kopieren" : "Teilen"}
+                </Text>
+              </View>
+            </Pressable>
+          </View>
+
+          {/* Toggle connect form */}
+          <Pressable
+            onPress={() => { tapFeedback(); setShowInvite((v) => !v); setConnectError(null); }}
+            style={{ marginTop: 12, flexDirection: "row", alignItems: "center", gap: 6 }}
+          >
+            <Feather name={showInvite ? "chevron-up" : "chevron-down"} size={15} color={c.tertiary} />
+            <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.tertiary }}>
+              {showInvite ? "Abbrechen" : "Code eines Freunds eingeben"}
+            </Text>
+          </Pressable>
+
+          {showInvite ? (
+            <View style={{ marginTop: 12, gap: 10 }}>
+              <TextInput
+                value={codeInput}
+                onChangeText={(t) => { setCodeInput(t); setConnectError(null); }}
+                placeholder="XXXX-XXXX"
+                placeholderTextColor={c.tertiary}
+                autoCapitalize="characters"
+                autoCorrect={false}
+                style={{
+                  fontFamily: "Inter_600SemiBold",
+                  fontSize: 18,
+                  color: c.ink,
+                  letterSpacing: 2,
+                  borderWidth: StyleSheet.hairlineWidth,
+                  borderColor: connectError ? "#888" : c.border,
+                  borderRadius: 10,
+                  paddingVertical: 10,
+                  paddingHorizontal: 14,
+                  backgroundColor: withAlpha(c.ink, 0.03),
+                }}
+              />
+              <TextInput
+                value={nameInput}
+                onChangeText={setNameInput}
+                placeholder="Name deines Buddys"
+                placeholderTextColor={c.tertiary}
+                autoCorrect={false}
+                style={{
+                  fontFamily: "Inter_400Regular",
+                  fontSize: 15,
+                  color: c.ink,
+                  borderWidth: StyleSheet.hairlineWidth,
+                  borderColor: c.border,
+                  borderRadius: 10,
+                  paddingVertical: 10,
+                  paddingHorizontal: 14,
+                  backgroundColor: withAlpha(c.ink, 0.03),
+                }}
+              />
+              {connectError ? (
+                <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.secondary }}>
+                  {connectError}
+                </Text>
+              ) : null}
+              <Pressable
+                onPress={handleConnect}
+                style={({ pressed }) => [{
+                  backgroundColor: c.ink,
+                  borderRadius: 10,
+                  paddingVertical: 12,
+                  alignItems: "center",
+                  opacity: pressed ? 0.8 : 1,
+                }]}
+              >
+                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: "#fff" }}>
+                  Verbinden
+                </Text>
+              </Pressable>
+            </View>
+          ) : null}
+        </Card>
+
+        {/* Real buddies */}
+        {realBuddies.length > 0 ? (
+          <View style={{ gap: 12, marginBottom: 12 }}>
+            {realBuddies.map((b) => {
+              const flame = realBuddyFlame(b, rpi.streak, today.date);
+              const checkedToday = b.checkinDates.includes(today.date);
+              return (
+                <Card key={b.id}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+                    <View style={[styles.avatar, { width: 44, height: 44, borderRadius: 14, backgroundColor: c.ink }]}>
+                      <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 16, color: "#fff" }}>
+                        {b.initial}
+                      </Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                        <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: c.ink }}>
+                          {b.name}
+                        </Text>
+                        <Badge label="Echt" color={c.ink} />
+                      </View>
+                      <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.secondary, marginTop: 2 }}>
+                        Verbunden seit {b.connectedAt}
+                      </Text>
+                    </View>
+                    <View style={{ alignItems: "center", minWidth: 56 }}>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
+                        <Feather name="zap" size={15} color={c.ink} />
+                        <Text style={{ fontFamily: "Inter_700Bold", fontSize: 18, color: c.ink, fontVariant: ["tabular-nums"] }}>
+                          {flame.sharedStreak}
+                        </Text>
+                      </View>
+                      <Text style={{ fontFamily: "Inter_400Regular", fontSize: 10, color: c.tertiary, marginTop: 1 }}>
+                        {flame.label}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {/* Buddy streak details */}
+                  <View style={{ marginTop: 12, flexDirection: "row", gap: 16, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontFamily: "Inter_500Medium", fontSize: 11, color: c.tertiary }}>
+                        Deine Serie
+                      </Text>
+                      <Text style={{ fontFamily: "Inter_700Bold", fontSize: 16, color: c.ink, marginTop: 2, fontVariant: ["tabular-nums"] }}>
+                        {rpi.streak} Tage
+                      </Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontFamily: "Inter_500Medium", fontSize: 11, color: c.tertiary }}>
+                        Buddy bestätigt
+                      </Text>
+                      <Text style={{ fontFamily: "Inter_700Bold", fontSize: 16, color: c.ink, marginTop: 2, fontVariant: ["tabular-nums"] }}>
+                        {flame.buddyStreak} Tage
+                      </Text>
+                    </View>
+                  </View>
+
+                  {/* Confirm buddy check-in */}
+                  <View style={{ marginTop: 10, flexDirection: "row", gap: 8 }}>
+                    <Pressable
+                      onPress={() => handleConfirmCheckin(b.id, b.name)}
+                      style={({ pressed }) => [{
+                        flex: 1,
+                        flexDirection: "row",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: 6,
+                        backgroundColor: checkedToday ? withAlpha(c.ink, 0.07) : c.ink,
+                        borderRadius: 10,
+                        paddingVertical: 10,
+                        opacity: pressed ? 0.8 : 1,
+                      }]}
+                    >
+                      <Feather
+                        name={checkedToday ? "check-circle" : "zap"}
+                        size={14}
+                        color={checkedToday ? c.ink : "#fff"}
+                      />
+                      <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: checkedToday ? c.ink : "#fff" }}>
+                        {checkedToday ? "Heute bestätigt" : "Buddy hat eingecheckt"}
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => handleDisconnect(b.id, b.name)}
+                      style={({ pressed }) => [{
+                        width: 42,
+                        alignItems: "center",
+                        justifyContent: "center",
+                        backgroundColor: withAlpha(c.ink, 0.06),
+                        borderRadius: 10,
+                        opacity: pressed ? 0.7 : 1,
+                      }]}
+                    >
+                      <Feather name="user-x" size={16} color={c.secondary} />
+                    </Pressable>
+                  </View>
+                </Card>
+              );
+            })}
+          </View>
+        ) : null}
+
+        {/* Demo buddies */}
         <View style={{ gap: 12 }}>
-          {buddies.map((b) => {
+          {realBuddies.length === 0 ? (
+            <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary, marginBottom: 6, lineHeight: 18 }}>
+              Noch keine echten Buddys — lade einen Freund ein oder gib seinen Code ein. Hier sind Vorschläge basierend auf deinem Profil:
+            </Text>
+          ) : (
+            <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.tertiary, marginBottom: 6 }}>
+              Weitere Vorschläge
+            </Text>
+          )}
+          {demoBuddiesSorted.map((b) => {
             const flame = sharedFlame(b, rpi.streak);
             return (
               <Card key={b.id} style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
@@ -403,7 +727,7 @@ export default function CommunityScreen() {
         </Card>
 
         <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary, textAlign: "center", marginTop: 16, lineHeight: 16 }}>
-          Demo-Community. Alle Werte sind deterministisch aus deinen Daten abgeleitet und verändern deinen Biological Score nie.
+          Einladungscodes sind lokal — ohne Server-Synchronisation. Echte Buddys werden auf diesem Gerät gespeichert und bleiben nach einem Demo-Reset erhalten.
         </Text>
       </ScrollView>
     </View>

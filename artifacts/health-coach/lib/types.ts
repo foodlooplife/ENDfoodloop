@@ -529,6 +529,20 @@ export interface Buddy {
   matchReason: string;
 }
 
+/**
+ * A real tandem buddy connected via invite code.
+ * Stored under a separate AsyncStorage key that survives demo resets.
+ */
+export interface RealBuddy {
+  id: string;
+  name: string;
+  initial: string;
+  inviteCode: string; // the code they shared (normalized 8-char)
+  connectedAt: string; // ISO date of connection
+  /** ISO dates on which YOU confirmed your buddy checked in today. */
+  checkinDates: string[];
+}
+
 /** Feedback collected after an event/booking — visibly tunes future matches. */
 export interface EventFeedback {
   id: string;
