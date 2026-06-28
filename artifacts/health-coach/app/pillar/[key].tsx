@@ -18,6 +18,7 @@ import {
   StatusPill,
 } from "@/components/pillars/parts";
 import { ProgressBar, tapFeedback, withAlpha } from "@/components/ui";
+import { ProtocolPlayer } from "@/components/ProtocolPlayer";
 import {
   exerciseProvider,
   foodProvider,
@@ -124,6 +125,7 @@ export default function PillarDetailScreen() {
 
         {tab === "plan" && (
           <View style={{ gap: 12, marginTop: 16 }}>
+            {(pk === "recover" || pk === "mind") && <GuidedProtocols pk={pk} />}
             {pk === "recover" && <RecoverFeatures view="plan" today={today} history={history} recoverScore={pillar.score} />}
             {pk === "move" && <MoveFeatures view="plan" today={today} history={history} recoverScore={score.pillars.recover.score} />}
             {pk === "fuel" && <FuelFeatures view="plan" today={today} />}
@@ -923,8 +925,82 @@ function MetricRow({ metric, color }: { metric: MetricBreakdown; color: string }
 }
 
 // ============================================================
-// Library: providers → executable actions (feedback loop)
+// Geführte Protokolle (Plan): runnable protocolProvider playbooks.
+// Starting one opens the ProtocolPlayer; finishing it → completeProtocol,
+// whose effect the deterministic feedback loop folds into today's score.
 // ============================================================
+function GuidedProtocols({ pk }: { pk: PillarKey }) {
+  const c = useColors();
+  const { today, completeProtocol, protocolCompletions } = useFoodLoop();
+  const [active, setActive] = useState<Protocol | null>(null);
+
+  const protocols = protocolProvider.list({ pillar: pk });
+  const doneToday = (id: string) =>
+    protocolCompletions.some((x) => x.date === today.date && x.protocolId === id);
+  const isBreath = (p: Protocol) =>
+    !!p.effect.breathworkDone || p.goalTags.includes("atmung");
+
+  return (
+    <>
+      <SectionTitle text="Geführte Protokolle" />
+      <Text style={[styles.captionText, { color: c.secondary, marginTop: -4 }]}>
+        Starte eine geführte Sitzung — sie schließt das Protokoll ab und der Effekt
+        fließt in den heutigen Score.
+      </Text>
+      <View style={{ gap: 10, marginTop: 4 }}>
+        {protocols.map((p) => {
+          const done = doneToday(p.id);
+          return (
+            <View
+              key={p.id}
+              style={[styles.libRow, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radius }]}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.libTitle, { color: c.ink }]}>{p.title}</Text>
+                <Text style={[styles.libDetail, { color: c.secondary }]} numberOfLines={2}>
+                  {p.summary}
+                </Text>
+                <Text style={[styles.libMeta, { color: c.tertiary }]}>
+                  {p.durationMin} Min · {p.goalTags.join(", ")}
+                  {isBreath(p) ? " · Atem-Sitzung" : ""}
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => {
+                  tapFeedback();
+                  setActive(p);
+                }}
+                style={({ pressed }) => [
+                  styles.libBtn,
+                  { backgroundColor: c.ink, borderColor: c.ink, opacity: pressed ? 0.8 : 1 },
+                ]}
+              >
+                <Feather name={done ? "rotate-ccw" : "play"} size={13} color="#fff" />
+                <Text style={[styles.libBtnText, { color: "#fff" }]}>
+                  {done ? "Erneut" : "Starten"}
+                </Text>
+              </Pressable>
+            </View>
+          );
+        })}
+      </View>
+
+      <ProtocolPlayer
+        protocol={active}
+        onClose={() => setActive(null)}
+        onComplete={(p) =>
+          completeProtocol({
+            protocolId: p.id,
+            pillar: p.pillar,
+            title: p.title,
+            effect: p.effect,
+          })
+        }
+      />
+    </>
+  );
+}
+
 function LibraryTab({ pk }: { pk: PillarKey }) {
   const c = useColors();
   const {
