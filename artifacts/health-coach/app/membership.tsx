@@ -318,11 +318,11 @@ export default function MembershipScreen() {
         return;
       }
       const result = await WebBrowser.openAuthSessionAsync(url, returnUrl);
-      // On success the browser was redirected to our custom scheme (the
-      // ASWebAuthenticationSession intercepted it). Run the direct-Stripe sync
-      // to pick up the new subscription immediately, before the webhook fires.
-      // On cancel (user dismissed), just refresh from the local DB cache.
-      if (result.type === "success" && isCheckout) {
+      // On success (checkout completed OR portal change saved) the browser was
+      // redirected to our custom scheme. Run the direct-Stripe sync to pick up
+      // the new/changed subscription immediately, before the webhook fires.
+      // On cancel (user dismissed without action), just refresh from cache.
+      if (result.type === "success") {
         await syncAndRefresh();
       } else {
         refresh();
