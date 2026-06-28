@@ -2,6 +2,21 @@ import { Linking, NativeModules, Platform } from "react-native";
 import Constants from "expo-constants";
 import type { HealthProvider, HealthSample } from "@workspace/api-client-react";
 
+import {
+  HEALTH_DATA_TYPES,
+  ANCHOR_PREFIX,
+  FIRST_SYNC_DAYS,
+  durationMinutes,
+  applyFractionGuard,
+  buildHealthSample,
+  finalizeResult,
+  emptyResult as emptyResultHelper,
+  isoOrNull,
+  type HealthMetricKey,
+  type HealthDataType,
+  type HealthSampleLike,
+} from "./nativeHealthHelpers";
+
 /**
  * Native health bridge.
  *
@@ -14,45 +29,24 @@ import type { HealthProvider, HealthSample } from "@workspace/api-client-react";
  * linked), or when a library is missing, the bridge reports "unavailable" and
  * never throws into the JS bundle. The real read paths only run inside a native
  * dev/EAS build where the modules are linked.
+ *
+ * Pure helper logic (HEALTH_DATA_TYPES, durationMinutes, applyFractionGuard,
+ * buildHealthSample, emptyResult, etc.) lives in ./nativeHealthHelpers so it
+ * can be tested directly in Node.js without mocking React Native.
  */
 
-// Canonical metric keys mirror the server's normalize.ts vocabulary.
-export type HealthMetricKey =
-  | "steps"
-  | "active_energy"
-  | "exercise_minutes"
-  | "workouts_count"
-  | "sleep_duration"
-  | "resting_hr"
-  | "hrv"
-  | "respiratory_rate"
-  | "spo2"
-  | "vo2max"
-  | "weight"
-  | "body_fat";
-
-/** A user-facing data type, with its German label and canonical key. */
-export interface HealthDataType {
-  key: HealthMetricKey;
-  label: string;
-  unit: string;
-}
-
-/** The data types we read, in display order. */
-export const HEALTH_DATA_TYPES: HealthDataType[] = [
-  { key: "steps", label: "Schritte", unit: "count" },
-  { key: "active_energy", label: "Aktive Energie", unit: "kcal" },
-  { key: "exercise_minutes", label: "Trainingsminuten", unit: "min" },
-  { key: "workouts_count", label: "Workouts", unit: "count" },
-  { key: "sleep_duration", label: "Schlaf", unit: "min" },
-  { key: "resting_hr", label: "Ruhepuls", unit: "bpm" },
-  { key: "hrv", label: "HRV", unit: "ms" },
-  { key: "respiratory_rate", label: "Atemfrequenz", unit: "rpm" },
-  { key: "spo2", label: "Sauerstoffsättigung", unit: "%" },
-  { key: "vo2max", label: "VO₂max", unit: "ml/kg/min" },
-  { key: "weight", label: "Gewicht", unit: "kg" },
-  { key: "body_fat", label: "Körperfett", unit: "%" },
-];
+// Re-export everything callers need so they only have to import from this file.
+export type { HealthMetricKey, HealthDataType };
+export {
+  HEALTH_DATA_TYPES,
+  ANCHOR_PREFIX,
+  FIRST_SYNC_DAYS,
+  durationMinutes,
+  applyFractionGuard,
+  buildHealthSample,
+  finalizeResult,
+  isoOrNull,
+};
 
 export type NativeHealthProvider = Extract<
   HealthProvider,
@@ -68,9 +62,7 @@ export interface NativeHealthAvailability {
 
 export interface NativeReadResult {
   samples: HealthSample[];
-  /** Canonical keys we actually received at least one sample for. */
   presentTypes: HealthMetricKey[];
-  /** Canonical keys requested but returning no data. */
   missingTypes: HealthMetricKey[];
 }
 
@@ -192,16 +184,11 @@ async function readAppleHealth(sinceISO: string): Promise<NativeReadResult> {
   });
 
   const opts = { startDate: sinceISO, endDate: new Date().toISOString(), ascending: true };
-  const samples: HealthSample[] = [];
+  const samples: HealthSampleLike[] = [];
   const present = new Set<HealthMetricKey>();
+  const sourceApp = "Apple Health";
 
-  // Each entry: canonical key, the read method, a value extractor, unit.
-  const readers: {
-    key: HealthMetricKey;
-    method: string;
-    unit: string;
-    extract?: (s: HkSample) => number;
-  }[] = [
+  const readers: { key: HealthMetricKey; method: string; unit: string }[] = [
     { key: "steps", method: "getDailyStepCountSamples", unit: "count" },
     { key: "active_energy", method: "getActiveEnergyBurned", unit: "kcal" },
     { key: "exercise_minutes", method: "getAppleExerciseTime", unit: "min" },
@@ -224,10 +211,9 @@ async function readAppleHealth(sinceISO: string): Promise<NativeReadResult> {
         if (typeof raw !== "number" || Number.isNaN(raw)) continue;
         // HealthKit reports sleep / exercise durations in minutes already for
         // these endpoints; spo2 / body_fat come as fractions (0–1) → percent.
-        const value =
-          r.key === "spo2" || r.key === "body_fat" ? raw * (raw <= 1 ? 100 : 1) : raw;
+        const value = applyFractionGuard(r.key, raw);
         present.add(r.key);
-        samples.push(toSample(r.key, value, r.unit, s.startDate, s.endDate));
+        samples.push(buildHealthSample(r.key, value, r.unit, sourceApp, s.startDate, s.endDate));
       }
     } catch {
       // Permission denied or no data for this type — skip silently.
@@ -241,14 +227,14 @@ async function readAppleHealth(sinceISO: string): Promise<NativeReadResult> {
       const workouts = res?.data ?? [];
       for (const w of workouts) {
         present.add("workouts_count");
-        samples.push(toSample("workouts_count", 1, "count", w.startDate, w.endDate));
+        samples.push(buildHealthSample("workouts_count", 1, "count", sourceApp, w.startDate, w.endDate));
       }
     } catch {
       // ignore
     }
   }
 
-  return finalize(samples, present);
+  return finalizeResult(samples, present) as unknown as NativeReadResult;
 }
 
 // ---------------------------------------------------------------------------
@@ -262,26 +248,27 @@ async function readHealthConnect(sinceISO: string): Promise<NativeReadResult> {
   const ok = await HC.initialize();
   if (!ok) return emptyResult();
 
-  // Record types we read, paired with their canonical key + value extractor.
   const recordTypes: {
     key: HealthMetricKey;
     recordType: string;
     unit: string;
     extract: (rec: any) => number | null;
-    /** When true, each record counts as 1 (workouts). */
     count?: boolean;
   }[] = [
     {
       key: "steps",
       recordType: "Steps",
       unit: "count",
-      extract: (r) => num(r.count),
+      extract: (r) => (typeof r.count === "number" && !Number.isNaN(r.count) ? r.count : null),
     },
     {
       key: "active_energy",
       recordType: "ActiveCaloriesBurned",
       unit: "kcal",
-      extract: (r) => num(r.energy?.inKilocalories),
+      extract: (r) => {
+        const v = r.energy?.inKilocalories;
+        return typeof v === "number" && !Number.isNaN(v) ? v : null;
+      },
     },
     {
       key: "exercise_minutes",
@@ -306,47 +293,67 @@ async function readHealthConnect(sinceISO: string): Promise<NativeReadResult> {
       key: "resting_hr",
       recordType: "RestingHeartRate",
       unit: "bpm",
-      extract: (r) => num(r.beatsPerMinute),
+      extract: (r) => {
+        const v = r.beatsPerMinute;
+        return typeof v === "number" && !Number.isNaN(v) ? v : null;
+      },
     },
     {
       key: "hrv",
       recordType: "HeartRateVariabilityRmssd",
       unit: "ms",
-      extract: (r) => num(r.heartRateVariabilityMillis),
+      extract: (r) => {
+        const v = r.heartRateVariabilityMillis;
+        return typeof v === "number" && !Number.isNaN(v) ? v : null;
+      },
     },
     {
       key: "respiratory_rate",
       recordType: "RespiratoryRate",
       unit: "rpm",
-      extract: (r) => num(r.rate),
+      extract: (r) => {
+        const v = r.rate;
+        return typeof v === "number" && !Number.isNaN(v) ? v : null;
+      },
     },
     {
       key: "spo2",
       recordType: "OxygenSaturation",
       unit: "%",
-      extract: (r) => num(r.percentage),
+      extract: (r) => {
+        const v = r.percentage;
+        return typeof v === "number" && !Number.isNaN(v) ? v : null;
+      },
     },
     {
       key: "vo2max",
       recordType: "Vo2Max",
       unit: "ml/kg/min",
-      extract: (r) => num(r.vo2MillilitersPerMinuteKilogram),
+      extract: (r) => {
+        const v = r.vo2MillilitersPerMinuteKilogram;
+        return typeof v === "number" && !Number.isNaN(v) ? v : null;
+      },
     },
     {
       key: "weight",
       recordType: "Weight",
       unit: "kg",
-      extract: (r) => num(r.weight?.inKilograms),
+      extract: (r) => {
+        const v = r.weight?.inKilograms;
+        return typeof v === "number" && !Number.isNaN(v) ? v : null;
+      },
     },
     {
       key: "body_fat",
       recordType: "BodyFat",
       unit: "%",
-      extract: (r) => num(r.percentage),
+      extract: (r) => {
+        const v = r.percentage;
+        return typeof v === "number" && !Number.isNaN(v) ? v : null;
+      },
     },
   ];
 
-  // Request read permission for the distinct record types.
   const distinct = [...new Set(recordTypes.map((r) => r.recordType))];
   try {
     await HC.requestPermission(
@@ -362,8 +369,9 @@ async function readHealthConnect(sinceISO: string): Promise<NativeReadResult> {
     endTime: new Date().toISOString(),
   };
 
-  const samples: HealthSample[] = [];
+  const samples: HealthSampleLike[] = [];
   const present = new Set<HealthMetricKey>();
+  const sourceApp = "Health Connect";
 
   for (const r of recordTypes) {
     try {
@@ -374,13 +382,7 @@ async function readHealthConnect(sinceISO: string): Promise<NativeReadResult> {
         if (value == null || Number.isNaN(value)) continue;
         present.add(r.key);
         samples.push(
-          toSample(
-            r.key,
-            value,
-            r.unit,
-            rec.startTime ?? rec.time,
-            rec.endTime ?? rec.time,
-          ),
+          buildHealthSample(r.key, value, r.unit, sourceApp, rec.startTime ?? rec.time, rec.endTime ?? rec.time),
         );
       }
     } catch {
@@ -388,59 +390,15 @@ async function readHealthConnect(sinceISO: string): Promise<NativeReadResult> {
     }
   }
 
-  return finalize(samples, present);
+  return finalizeResult(samples, present) as unknown as NativeReadResult;
 }
 
 // ---------------------------------------------------------------------------
-// Helpers
+// Internal helpers (private to this module)
 // ---------------------------------------------------------------------------
-
-function num(v: unknown): number | null {
-  return typeof v === "number" && !Number.isNaN(v) ? v : null;
-}
-
-function durationMinutes(start?: string, end?: string): number | null {
-  if (!start || !end) return null;
-  const a = new Date(start).getTime();
-  const b = new Date(end).getTime();
-  if (Number.isNaN(a) || Number.isNaN(b) || b <= a) return null;
-  return Math.round((b - a) / 60000);
-}
-
-function toSample(
-  key: HealthMetricKey,
-  value: number,
-  unit: string,
-  start?: string,
-  end?: string,
-): HealthSample {
-  const iso = (v?: string): string | null => {
-    if (!v) return null;
-    const d = new Date(v);
-    return Number.isNaN(d.getTime()) ? null : d.toISOString();
-  };
-  return {
-    metricType: key,
-    value,
-    unit,
-    startTime: iso(start),
-    endTime: iso(end),
-    sourceApp: Platform.OS === "ios" ? "Apple Health" : "Health Connect",
-  };
-}
-
-function finalize(samples: HealthSample[], present: Set<HealthMetricKey>): NativeReadResult {
-  const presentTypes = HEALTH_DATA_TYPES.map((t) => t.key).filter((k) => present.has(k));
-  const missingTypes = HEALTH_DATA_TYPES.map((t) => t.key).filter((k) => !present.has(k));
-  return { samples, presentTypes, missingTypes };
-}
 
 function emptyResult(): NativeReadResult {
-  return {
-    samples: [],
-    presentTypes: [],
-    missingTypes: HEALTH_DATA_TYPES.map((t) => t.key),
-  };
+  return emptyResultHelper() as NativeReadResult;
 }
 
 // ---------------------------------------------------------------------------

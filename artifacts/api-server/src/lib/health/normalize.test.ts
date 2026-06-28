@@ -1,0 +1,447 @@
+import { describe, it, expect } from "vitest";
+
+import {
+  canonicalMetricFor,
+  canonicalUnit,
+  normalizeSamples,
+  aggregateDay,
+  sampleDate,
+  type RawSample,
+} from "./normalize.js";
+
+/**
+ * Tests for the health normalization pipeline.
+ *
+ * These are pure-function tests — no DB, no HTTP. They verify the Raw →
+ * Normalized → Aggregated path that feeds the score engine after a real
+ * device import.
+ */
+
+// ---------------------------------------------------------------------------
+// canonicalMetricFor — metric identifier mapping
+// ---------------------------------------------------------------------------
+
+describe("canonicalMetricFor", () => {
+  it("maps Apple Health step count key", () => {
+    expect(canonicalMetricFor("steps")).toBe("steps");
+    expect(canonicalMetricFor("getDailyStepCountSamples")).toBe("steps");
+    expect(canonicalMetricFor("step_count")).toBe("steps");
+  });
+
+  it("maps sleep keys, with stages taking priority", () => {
+    expect(canonicalMetricFor("sleep_duration")).toBe("sleep_duration");
+    expect(canonicalMetricFor("SleepSamples")).toBe("sleep_duration");
+    expect(canonicalMetricFor("deep_sleep")).toBe("deep_sleep");
+    expect(canonicalMetricFor("rem_sleep")).toBe("rem_sleep");
+    // Generic "sleep" must NOT shadow the more specific stage keys.
+    expect(canonicalMetricFor("DeepSleep")).toBe("deep_sleep");
+    expect(canonicalMetricFor("RemSleep")).toBe("rem_sleep");
+  });
+
+  it("maps HRV aliases", () => {
+    expect(canonicalMetricFor("hrv")).toBe("hrv");
+    expect(canonicalMetricFor("heart_rate_variability")).toBe("hrv");
+    expect(canonicalMetricFor("HeartRateVariabilityRmssd")).toBe("hrv");
+    expect(canonicalMetricFor("rmssd")).toBe("hrv");
+    expect(canonicalMetricFor("sdnn")).toBe("hrv");
+  });
+
+  it("maps resting HR (distinct from generic HR)", () => {
+    expect(canonicalMetricFor("resting_hr")).toBe("resting_hr");
+    expect(canonicalMetricFor("RestingHeartRate")).toBe("resting_hr");
+    expect(canonicalMetricFor("resting_heart_rate")).toBe("resting_hr");
+  });
+
+  it("maps workout / exercise keys", () => {
+    expect(canonicalMetricFor("workout")).toBe("workouts_count");
+    expect(canonicalMetricFor("ExerciseSession")).toBe("exercise_minutes");
+    expect(canonicalMetricFor("active_minutes")).toBe("exercise_minutes");
+  });
+
+  it("maps VO2max and SpO2", () => {
+    expect(canonicalMetricFor("vo2max")).toBe("vo2max");
+    expect(canonicalMetricFor("Vo2Max")).toBe("vo2max");
+    expect(canonicalMetricFor("spo2")).toBe("spo2");
+    expect(canonicalMetricFor("oxygen_saturation")).toBe("spo2");
+    expect(canonicalMetricFor("OxygenSaturation")).toBe("spo2");
+  });
+
+  it("maps weight and body fat", () => {
+    expect(canonicalMetricFor("weight")).toBe("weight");
+    expect(canonicalMetricFor("body_mass")).toBe("weight");
+    expect(canonicalMetricFor("body_fat")).toBe("body_fat");
+    expect(canonicalMetricFor("BodyFat")).toBe("body_fat");
+  });
+
+  it("returns null for unknown keys", () => {
+    expect(canonicalMetricFor("glucose")).toBeNull();
+    expect(canonicalMetricFor("ecg")).toBeNull();
+    expect(canonicalMetricFor("")).toBeNull();
+    expect(canonicalMetricFor("unknown_type_xyz")).toBeNull();
+  });
+
+  it("is case-insensitive", () => {
+    expect(canonicalMetricFor("STEPS")).toBe("steps");
+    expect(canonicalMetricFor("SleepDuration")).toBe("sleep_duration");
+    expect(canonicalMetricFor("HRV")).toBe("hrv");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// canonicalUnit
+// ---------------------------------------------------------------------------
+
+describe("canonicalUnit", () => {
+  it("returns correct units for all metrics", () => {
+    expect(canonicalUnit("steps")).toBe("count");
+    expect(canonicalUnit("active_energy")).toBe("kcal");
+    expect(canonicalUnit("sleep_duration")).toBe("min");
+    expect(canonicalUnit("resting_hr")).toBe("bpm");
+    expect(canonicalUnit("hrv")).toBe("ms");
+    expect(canonicalUnit("spo2")).toBe("%");
+    expect(canonicalUnit("vo2max")).toBe("ml/kg/min");
+    expect(canonicalUnit("weight")).toBe("kg");
+    expect(canonicalUnit("body_fat")).toBe("%");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// normalizeSamples — Raw → health_metrics rows
+// ---------------------------------------------------------------------------
+
+function makeSample(overrides: Partial<RawSample> & { metricType: string; value: number }): RawSample {
+  return {
+    startTime: "2026-06-28T07:00:00.000Z",
+    endTime: "2026-06-28T07:01:00.000Z",
+    unit: null,
+    timezone: null,
+    sourceDevice: null,
+    sourceApp: "Apple Health",
+    ...overrides,
+  };
+}
+
+describe("normalizeSamples", () => {
+  it("maps a steps sample correctly", () => {
+    const { metrics, dates } = normalizeSamples("user-1", "apple_health", [
+      makeSample({ metricType: "steps", value: 8200 }),
+    ]);
+    expect(metrics.length).toBe(1);
+    expect(metrics[0].metricType).toBe("steps");
+    expect(metrics[0].value).toBe(8200);
+    expect(metrics[0].unit).toBe("count");
+    expect(metrics[0].userId).toBe("user-1");
+    expect(metrics[0].provider).toBe("apple_health");
+    expect(dates.has("2026-06-28")).toBe(true);
+  });
+
+  it("drops unknown metric types", () => {
+    const { metrics, dates } = normalizeSamples("user-1", "apple_health", [
+      makeSample({ metricType: "blood_glucose", value: 5.5 }),
+      makeSample({ metricType: "ecg_voltage", value: 1.0 }),
+    ]);
+    expect(metrics.length).toBe(0);
+    expect(dates.size).toBe(0);
+  });
+
+  it("drops NaN values", () => {
+    const { metrics } = normalizeSamples("user-1", "apple_health", [
+      makeSample({ metricType: "steps", value: NaN }),
+    ]);
+    expect(metrics.length).toBe(0);
+  });
+
+  it("converts sleep hours to minutes", () => {
+    const { metrics } = normalizeSamples("user-1", "apple_health", [
+      makeSample({ metricType: "sleep_duration", value: 7.5, unit: "h" }),
+    ]);
+    expect(metrics.length).toBe(1);
+    expect(metrics[0].value).toBe(450); // 7.5 * 60
+  });
+
+  it("converts sleep seconds to minutes", () => {
+    const { metrics } = normalizeSamples("user-1", "apple_health", [
+      makeSample({ metricType: "sleep_duration", value: 27000, unit: "seconds" }),
+    ]);
+    expect(metrics.length).toBe(1);
+    expect(metrics[0].value).toBe(450); // 27000 / 60
+  });
+
+  it("applies bare-value sleep heuristic (≤24 = hours)", () => {
+    const { metrics } = normalizeSamples("user-1", "apple_health", [
+      makeSample({ metricType: "sleep_duration", value: 7.5, unit: null }),
+    ]);
+    expect(metrics.length).toBe(1);
+    expect(metrics[0].value).toBe(450);
+  });
+
+  it("keeps sleep values already in minutes", () => {
+    const { metrics } = normalizeSamples("user-1", "apple_health", [
+      makeSample({ metricType: "sleep_duration", value: 450, unit: "min" }),
+    ]);
+    expect(metrics.length).toBe(1);
+    expect(metrics[0].value).toBe(450);
+  });
+
+  it("converts kJ active energy to kcal", () => {
+    const { metrics } = normalizeSamples("user-1", "apple_health", [
+      makeSample({ metricType: "active_energy", value: 418.4, unit: "kj" }),
+    ]);
+    expect(metrics.length).toBe(1);
+    // 418.4 / 4.184 ≈ 100
+    expect(Math.abs((metrics[0].value ?? 0) - 100)).toBeLessThan(0.1);
+  });
+
+  it("assigns a noon startTime when startTime is missing", () => {
+    const { metrics } = normalizeSamples("user-1", "apple_health", [
+      { metricType: "weight", value: 80, startTime: null, unit: "kg" },
+    ]);
+    expect(metrics.length).toBe(1);
+    const st = metrics[0].startTime as Date;
+    expect(st instanceof Date).toBe(true);
+    expect(st.toISOString().slice(11, 16)).toBe("12:00"); // noon UTC
+  });
+
+  it("collects affected dates from multiple samples", () => {
+    const { dates } = normalizeSamples("user-1", "apple_health", [
+      makeSample({ metricType: "steps", value: 5000, startTime: "2026-06-26T08:00:00Z" }),
+      makeSample({ metricType: "steps", value: 6000, startTime: "2026-06-27T08:00:00Z" }),
+      makeSample({ metricType: "hrv", value: 50, startTime: "2026-06-27T06:00:00Z" }),
+      makeSample({ metricType: "steps", value: 8000, startTime: "2026-06-28T08:00:00Z" }),
+    ]);
+    expect(dates.size).toBe(3);
+    expect(dates.has("2026-06-26")).toBe(true);
+    expect(dates.has("2026-06-27")).toBe(true);
+    expect(dates.has("2026-06-28")).toBe(true);
+  });
+
+  it("handles 100-sample batch without errors", () => {
+    const samples: RawSample[] = Array.from({ length: 100 }, (_, i) => ({
+      metricType: "steps",
+      value: 100 + i,
+      startTime: `2026-06-${String(1 + (i % 28)).padStart(2, "0")}T08:00:00Z`,
+    }));
+    const { metrics } = normalizeSamples("user-1", "apple_health", samples);
+    expect(metrics.length).toBe(100);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// sampleDate
+// ---------------------------------------------------------------------------
+
+describe("sampleDate", () => {
+  it("extracts the UTC date from startTime", () => {
+    expect(sampleDate({ metricType: "steps", value: 100, startTime: "2026-06-28T07:00:00Z" })).toBe("2026-06-28");
+  });
+
+  it("falls back to endTime when startTime is missing", () => {
+    expect(sampleDate({ metricType: "steps", value: 100, endTime: "2026-06-27T23:00:00Z" })).toBe("2026-06-27");
+  });
+
+  it("falls back to today for invalid timestamps", () => {
+    const today = new Date().toISOString().slice(0, 10);
+    expect(sampleDate({ metricType: "steps", value: 100, startTime: "garbage" })).toBe(today);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// aggregateDay — Canonical → DailySummary
+// ---------------------------------------------------------------------------
+
+describe("aggregateDay", () => {
+  it("sums steps from multiple records", () => {
+    const rows = [
+      { metricType: "steps", value: 3000 },
+      { metricType: "steps", value: 5000 },
+    ];
+    const s = aggregateDay("user-1", "2026-06-28", rows);
+    expect(s.steps).toBe(8000);
+  });
+
+  it("averages HRV samples", () => {
+    const rows = [
+      { metricType: "hrv", value: 40 },
+      { metricType: "hrv", value: 60 },
+    ];
+    const s = aggregateDay("user-1", "2026-06-28", rows);
+    expect(s.avgHrv).toBe(50);
+  });
+
+  it("takes last value for weight", () => {
+    const rows = [
+      { metricType: "weight", value: 81 },
+      { metricType: "weight", value: 80.5 },
+    ];
+    const s = aggregateDay("user-1", "2026-06-28", rows);
+    expect(s.weight).toBe(80.5);
+  });
+
+  it("takes max for VO2max", () => {
+    const rows = [
+      { metricType: "vo2max", value: 48 },
+      { metricType: "vo2max", value: 52 },
+      { metricType: "vo2max", value: 50 },
+    ];
+    const s = aggregateDay("user-1", "2026-06-28", rows);
+    expect(s.vo2max).toBe(52);
+  });
+
+  it("counts workout sessions as distinct records", () => {
+    const rows = [
+      { metricType: "workouts_count", value: 1 },
+      { metricType: "workouts_count", value: 1 },
+      { metricType: "workouts_count", value: 1 },
+    ];
+    const s = aggregateDay("user-1", "2026-06-28", rows);
+    expect(s.workoutsCount).toBe(3); // row count, not sum of values
+  });
+
+  it("sets null for metrics with no data", () => {
+    const rows = [{ metricType: "steps", value: 5000 }];
+    const s = aggregateDay("user-1", "2026-06-28", rows);
+    expect(s.avgHrv).toBeNull();
+    expect(s.sleepDuration).toBeNull();
+    expect(s.restingHr).toBeNull();
+  });
+
+  it("computes dataQualityScore based on key signals (5/5 = 1.0)", () => {
+    const rows = [
+      { metricType: "steps", value: 8000 },
+      { metricType: "sleep_duration", value: 420 },
+      { metricType: "resting_hr", value: 58 },
+      { metricType: "hrv", value: 55 },
+      { metricType: "active_energy", value: 400 },
+    ];
+    const s = aggregateDay("user-1", "2026-06-28", rows);
+    expect(s.dataQualityScore).toBe(1);
+  });
+
+  it("partial quality score: 2 of 5 key signals = 0.4", () => {
+    const rows = [
+      { metricType: "steps", value: 8000 },
+      { metricType: "resting_hr", value: 60 },
+    ];
+    const s = aggregateDay("user-1", "2026-06-28", rows);
+    expect(s.dataQualityScore).toBe(0.4);
+  });
+
+  it("rounds numeric outputs to appropriate precision", () => {
+    const rows = [
+      { metricType: "hrv", value: 44.666 },
+      { metricType: "resting_hr", value: 61.333 },
+    ];
+    const s = aggregateDay("user-1", "2026-06-28", rows);
+    expect(s.avgHrv).toBe(44.7);
+    expect(s.restingHr).toBe(61.3);
+  });
+
+  it("drops rows with null values", () => {
+    const rows = [
+      { metricType: "hrv", value: null },
+      { metricType: "hrv", value: 55 },
+    ];
+    const s = aggregateDay("user-1", "2026-06-28", rows);
+    expect(s.avgHrv).toBe(55);
+  });
+
+  it("returns all null for an empty row set (no data day)", () => {
+    const s = aggregateDay("user-1", "2026-06-28", []);
+    expect(s.steps).toBeNull();
+    expect(s.avgHrv).toBeNull();
+    expect(s.sleepDuration).toBeNull();
+    expect(s.workoutsCount).toBeNull();
+    expect(s.dataQualityScore).toBe(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// End-to-end pipeline: RawSamples → normalizeSamples → aggregateDay
+// ---------------------------------------------------------------------------
+
+describe("full pipeline", () => {
+  it("Apple Health samples → daily summary", () => {
+    const userId = "user-e2e";
+    const provider = "apple_health";
+    const date = "2026-06-28";
+
+    const raw: RawSample[] = [
+      { metricType: "steps", value: 9500, startTime: `${date}T08:00:00Z` },
+      { metricType: "resting_hr", value: 57, startTime: `${date}T06:30:00Z` },
+      { metricType: "hrv", value: 62, startTime: `${date}T06:30:00Z` },
+      { metricType: "sleep_duration", value: 7, unit: "h", startTime: `${date}T00:30:00Z` },
+      { metricType: "active_energy", value: 520, unit: "kcal", startTime: `${date}T10:00:00Z` },
+      { metricType: "workout", value: 1, startTime: `${date}T10:00:00Z`, endTime: `${date}T11:00:00Z` },
+      { metricType: "workout", value: 1, startTime: `${date}T18:00:00Z`, endTime: `${date}T18:45:00Z` },
+      { metricType: "vo2max", value: 50, startTime: `${date}T10:00:00Z` },
+    ];
+
+    const { metrics, dates } = normalizeSamples(userId, provider, raw);
+    expect(dates.has(date)).toBe(true);
+
+    const dayRows = metrics.map((m) => ({ metricType: m.metricType, value: m.value ?? null }));
+    const summary = aggregateDay(userId, date, dayRows);
+
+    expect(summary.steps).toBe(9500);
+    expect(summary.sleepDuration).toBe(420); // 7h → 420 min
+    expect(summary.avgHrv).toBe(62);
+    expect(summary.restingHr).toBe(57);
+    expect(summary.activeEnergy).toBe(520);
+    expect(summary.workoutsCount).toBe(2);
+    expect(summary.vo2max).toBe(50);
+    expect(summary.dataQualityScore).toBe(1);
+  });
+
+  it("Health Connect samples for Android", () => {
+    const userId = "user-android";
+    const provider = "google_health_connect";
+    const date = "2026-06-28";
+
+    const raw: RawSample[] = [
+      { metricType: "Steps", value: 7200, startTime: `${date}T00:00:00Z`, endTime: `${date}T23:59:59Z` },
+      { metricType: "ActiveCaloriesBurned", value: 380, unit: "kcal", startTime: `${date}T09:00:00Z` },
+      { metricType: "SleepSession", value: 450, unit: "min", startTime: `${date}T00:00:00Z` },
+      { metricType: "RestingHeartRate", value: 62, startTime: `${date}T06:00:00Z` },
+      { metricType: "HeartRateVariabilityRmssd", value: 48, startTime: `${date}T06:00:00Z` },
+      { metricType: "OxygenSaturation", value: 98, unit: "%", startTime: `${date}T06:00:00Z` },
+    ];
+
+    const { metrics } = normalizeSamples(userId, provider, raw);
+    const dayRows = metrics.map((m) => ({ metricType: m.metricType, value: m.value ?? null }));
+    const summary = aggregateDay(userId, date, dayRows);
+
+    expect(summary.steps).toBe(7200);
+    expect(summary.sleepDuration).toBe(450);
+    expect(summary.restingHr).toBe(62);
+    expect(summary.avgHrv).toBe(48);
+    expect(summary.spo2).toBe(98);
+    expect(summary.dataQualityScore).toBe(1);
+  });
+
+  it("mixed provider samples do not interfere with each other", () => {
+    const userId = "user-multi";
+    const date = "2026-06-28";
+
+    const fromApple: RawSample[] = [
+      { metricType: "steps", value: 5000, startTime: `${date}T08:00:00Z` },
+      { metricType: "hrv", value: 60, startTime: `${date}T06:00:00Z` },
+    ];
+    const fromHC: RawSample[] = [
+      { metricType: "steps", value: 3000, startTime: `${date}T16:00:00Z` },
+      { metricType: "resting_hr", value: 58, startTime: `${date}T06:00:00Z` },
+    ];
+
+    const { metrics: appleMetrics } = normalizeSamples(userId, "apple_health", fromApple);
+    const { metrics: hcMetrics } = normalizeSamples(userId, "google_health_connect", fromHC);
+
+    const allRows = [...appleMetrics, ...hcMetrics].map((m) => ({
+      metricType: m.metricType,
+      value: m.value ?? null,
+    }));
+    const summary = aggregateDay(userId, date, allRows);
+
+    expect(summary.steps).toBe(8000); // summed across both providers
+    expect(summary.avgHrv).toBe(60);
+    expect(summary.restingHr).toBe(58);
+  });
+});
