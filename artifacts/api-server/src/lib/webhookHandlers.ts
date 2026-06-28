@@ -1,5 +1,10 @@
-import { getStripeSync } from "./stripeClient";
+import { eq } from "drizzle-orm";
+import { db, usersTable } from "@workspace/db";
+import { getStripeSync, getUncachableStripeClient, isStripeConfigured } from "./stripeClient";
 import { reconcileEntitlementByCustomerId } from "./billing";
+import { hasConsentOrDefault } from "./consent";
+import { sendPaymentFailedEmail } from "./mail";
+import { logger } from "./logger";
 
 /**
  * Stripe webhook handler. Delegates signature validation and stripe-schema
@@ -14,6 +19,32 @@ import { reconcileEntitlementByCustomerId } from "./billing";
  * All other events are still forwarded to stripe-replit-sync for schema
  * mirroring; we just skip the extra reconcile step for them.
  */
+
+/**
+ * Attempts to build a Stripe Billing Portal URL for the given customer so the
+ * user can update their payment details directly. Falls back to a generic
+ * deep-link if the portal session cannot be created (e.g. Stripe not fully
+ * configured).
+ */
+async function billingPortalUrl(customerId: string): Promise<string> {
+  const fallback =
+    `https://${(process.env.REPLIT_DOMAINS ?? "").split(",")[0]?.trim() || "foodloop.life"}/billing`;
+
+  if (!isStripeConfigured()) return fallback;
+
+  try {
+    const stripe = await getUncachableStripeClient();
+    const session = await stripe.billingPortal.sessions.create({
+      customer: customerId,
+      return_url: fallback,
+    });
+    return session.url;
+  } catch (err) {
+    logger.warn({ err, customerId }, "Could not create billing portal session for payment-failed email; using fallback URL");
+    return fallback;
+  }
+}
+
 export class WebhookHandlers {
   static async processWebhook(payload: Buffer, signature: string): Promise<void> {
     if (!Buffer.isBuffer(payload)) {
@@ -64,6 +95,50 @@ export class WebhookHandlers {
         await reconcileEntitlementByCustomerId(customerId);
       } catch {
         // Non-fatal: the next authenticated request will reconcile anyway.
+      }
+
+      // Send a payment-failed notification email only for the specific event
+      // (not for generic subscription status updates). Fire-and-forget: a mail
+      // failure must never block the webhook 200 response.
+      if (eventType === "invoice.payment_failed") {
+        void (async () => {
+          try {
+            const rows = await db
+              .select({ id: usersTable.id, email: usersTable.email, name: usersTable.name })
+              .from(usersTable)
+              .where(eq(usersTable.stripeCustomerId, customerId!))
+              .limit(1);
+            const user = rows[0];
+
+            // Skip if no user record or no email address on file.
+            if (!user?.email) {
+              logger.debug({ customerId }, "payment_failed email skipped: no user email");
+              return;
+            }
+
+            // Skip if the user has revoked account_notifications consent.
+            // This consent covers transactional billing/account emails and
+            // defaults to granted (opt-out model) so new users — whose consent
+            // rows may not yet be seeded — still receive critical payment alerts.
+            // hasConsentOrDefault returns the catalogue's defaultGranted value
+            // (true) when no row exists, preventing silent email suppression for
+            // users who have never visited the Privacy Center.
+            const canSend = await hasConsentOrDefault(user.id, "account_notifications");
+            if (!canSend) {
+              logger.debug({ userId: user.id, customerId }, "payment_failed email skipped: account_notifications consent revoked");
+              return;
+            }
+
+            const portalUrl = await billingPortalUrl(customerId!);
+            await sendPaymentFailedEmail(user.email, {
+              name: user.name ?? null,
+              portalUrl,
+            });
+          } catch (err) {
+            // Non-fatal: log and continue. The webhook response is already sent.
+            logger.warn({ err, customerId }, "payment_failed notification email failed");
+          }
+        })();
       }
     }
   }

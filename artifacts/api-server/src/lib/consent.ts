@@ -37,6 +37,17 @@ export const CONSENT_CATALOG: ConsentCatalogEntry[] = [
   { consentType: "anonymous_research", block: "G", title: "Anonyme Forschung", purpose: "Pseudonymisierte Produktverbesserung", required: false, defaultGranted: false },
   { consentType: "prevention_sharing", block: "H", title: "Prävention & Erstattung", purpose: "Teilen mit Kasse/Versicherung — nur nach Opt-in", required: false, defaultGranted: false },
   { consentType: "ai_processing", block: "J", title: "KI-Verarbeitung", purpose: "Coach-Antworten von einer KI generieren (pseudonymisiert)", required: false, defaultGranted: true },
+  /**
+   * K — Konto-Benachrichtigungen (account_notifications)
+   *
+   * Governs transactional account/billing emails: payment receipts, payment
+   * failure alerts, subscription changes, security notices. These are NOT
+   * marketing emails — they are sent on the basis of the user's active
+   * contract with FoodLoop (GDPR Art. 6(1)(b)). defaultGranted: true because
+   * users expect and need billing notifications. Users may opt out via the
+   * Privacy Center, in which case payment-failure emails are suppressed.
+   */
+  { consentType: "account_notifications", block: "K", title: "Konto-Benachrichtigungen", purpose: "Transaktionale E-Mails: Zahlungen, Abonnement-Änderungen, Sicherheitshinweise", required: false, defaultGranted: true },
 ];
 
 export const CONSENT_TYPES = CONSENT_CATALOG.map((c) => c.consentType);
@@ -47,6 +58,10 @@ export function consentEntry(consentType: string): ConsentCatalogEntry | undefin
 
 /**
  * Returns true when the user currently has a granted consent of the given type.
+ *
+ * Returns false when no consent row exists (i.e. the user has never explicitly
+ * granted or revoked this consent). Use `hasConsentOrDefault` when you want
+ * missing rows to fall back to the catalogue's `defaultGranted` value.
  */
 export async function hasConsent(
   userId: string,
@@ -63,6 +78,39 @@ export async function hasConsent(
     )
     .limit(1);
   return rows[0]?.status === "granted";
+}
+
+/**
+ * Like `hasConsent`, but falls back to the catalogue's `defaultGranted` value
+ * when no consent row exists for the user. Use this when a missing row should
+ * be treated the same as "not yet opted out" rather than "explicitly denied".
+ *
+ * Correct for consent types that are opt-OUT (defaultGranted: true) — e.g.
+ * `account_notifications` — where a new user who has never visited the Privacy
+ * Center should still receive transactional emails until they explicitly revoke.
+ */
+export async function hasConsentOrDefault(
+  userId: string,
+  consentType: string,
+): Promise<boolean> {
+  const rows = await db
+    .select({ status: consentsTable.status })
+    .from(consentsTable)
+    .where(
+      and(
+        eq(consentsTable.userId, userId),
+        eq(consentsTable.consentType, consentType),
+      ),
+    )
+    .limit(1);
+
+  if (rows.length === 0) {
+    // No row yet — use the catalogue default.
+    const entry = consentEntry(consentType);
+    return entry?.defaultGranted ?? false;
+  }
+
+  return rows[0]!.status === "granted";
 }
 
 /**

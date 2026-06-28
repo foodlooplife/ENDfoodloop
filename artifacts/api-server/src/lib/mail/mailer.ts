@@ -3,11 +3,13 @@ import { resolveResendTransport, resendSend } from "./resend";
 import {
   renderInvoice,
   renderMagicLink,
+  renderPaymentFailed,
   renderReport,
   renderWeeklyReview,
   renderWelcome,
   type InvoiceData,
   type MagicLinkData,
+  type PaymentFailedData,
   type RenderedEmail,
   type ReportData,
   type WeeklyReviewData,
@@ -124,4 +126,15 @@ export function sendInvoiceEmail(
   data: InvoiceData,
 ): Promise<MailSendResult> {
   return sendEmail({ to, template: "invoice", email: renderInvoice(data) });
+}
+
+export function sendPaymentFailedEmail(
+  to: string,
+  data: PaymentFailedData,
+): Promise<MailSendResult> {
+  return sendEmail({
+    to,
+    template: "payment_failed",
+    email: renderPaymentFailed(data),
+  });
 }

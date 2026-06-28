@@ -270,6 +270,43 @@ export function renderReport(data: ReportData): RenderedEmail {
   return { subject, html: layout({ preheader, heading: data.title, bodyHtml }), text };
 }
 
+// ---------------------------------------------------------------------------
+// Payment failed
+// ---------------------------------------------------------------------------
+
+export interface PaymentFailedData {
+  name?: string | null;
+  /** Stripe customer billing-portal URL to update payment details. */
+  portalUrl: string;
+}
+
+export function renderPaymentFailed(data: PaymentFailedData): RenderedEmail {
+  const hi = greeting(data.name);
+  const subject = `Zahlung fehlgeschlagen – bitte Zahlungsmethode aktualisieren`;
+  const preheader = "Eine Zahlung konnte nicht verarbeitet werden. Bitte jetzt aktualisieren.";
+  const bodyHtml = `
+    <p style="margin:0 0 16px;">${escapeHtml(hi)}, leider konnte deine letzte Zahlung für ${escapeHtml(APP_NAME)} nicht verarbeitet werden.</p>
+    <p style="margin:0 0 16px;">Um dein Premium-Abo nicht zu verlieren, aktualisiere bitte jetzt deine Zahlungsmethode:</p>
+    ${button("Zahlungsmethode aktualisieren", data.portalUrl)}
+    <p style="margin:0 0 16px;color:#6a6a6a;font-size:14px;">Stripe versucht die Zahlung in den nächsten Tagen erneut. Solange die Zahlung aussteht, ist dein Zugang zu den Premium-Funktionen eingeschränkt.</p>
+    <p style="margin:0;color:#6a6a6a;font-size:14px;">Falls du Fragen hast, antworte einfach auf diese E-Mail.</p>`;
+  const text = [
+    `${hi}, leider konnte deine letzte Zahlung für ${APP_NAME} nicht verarbeitet werden.`,
+    "",
+    "Um dein Premium-Abo nicht zu verlieren, aktualisiere bitte jetzt deine Zahlungsmethode:",
+    data.portalUrl,
+    "",
+    "Stripe versucht die Zahlung in den nächsten Tagen erneut. Solange die Zahlung aussteht, ist dein Zugang zu den Premium-Funktionen eingeschränkt.",
+    "",
+    "Falls du Fragen hast, antworte einfach auf diese E-Mail.",
+  ].join("\n");
+  return {
+    subject,
+    html: layout({ preheader, heading: "Zahlung fehlgeschlagen", bodyHtml }),
+    text,
+  };
+}
+
 export interface InvoiceData {
   name?: string | null;
   invoiceNumber: string;
