@@ -34,6 +34,7 @@ import type {
   DailyHealthSummary,
   ErrorResponse,
   GetScoreExplanationParams,
+  GetWearableOAuthUrlParams,
   HealthConnectInput,
   HealthConnection,
   HealthDeleteInput,
@@ -67,7 +68,10 @@ import type {
   ScoreRecomputeInput,
   UpdateUserRequest,
   UpgradeRequiredResponse,
-  User
+  User,
+  WearableOAuthUrl,
+  WearableSyncInput,
+  WearableSyncResult
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -2386,6 +2390,162 @@ export function useGetHealthSummaryByDate<TData = Awaited<ReturnType<typeof getH
 
 
 
+
+export const getGetWearableOAuthUrlUrl = (params: GetWearableOAuthUrlParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/health/oauth/url?${stringifiedParams}` : `/api/health/oauth/url`
+}
+
+/**
+ * Returns the authorization URL the app should open in a browser so the user can grant access. In demo mode (provider credentials not configured) returns a demo-connect URL that immediately creates a seeded connection.
+ * @summary Get the OAuth authorization URL for a third-party wearable provider
+ */
+export const getWearableOAuthUrl = async (params: GetWearableOAuthUrlParams, options?: RequestInit): Promise<WearableOAuthUrl> => {
+
+  return customFetch<WearableOAuthUrl>(getGetWearableOAuthUrlUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetWearableOAuthUrlQueryKey = (params?: GetWearableOAuthUrlParams,) => {
+    return [
+    `/api/health/oauth/url`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetWearableOAuthUrlQueryOptions = <TData = Awaited<ReturnType<typeof getWearableOAuthUrl>>, TError = ErrorType<ErrorResponse>>(params: GetWearableOAuthUrlParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWearableOAuthUrl>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetWearableOAuthUrlQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getWearableOAuthUrl>>> = ({ signal }) => getWearableOAuthUrl(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWearableOAuthUrl>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetWearableOAuthUrlQueryResult = NonNullable<Awaited<ReturnType<typeof getWearableOAuthUrl>>>
+export type GetWearableOAuthUrlQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Get the OAuth authorization URL for a third-party wearable provider
+ */
+
+export function useGetWearableOAuthUrl<TData = Awaited<ReturnType<typeof getWearableOAuthUrl>>, TError = ErrorType<ErrorResponse>>(
+ params: GetWearableOAuthUrlParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWearableOAuthUrl>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetWearableOAuthUrlQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSyncWearableDataUrl = () => {
+
+
+
+
+  return `/api/health/wearable-sync`
+}
+
+/**
+ * Uses the stored access token for the given provider to fetch recent health data and run it through the existing import pipeline. If the token is expired and a refresh token is present, refreshes automatically.
+ * @summary Pull fresh data from a connected wearable using stored OAuth token
+ */
+export const syncWearableData = async (wearableSyncInput: WearableSyncInput, options?: RequestInit): Promise<WearableSyncResult> => {
+
+  return customFetch<WearableSyncResult>(getSyncWearableDataUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(wearableSyncInput)
+  }
+);}
+
+
+
+
+export const getSyncWearableDataMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof syncWearableData>>, TError,{data: BodyType<WearableSyncInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof syncWearableData>>, TError,{data: BodyType<WearableSyncInput>}, TContext> => {
+
+const mutationKey = ['syncWearableData'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof syncWearableData>>, {data: BodyType<WearableSyncInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  syncWearableData(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SyncWearableDataMutationResult = NonNullable<Awaited<ReturnType<typeof syncWearableData>>>
+    export type SyncWearableDataMutationBody = BodyType<WearableSyncInput>
+    export type SyncWearableDataMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Pull fresh data from a connected wearable using stored OAuth token
+ */
+export const useSyncWearableData = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof syncWearableData>>, TError,{data: BodyType<WearableSyncInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof syncWearableData>>,
+        TError,
+        {data: BodyType<WearableSyncInput>},
+        TContext
+      > => {
+      return useMutation(getSyncWearableDataMutationOptions(options));
+    }
 
 export const getGetScoreTodayUrl = () => {
 

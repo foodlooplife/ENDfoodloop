@@ -652,6 +652,38 @@ export interface ScoreExplanation {
   drivers: ScoreDriverDto[];
 }
 
+/**
+ * Third-party wearable providers supported by the OAuth flow. Does not include native health platforms (apple_health / google_health_connect) or manual entries.
+ */
+export type WearableProvider = typeof WearableProvider[keyof typeof WearableProvider];
+
+
+export const WearableProvider = {
+  oura: 'oura',
+  whoop: 'whoop',
+  garmin: 'garmin',
+  fitbit: 'fitbit',
+  strava: 'strava',
+} as const;
+
+export interface WearableOAuthUrl {
+  provider: WearableProvider;
+  authUrl: string;
+  demoMode: boolean;
+}
+
+export interface WearableSyncInput {
+  provider: WearableProvider;
+}
+
+export interface WearableSyncResult {
+  provider: string;
+  imported: number;
+  daysAffected: string[];
+  scoresRecomputed: number;
+  syncedAt: string;
+}
+
 export interface RecommendationGenerateInput {
   date?: string | null;
 }
@@ -660,6 +692,10 @@ export type ListHealthMetricsParams = {
 date?: string;
 metricType?: string;
 limit?: number;
+};
+
+export type GetWearableOAuthUrlParams = {
+provider: WearableProvider;
 };
 
 export type ListScoreHistoryParams = {

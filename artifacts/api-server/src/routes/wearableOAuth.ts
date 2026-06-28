@@ -1,0 +1,488 @@
+/**
+ * Wearable OAuth routes.
+ *
+ * GET  /health/oauth/url          — returns the authorization URL for the app
+ *                                   to open in a browser (auth required)
+ * GET  /health/oauth/callback     — browser redirect from the provider;
+ *                                   exchanges the code for a token, imports
+ *                                   data, then shows a success/error page
+ * GET  /health/oauth/demo-connect — demo-mode shortcut: no real OAuth,
+ *                                   imports seeded synthetic samples and
+ *                                   redirects to the success page
+ * POST /health/wearable-sync      — use stored token to pull fresh data
+ *                                   (auth required)
+ */
+
+import { Router, type IRouter } from "express";
+import crypto from "node:crypto";
+import { and, eq } from "drizzle-orm";
+import { db, healthConnectionsTable, rawHealthDataTable, healthMetricsTable, dailyHealthSummaryTable } from "@workspace/db";
+import { GetWearableOAuthUrlResponse, SyncWearableDataBody, SyncWearableDataResponse } from "@workspace/api-zod";
+import { requireAuth } from "../lib/auth";
+import { requireConsent } from "../lib/consent";
+import { writeAudit } from "../lib/audit";
+import { logger } from "../lib/logger";
+import { normalizeSamples, aggregateDay as aggregateDayFn } from "../lib/health/normalize";
+import { recomputeScoresForUser } from "../lib/health/score";
+import { generateDemoSamples, isWearableProvider, wearableDisplayName } from "../lib/health/wearable/demo";
+import { encryptToken, decryptToken } from "../lib/health/wearable/tokenEncryption";
+import {
+  buildOuraAuthUrl,
+  exchangeOuraCode,
+  refreshOuraToken,
+  fetchOuraSamples,
+  isOuraConfigured,
+  OURA_GRANTED_PERMISSIONS,
+} from "../lib/health/wearable/oura";
+import {
+  buildWhoopAuthUrl,
+  exchangeWhoopCode,
+  refreshWhoopToken,
+  fetchWhoopSamples,
+  isWhoopConfigured,
+  WHOOP_GRANTED_PERMISSIONS,
+} from "../lib/health/wearable/whoop";
+import type { RawSample } from "../lib/health/normalize";
+
+const router: IRouter = Router();
+
+// ---------------------------------------------------------------------------
+// State signing helpers (HMAC-SHA256, base64url)
+// ---------------------------------------------------------------------------
+
+const _rawStateSecret = process.env.WEARABLE_STATE_SECRET ?? process.env.SESSION_SECRET;
+if (!_rawStateSecret && process.env.NODE_ENV === "production") {
+  throw new Error(
+    "WEARABLE_STATE_SECRET (or SESSION_SECRET) is not set. " +
+    "Set it to a high-entropy random string before deploying to prevent forged OAuth state attacks.",
+  );
+}
+if (!_rawStateSecret) {
+  // Development only — log a loud warning so developers set this before shipping.
+  logger.warn("WEARABLE_STATE_SECRET / SESSION_SECRET not set — using insecure dev fallback. Set the env var before deploying.");
+}
+const STATE_SECRET = _rawStateSecret ?? "foodloop-wearable-dev-state-secret-do-not-use-in-production";
+const STATE_TTL_MS = 15 * 60 * 1000; // 15 minutes
+
+interface StatePayload {
+  userId: string;
+  provider: string;
+  ts: number;
+  demo?: boolean;
+}
+
+function signState(payload: StatePayload): string {
+  const data = Buffer.from(JSON.stringify(payload)).toString("base64url");
+  const sig = crypto
+    .createHmac("sha256", STATE_SECRET)
+    .update(data)
+    .digest("base64url");
+  return `${data}.${sig}`;
+}
+
+function verifyState(state: string): StatePayload | null {
+  try {
+    const dot = state.lastIndexOf(".");
+    if (dot < 0) return null;
+    const data = state.slice(0, dot);
+    const sig = state.slice(dot + 1);
+    const expected = crypto
+      .createHmac("sha256", STATE_SECRET)
+      .update(data)
+      .digest("base64url");
+    if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
+    const payload = JSON.parse(Buffer.from(data, "base64url").toString()) as StatePayload;
+    if (Date.now() - payload.ts > STATE_TTL_MS) return null;
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Shared pipeline helpers
+// ---------------------------------------------------------------------------
+
+function serverOrigin(req: import("express").Request): string {
+  const domain = (process.env.REPLIT_DOMAINS ?? "").split(",")[0]?.trim();
+  if (domain) return `https://${domain}`;
+  return `${req.protocol}://${req.headers.host ?? "localhost"}`;
+}
+
+async function upsertSummaryLocal(userId: string, date: string): Promise<void> {
+  const dayStart = new Date(`${date}T00:00:00.000Z`);
+  const dayEnd = new Date(dayStart.getTime() + 86_400_000);
+  const { lt, gte } = await import("drizzle-orm");
+  const rows = await db
+    .select({ metricType: healthMetricsTable.metricType, value: healthMetricsTable.value })
+    .from(healthMetricsTable)
+    .where(
+      and(
+        eq(healthMetricsTable.userId, userId),
+        gte(healthMetricsTable.startTime, dayStart),
+        lt(healthMetricsTable.startTime, dayEnd),
+      ),
+    );
+  const summary = aggregateDayFn(userId, date, rows);
+  await db
+    .insert(dailyHealthSummaryTable)
+    .values(summary)
+    .onConflictDoUpdate({
+      target: [dailyHealthSummaryTable.userId, dailyHealthSummaryTable.date],
+      set: (() => { const { userId: _u, date: _d, ...metrics } = summary; return metrics; })(),
+    });
+}
+
+async function runImportPipeline(
+  userId: string,
+  provider: string,
+  rawSamples: RawSample[],
+): Promise<{ metricsNormalized: number; daysAffected: string[]; scoresRecomputed: number }> {
+  if (!rawSamples.length) return { metricsNormalized: 0, daysAffected: [], scoresRecomputed: 0 };
+
+  // Persist raw payload
+  await db.insert(rawHealthDataTable).values({ userId, provider, rawPayloadJson: rawSamples });
+
+  // Normalize
+  const { metrics, dates } = normalizeSamples(userId, provider, rawSamples);
+  if (metrics.length) {
+    await db.insert(healthMetricsTable).values(metrics);
+  }
+
+  // Aggregate
+  const affected = [...dates];
+  for (const date of affected) {
+    await upsertSummaryLocal(userId, date);
+  }
+
+  // Recompute scores
+  const scores = affected.length ? await recomputeScoresForUser(userId, affected) : [];
+
+  return { metricsNormalized: metrics.length, daysAffected: affected, scoresRecomputed: scores.length };
+}
+
+async function upsertConnection(
+  userId: string,
+  provider: string,
+  accessToken: string,
+  refreshToken: string,
+  expiresAt: Date,
+  grantedPermissions: string[],
+): Promise<void> {
+  const encAccess = encryptToken(accessToken);
+  const encRefresh = encryptToken(refreshToken);
+
+  const existing = await db
+    .select()
+    .from(healthConnectionsTable)
+    .where(and(eq(healthConnectionsTable.userId, userId), eq(healthConnectionsTable.provider, provider)))
+    .limit(1);
+
+  if (existing[0]) {
+    await db
+      .update(healthConnectionsTable)
+      .set({
+        status: "connected",
+        grantedPermissions,
+        accessTokenEncrypted: encAccess,
+        refreshTokenEncrypted: encRefresh,
+        expiresAt,
+        lastSyncAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(healthConnectionsTable.id, existing[0].id));
+  } else {
+    await db.insert(healthConnectionsTable).values({
+      userId,
+      provider,
+      status: "connected",
+      grantedPermissions,
+      accessTokenEncrypted: encAccess,
+      refreshTokenEncrypted: encRefresh,
+      expiresAt,
+      lastSyncAt: new Date(),
+    });
+  }
+}
+
+async function upsertDemoConnection(
+  userId: string,
+  provider: string,
+  grantedPermissions: string[],
+): Promise<void> {
+  const existing = await db
+    .select()
+    .from(healthConnectionsTable)
+    .where(and(eq(healthConnectionsTable.userId, userId), eq(healthConnectionsTable.provider, provider)))
+    .limit(1);
+
+  if (existing[0]) {
+    await db
+      .update(healthConnectionsTable)
+      .set({ status: "connected", grantedPermissions, lastSyncAt: new Date(), updatedAt: new Date() })
+      .where(eq(healthConnectionsTable.id, existing[0].id));
+  } else {
+    await db.insert(healthConnectionsTable).values({
+      userId,
+      provider,
+      status: "connected",
+      grantedPermissions,
+      lastSyncAt: new Date(),
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// HTML pages
+// ---------------------------------------------------------------------------
+
+function successPage(provider: string): string {
+  const name = wearableDisplayName(provider);
+  return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Verbunden</title><style>body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;background:#fff;color:#111}.box{text-align:center;max-width:340px;padding:40px 24px}.icon{font-size:48px;margin-bottom:16px}h1{font-size:22px;font-weight:700;margin:0 0 8px}p{font-size:15px;color:#555;margin:0 0 28px}button{background:#111;color:#fff;border:none;border-radius:14px;padding:14px 32px;font-size:15px;font-weight:600;cursor:pointer}button:hover{opacity:.85}</style></head><body><div class="box"><div class="icon">✓</div><h1>${name} verbunden</h1><p>Deine Daten wurden erfolgreich importiert. Du kannst dieses Fenster jetzt schließen.</p><button onclick="window.close()">Fenster schließen</button></div></body></html>`;
+}
+
+function errorPage(message: string): string {
+  return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fehler</title><style>body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;background:#fff;color:#111}.box{text-align:center;max-width:340px;padding:40px 24px}.icon{font-size:48px;margin-bottom:16px}h1{font-size:22px;font-weight:700;margin:0 0 8px}p{font-size:15px;color:#555;margin:0}</style></head><body><div class="box"><div class="icon">⚠</div><h1>Verbindung fehlgeschlagen</h1><p>${message}</p></div></body></html>`;
+}
+
+// ---------------------------------------------------------------------------
+// Routes
+// ---------------------------------------------------------------------------
+
+/**
+ * GET /health/oauth/url?provider=oura
+ * Auth required — resolves req.dbUser before the handler.
+ */
+router.get("/oauth/url", requireAuth, async (req, res) => {
+  const provider = typeof req.query.provider === "string" ? req.query.provider : "";
+  if (!isWearableProvider(provider)) {
+    res.status(400).json({ error: "unsupported_provider", message: `Unsupported wearable provider: ${provider}` });
+    return;
+  }
+
+  const userId = req.dbUser!.id;
+  const origin = serverOrigin(req);
+  const callbackUrl = `${origin}/api/health/oauth/callback`;
+
+  const state = signState({ userId, provider, ts: Date.now() });
+
+  let authUrl: string;
+  let demoMode = false;
+
+  if (provider === "oura") {
+    if (isOuraConfigured()) {
+      authUrl = buildOuraAuthUrl(callbackUrl, state);
+    } else {
+      demoMode = true;
+      const demoState = signState({ userId, provider, ts: Date.now(), demo: true });
+      authUrl = `${origin}/api/health/oauth/demo-connect?state=${encodeURIComponent(demoState)}`;
+    }
+  } else if (provider === "whoop") {
+    if (isWhoopConfigured()) {
+      authUrl = buildWhoopAuthUrl(callbackUrl, state);
+    } else {
+      demoMode = true;
+      const demoState = signState({ userId, provider, ts: Date.now(), demo: true });
+      authUrl = `${origin}/api/health/oauth/demo-connect?state=${encodeURIComponent(demoState)}`;
+    }
+  } else {
+    // garmin, fitbit, strava — demo mode only (no live API integration yet)
+    demoMode = true;
+    const demoState = signState({ userId, provider, ts: Date.now(), demo: true });
+    authUrl = `${origin}/api/health/oauth/demo-connect?state=${encodeURIComponent(demoState)}`;
+  }
+
+  const result = GetWearableOAuthUrlResponse.parse({ provider, authUrl, demoMode });
+  res.json(result);
+});
+
+/**
+ * GET /health/oauth/callback?code=...&state=...
+ * Public endpoint — hit by the OAuth provider's browser redirect.
+ */
+router.get("/oauth/callback", async (req, res) => {
+  const code = typeof req.query.code === "string" ? req.query.code : "";
+  const stateStr = typeof req.query.state === "string" ? req.query.state : "";
+
+  const payload = verifyState(stateStr);
+  if (!payload) {
+    res.status(400).send(errorPage("Ungültiger oder abgelaufener Autorisierungscode."));
+    return;
+  }
+  const { userId, provider } = payload;
+  const origin = serverOrigin(req);
+  const callbackUrl = `${origin}/api/health/oauth/callback`;
+
+  try {
+    let samples: RawSample[] = [];
+    let grantedPermissions: string[] = [];
+    const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
+
+    if (provider === "oura") {
+      const tokens = await exchangeOuraCode(code, callbackUrl);
+      samples = await fetchOuraSamples(tokens.accessToken, since);
+      grantedPermissions = OURA_GRANTED_PERMISSIONS;
+      await upsertConnection(userId, provider, tokens.accessToken, tokens.refreshToken, tokens.expiresAt, grantedPermissions);
+    } else if (provider === "whoop") {
+      const tokens = await exchangeWhoopCode(code, callbackUrl);
+      samples = await fetchWhoopSamples(tokens.accessToken, since);
+      grantedPermissions = WHOOP_GRANTED_PERMISSIONS;
+      await upsertConnection(userId, provider, tokens.accessToken, tokens.refreshToken, tokens.expiresAt, grantedPermissions);
+    } else {
+      res.status(400).send(errorPage("Unbekannter Anbieter."));
+      return;
+    }
+
+    await runImportPipeline(userId, provider, samples);
+    await writeAudit(userId, "health_source_connected", provider);
+    res.send(successPage(provider));
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Unbekannter Fehler";
+    res.status(500).send(errorPage(`Verbindung fehlgeschlagen: ${msg}`));
+  }
+});
+
+/**
+ * GET /health/oauth/demo-connect?state=...
+ * Public endpoint — demo-mode shortcut that imports synthetic data.
+ */
+router.get("/oauth/demo-connect", async (req, res) => {
+  const stateStr = typeof req.query.state === "string" ? req.query.state : "";
+  const payload = verifyState(stateStr);
+  if (!payload || !payload.demo) {
+    res.status(400).send(errorPage("Ungültiger Demo-Link."));
+    return;
+  }
+
+  const { userId, provider } = payload;
+
+  try {
+    const grantedPermissions = demoPermissionsFor(provider);
+    await upsertDemoConnection(userId, provider, grantedPermissions);
+    const samples = generateDemoSamples(userId, provider);
+    await runImportPipeline(userId, provider, samples);
+    await writeAudit(userId, "health_source_connected", `${provider}:demo`);
+    res.send(successPage(provider));
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Unbekannter Fehler";
+    res.status(500).send(errorPage(`Demo-Verbindung fehlgeschlagen: ${msg}`));
+  }
+});
+
+function demoPermissionsFor(provider: string): string[] {
+  switch (provider) {
+    case "oura":
+      return OURA_GRANTED_PERMISSIONS;
+    case "whoop":
+      return WHOOP_GRANTED_PERMISSIONS;
+    case "garmin":
+      return ["steps", "active_energy", "exercise_minutes", "hrv", "resting_hr", "vo2max", "stress_index", "workouts_count"];
+    case "fitbit":
+      return ["steps", "active_energy", "sleep_duration", "resting_hr", "spo2", "exercise_minutes"];
+    case "strava":
+      return ["exercise_minutes", "active_energy", "workouts_count", "training_load", "vo2max"];
+    default:
+      return [];
+  }
+}
+
+/**
+ * POST /health/wearable-sync
+ * Auth required — uses stored token to pull fresh data.
+ */
+router.post("/wearable-sync", requireAuth, requireConsent("wearable_sync"), async (req, res) => {
+  const userId = req.dbUser!.id;
+  const body = SyncWearableDataBody.parse(req.body);
+  const provider = body.provider;
+
+  const [conn] = await db
+    .select()
+    .from(healthConnectionsTable)
+    .where(and(eq(healthConnectionsTable.userId, userId), eq(healthConnectionsTable.provider, provider)))
+    .limit(1);
+
+  if (!conn || conn.status !== "connected") {
+    res.status(404).json({ error: "not_connected", message: `${provider} is not connected` });
+    return;
+  }
+
+  const since = conn.lastSyncAt
+    ? conn.lastSyncAt.toISOString()
+    : new Date(Date.now() - 30 * 86_400_000).toISOString();
+
+  try {
+    let samples: RawSample[] = [];
+
+    if (!conn.accessTokenEncrypted) {
+      // Demo connection (no real token) — import a fresh window of synthetic data
+      samples = generateDemoSamples(userId + Date.now(), provider);
+    } else {
+      let accessToken = decryptToken(conn.accessTokenEncrypted);
+
+      // Refresh if expired
+      if (conn.refreshTokenEncrypted && conn.expiresAt && conn.expiresAt <= new Date()) {
+        const refreshToken = decryptToken(conn.refreshTokenEncrypted);
+        if (provider === "oura") {
+          const fresh = await refreshOuraToken(refreshToken);
+          accessToken = fresh.accessToken;
+          await db
+            .update(healthConnectionsTable)
+            .set({
+              accessTokenEncrypted: encryptToken(fresh.accessToken),
+              refreshTokenEncrypted: encryptToken(fresh.refreshToken),
+              expiresAt: fresh.expiresAt,
+              updatedAt: new Date(),
+            })
+            .where(eq(healthConnectionsTable.id, conn.id));
+        } else if (provider === "whoop") {
+          const fresh = await refreshWhoopToken(refreshToken);
+          accessToken = fresh.accessToken;
+          await db
+            .update(healthConnectionsTable)
+            .set({
+              accessTokenEncrypted: encryptToken(fresh.accessToken),
+              refreshTokenEncrypted: encryptToken(fresh.refreshToken),
+              expiresAt: fresh.expiresAt,
+              updatedAt: new Date(),
+            })
+            .where(eq(healthConnectionsTable.id, conn.id));
+        }
+      }
+
+      if (provider === "oura") {
+        samples = await fetchOuraSamples(accessToken, since);
+      } else if (provider === "whoop") {
+        samples = await fetchWhoopSamples(accessToken, since);
+      } else {
+        // garmin/fitbit/strava: demo data only for now
+        samples = generateDemoSamples(userId, provider);
+      }
+    }
+
+    const { metricsNormalized, daysAffected, scoresRecomputed } = await runImportPipeline(userId, provider, samples);
+
+    // Stamp lastSyncAt
+    const syncedAt = new Date();
+    await db
+      .update(healthConnectionsTable)
+      .set({ lastSyncAt: syncedAt, updatedAt: syncedAt })
+      .where(eq(healthConnectionsTable.id, conn.id));
+
+    await writeAudit(userId, "health_data_synced", provider);
+
+    res.json(
+      SyncWearableDataResponse.parse({
+        provider,
+        imported: metricsNormalized,
+        daysAffected,
+        scoresRecomputed,
+        syncedAt,
+      }),
+    );
+  } catch (err) {
+    req.log?.error({ err, provider }, "wearable sync failed");
+    res.status(500).json({ error: "sync_failed", message: "Sync fehlgeschlagen" });
+  }
+});
+
+export default router;

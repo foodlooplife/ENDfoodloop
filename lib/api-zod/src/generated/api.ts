@@ -693,6 +693,38 @@ export const GetHealthSummaryByDateResponse = zod.object({
 
 
 /**
+ * Returns the authorization URL the app should open in a browser so the user can grant access. In demo mode (provider credentials not configured) returns a demo-connect URL that immediately creates a seeded connection.
+ * @summary Get the OAuth authorization URL for a third-party wearable provider
+ */
+export const GetWearableOAuthUrlQueryParams = zod.object({
+  "provider": zod.enum(['oura', 'whoop', 'garmin', 'fitbit', 'strava'])
+})
+
+export const GetWearableOAuthUrlResponse = zod.object({
+  "provider": zod.enum(['oura', 'whoop', 'garmin', 'fitbit', 'strava']).describe('Third-party wearable providers supported by the OAuth flow. Does not include native health platforms (apple_health \/ google_health_connect) or manual entries.'),
+  "authUrl": zod.string(),
+  "demoMode": zod.boolean()
+})
+
+
+/**
+ * Uses the stored access token for the given provider to fetch recent health data and run it through the existing import pipeline. If the token is expired and a refresh token is present, refreshes automatically.
+ * @summary Pull fresh data from a connected wearable using stored OAuth token
+ */
+export const SyncWearableDataBody = zod.object({
+  "provider": zod.enum(['oura', 'whoop', 'garmin', 'fitbit', 'strava']).describe('Third-party wearable providers supported by the OAuth flow. Does not include native health platforms (apple_health \/ google_health_connect) or manual entries.')
+})
+
+export const SyncWearableDataResponse = zod.object({
+  "provider": zod.string(),
+  "imported": zod.number(),
+  "daysAffected": zod.array(zod.string()),
+  "scoresRecomputed": zod.number(),
+  "syncedAt": zod.coerce.date()
+})
+
+
+/**
  * @summary Today's Biological Score
  */
 export const GetScoreTodayResponse = zod.object({

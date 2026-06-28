@@ -20,12 +20,14 @@ import {
   type ConnectOutcome,
   type NativeConnectionState,
 } from "@/hooks/useConnectedHealth";
+import { useWearableConnect, type WearableConnectionState, type WearableConnectOutcome } from "@/hooks/useWearableConnect";
 import {
   HEALTH_DATA_TYPES,
   openNativeHealthSettings,
   type HealthMetricKey,
   type NativeHealthAvailability,
 } from "@/lib/nativeHealth";
+import { metricLabel } from "@/lib/wearableProviders";
 
 function labelFor(key: HealthMetricKey): string {
   return HEALTH_DATA_TYPES.find((t) => t.key === key)?.label ?? key;
@@ -63,11 +65,14 @@ export default function ConnectedAppsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const health = useConnectedHealth();
+  const wearable = useWearableConnect();
 
   const topPad = Platform.OS === "web" ? 12 : insets.top;
   const bottomPad = Platform.OS === "web" ? 34 : insets.bottom;
 
-  const showOutcome = (name: string, o: ConnectOutcome) => {
+  // ---------- Native provider handlers ----------
+
+  const showNativeOutcome = (name: string, o: ConnectOutcome) => {
     if (!o.ok) {
       if (o.reason === "signed_out") {
         Alert.alert("Anmeldung nötig", "Melde dich an, um Health-Apps zu verbinden.");
@@ -92,19 +97,19 @@ export default function ConnectedAppsScreen() {
     );
   };
 
-  const onConnect = async (conn: NativeConnectionState) => {
+  const onNativeConnect = async (conn: NativeConnectionState) => {
     tapFeedback();
     const o = await health.connect(conn.provider);
-    showOutcome(conn.name, o);
+    showNativeOutcome(conn.name, o);
   };
 
-  const onSync = async (conn: NativeConnectionState) => {
+  const onNativeSync = async (conn: NativeConnectionState) => {
     tapFeedback();
     const o = await health.sync(conn.provider);
-    showOutcome(conn.name, o);
+    showNativeOutcome(conn.name, o);
   };
 
-  const onDisconnect = (conn: NativeConnectionState) => {
+  const onNativeDisconnect = (conn: NativeConnectionState) => {
     Alert.alert(
       `${conn.name} trennen?`,
       "Die Verbindung wird getrennt. Bereits importierte Daten bleiben erhalten (separat löschbar).",
@@ -119,7 +124,7 @@ export default function ConnectedAppsScreen() {
     );
   };
 
-  const onDelete = (conn: NativeConnectionState) => {
+  const onNativeDelete = (conn: NativeConnectionState) => {
     Alert.alert(
       "Importierte Daten löschen?",
       `Alle von ${conn.name} importierten Messwerte werden dauerhaft gelöscht und dein Score neu berechnet. Dies kann nicht rückgängig gemacht werden.`,
@@ -143,6 +148,70 @@ export default function ConnectedAppsScreen() {
         "Öffne die Einstellungen deines Geräts, um die Health-Berechtigungen von FoodLoop zu ändern.",
       );
     }
+  };
+
+  // ---------- Wearable handlers ----------
+
+  const showWearableOutcome = (name: string, o: WearableConnectOutcome) => {
+    if (!o.ok) {
+      if (o.reason === "signed_out") {
+        Alert.alert("Anmeldung nötig", "Melde dich an, um Wearables zu verbinden.");
+        return;
+      }
+      if (o.reason === "browser_cancelled") return;
+      Alert.alert(name, "Verbindung konnte nicht hergestellt werden. Bitte versuche es erneut.");
+      return;
+    }
+    if (o.demoMode) {
+      Alert.alert(
+        `${name} verbunden (Demo)`,
+        `Die Verbindung wurde mit synthetischen Demo-Daten simuliert. In der Live-App öffnet sich der echte ${name}-Login.`,
+      );
+    }
+  };
+
+  const onWearableConnect = async (conn: WearableConnectionState) => {
+    tapFeedback();
+    const o = await wearable.connect(conn.provider);
+    showWearableOutcome(conn.name, o);
+  };
+
+  const onWearableSync = async (conn: WearableConnectionState) => {
+    tapFeedback();
+    const o = await wearable.sync(conn.provider);
+    if (!o.ok) {
+      Alert.alert(conn.name, "Sync fehlgeschlagen. Bitte versuche es erneut.");
+    }
+  };
+
+  const onWearableDisconnect = (conn: WearableConnectionState) => {
+    Alert.alert(
+      `${conn.name} trennen?`,
+      "Die Verbindung wird getrennt. Bereits importierte Daten bleiben erhalten (separat löschbar).",
+      [
+        { text: "Abbrechen", style: "cancel" },
+        {
+          text: "Trennen",
+          style: "destructive",
+          onPress: () => void wearable.disconnect(conn.provider),
+        },
+      ],
+    );
+  };
+
+  const onWearableDelete = (conn: WearableConnectionState) => {
+    Alert.alert(
+      "Importierte Daten löschen?",
+      `Alle von ${conn.name} importierten Messwerte werden dauerhaft gelöscht und dein Score neu berechnet. Dies kann nicht rückgängig gemacht werden.`,
+      [
+        { text: "Abbrechen", style: "cancel" },
+        {
+          text: "Endgültig löschen",
+          style: "destructive",
+          onPress: () => void wearable.deleteData(conn.provider),
+        },
+      ],
+    );
   };
 
   return (
@@ -191,28 +260,47 @@ export default function ConnectedAppsScreen() {
         ) : (
           <View style={{ gap: 12 }}>
             {health.connections.map((conn) => (
-              <ConnectionCard
+              <NativeConnectionCard
                 key={conn.provider}
                 conn={conn}
                 busy={health.busyProvider === conn.provider}
                 disabled={!health.signedIn}
-                onConnect={() => onConnect(conn)}
-                onSync={() => onSync(conn)}
-                onDisconnect={() => onDisconnect(conn)}
-                onDelete={() => onDelete(conn)}
+                onConnect={() => onNativeConnect(conn)}
+                onSync={() => onNativeSync(conn)}
+                onDisconnect={() => onNativeDisconnect(conn)}
+                onDelete={() => onNativeDelete(conn)}
                 onManage={onManage}
               />
             ))}
           </View>
         )}
 
-        {/* Wearables (phase 2) */}
-        <SectionLabel icon="watch" title="Wearables" subtitle="Direkte Geräte-Anbindung" />
-        <View style={{ gap: 10 }}>
-          {WEARABLES.map((w) => (
-            <PlaceholderRow key={w.id} icon="activity" name={w.name} note="Bald verfügbar" />
-          ))}
-        </View>
+        {/* Wearables */}
+        <SectionLabel
+          icon="watch"
+          title="Wearables"
+          subtitle="Direkte Geräte-Anbindung via OAuth"
+        />
+        {wearable.loading ? (
+          <View style={{ paddingVertical: 24, alignItems: "center" }}>
+            <ActivityIndicator color={c.ink} />
+          </View>
+        ) : (
+          <View style={{ gap: 12 }}>
+            {wearable.connections.map((conn) => (
+              <WearableCard
+                key={conn.provider}
+                conn={conn}
+                busy={wearable.busyProvider === conn.provider}
+                disabled={!health.signedIn}
+                onConnect={() => onWearableConnect(conn)}
+                onSync={() => onWearableSync(conn)}
+                onDisconnect={() => onWearableDisconnect(conn)}
+                onDelete={() => onWearableDelete(conn)}
+              />
+            ))}
+          </View>
+        )}
 
         {/* Other categories */}
         <SectionLabel icon="grid" title="Weitere Quellen" subtitle="Geplante Integrationen" />
@@ -231,8 +319,8 @@ export default function ConnectedAppsScreen() {
             lineHeight: 18,
           }}
         >
-          FoodLoop importiert ausschließlich Werte, die du in deiner Health-App freigibst. Du kannst
-          Berechtigungen jederzeit in den Geräteeinstellungen ändern oder importierte Daten löschen.
+          FoodLoop importiert ausschließlich Werte, die du freigibst. Du kannst Berechtigungen
+          jederzeit in den Einstellungen ändern oder importierte Daten löschen.
         </Text>
       </ScrollView>
     </View>
@@ -240,10 +328,10 @@ export default function ConnectedAppsScreen() {
 }
 
 // ---------------------------------------------------------------------------
-// Connection card
+// Native connection card (Apple Health / Google Health Connect)
 // ---------------------------------------------------------------------------
 
-function ConnectionCard({
+function NativeConnectionCard({
   conn,
   busy,
   disabled,
@@ -267,33 +355,19 @@ function ConnectionCard({
 
   return (
     <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
-      {/* Title row */}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
         <View style={[styles.iconBox, { backgroundColor: c.backgroundAlt }]}>
           <Feather name={conn.provider === "apple_health" ? "heart" : "activity"} size={18} color={c.ink} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 16, color: c.ink }}>{conn.name}</Text>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 3 }}>
-            <View
-              style={{
-                width: 7,
-                height: 7,
-                borderRadius: 4,
-                backgroundColor: conn.connected ? c.ink : c.tertiary,
-              }}
-            />
-            <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.secondary }}>
-              {conn.connected ? "Verbunden" : "Nicht verbunden"}
-            </Text>
-          </View>
+          <StatusDot connected={conn.connected} />
         </View>
         {busy ? <ActivityIndicator color={c.ink} /> : null}
       </View>
 
       {conn.connected ? (
         <>
-          {/* Status + permissions */}
           <View style={{ marginTop: 14, gap: 8 }}>
             <InfoLine icon="refresh-cw" text={relativeSync(conn.lastSyncAt)} />
             <InfoLine
@@ -305,37 +379,14 @@ function ConnectionCard({
               }
             />
           </View>
-
-          {/* Data types */}
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 12 }}>
             {HEALTH_DATA_TYPES.map((t) => {
               const on = granted.includes(t.key);
               return (
-                <View
-                  key={t.key}
-                  style={[
-                    styles.chip,
-                    {
-                      backgroundColor: on ? c.ink : c.backgroundAlt,
-                      borderColor: on ? c.ink : c.border,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={{
-                      fontFamily: "Inter_500Medium",
-                      fontSize: 11,
-                      color: on ? "#fff" : c.tertiary,
-                    }}
-                  >
-                    {t.label}
-                  </Text>
-                </View>
+                <MetricChip key={t.key} label={t.label} active={on} />
               );
             })}
           </View>
-
-          {/* Actions */}
           <View style={{ flexDirection: "row", gap: 8, marginTop: 16 }}>
             <ActionButton icon="refresh-cw" label="Jetzt syncen" primary onPress={onSync} disabled={busy} />
             <ActionButton icon="sliders" label="Berechtigungen" onPress={onManage} disabled={busy} />
@@ -346,16 +397,97 @@ function ConnectionCard({
           </View>
         </>
       ) : (
-        <Pressable
-          onPress={disabled || busy ? undefined : onConnect}
-          style={({ pressed }) => [
-            styles.connectBtn,
-            { backgroundColor: c.ink, opacity: disabled ? 0.4 : pressed ? 0.9 : 1 },
-          ]}
-        >
-          <Feather name="link" size={15} color="#fff" />
-          <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: "#fff" }}>Verbinden</Text>
-        </Pressable>
+        <ConnectButton disabled={disabled || busy} busy={busy} onPress={onConnect} />
+      )}
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Wearable connection card (Oura, WHOOP, Garmin, Fitbit, Strava)
+// ---------------------------------------------------------------------------
+
+function WearableCard({
+  conn,
+  busy,
+  disabled,
+  onConnect,
+  onSync,
+  onDisconnect,
+  onDelete,
+}: {
+  conn: WearableConnectionState;
+  busy: boolean;
+  disabled: boolean;
+  onConnect: () => void;
+  onSync: () => void;
+  onDisconnect: () => void;
+  onDelete: () => void;
+}) {
+  const c = useColors();
+  const [expanded, setExpanded] = useState(false);
+  const perms = conn.grantedPermissions;
+
+  return (
+    <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
+      {/* Title row */}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+        <View style={[styles.iconBox, { backgroundColor: c.backgroundAlt }]}>
+          <Feather name="watch" size={18} color={c.ink} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 16, color: c.ink }}>{conn.name}</Text>
+          {conn.connected ? (
+            <StatusDot connected />
+          ) : (
+            <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary, marginTop: 2 }}>
+              {conn.tagline}
+            </Text>
+          )}
+        </View>
+        {busy ? <ActivityIndicator color={c.ink} /> : null}
+      </View>
+
+      {conn.connected ? (
+        <>
+          {/* Sync info */}
+          <View style={{ marginTop: 14, gap: 8 }}>
+            <InfoLine icon="refresh-cw" text={relativeSync(conn.lastSyncAt)} />
+            <InfoLine
+              icon="database"
+              text={`${perms.length} Datentypen importiert`}
+            />
+          </View>
+
+          {/* Data type chips — collapsible */}
+          <Pressable
+            onPress={() => setExpanded((v) => !v)}
+            style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 12 }}
+          >
+            <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.secondary }}>
+              Datentypen
+            </Text>
+            <Feather name={expanded ? "chevron-up" : "chevron-down"} size={13} color={c.tertiary} />
+          </Pressable>
+          {expanded && (
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
+              {perms.map((key) => (
+                <MetricChip key={key} label={metricLabel(key)} active />
+              ))}
+            </View>
+          )}
+
+          {/* Actions */}
+          <View style={{ flexDirection: "row", gap: 8, marginTop: 16 }}>
+            <ActionButton icon="refresh-cw" label="Jetzt syncen" primary onPress={onSync} disabled={busy} />
+          </View>
+          <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
+            <ActionButton icon="x-circle" label="Trennen" onPress={onDisconnect} disabled={busy} />
+            <ActionButton icon="trash-2" label="Daten löschen" onPress={onDelete} disabled={busy} />
+          </View>
+        </>
+      ) : (
+        <ConnectButton disabled={disabled || busy} busy={busy} onPress={onConnect} />
       )}
     </View>
   );
@@ -364,6 +496,80 @@ function ConnectionCard({
 // ---------------------------------------------------------------------------
 // Small building blocks
 // ---------------------------------------------------------------------------
+
+function StatusDot({ connected }: { connected: boolean }) {
+  const c = useColors();
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 3 }}>
+      <View
+        style={{
+          width: 7,
+          height: 7,
+          borderRadius: 4,
+          backgroundColor: connected ? c.ink : c.tertiary,
+        }}
+      />
+      <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.secondary }}>
+        {connected ? "Verbunden" : "Nicht verbunden"}
+      </Text>
+    </View>
+  );
+}
+
+function ConnectButton({
+  disabled,
+  busy,
+  onPress,
+}: {
+  disabled: boolean;
+  busy: boolean;
+  onPress: () => void;
+}) {
+  const c = useColors();
+  return (
+    <Pressable
+      onPress={disabled || busy ? undefined : onPress}
+      style={({ pressed }) => [
+        styles.connectBtn,
+        { backgroundColor: c.ink, opacity: disabled ? 0.4 : pressed ? 0.9 : 1 },
+      ]}
+    >
+      {busy ? (
+        <ActivityIndicator color="#fff" size="small" />
+      ) : (
+        <>
+          <Feather name="link" size={15} color="#fff" />
+          <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: "#fff" }}>Verbinden</Text>
+        </>
+      )}
+    </Pressable>
+  );
+}
+
+function MetricChip({ label, active }: { label: string; active: boolean }) {
+  const c = useColors();
+  return (
+    <View
+      style={[
+        styles.chip,
+        {
+          backgroundColor: active ? c.ink : c.backgroundAlt,
+          borderColor: active ? c.ink : c.border,
+        },
+      ]}
+    >
+      <Text
+        style={{
+          fontFamily: "Inter_500Medium",
+          fontSize: 11,
+          color: active ? "#fff" : c.tertiary,
+        }}
+      >
+        {label}
+      </Text>
+    </View>
+  );
+}
 
 function InfoLine({ icon, text }: { icon: React.ComponentProps<typeof Feather>["name"]; text: string }) {
   const c = useColors();
@@ -483,14 +689,6 @@ function SectionLabel({
     </View>
   );
 }
-
-const WEARABLES = [
-  { id: "whoop", name: "WHOOP" },
-  { id: "oura", name: "Oura Ring" },
-  { id: "garmin", name: "Garmin" },
-  { id: "fitbit", name: "Fitbit" },
-  { id: "strava", name: "Strava" },
-];
 
 const OTHER_CATEGORIES: {
   id: string;

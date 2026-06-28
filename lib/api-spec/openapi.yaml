@@ -778,6 +778,75 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /health/oauth/url:
+    get:
+      operationId: getWearableOAuthUrl
+      tags: [health]
+      summary: Get the OAuth authorization URL for a third-party wearable provider
+      description: >-
+        Returns the authorization URL the app should open in a browser so the
+        user can grant access. In demo mode (provider credentials not configured)
+        returns a demo-connect URL that immediately creates a seeded connection.
+      parameters:
+        - name: provider
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/WearableProvider"
+      responses:
+        "200":
+          description: Authorization URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WearableOAuthUrl"
+        "400":
+          description: Unsupported provider
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /health/wearable-sync:
+    post:
+      operationId: syncWearableData
+      tags: [health]
+      summary: Pull fresh data from a connected wearable using stored OAuth token
+      description: >-
+        Uses the stored access token for the given provider to fetch recent
+        health data and run it through the existing import pipeline. If the
+        token is expired and a refresh token is present, refreshes automatically.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WearableSyncInput"
+      responses:
+        "200":
+          description: Sync result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WearableSyncResult"
+        "404":
+          description: Provider not connected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Consent required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   # ===== Scores =====
   /scores/today:
     get:
@@ -2453,6 +2522,59 @@ components:
         - confidence
         - pillars
         - drivers
+
+    # ----- Wearable OAuth -----
+    WearableProvider:
+      type: string
+      description: Third-party wearable providers supported by the OAuth flow. Does not include native health platforms (apple_health / google_health_connect) or manual entries.
+      enum:
+        - oura
+        - whoop
+        - garmin
+        - fitbit
+        - strava
+    WearableOAuthUrl:
+      type: object
+      properties:
+        provider:
+          $ref: "#/components/schemas/WearableProvider"
+        authUrl:
+          type: string
+        demoMode:
+          type: boolean
+      required:
+        - provider
+        - authUrl
+        - demoMode
+    WearableSyncInput:
+      type: object
+      properties:
+        provider:
+          $ref: "#/components/schemas/WearableProvider"
+      required:
+        - provider
+    WearableSyncResult:
+      type: object
+      properties:
+        provider:
+          type: string
+        imported:
+          type: integer
+        daysAffected:
+          type: array
+          items:
+            type: string
+        scoresRecomputed:
+          type: integer
+        syncedAt:
+          type: string
+          format: date-time
+      required:
+        - provider
+        - imported
+        - daysAffected
+        - scoresRecomputed
+        - syncedAt
 
     # ----- Recommendations input -----
     RecommendationGenerateInput:

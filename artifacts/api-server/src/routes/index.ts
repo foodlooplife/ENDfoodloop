@@ -19,6 +19,7 @@ import mapsRouter from "./maps";
 import billingRouter, { billingReturnRouter } from "./billing";
 import telemetryRouter from "./telemetry";
 import nutritionRouter from "./nutrition";
+import wearableOAuthRouter from "./wearableOAuth";
 import { requireAuth } from "../lib/auth";
 
 const router: IRouter = Router();
@@ -44,6 +45,12 @@ router.use("/nutrition", nutritionRouter);
 // Authenticated account + role surface.
 router.use("/me", meRouter);
 router.use("/admin", adminRouter);
+
+// Wearable OAuth is partially public (the OAuth callback and demo-connect
+// endpoints are browser-facing redirects with no Bearer token). Mount it
+// BEFORE the auth-gated healthDataRouter so the public routes are handled
+// first; per-route requireAuth guards the two authenticated endpoints.
+router.use("/health", wearableOAuthRouter);
 
 // Authenticated health-data import, sources, metrics and daily summaries. The
 // public /healthz liveness check lives on healthRouter; this owns /health/*.
