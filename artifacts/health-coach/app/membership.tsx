@@ -295,9 +295,25 @@ export default function MembershipScreen() {
     subscription?.status === "past_due" || subscription?.status === "unpaid";
 
   const refresh = useCallback(() => {
-    queryClient.invalidateQueries({ queryKey: getGetBillingPlansQueryKey() });
-    queryClient.invalidateQueries({ queryKey: getGetBillingSubscriptionQueryKey() });
-    queryClient.invalidateQueries({ queryKey: getGetCoachSummaryQueryKey() });
+    // `refetchType: "all"` forces even *inactive* (currently unmounted) queries
+    // to refetch immediately, not just be marked stale. The coach-summary query
+    // backs `useEntitlement`, which gates every premium surface across the app
+    // (pillar feature locks via UpgradeGate, the AI Coach, etc.). Without this,
+    // a mid-cycle downgrade would only refetch the screens that happen to be
+    // mounted (the membership screen) and leave the coach/pillar screens showing
+    // a stale "Athlete/Longevity" tier until they remount or the app cold-starts.
+    queryClient.invalidateQueries({
+      queryKey: getGetBillingPlansQueryKey(),
+      refetchType: "all",
+    });
+    queryClient.invalidateQueries({
+      queryKey: getGetBillingSubscriptionQueryKey(),
+      refetchType: "all",
+    });
+    queryClient.invalidateQueries({
+      queryKey: getGetCoachSummaryQueryKey(),
+      refetchType: "all",
+    });
   }, [queryClient]);
 
   /**
