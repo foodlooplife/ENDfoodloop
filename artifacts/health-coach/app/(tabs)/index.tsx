@@ -18,6 +18,7 @@ import { useColors } from "@/hooks/useColors";
 import { buildScoreSeries, PILLAR_META } from "@/lib/scoreEngine";
 import { getProduct } from "@/lib/shopServices";
 import { dailySummary } from "@/lib/coach";
+import { currentPhase, latestEntry as rehabLatestEntry, loadClearance } from "@/lib/rehabEngine";
 import { PillarKey, RecommendationType } from "@/lib/types";
 
 function eyebrowLabel() {
@@ -96,11 +97,21 @@ export default function TodayScreen() {
     recommendations,
     feedbackReminder,
     activeTravelPlan,
+    rehabCase,
+    rehabEntries,
+    rehabDaily,
   } = useFoodLoop();
 
   const reminderProduct = feedbackReminder
     ? getProduct(feedbackReminder.purchase.productId)
     : undefined;
+
+  const todayISO = history[history.length - 1]?.date ?? "";
+  const activeRehab = rehabCase?.active ? rehabCase : null;
+  const rehabPhaseInfo = activeRehab
+    ? currentPhase(activeRehab, rehabLatestEntry(rehabEntries, todayISO), todayISO)
+    : null;
+  const rehabClearance = rehabDaily ? loadClearance(rehabDaily) : null;
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
   const bottomPad = Platform.OS === "web" ? 34 : 0;
@@ -369,6 +380,141 @@ export default function TodayScreen() {
                     </View>
                   ))}
                 </View>
+              </Card>
+            </Animated.View>
+          </>
+        ) : null}
+
+        {/* Rehab Mode — compact status card, visible only when a case is active */}
+        {activeRehab && rehabPhaseInfo && rehabDaily && rehabClearance ? (
+          <>
+            <View style={{ height: 12 }} />
+            <Animated.View entering={FadeInDown.delay(188).duration(520)}>
+              <Card onPress={() => router.push("/rehab" as never)}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                  <View style={[styles.checkinIcon, { backgroundColor: withAlpha(c.ink, 0.06) }]}>
+                    <Feather name="activity" size={20} color={c.ink} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                      <Text style={{ fontFamily: "Inter_700Bold", fontSize: 16, color: c.ink }}>
+                        Reha-Modus
+                      </Text>
+                      <View
+                        style={{
+                          backgroundColor: c.ink,
+                          borderRadius: 999,
+                          paddingHorizontal: 8,
+                          paddingVertical: 2,
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontFamily: "Inter_600SemiBold",
+                            fontSize: 10,
+                            color: "#fff",
+                            letterSpacing: 0.3,
+                          }}
+                        >
+                          {rehabPhaseInfo.phase.label.toUpperCase()}
+                        </Text>
+                      </View>
+                    </View>
+                    <Text
+                      style={{
+                        fontFamily: "Inter_400Regular",
+                        fontSize: 13,
+                        color: c.secondary,
+                        marginTop: 3,
+                        lineHeight: 18,
+                      }}
+                      numberOfLines={2}
+                    >
+                      {rehabDaily.headline}
+                    </Text>
+                  </View>
+                  <Feather name="chevron-right" size={20} color={c.tertiary} />
+                </View>
+                <View style={{ flexDirection: "row", gap: 8, marginTop: 14 }}>
+                  {[
+                    {
+                      label: "Phase",
+                      value: `${rehabPhaseInfo.index + 1} / ${rehabPhaseInfo.phases.length}`,
+                    },
+                    {
+                      label: "Belastung",
+                      value: `${rehabClearance.loadCap} %`,
+                    },
+                    {
+                      label: "Freigabe",
+                      value: rehabClearance.label,
+                    },
+                  ].map((s) => (
+                    <View
+                      key={s.label}
+                      style={{
+                        flex: 1,
+                        borderWidth: StyleSheet.hairlineWidth,
+                        borderColor: c.border,
+                        borderRadius: 12,
+                        paddingVertical: 10,
+                        paddingHorizontal: 10,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontFamily: "Inter_700Bold",
+                          fontSize: 13,
+                          color: c.ink,
+                          letterSpacing: -0.2,
+                        }}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                      >
+                        {s.value}
+                      </Text>
+                      <Text
+                        style={{
+                          fontFamily: "Inter_500Medium",
+                          fontSize: 11,
+                          color: c.tertiary,
+                          marginTop: 2,
+                        }}
+                      >
+                        {s.label}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+                <Pressable
+                  onPress={() => router.push("/rehab-entry" as never)}
+                  onPressIn={tapFeedback}
+                  style={({ pressed }) => [
+                    {
+                      marginTop: 12,
+                      borderWidth: StyleSheet.hairlineWidth,
+                      borderColor: c.borderStrong,
+                      borderRadius: 12,
+                      paddingVertical: 11,
+                      alignItems: "center",
+                      flexDirection: "row",
+                      justifyContent: "center",
+                      gap: 8,
+                    },
+                    pressed && { opacity: 0.7 },
+                  ]}
+                >
+                  <Feather name="edit-3" size={15} color={c.ink} />
+                  <Text
+                    style={{
+                      fontFamily: "Inter_600SemiBold",
+                      fontSize: 14,
+                      color: c.ink,
+                    }}
+                  >
+                    Heute erfassen
+                  </Text>
+                </Pressable>
               </Card>
             </Animated.View>
           </>

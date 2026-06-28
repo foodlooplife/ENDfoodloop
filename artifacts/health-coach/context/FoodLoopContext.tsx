@@ -29,6 +29,7 @@ import {
   applyRehabToRecommendations,
   latestEntry as rehabLatestEntry,
   rehabDailyRecommendation,
+  type RehabDailyRec,
 } from "@/lib/rehabEngine";
 import {
   annaProfile,
@@ -162,6 +163,7 @@ interface FoodLoopState {
   protocolCompletions: PillarProtocolCompletion[];
   rehabCase: RehabCase | null;
   rehabEntries: RehabEntry[];
+  rehabDaily: RehabDailyRec | null;
 
   togglePlanAction: (id: string) => void;
   submitCheckin: (c: Omit<DailyCheckin, "at" | "date">) => void;
@@ -1510,6 +1512,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     protocolCompletions,
     rehabCase,
     rehabEntries,
+    rehabDaily,
     togglePlanAction,
     submitCheckin,
     clearCheckin,
