@@ -4,6 +4,7 @@ import { runMigrations } from "stripe-replit-sync";
 import app from "./app";
 import { logger } from "./lib/logger";
 import { getStripeSync, isStripeConfigured } from "./lib/stripeClient";
+import { startWeeklyReviewScheduler } from "./lib/weeklyReviewScheduler";
 
 /**
  * Initialize the Stripe sync schema, register the managed webhook and kick off
@@ -75,4 +76,5 @@ app.listen(port, (err) => {
   }
 
   logger.info({ port }, "Server listening");
+  startWeeklyReviewScheduler();
 });
