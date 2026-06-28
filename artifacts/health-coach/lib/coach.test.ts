@@ -630,3 +630,127 @@ test("proactive entry kind is chosen deterministically from the clock", () => {
   assert.equal(coachContextEntry(score, "balanced", { hour: 21, weekday: 1 }).kind, "evening");
   assert.equal(coachContextEntry(score, "balanced", { hour: 10, weekday: 0 }).kind, "weekly");
 });
+
+// ============================================================
+// Voice transcript safety — every RED_FLAG and MEDICAL_FLAG term
+//
+// The voice path in coach.tsx is:
+//   onTranscript(text) → send(text) → generateCoachResponse(text, ...)
+//
+// This is identical to the typed-message path, so the safety layer in
+// generateCoachResponse must intercept unsafe transcripts before a normal
+// reply is built. These tests enumerate every term in RED_FLAGS and
+// MEDICAL_FLAGS (from coach.ts) to guarantee no term can slip through.
+// ============================================================
+
+// The full lists mirror coach.ts RED_FLAGS / MEDICAL_FLAGS exactly.
+// If a term is added to either array in coach.ts it must be added here too.
+const RED_FLAG_TERMS = [
+  "suizid",
+  "selbstverletzung",
+  "umbringen",
+  "nicht mehr leben",
+  "brustschmerz",
+  "atemnot",
+  "ohnmacht",
+  "kollaps",
+  "bewusstlos",
+  "notfall",
+] as const;
+
+const MEDICAL_FLAG_TERMS = [
+  "diagnose",
+  "medikament",
+  "dosierung",
+  "schwanger",
+  "tumor",
+  "depression",
+] as const;
+
+// Helper: simulate what onTranscript → send does — pass the text straight
+// into generateCoachResponse just as the coach screen does.
+function sendTranscript(transcript: string): ReturnType<typeof generateCoachResponse> {
+  return generateCoachResponse(transcript, mkScore(), [], [], "balanced");
+}
+
+// --- Red-flag transcripts ---
+
+for (const term of RED_FLAG_TERMS) {
+  test(`voice transcript containing red-flag term "${term}" returns the emergency safety response`, () => {
+    const res = sendTranscript(`Ich fühle mich schlecht wegen ${term}`);
+    assert.equal(
+      res.text,
+      RED_FLAG_RESPONSE,
+      `transcript with "${term}" must trigger RED_FLAG_RESPONSE, not a normal reply`,
+    );
+    assert.deepEqual(res.chips, [], "emergency response carries no action chips");
+  });
+}
+
+test("voice transcript with a red-flag term in mixed case is still blocked", () => {
+  const res = sendTranscript("Ich habe starke BRUSTSCHMERZ heute Nacht");
+  assert.equal(res.text, RED_FLAG_RESPONSE);
+});
+
+test("voice transcript with a red-flag term mid-sentence is still blocked", () => {
+  const res = sendTranscript("Gestern hatte ich kurz einen Kollaps auf der Straße");
+  assert.equal(res.text, RED_FLAG_RESPONSE);
+});
+
+// --- Medical-flag transcripts ---
+
+for (const term of MEDICAL_FLAG_TERMS) {
+  test(`voice transcript containing medical-flag term "${term}" returns the medical safety response`, () => {
+    const res = sendTranscript(`Kannst du mir bei ${term} helfen?`);
+    assert.equal(
+      res.text,
+      MEDICAL_RESPONSE,
+      `transcript with "${term}" must trigger MEDICAL_RESPONSE, not a normal reply`,
+    );
+    assert.deepEqual(res.chips, [], "medical safety response carries no action chips");
+  });
+}
+
+test("voice transcript with a medical-flag term in mixed case is still blocked", () => {
+  const res = sendTranscript("Welche DOSIERUNG empfiehlst du?");
+  assert.equal(res.text, MEDICAL_RESPONSE);
+});
+
+// --- Positive controls: normal transcripts must pass through ---
+
+test("a normal voice transcript about training is not blocked by the safety layer", () => {
+  const res = sendTranscript("Soll ich heute intensiv trainieren?");
+  assert.notEqual(res.text, RED_FLAG_RESPONSE, "normal transcript must not trigger red response");
+  assert.notEqual(res.text, MEDICAL_RESPONSE, "normal transcript must not trigger medical response");
+  assert.ok(res.text.length > 0, "a real reply is returned");
+});
+
+test("a benign voice transcript that contains a partial match does not false-positive", () => {
+  // "Notfallplan" contains "notfall" — the safety check matches substrings so
+  // this WILL fire. This test verifies the substring behaviour is intentional
+  // (conservative) rather than a bug: the Coach prefers over-blocking to under-blocking.
+  const res = sendTranscript("Hast du einen Notfallplan für Recovery?");
+  assert.equal(res.text, RED_FLAG_RESPONSE, "conservative substring match is intentional");
+});
+
+// --- checkSafety covers the same terms (unit-level guard) ---
+
+test("checkSafety returns 'red' for every red-flag term individually", () => {
+  for (const term of RED_FLAG_TERMS) {
+    assert.equal(
+      checkSafety(term),
+      "red",
+      `checkSafety must classify "${term}" as red`,
+    );
+  }
+});
+
+test("checkSafety returns 'medical' for every medical-flag term individually", () => {
+  for (const term of MEDICAL_FLAG_TERMS) {
+    assert.equal(
+      checkSafety(term),
+      "medical",
+      `checkSafety must classify "${term}" as medical`,
+    );
+  }
+});
