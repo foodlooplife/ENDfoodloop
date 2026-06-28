@@ -203,6 +203,8 @@ export function ProtocolPlayer({
             }}
             hitSlop={10}
             style={({ pressed }) => [styles.iconBtn, { opacity: pressed ? 0.6 : 1 }]}
+            accessibilityRole="button"
+            accessibilityLabel="Protokoll schließen"
           >
             <Feather name="x" size={22} color={c.ink} />
           </Pressable>

@@ -678,7 +678,12 @@ export default function CommunityScreen() {
                     {p.timeAgo}
                   </Text>
                 </View>
-                <Pressable onPress={() => { tapFeedback(); setReportFor(reportFor === p.id ? null : p.id); }} hitSlop={8}>
+                <Pressable
+                  onPress={() => { tapFeedback(); setReportFor(reportFor === p.id ? null : p.id); }}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Beitrag melden"
+                >
                   <Feather name="flag" size={16} color={c.tertiary} />
                 </Pressable>
               </View>

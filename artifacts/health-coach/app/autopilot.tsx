@@ -119,6 +119,8 @@ export default function AutopilotScreen() {
             onPress={() => router.back()}
             hitSlop={12}
             style={[styles.backBtn, { borderColor: c.border }]}
+            accessibilityRole="button"
+            accessibilityLabel="Zurück"
           >
             <Feather name="chevron-left" size={20} color={c.ink} />
           </Pressable>

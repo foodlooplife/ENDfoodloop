@@ -392,7 +392,12 @@ function Stepper({
   return (
     <View style={{ flexDirection: "row", alignItems: "center" }}>
       <Text style={{ flex: 1, fontFamily: "Inter_500Medium", fontSize: 15, color: c.ink }}>{label}</Text>
-      <Pressable onPress={onMinus} style={[styles.stepBtn, { borderColor: c.border }]}>
+      <Pressable
+        onPress={onMinus}
+        style={[styles.stepBtn, { borderColor: c.border }]}
+        accessibilityRole="button"
+        accessibilityLabel={`${label} verringern`}
+      >
         <Feather name="minus" size={16} color={c.ink} />
       </Pressable>
       <Text
@@ -407,7 +412,12 @@ function Stepper({
       >
         {value}
       </Text>
-      <Pressable onPress={onPlus} style={[styles.stepBtn, { borderColor: c.border }]}>
+      <Pressable
+        onPress={onPlus}
+        style={[styles.stepBtn, { borderColor: c.border }]}
+        accessibilityRole="button"
+        accessibilityLabel={`${label} erhöhen`}
+      >
         <Feather name="plus" size={16} color={c.ink} />
       </Pressable>
     </View>

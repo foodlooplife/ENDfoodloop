@@ -90,7 +90,7 @@ export function CartSheet({
         exiting={FadeOut.duration(180)}
         style={styles.backdrop}
       >
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Warenkorb schließen" accessibilityRole="button" />
         <Animated.View
           entering={SlideInDown.springify().damping(20).stiffness(180)}
           exiting={SlideOutDown.duration(220)}
@@ -102,7 +102,7 @@ export function CartSheet({
           <View style={[styles.grabber, { backgroundColor: c.borderStrong }]} />
           <View style={styles.head}>
             <Text style={[styles.title, { color: c.ink }]}>Warenkorb</Text>
-            <Pressable onPress={onClose} hitSlop={10}>
+            <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Warenkorb schließen">
               <Feather name="x" size={22} color={c.secondary} />
             </Pressable>
           </View>
@@ -141,6 +141,8 @@ export function CartSheet({
                         }}
                         hitSlop={8}
                         style={[styles.qtyBtn, { borderColor: c.border }]}
+                        accessibilityRole="button"
+                        accessibilityLabel={line.qty <= 1 ? "Artikel entfernen" : "Menge verringern"}
                       >
                         <Feather
                           name={line.qty <= 1 ? "trash-2" : "minus"}
@@ -158,6 +160,8 @@ export function CartSheet({
                         }}
                         hitSlop={8}
                         style={[styles.qtyBtn, { borderColor: c.border }]}
+                        accessibilityRole="button"
+                        accessibilityLabel="Menge erhöhen"
                       >
                         <Feather name="plus" size={13} color={c.secondary} />
                       </Pressable>

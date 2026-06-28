@@ -1017,6 +1017,8 @@ export default function MembershipScreen() {
                 onPress={onDismissSyncFailure}
                 hitSlop={8}
                 style={{ padding: 2 }}
+                accessibilityRole="button"
+                accessibilityLabel="Meldung ausblenden"
               >
                 <Feather name="x" size={16} color={c.tertiary} />
               </Pressable>

@@ -1379,6 +1379,8 @@ function ExternalFoodRow({ food, onAdd }: { food: ExternalFood; onAdd: () => voi
         onPress={onAdd}
         hitSlop={8}
         style={({ pressed }) => [styles.addPill, { backgroundColor: c.ink, opacity: pressed ? 0.8 : 1 }]}
+        accessibilityRole="button"
+        accessibilityLabel="Lebensmittel hinzufügen"
       >
         <Feather name="plus" size={13} color="#fff" />
       </Pressable>

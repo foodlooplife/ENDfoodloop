@@ -988,6 +988,8 @@ export default function TodayScreen() {
               onPressIn={tapFeedback}
               style={[mainStyles.iconBtn, { backgroundColor: c.surface, borderColor: c.border }]}
               hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel="Connect – Partner entdecken"
             >
               <Feather name="users" size={17} color={c.ink} />
             </Pressable>

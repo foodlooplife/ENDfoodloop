@@ -431,7 +431,7 @@ function CloseBar({
   return (
     <View style={[styles.header, { backgroundColor: bg }]}>
       <Text style={[styles.headerTitle, { color: fg }]}>{title}</Text>
-      <Pressable onPress={() => { tapFeedback(); onClose(); }} hitSlop={12} style={styles.closeBtn}>
+      <Pressable onPress={() => { tapFeedback(); onClose(); }} hitSlop={12} style={styles.closeBtn} accessibilityRole="button" accessibilityLabel="Schließen">
         <Feather name="x" size={22} color={fg} />
       </Pressable>
     </View>

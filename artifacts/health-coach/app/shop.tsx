@@ -116,6 +116,8 @@ export default function ShopScreen() {
             onPress={() => setCartOpen(true)}
             hitSlop={10}
             style={[styles.cartBtn, { borderColor: c.border }]}
+            accessibilityRole="button"
+            accessibilityLabel={cartCount > 0 ? `Warenkorb, ${cartCount} Artikel` : "Warenkorb öffnen"}
           >
             <Feather name="shopping-bag" size={18} color={c.ink} />
             {cartCount > 0 ? (

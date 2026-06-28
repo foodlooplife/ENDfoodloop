@@ -2,7 +2,7 @@ import { Loader2Icon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
-function Spinner({ className }: { className?: string }) {
+function Spinner({ className, ...props }: Omit<React.ComponentProps<"svg">, "ref">) {
   return (
     <Loader2Icon
       role="status"

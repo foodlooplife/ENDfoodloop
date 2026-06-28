@@ -169,7 +169,12 @@ export default function TravelScreen() {
         {/* Offset stepper */}
         <Text style={styles.sectionLabel(c)}>Zeitverschiebung zum Heimatort</Text>
         <Card style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-          <Pressable onPress={() => stepOffset(-1)} style={[styles.stepBtn, { borderColor: c.border }]}>
+          <Pressable
+            onPress={() => stepOffset(-1)}
+            style={[styles.stepBtn, { borderColor: c.border }]}
+            accessibilityRole="button"
+            accessibilityLabel="Zeitverschiebung verringern"
+          >
             <Feather name="minus" size={20} color={c.ink} />
           </Pressable>
           <View style={{ alignItems: "center" }}>
@@ -180,7 +185,12 @@ export default function TravelScreen() {
               {offset > 0 ? "ostwärts (Uhr vor)" : offset < 0 ? "westwärts (Uhr zurück)" : "gleiche Zeitzone"}
             </Text>
           </View>
-          <Pressable onPress={() => stepOffset(1)} style={[styles.stepBtn, { borderColor: c.border }]}>
+          <Pressable
+            onPress={() => stepOffset(1)}
+            style={[styles.stepBtn, { borderColor: c.border }]}
+            accessibilityRole="button"
+            accessibilityLabel="Zeitverschiebung erhöhen"
+          >
             <Feather name="plus" size={20} color={c.ink} />
           </Pressable>
         </Card>

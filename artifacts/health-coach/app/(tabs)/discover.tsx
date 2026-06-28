@@ -230,7 +230,7 @@ function Entdecken({ score, onGoEmpfehlen }: { score: ScoreResult; onGoEmpfehlen
             returnKeyType="search"
           />
           {query.length > 0 ? (
-            <Pressable onPress={() => setQuery("")} hitSlop={8}>
+            <Pressable onPress={() => setQuery("")} hitSlop={8} accessibilityRole="button" accessibilityLabel="Suche löschen">
               <Feather name="x" size={14} color={c.tertiary} />
             </Pressable>
           ) : null}
@@ -239,6 +239,8 @@ function Entdecken({ score, onGoEmpfehlen }: { score: ScoreResult; onGoEmpfehlen
         <Pressable
           onPress={() => { tapFeedback(); setShowFilter((v) => !v); setCityPickerOpen(false); }}
           style={[styles.filterBtn, { backgroundColor: showFilter ? c.ink : c.surface, borderColor: showFilter ? c.ink : c.border }]}
+          accessibilityRole="button"
+          accessibilityLabel={showFilter ? "Filter ausblenden" : "Filter anzeigen"}
         >
           <Feather name="sliders" size={15} color={showFilter ? "#fff" : c.ink} />
         </Pressable>

@@ -158,7 +158,7 @@ export function QuickLoopSheet({ visible, onClose, onNavigate }: Props) {
           style={[StyleSheet.absoluteFill, backdropStyle]}
         >
           <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(0,0,0,0.30)" }]}>
-            <Pressable style={StyleSheet.absoluteFill} onPress={close} />
+            <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityRole="button" accessibilityLabel="Quick Loop schließen" />
           </View>
         </AnimatedBlurView>
 
@@ -181,7 +181,7 @@ export function QuickLoopSheet({ visible, onClose, onNavigate }: Props) {
           {/* Title row */}
           <View style={styles.titleRow}>
             <Text style={[styles.titleText, { color: c.ink }]}>Quick Loop</Text>
-            <Pressable onPress={close} hitSlop={8}>
+            <Pressable onPress={close} hitSlop={8} accessibilityRole="button" accessibilityLabel="Quick Loop schließen">
               <Feather name="x" size={22} color={c.tertiary} />
             </Pressable>
           </View>

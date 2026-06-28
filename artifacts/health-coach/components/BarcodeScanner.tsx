@@ -54,7 +54,7 @@ export function BarcodeScanner({
   const Header = (
     <View style={styles.header}>
       <Text style={[styles.title, { color: "#fff" }]}>Barcode scannen</Text>
-      <Pressable onPress={() => { tapFeedback(); onClose(); }} hitSlop={10} style={styles.closeBtn}>
+      <Pressable onPress={() => { tapFeedback(); onClose(); }} hitSlop={10} style={styles.closeBtn} accessibilityRole="button" accessibilityLabel="Scanner schließen">
         <Feather name="x" size={22} color="#fff" />
       </Pressable>
     </View>
@@ -65,7 +65,7 @@ export function BarcodeScanner({
     <View style={[styles.manualWrap, { backgroundColor: c.background }]}>
       <View style={styles.manualHeader}>
         <Text style={[styles.manualTitle, { color: c.ink }]}>Barcode eingeben</Text>
-        <Pressable onPress={() => { tapFeedback(); onClose(); }} hitSlop={10}>
+        <Pressable onPress={() => { tapFeedback(); onClose(); }} hitSlop={10} accessibilityRole="button" accessibilityLabel="Scanner schließen">
           <Feather name="x" size={22} color={c.tertiary} />
         </Pressable>
       </View>
@@ -116,7 +116,7 @@ export function BarcodeScanner({
       <View style={[styles.permWrap, { backgroundColor: c.background }]}>
         <View style={styles.manualHeader}>
           <Text style={[styles.manualTitle, { color: c.ink }]}>Kamera benötigt</Text>
-          <Pressable onPress={() => { tapFeedback(); onClose(); }} hitSlop={10}>
+          <Pressable onPress={() => { tapFeedback(); onClose(); }} hitSlop={10} accessibilityRole="button" accessibilityLabel="Scanner schließen">
             <Feather name="x" size={22} color={c.tertiary} />
           </Pressable>
         </View>

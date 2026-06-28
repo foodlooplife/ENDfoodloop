@@ -120,7 +120,12 @@ export default function ProtocolPlayerScreen() {
   if (!protocol) {
     return (
       <View style={{ flex: 1, backgroundColor: c.background, paddingTop: topPad, paddingHorizontal: 20 }}>
-        <Pressable onPress={close} style={[styles.closeBtn, { backgroundColor: c.surface, borderColor: c.border }]}>
+        <Pressable
+          onPress={close}
+          style={[styles.closeBtn, { backgroundColor: c.surface, borderColor: c.border }]}
+          accessibilityRole="button"
+          accessibilityLabel="Protokoll schließen"
+        >
           <Feather name="x" size={20} color={c.ink} />
         </Pressable>
         <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 18, color: c.ink, marginTop: 60 }}>
@@ -152,7 +157,12 @@ export default function ProtocolPlayerScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
       <View style={{ paddingTop: topPad, paddingHorizontal: 20, flexDirection: "row", alignItems: "center", gap: 12 }}>
-        <Pressable onPress={close} style={[styles.closeBtn, { backgroundColor: c.surface, borderColor: c.border }]}>
+        <Pressable
+          onPress={close}
+          style={[styles.closeBtn, { backgroundColor: c.surface, borderColor: c.border }]}
+          accessibilityRole="button"
+          accessibilityLabel="Protokoll schließen"
+        >
           <Feather name="x" size={20} color={c.ink} />
         </Pressable>
         <View style={{ flex: 1 }}>

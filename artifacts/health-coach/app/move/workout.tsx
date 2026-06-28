@@ -372,13 +372,13 @@ function Stepper({ label, value, unit, onMinus, onPlus, c, disabled }: { label: 
       <Text style={[styles.setMeta, { color: c.tertiary }]}>{label}</Text>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 2 }}>
         {!disabled ? (
-          <Pressable onPress={onMinus} hitSlop={8}><Feather name="minus-circle" size={20} color={c.tertiary} /></Pressable>
+          <Pressable onPress={onMinus} hitSlop={8} accessibilityRole="button" accessibilityLabel={`${label} verringern`}><Feather name="minus-circle" size={20} color={c.tertiary} /></Pressable>
         ) : null}
         <Text style={{ fontFamily: "Inter_700Bold", fontSize: 16, color: c.ink, minWidth: 32, textAlign: "center", fontVariant: ["tabular-nums"] }}>
           {value}{unit ? <Text style={{ fontSize: 11, color: c.tertiary }}> {unit}</Text> : null}
         </Text>
         {!disabled ? (
-          <Pressable onPress={onPlus} hitSlop={8}><Feather name="plus-circle" size={20} color={c.ink} /></Pressable>
+          <Pressable onPress={onPlus} hitSlop={8} accessibilityRole="button" accessibilityLabel={`${label} erhöhen`}><Feather name="plus-circle" size={20} color={c.ink} /></Pressable>
         ) : null}
       </View>
     </View>

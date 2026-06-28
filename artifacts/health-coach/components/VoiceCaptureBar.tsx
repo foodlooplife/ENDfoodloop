@@ -182,6 +182,8 @@ export function VoiceCaptureBar({ onTranscript, autoStart = false }: Props) {
             { backgroundColor: c.surface, borderColor: c.border },
             pressed && { opacity: 0.7 },
           ]}
+          accessibilityRole="button"
+          accessibilityLabel="Spracheingabe starten"
         >
           <Feather name="mic" size={18} color={c.ink} />
         </Pressable>
