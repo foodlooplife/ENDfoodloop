@@ -455,6 +455,8 @@ export default function TodayScreen() {
     rehabCase,
     rehabEntries,
     rehabDaily,
+    autopilotEnabled,
+    autopilotPendingCount,
   } = useFoodLoop();
 
   const reminderProduct = feedbackReminder
@@ -736,7 +738,59 @@ export default function TodayScreen() {
           </Card>
         </Animated.View>
 
-        {/* ── Travel Mode ── */}
+        {/* Autopilot — surfaced only when active */}
+        {autopilotEnabled ? (
+          <>
+            <View style={{ height: 12 }} />
+            <Animated.View entering={FadeInDown.delay(170).duration(520)}>
+              <Card onPress={() => nav("/autopilot" as never)}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                  <View style={[mainStyles.checkinIcon, { backgroundColor: withAlpha(c.ink, 0.06) }]}>
+                    <Feather name="compass" size={20} color={c.ink} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 16, color: c.ink }}>
+                      Autopilot aktiv
+                    </Text>
+                    <Text
+                      style={{
+                        fontFamily: "Inter_400Regular",
+                        fontSize: 13,
+                        color: c.secondary,
+                        marginTop: 2,
+                      }}
+                    >
+                      {autopilotPendingCount > 0
+                        ? `${autopilotPendingCount} ${autopilotPendingCount === 1 ? "Vorschlag wartet" : "Vorschläge warten"} auf dich`
+                        : "Alle Vorschläge bearbeitet — sauber gemacht"}
+                    </Text>
+                  </View>
+                  {autopilotPendingCount > 0 ? (
+                    <View
+                      style={{
+                        minWidth: 24,
+                        height: 24,
+                        borderRadius: 12,
+                        paddingHorizontal: 7,
+                        alignItems: "center",
+                        justifyContent: "center",
+                        backgroundColor: c.ink,
+                      }}
+                    >
+                      <Text style={{ fontFamily: "Inter_700Bold", fontSize: 12, color: c.primaryForeground }}>
+                        {autopilotPendingCount}
+                      </Text>
+                    </View>
+                  ) : (
+                    <Feather name="chevron-right" size={20} color={c.tertiary} />
+                  )}
+                </View>
+              </Card>
+            </Animated.View>
+          </>
+        ) : null}
+
+        {/* Travel Mode — active-trip adjustments */}
         {activeTravelPlan ? (
           <>
             <View style={{ height: 12 }} />

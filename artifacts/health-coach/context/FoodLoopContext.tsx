@@ -114,6 +114,15 @@ import {
 } from "@/lib/types";
 
 import { buildTravelPlan, TravelPlan } from "@/lib/pillarEngines";
+import {
+  buildAutopilotProposals,
+  buildAutopilotWeek,
+  proposalStatus,
+  type AutopilotDecision,
+  type AutopilotProposal,
+  type AutopilotStatus,
+  type AutopilotWeekDay,
+} from "@/lib/autopilot";
 
 let __idCounter = 0;
 const uid = () => `${Date.now().toString(36)}-${(__idCounter++).toString(36)}`;
@@ -181,6 +190,19 @@ interface FoodLoopState {
   rehabDaily: RehabDailyRec | null;
   recoveryConfig: RecoveryConfig;
   recoveryLogs: RecoveryWindowLog[];
+
+  // ---- Autopilot -------------------------------------------------------------
+  autopilotEnabled: boolean;
+  autopilotProposals: AutopilotProposal[];
+  autopilotWeek: AutopilotWeekDay[];
+  autopilotDecisions: AutopilotDecision[];
+  autopilotPendingCount: number;
+  autopilotProposalStatus: (proposalId: string) => AutopilotStatus;
+  setAutopilotEnabled: (on: boolean) => void;
+  confirmAutopilotProposal: (p: AutopilotProposal) => void;
+  rejectAutopilotProposal: (p: AutopilotProposal) => void;
+  adjustAutopilotProposal: (p: AutopilotProposal) => void;
+  clearAutopilotDecisions: () => void;
 
   togglePlanAction: (id: string) => void;
   submitCheckin: (c: Omit<DailyCheckin, "at" | "date">) => void;
@@ -300,6 +322,8 @@ interface Persisted {
   recoveryConfig: RecoveryConfig;
   recoveryLogs: RecoveryWindowLog[];
   coachRole: CoachRoleId;
+  autopilotEnabled: boolean;
+  autopilotDecisions: AutopilotDecision[];
 }
 
 export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
@@ -322,6 +346,10 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     DEFAULT_RECOVERY_CONFIG,
   );
   const [recoveryLogs, setRecoveryLogs] = useState<RecoveryWindowLog[]>([]);
+  const [autopilotEnabled, setAutopilotEnabledState] = useState(false);
+  const [autopilotDecisions, setAutopilotDecisions] = useState<
+    AutopilotDecision[]
+  >([]);
 
   // Today's metrics = generated baseline, overridden by the subjective check-in
   // and augmented by meals logged today (Foto-Logging). The score is genuinely
@@ -700,6 +728,10 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
             setRecoveryConfig({ ...DEFAULT_RECOVERY_CONFIG, ...p.recoveryConfig });
           if (p.recoveryLogs?.length) setRecoveryLogs(p.recoveryLogs);
           if (p.coachRole) setCoachRoleState(p.coachRole);
+          if (typeof p.autopilotEnabled === "boolean")
+            setAutopilotEnabledState(p.autopilotEnabled);
+          if (p.autopilotDecisions?.length)
+            setAutopilotDecisions(p.autopilotDecisions);
           if (p.completedPlan?.length) {
             setPlan((prev) =>
               prev.map((a) => ({ ...a, done: p.completedPlan.includes(a.id) })),
@@ -752,11 +784,13 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         recoveryConfig,
         recoveryLogs,
         coachRole,
+        autopilotEnabled,
+        autopilotDecisions,
         ...patch,
       };
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(() => {});
     },
-    [profile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, checkin, loggedMeals, foodLogs, mealFavorites, fuelIntakes, workoutSessions, runSessions, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole],
+    [profile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, checkin, loggedMeals, foodLogs, mealFavorites, fuelIntakes, workoutSessions, runSessions, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, autopilotEnabled, autopilotDecisions],
   );
 
   const submitCheckin = useCallback(
@@ -1602,6 +1636,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     setRehabEntries([]);
     setRecoveryConfig(DEFAULT_RECOVERY_CONFIG);
     setRecoveryLogs([]);
+    setAutopilotEnabledState(false);
+    setAutopilotDecisions([]);
     persist({
       completedPlan: [],
       cart: [],
@@ -1634,8 +1670,136 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       recoveryConfig: DEFAULT_RECOVERY_CONFIG,
       recoveryLogs: [],
       coachRole: "balanced",
+      autopilotEnabled: false,
+      autopilotDecisions: [],
     });
   }, [score, persist]);
+
+  // ---- Autopilot ------------------------------------------------------------
+  // Proposals + week are DERIVED purely from existing engines and state — never
+  // persisted, so reloads can never double-award. Only user decisions persist.
+  const autopilotProposals = useMemo<AutopilotProposal[]>(
+    () =>
+      autopilotEnabled
+        ? buildAutopilotProposals(
+            today,
+            history,
+            score,
+            profile.primaryGoal,
+            profile.dietaryStyle,
+          )
+        : [],
+    [autopilotEnabled, today, history, score, profile.primaryGoal, profile.dietaryStyle],
+  );
+
+  const autopilotWeek = useMemo<AutopilotWeekDay[]>(
+    () =>
+      autopilotEnabled
+        ? buildAutopilotWeek(today, history, score, profile.primaryGoal)
+        : [],
+    [autopilotEnabled, today, history, score, profile.primaryGoal],
+  );
+
+  // A proposal is pending until the user decides on it. Check-in / wind-down
+  // proposals are also resolved by the user actually completing those flows
+  // (a check-in for today), so they drop out of the pending count too.
+  const autopilotPendingCount = useMemo(() => {
+    const decidedIds = new Set(
+      autopilotDecisions
+        .filter((d) => d.date === today.date)
+        .map((d) => d.proposalId),
+    );
+    return autopilotProposals.filter((p) => {
+      if (decidedIds.has(p.id)) return false;
+      if (p.kind === "checkin" && checkin && checkin.date === today.date)
+        return false;
+      return true;
+    }).length;
+  }, [autopilotProposals, autopilotDecisions, today.date, checkin]);
+
+  const autopilotProposalStatus = useCallback(
+    (proposalId: string): AutopilotStatus =>
+      proposalStatus({ id: proposalId }, autopilotDecisions),
+    [autopilotDecisions],
+  );
+
+  const setAutopilotEnabled = useCallback(
+    (on: boolean) => {
+      setAutopilotEnabledState(on);
+      persist({ autopilotEnabled: on });
+    },
+    [persist],
+  );
+
+  const recordAutopilotDecision = useCallback(
+    (p: AutopilotProposal, status: Exclude<AutopilotStatus, "pending">) => {
+      setAutopilotDecisions((prev) => {
+        // One decision per proposal id — re-deciding replaces the prior record.
+        const next: AutopilotDecision[] = [
+          ...prev.filter((d) => d.proposalId !== p.id),
+          {
+            id: uid(),
+            proposalId: p.id,
+            date: p.date,
+            kind: p.kind,
+            title: p.title,
+            reason: p.reason,
+            pillar: p.pillar,
+            status,
+            at: Date.now(),
+          },
+        ];
+        persist({ autopilotDecisions: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  // Confirming a proposal routes it through the SAME context logger a manual
+  // action uses, so the deterministic score + rewards react identically.
+  // "navigate" proposals are reminders — confirming only records the decision;
+  // the screen handles opening the linked flow.
+  const confirmAutopilotProposal = useCallback(
+    (p: AutopilotProposal) => {
+      const exec = p.exec;
+      switch (exec.mode) {
+        case "workout":
+          logWorkoutSession(exec.payload);
+          break;
+        case "meal":
+          logMeal(exec.payload);
+          break;
+        case "protocol":
+          completeProtocol(exec.payload);
+          break;
+        case "fuel":
+          addFuelIntake(exec.payload);
+          break;
+        case "navigate":
+          break;
+      }
+      recordAutopilotDecision(p, "confirmed");
+    },
+    [logWorkoutSession, logMeal, completeProtocol, addFuelIntake, recordAutopilotDecision],
+  );
+
+  const rejectAutopilotProposal = useCallback(
+    (p: AutopilotProposal) => recordAutopilotDecision(p, "rejected"),
+    [recordAutopilotDecision],
+  );
+
+  // Adjust = the user wants to tweak it manually on the linked screen; we record
+  // the decision (so it leaves the pending list) and the screen routes there.
+  const adjustAutopilotProposal = useCallback(
+    (p: AutopilotProposal) => recordAutopilotDecision(p, "adjusted"),
+    [recordAutopilotDecision],
+  );
+
+  const clearAutopilotDecisions = useCallback(() => {
+    setAutopilotDecisions([]);
+    persist({ autopilotDecisions: [] });
+  }, [persist]);
 
   const value: FoodLoopState = {
     account,
@@ -1692,6 +1856,17 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     rehabDaily,
     recoveryConfig,
     recoveryLogs,
+    autopilotEnabled,
+    autopilotProposals,
+    autopilotWeek,
+    autopilotDecisions,
+    autopilotPendingCount,
+    autopilotProposalStatus,
+    setAutopilotEnabled,
+    confirmAutopilotProposal,
+    rejectAutopilotProposal,
+    adjustAutopilotProposal,
+    clearAutopilotDecisions,
     togglePlanAction,
     submitCheckin,
     clearCheckin,
