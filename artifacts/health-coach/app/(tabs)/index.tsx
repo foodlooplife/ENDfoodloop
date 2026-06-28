@@ -1,25 +1,43 @@
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React, { useMemo } from "react";
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import Animated, { FadeInDown } from "react-native-reanimated";
+import React, { useMemo, useState } from "react";
+import {
+  Alert,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import Animated, {
+  FadeInDown,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { DriverCard } from "@/components/DriverCard";
 import { HealthGraphConstellation } from "@/components/HealthGraphConstellation";
 import { LogoMark } from "@/components/Logo";
 import { OperatingPlan } from "@/components/OperatingPlan";
+import { QuickLoopButton, QuickLoopSheet } from "@/components/QuickLoopSheet";
 import { ScoreRing } from "@/components/ScoreRing";
 import { ScoreTrend } from "@/components/ScoreTrend";
+import { Sparkline, StatusPill } from "@/components/pillars/parts";
 import { Card, ProgressBar, SectionHeader, tapFeedback, withAlpha } from "@/components/ui";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { buildDailyOperatingPlan } from "@/lib/dailyPlan";
+import { demoPartners } from "@/lib/demoData";
+import { topLoopMatch } from "@/lib/loopMatch";
 import { buildScoreSeries, PILLAR_META } from "@/lib/scoreEngine";
 import { getProduct } from "@/lib/shopServices";
-import { dailySummary } from "@/lib/coach";
 import { currentPhase, latestEntry as rehabLatestEntry, loadClearance } from "@/lib/rehabEngine";
 import { PillarKey } from "@/lib/types";
+
+// ── helpers ────────────────────────────────────────────────────────────────
 
 function eyebrowLabel() {
   return new Date()
@@ -48,8 +66,13 @@ function initials(name: string) {
     .toUpperCase();
 }
 
-// Deterministic, pillar-specific status copy derived from the live pillar score.
-function pillarStatus(k: PillarKey, s: number): string {
+function pillarStatusTone(s: number): "good" | "neutral" | "warn" {
+  if (s >= 70) return "good";
+  if (s >= 55) return "neutral";
+  return "warn";
+}
+
+function pillarStatusLabel(k: PillarKey, s: number): string {
   const low = s < 55;
   const mid = s < 70;
   switch (k) {
@@ -64,10 +87,359 @@ function pillarStatus(k: PillarKey, s: number): string {
   }
 }
 
+/** One-line contextual health status derived from limiting pillar verdict. */
+function greetingSubline(limitingPillar: PillarKey | null): string {
+  if (!limitingPillar) return "Deine vier Pillars sind heute in Balance.";
+  switch (limitingPillar) {
+    case "recover":
+      return "Recover ist heute limitierend — Erholung hat Priorität.";
+    case "move":
+      return "Move zieht deinen Score — Belastung heute anpassen.";
+    case "fuel":
+      return "Fuel braucht etwas Aufmerksamkeit — Proteinziel im Blick behalten.";
+    case "mind":
+      return "Mind ist heute limitierend — achtsam durch den Tag.";
+  }
+}
+
+// ── sub-components ──────────────────────────────────────────────────────────
+
+function NextBestActionCard({
+  row,
+  onNavigate,
+}: {
+  row: { label: string; reason: string; route: string; icon: string };
+  onNavigate: (r: string) => void;
+}) {
+  const c = useColors();
+  return (
+    <Card
+      style={{
+        borderLeftWidth: 3,
+        borderLeftColor: c.ink,
+        borderRadius: c.radiusLg,
+      }}
+    >
+      <Text style={[sheet.sectionEyebrow, { color: c.tertiary }]}>NÄCHSTE BESTE AKTION</Text>
+      <Text style={[sheet.nbaLabel, { color: c.ink }]}>{row.label}</Text>
+      <Text style={[sheet.nbaReason, { color: c.secondary }]} numberOfLines={2}>
+        {row.reason}
+      </Text>
+      <Pressable
+        onPress={() => onNavigate(row.route)}
+        onPressIn={tapFeedback}
+        style={({ pressed }) => [
+          sheet.nbaButton,
+          { backgroundColor: c.ink },
+          pressed && { opacity: 0.88, transform: [{ scale: 0.98 }] },
+        ]}
+      >
+        <Feather name={row.icon as React.ComponentProps<typeof Feather>["name"]} size={15} color={c.primaryForeground} />
+        <Text style={[sheet.nbaButtonText, { color: c.primaryForeground }]}>Jetzt starten</Text>
+      </Pressable>
+    </Card>
+  );
+}
+
+function PillarGrid({
+  pillarKeys,
+  scores,
+  sparkData,
+  onNavigate,
+}: {
+  pillarKeys: PillarKey[];
+  scores: Record<PillarKey, number>;
+  sparkData: number[];
+  onNavigate: (k: PillarKey) => void;
+}) {
+  const c = useColors();
+  return (
+    <View style={sheet.pillarGrid}>
+      {pillarKeys.map((k, i) => {
+        const s = Math.round(scores[k]);
+        const tone = pillarStatusTone(s);
+        const label = pillarStatusLabel(k, s);
+        return (
+          <Animated.View
+            key={k}
+            entering={FadeInDown.delay(60 + i * 50).duration(480)}
+            style={{ width: "48.5%" }}
+          >
+            <Pressable
+              onPress={() => onNavigate(k)}
+              onPressIn={tapFeedback}
+              style={({ pressed }) => [
+                sheet.pillarCard,
+                {
+                  backgroundColor: c.surface,
+                  borderColor: c.border,
+                },
+                pressed && { opacity: 0.88, transform: [{ scale: 0.97 }] },
+              ]}
+            >
+              <View style={sheet.pillarCardHeader}>
+                <View style={[sheet.pillarCardIcon, { backgroundColor: withAlpha(c.ink, 0.06) }]}>
+                  <Feather
+                    name={PILLAR_META[k].icon as React.ComponentProps<typeof Feather>["name"]}
+                    size={16}
+                    color={c.ink}
+                  />
+                </View>
+                <Text style={[sheet.pillarCardScore, { color: c.ink }]}>{s}</Text>
+              </View>
+              <Text style={[sheet.pillarCardName, { color: c.ink }]}>
+                {PILLAR_META[k].label}
+              </Text>
+              <View style={{ marginTop: 6 }}>
+                <StatusPill label={label} tone={tone} />
+              </View>
+              <View style={{ marginTop: 10 }}>
+                <Sparkline data={sparkData} height={36} showLast />
+              </View>
+            </Pressable>
+          </Animated.View>
+        );
+      })}
+    </View>
+  );
+}
+
+function AICoachCard({
+  limitingPillar,
+  onNavigate,
+}: {
+  limitingPillar: PillarKey | null;
+  onNavigate: (r: string) => void;
+}) {
+  const c = useColors();
+  const hour = new Date().getHours();
+
+  let copy: { headline: string; sub: string };
+  if (hour >= 20) {
+    copy = {
+      headline: "Gute Nacht-Routine starten",
+      sub: "Es ist Abend — dein Coach hilft dir, heute ruhig abzuschließen und morgen stark zu starten.",
+    };
+  } else if (limitingPillar === "recover") {
+    copy = {
+      headline: "Deine Erholung steht im Fokus",
+      sub: "Recovery ist heute limitierend. Dein Coach erklärt warum — und was dich morgen in Bestform bringt.",
+    };
+  } else if (limitingPillar === "fuel") {
+    copy = {
+      headline: "Ernährung heute optimieren",
+      sub: "Fuel zieht deinen Score etwas. Frag deinen Coach, welche Mahlzeit heute den größten Unterschied macht.",
+    };
+  } else {
+    copy = {
+      headline: "Dein KI-Coach ist bereit",
+      sub: "Frag deinen persönlichen AI Health Coach — er kennt alle deine Daten und erklärt heute jeden Score.",
+    };
+  }
+
+  const handleSprechen = () => {
+    tapFeedback();
+    Alert.alert(
+      "Voice Coach — Coming soon",
+      "Sprachsteuerung ist in Entwicklung. Nutze vorerst den Text-Chat.",
+      [{ text: "OK", style: "default" }],
+    );
+  };
+
+  return (
+    <Card style={{ borderColor: c.borderStrong }}>
+      <View style={sheet.coachTop}>
+        <View style={[sheet.coachIconBox, { backgroundColor: withAlpha(c.ink, 0.06) }]}>
+          <Feather name="message-circle" size={20} color={c.ink} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={[sheet.coachHeadline, { color: c.ink }]}>{copy.headline}</Text>
+          <Text style={[sheet.coachSub, { color: c.secondary }]}>{copy.sub}</Text>
+        </View>
+      </View>
+      <View style={sheet.coachButtons}>
+        <Pressable
+          onPress={handleSprechen}
+          onPressIn={tapFeedback}
+          style={({ pressed }) => [
+            sheet.coachBtnSecondary,
+            { borderColor: c.borderStrong },
+            pressed && { opacity: 0.7 },
+          ]}
+        >
+          <Feather name="mic" size={15} color={c.ink} />
+          <Text style={[sheet.coachBtnSecondaryText, { color: c.ink }]}>Sprechen</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => onNavigate("/(tabs)/coach?intent=ask")}
+          onPressIn={tapFeedback}
+          style={({ pressed }) => [
+            sheet.coachBtnPrimary,
+            { backgroundColor: c.ink },
+            pressed && { opacity: 0.88, transform: [{ scale: 0.98 }] },
+          ]}
+        >
+          <Feather name="message-square" size={15} color={c.primaryForeground} />
+          <Text style={[sheet.coachBtnPrimaryText, { color: c.primaryForeground }]}>Chatten</Text>
+        </Pressable>
+      </View>
+    </Card>
+  );
+}
+
+function TodayTimeline({
+  rows,
+  onNavigate,
+}: {
+  rows: { id: string; time?: string; icon: string; label: string; route: string }[];
+  onNavigate: (r: string) => void;
+}) {
+  const c = useColors();
+  return (
+    <Card style={{ padding: 0, overflow: "hidden" }}>
+      <Text style={[sheet.sectionCardTitle, { color: c.ink }]}>Tagesablauf</Text>
+      {rows.map((row, i) => (
+        <Pressable
+          key={row.id}
+          onPress={() => onNavigate(row.route)}
+          onPressIn={tapFeedback}
+          style={({ pressed }) => [
+            sheet.timelineRow,
+            i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border },
+            pressed && { backgroundColor: c.backgroundAlt },
+          ]}
+        >
+          <Text style={[sheet.timelineTime, { color: c.g5 }]} numberOfLines={1}>
+            {row.time ?? "—"}
+          </Text>
+          <View style={[sheet.timelineIcon, { backgroundColor: withAlpha(c.ink, 0.06) }]}>
+            <Feather name={row.icon as React.ComponentProps<typeof Feather>["name"]} size={14} color={c.ink} />
+          </View>
+          <Text style={[sheet.timelineLabel, { color: c.ink }]} numberOfLines={1}>
+            {row.label}
+          </Text>
+          <Feather name="chevron-right" size={14} color={c.g6} />
+        </Pressable>
+      ))}
+    </Card>
+  );
+}
+
+function ConnectShopRewardsTeaser({
+  partnerName,
+  partnerId,
+  topProductName,
+  rewardsPoints,
+  onNavigate,
+}: {
+  partnerName: string | null;
+  partnerId: string | null;
+  topProductName: string | null;
+  rewardsPoints: number;
+  onNavigate: (r: string) => void;
+}) {
+  const c = useColors();
+  const chips: {
+    label: string;
+    sub: string;
+    icon: React.ComponentProps<typeof Feather>["name"];
+    route: string;
+  }[] = [];
+
+  if (partnerName && partnerId) {
+    chips.push({ label: partnerName, sub: "Jetzt buchen", icon: "calendar", route: `/partner/${partnerId}` });
+  }
+  if (topProductName) {
+    chips.push({ label: topProductName, sub: "Im Shop", icon: "shopping-bag", route: "/shop" });
+  }
+  chips.push({
+    label: `${rewardsPoints} Punkte`,
+    sub: "Einlösen",
+    icon: "star",
+    route: "/rewards",
+  });
+
+  return (
+    <View style={sheet.teaserRow}>
+      {chips.map((chip) => (
+        <Pressable
+          key={chip.route}
+          onPress={() => onNavigate(chip.route)}
+          onPressIn={tapFeedback}
+          style={({ pressed }) => [
+            sheet.teaserChip,
+            { backgroundColor: c.surface, borderColor: c.border },
+            pressed && { opacity: 0.75, transform: [{ scale: 0.97 }] },
+          ]}
+        >
+          <Feather name={chip.icon} size={14} color={c.ink} />
+          <View style={{ flex: 1 }}>
+            <Text style={[sheet.teaserLabel, { color: c.ink }]} numberOfLines={1}>
+              {chip.label}
+            </Text>
+            <Text style={[sheet.teaserSub, { color: c.tertiary }]}>{chip.sub}</Text>
+          </View>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+function CollapsiblePlan({
+  plan,
+  onNavigate,
+}: {
+  plan: Parameters<typeof OperatingPlan>[0]["plan"];
+  onNavigate: (r: string) => void;
+}) {
+  const c = useColors();
+  const [open, setOpen] = useState(false);
+  const rot = useSharedValue(0);
+  const chevronStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${rot.value * 180}deg` }],
+  }));
+
+  const toggle = () => {
+    tapFeedback();
+    const next = !open;
+    setOpen(next);
+    rot.value = withTiming(next ? 1 : 0, { duration: 220 });
+  };
+
+  return (
+    <View>
+      <Pressable
+        onPress={toggle}
+        onPressIn={tapFeedback}
+        style={({ pressed }) => [
+          sheet.planToggle,
+          { backgroundColor: c.surface, borderColor: c.border },
+          pressed && { opacity: 0.75 },
+        ]}
+      >
+        <Feather name="list" size={16} color={c.secondary} />
+        <Text style={[sheet.planToggleText, { color: c.secondary }]}>Vollständiger Plan</Text>
+        <Animated.View style={chevronStyle}>
+          <Feather name="chevron-down" size={16} color={c.tertiary} />
+        </Animated.View>
+      </Pressable>
+      {open ? (
+        <Animated.View entering={FadeInDown.duration(320)} style={{ marginTop: 14 }}>
+          <OperatingPlan plan={plan} onNavigate={onNavigate} />
+        </Animated.View>
+      ) : null}
+    </View>
+  );
+}
+
+// ── main screen ─────────────────────────────────────────────────────────────
+
 export default function TodayScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const [quickLoopOpen, setQuickLoopOpen] = useState(false);
+
   const {
     profile,
     score,
@@ -76,6 +448,8 @@ export default function TodayScreen() {
     checkin,
     history,
     lifeScoreSeries,
+    rewardsPoints,
+    topShopRec,
     feedbackReminder,
     activeTravelPlan,
     rehabCase,
@@ -100,9 +474,10 @@ export default function TodayScreen() {
   const pillarKeys: PillarKey[] = ["recover", "move", "fuel", "mind"];
   const topDrivers = score.drivers.slice(0, 3);
   const limiting = score.drivers.find((d) => d.direction === "negative");
+  const limitingPillar: PillarKey | null = limiting
+    ? (limiting.pillar as PillarKey)
+    : null;
 
-  // The deterministic AI operating plan — recomputes live whenever the score,
-  // today's metrics or the check-in move.
   const dailyPlan = useMemo(
     () => buildDailyOperatingPlan(today, history, score, profile.primaryGoal),
     [today, history, score, profile.primaryGoal],
@@ -120,44 +495,52 @@ export default function TodayScreen() {
   }));
 
   const series = buildScoreSeries(history, 90);
+  const spark7 = series.slice(-7).map((s) => s.total);
+
+  const topPartner = useMemo(() => topLoopMatch(demoPartners, score), [score]);
+
+  const nav = (route: string) => router.push(route as never);
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
       <ScrollView
         contentContainerStyle={{
           paddingTop: topPad + 14,
-          paddingBottom: bottomPad + 110,
+          paddingBottom: bottomPad + 160,
           paddingHorizontal: 20,
         }}
         showsVerticalScrollIndicator={false}
       >
-        {/* Editorial header */}
-        <View style={styles.headerRow}>
+        {/* ── Greeting header ── */}
+        <View style={mainStyles.headerRow}>
           <View style={{ flex: 1 }}>
-            <View style={styles.brandRow}>
+            <View style={mainStyles.brandRow}>
               <LogoMark size={15} color={c.tertiary} />
-              <Text style={styles.eyebrow}>
+              <Text style={[mainStyles.eyebrow, { color: c.tertiary }]}>
                 {eyebrowLabel()} · {clockLabel()}
               </Text>
             </View>
-            <Text style={styles.greeting}>
+            <Text style={[mainStyles.greeting, { color: c.ink }]}>
               {greetingLabel()},{"\n"}
               {profile.displayName}.
             </Text>
+            <Text style={[mainStyles.greetingSubline, { color: c.secondary }]}>
+              {greetingSubline(limitingPillar)}
+            </Text>
           </View>
-          <View style={styles.headerActions}>
+          <View style={mainStyles.headerActions}>
             <Pressable
-              onPress={() => router.push("/discover")}
+              onPress={() => nav("/discover")}
               onPressIn={tapFeedback}
-              style={[styles.iconBtn, { backgroundColor: c.surface, borderColor: c.border }]}
+              style={[mainStyles.iconBtn, { backgroundColor: c.surface, borderColor: c.border }]}
               hitSlop={6}
             >
               <Feather name="users" size={17} color={c.ink} />
             </Pressable>
             <Pressable
-              onPress={() => router.push("/(tabs)/profile")}
+              onPress={() => nav("/(tabs)/profile")}
               onPressIn={tapFeedback}
-              style={[styles.avatar, { backgroundColor: withAlpha(c.ink, 0.06), borderColor: c.border }]}
+              style={[mainStyles.avatar, { backgroundColor: withAlpha(c.ink, 0.06), borderColor: c.border }]}
               hitSlop={6}
             >
               <Text style={{ fontFamily: "Inter_700Bold", fontSize: 14, color: c.ink }}>
@@ -167,43 +550,43 @@ export default function TodayScreen() {
           </View>
         </View>
 
-        {/* Cinematic, boxless hero — the verdict of the day */}
-        <Animated.View entering={FadeInDown.delay(40).duration(560)} style={styles.hero}>
+        {/* ── Life Score hero ── */}
+        <Animated.View entering={FadeInDown.delay(40).duration(560)} style={mainStyles.hero}>
           <Pressable
-            onPress={() => router.push("/score-detail")}
+            onPress={() => nav("/score-detail")}
             onPressIn={tapFeedback}
             style={({ pressed }) => [{ alignItems: "center" }, pressed && { opacity: 0.96 }]}
           >
-            <Text style={styles.heroEyebrow}>FOODLOOP LIFE SCORE</Text>
+            <Text style={[mainStyles.heroEyebrow, { color: c.tertiary }]}>FOODLOOP LIFE SCORE</Text>
             <View style={{ height: 6 }} />
             <ScoreRing value={lifeScore.total} category={lifeScore.category} size={224} pillars={orbPillars} />
             {lifeScore.deltaVsYesterday !== null && lifeScore.deltaVsYesterday !== 0 ? (
-              <View style={styles.deltaRow}>
+              <View style={mainStyles.deltaRow}>
                 <Feather
                   name={lifeScore.deltaVsYesterday > 0 ? "trending-up" : "trending-down"}
                   size={13}
                   color={c.secondary}
                 />
-                <Text style={styles.deltaText}>
+                <Text style={[mainStyles.deltaText, { color: c.secondary }]}>
                   {lifeScore.deltaVsYesterday > 0 ? "+" : ""}
                   {lifeScore.deltaVsYesterday} ggü. gestern
                 </Text>
               </View>
             ) : null}
-            <View style={styles.verdict}>
-              <Text style={styles.verdictTitle}>
+            <View style={mainStyles.verdict}>
+              <Text style={[mainStyles.verdictTitle, { color: c.ink }]}>
                 {limiting
                   ? `${PILLAR_META[limiting.pillar as PillarKey].label} ist heute limitiert`
                   : "Alle Systeme stabil"}
               </Text>
               {limiting ? (
-                <Text style={styles.verdictBody}>{limiting.explanation}</Text>
+                <Text style={[mainStyles.verdictBody, { color: c.secondary }]}>{limiting.explanation}</Text>
               ) : (
-                <Text style={styles.verdictBody}>
+                <Text style={[mainStyles.verdictBody, { color: c.secondary }]}>
                   Deine vier Pillars sind heute in Balance — halte das Tempo.
                 </Text>
               )}
-              <Text style={styles.lifeBreakdown}>
+              <Text style={[mainStyles.lifeBreakdown, { color: c.tertiary }]}>
                 Biologie {Math.round(lifeScore.bioTotal)} · Consistency{" "}
                 {lifeScore.consistency.score} · Social {lifeScore.social.score} · Lifestyle{" "}
                 {lifeScore.lifestyle.score}
@@ -212,32 +595,38 @@ export default function TodayScreen() {
           </Pressable>
 
           {/* Inline pillar micro-readout */}
-          <View style={styles.readout}>
+          <View style={mainStyles.readout}>
             {pillarKeys.map((k) => (
               <Pressable
                 key={k}
-                onPress={() => router.push(`/pillar/${k}` as never)}
+                onPress={() => nav(`/pillar/${k}` as never)}
                 onPressIn={tapFeedback}
-                style={({ pressed }) => [styles.readoutCol, pressed && { opacity: 0.6 }]}
+                style={({ pressed }) => [mainStyles.readoutCol, pressed && { opacity: 0.6 }]}
               >
-                <Text style={styles.readoutLabel}>{PILLAR_META[k].label.toUpperCase()}</Text>
-                <Text style={styles.readoutValue}>{Math.round(score.pillars[k].score)}</Text>
-                <View style={styles.readoutBarWrap}>
+                <Text style={[mainStyles.readoutLabel, { color: c.tertiary }]}>
+                  {PILLAR_META[k].label.toUpperCase()}
+                </Text>
+                <Text style={[mainStyles.readoutValue, { color: c.ink }]}>
+                  {Math.round(score.pillars[k].score)}
+                </Text>
+                <View style={mainStyles.readoutBarWrap}>
                   <ProgressBar value={score.pillars[k].score} color={pillarColor[k]} />
                 </View>
               </Pressable>
             ))}
           </View>
 
-          <View style={[styles.heroFooter, { borderTopColor: c.border }]}>
-            <View style={styles.confidence}>
+          <View style={[mainStyles.heroFooter, { borderTopColor: c.border }]}>
+            <View style={mainStyles.confidence}>
               <Feather name="shield" size={13} color={c.tertiary} />
-              <Text style={styles.metaCaption}>Konfidenz {Math.round(score.confidence * 100)}%</Text>
+              <Text style={[mainStyles.metaCaption, { color: c.tertiary }]}>
+                Konfidenz {Math.round(score.confidence * 100)}%
+              </Text>
             </View>
             <Pressable
-              onPress={() => router.push("/score-detail")}
+              onPress={() => nav("/score-detail")}
               onPressIn={tapFeedback}
-              style={styles.detailLink}
+              style={mainStyles.detailLink}
               hitSlop={8}
             >
               <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.ink }}>
@@ -248,20 +637,62 @@ export default function TodayScreen() {
           </View>
         </Animated.View>
 
-        {/* AI Daily Operating Plan — "Was soll ich heute tun?" */}
-        <View style={{ height: 24 }} />
-        <Animated.View entering={FadeInDown.delay(110).duration(520)}>
-          <OperatingPlan
-            plan={dailyPlan}
-            onNavigate={(route) => router.push(route as never)}
+        {/* ── Next Best Action ── */}
+        <View style={{ height: 22 }} />
+        <Animated.View entering={FadeInDown.delay(80).duration(500)}>
+          <NextBestActionCard row={dailyPlan.pillarRows[0]} onNavigate={nav} />
+        </Animated.View>
+
+        {/* ── Pillar 2×2 grid ── */}
+        <View style={{ height: 22 }} />
+        <Animated.View entering={FadeInDown.delay(100).duration(500)}>
+          <SectionHeader
+            title="Deine Pillars"
+            action="Alle"
+            onAction={() => nav("/(tabs)/pillars")}
+          />
+        </Animated.View>
+        <PillarGrid
+          pillarKeys={pillarKeys}
+          scores={{
+            recover: score.pillars.recover.score,
+            move: score.pillars.move.score,
+            fuel: score.pillars.fuel.score,
+            mind: score.pillars.mind.score,
+          }}
+          sparkData={spark7}
+          onNavigate={(k) => nav(`/pillar/${k}` as never)}
+        />
+
+        {/* ── AI Coach card ── */}
+        <View style={{ height: 22 }} />
+        <Animated.View entering={FadeInDown.delay(160).duration(500)}>
+          <AICoachCard limitingPillar={limitingPillar} onNavigate={nav} />
+        </Animated.View>
+
+        {/* ── Today Timeline ── */}
+        <View style={{ height: 22 }} />
+        <Animated.View entering={FadeInDown.delay(200).duration(500)}>
+          <TodayTimeline rows={dailyPlan.scheduleRows} onNavigate={nav} />
+        </Animated.View>
+
+        {/* ── Connect / Shop / Rewards teaser ── */}
+        <View style={{ height: 22 }} />
+        <Animated.View entering={FadeInDown.delay(230).duration(500)}>
+          <ConnectShopRewardsTeaser
+            partnerName={topPartner?.name ?? null}
+            partnerId={topPartner?.id ?? null}
+            topProductName={topShopRec?.product.name ?? null}
+            rewardsPoints={rewardsPoints}
+            onNavigate={nav}
           />
         </Animated.View>
 
-        {/* Daily check-in — the daily hook */}
-        <View style={{ height: 12 }} />
-        <Animated.View entering={FadeInDown.delay(160).duration(520)}>
+        {/* ── Daily check-in ── */}
+        <View style={{ height: 22 }} />
+        <Animated.View entering={FadeInDown.delay(260).duration(500)}>
           <Card
-            onPress={() => router.push("/checkin")}
+            onPress={() => nav("/checkin")}
             style={{
               flexDirection: "row",
               alignItems: "center",
@@ -272,43 +703,47 @@ export default function TodayScreen() {
           >
             <View
               style={[
-                styles.checkinIcon,
-                { backgroundColor: checkin ? withAlpha(c.ink, 0.06) : withAlpha("#FFFFFF", 0.14) },
+                mainStyles.checkinIcon,
+                { backgroundColor: checkin ? withAlpha(c.ink, 0.06) : withAlpha(c.primaryForeground, 0.14) },
               ]}
             >
               <Feather
                 name={checkin ? "check-circle" : "edit-3"}
                 size={20}
-                color={checkin ? c.ink : "#fff"}
+                color={checkin ? c.ink : c.primaryForeground}
               />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 16, color: checkin ? c.ink : "#fff" }}>
+              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 16, color: checkin ? c.ink : c.primaryForeground }}>
                 {checkin ? "Check-in erledigt" : "Täglicher Check-in"}
               </Text>
               <Text
                 style={{
                   fontFamily: "Inter_400Regular",
                   fontSize: 13,
-                  color: checkin ? c.secondary : withAlpha("#FFFFFF", 0.72),
+                  color: checkin ? c.secondary : withAlpha(c.primaryForeground, 0.72),
                   marginTop: 2,
                 }}
               >
                 {checkin ? "Werte aktualisieren" : "15 Sekunden — fließt direkt in deinen Score"}
               </Text>
             </View>
-            <Feather name="chevron-right" size={20} color={checkin ? c.tertiary : withAlpha("#FFFFFF", 0.6)} />
+            <Feather
+              name="chevron-right"
+              size={20}
+              color={checkin ? c.tertiary : withAlpha(c.primaryForeground, 0.6)}
+            />
           </Card>
         </Animated.View>
 
-        {/* Travel Mode — active-trip adjustments */}
+        {/* ── Travel Mode ── */}
         {activeTravelPlan ? (
           <>
             <View style={{ height: 12 }} />
-            <Animated.View entering={FadeInDown.delay(180).duration(520)}>
-              <Card onPress={() => router.push("/travel" as never)}>
+            <Animated.View entering={FadeInDown.delay(280).duration(500)}>
+              <Card onPress={() => nav("/travel" as never)}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-                  <View style={[styles.checkinIcon, { backgroundColor: withAlpha(c.ink, 0.06) }]}>
+                  <View style={[mainStyles.checkinIcon, { backgroundColor: withAlpha(c.ink, 0.06) }]}>
                     <Feather name="navigation" size={20} color={c.ink} />
                   </View>
                   <View style={{ flex: 1 }}>
@@ -317,7 +752,7 @@ export default function TodayScreen() {
                         Travel Mode aktiv
                       </Text>
                       <View style={{ backgroundColor: c.ink, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 }}>
-                        <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 10, color: "#fff", letterSpacing: 0.3 }}>
+                        <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 10, color: c.primaryForeground, letterSpacing: 0.3 }}>
                           {activeTravelPlan.destination.toUpperCase()}
                         </Text>
                       </View>
@@ -349,14 +784,14 @@ export default function TodayScreen() {
           </>
         ) : null}
 
-        {/* Rehab Mode — compact status card, visible only when a case is active */}
+        {/* ── Rehab Mode ── */}
         {activeRehab && rehabPhaseInfo && rehabDaily && rehabClearance ? (
           <>
             <View style={{ height: 12 }} />
-            <Animated.View entering={FadeInDown.delay(188).duration(520)}>
-              <Card onPress={() => router.push("/rehab" as never)}>
+            <Animated.View entering={FadeInDown.delay(290).duration(500)}>
+              <Card onPress={() => nav("/rehab" as never)}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-                  <View style={[styles.checkinIcon, { backgroundColor: withAlpha(c.ink, 0.06) }]}>
+                  <View style={[mainStyles.checkinIcon, { backgroundColor: withAlpha(c.ink, 0.06) }]}>
                     <Feather name="activity" size={20} color={c.ink} />
                   </View>
                   <View style={{ flex: 1 }}>
@@ -364,36 +799,13 @@ export default function TodayScreen() {
                       <Text style={{ fontFamily: "Inter_700Bold", fontSize: 16, color: c.ink }}>
                         Reha-Modus
                       </Text>
-                      <View
-                        style={{
-                          backgroundColor: c.ink,
-                          borderRadius: 999,
-                          paddingHorizontal: 8,
-                          paddingVertical: 2,
-                        }}
-                      >
-                        <Text
-                          style={{
-                            fontFamily: "Inter_600SemiBold",
-                            fontSize: 10,
-                            color: "#fff",
-                            letterSpacing: 0.3,
-                          }}
-                        >
+                      <View style={{ backgroundColor: c.ink, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 }}>
+                        <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 10, color: c.primaryForeground, letterSpacing: 0.3 }}>
                           {rehabPhaseInfo.phase.label.toUpperCase()}
                         </Text>
                       </View>
                     </View>
-                    <Text
-                      style={{
-                        fontFamily: "Inter_400Regular",
-                        fontSize: 13,
-                        color: c.secondary,
-                        marginTop: 3,
-                        lineHeight: 18,
-                      }}
-                      numberOfLines={2}
-                    >
+                    <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary, marginTop: 3, lineHeight: 18 }} numberOfLines={2}>
                       {rehabDaily.headline}
                     </Text>
                   </View>
@@ -401,137 +813,54 @@ export default function TodayScreen() {
                 </View>
                 <View style={{ flexDirection: "row", gap: 8, marginTop: 14 }}>
                   {[
-                    {
-                      label: "Phase",
-                      value: `${rehabPhaseInfo.index + 1} / ${rehabPhaseInfo.phases.length}`,
-                    },
-                    {
-                      label: "Belastung",
-                      value: `${rehabClearance.loadCap} %`,
-                    },
-                    {
-                      label: "Freigabe",
-                      value: rehabClearance.label,
-                    },
+                    { label: "Phase", value: `${rehabPhaseInfo.index + 1} / ${rehabPhaseInfo.phases.length}` },
+                    { label: "Belastung", value: `${rehabClearance.loadCap} %` },
+                    { label: "Freigabe", value: rehabClearance.label },
                   ].map((s) => (
-                    <View
-                      key={s.label}
-                      style={{
-                        flex: 1,
-                        borderWidth: StyleSheet.hairlineWidth,
-                        borderColor: c.border,
-                        borderRadius: 12,
-                        paddingVertical: 10,
-                        paddingHorizontal: 10,
-                      }}
-                    >
-                      <Text
-                        style={{
-                          fontFamily: "Inter_700Bold",
-                          fontSize: 13,
-                          color: c.ink,
-                          letterSpacing: -0.2,
-                        }}
-                        numberOfLines={1}
-                        adjustsFontSizeToFit
-                      >
+                    <View key={s.label} style={{ flex: 1, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 10 }}>
+                      <Text style={{ fontFamily: "Inter_700Bold", fontSize: 13, color: c.ink, letterSpacing: -0.2 }} numberOfLines={1} adjustsFontSizeToFit>
                         {s.value}
                       </Text>
-                      <Text
-                        style={{
-                          fontFamily: "Inter_500Medium",
-                          fontSize: 11,
-                          color: c.tertiary,
-                          marginTop: 2,
-                        }}
-                      >
+                      <Text style={{ fontFamily: "Inter_500Medium", fontSize: 11, color: c.tertiary, marginTop: 2 }}>
                         {s.label}
                       </Text>
                     </View>
                   ))}
                 </View>
                 <Pressable
-                  onPress={() => router.push("/rehab-entry" as never)}
+                  onPress={() => nav("/rehab-entry" as never)}
                   onPressIn={tapFeedback}
                   style={({ pressed }) => [
-                    {
-                      marginTop: 12,
-                      borderWidth: StyleSheet.hairlineWidth,
-                      borderColor: c.borderStrong,
-                      borderRadius: 12,
-                      paddingVertical: 11,
-                      alignItems: "center",
-                      flexDirection: "row",
-                      justifyContent: "center",
-                      gap: 8,
-                    },
+                    { marginTop: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: c.borderStrong, borderRadius: 12, paddingVertical: 11, alignItems: "center" as const, flexDirection: "row" as const, justifyContent: "center" as const, gap: 8 },
                     pressed && { opacity: 0.7 },
                   ]}
                 >
                   <Feather name="edit-3" size={15} color={c.ink} />
-                  <Text
-                    style={{
-                      fontFamily: "Inter_600SemiBold",
-                      fontSize: 14,
-                      color: c.ink,
-                    }}
-                  >
-                    Heute erfassen
-                  </Text>
+                  <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: c.ink }}>Heute erfassen</Text>
                 </Pressable>
               </Card>
             </Animated.View>
           </>
         ) : null}
 
-        {/* Feedback reminder — close the Score-to-Cart loop */}
+        {/* ── Feedback reminder ── */}
         {feedbackReminder && reminderProduct ? (
           <>
             <View style={{ height: 12 }} />
-            <Animated.View entering={FadeInDown.delay(185).duration(520)}>
+            <Animated.View entering={FadeInDown.delay(300).duration(500)}>
               <Card
-                onPress={() =>
-                  router.push(
-                    `/product-feedback?purchaseId=${feedbackReminder.purchase.id}` as never,
-                  )
-                }
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 14,
-                  backgroundColor: c.surface,
-                  borderColor: c.borderStrong,
-                }}
+                onPress={() => nav(`/product-feedback?purchaseId=${feedbackReminder.purchase.id}` as never)}
+                style={{ flexDirection: "row", alignItems: "center", gap: 14, borderColor: c.borderStrong }}
               >
-                <View
-                  style={[
-                    styles.checkinIcon,
-                    { backgroundColor: withAlpha(c.ink, 0.06) },
-                  ]}
-                >
+                <View style={[mainStyles.checkinIcon, { backgroundColor: withAlpha(c.ink, 0.06) }]}>
                   <Feather name="message-square" size={20} color={c.ink} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text
-                    style={{
-                      fontFamily: "Inter_600SemiBold",
-                      fontSize: 16,
-                      color: c.ink,
-                    }}
-                  >
+                  <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 16, color: c.ink }}>
                     Wie wirkt {reminderProduct.name}?
                   </Text>
-                  <Text
-                    style={{
-                      fontFamily: "Inter_400Regular",
-                      fontSize: 13,
-                      color: c.secondary,
-                      marginTop: 2,
-                      lineHeight: 18,
-                    }}
-                  >
-                    Seit {feedbackReminder.daysSince} Tagen in deiner Routine —
-                    dein Feedback schließt den Loop und zählt in den Score.
+                  <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary, marginTop: 2, lineHeight: 18 }}>
+                    Seit {feedbackReminder.daysSince} Tagen in deiner Routine — dein Feedback schließt den Loop.
                   </Text>
                 </View>
                 <Feather name="chevron-right" size={20} color={c.tertiary} />
@@ -540,108 +869,24 @@ export default function TodayScreen() {
           </>
         ) : null}
 
-        {/* AI Coach */}
-        <View style={{ height: 24 }} />
-        <Animated.View entering={FadeInDown.delay(210).duration(520)}>
-          <Card style={{ backgroundColor: c.surface, borderColor: c.borderStrong }}>
-            <View style={styles.coachRow}>
-              <View style={[styles.coachIcon, { backgroundColor: withAlpha(c.ink, 0.06) }]}>
-                <Feather name="message-circle" size={20} color={c.ink} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 16, color: c.ink }}>
-                  AI Coach
-                </Text>
-                <Text
-                  style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary, marginTop: 4, lineHeight: 19 }}
-                  numberOfLines={3}
-                >
-                  {dailySummary(score)}
-                </Text>
-              </View>
-            </View>
-            <View style={styles.coachButtons}>
-              <Pressable
-                onPress={() => router.push("/(tabs)/coach")}
-                onPressIn={tapFeedback}
-                style={({ pressed }) => [
-                  styles.coachPrimary,
-                  { backgroundColor: c.ink },
-                  pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] },
-                ]}
-              >
-                <Feather name="zap" size={16} color="#fff" />
-                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: "#fff" }}>
-                  Heutigen Plan starten
-                </Text>
-              </Pressable>
-              <Pressable
-                onPress={() => router.push("/(tabs)/coach?intent=ask")}
-                onPressIn={tapFeedback}
-                style={({ pressed }) => [
-                  styles.coachSecondary,
-                  { borderColor: c.borderStrong },
-                  pressed && { opacity: 0.7 },
-                ]}
-              >
-                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: c.ink }}>
-                  Coach fragen
-                </Text>
-              </Pressable>
-            </View>
-          </Card>
+        {/* ── Vollständiger Plan (collapsible) ── */}
+        <View style={{ height: 22 }} />
+        <Animated.View entering={FadeInDown.delay(320).duration(500)}>
+          <CollapsiblePlan plan={dailyPlan} onNavigate={nav} />
         </Animated.View>
 
-        {/* Pillars — editorial readout list */}
+        {/* ── Score trend ── */}
         <View style={{ height: 28 }} />
-        <Animated.View entering={FadeInDown.delay(260).duration(520)}>
-          <SectionHeader title="Deine Pillars" action="Alle" onAction={() => router.push("/(tabs)/pillars")} />
-          <Card style={{ padding: 0, overflow: "hidden" }}>
-            {pillarKeys.map((k, i) => {
-              const s = Math.round(score.pillars[k].score);
-              return (
-                <Pressable
-                  key={k}
-                  onPress={() => router.push(`/pillar/${k}` as never)}
-                  onPressIn={tapFeedback}
-                  style={({ pressed }) => [
-                    styles.pillarRow,
-                    i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border },
-                    pressed && { backgroundColor: c.backgroundAlt },
-                  ]}
-                >
-                  <View style={[styles.pillarDot, { backgroundColor: pillarColor[k] }]} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: c.ink }}>
-                      {PILLAR_META[k].label}
-                    </Text>
-                    <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary, marginTop: 1 }}>
-                      {pillarStatus(k, s)}
-                    </Text>
-                  </View>
-                  <View style={styles.pillarBar}>
-                    <ProgressBar value={s} color={pillarColor[k]} />
-                  </View>
-                  <Text style={styles.pillarValue}>{s}</Text>
-                  <Feather name="chevron-right" size={18} color={c.tertiary} />
-                </Pressable>
-              );
-            })}
-          </Card>
-        </Animated.View>
-
-        {/* Score trend */}
-        <View style={{ height: 28 }} />
-        <Animated.View entering={FadeInDown.delay(310).duration(520)}>
-          <SectionHeader title="Score-Verlauf" action="Details" onAction={() => router.push("/score-detail")} />
+        <Animated.View entering={FadeInDown.delay(360).duration(500)}>
+          <SectionHeader title="Score-Verlauf" action="Details" onAction={() => nav("/score-detail")} />
           <Card>
             <ScoreTrend life={lifeScoreSeries} bio={series} />
           </Card>
         </Animated.View>
 
-        {/* Top drivers */}
+        {/* ── Top drivers ── */}
         <View style={{ height: 28 }} />
-        <Animated.View entering={FadeInDown.delay(410).duration(520)}>
+        <Animated.View entering={FadeInDown.delay(400).duration(500)}>
           <SectionHeader title="Wichtigste Treiber" />
           <View style={{ gap: 12 }}>
             {topDrivers.map((d) => (
@@ -650,12 +895,12 @@ export default function TodayScreen() {
           </View>
         </Animated.View>
 
-        {/* Feedback loop — cinematic health-graph constellation */}
+        {/* ── Health graph constellation ── */}
         <View style={{ height: 28 }} />
-        <Animated.View entering={FadeInDown.delay(510).duration(520)}>
+        <Animated.View entering={FadeInDown.delay(440).duration(500)}>
           <Card>
-            <View style={styles.loopHeader}>
-              <View style={[styles.loopIcon, { backgroundColor: withAlpha(c.ink, 0.06) }]}>
+            <View style={mainStyles.loopHeader}>
+              <View style={[mainStyles.loopIcon, { backgroundColor: withAlpha(c.ink, 0.06) }]}>
                 <Feather name="trending-up" size={18} color={c.ink} />
               </View>
               <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 16, color: c.ink, flex: 1 }}>
@@ -671,11 +916,21 @@ export default function TodayScreen() {
           </Card>
         </Animated.View>
       </ScrollView>
+
+      {/* ── Quick Loop FAB (floating) ── */}
+      <QuickLoopButton onPress={() => setQuickLoopOpen(true)} />
+      <QuickLoopSheet
+        visible={quickLoopOpen}
+        onClose={() => setQuickLoopOpen(false)}
+        onNavigate={nav}
+      />
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+// ── layout-only stylesheet (no color values) ────────────────────────────────
+
+const mainStyles = StyleSheet.create({
   headerRow: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -691,15 +946,19 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_600SemiBold",
     fontSize: 11,
     letterSpacing: 1.1,
-    color: "#A1A1A6",
   },
   greeting: {
     fontFamily: "Inter_700Bold",
     fontSize: 32,
-    color: "#1D1D1F",
     letterSpacing: -0.8,
     lineHeight: 37,
     marginTop: 10,
+  },
+  greetingSubline: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 13,
+    lineHeight: 18,
+    marginTop: 6,
   },
   headerActions: {
     flexDirection: "row",
@@ -731,7 +990,6 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_600SemiBold",
     fontSize: 11,
     letterSpacing: 1.6,
-    color: "#A1A1A6",
   },
   verdict: {
     marginTop: 18,
@@ -741,14 +999,12 @@ const styles = StyleSheet.create({
   verdictTitle: {
     fontFamily: "Inter_700Bold",
     fontSize: 21,
-    color: "#1D1D1F",
     textAlign: "center",
     letterSpacing: -0.4,
   },
   verdictBody: {
     fontFamily: "Inter_400Regular",
     fontSize: 14,
-    color: "#6E6E73",
     textAlign: "center",
     marginTop: 6,
     lineHeight: 20,
@@ -756,7 +1012,6 @@ const styles = StyleSheet.create({
   lifeBreakdown: {
     fontFamily: "Inter_500Medium",
     fontSize: 12,
-    color: "#A1A1A6",
     textAlign: "center",
     marginTop: 10,
     letterSpacing: 0.2,
@@ -770,7 +1025,6 @@ const styles = StyleSheet.create({
   deltaText: {
     fontFamily: "Inter_500Medium",
     fontSize: 12,
-    color: "#6E6E73",
     letterSpacing: 0.2,
   },
   readout: {
@@ -788,12 +1042,10 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_600SemiBold",
     fontSize: 9.5,
     letterSpacing: 0.8,
-    color: "#A1A1A6",
   },
   readoutValue: {
     fontFamily: "Inter_700Bold",
     fontSize: 19,
-    color: "#1D1D1F",
     letterSpacing: -0.3,
   },
   readoutBarWrap: {
@@ -810,7 +1062,7 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   confidence: { flexDirection: "row", alignItems: "center", gap: 6 },
-  metaCaption: { fontFamily: "Inter_500Medium", fontSize: 12, color: "#A1A1A6" },
+  metaCaption: { fontFamily: "Inter_500Medium", fontSize: 12 },
   detailLink: { flexDirection: "row", alignItems: "center", gap: 4 },
   checkinIcon: {
     width: 44,
@@ -818,59 +1070,6 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
-  },
-  coachRow: { flexDirection: "row", alignItems: "center", gap: 14 },
-  coachIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  coachButtons: {
-    flexDirection: "row",
-    gap: 10,
-    marginTop: 16,
-  },
-  coachPrimary: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    paddingVertical: 12,
-    borderRadius: 14,
-  },
-  coachSecondary: {
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 12,
-    paddingHorizontal: 18,
-    borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  pillarRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingVertical: 14,
-    paddingHorizontal: 18,
-  },
-  pillarDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-  },
-  pillarBar: {
-    width: 78,
-  },
-  pillarValue: {
-    fontFamily: "Inter_700Bold",
-    fontSize: 16,
-    color: "#1D1D1F",
-    width: 28,
-    textAlign: "right",
-    letterSpacing: -0.3,
   },
   loopHeader: {
     flexDirection: "row",
@@ -883,5 +1082,218 @@ const styles = StyleSheet.create({
     borderRadius: 11,
     alignItems: "center",
     justifyContent: "center",
+  },
+});
+
+// ── sub-component layout-only stylesheet ─────────────────────────────────────
+
+const sheet = StyleSheet.create({
+  sectionEyebrow: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 11,
+    letterSpacing: 1.3,
+    marginBottom: 8,
+  },
+  sectionCardTitle: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 16,
+    letterSpacing: -0.2,
+    paddingHorizontal: 18,
+    paddingTop: 18,
+    paddingBottom: 4,
+  },
+  // Next Best Action
+  nbaLabel: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 18,
+    letterSpacing: -0.3,
+    marginBottom: 6,
+  },
+  nbaReason: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 13,
+    lineHeight: 18,
+    marginBottom: 16,
+  },
+  nbaButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 13,
+    borderRadius: 14,
+  },
+  nbaButtonText: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 15,
+  },
+  // Pillar grid
+  pillarGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    marginTop: 12,
+    rowGap: 12,
+  },
+  pillarCard: {
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 14,
+    shadowColor: "#000",
+    shadowOpacity: 0.06,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 3,
+  },
+  pillarCardHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 8,
+  },
+  pillarCardIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pillarCardScore: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 22,
+    letterSpacing: -0.5,
+  },
+  pillarCardName: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 14,
+    letterSpacing: -0.2,
+  },
+  // AI Coach
+  coachTop: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 14,
+    marginBottom: 16,
+  },
+  coachIconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  coachHeadline: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 16,
+    letterSpacing: -0.2,
+    marginBottom: 4,
+  },
+  coachSub: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  coachButtons: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  coachBtnPrimary: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 12,
+    borderRadius: 14,
+  },
+  coachBtnPrimaryText: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 14,
+  },
+  coachBtnSecondary: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 18,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  coachBtnSecondaryText: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 14,
+  },
+  // Today Timeline
+  timelineRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  timelineTime: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 12,
+    width: 68,
+    letterSpacing: -0.1,
+  },
+  timelineIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: 9,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  timelineLabel: {
+    flex: 1,
+    fontFamily: "Inter_500Medium",
+    fontSize: 14,
+    letterSpacing: -0.1,
+  },
+  // Teaser chips
+  teaserRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  teaserChip: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    shadowColor: "#000",
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 2,
+  },
+  teaserLabel: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 12,
+    letterSpacing: -0.1,
+  },
+  teaserSub: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 10.5,
+    marginTop: 1,
+  },
+  // Collapsible plan toggle
+  planToggle: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 14,
+    paddingHorizontal: 18,
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  planToggleText: {
+    flex: 1,
+    fontFamily: "Inter_500Medium",
+    fontSize: 14,
+    letterSpacing: -0.1,
   },
 });
