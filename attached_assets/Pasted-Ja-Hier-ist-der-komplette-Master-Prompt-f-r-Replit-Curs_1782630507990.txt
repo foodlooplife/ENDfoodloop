@@ -1,0 +1,1592 @@
+Ja. Hier ist der komplette Master-Prompt für Replit/Cursor/Manus inklusive aller wichtigen Schnittstellen, die FoodLoop braucht.
+
+⸻
+
+MASTER-PROMPT: FoodLoop API-Architektur & Schnittstellen komplett bauen
+
+Du bist ein Senior Fullstack Engineer, Mobile Architect, HealthTech API Specialist, Datenschutzexperte und Produktarchitekt.
+
+Baue FoodLoop als AI Health Operating System mit einer modularen Schnittstellen-Architektur. FoodLoop verbindet Ernährung, Training, Recovery und Mind in einem geschlossenen System. Die App soll Daten aus Wearables, Apple Health, Google Health Connect, manuellen Eingaben, Partnern, Shop-Systemen, Coaches, Gyms, Laboren und Versicherungen sammeln, normalisieren und daraus Scores, Empfehlungen und tägliche Pläne erzeugen.
+
+FoodLoop basiert auf den vier Pillars:
+
+* Fuel: Ernährung, Makros, Mikronährstoffe, Supplements, CGM, Blutwerte
+* Move: Training, Schritte, Workouts, VO2max, Trainingsbelastung
+* Recover: Schlaf, HRV, SpO2, Ruhepuls, Erholung, Krankheitserkennung
+* Mind: Stress, Atemübungen, mentale Performance, Check-ins, Digital Recovery
+
+FoodLoop nutzt Health-Daten, um einen täglichen Biological Score und personalisierte Empfehlungen zu erzeugen  . Die Plattform soll Apple HealthKit, Google Health Connect, Wearables, Bluttests, manuelle Inputs und Partnerdaten in einem einheitlichen Datenmodell zusammenführen  .
+
+⸻
+
+1. Ziel der Schnittstellen-Architektur
+
+Baue FoodLoop so, dass jede externe Schnittstelle als eigenes Modul integriert wird.
+
+Jede Integration braucht:
+
+* eigenes Service-Modul
+* eigene API-Client-Datei
+* OAuth- oder API-Key-Verwaltung
+* sichere Speicherung von Tokens
+* Webhook-Verarbeitung, falls verfügbar
+* Rate-Limit-Handling
+* Error Handling
+* Retry-Logik
+* Logging
+* Consent-Prüfung
+* Daten-Normalisierung
+* Mapping auf FoodLoop Health Data Model
+* Sync-Status
+* Last-Sync-Zeitpunkt
+* Datenqualität
+* Möglichkeit zum Disconnect
+* Möglichkeit zur Datenlöschung
+* DSGVO-konforme Einwilligung
+
+Architektur:
+
+Externe Datenquelle → Connector Service → Raw Data Layer → Normalization Layer → FoodLoop Health Data Model → Score Engine → AI Recommendation Engine → App UI
+
+⸻
+
+2. Wichtige Grundregel
+
+Apple Health und Google Health Connect dürfen nicht wie normale Server-APIs behandelt werden.
+
+Apple Health / HealthKit
+
+Apple Health wird auf dem iPhone über eine native App oder React Native / SwiftUI gelesen.
+
+Replit kann dafür das Backend bauen, aber HealthKit selbst muss auf dem iPhone laufen.
+
+Architektur:
+
+iOS App → HealthKit liest Daten → FoodLoop Backend API → Datenbank → Score Engine → App
+
+Google Health Connect
+
+Google Health Connect wird lokal auf Android über die Health Connect API gelesen.
+
+Architektur:
+
+Android App → Health Connect liest Daten → FoodLoop Backend API → Datenbank → Score Engine → App
+
+⸻
+
+3. Alle Schnittstellen, die FoodLoop braucht
+
+A. Health-Daten & Smartphone-Systeme
+
+1. Apple HealthKit
+
+Priorität: MVP Pflicht
+
+Daten:
+
+* Schritte
+* Workouts
+* aktive Energie
+* Ruheenergie
+* Trainingsminuten
+* Stehstunden
+* Herzfrequenz
+* Ruheherzfrequenz
+* HRV
+* Schlafanalyse
+* Schlafphasen
+* Atemfrequenz
+* SpO2
+* Körpertemperatur
+* VO2max
+* Gewicht
+* Körperfett
+* Achtsamkeitsminuten
+* Ernährung, falls vorhanden
+* Wasser, falls vorhanden
+* Koffein, falls vorhanden
+* Blutzucker, falls vorhanden
+* Blutdruck, falls vorhanden
+* Zyklusdaten nur mit separatem Consent
+* EKG, falls verfügbar
+
+Nutzung in FoodLoop:
+
+* Move Score
+* Recover Score
+* Mind Score
+* Fuel Score
+* Biological Score
+* Today Plan
+* AI Coach
+* Digital Recovery Mode
+
+⸻
+
+2. Google Health Connect
+
+Priorität: MVP Pflicht für Android
+
+Daten:
+
+* Schritte
+* Distanz
+* Workouts
+* Kalorien
+* Herzfrequenz
+* Ruhepuls
+* HRV, falls verfügbar
+* Schlaf
+* Schlafphasen
+* Atemfrequenz
+* SpO2
+* Gewicht
+* Körperfett
+* Ernährung
+* Wasser
+* Blutzucker
+* Blutdruck
+
+Nutzung:
+
+* gleiche Score-Logik wie Apple Health
+* Android-Datenbasis für FoodLoop
+
+⸻
+
+3. Apple Screen Time / FamilyControls / DeviceActivity / ManagedSettings
+
+Priorität: wichtig für Digital Recovery Mode
+
+Funktion:
+
+* Social Media Blocker
+* App-Limits
+* Digital Recovery Window
+* Schlafenszeit-Schutz
+* Focus Mode
+* Strict Recovery Mode
+* bewusster Override
+
+Nutzung:
+
+* Mind Score
+* Recover Score
+* Consistency Score
+* Sleep Routine
+* Daily Reflection
+* Rewards
+
+⸻
+
+4. Android Usage Access / Accessibility Service / Digital Wellbeing ähnliche Logik
+
+Priorität: wichtig für Android Digital Recovery Mode
+
+Funktion:
+
+* App-Nutzung erkennen
+* Social Media blockieren
+* Recovery Window aktivieren
+* App-Öffnungen zählen
+* Nutzungsmuster analysieren
+
+Nur mit ausdrücklicher Zustimmung.
+
+⸻
+
+B. Wearables & Fitness-Plattformen
+
+5. Garmin Health API
+
+Priorität: hoch
+
+Daten:
+
+* Schritte
+* Aktivitäten
+* Schlaf
+* HRV
+* Stress
+* Body Battery
+* VO2max
+* Trainingsstatus
+* Ruhepuls
+* Kalorien
+* Workouts
+* Atemfrequenz
+
+Nutzung:
+
+* Move Score
+* Recover Score
+* Trainingsbelastung
+* Verletzungsprävention
+* AI Daily Plan
+
+⸻
+
+6. Fitbit Web API
+
+Priorität: hoch
+
+Daten:
+
+* Schritte
+* Herzfrequenz
+* Schlaf
+* Schlafphasen
+* aktive Minuten
+* Kalorien
+* SpO2
+* HRV, falls verfügbar
+* Gewicht
+* Aktivitäten
+
+⸻
+
+7. Oura API
+
+Priorität: hoch für Recovery & Longevity
+
+Daten:
+
+* Schlaf
+* Readiness
+* HRV
+* Ruhepuls
+* Körpertemperatur
+* Atemfrequenz
+* SpO2
+* Aktivität
+* Stress, falls verfügbar
+* Zyklusdaten, falls verfügbar
+
+⸻
+
+8. Whoop API
+
+Priorität: hoch für Athleten
+
+Daten:
+
+* Recovery Score
+* Strain
+* Schlaf
+* HRV
+* Ruhepuls
+* Atemfrequenz
+* Training
+* Belastung
+* Körpertemperatur, falls verfügbar
+
+⸻
+
+9. Polar AccessLink API
+
+Priorität: mittel
+
+Daten:
+
+* Training
+* Herzfrequenz
+* Schlaf
+* Aktivität
+* Kalorien
+* Belastung
+
+⸻
+
+10. Strava API
+
+Priorität: hoch für Community & Sport
+
+Daten:
+
+* Läufe
+* Radfahrten
+* Schwimmen
+* Pace
+* Distanz
+* Höhenmeter
+* Segmente
+* Trainingshistorie
+* Social Proof
+* Clubs
+
+Nutzung:
+
+* Move Score
+* Community Challenges
+* Run Club Challenges
+* Connect
+
+⸻
+
+11. TrainingPeaks API
+
+Priorität: später / Pro-Athleten
+
+Daten:
+
+* Trainingspläne
+* Trainingsbelastung
+* TSS
+* Leistungsdaten
+* Ausdauerplanung
+
+⸻
+
+C. Ernährung, Food Logging & CGM
+
+12. MyFitnessPal Integration
+
+Priorität: mittel bis hoch
+
+Daten:
+
+* Kalorien
+* Makros
+* Mahlzeiten
+* Lebensmittel
+* Ernährungshistorie
+
+⸻
+
+13. Cronometer API / Alternative Nutrition Database
+
+Priorität: hoch, falls verfügbar
+
+Daten:
+
+* Makros
+* Mikronährstoffe
+* Vitamine
+* Mineralstoffe
+* Ernährungslücken
+
+⸻
+
+14. Open Food Facts API
+
+Priorität: MVP sinnvoll
+
+Funktion:
+
+* Barcode Scan
+* Produktdaten
+* Nährwerte
+* Zutaten
+* Allergene
+* Nutri-Score
+
+⸻
+
+15. USDA FoodData Central / EU Food Database
+
+Priorität: hoch für eigene Nutrition Engine
+
+Funktion:
+
+* Lebensmitteldatenbank
+* Makro- und Mikronährstoffe
+* Standardportionen
+
+⸻
+
+16. CGM-Integrationen
+
+Priorität: Longevity / später
+
+Mögliche Anbieter:
+
+* Dexcom API
+* Abbott LibreView / LibreLink, falls zugänglich
+* Supersapiens, falls verfügbar
+* manuelle Glukose-Uploads
+
+Daten:
+
+* Blutzucker
+* Glukosekurve
+* Glukosevariabilität
+* Mahlzeitenreaktion
+* Trainingseffekt auf Glukose
+
+Nutzung:
+
+* Fuel Score
+* Metabolic Score
+* Biological Score
+* Longevity Report
+
+⸻
+
+D. Medizinische Daten, Labor & Longevity
+
+17. Laborpartner API
+
+Priorität: hoch für Longevity
+
+Mögliche Partner später:
+
+* Bluttestanbieter
+* Diagnostiklabore
+* Longevity Clinics
+* Home-Test-Anbieter
+
+Daten:
+
+* Vitamin D
+* HbA1c
+* Nüchternglukose
+* Insulin
+* CRP
+* Cholesterin
+* LDL
+* HDL
+* Triglyceride
+* Ferritin
+* Magnesium
+* B12
+* Schilddrüsenwerte
+* Leberwerte
+* Nierenwerte
+* Testosteron / Hormone, falls erlaubt
+* Entzündungsmarker
+
+Nutzung:
+
+* Biological Age
+* Fuel Recommendations
+* Longevity Score
+* Deep Health Report
+
+⸻
+
+18. KardiaMobile / AliveCor
+
+Priorität: Longevity Tier
+
+FoodLoop plant KardiaMobile 6L als medizinisches Hardware-Add-on im Longevity Tier  .
+
+Daten:
+
+* 6-Kanal-EKG
+* EKG-Report
+* AFib-Hinweise, falls vom Gerät bereitgestellt
+* Bradykardie / Tachykardie Hinweise, falls vom Gerät bereitgestellt
+
+Wichtig:
+
+* FoodLoop darf keine Diagnose stellen.
+* EKG-Daten nur anzeigen, speichern und für Reports vorbereiten.
+* Ärztliche Abklärung klar empfehlen.
+
+⸻
+
+19. Smart Scale API
+
+Priorität: hoch
+
+Daten:
+
+* Gewicht
+* Körperfett
+* Muskelmasse
+* Wasser
+* Knochenmasse
+* BMI
+* Viszeralfett, falls verfügbar
+
+Mögliche Anbieter:
+
+* eigene FoodLoop SmartScale
+* Withings API
+* Eufy / Anker, falls verfügbar
+* Garmin Scale
+* Fitbit Scale
+
+⸻
+
+20. HL7 FHIR Schnittstelle
+
+Priorität: wichtig für HealthTech-Seriosität
+
+FoodLoop soll HL7 FHIR für Interoperabilität mit Klinik- und Kassensystemen unterstützen  .
+
+Funktion:
+
+* Export von Gesundheitsdaten
+* strukturierte medizinische Reports
+* Anschluss an Partner
+* Arzt-/Physio-Reports
+* spätere Klinik- und Versicherungsintegration
+
+⸻
+
+E. KI, Daten & Empfehlungssystem
+
+21. OpenAI API / GPT API
+
+Priorität: MVP Pflicht
+
+Funktion:
+
+* AI Coach
+* Daily Recommendations
+* Wochenanalyse
+* Erklärungen der Scores
+* Ernährungsempfehlungen
+* Trainingsanpassungen
+* Mind-Coach
+* Rehab-Coach
+* Nutzerfragen beantworten
+
+Wichtig:
+
+* keine medizinischen Diagnosen
+* sichere System Prompts
+* Guardrails
+* medizinische Disclaimer
+* keine Weitergabe sensibler Daten ohne Einwilligung
+* möglichst pseudonymisierte Kontextdaten
+
+⸻
+
+22. Embeddings / Vector Database
+
+Priorität: hoch für personalisierte KI
+
+Mögliche Systeme:
+
+* pgvector in PostgreSQL
+* Pinecone
+* Weaviate
+* Qdrant
+* Supabase Vector
+
+Funktion:
+
+* Nutzerhistorie semantisch speichern
+* Coach-Kontext
+* Präferenzen
+* Mahlzeitenhistorie
+* Trainingshistorie
+* Beschwerden
+* Ziele
+* Wissensbasis
+* personalisierte Antworten
+
+⸻
+
+23. Eigene Score Engine API
+
+Priorität: MVP Pflicht
+
+Berechnet:
+
+* FoodLoop Life Score
+* Biological Score
+* Fuel Score
+* Move Score
+* Recover Score
+* Mind Score
+* Consistency Score
+* Lifestyle Score
+* Data Quality Score
+
+Input:
+
+* Apple Health
+* Google Health Connect
+* Wearables
+* Check-ins
+* Nutrition Logs
+* Workouts
+* Sleep
+* HRV
+* Lab Data
+* Digital Recovery
+* Community
+* Connect Bookings
+
+Output:
+
+* Scores
+* Erklärungen
+* wichtigste Ursache
+* wichtigste Handlung
+* 7-Tage-Trend
+* 30-Tage-Trend
+
+⸻
+
+F. Payments, Subscriptions & Shop
+
+24. Stripe API
+
+Priorität: MVP Pflicht
+
+Funktion:
+
+* Abos
+* Free / Athlete / Longevity
+* Add-ons
+* Checkout
+* Rechnungen
+* Payment Methods
+* Coupons
+* Refunds
+* Webhooks
+* Steuerlogik
+* B2B-Rechnungen optional
+
+FoodLoop hat geplante Tiers Free, Athlete und Longevity mit Add-ons und Marketplace-Logik  .
+
+⸻
+
+25. Apple In-App Purchase / StoreKit
+
+Priorität: Pflicht für iOS-Abos, wenn digitaler Content verkauft wird
+
+Funktion:
+
+* iOS-Abos
+* Premium-Funktionen
+* Athlete Tier
+* Longevity digitaler Anteil
+* Restore Purchases
+* App Store Compliance
+
+Wichtig:
+
+* Prüfen, was über Apple IAP laufen muss
+* Physische Produkte und reale Dienstleistungen können separat laufen
+* digitale Premiumfunktionen meist über IAP
+
+⸻
+
+26. Google Play Billing
+
+Priorität: Pflicht für Android-Abos
+
+Funktion:
+
+* Android Subscriptions
+* Premium Access
+* Restore Purchases
+* Billing Events
+
+⸻
+
+27. Shopify API / Headless Commerce
+
+Priorität: hoch für Shop
+
+Funktion:
+
+* Supplements
+* Wearables
+* Hardware
+* Recovery-Produkte
+* Bluttest-Kits
+* Bundles
+* Warenkorb
+* Checkout
+* Bestellungen
+* Lagerbestand
+
+Alternative:
+
+* WooCommerce API
+* Medusa.js
+* Shopify Headless
+
+⸻
+
+28. Affiliate / Partner Tracking
+
+Priorität: hoch für Marketplace
+
+Funktion:
+
+* Partnerlinks
+* Provisionen
+* Rabattcodes
+* Attribution
+* Conversion Tracking
+* Revenue Share
+* Partner Dashboard
+
+⸻
+
+G. Connect, Buchungen, Maps & Partner
+
+29. Google Maps API / Apple Maps
+
+Priorität: MVP für Connect
+
+Funktion:
+
+* Gyms in der Nähe
+* Run Clubs
+* Physios
+* Coaches
+* Events
+* Distanz
+* Standortsuche
+* Kartenansicht
+* Empfehlungen „Near You“
+
+⸻
+
+30. Buchungssystem API
+
+Priorität: hoch für Connect
+
+Mögliche Integrationen:
+
+* Calendly
+* Cal.com
+* Eversports
+* Urban Sports Club, falls verfügbar
+* Mindbody
+* eigene Booking Engine
+
+Funktion:
+
+* Session buchen
+* Kurs reservieren
+* Coach buchen
+* Physio-Termin
+* Run Club Event
+* Zahlungsstatus
+* Storno
+* Teilnahme bestätigen
+
+⸻
+
+31. Google Calendar / Apple Calendar
+
+Priorität: mittel
+
+Funktion:
+
+* Termine eintragen
+* Training einplanen
+* Recovery-Routine planen
+* Connect-Buchungen synchronisieren
+* Morgen-Plan an Kalender anpassen
+
+⸻
+
+32. Partner Portal API
+
+Priorität: hoch für B2B
+
+Partnerarten:
+
+* Gyms
+* Run Clubs
+* Physios
+* Coaches
+* Corporate Clients
+* Versicherungen
+* Supplement Brands
+* Labore
+
+Funktion:
+
+* Partnerprofil
+* Angebote
+* Buchungen
+* Umsätze
+* Teilnehmer
+* anonymisierte Reports
+* Challenge-Management
+* Coupon-Codes
+
+⸻
+
+H. Community, Kommunikation & Notifications
+
+33. Push Notifications
+
+Priorität: MVP Pflicht
+
+Technik:
+
+* Firebase Cloud Messaging
+* Apple Push Notification Service
+* Expo Push, falls Expo genutzt wird
+
+Use Cases:
+
+* Daily Plan
+* Schlafroutine
+* Digital Recovery Mode
+* Trainingsreminder
+* Check-in
+* Shop Refill
+* Challenge Update
+* Coach Message
+* Lab Result Ready
+* Connect Booking
+
+⸻
+
+34. E-Mail API
+
+Priorität: hoch
+
+Mögliche Anbieter:
+
+* SendGrid
+* Resend
+* Postmark
+* Mailgun
+
+Use Cases:
+
+* Welcome Mail
+* Magic Links
+* Reports
+* Rechnungen
+* Partnerupdates
+* Weekly Review
+* Lab Reports
+* B2B-Kommunikation
+
+⸻
+
+35. SMS / WhatsApp Business API
+
+Priorität: später
+
+Use Cases:
+
+* kritische Reminder
+* Terminbestätigung
+* Buchungsupdates
+* Challenge Updates
+* Coach Nudges
+
+⸻
+
+36. Community / Chat / Feed
+
+Priorität: hoch für Super-App
+
+Mögliche Umsetzung:
+
+* eigenes Community-Modul
+* Stream API
+* Firebase Realtime
+* Supabase Realtime
+* Sendbird für Chat
+* Matrix später
+
+Funktion:
+
+* Gruppen
+* Challenges
+* Run Clubs
+* Kommentare
+* Likes
+* Progress Posts
+* private Gruppen
+* Corporate Challenges
+
+⸻
+
+I. Analytics, Tracking & Produktdaten
+
+37. Product Analytics
+
+Priorität: MVP Pflicht
+
+Mögliche Tools:
+
+* PostHog
+* Amplitude
+* Mixpanel
+* Firebase Analytics
+
+Events:
+
+* Onboarding Started
+* Apple Health Connected
+* Daily Plan Viewed
+* Score Viewed
+* Workout Completed
+* Meal Logged
+* Recovery Mode Activated
+* Challenge Joined
+* Shop Purchase
+* Subscription Started
+* Connect Booking
+
+Wichtig:
+
+* Health-Daten nicht unkontrolliert an Analytics senden
+* keine sensiblen Gesundheitswerte in Event-Namen
+* DSGVO-konform
+* Consent Management
+
+⸻
+
+38. Error Monitoring
+
+Priorität: MVP Pflicht
+
+Tools:
+
+* Sentry
+* Bugsnag
+* Firebase Crashlytics
+
+Funktion:
+
+* App Crashes
+* API Errors
+* Sync Fehler
+* Payment Fehler
+* HealthKit Fehler
+
+⸻
+
+39. A/B Testing / Remote Config
+
+Priorität: mittel
+
+Tools:
+
+* Firebase Remote Config
+* PostHog Feature Flags
+* LaunchDarkly
+
+Funktion:
+
+* Score UI testen
+* Onboarding testen
+* Pricing testen
+* Feature Rollouts
+* Digital Recovery Mode Stufen testen
+
+⸻
+
+J. Datenschutz, Consent & Sicherheit
+
+40. Consent Management API
+
+Priorität: Pflicht
+
+Funktion:
+
+* Health Consent
+* Apple Health Consent
+* Google Health Consent
+* Wearable Consent
+* Marketing Consent
+* Partner Consent
+* Insurance Consent
+* Corporate Consent
+* Lab Consent
+* AI Processing Consent
+
+Jeder Consent muss speichern:
+
+* user_id
+* consent_type
+* granted / revoked
+* timestamp
+* version
+* legal_text_version
+* data_scope
+* processing_purpose
+
+⸻
+
+41. Auth API
+
+Priorität: MVP Pflicht
+
+Mögliche Systeme:
+
+* Supabase Auth
+* Firebase Auth
+* Auth0
+* Clerk
+
+Funktion:
+
+* E-Mail Login
+* Magic Link
+* Apple Sign-In
+* Google Sign-In
+* Passkeys später
+* 2FA optional
+* Rollenmodell
+
+Rollen:
+
+* User
+* Coach
+* Partner
+* Admin
+* Corporate Admin
+* Insurance Admin
+* Physio
+* Lab Partner
+
+⸻
+
+42. Secure Storage & Key Management
+
+Priorität: Pflicht
+
+Funktion:
+
+* API Tokens verschlüsseln
+* OAuth Refresh Tokens sichern
+* Health-Daten verschlüsseln
+* Secrets nur in Environment Variables
+* keine Secrets im Frontend
+* Audit Logs
+* Zugriffskontrollen
+
+⸻
+
+4. Empfohlene MVP-Schnittstellen
+
+Für den ersten wirklich starken MVP nicht alles auf einmal bauen.
+
+MVP Phase 1 — unbedingt
+
+1. Apple HealthKit
+2. Google Health Connect
+3. OpenAI API
+4. Stripe
+5. Apple In-App Purchase
+6. Google Play Billing
+7. Supabase / PostgreSQL
+8. Push Notifications
+9. E-Mail API
+10. Open Food Facts
+11. Google Maps API
+12. Product Analytics
+13. Sentry / Crashlytics
+14. Consent Management
+15. Auth API
+
+MVP Phase 2
+
+16. Garmin
+17. Fitbit
+18. Oura
+19. Strava
+20. Shopify / Headless Shop
+21. Calendar
+22. Booking API
+23. Community / Realtime
+24. Vector Database
+25. Partner Portal API
+
+Phase 3 — Super-App-Ausbau
+
+26. Whoop
+27. Polar
+28. CGM
+29. Lab Partner API
+30. KardiaMobile / AliveCor
+31. Smart Scale API
+32. HL7 FHIR
+33. Insurance API
+34. Corporate Dashboard
+35. Affiliate Tracking
+36. WhatsApp Business
+37. Eversports / Mindbody / Urban Sports Club
+38. Advanced AI Personalization
+39. Rehab Partner Portal
+40. Prevention Hub
+
+⸻
+
+5. Technische Backend-Struktur
+
+Erstelle diese Ordnerstruktur:
+
+/src
+  /api
+    /auth
+    /users
+    /health
+    /scores
+    /recommendations
+    /coach
+    /shop
+    /connect
+    /community
+    /partners
+    /payments
+    /notifications
+    /admin
+  /integrations
+    /apple-health
+    /google-health-connect
+    /garmin
+    /fitbit
+    /oura
+    /whoop
+    /strava
+    /polar
+    /open-food-facts
+    /nutrition-db
+    /stripe
+    /apple-iap
+    /google-play-billing
+    /shopify
+    /openai
+    /maps
+    /calendar
+    /booking
+    /email
+    /push
+    /analytics
+    /sentry
+    /fhir
+    /lab-partners
+    /insurance
+    /kardia
+    /smart-scale
+  /services
+    HealthDataService
+    NormalizationService
+    ScoreEngineService
+    RecommendationService
+    AIContextService
+    ConsentService
+    PrivacyService
+    PartnerService
+    MarketplaceService
+    BookingService
+    RewardService
+    NotificationService
+  /database
+    /models
+    /migrations
+    /seed
+  /utils
+    encryption
+    date-time
+    validation
+    rate-limit
+    logging
+    error-handling
+
+⸻
+
+6. Datenmodell für Integrationen
+
+Erstelle folgende zentrale Tabellen:
+
+users
+
+* id
+* email
+* name
+* date_of_birth
+* gender_optional
+* height
+* timezone
+* country
+* created_at
+
+health_connections
+
+* id
+* user_id
+* provider
+* status
+* granted_permissions
+* access_token_encrypted
+* refresh_token_encrypted
+* expires_at
+* last_sync_at
+* created_at
+* updated_at
+
+raw_health_data
+
+* id
+* user_id
+* provider
+* external_id
+* raw_payload_json
+* received_at
+
+health_metrics
+
+* id
+* user_id
+* provider
+* metric_type
+* value
+* unit
+* start_time
+* end_time
+* timezone
+* source_device
+* source_app
+* quality_score
+* metadata_json
+* created_at
+
+daily_health_summary
+
+* id
+* user_id
+* date
+* steps
+* active_energy
+* workouts_count
+* exercise_minutes
+* sleep_duration
+* deep_sleep
+* rem_sleep
+* resting_hr
+* avg_hrv
+* respiratory_rate
+* spo2
+* vo2max
+* weight
+* body_fat
+* training_load
+* recovery_index
+* stress_index
+* data_quality_score
+
+scores
+
+* id
+* user_id
+* date
+* foodloop_life_score
+* biological_score
+* fuel_score
+* move_score
+* recover_score
+* mind_score
+* consistency_score
+* lifestyle_score
+* explanation_json
+* created_at
+
+recommendations
+
+* id
+* user_id
+* date
+* category
+* priority
+* recommendation_text
+* reason
+* input_metrics_json
+* completed
+* created_at
+
+consents
+
+* id
+* user_id
+* consent_type
+* status
+* scope_json
+* legal_text_version
+* granted_at
+* revoked_at
+
+partner_events
+
+* id
+* user_id
+* partner_id
+* event_type
+* booking_id
+* status
+* score_impact_json
+* created_at
+
+purchases
+
+* id
+* user_id
+* provider
+* product_id
+* amount
+* currency
+* status
+* partner_id
+* created_at
+
+⸻
+
+7. API-Endpunkte
+
+Baue folgende Backend-Endpunkte:
+
+Health
+
+POST /api/health/connect
+POST /api/health/disconnect
+POST /api/health/sync
+POST /api/health/import
+GET /api/health/summary/today
+GET /api/health/summary/:date
+GET /api/health/metrics
+DELETE /api/health/provider/:provider
+
+Scores
+
+POST /api/scores/recalculate
+GET /api/scores/today
+GET /api/scores/history
+GET /api/scores/explanation
+
+AI Coach
+
+POST /api/coach/message
+GET /api/coach/daily-plan
+POST /api/coach/check-in
+GET /api/coach/weekly-review
+
+Recommendations
+
+GET /api/recommendations/today
+POST /api/recommendations/:id/complete
+POST /api/recommendations/generate
+
+Connect
+
+GET /api/connect/partners
+GET /api/connect/events
+POST /api/connect/book
+POST /api/connect/check-in
+GET /api/connect/recommended
+
+Shop
+
+GET /api/shop/products
+GET /api/shop/recommended
+POST /api/shop/checkout
+POST /api/shop/webhook
+GET /api/shop/orders
+
+Community
+
+GET /api/community/challenges
+POST /api/community/challenges/join
+POST /api/community/challenges/progress
+GET /api/community/feed
+POST /api/community/post
+
+Consent
+
+GET /api/consents
+POST /api/consents/grant
+POST /api/consents/revoke
+GET /api/privacy/export
+DELETE /api/privacy/delete-account
+
+Partner
+
+GET /api/partner/dashboard
+GET /api/partner/bookings
+GET /api/partner/reports
+POST /api/partner/events
+
+⸻
+
+8. Score-Logik aus Schnittstellen
+
+Jede Schnittstelle muss einen klaren Score-Zweck haben.
+
+Beispiele:
+
+Apple Health:
+
+* Schlaf → Recover Score
+* HRV → Recover + Mind
+* Schritte → Move
+* Workouts → Move
+* Mindful Minutes → Mind
+* Ernährung → Fuel
+
+Strava:
+
+* Workout Details → Move
+* Clubs → Community
+* Challenge Proof → Rewards
+
+Shopify:
+
+* Supplement gekauft → Fuel Reminder
+* Recovery Produkt → Recover
+* Bluttest-Kit → Lab Timeline
+
+Connect:
+
+* Physio gebucht → Rehab
+* Run Club besucht → Move + Community
+* Mobility Session → Recover
+
+Screen Time:
+
+* Social Media Block eingehalten → Mind + Recover + Consistency
+
+Lab API:
+
+* Blutwerte → Fuel + Biological Age + Longevity
+
+⸻
+
+9. Datenschutzanforderungen
+
+Baue alles DSGVO-konform.
+
+Pflicht:
+
+* Consent vor jeder sensiblen Integration
+* keine Health-Daten ohne Zustimmung
+* keine Weitergabe an Partner ohne separaten Consent
+* keine individuellen Daten an Arbeitgeber
+* keine individuellen Daten an Versicherungen
+* EU-Hosting
+* Verschlüsselung at rest
+* TLS
+* Audit Logs
+* Datenexport
+* Datenlöschung
+* Rollen- und Rechtekonzept
+* Privacy Dashboard
+* Permission Management
+* getrennte Datenbereiche für Health, Shop, Partner, Analytics
+
+Wichtig:
+
+Health-Daten dürfen nicht unkontrolliert an Analytics, KI, Partner oder Werbesysteme gesendet werden.
+
+⸻
+
+10. UI für Schnittstellen
+
+Baue einen Bereich:
+
+Connected Apps & Devices
+
+Kategorien:
+
+* Apple Health
+* Google Health Connect
+* Wearables
+* Nutrition
+* Labs
+* Shop
+* Calendar
+* Screen Time
+* Partners
+
+Für jede Verbindung anzeigen:
+
+* Connected / Not connected
+* Last Sync
+* Data Types
+* Permission Status
+* Sync Now
+* Manage Permissions
+* Disconnect
+* Delete Imported Data
+
+Nach Verbindung:
+
+„Apple Health verbunden. FoodLoop hat deine Daten analysiert und deinen persönlichen Baseline-Report erstellt.“
+
+Bei fehlenden Daten:
+
+„FoodLoop kann deinen Recovery Score noch genauer berechnen, wenn du HRV- und Schlafdaten aktivierst.“
+
+⸻
+
+11. Wichtigste Umsetzung in Replit
+
+Baue in Replit zuerst das Backend mit Mock-Daten und API-Struktur.
+
+Da Apple Health und Google Health Connect native mobile APIs sind, soll Replit:
+
+1. Backend-Endpunkte bauen
+2. Datenbank bauen
+3. Score Engine bauen
+4. Mock HealthKit Payloads empfangen
+5. Normalisierung testen
+6. Daily Summary erzeugen
+7. AI Coach anbinden
+8. Schnittstellen-Module vorbereiten
+9. Env Variables für API Keys nutzen
+10. Webhooks für Stripe, Shop und Wearables vorbereiten
+
+Für Apple Health später:
+
+Native iOS App liest HealthKit → sendet Daten an /api/health/import.
+
+Für Google Health Connect später:
+
+Android App liest Health Connect → sendet Daten an /api/health/import.
+
+⸻
+
+12. Priorität für den Entwickler
+
+Baue zuerst:
+
+1. Auth
+2. Consent Management
+3. Health Import API
+4. Health Data Model
+5. Apple Health Mock Import
+6. Google Health Mock Import
+7. Score Engine
+8. Daily Plan
+9. OpenAI Coach
+10. Stripe
+11. Push Notifications
+12. Connected Apps Screen
+13. Connect Basis
+14. Shop Basis
+15. Community Challenges Basis
+
+Danach echte Integrationen Schritt für Schritt.
+
+⸻
+
+13. Finales Zielbild
+
+FoodLoop soll jede Schnittstelle nicht nur „verbinden“, sondern in den geschlossenen Loop einbauen:
+
+Datenquelle → Analyse → Score → Empfehlung → Aktion → Ergebnis → Lernen
+
+Beispiel:
+
+* Apple Health erkennt schlechten Schlaf
+* FoodLoop senkt Trainingsintensität
+* AI Coach empfiehlt Recovery
+* Digital Recovery Mode aktiviert Social-Media-Sperre
+* Nutzer schläft besser
+* Score steigt
+* System lernt
+
+Baue FoodLoop deshalb als API-first, modular, privacy-first, AI-ready Health Super App Backend.
+
+Das Ziel:
+
+FoodLoop wird die zentrale Schnittstelle zwischen Nutzer, Wearables, Gesundheit, Training, Ernährung, Recovery, Mind, Partnern, Shop, Arbeitgebern und Versicherungen.
