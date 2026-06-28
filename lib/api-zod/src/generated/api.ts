@@ -606,11 +606,32 @@ export const DeleteHealthDataResponse = zod.object({
 
 
 /**
+ * For each provider the user has imported data from, returns the number of normalized samples, the time span they cover, and a per-metric-type breakdown (count, latest value, latest timestamp). Lets the user see exactly which metrics were captured and when. Consent-gated.
+ * @summary Per-provider summary of imported health metrics
+ */
+export const GetHealthImportSummaryResponseItem = zod.object({
+  "provider": zod.enum(['apple_health', 'google_health_connect', 'whoop', 'garmin', 'fitbit', 'oura', 'strava', 'manual']).describe('Health data source provider'),
+  "sampleCount": zod.number(),
+  "firstSampleAt": zod.coerce.date().nullish(),
+  "lastSampleAt": zod.coerce.date().nullish(),
+  "metricTypes": zod.array(zod.object({
+  "metricType": zod.string(),
+  "count": zod.number(),
+  "lastValue": zod.number().nullish(),
+  "unit": zod.string().nullish(),
+  "lastSampleAt": zod.coerce.date().nullish()
+}).describe('Per-metric-type breakdown of imported samples for one provider.'))
+}).describe('Summary of the data imported from a single provider.')
+export const GetHealthImportSummaryResponse = zod.array(GetHealthImportSummaryResponseItem)
+
+
+/**
  * @summary List normalized health metrics
  */
 export const ListHealthMetricsQueryParams = zod.object({
   "date": zod.date().optional(),
   "metricType": zod.coerce.string().optional(),
+  "provider": zod.enum(['apple_health', 'google_health_connect', 'whoop', 'garmin', 'fitbit', 'oura', 'strava', 'manual']).optional(),
   "limit": zod.coerce.number().optional()
 })
 

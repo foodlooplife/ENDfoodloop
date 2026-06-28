@@ -42,6 +42,7 @@ import type {
   HealthDisconnectInput,
   HealthImportInput,
   HealthImportResult,
+  HealthImportSummary,
   HealthMetric,
   HealthStatus,
   HealthSyncInput,
@@ -2152,6 +2153,84 @@ export const useDeleteHealthData = <TError = ErrorType<ErrorResponse>,
       > => {
       return useMutation(getDeleteHealthDataMutationOptions(options));
     }
+
+export const getGetHealthImportSummaryUrl = () => {
+
+
+
+
+  return `/api/health/import-summary`
+}
+
+/**
+ * For each provider the user has imported data from, returns the number of normalized samples, the time span they cover, and a per-metric-type breakdown (count, latest value, latest timestamp). Lets the user see exactly which metrics were captured and when. Consent-gated.
+ * @summary Per-provider summary of imported health metrics
+ */
+export const getHealthImportSummary = async ( options?: RequestInit): Promise<HealthImportSummary[]> => {
+
+  return customFetch<HealthImportSummary[]>(getGetHealthImportSummaryUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetHealthImportSummaryQueryKey = () => {
+    return [
+    `/api/health/import-summary`
+    ] as const;
+    }
+
+
+export const getGetHealthImportSummaryQueryOptions = <TData = Awaited<ReturnType<typeof getHealthImportSummary>>, TError = ErrorType<ErrorResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getHealthImportSummary>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetHealthImportSummaryQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getHealthImportSummary>>> = ({ signal }) => getHealthImportSummary({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getHealthImportSummary>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetHealthImportSummaryQueryResult = NonNullable<Awaited<ReturnType<typeof getHealthImportSummary>>>
+export type GetHealthImportSummaryQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Per-provider summary of imported health metrics
+ */
+
+export function useGetHealthImportSummary<TData = Awaited<ReturnType<typeof getHealthImportSummary>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getHealthImportSummary>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetHealthImportSummaryQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getListHealthMetricsUrl = (params?: ListHealthMetricsParams,) => {
   const normalizedParams = new URLSearchParams();

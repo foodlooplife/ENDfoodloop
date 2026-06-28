@@ -13,6 +13,13 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import {
+  getGetHealthImportSummaryQueryKey,
+  useGetHealthImportSummary,
+  type HealthImportSummary,
+  type HealthProvider,
+} from "@workspace/api-client-react";
+
 import { tapFeedback, withAlpha } from "@/components/ui";
 import { useColors } from "@/hooks/useColors";
 import {
@@ -66,6 +73,21 @@ export default function ConnectedAppsScreen() {
   const router = useRouter();
   const health = useConnectedHealth();
   const wearable = useWearableConnect();
+
+  // Per-provider import summary: last sync, sample count and the canonical
+  // metric types actually imported. Only fetched once signed in.
+  const importSummary = useGetHealthImportSummary({
+    query: {
+      enabled: health.signedIn,
+      queryKey: getGetHealthImportSummaryQueryKey(),
+      retry: false,
+    },
+  });
+  const summaryByProvider = React.useMemo(() => {
+    const map = new Map<HealthProvider, HealthImportSummary>();
+    for (const s of importSummary.data ?? []) map.set(s.provider, s);
+    return map;
+  }, [importSummary.data]);
 
   const topPad = Platform.OS === "web" ? 12 : insets.top;
   const bottomPad = Platform.OS === "web" ? 34 : insets.bottom;
@@ -281,6 +303,7 @@ export default function ConnectedAppsScreen() {
               <NativeConnectionCard
                 key={conn.provider}
                 conn={conn}
+                summary={summaryByProvider.get(conn.provider)}
                 busy={health.busyProvider === conn.provider}
                 disabled={!health.signedIn}
                 onConnect={() => onNativeConnect(conn)}
@@ -309,6 +332,7 @@ export default function ConnectedAppsScreen() {
               <WearableCard
                 key={conn.provider}
                 conn={conn}
+                summary={summaryByProvider.get(conn.provider)}
                 busy={wearable.busyProvider === conn.provider}
                 disabled={!health.signedIn}
                 onConnect={() => onWearableConnect(conn)}
@@ -351,6 +375,7 @@ export default function ConnectedAppsScreen() {
 
 function NativeConnectionCard({
   conn,
+  summary,
   busy,
   disabled,
   onConnect,
@@ -360,6 +385,7 @@ function NativeConnectionCard({
   onManage,
 }: {
   conn: NativeConnectionState;
+  summary?: HealthImportSummary;
   busy: boolean;
   disabled: boolean;
   onConnect: () => void;
@@ -405,6 +431,7 @@ function NativeConnectionCard({
               );
             })}
           </View>
+          <ImportedDataSection provider={conn.provider} summary={summary} />
           <View style={{ flexDirection: "row", gap: 8, marginTop: 16 }}>
             <ActionButton icon="refresh-cw" label="Jetzt syncen" primary onPress={onSync} disabled={busy} />
             <ActionButton icon="sliders" label="Berechtigungen" onPress={onManage} disabled={busy} />
@@ -427,6 +454,7 @@ function NativeConnectionCard({
 
 function WearableCard({
   conn,
+  summary,
   busy,
   disabled,
   onConnect,
@@ -435,6 +463,7 @@ function WearableCard({
   onDelete,
 }: {
   conn: WearableConnectionState;
+  summary?: HealthImportSummary;
   busy: boolean;
   disabled: boolean;
   onConnect: () => void;
@@ -495,6 +524,8 @@ function WearableCard({
             </View>
           )}
 
+          <ImportedDataSection provider={conn.provider} summary={summary} />
+
           {/* Actions */}
           <View style={{ flexDirection: "row", gap: 8, marginTop: 16 }}>
             <ActionButton icon="refresh-cw" label="Jetzt syncen" primary onPress={onSync} disabled={busy} />
@@ -514,6 +545,100 @@ function WearableCard({
 // ---------------------------------------------------------------------------
 // Small building blocks
 // ---------------------------------------------------------------------------
+
+function importDateLabel(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
+}
+
+// "Zuletzt importierte Daten" — exactly which canonical metric types were
+// imported from a provider, how many samples, and the covered time span.
+function ImportedDataSection({
+  provider,
+  summary,
+}: {
+  provider: HealthProvider;
+  summary?: HealthImportSummary;
+}) {
+  const c = useColors();
+  const router = useRouter();
+
+  if (!summary || summary.sampleCount === 0) return null;
+
+  const span =
+    summary.firstSampleAt && summary.lastSampleAt
+      ? `${importDateLabel(summary.firstSampleAt)} – ${importDateLabel(summary.lastSampleAt)}`
+      : importDateLabel(summary.lastSampleAt);
+
+  return (
+    <View
+      style={{
+        marginTop: 14,
+        paddingTop: 14,
+        borderTopWidth: StyleSheet.hairlineWidth,
+        borderTopColor: c.border,
+      }}
+    >
+      <Text
+        style={{
+          fontFamily: "Inter_600SemiBold",
+          fontSize: 11,
+          letterSpacing: 0.6,
+          textTransform: "uppercase",
+          color: c.tertiary,
+          marginBottom: 10,
+        }}
+      >
+        Zuletzt importierte Daten
+      </Text>
+
+      <View style={{ gap: 8 }}>
+        <InfoLine
+          icon="database"
+          text={`${summary.sampleCount.toLocaleString("de-DE")} Messwerte importiert`}
+        />
+        <InfoLine icon="calendar" text={`Zeitraum ${span}`} />
+      </View>
+
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 12 }}>
+        {summary.metricTypes.map((m) => (
+          <View
+            key={m.metricType}
+            style={[styles.chip, { backgroundColor: c.backgroundAlt, borderColor: c.border }]}
+          >
+            <Text style={{ fontFamily: "Inter_500Medium", fontSize: 11, color: c.ink }}>
+              {metricLabel(m.metricType)}
+            </Text>
+            <Text style={{ fontFamily: "Inter_500Medium", fontSize: 11, color: c.tertiary }}>
+              {`  ${m.count.toLocaleString("de-DE")}`}
+            </Text>
+          </View>
+        ))}
+      </View>
+
+      <Pressable
+        onPress={() => {
+          tapFeedback();
+          router.push(`/imported-data/${provider}`);
+        }}
+        style={({ pressed }) => ({
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 4,
+          marginTop: 12,
+          opacity: pressed ? 0.6 : 1,
+        })}
+      >
+        <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.ink }}>
+          Alle Messwerte ansehen
+        </Text>
+        <Feather name="chevron-right" size={15} color={c.ink} />
+      </Pressable>
+    </View>
+  );
+}
 
 function StatusDot({ connected }: { connected: boolean }) {
   const c = useColors();

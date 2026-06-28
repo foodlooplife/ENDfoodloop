@@ -21,6 +21,7 @@ import {
   DeleteHealthDataBody,
   DeleteHealthDataResponse,
   ListHealthMetricsResponse,
+  GetHealthImportSummaryResponse,
   GetHealthSummaryTodayResponse,
   GetHealthSummaryByDateResponse,
 } from "@workspace/api-zod";
@@ -341,17 +342,111 @@ router.post("/sync", requireConsent("wearable_sync"), async (req, res) => {
   );
 });
 
+// ----- Import summary (what was imported, per provider, and when) -----
+// Folds the stored normalized metrics into one entry per provider: total sample
+// count, the time span they cover, and a per-metric-type breakdown (count +
+// latest value/unit/timestamp). This lets the user verify exactly which metrics
+// each connection captured. We aggregate in JS over a lean projection (no raw
+// payloads, no row ids) so the result stays small and the query stays portable.
+router.get("/import-summary", requireConsent("health_metrics"), async (req, res) => {
+  const userId = req.dbUser!.id;
+
+  // Newest first, so the first row we see per (provider, metricType) is the
+  // latest sample — used for lastValue / lastSampleAt without an extra query.
+  const rows = await db
+    .select({
+      provider: healthMetricsTable.provider,
+      metricType: healthMetricsTable.metricType,
+      value: healthMetricsTable.value,
+      unit: healthMetricsTable.unit,
+      startTime: healthMetricsTable.startTime,
+    })
+    .from(healthMetricsTable)
+    .where(eq(healthMetricsTable.userId, userId))
+    .orderBy(desc(healthMetricsTable.startTime));
+
+  interface TypeAgg {
+    metricType: string;
+    count: number;
+    lastValue: number | null;
+    unit: string | null;
+    lastSampleAt: Date | null;
+  }
+  interface ProviderAgg {
+    provider: string;
+    sampleCount: number;
+    firstSampleAt: Date | null;
+    lastSampleAt: Date | null;
+    types: Map<string, TypeAgg>;
+  }
+
+  const byProvider = new Map<string, ProviderAgg>();
+  for (const r of rows) {
+    // Skip rows with an unknown provider — every imported metric carries one,
+    // but the column is nullable so we guard rather than invent a bucket.
+    if (!r.provider) continue;
+    let p = byProvider.get(r.provider);
+    if (!p) {
+      p = {
+        provider: r.provider,
+        sampleCount: 0,
+        firstSampleAt: null,
+        lastSampleAt: null,
+        types: new Map(),
+      };
+      byProvider.set(r.provider, p);
+    }
+    p.sampleCount += 1;
+    if (r.startTime) {
+      if (!p.lastSampleAt || r.startTime > p.lastSampleAt) p.lastSampleAt = r.startTime;
+      if (!p.firstSampleAt || r.startTime < p.firstSampleAt) p.firstSampleAt = r.startTime;
+    }
+    let t = p.types.get(r.metricType);
+    if (!t) {
+      // First (newest, due to ordering) row for this type — capture last*.
+      t = {
+        metricType: r.metricType,
+        count: 0,
+        lastValue: r.value ?? null,
+        unit: r.unit ?? null,
+        lastSampleAt: r.startTime ?? null,
+      };
+      p.types.set(r.metricType, t);
+    }
+    t.count += 1;
+  }
+
+  const summaries = [...byProvider.values()]
+    .sort((a, b) => {
+      const at = a.lastSampleAt?.getTime() ?? 0;
+      const bt = b.lastSampleAt?.getTime() ?? 0;
+      return bt - at;
+    })
+    .map((p) => ({
+      provider: p.provider,
+      sampleCount: p.sampleCount,
+      firstSampleAt: p.firstSampleAt,
+      lastSampleAt: p.lastSampleAt,
+      metricTypes: [...p.types.values()].sort((a, b) => b.count - a.count),
+    }));
+
+  res.json(GetHealthImportSummaryResponse.parse(summaries));
+});
+
 // ----- Metrics -----
 router.get("/metrics", requireConsent("health_metrics"), async (req, res) => {
   const userId = req.dbUser!.id;
   const date = typeof req.query.date === "string" ? req.query.date : undefined;
   const metricType =
     typeof req.query.metricType === "string" ? req.query.metricType : undefined;
+  const provider =
+    typeof req.query.provider === "string" ? req.query.provider : undefined;
   const limit =
     typeof req.query.limit === "string" ? Math.min(Number(req.query.limit) || 200, 1000) : 200;
 
   const conds = [eq(healthMetricsTable.userId, userId)];
   if (metricType) conds.push(eq(healthMetricsTable.metricType, metricType));
+  if (provider) conds.push(eq(healthMetricsTable.provider, provider));
   if (date) {
     const dayStart = new Date(`${date}T00:00:00.000Z`);
     const dayEnd = new Date(dayStart.getTime() + 86_400_000);

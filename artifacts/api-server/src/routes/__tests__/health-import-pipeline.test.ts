@@ -198,7 +198,14 @@ const { db, tables, resetStores, seedConsent } = vi.hoisted(() => {
                 target.every((c) => er[c._name] === row[c._name]),
               );
               if (existing) {
-                Object.assign(existing, state.conflict.set);
+                const resolved: Row = {};
+                for (const [k, v] of Object.entries(state.conflict.set)) {
+                  // `sql\`excluded.<col>\`` always references the same column being
+                  // set, so resolve it to the incoming row's value for that key.
+                  resolved[k] =
+                    v && typeof v === "object" && "__sql" in (v as object) ? row[k] : v;
+                }
+                Object.assign(existing, resolved);
                 affected.push(existing);
                 continue;
               }
@@ -316,6 +323,10 @@ vi.mock("drizzle-orm", () => ({
   lte: (col: unknown, val: unknown) => ({ op: "lte", col, val }),
   asc: (col: unknown) => ({ op: "asc", col }),
   desc: (col: unknown) => ({ op: "desc", col }),
+  sql: (strings: TemplateStringsArray, ...values: unknown[]) => ({
+    __sql: strings.join("?"),
+    values,
+  }),
 }));
 
 vi.mock("../../lib/audit", () => ({
@@ -477,6 +488,55 @@ describe("wearable import → aggregate → score pipeline", () => {
       provider: "apple_health",
       samples: [sampleAt("steps", 5000)],
     });
+    expect(res.status).toBe(403);
+    expect(res.body).toMatchObject({ error: "consent_required" });
+  });
+
+  it("import-summary reports per-provider sample counts and a per-metric-type breakdown", async () => {
+    const userId = globalThis.crypto.randomUUID();
+    seedConsent(userId, "health_metrics");
+    const client = buildApp(userId);
+
+    await client.post("/api/health/import").send({
+      provider: "oura",
+      samples: [
+        sampleAt("steps", 5000, undefined, 9),
+        sampleAt("steps", 6200, undefined, 18),
+        sampleAt("hrv", 60, "ms", 3),
+        sampleAt("hrv", 80, "ms", 7),
+        sampleAt("resting_heart_rate", 50, "bpm", 4),
+      ],
+    });
+
+    const res = await client.get("/api/health/import-summary");
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveLength(1);
+
+    const entry = res.body[0];
+    expect(entry.provider).toBe("oura");
+    expect(entry.sampleCount).toBe(5);
+    expect(new Date(entry.lastSampleAt).toISOString()).toBe(`${DAY}T18:00:00.000Z`);
+    expect(new Date(entry.firstSampleAt).toISOString()).toBe(`${DAY}T03:00:00.000Z`);
+
+    const byType = Object.fromEntries(
+      entry.metricTypes.map((t: { metricType: string }) => [t.metricType, t]),
+    );
+    expect(byType.steps.count).toBe(2);
+    expect(byType.hrv.count).toBe(2);
+    expect(byType.resting_hr.count).toBe(1);
+    // Latest sample wins for the displayed value (steps at 18:00 = 6200).
+    expect(byType.steps.lastValue).toBe(6200);
+    expect(byType.hrv.unit).toBe("ms");
+    // Breakdown is ordered by descending count.
+    expect(entry.metricTypes[0].count).toBeGreaterThanOrEqual(
+      entry.metricTypes[entry.metricTypes.length - 1].count,
+    );
+  });
+
+  it("import-summary requires the health_metrics consent", async () => {
+    const userId = globalThis.crypto.randomUUID();
+    const client = buildApp(userId);
+    const res = await client.get("/api/health/import-summary");
     expect(res.status).toBe(403);
     expect(res.body).toMatchObject({ error: "consent_required" });
   });

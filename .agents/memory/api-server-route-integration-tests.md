@@ -18,4 +18,6 @@ Route tests live in `artifacts/api-server/src/routes/__tests__/*.test.ts` and ru
 
 **Gotcha:** `GetHealthSummaryByDateResponse` / score response Zod schemas require `id` and `userId` to be **UUIDs** — generate `crypto.randomUUID()` ids and use UUID user ids or `.parse()` throws.
 
+**Gotcha (`drizzle-orm` mock must export `sql`):** any route that does `onConflictDoUpdate({ set: { col: sql\`excluded.col\` } })` (e.g. the health `/import` upsert) will 500 with "No 'sql' export is defined on the drizzle-orm mock" if the `vi.mock("drizzle-orm")` lacks `sql`. The fix the harness uses: mock `sql` as a tagged template returning a `{ __sql }` marker, AND in the fake-db `onConflictDoUpdate` resolve each `excluded.<col>` marker to the **incoming row's** value for that same key (the set key is the camelCase prop, so `row[key]` is correct) instead of blindly `Object.assign`-ing the marker object.
+
 **Pre-existing (not your regression):** `pnpm --filter @workspace/api-server run typecheck` already fails in `billing.test.ts` (incomplete User fixtures) and `billing-sync.test.ts` (TS7022 self-referential mock vars); `scrub.test.ts` fails under vitest because it uses `node:test`. Don't chase these.

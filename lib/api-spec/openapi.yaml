@@ -697,6 +697,31 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /health/import-summary:
+    get:
+      operationId: getHealthImportSummary
+      tags: [health]
+      summary: Per-provider summary of imported health metrics
+      description: >-
+        For each provider the user has imported data from, returns the number of
+        normalized samples, the time span they cover, and a per-metric-type
+        breakdown (count, latest value, latest timestamp). Lets the user see
+        exactly which metrics were captured and when. Consent-gated.
+      responses:
+        "200":
+          description: Import summaries (one entry per provider with data)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HealthImportSummary"
+        "403":
+          description: Consent required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /health/metrics:
     get:
       operationId: listHealthMetrics
@@ -714,6 +739,11 @@ paths:
           required: false
           schema:
             type: string
+        - name: provider
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/HealthProvider"
         - name: limit
           in: query
           required: false
@@ -1680,6 +1710,51 @@ components:
         - userId
         - metricType
         - createdAt
+    HealthImportMetricType:
+      type: object
+      description: Per-metric-type breakdown of imported samples for one provider.
+      properties:
+        metricType:
+          type: string
+        count:
+          type: integer
+        lastValue:
+          type: number
+          nullable: true
+        unit:
+          type: string
+          nullable: true
+        lastSampleAt:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+        - metricType
+        - count
+    HealthImportSummary:
+      type: object
+      description: Summary of the data imported from a single provider.
+      properties:
+        provider:
+          $ref: "#/components/schemas/HealthProvider"
+        sampleCount:
+          type: integer
+        firstSampleAt:
+          type: string
+          format: date-time
+          nullable: true
+        lastSampleAt:
+          type: string
+          format: date-time
+          nullable: true
+        metricTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/HealthImportMetricType"
+      required:
+        - provider
+        - sampleCount
+        - metricTypes
     DailyHealthSummary:
       type: object
       properties:

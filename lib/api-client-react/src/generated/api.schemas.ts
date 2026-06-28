@@ -266,6 +266,28 @@ export interface HealthMetric {
   createdAt: string;
 }
 
+/**
+ * Per-metric-type breakdown of imported samples for one provider.
+ */
+export interface HealthImportMetricType {
+  metricType: string;
+  count: number;
+  lastValue?: number | null;
+  unit?: string | null;
+  lastSampleAt?: string | null;
+}
+
+/**
+ * Summary of the data imported from a single provider.
+ */
+export interface HealthImportSummary {
+  provider: HealthProvider;
+  sampleCount: number;
+  firstSampleAt?: string | null;
+  lastSampleAt?: string | null;
+  metricTypes: HealthImportMetricType[];
+}
+
 export interface DailyHealthSummary {
   id: string;
   userId: string;
@@ -691,6 +713,7 @@ export interface RecommendationGenerateInput {
 export type ListHealthMetricsParams = {
 date?: string;
 metricType?: string;
+provider?: HealthProvider;
 limit?: number;
 };
 

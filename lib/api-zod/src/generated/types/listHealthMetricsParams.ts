@@ -5,9 +5,11 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { HealthProvider } from './healthProvider';
 
 export type ListHealthMetricsParams = {
 date?: Date;
 metricType?: string;
+provider?: HealthProvider;
 limit?: number;
 };
