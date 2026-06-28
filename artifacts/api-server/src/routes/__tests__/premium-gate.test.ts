@@ -35,6 +35,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import express, { type Request, type Response, type NextFunction } from "express";
 import supertest from "supertest";
+import type { User } from "@workspace/db";
 
 // ---------------------------------------------------------------------------
 // Shared DB mock handles — declared with vi.hoisted so they are available
@@ -45,22 +46,40 @@ const { dbExecuteMock, dbSelectChain, dbInsertChain, dbUpdateChain } =
   vi.hoisted(() => {
     const dbExecuteMock = vi.fn<() => Promise<{ rows: unknown[] }>>();
 
-    const dbUpdateChain = {
-      set: vi.fn().mockReturnThis() as unknown as typeof dbUpdateChain,
-      where: vi.fn().mockResolvedValue(undefined) as unknown as typeof dbUpdateChain,
-    };
+    // Chain mocks are typed explicitly and their fluent return values are wired
+    // up AFTER construction. Inlining `as unknown as typeof chain` inside the
+    // object literal makes the variable reference itself in its own initializer
+    // (TS7022 "implicitly has type any"), so keep this two-step shape.
+    type FnMock = ReturnType<typeof vi.fn>;
 
-    const dbInsertChain = {
-      values: vi.fn().mockResolvedValue(undefined) as unknown as typeof dbInsertChain,
-      onConflictDoUpdate: vi.fn().mockReturnThis() as unknown as typeof dbInsertChain,
-      returning: vi.fn().mockResolvedValue([]) as unknown as typeof dbInsertChain,
+    const dbUpdateChain: { set: FnMock; where: FnMock } = {
+      set: vi.fn(),
+      where: vi.fn(),
     };
+    dbUpdateChain.set.mockReturnValue(dbUpdateChain);
+    dbUpdateChain.where.mockResolvedValue(undefined);
 
-    const dbSelectChain = {
-      from: vi.fn().mockReturnThis() as unknown as typeof dbSelectChain,
-      where: vi.fn().mockReturnThis() as unknown as typeof dbSelectChain,
-      limit: vi.fn().mockResolvedValue([]) as unknown as typeof dbSelectChain,
+    const dbInsertChain: {
+      values: FnMock;
+      onConflictDoUpdate: FnMock;
+      returning: FnMock;
+    } = {
+      values: vi.fn(),
+      onConflictDoUpdate: vi.fn(),
+      returning: vi.fn(),
     };
+    dbInsertChain.values.mockResolvedValue(undefined);
+    dbInsertChain.onConflictDoUpdate.mockReturnValue(dbInsertChain);
+    dbInsertChain.returning.mockResolvedValue([]);
+
+    const dbSelectChain: { from: FnMock; where: FnMock; limit: FnMock } = {
+      from: vi.fn(),
+      where: vi.fn(),
+      limit: vi.fn(),
+    };
+    dbSelectChain.from.mockReturnValue(dbSelectChain);
+    dbSelectChain.where.mockReturnValue(dbSelectChain);
+    dbSelectChain.limit.mockResolvedValue([]);
 
     return { dbExecuteMock, dbSelectChain, dbInsertChain, dbUpdateChain };
   });
@@ -142,35 +161,45 @@ import pillarRouter from "../pillar";
 // Fixtures
 // ---------------------------------------------------------------------------
 
-type EntitlementTier = "free" | "athlete" | "longevity";
-
-function makeFreeUser() {
+function makeFreeUser(): User {
   return {
     id: "user-free",
     clerkUserId: "clerk-free",
     email: "free@example.com",
     name: "Free User",
-    entitlement: "free" as EntitlementTier,
-    role: "user" as const,
+    role: "user",
+    dateOfBirth: null,
+    gender: null,
+    height: null,
+    timezone: null,
+    country: null,
     stripeCustomerId: null,
     stripeSubscriptionId: null,
+    entitlement: "free",
+    storeEntitlement: null,
+    storeEntitlementExpiresAt: null,
     createdAt: new Date(),
-    updatedAt: new Date(),
   };
 }
 
-function makePremiumUser(tier: "athlete" | "longevity") {
+function makePremiumUser(tier: "athlete" | "longevity"): User {
   return {
     id: `user-${tier}`,
     clerkUserId: `clerk-${tier}`,
     email: `${tier}@example.com`,
     name: `${tier} User`,
-    entitlement: tier as EntitlementTier,
-    role: "user" as const,
+    role: "user",
+    dateOfBirth: null,
+    gender: null,
+    height: null,
+    timezone: null,
+    country: null,
     stripeCustomerId: `cus_${tier}`,
     stripeSubscriptionId: `sub_${tier}`,
+    entitlement: tier,
+    storeEntitlement: null,
+    storeEntitlementExpiresAt: null,
     createdAt: new Date(),
-    updatedAt: new Date(),
   };
 }
 
