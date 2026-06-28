@@ -24,6 +24,7 @@ import { demoPartners, useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import {
   dailySummary,
+  explainProductRecommendation,
   generateCoachResponse,
   suggestedQuestions,
 } from "@/lib/coach";
@@ -39,14 +40,16 @@ const QUICK: { label: string; icon: React.ComponentProps<typeof Feather>["name"]
 export default function CoachScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const { score, coachMessages, addCoachMessage } = useFoodLoop();
-  const { intent } = useLocalSearchParams<{ intent?: string }>();
+  const { score, coachMessages, addCoachMessage, shopRecommendations } = useFoodLoop();
+  const { intent, productId } = useLocalSearchParams<{ intent?: string; productId?: string }>();
   const [input, setInput] = useState("");
   const [thinking, setThinking] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
   const inputRef = useRef<TextInput>(null);
   // ids created in this session animate their typing; persisted ones do not.
   const liveIds = useRef<Set<string>>(new Set()).current;
+  // guard so a deep-linked product explanation is only injected once.
+  const handledProduct = useRef<string | null>(null);
 
   useEffect(() => {
     if (intent === "ask") {
@@ -54,6 +57,36 @@ export default function CoachScreen() {
       return () => clearTimeout(t);
     }
   }, [intent]);
+
+  // Deep-link: product detail "Coach fragen" → explain that recommendation.
+  useEffect(() => {
+    if (!productId || handledProduct.current === productId) return;
+    const rec = shopRecommendations.find((r) => r.product.id === productId);
+    if (!rec) return;
+    handledProduct.current = productId;
+    const res = explainProductRecommendation(rec, score);
+    addCoachMessage({
+      id: `u_${Date.now()}`,
+      role: "user",
+      text: `Warum empfiehlst du mir ${rec.product.name}?`,
+      timestamp: Date.now(),
+    });
+    setThinking(true);
+    setTimeout(() => {
+      const id = `a_${Date.now()}`;
+      liveIds.add(id);
+      addCoachMessage({
+        id,
+        role: "assistant",
+        text: res.text,
+        timestamp: Date.now(),
+        chips: res.chips.length ? res.chips : undefined,
+      });
+      setThinking(false);
+      setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 60);
+    }, 550);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [productId, shopRecommendations]);
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
   const bottomPad = Platform.OS === "web" ? 34 : insets.bottom;
@@ -67,7 +100,7 @@ export default function CoachScreen() {
     setInput("");
     setThinking(true);
     setTimeout(scrollEnd, 80);
-    const res = generateCoachResponse(t, score, demoPartners);
+    const res = generateCoachResponse(t, score, demoPartners, shopRecommendations);
     setTimeout(() => {
       const id = `a_${Date.now()}`;
       liveIds.add(id);

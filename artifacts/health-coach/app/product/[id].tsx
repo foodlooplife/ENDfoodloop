@@ -155,19 +155,37 @@ export default function ProductScreen() {
         </Text>
 
         {rec ? (
-          <View
-            style={[
-              styles.trigger,
-              { backgroundColor: withAlpha(c.ink, 0.04) },
-            ]}
-          >
-            <Feather name="target" size={14} color={c.ink} />
-            <Text style={[styles.triggerTxt, { color: c.ink }]}>
-              Ausgelöst durch {rec.triggerLabel} ·{" "}
-              {rec.optional ? "optional" : "empfohlen"} · Konfidenz{" "}
-              {Math.round(rec.confidence * 100)} %
-            </Text>
-          </View>
+          <>
+            <View
+              style={[
+                styles.trigger,
+                { backgroundColor: withAlpha(c.ink, 0.04) },
+              ]}
+            >
+              <Feather name="target" size={14} color={c.ink} />
+              <Text style={[styles.triggerTxt, { color: c.ink }]}>
+                Ausgelöst durch {rec.triggerLabel} ·{" "}
+                {rec.optional ? "optional" : "empfohlen"} · Konfidenz{" "}
+                {Math.round(rec.confidence * 100)} %
+              </Text>
+            </View>
+            <Pressable
+              onPress={() =>
+                router.push(`/coach?productId=${product.id}` as never)
+              }
+              style={({ pressed }) => [
+                styles.askCoach,
+                { borderColor: c.border },
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Feather name="zap" size={15} color={c.ink} />
+              <Text style={[styles.askCoachTxt, { color: c.ink }]}>
+                Coach fragen: warum dieses Produkt?
+              </Text>
+              <Feather name="arrow-up-right" size={15} color={c.tertiary} />
+            </Pressable>
+          </>
         ) : null}
 
         {/* Free alternative — always shown */}
@@ -370,6 +388,16 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   triggerTxt: { fontFamily: "Inter_600SemiBold", fontSize: 13, flex: 1 },
+  askCoach: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginTop: 10,
+  },
+  askCoachTxt: { fontFamily: "Inter_600SemiBold", fontSize: 13.5, flex: 1 },
   block: {
     paddingVertical: 16,
     borderTopWidth: StyleSheet.hairlineWidth,

@@ -4,7 +4,13 @@
 // via the api-server, but this local generator always works offline.
 
 import { categoryLabelDE } from "./scoreEngine";
-import { CoachChip, PartnerLocation, ScoreResult, UserProfile } from "./types";
+import {
+  CoachChip,
+  PartnerLocation,
+  ProductRecommendation,
+  ScoreResult,
+  UserProfile,
+} from "./types";
 
 export interface CoachResponse {
   text: string;
@@ -18,7 +24,7 @@ const CHIP = {
   toPlan: { id: "to-plan", label: "Zum Tagesplan", icon: "calendar", kind: "route", value: "/" } as CoachChip,
   toScore: { id: "to-score", label: "Score-Details", icon: "target", kind: "route", value: "/score-detail" } as CoachChip,
   toDiscover: { id: "to-discover", label: "Mobility finden", icon: "map-pin", kind: "route", value: "/discover" } as CoachChip,
-  toShop: { id: "to-shop", label: "Passende Produkte", icon: "shopping-bag", kind: "route", value: "/discover" } as CoachChip,
+  toShop: { id: "to-shop", label: "Passende Produkte", icon: "shopping-bag", kind: "route", value: "/shop" } as CoachChip,
   toCheckin: { id: "to-checkin", label: "Atemprotokoll", icon: "wind", kind: "route", value: "/checkin" } as CoachChip,
 };
 
@@ -136,11 +142,61 @@ export function generateCoachReply(
   return generateCoachResponse(question, score, partners).text;
 }
 
+/**
+ * Deterministic, claim-free explanation of a single shop recommendation.
+ * Ties the product back to its triggering pillar/driver, always leads with the
+ * free alternative, surfaces what to observe, and never makes a medical claim.
+ * Routes any medical wording through the existing safety layer.
+ */
+export function explainProductRecommendation(
+  rec: ProductRecommendation,
+  score: ScoreResult,
+): CoachResponse {
+  const product = rec.product;
+
+  // Even though the text is system-generated, guard against medical wording in
+  // the product copy so the Coach never relays an unsafe claim.
+  const safety = checkSafety(
+    `${product.reason} ${product.observe} ${product.safetyNotes ?? ""}`,
+  );
+  if (safety === "red") return { text: RED_FLAG_RESPONSE, chips: [] };
+  if (safety === "medical") return { text: MEDICAL_RESPONSE, chips: [] };
+
+  const pillar = pillarName(rec.pillar);
+  const pillarScore = Math.round(score.pillars[rec.pillar].score);
+  const conf = Math.round(rec.confidence * 100);
+
+  const lines: string[] = [
+    `Du fragst, warum ich dir ${product.name} vorschlage.`,
+    "",
+    `Auslöser: ${rec.triggerLabel}. ${rec.reason}`,
+    "",
+    `Zuerst die kostenlose Option (${pillar} bei ${pillarScore}/100): ${product.freeAlternative.title} — ${product.freeAlternative.detail}`,
+    "",
+    `Wenn du das Produkt nutzt, achte auf: ${rec.observe}`,
+  ];
+  if (product.safetyNotes) {
+    lines.push("", `Sicherheit: ${product.safetyNotes}`);
+  }
+  lines.push(
+    "",
+    `Konfidenz ${conf} % · ${rec.optional ? "optional" : "empfohlen"}. Ein Kauf allein verbessert deinen Score nicht — Nutzung und dein Feedback zählen. Das ist kein medizinischer Rat.`,
+  );
+
+  const chips: CoachChip[] = [
+    { id: "to-product", label: "Produkt ansehen", icon: "shopping-bag", kind: "route", value: `/product/${product.id}` },
+    CHIP.toScore,
+  ];
+
+  return { text: lines.filter((l, i, a) => !(l === "" && a[i - 1] === "")).join("\n"), chips };
+}
+
 /** Structured Coach reply: text + inline action chips. */
 export function generateCoachResponse(
   question: string,
   score: ScoreResult,
   partners: PartnerLocation[],
+  shopRecs: ProductRecommendation[] = [],
 ): CoachResponse {
   const safety = checkSafety(question);
   if (safety === "red") return { text: RED_FLAG_RESPONSE, chips: [] };
@@ -201,6 +257,29 @@ export function generateCoachResponse(
         "Wenn Beschwerden stark sind oder anhalten, sprich bitte mit einer Fachperson.",
       ].join("\n"),
       chips: [CHIP.toCheckin, CHIP.toDiscover],
+    };
+  }
+
+  // Intent: shop / product explanation ("warum dieses Produkt?")
+  if (
+    q.includes("produkt") ||
+    q.includes("kauf") ||
+    q.includes("supplement") ||
+    q.includes("shop") ||
+    q.includes("empfiehl")
+  ) {
+    if (shopRecs.length) {
+      // Try to match a named product first, else explain the top recommendation.
+      const named = shopRecs.find((r) => q.includes(r.product.name.toLowerCase()));
+      return explainProductRecommendation(named ?? shopRecs[0], score);
+    }
+    return {
+      text: [
+        "Aktuell habe ich keine passende Produktempfehlung für dich — entweder ist die Datenqualität zu niedrig oder kein Pillar braucht gerade Hilfe.",
+        "",
+        "Schau in den Shop, sobald ein Pillar abfällt; jede Empfehlung kommt mit Auslöser, kostenloser Alternative und Konfidenz.",
+      ].join("\n"),
+      chips: [CHIP.toShop, CHIP.toScore],
     };
   }
 
