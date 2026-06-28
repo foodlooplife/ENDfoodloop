@@ -49,7 +49,49 @@ import {
   setAnalyticsConsent,
   track,
   type AnalyticsEventMap,
+  type HealthKeysOf,
+  type NoHealthKeys,
 } from "./analytics.js";
+
+// ---------------------------------------------------------------------------
+// Compile-time guard (verified by `pnpm run typecheck`, not at runtime).
+//
+// These type-level assertions prove the NoHealthKeys / HealthKeysOf utilities
+// reject health-sounding property names at compile time, so a developer can't
+// add e.g. `{ recoveryScore: number }` to an analytics event and have it slip
+// past review on the assumption the runtime scrubber will catch it. If the
+// guard ever stops working, the `@ts-expect-error` lines below become unused
+// and typecheck fails.
+// ---------------------------------------------------------------------------
+
+type Expect<T extends true> = T;
+type Equal<A, B> =
+  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
+
+// Safe keys are detected as having no health-sounding names.
+type _SafeKeysAreClean = Expect<
+  Equal<HealthKeysOf<{ kind: string; slot: string; items: number }>, never>
+>;
+
+// Health-sounding names (incl. compound, mixed-case) are flagged.
+type _HealthKeysAreFlagged = Expect<
+  Equal<
+    HealthKeysOf<{ recoveryScore: number; hrvReading: number; kind: string }>,
+    "recoveryScore" | "hrvReading"
+  >
+>;
+
+// NoHealthKeys passes safe property bags through unchanged.
+type _SafePropsUnchanged = Expect<
+  Equal<NoHealthKeys<{ kind: string }>, { kind: string }>
+>;
+
+// A health-sounding key declared through NoHealthKeys is a compile error at use.
+const _badEvent: NoHealthKeys<{ recoveryScore: number }> = {
+  // @ts-expect-error — `recoveryScore` is health-sounding and must be rejected.
+  recoveryScore: 82,
+};
+void _badEvent;
 
 // ---------------------------------------------------------------------------
 // Helpers

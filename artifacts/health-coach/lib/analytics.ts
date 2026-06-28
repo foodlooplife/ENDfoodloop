@@ -71,7 +71,59 @@ const HEALTH_KEY_DENYLIST = [
   "temperature",
   "metric",
   "burnout",
-];
+] as const;
+
+// ---- Compile-time health-key guard ----------------------------------------
+// sanitizeProps() is a runtime safety net, but it only runs at send time. To
+// stop a health-sounding property from ever being *declared* on an event, the
+// types below reject — at compile time — any property whose name overlaps the
+// HEALTH_KEY_DENYLIST. The matching semantics are identical to sanitizeProps:
+// a case-insensitive substring match (so `recoveryScore`, `hrvReading`,
+// `sleepHours`, … are all caught). A developer who adds `{ recoveryScore:
+// number }` to AnalyticsEventMap now gets a tsc error instead of relying on
+// the runtime scrubber to silently drop it.
+
+/** Union of every denylisted health substring (derived from the runtime list). */
+type HealthDenyWord = (typeof HEALTH_KEY_DENYLIST)[number];
+
+/** True when a property name contains any denylisted health word (case-insensitive). */
+type IsHealthKey<K> = K extends string
+  ? Lowercase<K> extends `${string}${HealthDenyWord}${string}`
+    ? true
+    : false
+  : false;
+
+/**
+ * The union of an event's health-sounding property names (or `never` when it
+ * has none). Used both to flag offending declarations and as a reusable utility.
+ */
+export type HealthKeysOf<T> = {
+  [K in keyof T]-?: IsHealthKey<K> extends true ? K : never;
+}[keyof T];
+
+/**
+ * Wrap a property-bag type with this to turn any health-sounding key into a
+ * loud error type instead of its declared type, so using such a key is a
+ * compile error at the point of use. Keys that are safe pass through unchanged.
+ */
+export type NoHealthKeys<T> = {
+  [K in keyof T]: IsHealthKey<K> extends true
+    ? `❌ analytics property "${K & string}" looks like a health value and is not allowed`
+    : T[K];
+};
+
+/** The union of every health-sounding key declared anywhere in the catalog. */
+type OffendingAnalyticsKeys = {
+  [E in keyof AnalyticsEventMap]: HealthKeysOf<AnalyticsEventMap[E]>;
+}[keyof AnalyticsEventMap];
+
+// This alias only resolves when no event declares a health-sounding property.
+// If someone adds e.g. `recoveryScore` to an event, OffendingAnalyticsKeys
+// becomes `"recoveryScore"`, which does not satisfy the `never` constraint and
+// tsc fails on this line — naming the offending key in the error.
+type AssertNoHealthAnalyticsKeys<Offending extends never> = Offending;
+export type _AnalyticsHealthKeyGuard =
+  AssertNoHealthAnalyticsKeys<OffendingAnalyticsKeys>;
 
 interface AnalyticsConfig {
   key: string | null;
