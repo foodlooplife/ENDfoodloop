@@ -275,6 +275,17 @@ export default function MembershipScreen() {
   // Guards the recovery sync so a focus + AppState "active" burst (or repeated
   // resumes) can't fire overlapping syncs.
   const recoveringRef = useRef(false);
+  // One-time latch so the unlock card only ever shows once per upgrade. Both
+  // the ?success=1 router param and the native checkout sync can trigger it, and
+  // navigating away/back re-mounts this screen with the same restored params —
+  // this guards against any of those re-showing the card after it was dismissed.
+  const unlockShownRef = useRef(false);
+
+  const triggerUnlock = useCallback(() => {
+    if (unlockShownRef.current) return;
+    unlockShownRef.current = true;
+    setShowUnlock(true);
+  }, []);
 
   // Reactively detect the ?success=1 param — it can arrive after mount
   // when the membership screen is already open during checkout.
@@ -282,9 +293,12 @@ export default function MembershipScreen() {
     const raw = params.success;
     const val = Array.isArray(raw) ? raw[0] : raw;
     if (val === "1") {
-      setShowUnlock(true);
+      triggerUnlock();
+      // Clear the param immediately so it isn't restored (and re-triggered)
+      // when the user navigates away from /membership and back again.
+      router.setParams({ success: undefined });
     }
-  }, [params.success]);
+  }, [params.success, triggerUnlock, router]);
 
   const configured = plansQuery.data?.configured ?? false;
   const currentTier = plansQuery.data?.currentTier ?? "free";
@@ -341,9 +355,10 @@ export default function MembershipScreen() {
       // Show the unlock confirmation card as soon as checkout succeeds.
       // This is the authoritative trigger on native (ASWebAuthenticationSession
       // path) where the router may not have processed the deep-link params yet.
-      setShowUnlock(true);
+      // Latched so a later focus/resume recovery sync can't re-show it.
+      triggerUnlock();
     }
-  }, [syncEntitlement, refresh]);
+  }, [syncEntitlement, refresh, triggerUnlock]);
 
   const openInBrowser = useCallback(
     async (url: string, returnUrl: string, isCheckout = false) => {
