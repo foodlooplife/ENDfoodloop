@@ -147,6 +147,11 @@ function makeStaleAthleteUser() {
     name: "Stale Athlete",
     entitlement: "athlete" as EntitlementTier,
     role: "user" as const,
+    dateOfBirth: null,
+    gender: null,
+    height: null,
+    timezone: null,
+    country: null,
     stripeCustomerId: "cus_past_due",
     stripeSubscriptionId: "sub_past_due",
     storeEntitlement: null,
@@ -170,6 +175,63 @@ function stubPastDueSubscription() {
     .mockResolvedValueOnce({ rows: [{ t: "stripe.subscriptions" }] }) // stripeSchemaReady
     .mockResolvedValueOnce({ rows: [] }); // activeSubscriptionForCustomer → no active/trialing row
 }
+
+/**
+ * A user with an active Stripe subscription that has been set to cancel at the
+ * end of the current period (`cancel_at_period_end: true`). Their DB row still
+ * carries the "athlete" entitlement they paid for.
+ */
+function makeCancellingAthleteUser() {
+  return {
+    id: "user-cancelling-athlete",
+    clerkUserId: "clerk-cancelling-athlete",
+    email: "cancelling@example.com",
+    name: "Cancelling Athlete",
+    entitlement: "athlete" as EntitlementTier,
+    role: "user" as const,
+    dateOfBirth: null,
+    gender: null,
+    height: null,
+    timezone: null,
+    country: null,
+    stripeCustomerId: "cus_cancelling",
+    stripeSubscriptionId: "sub_cancelling",
+    storeEntitlement: null,
+    storeEntitlementExpiresAt: null,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+}
+
+/**
+ * Stubs dbExecuteMock for reconcileEntitlement seeing a single active
+ * subscription row that is flagged `cancel_at_period_end: true`, with the
+ * supplied `current_period_end` (unix seconds).
+ *
+ *   1st call — stripeSchemaReady → the stripe schema exists
+ *   2nd call — activeSubscriptionForCustomer → the cancelling row
+ */
+function stubCancellingSubscription(currentPeriodEndSeconds: number) {
+  dbExecuteMock
+    .mockResolvedValueOnce({ rows: [{ t: "stripe.subscriptions" }] }) // stripeSchemaReady
+    .mockResolvedValueOnce({
+      rows: [
+        {
+          subscription_id: "sub_cancelling",
+          status: "active",
+          current_period_end: currentPeriodEndSeconds,
+          cancel_at_period_end: true,
+          price_id: "price_athlete",
+          unit_amount: 1990,
+          currency: "eur",
+          tier: "athlete",
+        },
+      ],
+    });
+}
+
+const NOW_SECONDS = Math.floor(Date.now() / 1000);
+const ONE_DAY = 24 * 60 * 60;
 
 // ---------------------------------------------------------------------------
 // Setup / teardown
@@ -293,5 +355,94 @@ describe("requireEntitlement('athlete') — past_due subscription", () => {
     // The sentinel 200 with { ok: true } must never be sent
     expect(res.status).not.toBe(200);
     expect(res.body.ok).toBeUndefined();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Tests: reconcileEntitlement with a cancel_at_period_end subscription
+//
+// A user who cancels but still has `cancel_at_period_end: true` keeps access
+// until `current_period_end` passes. The grace period must stay OPEN while the
+// period end is in the future and CLOSE once it lapses — even if the Stripe
+// `customer.subscription.deleted` webhook is delayed and the synced row is
+// still flagged `active`.
+// ---------------------------------------------------------------------------
+
+describe("reconcileEntitlement — cancel_at_period_end (grace period)", () => {
+  it("keeps the subscribed tier while current_period_end is in the future", async () => {
+    stubCancellingSubscription(NOW_SECONDS + 5 * ONE_DAY);
+
+    const tier = await reconcileEntitlement(makeCancellingAthleteUser());
+
+    expect(tier).toBe("athlete");
+  });
+
+  it("downgrades to 'free' once current_period_end has passed", async () => {
+    stubCancellingSubscription(NOW_SECONDS - ONE_DAY);
+
+    const tier = await reconcileEntitlement(makeCancellingAthleteUser());
+
+    expect(tier).toBe("free");
+  });
+
+  it("writes the 'free' correction back when the grace period lapses", async () => {
+    stubCancellingSubscription(NOW_SECONDS - ONE_DAY);
+
+    await reconcileEntitlement(makeCancellingAthleteUser());
+
+    const { db } = await import("@workspace/db");
+    expect(db.update).toHaveBeenCalled();
+    expect(vi.mocked(dbUpdateChain.set)).toHaveBeenCalledWith(
+      expect.objectContaining({ entitlement: "free" }),
+    );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Tests: requireEntitlement middleware with a cancel_at_period_end subscription
+// ---------------------------------------------------------------------------
+
+describe("requireEntitlement('athlete') — cancel_at_period_end (grace period)", () => {
+  function buildApp(
+    user: ReturnType<typeof makeCancellingAthleteUser>,
+    requiredTier: EntitlementTier,
+  ) {
+    const app = express();
+    app.use(express.json());
+
+    app.use((req: Request, _res: Response, next: NextFunction) => {
+      req.dbUser = user;
+      next();
+    });
+
+    app.get(
+      "/premium",
+      requireEntitlement(requiredTier),
+      (_req: Request, res: Response) => {
+        res.json({ ok: true });
+      },
+    );
+
+    return supertest(app);
+  }
+
+  it("returns 200 while still inside the grace period", async () => {
+    stubCancellingSubscription(NOW_SECONDS + 5 * ONE_DAY);
+    const client = buildApp(makeCancellingAthleteUser(), "athlete");
+
+    const res = await client.get("/premium");
+
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ ok: true });
+  });
+
+  it("returns 402 once the grace period has lapsed", async () => {
+    stubCancellingSubscription(NOW_SECONDS - ONE_DAY);
+    const client = buildApp(makeCancellingAthleteUser(), "athlete");
+
+    const res = await client.get("/premium");
+
+    expect(res.status).toBe(402);
+    expect(res.body).toMatchObject({ error: "upgrade_required" });
   });
 });

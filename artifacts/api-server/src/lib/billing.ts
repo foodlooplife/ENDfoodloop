@@ -58,6 +58,32 @@ function higherTier(a: EntitlementTier, b: EntitlementTier): EntitlementTier {
 }
 
 /**
+ * Resolves the entitling tier carried by an active/trialing Stripe subscription
+ * row, applying a lazy grace-period cutoff for cancelled subscriptions.
+ *
+ * When a user cancels with `cancel_at_period_end = true`, Stripe keeps the
+ * subscription `active` until `current_period_end` passes, then transitions it
+ * to `canceled` (and fires `customer.subscription.deleted`). Normally the synced
+ * `stripe` schema reflects that promptly, but if the webhook is delayed or lost
+ * the row can linger as `active` with a `current_period_end` already in the
+ * past. This guard ensures such a lapsed grace period downgrades to "free"
+ * immediately — access stays open *during* the grace period and closes once it
+ * lapses. Non-cancelling subscriptions are unaffected (their period_end is just
+ * the next renewal date and is refreshed by renewal webhooks).
+ */
+function stripeRowTier(row: ActiveSubRow | null): EntitlementTier {
+  if (!row || !isEntitlementTier(row.tier)) return "free";
+  if (
+    row.cancel_at_period_end === true &&
+    row.current_period_end != null &&
+    row.current_period_end * 1000 <= Date.now()
+  ) {
+    return "free";
+  }
+  return row.tier;
+}
+
+/**
  * Returns true when the local `stripe` schema has been provisioned (i.e. the
  * integration has been connected and migrations have run at least once).
  */
@@ -435,8 +461,7 @@ export async function reconcileEntitlement(
 
   if (user.stripeCustomerId && (await stripeSchemaReady())) {
     const row = await activeSubscriptionForCustomer(user.stripeCustomerId);
-    stripeTier =
-      row && isEntitlementTier(row.tier) ? row.tier : "free";
+    stripeTier = stripeRowTier(row);
     const subId = row?.subscription_id ?? null;
 
     if (user.stripeSubscriptionId !== subId) {
