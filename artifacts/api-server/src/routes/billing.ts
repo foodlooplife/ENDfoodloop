@@ -38,6 +38,15 @@ billingReturnRouter.get("/return", (req, res) => {
   const safeRedirect =
     redirect && /^[a-z][a-z0-9+.-]*:\/\//i.test(redirect) ? redirect : null;
 
+  // On a successful checkout, append ?success=1 to the deep-link so the app
+  // can show the "features unlocked" confirmation card on return.
+  const finalRedirect =
+    status === "success" && safeRedirect
+      ? safeRedirect.includes("?")
+        ? `${safeRedirect}&success=1`
+        : `${safeRedirect}?success=1`
+      : safeRedirect;
+
   // HTML-encode the redirect URL before embedding it in HTML attributes to
   // prevent attribute injection. JSON.stringify already makes the <script>
   // safe; we need explicit encoding for the href and meta content.
@@ -48,7 +57,7 @@ billingReturnRouter.get("/return", (req, res) => {
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;");
   }
-  const safeHtml = safeRedirect ? htmlAttr(safeRedirect) : null;
+  const safeHtml = finalRedirect ? htmlAttr(finalRedirect) : null;
 
   const heading =
     status === "cancel" ? "Vorgang abgebrochen" : "Vielen Dank!";
@@ -81,9 +90,9 @@ ${safeHtml ? `<meta http-equiv="refresh" content="0;url=${safeHtml}" />` : ""}
     <p>${sub}</p>
     ${safeHtml ? `<a href="${safeHtml}">Zurück zur App</a>` : ""}
   </div>
-  ${safeRedirect ? `<script>
+  ${finalRedirect ? `<script>
   (function(){
-    var target=${JSON.stringify(safeRedirect)};
+    var target=${JSON.stringify(finalRedirect)};
     // Attempt location.replace immediately; ASWebAuthenticationSession
     // intercepts the custom-scheme navigation and closes the in-app browser.
     try { location.replace(target); } catch(e){}

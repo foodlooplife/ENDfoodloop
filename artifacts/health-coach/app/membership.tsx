@@ -15,11 +15,12 @@ import type {
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import * as Linking from "expo-linking";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Animated,
   Platform,
   Pressable,
   ScrollView,
@@ -67,6 +68,162 @@ const TIER_META: Record<
   },
 };
 
+/** The 2–3 newly unlocked features shown in the post-upgrade confirmation card. */
+const UNLOCK_FEATURES: Partial<Record<EntitlementTier, string[]>> = {
+  athlete: [
+    "Voller AI-Coach mit täglichem Zusammenfassung",
+    "Trainings-Kalibrierung & Belastungssteuerung",
+    "Vollständige Säulen-Protokoll-Schritte",
+  ],
+  longevity: [
+    "Longevity-Protokolle & Biohacking",
+    "Vollständige Ernährungsplattform",
+    "Priorisierte Coach-Empfehlungen",
+  ],
+};
+
+const UNLOCK_DISMISS_MS = 4000;
+
+function UnlockCard({
+  tier,
+  planName,
+  onDismiss,
+}: {
+  tier: EntitlementTier;
+  planName: string;
+  onDismiss: () => void;
+}) {
+  const c = useColors();
+  const opacity = useRef(new Animated.Value(0)).current;
+  const features = UNLOCK_FEATURES[tier] ?? [];
+
+  useEffect(() => {
+    Animated.timing(opacity, {
+      toValue: 1,
+      duration: 300,
+      useNativeDriver: true,
+    }).start();
+
+    const timer = setTimeout(() => {
+      Animated.timing(opacity, {
+        toValue: 0,
+        duration: 300,
+        useNativeDriver: true,
+      }).start(onDismiss);
+    }, UNLOCK_DISMISS_MS);
+
+    return () => clearTimeout(timer);
+  }, [opacity, onDismiss]);
+
+  return (
+    <Animated.View style={{ opacity, marginBottom: 16 }}>
+      <Pressable
+        onPress={() => {
+          tapFeedback();
+          Animated.timing(opacity, {
+            toValue: 0,
+            duration: 200,
+            useNativeDriver: true,
+          }).start(onDismiss);
+        }}
+      >
+        <View
+          style={{
+            backgroundColor: c.ink,
+            borderRadius: 18,
+            padding: 20,
+            gap: 12,
+          }}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+            <View
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 11,
+                backgroundColor: withAlpha("#FFFFFF", 0.15),
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Feather name="unlock" size={18} color="#fff" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text
+                style={{
+                  fontFamily: "Inter_700Bold",
+                  fontSize: 16,
+                  color: "#fff",
+                  letterSpacing: -0.3,
+                }}
+              >
+                Willkommen bei {planName}!
+              </Text>
+              <Text
+                style={{
+                  fontFamily: "Inter_400Regular",
+                  fontSize: 12,
+                  color: withAlpha("#FFFFFF", 0.65),
+                  marginTop: 2,
+                }}
+              >
+                Diese Features sind jetzt freigeschaltet:
+              </Text>
+            </View>
+            <Feather name="x" size={16} color={withAlpha("#FFFFFF", 0.5)} />
+          </View>
+
+          <View style={{ gap: 8 }}>
+            {features.map((f) => (
+              <View
+                key={f}
+                style={{ flexDirection: "row", alignItems: "flex-start", gap: 10 }}
+              >
+                <View
+                  style={{
+                    width: 20,
+                    height: 20,
+                    borderRadius: 6,
+                    backgroundColor: withAlpha("#FFFFFF", 0.15),
+                    alignItems: "center",
+                    justifyContent: "center",
+                    marginTop: 1,
+                  }}
+                >
+                  <Feather name="check" size={12} color="#fff" />
+                </View>
+                <Text
+                  style={{
+                    flex: 1,
+                    fontFamily: "Inter_500Medium",
+                    fontSize: 13.5,
+                    color: withAlpha("#FFFFFF", 0.9),
+                    lineHeight: 20,
+                  }}
+                >
+                  {f}
+                </Text>
+              </View>
+            ))}
+          </View>
+
+          <Text
+            style={{
+              fontFamily: "Inter_400Regular",
+              fontSize: 11,
+              color: withAlpha("#FFFFFF", 0.4),
+              textAlign: "center",
+              marginTop: 2,
+            }}
+          >
+            Tippe zum Schließen
+          </Text>
+        </View>
+      </Pressable>
+    </Animated.View>
+  );
+}
+
 function formatPrice(p: BillingPrice): string {
   if (p.unitAmount == null) return "—";
   const amount = (p.unitAmount / 100).toLocaleString("de-DE", {
@@ -90,6 +247,7 @@ export default function MembershipScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const params = useLocalSearchParams<{ success?: string }>();
 
   const plansQuery = useGetBillingPlans();
   const subQuery = useGetBillingSubscription();
@@ -101,6 +259,17 @@ export default function MembershipScreen() {
   const [busyTier, setBusyTier] = useState<EntitlementTier | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showUnlock, setShowUnlock] = useState(false);
+
+  // Reactively detect the ?success=1 param — it can arrive after mount
+  // when the membership screen is already open during checkout.
+  useEffect(() => {
+    const raw = params.success;
+    const val = Array.isArray(raw) ? raw[0] : raw;
+    if (val === "1") {
+      setShowUnlock(true);
+    }
+  }, [params.success]);
 
   const configured = plansQuery.data?.configured ?? false;
   const currentTier = plansQuery.data?.currentTier ?? "free";
@@ -121,6 +290,8 @@ export default function MembershipScreen() {
    * This eliminates the race condition where the webhook hasn't arrived yet,
    * which would leave the user seeing "Free" after a successful payment.
    * We fall back to a plain cache invalidation if the sync call fails.
+   * Also shows the unlock card immediately on the native checkout path,
+   * independent of router param timing.
    */
   const syncAndRefresh = useCallback(async () => {
     setSyncing(true);
@@ -131,6 +302,10 @@ export default function MembershipScreen() {
       refresh();
     } finally {
       setSyncing(false);
+      // Show the unlock confirmation card as soon as checkout succeeds.
+      // This is the authoritative trigger on native (ASWebAuthenticationSession
+      // path) where the router may not have processed the deep-link params yet.
+      setShowUnlock(true);
     }
   }, [syncEntitlement, refresh]);
 
@@ -225,6 +400,20 @@ export default function MembershipScreen() {
         >
           Wähle den Plan, der zu deinen Zielen passt. Jederzeit kündbar.
         </Text>
+
+        {/* Post-upgrade unlock confirmation card */}
+        {showUnlock && currentTier !== "free" ? (
+          <View style={{ marginTop: 18 }}>
+            <UnlockCard
+              tier={currentTier}
+              planName={
+                plans.find((p) => p.tier === currentTier)?.name ??
+                (currentTier === "athlete" ? "Athlete" : "Longevity")
+              }
+              onDismiss={() => setShowUnlock(false)}
+            />
+          </View>
+        ) : null}
 
         {/* Current plan hero */}
         <Card style={{ marginTop: 18, backgroundColor: c.ink }}>
