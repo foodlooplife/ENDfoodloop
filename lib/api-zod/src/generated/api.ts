@@ -282,6 +282,29 @@ export const GrantConsentResponse = zod.object({
 
 
 /**
+ * Directly queries the Stripe API (not the webhook-synced local DB) to resolve the user's current subscription, updates the entitlement on the server, and returns the resulting tier. Call this right after the checkout browser session closes to eliminate the webhook race condition.
+ * @summary Force-reconcile subscription from Stripe API
+ */
+export const SyncBillingEntitlementResponse = zod.object({
+  "configured": zod.boolean().describe('Whether the Stripe integration is connected in this environment'),
+  "currentTier": zod.enum(['free', 'athlete', 'longevity']).describe('Subscription entitlement tier'),
+  "plans": zod.array(zod.object({
+  "tier": zod.enum(['free', 'athlete', 'longevity']).describe('Subscription entitlement tier'),
+  "name": zod.string(),
+  "description": zod.string().nullish(),
+  "prices": zod.array(zod.object({
+  "id": zod.string(),
+  "unitAmount": zod.number().nullish().describe('Price in the smallest currency unit (e.g. cents)'),
+  "currency": zod.string(),
+  "interval": zod.string().nullish().describe('Recurring interval (month\/year)'),
+  "intervalCount": zod.number().nullish()
+})),
+  "current": zod.boolean().describe('Whether this is the user\'s currently active tier')
+}))
+})
+
+
+/**
  * Returns a Stripe billing portal URL where the user can manage their subscription, payment methods, view invoices and request cancellation.
  * @summary Create a Stripe billing portal session
  */

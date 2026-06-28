@@ -1200,6 +1200,77 @@ export const useGrantConsent = <TError = ErrorType<ErrorResponse>,
       return useMutation(getGrantConsentMutationOptions(options));
     }
 
+export const getSyncBillingEntitlementUrl = () => {
+
+
+
+
+  return `/api/billing/sync`
+}
+
+/**
+ * Directly queries the Stripe API (not the webhook-synced local DB) to resolve the user's current subscription, updates the entitlement on the server, and returns the resulting tier. Call this right after the checkout browser session closes to eliminate the webhook race condition.
+ * @summary Force-reconcile subscription from Stripe API
+ */
+export const syncBillingEntitlement = async ( options?: RequestInit): Promise<BillingPlansResponse> => {
+
+  return customFetch<BillingPlansResponse>(getSyncBillingEntitlementUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getSyncBillingEntitlementMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof syncBillingEntitlement>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof syncBillingEntitlement>>, TError,void, TContext> => {
+
+const mutationKey = ['syncBillingEntitlement'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof syncBillingEntitlement>>, void> = () => {
+
+
+          return  syncBillingEntitlement(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SyncBillingEntitlementMutationResult = NonNullable<Awaited<ReturnType<typeof syncBillingEntitlement>>>
+
+    export type SyncBillingEntitlementMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Force-reconcile subscription from Stripe API
+ */
+export const useSyncBillingEntitlement = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof syncBillingEntitlement>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof syncBillingEntitlement>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getSyncBillingEntitlementMutationOptions(options));
+    }
+
 export const getCreateBillingPortalUrl = () => {
 
 

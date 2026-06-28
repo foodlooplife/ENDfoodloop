@@ -6,6 +6,7 @@ import {
   useCreateBillingPortal,
   useGetBillingPlans,
   useGetBillingSubscription,
+  useSyncBillingEntitlement,
 } from "@workspace/api-client-react";
 import type {
   BillingPlan,
@@ -95,7 +96,10 @@ export default function MembershipScreen() {
   const checkout = useCreateBillingCheckout();
   const portal = useCreateBillingPortal();
 
+  const syncEntitlement = useSyncBillingEntitlement();
+
   const [busyTier, setBusyTier] = useState<EntitlementTier | null>(null);
+  const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const configured = plansQuery.data?.configured ?? false;
@@ -111,16 +115,43 @@ export default function MembershipScreen() {
     queryClient.invalidateQueries({ queryKey: getGetBillingSubscriptionQueryKey() });
   }, [queryClient]);
 
+  /**
+   * After the checkout browser session closes, we call POST /billing/sync
+   * which queries the Stripe API directly (not the webhook-synced local DB).
+   * This eliminates the race condition where the webhook hasn't arrived yet,
+   * which would leave the user seeing "Free" after a successful payment.
+   * We fall back to a plain cache invalidation if the sync call fails.
+   */
+  const syncAndRefresh = useCallback(async () => {
+    setSyncing(true);
+    try {
+      await syncEntitlement.mutateAsync();
+      refresh();
+    } catch {
+      refresh();
+    } finally {
+      setSyncing(false);
+    }
+  }, [syncEntitlement, refresh]);
+
   const openInBrowser = useCallback(
-    async (url: string, returnUrl: string) => {
+    async (url: string, returnUrl: string, isCheckout = false) => {
       if (Platform.OS === "web") {
         window.location.href = url;
         return;
       }
-      await WebBrowser.openAuthSessionAsync(url, returnUrl);
-      refresh();
+      const result = await WebBrowser.openAuthSessionAsync(url, returnUrl);
+      // On success the browser was redirected to our custom scheme (the
+      // ASWebAuthenticationSession intercepted it). Run the direct-Stripe sync
+      // to pick up the new subscription immediately, before the webhook fires.
+      // On cancel (user dismissed), just refresh from the local DB cache.
+      if (result.type === "success" && isCheckout) {
+        await syncAndRefresh();
+      } else {
+        refresh();
+      }
     },
-    [refresh],
+    [refresh, syncAndRefresh],
   );
 
   const onSubscribe = useCallback(
@@ -142,7 +173,7 @@ export default function MembershipScreen() {
             cancelUrl: appTarget,
           },
         });
-        await openInBrowser(url, appTarget);
+        await openInBrowser(url, appTarget, true);
       } catch {
         setError("Checkout konnte nicht gestartet werden. Bitte erneut versuchen.");
       } finally {
@@ -159,7 +190,7 @@ export default function MembershipScreen() {
     try {
       const appTarget = Linking.createURL("/membership");
       const { url } = await portal.mutateAsync({ data: { returnUrl: appTarget } });
-      await openInBrowser(url, appTarget);
+      await openInBrowser(url, appTarget, false);
     } catch {
       setError("Verwaltung konnte nicht geöffnet werden. Bitte erneut versuchen.");
     } finally {
@@ -311,6 +342,15 @@ export default function MembershipScreen() {
               </View>
             </Card>
           </Pressable>
+        ) : null}
+
+        {syncing ? (
+          <Card style={{ marginTop: 12, flexDirection: "row", gap: 12, alignItems: "center" }}>
+            <ActivityIndicator size="small" color={c.ink} />
+            <Text style={{ flex: 1, fontFamily: "Inter_500Medium", fontSize: 13, color: c.ink, lineHeight: 19 }}>
+              Abo wird aktualisiert…
+            </Text>
+          </Card>
         ) : null}
 
         {!configured ? (

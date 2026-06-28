@@ -14,6 +14,7 @@ import {
 } from "../lib/stripeClient";
 import {
   reconcileEntitlement,
+  reconcileEntitlementFromStripe,
   listPlans,
   getSubscriptionDetail,
   listInvoices,
@@ -36,6 +37,19 @@ billingReturnRouter.get("/return", (req, res) => {
 
   const safeRedirect =
     redirect && /^[a-z][a-z0-9+.-]*:\/\//i.test(redirect) ? redirect : null;
+
+  // HTML-encode the redirect URL before embedding it in HTML attributes to
+  // prevent attribute injection. JSON.stringify already makes the <script>
+  // safe; we need explicit encoding for the href and meta content.
+  function htmlAttr(s: string): string {
+    return s
+      .replace(/&/g, "&amp;")
+      .replace(/"/g, "&quot;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+  }
+  const safeHtml = safeRedirect ? htmlAttr(safeRedirect) : null;
+
   const heading =
     status === "cancel" ? "Vorgang abgebrochen" : "Vielen Dank!";
   const sub =
@@ -49,7 +63,7 @@ billingReturnRouter.get("/return", (req, res) => {
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-${safeRedirect ? `<meta http-equiv="refresh" content="0;url=${safeRedirect}" />` : ""}
+${safeHtml ? `<meta http-equiv="refresh" content="0;url=${safeHtml}" />` : ""}
 <title>FoodLoop</title>
 <style>
   body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
@@ -65,9 +79,19 @@ ${safeRedirect ? `<meta http-equiv="refresh" content="0;url=${safeRedirect}" />`
   <div class="card">
     <h1>${heading}</h1>
     <p>${sub}</p>
-    ${safeRedirect ? `<a href="${safeRedirect}">Zurück zur App</a>` : ""}
+    ${safeHtml ? `<a href="${safeHtml}">Zurück zur App</a>` : ""}
   </div>
-  ${safeRedirect ? `<script>setTimeout(function(){location.replace(${JSON.stringify(safeRedirect)})},150)</script>` : ""}
+  ${safeRedirect ? `<script>
+  (function(){
+    var target=${JSON.stringify(safeRedirect)};
+    // Attempt location.replace immediately; ASWebAuthenticationSession
+    // intercepts the custom-scheme navigation and closes the in-app browser.
+    try { location.replace(target); } catch(e){}
+    // Belt-and-suspenders: also try after a short delay in case the above
+    // was blocked by the browser's same-origin guard on first render.
+    setTimeout(function(){ try { location.replace(target); } catch(e){} }, 250);
+  })();
+  </script>` : ""}
 </body>
 </html>`);
 });
@@ -91,6 +115,39 @@ function bridgeUrl(status: string, appTarget?: string | null): string | undefine
   if (appTarget) u.searchParams.set("redirect", appTarget);
   return u.toString();
 }
+
+/**
+ * POST /billing/sync — force-reconciles entitlement directly from the Stripe
+ * API (bypasses the webhook-synced local DB). Called immediately after the
+ * checkout in-app browser closes to defeat the webhook race condition.
+ * Returns the same shape as GET /billing/plans so the client can reuse the
+ * existing cache key.
+ */
+router.post("/sync", async (req, res) => {
+  const user = req.dbUser!;
+  try {
+    const currentTier = await reconcileEntitlementFromStripe(user);
+    const configured = isStripeConfigured();
+    const plans = await listPlans();
+    const data = GetBillingPlansResponse.parse({
+      configured,
+      currentTier,
+      plans: plans.map((p) => ({
+        tier: p.tier,
+        name: p.name,
+        description: p.description,
+        prices: p.prices,
+        current: p.tier === currentTier,
+      })),
+    });
+    res.json(data);
+  } catch (err) {
+    req.log?.error({ err }, "billing sync failed");
+    res
+      .status(500)
+      .json({ error: "sync_error", message: "Synchronisation fehlgeschlagen." });
+  }
+});
 
 router.get("/plans", async (req, res) => {
   const user = req.dbUser!;

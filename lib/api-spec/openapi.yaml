@@ -381,6 +381,29 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /billing/sync:
+    post:
+      operationId: syncBillingEntitlement
+      tags: [billing]
+      summary: Force-reconcile subscription from Stripe API
+      description: >-
+        Directly queries the Stripe API (not the webhook-synced local DB) to
+        resolve the user's current subscription, updates the entitlement on
+        the server, and returns the resulting tier. Call this right after the
+        checkout browser session closes to eliminate the webhook race condition.
+      responses:
+        "200":
+          description: Reconciled tier
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingPlansResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /billing/portal:
     post:
       operationId: createBillingPortal

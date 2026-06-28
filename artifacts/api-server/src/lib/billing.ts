@@ -206,6 +206,91 @@ export async function reconcileEntitlement(
   return tier;
 }
 
+/**
+ * Resolves entitlement by querying the **live Stripe API** directly (not the
+ * webhook-synced local `stripe` schema). Use this on the success return path
+ * from the checkout in-app browser to eliminate the webhook race condition —
+ * the app calls this immediately after the browser closes, before the webhook
+ * has had time to arrive and be processed.
+ *
+ * The function lists the customer's active subscriptions from Stripe, maps
+ * the first entitled one to a tier via product metadata, persists the result,
+ * and returns the new tier.
+ */
+export async function reconcileEntitlementFromStripe(
+  user: User,
+): Promise<EntitlementTier> {
+  if (!user.stripeCustomerId || !isStripeConfigured()) {
+    return reconcileEntitlement(user);
+  }
+
+  try {
+    const stripe = await getUncachableStripeClient();
+    const subs = await stripe.subscriptions.list({
+      customer: user.stripeCustomerId,
+      status: "active",
+      expand: ["data.items.data.price.product"],
+      limit: 5,
+    });
+
+    let tier: EntitlementTier = "free";
+    let subId: string | null = null;
+
+    for (const sub of subs.data) {
+      for (const item of sub.items.data) {
+        const product = item.price.product;
+        if (typeof product === "object" && "metadata" in product) {
+          const t = (product as { metadata: Record<string, string> }).metadata
+            .tier;
+          if (isEntitlementTier(t) && t !== "free") {
+            tier = t;
+            subId = sub.id;
+            break;
+          }
+        }
+      }
+      if (tier !== "free") break;
+    }
+
+    // Also check trialing subscriptions
+    if (tier === "free") {
+      const trialSubs = await stripe.subscriptions.list({
+        customer: user.stripeCustomerId,
+        status: "trialing",
+        expand: ["data.items.data.price.product"],
+        limit: 5,
+      });
+      for (const sub of trialSubs.data) {
+        for (const item of sub.items.data) {
+          const product = item.price.product;
+          if (typeof product === "object" && "metadata" in product) {
+            const t = (product as { metadata: Record<string, string> }).metadata
+              .tier;
+            if (isEntitlementTier(t) && t !== "free") {
+              tier = t;
+              subId = sub.id;
+              break;
+            }
+          }
+        }
+        if (tier !== "free") break;
+      }
+    }
+
+    if (user.entitlement !== tier || user.stripeSubscriptionId !== subId) {
+      await db
+        .update(usersTable)
+        .set({ entitlement: tier, stripeSubscriptionId: subId })
+        .where(eq(usersTable.id, user.id));
+    }
+
+    return tier;
+  } catch {
+    // Fall back to the DB-synced path if Stripe API call fails
+    return reconcileEntitlement(user);
+  }
+}
+
 export interface PlanPrice {
   id: string;
   unitAmount: number | null;
