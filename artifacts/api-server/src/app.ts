@@ -17,6 +17,7 @@ import {
 import router from "./routes";
 import { logger } from "./lib/logger";
 import { WebhookHandlers } from "./lib/webhookHandlers";
+import { handleRevenueCatWebhook } from "./lib/billing";
 
 const app: Express = express();
 
@@ -69,6 +70,43 @@ app.post(
 app.use(cors({ credentials: true, origin: true }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
+// RevenueCat webhook — processes store subscription lifecycle events
+// (purchases, renewals, cancellations, refunds, expirations).
+//
+// Auth: fail-closed. REVENUECAT_WEBHOOK_AUTH_TOKEN MUST be set in env vars or
+// the endpoint returns 503 (unconfigured). When set, RevenueCat must send it
+// as the Bearer token in the Authorization header (configured in the RC
+// dashboard under "Webhooks → Authorization header"). Requests without a valid
+// token are rejected with 401.
+app.post("/api/revenuecat/webhook", async (req, res) => {
+  const expectedToken = process.env.REVENUECAT_WEBHOOK_AUTH_TOKEN;
+
+  // Fail-closed: reject all requests when the shared secret is not configured.
+  if (!expectedToken) {
+    logger.warn("RevenueCat webhook received but REVENUECAT_WEBHOOK_AUTH_TOKEN is not set — rejecting");
+    res.status(503).send("Webhook not configured");
+    return;
+  }
+
+  const authHeader = req.headers["authorization"] ?? "";
+  const token = authHeader.startsWith("Bearer ")
+    ? authHeader.slice(7)
+    : authHeader;
+
+  if (!token || token !== expectedToken) {
+    res.status(401).send("Unauthorized");
+    return;
+  }
+
+  try {
+    await handleRevenueCatWebhook(req.body as Record<string, unknown>);
+    res.json({ received: true });
+  } catch (err) {
+    logger.error({ err }, "RevenueCat webhook processing failed");
+    res.status(500).send("Webhook Error");
+  }
+});
 
 // Resolve the publishable key from the incoming request host so the same
 // server can serve multiple Clerk custom domains. getClerkProxyHost is shared

@@ -8,17 +8,25 @@ import {
   type EntitlementTier,
 } from "@workspace/db";
 import { getUncachableStripeClient, isStripeConfigured } from "./stripeClient";
+import { getSubscriberInfo, resolveRCTier } from "./revenueCatClient";
+import { logger } from "./logger";
 
 /**
  * Billing / entitlement service.
  *
- * The single source of truth for what a user is paying for is Stripe, mirrored
- * locally into the `stripe` schema by stripe-replit-sync (kept fresh by
- * webhooks). We DERIVE the entitlement tier from that synced data at request
- * time (`reconcileEntitlement`) and denormalize the result onto `users`
- * (`entitlement`, `stripeSubscriptionId`) plus record a `purchases` row, so the
- * rest of the app can gate cheaply on `users.entitlement` without re-querying
- * Stripe. We never compute entitlement inside the webhook handler itself.
+ * The effective entitlement tier is the HIGHEST of:
+ *   1. Stripe — mirrored locally into the `stripe` schema by stripe-replit-sync
+ *      (kept fresh by webhooks). Reconciled at request time via
+ *      `reconcileEntitlement` and denormalized onto `users.entitlement`.
+ *   2. Store (RevenueCat / App Store / Google Play) — cached on
+ *      `users.storeEntitlement` / `users.storeEntitlementExpiresAt`, set by
+ *      the RevenueCat webhook handler. A lazy re-check in reconcileEntitlement
+ *      ensures an expired `storeEntitlementExpiresAt` never counts, even when
+ *      a webhook was missed.
+ *
+ * Cancellation / refund events downgrade gating promptly via the webhook
+ * handler (`handleRevenueCatWebhook`). Any residual stale cache is cleared by
+ * the lazy expiry check on every subsequent authenticated request.
  */
 
 const ENTITLED_STATUSES = ["active", "trialing"];
@@ -37,6 +45,16 @@ interface ActiveSubRow {
 
 function isEntitlementTier(value: string | null): value is EntitlementTier {
   return value === "free" || value === "athlete" || value === "longevity";
+}
+
+const TIER_RANK: Record<EntitlementTier, number> = {
+  free: 0,
+  athlete: 1,
+  longevity: 2,
+};
+
+function higherTier(a: EntitlementTier, b: EntitlementTier): EntitlementTier {
+  return TIER_RANK[a] >= TIER_RANK[b] ? a : b;
 }
 
 /**
@@ -168,42 +186,289 @@ async function recordSubscriptionPurchase(
   });
 }
 
+// ---------------------------------------------------------------------------
+// Store entitlement (RevenueCat / App Store / Google Play)
+// ---------------------------------------------------------------------------
+
+/**
+ * Resolves the user's effective store entitlement tier by applying a lazy
+ * expiry check to the cached `storeEntitlement` / `storeEntitlementExpiresAt`
+ * columns.
+ *
+ * - If `storeEntitlementExpiresAt` is in the past → the subscription has
+ *   lapsed (possibly with a missed webhook). Clear the cached columns and
+ *   return "free" so gating is enforced immediately.
+ * - If the entitlement is still valid → return the cached tier.
+ * - If no store entitlement is recorded → return "free".
+ *
+ * This is the "lightweight lazy re-check" described in the task: it adds zero
+ * external calls and runs on every authenticated request via reconcileEntitlement.
+ */
+async function lazyCheckStoreEntitlement(user: User): Promise<EntitlementTier> {
+  if (!user.storeEntitlement) return "free";
+
+  const expiresAt = user.storeEntitlementExpiresAt;
+
+  // Treat as expired if expiry is set and has passed.
+  if (expiresAt !== null && expiresAt <= new Date()) {
+    await db
+      .update(usersTable)
+      .set({ storeEntitlement: null, storeEntitlementExpiresAt: null })
+      .where(eq(usersTable.id, user.id));
+    return "free";
+  }
+
+  const tier = user.storeEntitlement;
+  return isEntitlementTier(tier) ? tier : "free";
+}
+
+/**
+ * Persists a store entitlement grant from a RevenueCat webhook event.
+ * Called by `handleRevenueCatWebhook` for purchase/renewal events.
+ */
+async function grantStoreEntitlement(
+  userId: string,
+  tier: EntitlementTier,
+  expiresAt: Date | null,
+): Promise<void> {
+  await db
+    .update(usersTable)
+    .set({ storeEntitlement: tier, storeEntitlementExpiresAt: expiresAt })
+    .where(eq(usersTable.id, userId));
+}
+
+/**
+ * Clears the cached store entitlement immediately. Called by
+ * `handleRevenueCatWebhook` for EXPIRATION and REFUND events.
+ */
+async function revokeStoreEntitlement(userId: string): Promise<void> {
+  await db
+    .update(usersTable)
+    .set({ storeEntitlement: null, storeEntitlementExpiresAt: null })
+    .where(eq(usersTable.id, userId));
+}
+
+// ---------------------------------------------------------------------------
+// RevenueCat webhook payload types
+// ---------------------------------------------------------------------------
+
+interface RCWebhookEvent {
+  type: string;
+  app_user_id: string;
+  original_app_user_id?: string;
+  entitlement_id?: string | null;
+  entitlement_ids?: string[] | null;
+  expiration_at_ms?: number | null;
+  product_id?: string | null;
+  store?: string;
+}
+
+interface RCWebhookBody {
+  api_version?: string;
+  event?: RCWebhookEvent;
+}
+
+/**
+ * Grants events: the user purchased or renewed a subscription. Set the store
+ * entitlement using the event's expiry.
+ */
+const RC_GRANT_EVENTS = new Set([
+  "INITIAL_PURCHASE",
+  "RENEWAL",
+  "PRODUCT_CHANGE",
+  "UNCANCELLATION",
+  "TRANSFER",
+]);
+
+/**
+ * Cancellation events: the subscription was cancelled but remains valid until
+ * `expiration_at_ms`. We update the expiry so the lazy check handles the
+ * cutoff correctly (the entitlement itself stays set until the period ends).
+ */
+const RC_CANCEL_EVENTS = new Set(["CANCELLATION"]);
+
+/**
+ * Revocation events: access should be removed immediately.
+ */
+const RC_REVOKE_EVENTS = new Set([
+  "EXPIRATION",
+  "REFUND",
+  "SUBSCRIBER_DELETED",
+]);
+
+/**
+ * Processes a verified RevenueCat webhook body.
+ *
+ * Resolves the `app_user_id` to one of our `users` rows (the app should
+ * identify RC customers using the internal user UUID so the two IDs match
+ * directly). Applies the appropriate grant / update / revoke to the cached
+ * store entitlement columns so gating is updated without waiting for the next
+ * request.
+ *
+ * Signature / auth verification is done by the webhook route handler in
+ * `app.ts` BEFORE this function is called.
+ */
+export async function handleRevenueCatWebhook(
+  body: RCWebhookBody,
+): Promise<void> {
+  const event = body.event;
+  if (!event) return;
+
+  const { type, app_user_id, original_app_user_id } = event;
+
+  // Resolve the app_user_id to our users table. We try both the aliased id
+  // and the original id (RC can alias users).
+  const candidates = [app_user_id, original_app_user_id].filter(
+    (id): id is string => typeof id === "string" && id.length > 0,
+  );
+
+  let user: User | undefined;
+  for (const candidate of candidates) {
+    const rows = await db
+      .select()
+      .from(usersTable)
+      .where(eq(usersTable.id, candidate))
+      .limit(1);
+    if (rows[0]) {
+      user = rows[0];
+      break;
+    }
+  }
+
+  if (!user) {
+    // Unknown user — log at debug level and skip silently.
+    logger.debug(
+      { type, app_user_id, original_app_user_id },
+      "RevenueCat webhook: no matching user found",
+    );
+    return;
+  }
+
+  // Determine which FoodLoop tier this entitlement maps to.
+  const entitlementIds = [
+    ...(event.entitlement_ids ?? []),
+    event.entitlement_id,
+  ].filter((id): id is string => typeof id === "string" && id.length > 0);
+
+  // Pick the highest-ranked recognised tier from the entitlement list.
+  let tier: EntitlementTier = "free";
+  for (const id of entitlementIds) {
+    if (isEntitlementTier(id) && TIER_RANK[id] > TIER_RANK[tier]) {
+      tier = id;
+    }
+  }
+
+  const expiresAtMs = event.expiration_at_ms;
+  const expiresAt =
+    typeof expiresAtMs === "number" && expiresAtMs > 0
+      ? new Date(expiresAtMs)
+      : null;
+
+  if (RC_GRANT_EVENTS.has(type)) {
+    if (tier === "free") {
+      // No recognised entitlement in the payload — skip without clearing
+      // (another entitlement for a different tier may still be active).
+      logger.debug(
+        { type, app_user_id: user.id, entitlementIds },
+        "RevenueCat grant event with no recognised tier — skipped",
+      );
+      return;
+    }
+    await grantStoreEntitlement(user.id, tier, expiresAt);
+    logger.info(
+      { type, userId: user.id, tier, expiresAt },
+      "RevenueCat: store entitlement granted",
+    );
+  } else if (RC_CANCEL_EVENTS.has(type)) {
+    // Subscription was cancelled. Access is still valid until expiresAt.
+    // Update the expiry so the lazy check enforces the cutoff even if the
+    // EXPIRATION webhook is lost.
+    if (user.storeEntitlement) {
+      await db
+        .update(usersTable)
+        .set({ storeEntitlementExpiresAt: expiresAt })
+        .where(eq(usersTable.id, user.id));
+      logger.info(
+        { type, userId: user.id, expiresAt },
+        "RevenueCat: store entitlement cancellation recorded",
+      );
+    }
+  } else if (RC_REVOKE_EVENTS.has(type)) {
+    await revokeStoreEntitlement(user.id);
+    logger.info(
+      { type, userId: user.id },
+      "RevenueCat: store entitlement revoked",
+    );
+  } else {
+    // BILLING_ISSUE, PRODUCT_CHANGE_UPCOMING, etc. — no immediate action;
+    // the lazy expiry check handles any access that should have lapsed.
+    logger.debug(
+      { type, userId: user.id },
+      "RevenueCat: unhandled event type — no change to store entitlement",
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Core entitlement reconciliation
+// ---------------------------------------------------------------------------
+
 /**
  * Resolves the user's current entitlement tier from synced Stripe data and
  * denormalizes it onto the `users` row + a `purchases` record. Safe to call on
  * every request: it short-circuits when Stripe is not configured / has no
  * customer, and only writes when something actually changed.
+ *
+ * The effective tier is the higher of:
+ *   • The Stripe-derived tier (from the webhook-synced local `stripe` schema)
+ *   • The store-derived tier (from cached `storeEntitlement`, after lazy expiry
+ *     check — expired entries are cleared and treated as "free")
  */
 export async function reconcileEntitlement(
   user: User,
 ): Promise<EntitlementTier> {
-  if (!user.stripeCustomerId || !(await stripeSchemaReady())) {
-    if (user.entitlement !== "free" || user.stripeSubscriptionId) {
+  // 1. Lazy store-entitlement expiry check (no external call).
+  const storeTier = await lazyCheckStoreEntitlement(user);
+
+  // 2. Stripe-derived tier.
+  let stripeTier: EntitlementTier = "free";
+
+  if (user.stripeCustomerId && (await stripeSchemaReady())) {
+    const row = await activeSubscriptionForCustomer(user.stripeCustomerId);
+    stripeTier =
+      row && isEntitlementTier(row.tier) ? row.tier : "free";
+    const subId = row?.subscription_id ?? null;
+
+    if (user.stripeSubscriptionId !== subId) {
       await db
         .update(usersTable)
-        .set({ entitlement: "free", stripeSubscriptionId: null })
+        .set({ stripeSubscriptionId: subId })
         .where(eq(usersTable.id, user.id));
     }
-    return "free";
-  }
 
-  const row = await activeSubscriptionForCustomer(user.stripeCustomerId);
-  const tier: EntitlementTier =
-    row && isEntitlementTier(row.tier) ? row.tier : "free";
-  const subId = row?.subscription_id ?? null;
-
-  if (user.entitlement !== tier || user.stripeSubscriptionId !== subId) {
+    if (row && stripeTier !== "free") {
+      await recordSubscriptionPurchase(user.id, row);
+    }
+  } else if (!user.stripeCustomerId && user.stripeSubscriptionId) {
+    // Orphaned subscription id — clear it.
     await db
       .update(usersTable)
-      .set({ entitlement: tier, stripeSubscriptionId: subId })
+      .set({ stripeSubscriptionId: null })
       .where(eq(usersTable.id, user.id));
   }
 
-  if (row && tier !== "free") {
-    await recordSubscriptionPurchase(user.id, row);
+  // 3. Effective tier = highest of the two sources.
+  const effectiveTier = higherTier(stripeTier, storeTier);
+
+  // 4. Denormalize onto the users row only when something changed.
+  if (user.entitlement !== effectiveTier) {
+    await db
+      .update(usersTable)
+      .set({ entitlement: effectiveTier })
+      .where(eq(usersTable.id, user.id));
   }
 
-  return tier;
+  return effectiveTier;
 }
 
 /**
@@ -233,7 +498,7 @@ export async function reconcileEntitlementFromStripe(
       limit: 5,
     });
 
-    let tier: EntitlementTier = "free";
+    let stripeTier: EntitlementTier = "free";
     let subId: string | null = null;
 
     for (const sub of subs.data) {
@@ -243,17 +508,17 @@ export async function reconcileEntitlementFromStripe(
           const t = (product as { metadata: Record<string, string> }).metadata
             .tier;
           if (isEntitlementTier(t) && t !== "free") {
-            tier = t;
+            stripeTier = t;
             subId = sub.id;
             break;
           }
         }
       }
-      if (tier !== "free") break;
+      if (stripeTier !== "free") break;
     }
 
     // Also check trialing subscriptions
-    if (tier === "free") {
+    if (stripeTier === "free") {
       const trialSubs = await stripe.subscriptions.list({
         customer: user.stripeCustomerId,
         status: "trialing",
@@ -267,24 +532,35 @@ export async function reconcileEntitlementFromStripe(
             const t = (product as { metadata: Record<string, string> }).metadata
               .tier;
             if (isEntitlementTier(t) && t !== "free") {
-              tier = t;
+              stripeTier = t;
               subId = sub.id;
               break;
             }
           }
         }
-        if (tier !== "free") break;
+        if (stripeTier !== "free") break;
       }
     }
 
-    if (user.entitlement !== tier || user.stripeSubscriptionId !== subId) {
+    if (user.stripeSubscriptionId !== subId) {
       await db
         .update(usersTable)
-        .set({ entitlement: tier, stripeSubscriptionId: subId })
+        .set({ stripeSubscriptionId: subId })
         .where(eq(usersTable.id, user.id));
     }
 
-    return tier;
+    // Merge with the store-side tier (lazy expiry check).
+    const storeTier = await lazyCheckStoreEntitlement(user);
+    const effectiveTier = higherTier(stripeTier, storeTier);
+
+    if (user.entitlement !== effectiveTier) {
+      await db
+        .update(usersTable)
+        .set({ entitlement: effectiveTier })
+        .where(eq(usersTable.id, user.id));
+    }
+
+    return effectiveTier;
   } catch {
     // Fall back to the DB-synced path if Stripe API call fails
     return reconcileEntitlement(user);

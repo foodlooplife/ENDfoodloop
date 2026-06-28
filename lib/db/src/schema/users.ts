@@ -39,6 +39,19 @@ export const usersTable = pgTable("users", {
   stripeCustomerId: text("stripe_customer_id"),
   stripeSubscriptionId: text("stripe_subscription_id"),
   entitlement: text("entitlement").notNull().default("free"),
+  /**
+   * Store (RevenueCat / App Store / Google Play) entitlement tier. Nullable —
+   * only set when the user has an active or recently cancelled store subscription.
+   * The effective tier is the highest of this and the Stripe-derived entitlement.
+   */
+  storeEntitlement: text("store_entitlement"),
+  /**
+   * When the store entitlement expires. A lazy re-check in reconcileEntitlement
+   * ensures this date is respected even if the webhook was missed or delayed.
+   */
+  storeEntitlementExpiresAt: timestamp("store_entitlement_expires_at", {
+    withTimezone: true,
+  }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
