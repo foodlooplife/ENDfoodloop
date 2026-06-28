@@ -106,6 +106,11 @@ export interface NotificationSendResult {
   message?: string;
 }
 
+export interface UpgradeRequiredResponse {
+  error: string;
+  message: string;
+}
+
 /**
  * Subscription entitlement tier
  */
@@ -117,6 +122,22 @@ export const EntitlementTier = {
   athlete: 'athlete',
   longevity: 'longevity',
 } as const;
+
+export interface CoachSummaryResponse {
+  tier: EntitlementTier;
+  title: string;
+  summary: string;
+  focusLine?: string | null;
+}
+
+export interface PillarProtocolResponse {
+  key: string;
+  tier: EntitlementTier;
+  headline: string;
+  rationale: string;
+  steps: string[];
+  avoid?: string | null;
+}
 
 export interface BillingPrice {
   id: string;

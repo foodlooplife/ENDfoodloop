@@ -21,6 +21,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { VoiceCaptureBar } from "@/components/VoiceCaptureBar";
+import { UpgradeGate } from "@/components/UpgradeGate";
 import { EntryView, tapFeedback } from "@/components/ui";
 import { demoPartners, useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
@@ -256,27 +257,41 @@ export default function CoachScreen() {
 
         {empty ? (
           <>
-            <View style={[styles.summaryCard, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
-              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.secondary, marginBottom: 8, letterSpacing: 0.4 }}>
-                {entry.title.toUpperCase()}
-              </Text>
-              <Text style={{ fontFamily: "Inter_500Medium", fontSize: 16, color: c.ink, lineHeight: 24 }}>
-                {entry.response.text}
-              </Text>
-              {entry.response.chips.length > 0 && (
-                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 14 }}>
-                  {entry.response.chips.map((chip) => (
-                    <Pressable
-                      key={chip.label}
-                      onPress={() => onChip(chip)}
-                      style={[styles.entryChip, { borderColor: c.border, borderRadius: c.radius, backgroundColor: c.background }]}
-                    >
-                      <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.ink }}>{chip.label}</Text>
-                    </Pressable>
-                  ))}
+            <UpgradeGate
+              feature="den persönlichen AI-Coach Tageseinstieg"
+              teaser={
+                <View style={[styles.summaryCard, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
+                  <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.secondary, marginBottom: 8, letterSpacing: 0.4 }}>
+                    {entry.title.toUpperCase()}
+                  </Text>
+                  <Text style={{ fontFamily: "Inter_500Medium", fontSize: 16, color: c.ink, lineHeight: 24 }} numberOfLines={2}>
+                    {entry.response.text}
+                  </Text>
                 </View>
-              )}
-            </View>
+              }
+            >
+              <View style={[styles.summaryCard, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
+                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.secondary, marginBottom: 8, letterSpacing: 0.4 }}>
+                  {entry.title.toUpperCase()}
+                </Text>
+                <Text style={{ fontFamily: "Inter_500Medium", fontSize: 16, color: c.ink, lineHeight: 24 }}>
+                  {entry.response.text}
+                </Text>
+                {entry.response.chips.length > 0 && (
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 14 }}>
+                    {entry.response.chips.map((chip) => (
+                      <Pressable
+                        key={chip.label}
+                        onPress={() => onChip(chip)}
+                        style={[styles.entryChip, { borderColor: c.border, borderRadius: c.radius, backgroundColor: c.background }]}
+                      >
+                        <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.ink }}>{chip.label}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                )}
+              </View>
+            </UpgradeGate>
             <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: c.secondary, marginTop: 24, marginBottom: 12 }}>
               Vorschläge
             </Text>

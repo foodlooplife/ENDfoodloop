@@ -802,3 +802,33 @@ export const CompleteRecommendationResponse = zod.object({
 })
 
 
+/**
+ * Returns a personalized AI Coach daily summary. Requires the Athlete or Longevity entitlement tier. Free users receive HTTP 402 and should be redirected to the membership screen.
+ * @summary Premium AI Coach daily summary (Athlete+)
+ */
+export const GetCoachSummaryResponse = zod.object({
+  "tier": zod.enum(['free', 'athlete', 'longevity']).describe('Subscription entitlement tier'),
+  "title": zod.string(),
+  "summary": zod.string(),
+  "focusLine": zod.string().nullish()
+})
+
+
+/**
+ * Returns the full "Protokoll heute" detail (headline, steps, avoid) for the requested pillar. Requires the Athlete or Longevity entitlement tier. Free users receive HTTP 402.
+ * @summary Premium pillar protocol steps (Athlete+)
+ */
+export const GetPillarProtocolParams = zod.object({
+  "key": zod.enum(['recover', 'move', 'fuel', 'mind'])
+})
+
+export const GetPillarProtocolResponse = zod.object({
+  "key": zod.string(),
+  "tier": zod.enum(['free', 'athlete', 'longevity']).describe('Subscription entitlement tier'),
+  "headline": zod.string(),
+  "rationale": zod.string(),
+  "steps": zod.array(zod.string()),
+  "avoid": zod.string().nullish()
+})
+
+

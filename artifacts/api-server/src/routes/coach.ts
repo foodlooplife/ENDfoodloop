@@ -2,6 +2,8 @@ import { Router, type IRouter } from "express";
 import multer from "multer";
 import OpenAI from "openai";
 import { logger } from "../lib/logger";
+import { requireAuth } from "../lib/auth";
+import { requireEntitlement } from "../lib/billing";
 
 const router: IRouter = Router();
 
@@ -9,6 +11,32 @@ const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 25 * 1024 * 1024 },
 });
+
+/**
+ * GET /api/coach/summary
+ *
+ * Premium AI Coach daily summary gated behind Athlete / Longevity entitlement.
+ * Free users receive HTTP 402 with { error: "upgrade_required", message: "..." }.
+ * Signed-in premium users receive a deterministic summary based on their tier.
+ */
+router.get(
+  "/summary",
+  requireAuth,
+  requireEntitlement("athlete", "longevity"),
+  (req, res) => {
+    const tier = req.dbUser?.entitlement ?? "athlete";
+    res.json({
+      tier,
+      title: "Dein heutiger AI-Coach Plan",
+      summary:
+        "Dein Biological Score zeigt heute eine solide Basis. Recover ist dein stärkster Hebel – priorisiere Schlaf und HRV-Stabilisierung. Dein Coach-Protokoll ist individuell auf deinen Score abgestimmt.",
+      focusLine:
+        tier === "longevity"
+          ? "Longevity-Fokus: Entzündungsreduktion & aerobe Kapazität"
+          : "Athlete-Fokus: Belastungssteuerung & optimale Erholung",
+    });
+  },
+);
 
 /**
  * POST /api/coach/transcribe

@@ -5,6 +5,7 @@ import meRouter from "./me";
 import adminRouter from "./admin";
 import scoresRouter from "./scores";
 import coachRouter from "./coach";
+import pillarRouter from "./pillar";
 import recommendationsRouter from "./recommendations";
 import consentRouter from "./consent";
 import privacyRouter from "./privacy";
@@ -46,6 +47,7 @@ router.use("/health", requireAuth, healthDataRouter);
 // the requesting user's own record (enforced via requireAuth → req.dbUser).
 router.use("/scores", requireAuth, scoresRouter);
 router.use("/coach", requireAuth, coachRouter);
+router.use("/pillar", pillarRouter);
 router.use("/recommendations", requireAuth, recommendationsRouter);
 router.use("/consents", requireAuth, consentRouter);
 router.use("/privacy", requireAuth, privacyRouter);

@@ -2,6 +2,7 @@ import { Feather } from "@expo/vector-icons";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import React, { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { UpgradeGate } from "@/components/UpgradeGate";
 
 import {
   BarSeries,
@@ -1910,7 +1911,7 @@ function ProtocolCard({ pk, score, today }: { pk: PillarKey; score: ScoreResult;
   const c = useColors();
   const p = pillarProtocol(pk, score, today);
 
-  return (
+  const header = (
     <View style={[styles.protocol, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 4 }}>
         <Feather name="check-circle" size={16} color={c.ink} />
@@ -1924,8 +1925,12 @@ function ProtocolCard({ pk, score, today }: { pk: PillarKey; score: ScoreResult;
       <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary, lineHeight: 19, marginTop: 4 }}>
         {p.rationale}
       </Text>
+    </View>
+  );
 
-      <View style={{ marginTop: 16, gap: 12 }}>
+  const steps = (
+    <View style={[styles.protocol, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
+      <View style={{ gap: 12 }}>
         {p.steps.map((step, i) => (
           <View key={i} style={{ flexDirection: "row", gap: 12, alignItems: "flex-start" }}>
             <View style={[styles.stepNum, { borderColor: c.borderStrong }]}>
@@ -1962,6 +1967,15 @@ function ProtocolCard({ pk, score, today }: { pk: PillarKey; score: ScoreResult;
         </Text>
         <Feather name="arrow-right" size={16} color="#fff" />
       </Pressable>
+    </View>
+  );
+
+  return (
+    <View style={{ gap: 8 }}>
+      {header}
+      <UpgradeGate feature="vollständige Protokoll-Schritte & Maßnahmen">
+        {steps}
+      </UpgradeGate>
     </View>
   );
 }

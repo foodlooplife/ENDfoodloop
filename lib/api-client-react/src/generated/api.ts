@@ -25,6 +25,7 @@ import type {
   BillingSubscriptionResponse,
   CheckoutRequest,
   CheckoutResponse,
+  CoachSummaryResponse,
   ConsentBlock,
   ConsentMutationRequest,
   DailyHealthSummary,
@@ -44,6 +45,7 @@ import type {
   ListScoreHistoryParams,
   MailSendResult,
   NotificationSendResult,
+  PillarProtocolResponse,
   PortalRequest,
   PortalResponse,
   PrivacyConnection,
@@ -59,6 +61,7 @@ import type {
   ScorePoint,
   ScoreRecomputeInput,
   UpdateUserRequest,
+  UpgradeRequiredResponse,
   User
 } from './api.schemas';
 
@@ -2775,4 +2778,160 @@ export const useCompleteRecommendation = <TError = ErrorType<ErrorResponse>,
       > => {
       return useMutation(getCompleteRecommendationMutationOptions(options));
     }
+
+export const getGetCoachSummaryUrl = () => {
+
+
+
+
+  return `/api/coach/summary`
+}
+
+/**
+ * Returns a personalized AI Coach daily summary. Requires the Athlete or Longevity entitlement tier. Free users receive HTTP 402 and should be redirected to the membership screen.
+ * @summary Premium AI Coach daily summary (Athlete+)
+ */
+export const getCoachSummary = async ( options?: RequestInit): Promise<CoachSummaryResponse> => {
+
+  return customFetch<CoachSummaryResponse>(getGetCoachSummaryUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCoachSummaryQueryKey = () => {
+    return [
+    `/api/coach/summary`
+    ] as const;
+    }
+
+
+export const getGetCoachSummaryQueryOptions = <TData = Awaited<ReturnType<typeof getCoachSummary>>, TError = ErrorType<UpgradeRequiredResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCoachSummary>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCoachSummaryQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCoachSummary>>> = ({ signal }) => getCoachSummary({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCoachSummary>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCoachSummaryQueryResult = NonNullable<Awaited<ReturnType<typeof getCoachSummary>>>
+export type GetCoachSummaryQueryError = ErrorType<UpgradeRequiredResponse>
+
+
+/**
+ * @summary Premium AI Coach daily summary (Athlete+)
+ */
+
+export function useGetCoachSummary<TData = Awaited<ReturnType<typeof getCoachSummary>>, TError = ErrorType<UpgradeRequiredResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCoachSummary>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCoachSummaryQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetPillarProtocolUrl = (key: 'recover' | 'move' | 'fuel' | 'mind',) => {
+
+
+
+
+  return `/api/pillar/${key}/protocol`
+}
+
+/**
+ * Returns the full "Protokoll heute" detail (headline, steps, avoid) for the requested pillar. Requires the Athlete or Longevity entitlement tier. Free users receive HTTP 402.
+ * @summary Premium pillar protocol steps (Athlete+)
+ */
+export const getPillarProtocol = async (key: 'recover' | 'move' | 'fuel' | 'mind', options?: RequestInit): Promise<PillarProtocolResponse> => {
+
+  return customFetch<PillarProtocolResponse>(getGetPillarProtocolUrl(key),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPillarProtocolQueryKey = (key: 'recover' | 'move' | 'fuel' | 'mind',) => {
+    return [
+    `/api/pillar/${key}/protocol`
+    ] as const;
+    }
+
+
+export const getGetPillarProtocolQueryOptions = <TData = Awaited<ReturnType<typeof getPillarProtocol>>, TError = ErrorType<ErrorResponse | UpgradeRequiredResponse>>(key: 'recover' | 'move' | 'fuel' | 'mind', options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPillarProtocol>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPillarProtocolQueryKey(key);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPillarProtocol>>> = ({ signal }) => getPillarProtocol(key, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: key !== null && key !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPillarProtocol>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPillarProtocolQueryResult = NonNullable<Awaited<ReturnType<typeof getPillarProtocol>>>
+export type GetPillarProtocolQueryError = ErrorType<ErrorResponse | UpgradeRequiredResponse>
+
+
+/**
+ * @summary Premium pillar protocol steps (Athlete+)
+ */
+
+export function useGetPillarProtocol<TData = Awaited<ReturnType<typeof getPillarProtocol>>, TError = ErrorType<ErrorResponse | UpgradeRequiredResponse>>(
+ key: 'recover' | 'move' | 'fuel' | 'mind', options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPillarProtocol>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPillarProtocolQueryOptions(key,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
