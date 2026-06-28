@@ -4,7 +4,7 @@ import React from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { ProgressBar, withAlpha } from "@/components/ui";
+import { EntryView, ProgressBar, withAlpha } from "@/components/ui";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { PILLAR_META } from "@/lib/scoreEngine";
@@ -74,7 +74,7 @@ export default function PillarsScreen() {
         </Text>
 
         <View style={{ gap: 16 }}>
-          {pillarKeys.map((k) => {
+          {pillarKeys.map((k, idx) => {
             const pillar = score.pillars[k];
             const meta = PILLAR_META[k];
             const color = c[k];
@@ -82,8 +82,8 @@ export default function PillarsScreen() {
             const low = [...pillar.metrics].sort((a, b) => a.score - b.score)[0];
             const signal = keySignal(k, today, history);
             return (
+              <EntryView key={k} delay={idx * 80}>
               <Pressable
-                key={k}
                 onPress={() => router.push(`/pillar/${k}`)}
                 style={({ pressed }) => [
                   styles.card,
@@ -138,6 +138,7 @@ export default function PillarsScreen() {
                   </Text>
                 </View>
               </Pressable>
+              </EntryView>
             );
           })}
         </View>
@@ -151,10 +152,10 @@ const styles = StyleSheet.create({
     padding: 18,
     borderWidth: StyleSheet.hairlineWidth,
     shadowColor: "#000",
-    shadowOpacity: 0.05,
-    shadowRadius: 20,
-    shadowOffset: { width: 0, height: 10 },
-    elevation: 2,
+    shadowOpacity: 0.09,
+    shadowRadius: 30,
+    shadowOffset: { width: 0, height: 16 },
+    elevation: 5,
   },
   cardHead: { flexDirection: "row", alignItems: "center", gap: 14 },
   icon: {

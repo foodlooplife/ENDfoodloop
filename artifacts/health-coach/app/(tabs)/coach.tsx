@@ -19,7 +19,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { tapFeedback } from "@/components/ui";
+import { EntryView, tapFeedback } from "@/components/ui";
 import { demoPartners, useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import {
@@ -160,20 +160,21 @@ export default function CoachScreen() {
               Vorschläge
             </Text>
             <View style={{ gap: 10 }}>
-              {suggestedQuestions().map((q) => (
-                <Pressable
-                  key={q}
-                  onPress={() => send(q)}
-                  style={({ pressed }) => [
-                    styles.suggestion,
-                    { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radius },
-                    pressed && { opacity: 0.9 },
-                  ]}
-                >
-                  <Feather name="message-circle" size={16} color={c.ink} />
-                  <Text style={{ flex: 1, fontFamily: "Inter_500Medium", fontSize: 15, color: c.ink }}>{q}</Text>
-                  <Feather name="arrow-up-right" size={16} color={c.tertiary} />
-                </Pressable>
+              {suggestedQuestions().map((q, idx) => (
+                <EntryView key={q} delay={120 + idx * 70}>
+                  <Pressable
+                    onPress={() => send(q)}
+                    style={({ pressed }) => [
+                      styles.suggestion,
+                      { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radius },
+                      pressed && { opacity: 0.9 },
+                    ]}
+                  >
+                    <Feather name="message-circle" size={16} color={c.ink} />
+                    <Text style={{ flex: 1, fontFamily: "Inter_500Medium", fontSize: 15, color: c.ink }}>{q}</Text>
+                    <Feather name="arrow-up-right" size={16} color={c.tertiary} />
+                  </Pressable>
+                </EntryView>
               ))}
             </View>
           </>

@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useColors } from "@/hooks/useColors";
 import { PILLAR_META } from "@/lib/scoreEngine";
 import { PillarKey } from "@/lib/types";
-import { ProgressBar, withAlpha } from "./ui";
+import { ProgressBar, PulseDot, shadow, withAlpha } from "./ui";
 
 export function PillarCard({
   pillarKey,
@@ -29,13 +29,14 @@ export function PillarCard({
       onPress={onPress}
       style={({ pressed }) => [
         styles.card,
+        shadow.md,
         {
           backgroundColor: c.surface,
           borderColor: c.border,
           borderRadius: c.radius,
           flex: compact ? 1 : undefined,
         },
-        pressed && { opacity: 0.92 },
+        pressed && { opacity: 0.96, transform: [{ scale: 0.985 }] },
       ]}
     >
       <View style={styles.header}>
@@ -54,7 +55,7 @@ export function PillarCard({
       </Text>
       {status ? (
         <View style={styles.statusRow}>
-          <View style={[styles.statusDot, { backgroundColor: color }]} />
+          <PulseDot color={color} size={6} />
           <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.secondary }} numberOfLines={1}>
             {status}
           </Text>
@@ -71,11 +72,6 @@ const styles = StyleSheet.create({
   card: {
     padding: 16,
     borderWidth: StyleSheet.hairlineWidth,
-    shadowColor: "#000",
-    shadowOpacity: 0.05,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 2,
   },
   header: {
     flexDirection: "row",
@@ -94,10 +90,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
     marginTop: 8,
-  },
-  statusDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
   },
 });

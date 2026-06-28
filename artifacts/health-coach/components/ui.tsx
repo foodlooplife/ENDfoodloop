@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import React from "react";
+import React, { useEffect } from "react";
 import {
   Platform,
   Pressable,
@@ -11,6 +11,15 @@ import {
   View,
   ViewStyle,
 } from "react-native";
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withDelay,
+  withRepeat,
+  withTiming,
+} from "react-native-reanimated";
 
 import { useColors } from "@/hooks/useColors";
 
@@ -23,16 +32,55 @@ export function tapFeedback() {
 export const WEB_TOP_INSET = Platform.OS === "web" ? 67 : 0;
 export const WEB_BOTTOM_INSET = Platform.OS === "web" ? 34 : 0;
 
+/**
+ * Reusable monochrome elevation tiers. Depth is carried purely by soft black
+ * shadows (never hue) so the strictly black & white identity is preserved while
+ * cards feel layered and spatial. Use via `shadow.sm | .md | .lg | .xl`.
+ */
+export const shadow: Record<"sm" | "md" | "lg" | "xl", ViewStyle> = {
+  sm: {
+    shadowColor: "#000",
+    shadowOpacity: 0.05,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 2,
+  },
+  md: {
+    shadowColor: "#000",
+    shadowOpacity: 0.08,
+    shadowRadius: 26,
+    shadowOffset: { width: 0, height: 14 },
+    elevation: 4,
+  },
+  lg: {
+    shadowColor: "#000",
+    shadowOpacity: 0.1,
+    shadowRadius: 36,
+    shadowOffset: { width: 0, height: 22 },
+    elevation: 8,
+  },
+  xl: {
+    shadowColor: "#000",
+    shadowOpacity: 0.13,
+    shadowRadius: 48,
+    shadowOffset: { width: 0, height: 30 },
+    elevation: 14,
+  },
+};
+
 export function Card({
   children,
   style,
   onPress,
   testID,
+  elevation = "md",
 }: {
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
   onPress?: () => void;
   testID?: string;
+  /** Monochrome depth tier — defaults to a soft floating card. */
+  elevation?: "sm" | "md" | "lg" | "xl";
 }) {
   const c = useColors();
   const base: ViewStyle = {
@@ -41,11 +89,7 @@ export function Card({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: c.border,
     padding: 18,
-    shadowColor: "#000",
-    shadowOpacity: 0.06,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 12 },
-    elevation: 2,
+    ...shadow[elevation],
   };
   if (onPress) {
     return (
@@ -56,7 +100,7 @@ export function Card({
         style={({ pressed }) => [
           base,
           style,
-          pressed && { opacity: 0.95, transform: [{ scale: 0.985 }] },
+          pressed && { opacity: 0.97, transform: [{ scale: 0.985 }] },
         ]}
       >
         {children}
@@ -179,31 +223,175 @@ export function ProgressBar({
   value,
   color,
   track,
+  height = 8,
 }: {
   value: number; // 0-100
   color: string;
   track?: string;
+  height?: number;
 }) {
   const c = useColors();
+  const reduce = useReducedMotion();
+  const target = Math.max(2, Math.min(100, value));
+  const p = useSharedValue(reduce ? target : 2);
+
+  useEffect(() => {
+    p.value = reduce
+      ? target
+      : withTiming(target, { duration: 850, easing: Easing.out(Easing.cubic) });
+  }, [target, reduce, p]);
+
+  const fillStyle = useAnimatedStyle(() => ({ width: `${p.value}%` }));
+
   return (
     <View
       style={{
-        height: 8,
+        height,
         borderRadius: 999,
         backgroundColor: track ?? c.surfaceSunken,
         overflow: "hidden",
       }}
     >
-      <View
-        style={{
-          width: `${Math.max(2, Math.min(100, value))}%`,
-          height: "100%",
-          borderRadius: 999,
-          backgroundColor: color,
-        }}
+      <Animated.View
+        style={[
+          {
+            height: "100%",
+            borderRadius: 999,
+            backgroundColor: color,
+          },
+          fillStyle,
+        ]}
       />
     </View>
   );
+}
+
+/**
+ * Softly pulsing status dot — a calm "live" heartbeat in pure grayscale.
+ * Reduced-motion aware (renders a static dot when motion is reduced).
+ */
+export function PulseDot({ color, size = 8 }: { color: string; size?: number }) {
+  const reduce = useReducedMotion();
+  const v = useSharedValue(0);
+  useEffect(() => {
+    if (reduce) return;
+    v.value = withRepeat(
+      withTiming(1, { duration: 1700, easing: Easing.inOut(Easing.sin) }),
+      -1,
+      true,
+    );
+  }, [reduce, v]);
+  const ringStyle = useAnimatedStyle(() => ({
+    opacity: 0.45 - v.value * 0.45,
+    transform: [{ scale: 1 + v.value * 1.8 }],
+  }));
+  return (
+    <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          {
+            position: "absolute",
+            width: size,
+            height: size,
+            borderRadius: size / 2,
+            backgroundColor: color,
+          },
+          ringStyle,
+        ]}
+      />
+      <View
+        style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color }}
+      />
+    </View>
+  );
+}
+
+/**
+ * Premium grayscale shimmer skeleton — a soft light band sweeps across a sunken
+ * surface so content loads in elegantly instead of popping in.
+ */
+export function Skeleton({
+  width,
+  height = 16,
+  radius = 8,
+  style,
+}: {
+  width?: number | `${number}%`;
+  height?: number;
+  radius?: number;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const c = useColors();
+  const reduce = useReducedMotion();
+  const x = useSharedValue(-1);
+  useEffect(() => {
+    if (reduce) return;
+    x.value = withRepeat(
+      withTiming(1, { duration: 1300, easing: Easing.inOut(Easing.ease) }),
+      -1,
+      false,
+    );
+  }, [reduce, x]);
+  const sweep = useAnimatedStyle(() => ({
+    transform: [{ translateX: `${x.value * 100}%` }],
+  }));
+  return (
+    <View
+      style={[
+        {
+          width: width ?? "100%",
+          height,
+          borderRadius: radius,
+          backgroundColor: c.surfaceSunken,
+          overflow: "hidden",
+        },
+        style,
+      ]}
+    >
+      <Animated.View style={[StyleSheet.absoluteFill, sweep]}>
+        <View
+          style={{
+            width: "60%",
+            height: "100%",
+            backgroundColor: withAlpha("#FFFFFF", 0.55),
+          }}
+        />
+      </Animated.View>
+    </View>
+  );
+}
+
+/**
+ * Staggered entry wrapper: content fades + rises in. Honors reduced-motion
+ * (renders instantly) and keeps the native driver via Reanimated layout anims.
+ */
+export function EntryView({
+  delay = 0,
+  duration = 520,
+  distance = 14,
+  style,
+  children,
+}: {
+  delay?: number;
+  duration?: number;
+  distance?: number;
+  style?: StyleProp<ViewStyle>;
+  children: React.ReactNode;
+}) {
+  const reduce = useReducedMotion();
+  const o = useSharedValue(reduce ? 1 : 0);
+  const y = useSharedValue(reduce ? 0 : distance);
+  useEffect(() => {
+    if (reduce) return;
+    o.value = withDelay(delay, withTiming(1, { duration, easing: Easing.out(Easing.cubic) }));
+    y.value = withDelay(delay, withTiming(0, { duration, easing: Easing.out(Easing.cubic) }));
+  }, [reduce, delay, duration, o, y]);
+  const animStyle = useAnimatedStyle(() => ({
+    opacity: o.value,
+    transform: [{ translateY: y.value }],
+  }));
+  return <Animated.View style={[style, animStyle]}>{children}</Animated.View>;
 }
 
 export function PrimaryButton({

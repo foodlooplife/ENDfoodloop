@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useColors } from "@/hooks/useColors";
 import { PILLAR_META } from "@/lib/scoreEngine";
 import { PlanAction } from "@/lib/types";
-import { withAlpha } from "./ui";
+import { shadow, withAlpha } from "./ui";
 
 export function PlanTimeline({
   plan,
@@ -41,11 +41,13 @@ export function PlanTimeline({
               onPress={() => onToggle(a.id)}
               style={({ pressed }) => [
                 styles.card,
+                shadow.sm,
                 {
                   backgroundColor: c.surface,
                   borderColor: c.border,
                   borderRadius: c.radius,
                   opacity: pressed ? 0.92 : a.done ? 0.7 : 1,
+                  transform: pressed ? [{ scale: 0.99 }] : undefined,
                 },
               ]}
             >

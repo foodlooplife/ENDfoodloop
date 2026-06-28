@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { useColors } from "@/hooks/useColors";
 import { ScoreDriver } from "@/lib/types";
-import { withAlpha } from "./ui";
+import { shadow, withAlpha } from "./ui";
 
 export function DriverCard({ driver }: { driver: ScoreDriver }) {
   const c = useColors();
@@ -16,6 +16,7 @@ export function DriverCard({ driver }: { driver: ScoreDriver }) {
     <View
       style={[
         styles.card,
+        shadow.sm,
         { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radius },
       ]}
     >

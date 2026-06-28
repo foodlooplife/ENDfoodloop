@@ -5,6 +5,7 @@ import Animated, {
   interpolate,
   useAnimatedProps,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withRepeat,
   withTiming,
@@ -58,6 +59,7 @@ export function ScoreRing({
   pillars?: OrbPillar[];
 }) {
   const c = useColors();
+  const reduce = useReducedMotion();
   const v = Math.max(0, Math.min(100, value));
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
@@ -71,14 +73,30 @@ export function ScoreRing({
   ];
   const orbPillars = pillars && pillars.length ? pillars : defaultPillars;
 
+  // Whole-orb entry: scales up and fades in for an elegant build.
+  const entry = useSharedValue(reduce ? 1 : 0);
+  useEffect(() => {
+    if (reduce) {
+      entry.value = 1;
+      return;
+    }
+    entry.value = withTiming(1, { duration: 720, easing: Easing.out(Easing.cubic) });
+  }, [reduce, entry]);
+  const entryStyle = useAnimatedStyle(() => ({
+    opacity: entry.value,
+    transform: [{ scale: interpolate(entry.value, [0, 1], [0.9, 1]) }],
+  }));
+
   // Ring sweep.
   const progress = useSharedValue(0);
   useEffect(() => {
-    progress.value = withTiming(v / 100, {
-      duration: 1100,
-      easing: Easing.out(Easing.cubic),
-    });
-  }, [v, progress]);
+    progress.value = reduce
+      ? v / 100
+      : withTiming(v / 100, {
+          duration: 1100,
+          easing: Easing.out(Easing.cubic),
+        });
+  }, [v, progress, reduce]);
   const animatedProps = useAnimatedProps(() => ({
     strokeDashoffset: circumference * (1 - progress.value),
   }));
@@ -89,12 +107,13 @@ export function ScoreRing({
   const baseOpacity = 0.3 + (v / 100) * 0.2;
   const pulseDuration = 2900 - (v / 100) * 1100;
   useEffect(() => {
+    if (reduce) return;
     pulse.value = withRepeat(
       withTiming(1, { duration: pulseDuration, easing: Easing.inOut(Easing.sin) }),
       -1,
       true,
     );
-  }, [pulse, pulseDuration]);
+  }, [pulse, pulseDuration, reduce]);
   const glowStyle = useAnimatedStyle(() => ({
     opacity: interpolate(pulse.value, [0, 1], [baseOpacity, baseOpacity + 0.12]),
     transform: [{ scale: interpolate(pulse.value, [0, 1], [0.95, 1.06]) }],
@@ -103,12 +122,13 @@ export function ScoreRing({
   // Slow orbital rotation of the pillar particles.
   const spin = useSharedValue(0);
   useEffect(() => {
+    if (reduce) return;
     spin.value = withRepeat(
       withTiming(360, { duration: 30000, easing: Easing.linear }),
       -1,
       false,
     );
-  }, [spin]);
+  }, [spin, reduce]);
   const orbitStyle = useAnimatedStyle(() => ({
     transform: [{ rotate: `${spin.value}deg` }],
   }));
@@ -116,6 +136,10 @@ export function ScoreRing({
   // JS counter for the headline number (avoids reanimated text bridging).
   const [shown, setShown] = React.useState(0);
   useEffect(() => {
+    if (reduce) {
+      setShown(v);
+      return;
+    }
     let raf: number;
     const start = Date.now();
     const tick = () => {
@@ -126,13 +150,19 @@ export function ScoreRing({
     };
     tick();
     return () => cancelAnimationFrame(raf);
-  }, [v]);
+  }, [v, reduce]);
 
   const center = size / 2;
   const orbitRadius = radius;
+  const innerR = radius - stroke / 2 - 3;
 
   return (
-    <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
+    <Animated.View
+      style={[
+        { width: size, height: size, alignItems: "center", justifyContent: "center" },
+        entryStyle,
+      ]}
+    >
       {/* Volumetric glow */}
       <Animated.View
         pointerEvents="none"
@@ -157,7 +187,15 @@ export function ScoreRing({
             <Stop offset="0" stopColor={accent} stopOpacity={0.65} />
             <Stop offset="1" stopColor={accent} stopOpacity={1} />
           </LinearGradient>
+          {/* Soft inner light → shadow for a domed, dimensional disc. */}
+          <RadialGradient id="orbDome" cx="50%" cy="38%" r="62%">
+            <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.85} />
+            <Stop offset="0.55" stopColor="#FFFFFF" stopOpacity={0} />
+            <Stop offset="1" stopColor="#000000" stopOpacity={0.05} />
+          </RadialGradient>
         </Defs>
+        {/* Inner dome fill for depth */}
+        <Circle cx={center} cy={center} r={innerR} fill="url(#orbDome)" />
         <Circle
           cx={center}
           cy={center}
@@ -177,6 +215,15 @@ export function ScoreRing({
           strokeDasharray={circumference}
           animatedProps={animatedProps}
           transform={`rotate(-90 ${center} ${center})`}
+        />
+        {/* Thin inner contour ring adds a layered, spatial edge. */}
+        <Circle
+          cx={center}
+          cy={center}
+          r={innerR}
+          stroke={c.border}
+          strokeWidth={1}
+          fill="none"
         />
       </Svg>
 
@@ -234,6 +281,6 @@ export function ScoreRing({
           </Text>
         ) : null}
       </View>
-    </View>
+    </Animated.View>
   );
 }

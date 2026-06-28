@@ -3,7 +3,7 @@ import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { useColors } from "@/hooks/useColors";
-import { tapFeedback, withAlpha } from "./ui";
+import { shadow, tapFeedback, withAlpha } from "./ui";
 
 /**
  * Horizontal "score-to-action" card used in the Today screen's Recommended
@@ -30,6 +30,7 @@ export function ActionCard({
       onPressIn={tapFeedback}
       style={({ pressed }) => [
         styles.card,
+        shadow.md,
         { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radius },
         pressed && { opacity: 0.95, transform: [{ scale: 0.98 }] },
       ]}
@@ -68,11 +69,6 @@ const styles = StyleSheet.create({
     width: 200,
     padding: 16,
     borderWidth: StyleSheet.hairlineWidth,
-    shadowColor: "#000",
-    shadowOpacity: 0.05,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 2,
   },
   icon: {
     width: 36,
