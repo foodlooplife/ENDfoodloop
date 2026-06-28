@@ -241,6 +241,63 @@ test("a product whose pillar is already strong is not pitched", () => {
   assert.deepEqual(buildShopRecommendations(ctx, 3), []);
 });
 
+// ---------- 6. consent gate (partner-data block "F") ----------
+
+function consentF(enabled: boolean): ConsentBlock {
+  return {
+    id: "F",
+    title: "Partnerdaten",
+    purpose: "Daten mit Partnern teilen",
+    enabled,
+  };
+}
+
+test("a consent-gated product is excluded when consent F is disabled", () => {
+  const product = mkProduct({ pillar: "recover", requiresConsent: true });
+  const ctx = mkCtx({ products: [product], consents: [consentF(false)] });
+  assert.deepEqual(buildShopRecommendations(ctx, 3), []);
+});
+
+test("a consent-gated product is included when consent F is enabled", () => {
+  const product = mkProduct({ pillar: "recover", requiresConsent: true });
+  const ctx = mkCtx({ products: [product], consents: [consentF(true)] });
+  const recs = buildShopRecommendations(ctx, 3);
+  assert.equal(recs.length, 1);
+  assert.equal(recs[0].product.id, product.id);
+});
+
+test("a consent-gated product is allowed by default when consent F is absent", () => {
+  const product = mkProduct({ pillar: "recover", requiresConsent: true });
+  // No consent blocks at all → partner-data sharing defaults to allowed.
+  const ctx = mkCtx({ products: [product], consents: [] });
+  const recs = buildShopRecommendations(ctx, 3);
+  assert.equal(recs.length, 1);
+  assert.equal(recs[0].product.id, product.id);
+});
+
+test("disabled consent F only suppresses consent-gated products, not others", () => {
+  const gated = mkProduct({ pillar: "recover", requiresConsent: true });
+  const open = mkProduct({ pillar: "move", requiresConsent: false });
+  const ctx = mkCtx({ products: [gated, open], consents: [consentF(false)] });
+  const recs = buildShopRecommendations(ctx, 3);
+  assert.equal(recs.length, 1);
+  assert.equal(recs[0].product.id, open.id);
+});
+
+// ---------- 7. inactive / placeholder products are never recommended ----------
+
+test("an inactive product is never recommended", () => {
+  const product = mkProduct({ pillar: "recover", active: false });
+  const ctx = mkCtx({ products: [product] });
+  assert.deepEqual(buildShopRecommendations(ctx, 3), []);
+});
+
+test("a placeholder product is never recommended", () => {
+  const product = mkProduct({ pillar: "recover", placeholder: true });
+  const ctx = mkCtx({ products: [product] });
+  assert.deepEqual(buildShopRecommendations(ctx, 3), []);
+});
+
 // ---------- determinism ----------
 
 test("the recommendation engine is deterministic", () => {
