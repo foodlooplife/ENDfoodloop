@@ -12,11 +12,14 @@ import {
   CorporateOrg,
   DataSource,
   DayMetrics,
+  FreeAlternative,
   GoalOption,
   InvestorMetric,
   PartnerLocation,
+  PillarKey,
   PipelineStage,
   Product,
+  ProductCategory,
   UserProfile,
   WalletEntry,
 } from "./types";
@@ -327,68 +330,196 @@ export const demoPartners: PartnerLocation[] = [
 ];
 
 // ---------- demo products ----------
-export const demoProducts: Product[] = [
-  {
-    id: "prod1",
-    name: "FoodLoop Magnesium Glycinat",
-    category: "Recovery",
-    price: 24.9,
-    evidenceTier: "Moderat",
-    reason: "Recover ist heute niedrig — Magnesium kann abendliche Entspannung unterstützen.",
-    pillar: "recover",
-    trigger: "Recover < 60",
-  },
-  {
-    id: "prod2",
-    name: "Whey Protein Isolat",
-    category: "Protein",
-    price: 39.9,
-    evidenceTier: "Stark",
-    reason: "Dein Protein-Ziel wird zuletzt knapp erreicht.",
-    pillar: "fuel",
-    trigger: "Protein < Ziel",
-  },
-  {
-    id: "prod3",
-    name: "Elektrolyt Komplex",
-    category: "Hydration",
-    price: 19.9,
-    evidenceTier: "Moderat",
-    reason: "Unterstützt Hydration an Trainingstagen.",
-    pillar: "fuel",
-    trigger: "Hydration niedrig",
-  },
-  {
-    id: "prod4",
-    name: "Sleep Routine Kit",
-    category: "Schlaf",
-    price: 49.0,
-    evidenceTier: "Aufkommend",
-    reason: "Schlafdauer lag zuletzt unter deinem Zielbereich.",
-    pillar: "recover",
-    trigger: "Schlaf < Ziel",
-  },
-  {
-    id: "prod5",
-    name: "Prebiotic Fiber Blend",
-    category: "Ballaststoffe",
-    price: 22.5,
-    evidenceTier: "Moderat",
-    reason: "Ballaststoffe können gezielt ergänzt werden.",
-    pillar: "fuel",
-    trigger: "Ballaststoffe niedrig",
-  },
-  {
-    id: "prod6",
-    name: "Bluttest Basis (Platzhalter)",
-    category: "Diagnostik",
-    price: 89.0,
-    evidenceTier: "Stark",
-    reason: "Optionale Standortbestimmung für mehr Score-Präzision.",
-    pillar: "recover",
-    trigger: "Optional",
-  },
-];
+// Deterministic catalog (~60 SKUs). No medical claims, every paid item carries
+// a free alternative. Hardware/testing items are non-buyable "kommt später"
+// placeholders. Built once at module load — fully stable across reloads.
+
+// Free alternative + observe defaults keyed by the product's primary trigger.
+const FREE_ALT: Record<string, FreeAlternative> = {
+  protein: { title: "Eiweiß aus echten Lebensmitteln", detail: "Quark, Eier, Linsen & Hähnchen erreichen dein Proteinziel ohne Pulver.", route: "/pillar/fuel" },
+  fiber: { title: "Ballaststoffe aus Vollkost", detail: "Haferflocken, Hülsenfrüchte und Beeren liefern reichlich Ballaststoffe.", route: "/pillar/fuel" },
+  hydration: { title: "Wasser + eine Prise Salz", detail: "0,5 l Wasser mit einer Prise Salz wirkt an Trainingstagen ähnlich.", route: "/pillar/fuel" },
+  calorie_consistency: { title: "Feste Mahlzeitenstruktur", detail: "Drei geplante Mahlzeiten halten die Kalorien stabil — kostenlos.", route: "/pillar/fuel" },
+  meal_timing: { title: "Letzte Mahlzeit früher", detail: "Iss 3 h vor dem Schlafen — verbessert das Timing ohne Produkt.", route: "/pillar/fuel" },
+  micro_supplement: { title: "Bunt & vollwertig essen", detail: "Eine vielfältige, farbenfrohe Ernährung deckt die meisten Mikronährstoffe.", route: "/pillar/fuel" },
+  sleep_duration: { title: "Feste Schlafenszeit", detail: "30 min früher ins Bett und Schlafzimmer abdunkeln — wirksam und gratis.", route: "/pillar/recover" },
+  sleep_efficiency: { title: "Bildschirmfreie Stunde", detail: "Eine Stunde ohne Bildschirm vor dem Schlafen verbessert die Effizienz.", route: "/pillar/recover" },
+  sleep_consistency: { title: "Gleiche Aufstehzeit", detail: "Jeden Tag zur selben Zeit aufstehen stabilisiert deinen Rhythmus.", route: "/pillar/recover" },
+  hrv: { title: "Atem-Routine 4-7-8", detail: "5 min langsames Ausatmen am Abend hebt die HRV — komplett kostenlos.", route: "/pillar/recover" },
+  resting_hr: { title: "Sanfter Abend-Spaziergang", detail: "Lockeres Gehen senkt den Ruhepuls über die Zeit.", route: "/pillar/recover" },
+  subjective_recovery: { title: "Aktive Erholung", detail: "Ein Ruhetag mit leichter Bewegung schlägt jedes Produkt.", route: "/pillar/recover" },
+  activity: { title: "Spaziergänge einbauen", detail: "Drei 10-Minuten-Walks bringen dich näher an dein Schrittziel.", route: "/pillar/move" },
+  goal_adherence: { title: "Termin im Kalender", detail: "Trainings fest einplanen erhöht die Zielerreichung — gratis.", route: "/pillar/move" },
+  load_balance: { title: "Belastung dosieren", detail: "Intensität schrittweise steigern statt Sprünge — schützt die Balance.", route: "/pillar/move" },
+  acwr: { title: "Deload-Woche", detail: "Eine leichtere Woche bringt die Akut-/Chronik-Last zurück ins Lot.", route: "/pillar/move" },
+  mobility_balance: { title: "Mobility-Flow", detail: "10 min geführte Mobility am Morgen — ohne Equipment.", route: "/pillar/move" },
+  soreness: { title: "Leichtes Ausrollen", detail: "Sanftes Dehnen und Gehen lindern Muskelkater natürlich.", route: "/pillar/move" },
+  stress: { title: "Box-Breathing", detail: "4-4-4-4 Atmung über 5 min senkt akuten Stress — jederzeit gratis.", route: "/pillar/mind" },
+  hrv_stress: { title: "Naturpause", detail: "10 min draußen ohne Handy beruhigen das Nervensystem.", route: "/pillar/mind" },
+  mood: { title: "Tageslicht am Morgen", detail: "15 min Morgenlicht heben die Stimmung verlässlich.", route: "/pillar/mind" },
+  focus: { title: "Single-Tasking-Block", detail: "25 min fokussiert, 5 min Pause — Fokus ohne Hilfsmittel.", route: "/pillar/mind" },
+  mind_adherence: { title: "Geführte App-Meditation", detail: "Nutze die kostenlose Meditation im Mind-Pillar.", route: "/pillar/mind" },
+};
+
+const OBSERVE: Record<string, string> = {
+  protein: "Protein pro Tag über die nächsten 5 Tage im Fuel-Pillar.",
+  fiber: "Ballaststoffe pro Tag und dein Sättigungsgefühl.",
+  hydration: "Hydration an Trainingstagen und deinen Ruhepuls.",
+  calorie_consistency: "Kalorien-Konstanz über die Woche.",
+  meal_timing: "Meal-Timing-Score und Schlafeffizienz.",
+  micro_supplement: "Supplement-Adhärenz und Energie über 2 Wochen.",
+  sleep_duration: "Schlafdauer über 7 Nächte.",
+  sleep_efficiency: "Schlafeffizienz und nächtliches Aufwachen.",
+  sleep_consistency: "Bettzeit-Konstanz über die Woche.",
+  hrv: "HRV am Morgen über 10 Tage.",
+  resting_hr: "Ruhepuls im Wochenmittel.",
+  subjective_recovery: "Dein subjektives Erholungsgefühl im Check-in.",
+  activity: "Schritte und aktive Minuten pro Tag.",
+  goal_adherence: "Zielerreichung deiner geplanten Einheiten.",
+  load_balance: "Trainingsbelastung und Erholung danach.",
+  acwr: "Akut-/Chronik-Verhältnis im Move-Pillar.",
+  mobility_balance: "Mobility-Minuten und Bewegungsgefühl.",
+  soreness: "Muskelkater am Tag nach dem Training.",
+  stress: "Stresslevel im täglichen Check-in.",
+  hrv_stress: "HRV und Stress über 2 Wochen.",
+  mood: "Stimmung im Check-in über die Woche.",
+  focus: "Fokus-Wert an Arbeitstagen.",
+  mind_adherence: "Meditations-Adhärenz und Stress.",
+};
+
+const PILLAR_FREE_FALLBACK: Record<PillarKey, FreeAlternative> = {
+  recover: { title: "Recover-Protokoll", detail: "Folge dem kostenlosen Protokoll im Recover-Pillar.", route: "/pillar/recover" },
+  move: { title: "Move-Protokoll", detail: "Folge dem kostenlosen Protokoll im Move-Pillar.", route: "/pillar/move" },
+  fuel: { title: "Fuel-Protokoll", detail: "Folge dem kostenlosen Protokoll im Fuel-Pillar.", route: "/pillar/fuel" },
+  mind: { title: "Mind-Protokoll", detail: "Folge dem kostenlosen Protokoll im Mind-Pillar.", route: "/pillar/mind" },
+};
+
+interface ProductSeed {
+  name: string;
+  brand: string;
+  partner?: string;
+  category: ProductCategory;
+  pillar: PillarKey;
+  pillarTags?: PillarKey[];
+  triggerTags: string[];
+  evidenceTier: 1 | 2 | 3 | 4;
+  priceCents: number;
+  blurb: string;
+  reason: string;
+  usageInstructions: string;
+  requiresConsent?: boolean;
+  safetyNotes?: string;
+  freeAlternative?: FreeAlternative;
+  observe?: string;
+  placeholder?: boolean;
+}
+
+function buildProducts(): Product[] {
+  const seeds: ProductSeed[] = [
+    // ---------------- FUEL ----------------
+    { name: "Whey Protein Isolat", brand: "Pure Form", category: "fuel", pillar: "fuel", triggerTags: ["protein"], evidenceTier: 1, priceCents: 3990, blurb: "27 g Protein pro Portion, neutral", reason: "Wenn dein Proteinziel knapp bleibt, schließt ein Shake die Lücke schnell.", usageInstructions: "1 Portion (30 g) in Wasser oder Milch, ideal nach dem Training." },
+    { name: "Veganes Protein 3-Komplex", brand: "Terra", category: "fuel", pillar: "fuel", triggerTags: ["protein"], evidenceTier: 1, priceCents: 3490, blurb: "Erbse, Reis & Hanf", reason: "Pflanzliche Proteinquelle für dein tägliches Eiweißziel.", usageInstructions: "1 Portion (35 g) in Wasser oder Pflanzendrink." },
+    { name: "Protein-Riegel 12er-Box", brand: "Pure Form", category: "fuel", pillar: "fuel", triggerTags: ["protein"], evidenceTier: 2, priceCents: 2490, blurb: "20 g Protein, unterwegs", reason: "Praktische Proteinquelle für Tage mit wenig Zeit.", usageInstructions: "1 Riegel als Snack zwischen den Mahlzeiten." },
+    { name: "Kollagen-Peptide", brand: "Pure Form", category: "fuel", pillar: "fuel", pillarTags: ["fuel", "move"], triggerTags: ["protein", "soreness"], evidenceTier: 3, priceCents: 2990, blurb: "Geschmacksneutral", reason: "Ergänzt Protein und wird mit Bindegewebe in Verbindung gebracht.", usageInstructions: "10 g täglich in Kaffee oder Wasser, idealerweise vor Aktivität." },
+    { name: "Prebiotic Fiber Blend", brand: "Terra", category: "fuel", pillar: "fuel", triggerTags: ["fiber"], evidenceTier: 2, priceCents: 2250, blurb: "Lösliche Ballaststoffe", reason: "Wenn Ballaststoffe knapp sind, ergänzt dieser Blend gezielt.", usageInstructions: "1 TL in Wasser, langsam einschleichen." },
+    { name: "Flohsamenschalen", brand: "Terra", category: "fuel", pillar: "fuel", triggerTags: ["fiber"], evidenceTier: 1, priceCents: 1290, blurb: "Reine Ballaststoffe", reason: "Einfache, gut belegte Ballaststoffquelle.", usageInstructions: "1 TL mit reichlich Wasser, langsam steigern.", safetyNotes: "Immer mit viel Flüssigkeit einnehmen." },
+    { name: "Elektrolyt-Komplex", brand: "Atmos", category: "fuel", pillar: "fuel", triggerTags: ["hydration"], evidenceTier: 2, priceCents: 1990, blurb: "Ohne Zucker", reason: "Unterstützt die Flüssigkeitsbalance an Trainingstagen.", usageInstructions: "1 Stick in 0,5 l Wasser an intensiven Tagen." },
+    { name: "Trinkflasche 1 l mit Markierung", brand: "Atmos", category: "fuel", pillar: "fuel", triggerTags: ["hydration"], evidenceTier: 3, priceCents: 1490, blurb: "Tagesziel im Blick", reason: "Macht deine Trinkmenge sichtbar — simpler Nudge.", usageInstructions: "Zweimal täglich auffüllen und leeren." },
+    { name: "Omega-3 Algenöl", brand: "Terra", category: "fuel", pillar: "fuel", pillarTags: ["fuel", "mind"], triggerTags: ["micro_supplement"], evidenceTier: 1, priceCents: 3290, blurb: "Vegan, EPA/DHA", reason: "Deckt eine häufige Lücke in der Fettsäureversorgung.", usageInstructions: "1 Portion täglich zu einer Mahlzeit." },
+    { name: "Vitamin D3 + K2 Tropfen", brand: "Vital Standard", category: "fuel", pillar: "fuel", triggerTags: ["micro_supplement"], evidenceTier: 1, priceCents: 1890, blurb: "Für die dunkle Jahreszeit", reason: "In Wintermonaten oft niedrig — einfache Ergänzung.", usageInstructions: "Tropfen laut Packung zu einer fetthaltigen Mahlzeit.", safetyNotes: "Dosierung nicht ohne Bedarf überschreiten." },
+    { name: "Mikronährstoff-Daily", brand: "Vital Standard", category: "fuel", pillar: "fuel", triggerTags: ["micro_supplement"], evidenceTier: 3, priceCents: 2790, blurb: "Basis-Multi", reason: "Grundabdeckung, wenn die Ernährung mal einseitig ist.", usageInstructions: "1 Kapsel täglich zum Frühstück." },
+    { name: "Kreatin Monohydrat", brand: "Pure Form", category: "fuel", pillar: "fuel", pillarTags: ["fuel", "move"], triggerTags: ["micro_supplement", "load_balance"], evidenceTier: 1, priceCents: 1990, blurb: "5 g pro Portion", reason: "Eines der bestuntersuchten Supplemente für Trainingsleistung.", usageInstructions: "5 g täglich, Zeitpunkt egal." },
+    { name: "Casein Nacht-Protein", brand: "Pure Form", category: "fuel", pillar: "fuel", pillarTags: ["fuel", "recover"], triggerTags: ["protein", "meal_timing"], evidenceTier: 2, priceCents: 3490, blurb: "Langsam verdaulich", reason: "Spätes Protein ohne schwere Mahlzeit vor dem Schlafen.", usageInstructions: "1 Portion 1–2 h vor dem Schlafen." },
+    { name: "Haferflocken-Vorratspack", brand: "Terra", category: "fuel", pillar: "fuel", triggerTags: ["fiber", "calorie_consistency"], evidenceTier: 1, priceCents: 990, blurb: "Komplexe Kohlenhydrate", reason: "Günstige Basis für stabile Energie und Ballaststoffe.", usageInstructions: "60 g als Frühstück oder Pre-Workout." },
+    { name: "Mahlzeiten-Box (5 Tage)", brand: "FoodLoop Kitchen", partner: "FoodLoop Kitchen", category: "fuel", pillar: "fuel", pillarTags: ["fuel"], triggerTags: ["calorie_consistency", "protein"], evidenceTier: 2, priceCents: 4990, blurb: "Vorgeplant & ausgewogen", reason: "Stabilisiert Kalorien und Protein, wenn der Alltag eng ist.", usageInstructions: "Eine Box pro Tag, frisch zubereiten.", requiresConsent: true },
+    { name: "Grüntee-Sortiment", brand: "Atmos", category: "fuel", pillar: "fuel", pillarTags: ["fuel", "mind"], triggerTags: ["hydration", "focus"], evidenceTier: 3, priceCents: 1690, blurb: "Sanftes Koffein", reason: "Hydration mit mildem, gleichmäßigem Koffein.", usageInstructions: "1–2 Tassen am Vormittag." },
+
+    // ---------------- MOVE ----------------
+    { name: "Mini-Resistance-Bänder Set", brand: "Helix", category: "move", pillar: "move", triggerTags: ["activity", "mobility_balance"], evidenceTier: 2, priceCents: 1990, blurb: "3 Stärken", reason: "Senkt die Hürde für kurze Kräftigungseinheiten zuhause.", usageInstructions: "10 min Aktivierung vor dem Training." },
+    { name: "Faszienrolle", brand: "Helix", category: "move", pillar: "move", pillarTags: ["move", "recover"], triggerTags: ["soreness", "mobility_balance"], evidenceTier: 3, priceCents: 2490, blurb: "Mittlere Härte", reason: "Kann Muskelkater und Beweglichkeit nach Belastung unterstützen.", usageInstructions: "5–10 min nach dem Training, langsam rollen." },
+    { name: "Springseil Speed", brand: "Helix", category: "move", pillar: "move", triggerTags: ["activity"], evidenceTier: 2, priceCents: 1590, blurb: "Verstellbar", reason: "Schnelle Cardio-Einheit für mehr aktive Minuten.", usageInstructions: "3 × 3 min als Warm-up oder Finisher." },
+    { name: "Mobility-Stick", brand: "Helix", category: "move", pillar: "move", triggerTags: ["mobility_balance"], evidenceTier: 3, priceCents: 1790, blurb: "Schulter & Hüfte", reason: "Hilft bei geführten Mobility-Drills.", usageInstructions: "8–10 min Mobility-Flow am Morgen." },
+    { name: "Laufsocken 3er-Pack", brand: "Stride", category: "move", pillar: "move", triggerTags: ["activity", "goal_adherence"], evidenceTier: 4, priceCents: 2290, blurb: "Atmungsaktiv", reason: "Kleiner Komfort-Boost, der Bewegung angenehmer macht.", usageInstructions: "Bei Läufen und langen Walks tragen." },
+    { name: "Kettlebell 12 kg", brand: "Helix", category: "move", pillar: "move", triggerTags: ["load_balance", "goal_adherence"], evidenceTier: 2, priceCents: 4490, blurb: "Vollkörper-Training", reason: "Effizientes Krafttraining mit nur einem Gerät.", usageInstructions: "2–3 Einheiten pro Woche, Technik zuerst.", safetyNotes: "Auf saubere Ausführung achten." },
+    { name: "Yogamatte rutschfest", brand: "Atmos", category: "move", pillar: "move", pillarTags: ["move", "mind"], triggerTags: ["mobility_balance", "stress"], evidenceTier: 3, priceCents: 3290, blurb: "6 mm Dämpfung", reason: "Macht Mobility und Atemarbeit zuhause angenehm.", usageInstructions: "Für Mobility, Yoga und Atemübungen." },
+    { name: "Massagepistole Kompakt", brand: "Helix", category: "move", pillar: "move", pillarTags: ["move", "recover"], triggerTags: ["soreness"], evidenceTier: 3, priceCents: 5990, blurb: "4 Aufsätze", reason: "Kann verspannte Muskulatur nach harten Einheiten lockern.", usageInstructions: "1–2 min pro Muskelgruppe, sanft." },
+    { name: "Pre-Workout (koffeinfrei)", brand: "Pure Form", category: "move", pillar: "move", triggerTags: ["activity", "load_balance"], evidenceTier: 3, priceCents: 2890, blurb: "Citrullin & Beta-Alanin", reason: "Unterstützt das Training an müden Tagen ohne Koffein-Spätfolgen.", usageInstructions: "1 Portion 20 min vor dem Training." },
+    { name: "Gewichtswesten-Set 5 kg", brand: "Helix", category: "move", pillar: "move", triggerTags: ["activity", "load_balance"], evidenceTier: 4, priceCents: 3990, blurb: "Für Walks & Bodyweight", reason: "Steigert die Intensität von Spaziergängen sanft.", usageInstructions: "Bei Walks und leichtem Krafttraining, langsam steigern.", safetyNotes: "Nicht bei Gelenkbeschwerden verwenden." },
+    { name: "Kompressions-Waden", brand: "Stride", category: "move", pillar: "move", pillarTags: ["move", "recover"], triggerTags: ["soreness", "acwr"], evidenceTier: 4, priceCents: 2790, blurb: "Für lange Läufe", reason: "Wird mit angenehmerem Beingefühl nach Belastung in Verbindung gebracht.", usageInstructions: "Während oder nach langen Einheiten tragen." },
+    { name: "Trainingsplan-Karten Kraft", brand: "FoodLoop", category: "move", pillar: "move", triggerTags: ["goal_adherence", "load_balance"], evidenceTier: 2, priceCents: 1490, blurb: "12 Workouts", reason: "Struktur erhöht die Zielerreichung im Training.", usageInstructions: "Eine Karte pro Einheit abarbeiten." },
+
+    // ---------------- RECOVER ----------------
+    { name: "Magnesium Glycinat", brand: "Vital Standard", category: "recover", pillar: "recover", pillarTags: ["recover", "mind"], triggerTags: ["sleep_efficiency", "hrv"], evidenceTier: 2, priceCents: 2490, blurb: "Gut verträglich", reason: "Wird mit abendlicher Entspannung in Verbindung gebracht.", usageInstructions: "1 Portion am Abend, 1 h vor dem Schlafen." },
+    { name: "Schlafmaske Konturschnitt", brand: "Nocturne", category: "recover", pillar: "recover", triggerTags: ["sleep_efficiency", "sleep_duration"], evidenceTier: 2, priceCents: 1990, blurb: "Komplett dunkel", reason: "Dunkelheit ist einer der stärksten Schlaf-Hebel.", usageInstructions: "Jede Nacht tragen." },
+    { name: "Ohrstöpsel wiederverwendbar", brand: "Nocturne", category: "recover", pillar: "recover", triggerTags: ["sleep_efficiency"], evidenceTier: 2, priceCents: 1690, blurb: "Sanfte Dämpfung", reason: "Reduziert Lärm, der die Schlafeffizienz stört.", usageInstructions: "Bei Lärm in der Nacht tragen." },
+    { name: "Sleep Routine Kit", brand: "Nocturne", category: "recover", pillar: "recover", triggerTags: ["sleep_duration", "sleep_consistency"], evidenceTier: 3, priceCents: 4900, blurb: "Maske, Tee & Guide", reason: "Bündelt mehrere Schlaf-Hebel in einer Abendroutine.", usageInstructions: "Abendroutine 30 min vor dem Schlafen." },
+    { name: "Verdunkelungsvorhang", brand: "Nocturne", category: "recover", pillar: "recover", triggerTags: ["sleep_efficiency", "sleep_duration"], evidenceTier: 2, priceCents: 3990, blurb: "Thermo & blickdicht", reason: "Hält das Schlafzimmer dunkel und kühl.", usageInstructions: "Am Schlafzimmerfenster anbringen." },
+    { name: "Kräutertee Gute Nacht", brand: "Atmos", category: "recover", pillar: "recover", pillarTags: ["recover", "mind"], triggerTags: ["sleep_duration", "stress"], evidenceTier: 3, priceCents: 1290, blurb: "Koffeinfrei", reason: "Ritualisiert das Herunterfahren am Abend.", usageInstructions: "1 Tasse 1 h vor dem Schlafen." },
+    { name: "Glycin Pulver", brand: "Vital Standard", category: "recover", pillar: "recover", triggerTags: ["sleep_efficiency", "hrv"], evidenceTier: 3, priceCents: 2190, blurb: "Geschmacksneutral", reason: "Aufkommende Evidenz für Schlafqualität.", usageInstructions: "3 g in Wasser vor dem Schlafen." },
+    { name: "L-Theanin Kapseln", brand: "Vital Standard", category: "recover", pillar: "recover", pillarTags: ["recover", "mind"], triggerTags: ["hrv", "stress"], evidenceTier: 3, priceCents: 2390, blurb: "Ruhig & wach", reason: "Wird mit ruhiger Entspannung ohne Müdigkeit verbunden.", usageInstructions: "1 Kapsel am Abend oder bei Stress." },
+    { name: "Kühlendes Kissen-Topper", brand: "Nocturne", category: "recover", pillar: "recover", triggerTags: ["sleep_efficiency"], evidenceTier: 4, priceCents: 4490, blurb: "Temperaturausgleich", reason: "Eine kühlere Schlafumgebung kann die Effizienz unterstützen.", usageInstructions: "Auf dem Kopfkissen verwenden." },
+    { name: "Lichtwecker Sonnenaufgang", brand: "Atmos", category: "recover", pillar: "recover", pillarTags: ["recover", "mind"], triggerTags: ["sleep_consistency", "mood"], evidenceTier: 3, priceCents: 5490, blurb: "Sanftes Aufwachen", reason: "Unterstützt einen konstanten Aufwach-Rhythmus.", usageInstructions: "Feste Weckzeit einstellen, jeden Tag gleich." },
+    { name: "Magnesium-Badesalz", brand: "Atmos", category: "recover", pillar: "recover", pillarTags: ["recover", "move"], triggerTags: ["soreness", "sleep_efficiency"], evidenceTier: 4, priceCents: 1790, blurb: "Entspannendes Ritual", reason: "Warmes Bad als Abend-Ritual zum Herunterfahren.", usageInstructions: "1 Handvoll ins warme Bad, abends." },
+    { name: "Recovery-Sandalen", brand: "Stride", category: "recover", pillar: "recover", pillarTags: ["recover", "move"], triggerTags: ["soreness"], evidenceTier: 4, priceCents: 3490, blurb: "Dämpfende Sohle", reason: "Komfort für die Füße an langen Steh- und Trainingstagen.", usageInstructions: "Nach dem Training und zuhause tragen." },
+
+    // ---------------- MIND ----------------
+    { name: "Meditation Premium (Jahr)", brand: "FoodLoop", category: "mind", pillar: "mind", triggerTags: ["mind_adherence", "stress"], evidenceTier: 1, priceCents: 5990, blurb: "Geführte Programme", reason: "Geführte Praxis erhöht die Regelmäßigkeit deutlich.", usageInstructions: "10 min täglich, am besten morgens." },
+    { name: "Atem-Trainer", brand: "Atmos", category: "mind", pillar: "mind", pillarTags: ["mind", "recover"], triggerTags: ["hrv_stress", "stress"], evidenceTier: 3, priceCents: 2990, blurb: "Visuelles Tempo", reason: "Hilft, das Ausatmen zu verlangsamen und Stress zu senken.", usageInstructions: "5 min langsames Atmen, 1–2× täglich." },
+    { name: "Journal Tagesfokus", brand: "FoodLoop", category: "mind", pillar: "mind", triggerTags: ["focus", "mood"], evidenceTier: 2, priceCents: 1990, blurb: "Geführte Seiten", reason: "Strukturierte Reflexion unterstützt Stimmung und Fokus.", usageInstructions: "Morgens 3 Zeilen, abends 3 Zeilen." },
+    { name: "Tageslichtlampe 10.000 Lux", brand: "Atmos", category: "mind", pillar: "mind", pillarTags: ["mind", "recover"], triggerTags: ["mood", "sleep_consistency"], evidenceTier: 1, priceCents: 5990, blurb: "Morgenlicht", reason: "Morgenlicht ist ein starker, gut belegter Stimmungs-Hebel.", usageInstructions: "20 min am Morgen, in Blickrichtung." },
+    { name: "Fokus-Playlist (Jahr)", brand: "Atmos", category: "mind", pillar: "mind", triggerTags: ["focus"], evidenceTier: 4, priceCents: 1990, blurb: "Konzentrations-Sound", reason: "Gleichmäßiger Klang kann Fokusblöcke unterstützen.", usageInstructions: "Während Deep-Work-Blöcken hören." },
+    { name: "Achtsamkeits-Kartenset", brand: "FoodLoop", category: "mind", pillar: "mind", triggerTags: ["stress", "mind_adherence"], evidenceTier: 3, priceCents: 1690, blurb: "52 Impulse", reason: "Kleine tägliche Achtsamkeits-Anker.", usageInstructions: "Eine Karte pro Tag ziehen und umsetzen." },
+    { name: "Adaptogen-Tee Ruhe", brand: "Terra", category: "mind", pillar: "mind", pillarTags: ["mind", "recover"], triggerTags: ["stress", "hrv_stress"], evidenceTier: 4, priceCents: 1790, blurb: "Koffeinfrei", reason: "Aufkommende Evidenz, vor allem als beruhigendes Ritual.", usageInstructions: "1 Tasse am Nachmittag oder Abend." },
+    { name: "Blaulichtfilter-Brille", brand: "Nocturne", category: "mind", pillar: "mind", pillarTags: ["mind", "recover"], triggerTags: ["focus", "sleep_efficiency"], evidenceTier: 4, priceCents: 3290, blurb: "Für Abend-Bildschirme", reason: "Kann Bildschirmzeit am Abend angenehmer machen.", usageInstructions: "2 h vor dem Schlafen tragen." },
+    { name: "Fokus-Timer (Würfel)", brand: "Helix", category: "mind", pillar: "mind", triggerTags: ["focus"], evidenceTier: 3, priceCents: 2490, blurb: "Pomodoro physisch", reason: "Macht Fokusblöcke greifbar und ablenkungsärmer.", usageInstructions: "25 min Fokus, 5 min Pause." },
+    { name: "Gewichtsdecke 7 kg", brand: "Nocturne", category: "mind", pillar: "mind", pillarTags: ["mind", "recover"], triggerTags: ["stress", "sleep_efficiency"], evidenceTier: 3, priceCents: 6990, blurb: "Beruhigender Druck", reason: "Wird mit ruhigerem Einschlafen in Verbindung gebracht.", usageInstructions: "Abends auf der Couch oder im Bett." },
+
+    // ---------------- PROGRAMS ----------------
+    { name: "8-Wochen Schlaf-Programm", brand: "FoodLoop", category: "programs", pillar: "recover", pillarTags: ["recover", "mind"], triggerTags: ["sleep_duration", "sleep_consistency"], evidenceTier: 2, priceCents: 3900, blurb: "Geführter Kurs", reason: "Strukturierter Plan, der Schlaf-Hebel Schritt für Schritt aufbaut.", usageInstructions: "Eine Lektion pro Woche, täglich kurze Aufgaben." },
+    { name: "Protein-Meisterkurs", brand: "FoodLoop", category: "programs", pillar: "fuel", triggerTags: ["protein", "calorie_consistency"], evidenceTier: 2, priceCents: 2900, blurb: "Praktische Rezepte", reason: "Lernen, das Proteinziel ohne Pulver zu erreichen.", usageInstructions: "Wöchentliche Module plus Einkaufslisten." },
+    { name: "Lauf-Einstieg 6 Wochen", brand: "Stride", partner: "Stride Run Club", category: "programs", pillar: "move", triggerTags: ["activity", "goal_adherence"], evidenceTier: 1, priceCents: 3490, blurb: "Couch-to-5k", reason: "Progressiver Plan steigert Aktivität sicher.", usageInstructions: "Drei geführte Läufe pro Woche.", requiresConsent: true },
+    { name: "Stress-Resilienz Kurs", brand: "FoodLoop", category: "programs", pillar: "mind", pillarTags: ["mind", "recover"], triggerTags: ["stress", "hrv_stress"], evidenceTier: 2, priceCents: 3200, blurb: "Atem & Routinen", reason: "Baut praktische Stress-Werkzeuge über 4 Wochen auf.", usageInstructions: "Tägliche 10-min-Übung, wöchentliche Lektion." },
+    { name: "Mobility-Reset 4 Wochen", brand: "Helix", category: "programs", pillar: "move", pillarTags: ["move", "recover"], triggerTags: ["mobility_balance", "soreness"], evidenceTier: 2, priceCents: 2700, blurb: "Tägliche Flows", reason: "Kurze tägliche Mobility-Routine mit Progression.", usageInstructions: "10 min Mobility pro Tag, geführt." },
+    { name: "Coaching-Call (60 min)", brand: "FoodLoop", partner: "FoodLoop Coaches", category: "programs", pillar: "mind", pillarTags: ["recover", "move", "fuel", "mind"], triggerTags: ["mind_adherence", "goal_adherence"], evidenceTier: 3, priceCents: 7900, blurb: "1:1 mit Coach", reason: "Persönliche Begleitung für deine schwächste Säule.", usageInstructions: "Einmaliger Termin nach Vereinbarung.", requiresConsent: true },
+
+    // ---------------- HARDWARE (placeholders) ----------------
+    { name: "Bluttest Basis", brand: "Helix Labs", category: "hardware", pillar: "fuel", pillarTags: ["fuel", "recover"], triggerTags: ["micro_supplement"], evidenceTier: 1, priceCents: 8900, blurb: "Kommt später", reason: "Optionale Standortbestimmung für mehr Score-Präzision.", usageInstructions: "Wird in einer späteren Version verfügbar.", placeholder: true },
+    { name: "CGM Glukose-Sensor", brand: "Helix Labs", category: "hardware", pillar: "fuel", triggerTags: ["calorie_consistency", "meal_timing"], evidenceTier: 2, priceCents: 12900, blurb: "Kommt später", reason: "Kontinuierliche Glukosedaten für präziseres Fuel-Tuning.", usageInstructions: "Wird in einer späteren Version verfügbar.", placeholder: true },
+    { name: "Schlaf-Tracker Ring", brand: "Helix Labs", category: "hardware", pillar: "recover", triggerTags: ["sleep_duration", "hrv"], evidenceTier: 2, priceCents: 29900, blurb: "Kommt später", reason: "Genauere Schlaf- und HRV-Daten für den Recover-Score.", usageInstructions: "Wird in einer späteren Version verfügbar.", placeholder: true },
+    { name: "EKG-Brustgurt", brand: "Helix Labs", category: "hardware", pillar: "move", pillarTags: ["move", "recover"], triggerTags: ["load_balance", "resting_hr"], evidenceTier: 1, priceCents: 9900, blurb: "Kommt später", reason: "Präzise Herzfrequenz für Zonen- und Belastungssteuerung.", usageInstructions: "Wird in einer späteren Version verfügbar.", placeholder: true },
+    { name: "Smarte Körperwaage", brand: "Helix Labs", category: "hardware", pillar: "fuel", triggerTags: ["calorie_consistency"], evidenceTier: 3, priceCents: 6900, blurb: "Kommt später", reason: "Trend-Daten zur Körperzusammensetzung.", usageInstructions: "Wird in einer späteren Version verfügbar.", placeholder: true },
+    { name: "HRV-Brustsensor", brand: "Helix Labs", category: "hardware", pillar: "recover", pillarTags: ["recover", "mind"], triggerTags: ["hrv", "hrv_stress"], evidenceTier: 1, priceCents: 8900, blurb: "Kommt später", reason: "Morgendliche HRV-Messung für genauere Erholung.", usageInstructions: "Wird in einer späteren Version verfügbar.", placeholder: true },
+  ];
+
+  return seeds.map((s, i) => {
+    const trigger = s.triggerTags[0];
+    return {
+      id: `prod${i + 1}`,
+      name: s.name,
+      brand: s.brand,
+      partner: s.partner,
+      category: s.category,
+      pillar: s.pillar,
+      pillarTags: s.pillarTags ?? [s.pillar],
+      triggerTags: s.triggerTags,
+      evidenceTier: s.evidenceTier,
+      priceCents: s.priceCents,
+      blurb: s.blurb,
+      reason: s.reason,
+      medicalClaimFree: true,
+      requiresConsent: s.requiresConsent ?? false,
+      freeAlternative: s.freeAlternative ?? FREE_ALT[trigger] ?? PILLAR_FREE_FALLBACK[s.pillar],
+      usageInstructions: s.usageInstructions,
+      observe: s.observe ?? OBSERVE[trigger] ?? `Deinen ${s.pillar}-Score über die nächste Woche.`,
+      safetyNotes: s.safetyNotes,
+      affiliateUrl: undefined,
+      active: !s.placeholder,
+      placeholder: s.placeholder ?? false,
+    } satisfies Product;
+  });
+}
+
+export const demoProducts: Product[] = buildProducts();
 
 // ---------- consent blocks A-G ----------
 export const defaultConsents: ConsentBlock[] = [

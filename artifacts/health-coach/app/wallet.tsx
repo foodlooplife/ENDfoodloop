@@ -4,8 +4,8 @@ import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Badge, Card, SectionHeader, withAlpha } from "@/components/ui";
+import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
-import { demoWallet } from "@/lib/demoData";
 import { WalletEntry, WalletEntryType } from "@/lib/types";
 
 function euro(cents: number) {
@@ -20,6 +20,7 @@ function signedEuro(e: WalletEntry) {
 export default function WalletScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
+  const { walletEntries } = useFoodLoop();
 
   const meta: Record<WalletEntryType, { color: string; icon: React.ComponentProps<typeof Feather>["name"]; label: string }> = {
     credit: { color: c.green, icon: "arrow-down-left", label: "Gutschrift" },
@@ -33,7 +34,7 @@ export default function WalletScreen() {
     let held = 0;
     let credited = 0;
     let spent = 0;
-    for (const e of demoWallet) {
+    for (const e of walletEntries) {
       if (e.type === "credit" || e.type === "reversal") {
         avail += e.amountCents;
         credited += e.amountCents;
@@ -45,7 +46,7 @@ export default function WalletScreen() {
       }
     }
     return { available: avail - held, held, credited, spent };
-  }, []);
+  }, [walletEntries]);
 
   const topPad = Platform.OS === "web" ? 12 : insets.top;
   const bottomPad = Platform.OS === "web" ? 34 : insets.bottom;
@@ -106,7 +107,7 @@ export default function WalletScreen() {
         <View style={{ height: 26 }} />
         <SectionHeader title="Verlauf" />
         <Card style={{ paddingVertical: 6 }}>
-          {demoWallet
+          {walletEntries
             .slice()
             .reverse()
             .map((e, i) => {

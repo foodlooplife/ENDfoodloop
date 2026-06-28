@@ -560,6 +560,12 @@ const PILLAR_WEIGHTS: Record<PillarKey, number> = {
 export function computeScore(
   day: DayMetrics,
   history: DayMetrics[],
+  /**
+   * Optional small per-pillar adjustment (the Score-to-Cart feedback loop).
+   * Defaults to no-op, so the documented deterministic score path and all
+   * existing tests are unaffected. Values are already capped by the caller.
+   */
+  pillarImpact?: Partial<Record<PillarKey, number>>,
 ): ScoreResult {
   const hist = history.slice(-28);
   const pillars: Record<PillarKey, PillarResult> = {
@@ -568,6 +574,13 @@ export function computeScore(
     fuel: buildFuel(day, hist),
     mind: buildMind(day, hist),
   };
+
+  if (pillarImpact) {
+    (Object.keys(pillars) as PillarKey[]).forEach((k) => {
+      const adj = pillarImpact[k];
+      if (adj) pillars[k].score = clamp(pillars[k].score + adj);
+    });
+  }
 
   let total = 0;
   (Object.keys(pillars) as PillarKey[]).forEach((k) => {

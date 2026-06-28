@@ -134,15 +134,146 @@ export interface Recommendation {
   priority: number;
 }
 
+/** Shop product category (drives the catalog sections). */
+export type ProductCategory =
+  | "fuel"
+  | "move"
+  | "recover"
+  | "mind"
+  | "programs"
+  | "hardware";
+
+export const PRODUCT_CATEGORIES: ProductCategory[] = [
+  "fuel",
+  "move",
+  "recover",
+  "mind",
+  "programs",
+  "hardware",
+];
+
+/** Evidence strength: 1 = stark, 2 = solide, 3 = moderat, 4 = aufkommend. */
+export type EvidenceTier = 1 | 2 | 3 | 4;
+
+/** The always-shown free alternative to a paid product. */
+export interface FreeAlternative {
+  title: string;
+  detail: string;
+  route?: string; // optional in-app route (e.g. a pillar protocol)
+}
+
 export interface Product {
   id: string;
   name: string;
-  category: string;
-  price: number;
-  evidenceTier: "Stark" | "Moderat" | "Aufkommend";
-  reason: string;
+  brand: string;
+  partner?: string; // Connect partner that fulfils/sponsors (if any)
+  category: ProductCategory;
+  pillar: PillarKey; // primary pillar
+  pillarTags: PillarKey[]; // all pillars it can support
+  triggerTags: string[]; // metric keys (scoreEngine) that justify it
+  evidenceTier: EvidenceTier;
+  priceCents: number;
+  blurb: string; // short catalog line
+  reason: string; // why it helps (claim-free)
+  medicalClaimFree: boolean;
+  requiresConsent: boolean; // needs a partner-data consent to be recommended
+  freeAlternative: FreeAlternative;
+  usageInstructions: string;
+  observe: string; // what to watch after using it
+  safetyNotes?: string;
+  affiliateUrl?: string; // prepared field, never used in the demo
+  active: boolean;
+  placeholder?: boolean; // hardware/testing "kommt später", not buyable
+}
+
+/** A line in the (local) cart. */
+export interface CartLine {
+  productId: string;
+  qty: number;
+}
+
+/** Recorded purchase — produces only a weak *expected* score impact. */
+export interface PurchaseEvent {
+  id: string;
+  productId: string;
   pillar: PillarKey;
-  trigger: string;
+  triggerTags: string[];
+  qty: number;
+  priceCents: number;
+  walletCreditCents: number;
+  paidCents: number;
+  date: string; // YYYY-MM-DD
+  at: number;
+  routineAdded: boolean;
+  usageSlot?: string; // "Morgens" | "Vor Training" | ...
+}
+
+export type UsageScoreChange = "besser" | "gleich" | "schlechter";
+
+/** Actual product usage + feedback — the only thing that yields observed/confirmed impact. */
+export interface ProductUsageEvent {
+  id: string;
+  productId: string;
+  purchaseId: string;
+  pillar: PillarKey;
+  date: string; // YYYY-MM-DD
+  at: number;
+  used: boolean;
+  tolerated: boolean;
+  helpful: number; // 1-5
+  scoreChange: UsageScoreChange;
+  recommendAgain: boolean;
+  note?: string;
+}
+
+export type ImpactKind =
+  | "expected" // purchase only — tiny
+  | "observed" // genuine usage
+  | "confirmed" // sustained positive usage/feedback
+  | "negative" // bad tolerance / worse outcome
+  | "dismissed"; // user actively rejected (suppresses future recs)
+
+export type ImpactSource =
+  | "purchase"
+  | "usage"
+  | "connect_session"
+  | "workout"
+  | "protocol";
+
+/** A small, capped, confidence-weighted, transparent contributor to a pillar. */
+export interface ScoreImpactEvent {
+  id: string;
+  pillar: PillarKey;
+  kind: ImpactKind;
+  value: number; // signed pillar points (pre-cap)
+  confidence: number; // 0-1
+  source: ImpactSource;
+  productId?: string;
+  refId?: string;
+  date: string; // YYYY-MM-DD
+  label: string; // human-readable, for transparency
+}
+
+/** An explainable shop recommendation derived from the score. */
+export interface ProductRecommendation {
+  id: string;
+  product: Product;
+  pillar: PillarKey;
+  triggerKey: string; // metric key
+  triggerLabel: string;
+  reason: string;
+  strength: number; // 0-1 normalized priority
+  confidence: number; // 0-1
+  optional: boolean; // notwendig vs optional
+  freeFirst: boolean; // show the free routine before the product
+  observe: string;
+}
+
+/** Prepared provider abstraction (local now, swappable for the api-server later). */
+export interface ProductProvider {
+  id: string;
+  name: string;
+  list(): Product[];
 }
 
 export type PartnerCategory =

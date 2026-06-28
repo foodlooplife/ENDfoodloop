@@ -22,11 +22,33 @@ import {
   demoGroups,
   demoPartners,
   demoProducts,
+  demoWallet,
   generateHistory,
 } from "@/lib/demoData";
 import {
+  CompletedProtocol,
+  CompletedSession,
+  ImpactSummary,
+} from "@/lib/scoreImpact";
+import {
+  buildShopRecommendations,
+  shopRecToRecommendation,
+  ShopContext,
+  topShopRecommendation,
+} from "@/lib/shopEngine";
+import {
+  buildUsageEvent,
+  cartAdd,
+  cartRemove,
+  cartSetQty,
+  computeImpactSummary,
+  walletAvailableCents,
+  walletCheckout,
+} from "@/lib/shopServices";
+import {
   AuditEntry,
   Booking,
+  CartLine,
   CoachMessage,
   ConsentBlock,
   DailyCheckin,
@@ -37,10 +59,14 @@ import {
   MatchFeedback,
   PartnerSuggestion,
   PlanAction,
+  ProductRecommendation,
+  ProductUsageEvent,
+  PurchaseEvent,
   Recommendation,
   ScoreResult,
   SessionRating,
   UserProfile,
+  WalletEntry,
 } from "@/lib/types";
 
 interface FoodLoopState {
@@ -54,7 +80,15 @@ interface FoodLoopState {
   sources: DataSource[];
   audit: AuditEntry[];
   coachMessages: CoachMessage[];
-  cart: string[];
+  cart: CartLine[];
+  purchases: PurchaseEvent[];
+  productUsage: ProductUsageEvent[];
+  productDismissals: Record<string, number>;
+  walletEntries: WalletEntry[];
+  walletAvailableCents: number;
+  scoreImpact: ImpactSummary;
+  shopRecommendations: ProductRecommendation[];
+  topShopRec: ProductRecommendation | null;
   bookings: Booking[];
   sessionRatings: SessionRating[];
   partnerSuggestions: PartnerSuggestion[];
@@ -80,7 +114,16 @@ interface FoodLoopState {
   toggleSource: (id: string) => void;
   addCoachMessage: (m: CoachMessage) => void;
   clearCoach: () => void;
-  addToCart: (id: string) => void;
+  addToCart: (id: string, qty?: number) => void;
+  setCartQty: (id: string, qty: number) => void;
+  removeFromCart: (id: string) => void;
+  clearCart: () => void;
+  checkout: (useCredit: boolean) => PurchaseEvent[];
+  markRoutineAdded: (purchaseId: string) => void;
+  logProductUsage: (
+    args: Omit<Parameters<typeof buildUsageEvent>[0], "date">,
+  ) => void;
+  dismissProduct: (productId: string) => void;
   addBooking: (b: Omit<Booking, "id" | "createdAt" | "rated">) => string;
   cancelBooking: (id: string) => void;
   rateSession: (r: Omit<SessionRating, "createdAt">) => void;
@@ -107,7 +150,11 @@ interface Persisted {
   consents: ConsentBlock[];
   sources: DataSource[];
   completedPlan: string[];
-  cart: string[];
+  cart: CartLine[];
+  purchases: PurchaseEvent[];
+  productUsage: ProductUsageEvent[];
+  productDismissals: Record<string, number>;
+  walletEntries: WalletEntry[];
   bookings: Booking[];
   sessionRatings: SessionRating[];
   partnerSuggestions: PartnerSuggestion[];
@@ -164,19 +211,27 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     () => [...baseHistory.slice(0, -1), today],
     [baseHistory, today],
   );
-  const score = useMemo(
+  // Base score (without the Score-to-Cart impact) — used only to seed the plan.
+  const baseScore = useMemo(
     () => computeScore(today, baseHistory.slice(0, -1)),
     [today, baseHistory],
   );
-  const recommendations = useMemo(() => buildRecommendations(score), [score]);
 
   const [profile, setProfile] = useState<UserProfile>(annaProfile);
   const [consents, setConsents] = useState<ConsentBlock[]>(defaultConsents);
   const [sources, setSources] = useState<DataSource[]>(defaultSources);
   const [audit] = useState<AuditEntry[]>(defaultAudit);
-  const [plan, setPlan] = useState<PlanAction[]>(() => buildDailyPlan(score));
+  const [plan, setPlan] = useState<PlanAction[]>(() =>
+    buildDailyPlan(baseScore),
+  );
   const [coachMessages, setCoachMessages] = useState<CoachMessage[]>([]);
-  const [cart, setCart] = useState<string[]>([]);
+  const [cart, setCart] = useState<CartLine[]>([]);
+  const [purchases, setPurchases] = useState<PurchaseEvent[]>([]);
+  const [productUsage, setProductUsage] = useState<ProductUsageEvent[]>([]);
+  const [productDismissals, setProductDismissals] = useState<
+    Record<string, number>
+  >({});
+  const [walletEntries, setWalletEntries] = useState<WalletEntry[]>(demoWallet);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [sessionRatings, setSessionRatings] = useState<SessionRating[]>([]);
   const [partnerSuggestions, setPartnerSuggestions] = useState<
@@ -192,6 +247,80 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const [buddyConnections, setBuddyConnections] = useState<string[]>([]);
   const [eventFeedback, setEventFeedback] = useState<EventFeedback[]>([]);
 
+  // ---- Score-to-Cart feedback loop -------------------------------------------
+  // Completed Connect sessions (past bookings) resolved to their pillar, plus
+  // finished plan actions, plus purchase/usage events feed the capped impact.
+  const scoreImpact = useMemo<ImpactSummary>(() => {
+    const todayDate = today.date;
+    const sessions: CompletedSession[] = bookings
+      .filter((b) => b.dateISO < todayDate)
+      .map((b) => {
+        const partner = demoPartners.find((p) => p.id === b.partnerId);
+        return {
+          id: b.id,
+          pillar: partner?.pillar ?? "move",
+          date: b.dateISO,
+        };
+      });
+    const protocols: CompletedProtocol[] = plan
+      .filter((a) => a.done)
+      .map((a) => ({ id: a.id, pillar: a.pillar, date: todayDate }));
+    return computeImpactSummary({
+      todayDate,
+      baseConfidence: baseScore.confidence,
+      purchases,
+      usage: productUsage,
+      sessions,
+      protocols,
+    });
+  }, [today.date, bookings, plan, baseScore.confidence, purchases, productUsage]);
+
+  const score = useMemo(
+    () => computeScore(today, baseHistory.slice(0, -1), scoreImpact.perPillar),
+    [today, baseHistory, scoreImpact],
+  );
+
+  const walletAvail = useMemo(
+    () => walletAvailableCents(walletEntries),
+    [walletEntries],
+  );
+
+  const shopRecommendations = useMemo<ProductRecommendation[]>(() => {
+    const ctx: ShopContext = {
+      score,
+      profile,
+      products: demoProducts,
+      consents,
+      purchases,
+      usage: productUsage,
+      dismissals: productDismissals,
+    };
+    return buildShopRecommendations(ctx, 6);
+  }, [score, profile, consents, purchases, productUsage, productDismissals]);
+
+  const topShopRec = useMemo<ProductRecommendation | null>(() => {
+    const ctx: ShopContext = {
+      score,
+      profile,
+      products: demoProducts,
+      consents,
+      purchases,
+      usage: productUsage,
+      dismissals: productDismissals,
+    };
+    return topShopRecommendation(ctx);
+  }, [score, profile, consents, purchases, productUsage, productDismissals]);
+
+  // Combine the score-driven actions with at most one shop recommendation.
+  const recommendations = useMemo<Recommendation[]>(() => {
+    const base = buildRecommendations(score);
+    if (!topShopRec) return base;
+    const shopRec = shopRecToRecommendation(topShopRec);
+    return [...base, shopRec]
+      .sort((a, b) => b.priority - a.priority)
+      .slice(0, 4);
+  }, [score, topShopRec]);
+
   // hydrate
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY)
@@ -203,6 +332,10 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           if (p.consents) setConsents(p.consents);
           if (p.sources) setSources(p.sources);
           if (p.cart) setCart(p.cart);
+          if (p.purchases) setPurchases(p.purchases);
+          if (p.productUsage) setProductUsage(p.productUsage);
+          if (p.productDismissals) setProductDismissals(p.productDismissals);
+          if (p.walletEntries?.length) setWalletEntries(p.walletEntries);
           if (p.bookings) setBookings(p.bookings);
           if (p.sessionRatings) setSessionRatings(p.sessionRatings);
           if (p.partnerSuggestions) setPartnerSuggestions(p.partnerSuggestions);
@@ -241,6 +374,10 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         sources,
         completedPlan: plan.filter((a) => a.done).map((a) => a.id),
         cart,
+        purchases,
+        productUsage,
+        productDismissals,
+        walletEntries,
         bookings,
         sessionRatings,
         partnerSuggestions,
@@ -258,7 +395,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       };
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(() => {});
     },
-    [profile, consents, sources, plan, cart, bookings, sessionRatings, partnerSuggestions, matchFeedback, onboarded, joinedChallenges, likedPosts, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, checkin, loggedMeals],
+    [profile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, bookings, sessionRatings, partnerSuggestions, matchFeedback, onboarded, joinedChallenges, likedPosts, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, checkin, loggedMeals],
   );
 
   const submitCheckin = useCallback(
@@ -361,11 +498,103 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const clearCoach = useCallback(() => setCoachMessages([]), []);
 
   const addToCart = useCallback(
+    (id: string, qty = 1) => {
+      setCart((prev) => {
+        const next = cartAdd(prev, id, qty);
+        persist({ cart: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  const setCartQty = useCallback(
+    (id: string, qty: number) => {
+      setCart((prev) => {
+        const next = cartSetQty(prev, id, qty);
+        persist({ cart: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  const removeFromCart = useCallback(
     (id: string) => {
       setCart((prev) => {
-        if (prev.includes(id)) return prev;
-        const next = [...prev, id];
+        const next = cartRemove(prev, id);
         persist({ cart: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  const clearCart = useCallback(() => {
+    setCart([]);
+    persist({ cart: [] });
+  }, [persist]);
+
+  const checkout = useCallback(
+    (useCredit: boolean) => {
+      const date = baseHistory[baseHistory.length - 1].date;
+      const result = walletCheckout({
+        cart,
+        walletEntries,
+        useCredit,
+        date,
+      });
+      const nextPurchases = [...purchases, ...result.purchases];
+      const nextWallet = result.walletEntry
+        ? [...walletEntries, result.walletEntry]
+        : walletEntries;
+      setPurchases(nextPurchases);
+      setWalletEntries(nextWallet);
+      setCart([]);
+      persist({
+        purchases: nextPurchases,
+        walletEntries: nextWallet,
+        cart: [],
+      });
+      return result.purchases;
+    },
+    [baseHistory, cart, walletEntries, purchases, persist],
+  );
+
+  const markRoutineAdded = useCallback(
+    (purchaseId: string) => {
+      setPurchases((prev) => {
+        const next = prev.map((p) =>
+          p.id === purchaseId ? { ...p, routineAdded: true } : p,
+        );
+        persist({ purchases: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  const logProductUsage = useCallback(
+    (args: Omit<Parameters<typeof buildUsageEvent>[0], "date">) => {
+      const date = baseHistory[baseHistory.length - 1].date;
+      const event = buildUsageEvent({ ...args, date });
+      setProductUsage((prev) => {
+        const next = [
+          ...prev.filter((u) => u.purchaseId !== event.purchaseId),
+          event,
+        ];
+        persist({ productUsage: next });
+        return next;
+      });
+    },
+    [baseHistory, persist],
+  );
+
+  const dismissProduct = useCallback(
+    (productId: string) => {
+      setProductDismissals((prev) => {
+        const next = { ...prev, [productId]: (prev[productId] ?? 0) + 1 };
+        persist({ productDismissals: next });
         return next;
       });
     },
@@ -554,6 +783,10 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     setPlan(buildDailyPlan(score));
     setCoachMessages([]);
     setCart([]);
+    setPurchases([]);
+    setProductUsage([]);
+    setProductDismissals({});
+    setWalletEntries(demoWallet);
     setBookings([]);
     setSessionRatings([]);
     setPartnerSuggestions([]);
@@ -567,6 +800,10 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     persist({
       completedPlan: [],
       cart: [],
+      purchases: [],
+      productUsage: [],
+      productDismissals: {},
+      walletEntries: demoWallet,
       bookings: [],
       sessionRatings: [],
       partnerSuggestions: [],
@@ -592,6 +829,14 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     audit,
     coachMessages,
     cart,
+    purchases,
+    productUsage,
+    productDismissals,
+    walletEntries,
+    walletAvailableCents: walletAvail,
+    scoreImpact,
+    shopRecommendations,
+    topShopRec,
     bookings,
     sessionRatings,
     partnerSuggestions,
@@ -616,6 +861,13 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     addCoachMessage,
     clearCoach,
     addToCart,
+    setCartQty,
+    removeFromCart,
+    clearCart,
+    checkout,
+    markRoutineAdded,
+    logProductUsage,
+    dismissProduct,
     addBooking,
     cancelBooking,
     rateSession,
