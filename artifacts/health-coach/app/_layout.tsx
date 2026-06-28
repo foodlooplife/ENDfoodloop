@@ -50,6 +50,10 @@ function RootLayoutNav() {
         name="corporate"
         options={{ title: "Corporate", presentation: "card" }}
       />
+      <Stack.Screen name="shop" options={{ headerShown: false, presentation: "card" }} />
+      <Stack.Screen name="partner/[id]" options={{ headerShown: false, presentation: "card" }} />
+      <Stack.Screen name="book" options={{ headerShown: false, presentation: "card" }} />
+      <Stack.Screen name="rate" options={{ headerShown: false, presentation: "modal" }} />
     </Stack>
   );
 }

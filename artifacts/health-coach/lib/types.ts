@@ -145,15 +145,103 @@ export interface Product {
   trigger: string;
 }
 
+export type PartnerCategory =
+  | "Yoga"
+  | "Fitness"
+  | "Pilates"
+  | "Recovery"
+  | "Laufen"
+  | "Calisthenics";
+
+export const PARTNER_CATEGORIES: PartnerCategory[] = [
+  "Yoga",
+  "Fitness",
+  "Pilates",
+  "Recovery",
+  "Laufen",
+  "Calisthenics",
+];
+
+export interface PartnerSession {
+  id: string;
+  dayOffset: number; // 0 = heute, 1 = morgen, 2 = übermorgen
+  time: string; // "18:30"
+  durationMin: number;
+  spotsLeft: number;
+  title: string;
+  description: string; // session-specific
+  intensity: "Sanft" | "Moderat" | "Intensiv";
+}
+
 export interface PartnerLocation {
   id: string;
   name: string;
-  category: string; // Mobility, Yoga, Physio, Run Club, Performance Gym, Breathwork
+  category: PartnerCategory;
   pillar: PillarKey;
   quality: number; // 0-5
   distanceKm: number;
-  slots: string[]; // demo time slots
+  city: string;
+  address: string;
+  bio: string;
+  priceEuro: number;
+  icon: string; // Feather icon name
   matchToday: boolean;
+  sessions: PartnerSession[];
+}
+
+/** A confirmed (demo) booking. */
+export interface Booking {
+  id: string;
+  partnerId: string;
+  partner: string;
+  category: string;
+  sessionId: string;
+  sessionTitle: string;
+  time: string;
+  dateISO: string; // the session date
+  createdAt: number;
+  rated: boolean;
+}
+
+/** Result of a completed session rating one-pager. */
+export interface SessionRating {
+  bookingId: string;
+  partnerId: string;
+  overall: number; // 1 Nicht gut · 2 Okay · 3 Gut · 4 Fantastisch
+  intensity?: string;
+  bodyAfter?: string;
+  improvements?: string[];
+  comment?: string;
+  createdAt: number;
+}
+
+/** A user-submitted "recommend a partner" entry. */
+export interface PartnerSuggestion {
+  id: string;
+  name: string;
+  location: string;
+  category: string;
+  contact?: string;
+  createdAt: number;
+}
+
+/** "Diese Empfehlung passt nicht" feedback that tunes Loop-Match. */
+export interface MatchFeedback {
+  id: string;
+  partnerId: string;
+  reasons: string[];
+  comment?: string;
+  createdAt: number;
+}
+
+/** One explainable data point inside a Loop-Match block. */
+export interface LoopFactor {
+  id: string;
+  icon: string;
+  title: string;
+  status: "positive" | "neutral";
+  statusLabel: string;
+  detail: string;
 }
 
 /** An inline action attached to a Coach reply. */

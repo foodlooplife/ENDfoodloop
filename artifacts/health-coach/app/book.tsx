@@ -1,0 +1,190 @@
+import { Feather } from "@expo/vector-icons";
+import { router, useLocalSearchParams } from "expo-router";
+import React, { useMemo, useState } from "react";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { tapFeedback } from "@/components/ui";
+import { demoPartners, useFoodLoop } from "@/context/FoodLoopContext";
+import { useColors } from "@/hooks/useColors";
+import { sessionDateISO, sessionDateLabel } from "@/lib/loopMatch";
+
+export default function BookScreen() {
+  const c = useColors();
+  const insets = useSafeAreaInsets();
+  const { partnerId, sessionId } = useLocalSearchParams<{ partnerId: string; sessionId: string }>();
+  const { addBooking } = useFoodLoop();
+  const [confirmed, setConfirmed] = useState(false);
+
+  const partner = useMemo(() => demoPartners.find((p) => p.id === partnerId), [partnerId]);
+  const session = useMemo(
+    () => partner?.sessions.find((s) => s.id === sessionId),
+    [partner, sessionId],
+  );
+
+  const topPad = Platform.OS === "web" ? 20 : insets.top;
+  const bottomPad = Platform.OS === "web" ? 34 : 0;
+
+  if (!partner || !session) {
+    return (
+      <View style={[styles.center, { backgroundColor: c.background }]}>
+        <Text style={{ fontFamily: "Inter_500Medium", color: c.secondary }}>Session nicht gefunden.</Text>
+        <Pressable onPress={() => router.back()} style={{ marginTop: 12 }}>
+          <Text style={{ fontFamily: "Inter_600SemiBold", color: c.ink }}>Zurück</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
+  const confirm = () => {
+    tapFeedback();
+    addBooking({
+      partnerId: partner.id,
+      partner: partner.name,
+      category: partner.category,
+      sessionId: session.id,
+      sessionTitle: session.title,
+      time: session.time,
+      dateISO: sessionDateISO(session.dayOffset),
+    });
+    setConfirmed(true);
+  };
+
+  if (confirmed) {
+    return (
+      <View style={[styles.center, { backgroundColor: c.background, paddingHorizontal: 30 }]}>
+        <View style={[styles.confirmIcon, { backgroundColor: c.ink }]}>
+          <Feather name="check" size={30} color="#fff" />
+        </View>
+        <Text style={[styles.confirmTitle, { color: c.ink }]}>Session gebucht</Text>
+        <Text style={[styles.confirmBody, { color: c.tertiary }]}>
+          {session.title} bei {partner.name} – {sessionDateLabel(session.dayOffset)} um {session.time}.
+          Du findest die Buchung unter „Gebucht".
+        </Text>
+        <Pressable
+          onPress={() => router.dismissTo("/(tabs)/discover?sub=gebucht" as never)}
+          style={[styles.confirmCta, { backgroundColor: c.ink }]}
+        >
+          <Text style={styles.confirmCtaTxt}>Zu meinen Buchungen</Text>
+        </Pressable>
+        <Pressable onPress={() => router.dismissTo("/(tabs)/discover" as never)} style={{ marginTop: 14 }}>
+          <Text style={{ fontFamily: "Inter_500Medium", fontSize: 14, color: c.secondary }}>Fertig</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
+  return (
+    <View style={{ flex: 1, backgroundColor: c.background }}>
+      <ScrollView
+        contentContainerStyle={{ paddingTop: topPad + 8, paddingBottom: bottomPad + 60, paddingHorizontal: 20 }}
+        showsVerticalScrollIndicator={false}
+      >
+        <Pressable onPress={() => router.back()} hitSlop={10} style={styles.back}>
+          <Feather name="chevron-left" size={22} color={c.ink} />
+          <Text style={[styles.backTxt, { color: c.ink }]}>Zurück</Text>
+        </Pressable>
+
+        <Text style={[styles.title, { color: c.ink }]}>Buchung prüfen</Text>
+
+        <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
+          <Text style={[styles.sessionTitle, { color: c.ink }]}>{session.title}</Text>
+          <Text style={[styles.partnerLine, { color: c.secondary }]}>
+            {partner.name} · {partner.category}
+          </Text>
+
+          <View style={[styles.divider, { backgroundColor: c.border }]} />
+
+          <Row icon="calendar" label="Datum" value={`${sessionDateLabel(session.dayOffset, true)}`} c={c} />
+          <Row icon="clock" label="Uhrzeit" value={`${session.time} · ${session.durationMin} Min`} c={c} />
+          <Row icon="activity" label="Intensität" value={session.intensity} c={c} />
+          <Row icon="map-pin" label="Ort" value={partner.address} c={c} />
+          <Row
+            icon="credit-card"
+            label="Preis"
+            value={partner.priceEuro === 0 ? "Gratis" : `€${partner.priceEuro}`}
+            c={c}
+            last
+          />
+        </View>
+
+        {/* Cancellation hint — monochrome, informational (never amber) */}
+        <View style={[styles.hint, { backgroundColor: c.surfaceSunken }]}>
+          <Feather name="info" size={15} color={c.secondary} />
+          <Text style={[styles.hintTxt, { color: c.secondary }]}>
+            Kostenlose Stornierung bis 24 Stunden vor Beginn. Danach wird die Session als
+            wahrgenommen gewertet.
+          </Text>
+        </View>
+
+        <Pressable onPress={confirm} style={[styles.cta, { backgroundColor: c.ink }]}>
+          <Text style={styles.ctaTxt}>Verbindlich buchen</Text>
+          <Feather name="arrow-right" size={17} color="#fff" />
+        </Pressable>
+        <Text style={[styles.demoNote, { color: c.tertiary }]}>
+          Demo-Buchung – es entstehen keine Kosten.
+        </Text>
+      </ScrollView>
+    </View>
+  );
+}
+
+function Row({
+  icon,
+  label,
+  value,
+  c,
+  last,
+}: {
+  icon: React.ComponentProps<typeof Feather>["name"];
+  label: string;
+  value: string;
+  c: ReturnType<typeof useColors>;
+  last?: boolean;
+}) {
+  return (
+    <View style={[styles.row, !last && { marginBottom: 14 }]}>
+      <Feather name={icon} size={16} color={c.tertiary} />
+      <Text style={[styles.rowLabel, { color: c.tertiary }]}>{label}</Text>
+      <Text style={[styles.rowValue, { color: c.ink }]} numberOfLines={1}>
+        {value}
+      </Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  center: { flex: 1, alignItems: "center", justifyContent: "center" },
+  back: { flexDirection: "row", alignItems: "center", gap: 2, marginBottom: 14, marginLeft: -6 },
+  backTxt: { fontFamily: "Inter_500Medium", fontSize: 16 },
+  title: { fontFamily: "Inter_700Bold", fontSize: 28, letterSpacing: -0.5, marginBottom: 18 },
+
+  card: { padding: 20, borderWidth: StyleSheet.hairlineWidth },
+  sessionTitle: { fontFamily: "Inter_700Bold", fontSize: 20, letterSpacing: -0.3 },
+  partnerLine: { fontFamily: "Inter_400Regular", fontSize: 14, marginTop: 4 },
+  divider: { height: StyleSheet.hairlineWidth, marginVertical: 18 },
+  row: { flexDirection: "row", alignItems: "center", gap: 10 },
+  rowLabel: { fontFamily: "Inter_400Regular", fontSize: 14, width: 78 },
+  rowValue: { fontFamily: "Inter_600SemiBold", fontSize: 14, flex: 1, textAlign: "right" },
+
+  hint: { flexDirection: "row", gap: 10, padding: 14, borderRadius: 14, marginTop: 16, alignItems: "flex-start" },
+  hintTxt: { fontFamily: "Inter_400Regular", fontSize: 12.5, lineHeight: 18, flex: 1 },
+
+  cta: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 16,
+    borderRadius: 16,
+    marginTop: 20,
+  },
+  ctaTxt: { fontFamily: "Inter_600SemiBold", fontSize: 16, color: "#fff" },
+  demoNote: { fontFamily: "Inter_400Regular", fontSize: 11.5, textAlign: "center", marginTop: 12 },
+
+  confirmIcon: { width: 72, height: 72, borderRadius: 24, alignItems: "center", justifyContent: "center" },
+  confirmTitle: { fontFamily: "Inter_700Bold", fontSize: 24, marginTop: 20 },
+  confirmBody: { fontFamily: "Inter_400Regular", fontSize: 14.5, lineHeight: 21, textAlign: "center", marginTop: 10 },
+  confirmCta: { paddingHorizontal: 26, paddingVertical: 14, borderRadius: 16, marginTop: 26 },
+  confirmCtaTxt: { fontFamily: "Inter_600SemiBold", fontSize: 15, color: "#fff" },
+});

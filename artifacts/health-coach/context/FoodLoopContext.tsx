@@ -23,14 +23,18 @@ import {
 } from "@/lib/demoData";
 import {
   AuditEntry,
+  Booking,
   CoachMessage,
   ConsentBlock,
   DailyCheckin,
   DataSource,
   DayMetrics,
+  MatchFeedback,
+  PartnerSuggestion,
   PlanAction,
   Recommendation,
   ScoreResult,
+  SessionRating,
   UserProfile,
 } from "@/lib/types";
 
@@ -46,7 +50,10 @@ interface FoodLoopState {
   audit: AuditEntry[];
   coachMessages: CoachMessage[];
   cart: string[];
-  bookings: { id: string; partner: string; slot: string }[];
+  bookings: Booking[];
+  sessionRatings: SessionRating[];
+  partnerSuggestions: PartnerSuggestion[];
+  matchFeedback: MatchFeedback[];
 
   hydrated: boolean;
   onboarded: boolean;
@@ -62,7 +69,11 @@ interface FoodLoopState {
   addCoachMessage: (m: CoachMessage) => void;
   clearCoach: () => void;
   addToCart: (id: string) => void;
-  addBooking: (partner: string, slot: string) => void;
+  addBooking: (b: Omit<Booking, "id" | "createdAt" | "rated">) => string;
+  cancelBooking: (id: string) => void;
+  rateSession: (r: Omit<SessionRating, "createdAt">) => void;
+  suggestPartner: (s: Omit<PartnerSuggestion, "id" | "createdAt">) => void;
+  sendMatchFeedback: (f: Omit<MatchFeedback, "id" | "createdAt">) => void;
   updateProfile: (p: Partial<UserProfile>) => void;
   completeOnboarding: (p: Partial<UserProfile>) => void;
   resetOnboarding: () => void;
@@ -81,7 +92,10 @@ interface Persisted {
   sources: DataSource[];
   completedPlan: string[];
   cart: string[];
-  bookings: { id: string; partner: string; slot: string }[];
+  bookings: Booking[];
+  sessionRatings: SessionRating[];
+  partnerSuggestions: PartnerSuggestion[];
+  matchFeedback: MatchFeedback[];
   onboarded: boolean;
   joinedChallenges: string[];
   likedPosts: string[];
@@ -127,9 +141,12 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const [plan, setPlan] = useState<PlanAction[]>(() => buildDailyPlan(score));
   const [coachMessages, setCoachMessages] = useState<CoachMessage[]>([]);
   const [cart, setCart] = useState<string[]>([]);
-  const [bookings, setBookings] = useState<
-    { id: string; partner: string; slot: string }[]
+  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [sessionRatings, setSessionRatings] = useState<SessionRating[]>([]);
+  const [partnerSuggestions, setPartnerSuggestions] = useState<
+    PartnerSuggestion[]
   >([]);
+  const [matchFeedback, setMatchFeedback] = useState<MatchFeedback[]>([]);
   const [hydrated, setHydrated] = useState(false);
   const [onboarded, setOnboarded] = useState(false);
   const [joinedChallenges, setJoinedChallenges] = useState<string[]>([]);
@@ -147,6 +164,9 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           if (p.sources) setSources(p.sources);
           if (p.cart) setCart(p.cart);
           if (p.bookings) setBookings(p.bookings);
+          if (p.sessionRatings) setSessionRatings(p.sessionRatings);
+          if (p.partnerSuggestions) setPartnerSuggestions(p.partnerSuggestions);
+          if (p.matchFeedback) setMatchFeedback(p.matchFeedback);
           if (p.onboarded) setOnboarded(true);
           if (p.joinedChallenges) setJoinedChallenges(p.joinedChallenges);
           if (p.likedPosts) setLikedPosts(p.likedPosts);
@@ -174,6 +194,9 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         completedPlan: plan.filter((a) => a.done).map((a) => a.id),
         cart,
         bookings,
+        sessionRatings,
+        partnerSuggestions,
+        matchFeedback,
         onboarded,
         joinedChallenges,
         likedPosts,
@@ -182,7 +205,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       };
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(() => {});
     },
-    [profile, consents, sources, plan, cart, bookings, onboarded, joinedChallenges, likedPosts, checkin],
+    [profile, consents, sources, plan, cart, bookings, sessionRatings, partnerSuggestions, matchFeedback, onboarded, joinedChallenges, likedPosts, checkin],
   );
 
   const submitCheckin = useCallback(
@@ -267,13 +290,71 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   );
 
   const addBooking = useCallback(
-    (partner: string, slot: string) => {
+    (b: Omit<Booking, "id" | "createdAt" | "rated">) => {
+      const id = Date.now().toString();
       setBookings((prev) => {
         const next = [
           ...prev,
-          { id: Date.now().toString(), partner, slot },
+          { ...b, id, createdAt: Date.now(), rated: false },
         ];
         persist({ bookings: next });
+        return next;
+      });
+      return id;
+    },
+    [persist],
+  );
+
+  const cancelBooking = useCallback(
+    (id: string) => {
+      setBookings((prev) => {
+        const next = prev.filter((b) => b.id !== id);
+        persist({ bookings: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  const rateSession = useCallback(
+    (r: Omit<SessionRating, "createdAt">) => {
+      const rating: SessionRating = { ...r, createdAt: Date.now() };
+      const nextRatings = [
+        ...sessionRatings.filter((x) => x.bookingId !== r.bookingId),
+        rating,
+      ];
+      const nextBookings = bookings.map((b) =>
+        b.id === r.bookingId ? { ...b, rated: true } : b,
+      );
+      setSessionRatings(nextRatings);
+      setBookings(nextBookings);
+      persist({ sessionRatings: nextRatings, bookings: nextBookings });
+    },
+    [persist, sessionRatings, bookings],
+  );
+
+  const suggestPartner = useCallback(
+    (s: Omit<PartnerSuggestion, "id" | "createdAt">) => {
+      setPartnerSuggestions((prev) => {
+        const next = [
+          ...prev,
+          { ...s, id: Date.now().toString(), createdAt: Date.now() },
+        ];
+        persist({ partnerSuggestions: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  const sendMatchFeedback = useCallback(
+    (f: Omit<MatchFeedback, "id" | "createdAt">) => {
+      setMatchFeedback((prev) => {
+        const next = [
+          ...prev,
+          { ...f, id: Date.now().toString(), createdAt: Date.now() },
+        ];
+        persist({ matchFeedback: next });
         return next;
       });
     },
@@ -339,8 +420,19 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     setCoachMessages([]);
     setCart([]);
     setBookings([]);
+    setSessionRatings([]);
+    setPartnerSuggestions([]);
+    setMatchFeedback([]);
     setCheckin(null);
-    persist({ completedPlan: [], cart: [], bookings: [], checkin: null });
+    persist({
+      completedPlan: [],
+      cart: [],
+      bookings: [],
+      sessionRatings: [],
+      partnerSuggestions: [],
+      matchFeedback: [],
+      checkin: null,
+    });
   }, [score, persist]);
 
   const value: FoodLoopState = {
@@ -356,6 +448,9 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     coachMessages,
     cart,
     bookings,
+    sessionRatings,
+    partnerSuggestions,
+    matchFeedback,
     hydrated,
     onboarded,
     joinedChallenges,
@@ -370,6 +465,10 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     clearCoach,
     addToCart,
     addBooking,
+    cancelBooking,
+    rateSession,
+    suggestPartner,
+    sendMatchFeedback,
     updateProfile,
     completeOnboarding,
     resetOnboarding,

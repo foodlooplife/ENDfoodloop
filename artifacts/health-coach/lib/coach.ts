@@ -217,7 +217,7 @@ export function generateCoachResponse(
           "3. Plane abends ein 8-Minuten-Atemprotokoll.",
           "",
           "Heute vermeiden: maximale Intensität und spätes Koffein.",
-          match ? `Passende Action: Eine Mobility-Class bei ${match.name} um ${match.slots[0]} wäre heute sinnvoller als ein hartes Workout.` : "",
+          match && match.sessions[0] ? `Passende Action: Eine Mobility-Class bei ${match.name} um ${match.sessions[0].time} wäre heute sinnvoller als ein hartes Workout.` : "",
         ]
           .filter(Boolean)
           .join("\n"),

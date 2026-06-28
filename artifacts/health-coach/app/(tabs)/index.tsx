@@ -72,7 +72,8 @@ const RECO_ICON: Record<RecommendationType, React.ComponentProps<typeof Feather>
 };
 
 function recoRoute(type: RecommendationType, pillar: PillarKey): string {
-  if (type === "shop" || type === "connect") return "/(tabs)/discover";
+  if (type === "shop") return "/shop";
+  if (type === "connect") return "/(tabs)/discover";
   return `/pillar/${pillar}`;
 }
 
