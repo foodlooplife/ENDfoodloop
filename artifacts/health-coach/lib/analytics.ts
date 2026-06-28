@@ -1,0 +1,163 @@
+/**
+ * Product analytics — provider-agnostic, privacy-first.
+ *
+ * Strict data separation (Master-Prompt §9): NO health values ever reach
+ * analytics. Only structural product events (which screen was opened, that a
+ * workout was logged, that a purchase happened) are captured — never the score,
+ * HRV, sleep, mood, calories, pillar values, etc.
+ *
+ * Transport is PostHog's HTTP capture endpoint (no native module, works on iOS
+ * and web). It is:
+ *   - consent-gated   → only sends when the user granted "Anonyme Forschung"
+ *                       (Privacy Center block G / `anonymous_research`).
+ *   - key-gated       → only sends when EXPO_PUBLIC_POSTHOG_KEY is configured.
+ *   - fail-safe       → every send is fire-and-forget and never throws.
+ *   - allow-listed    → a fixed event catalog + a runtime property sanitizer
+ *                       that drops any non-primitive or denylisted key.
+ */
+
+// ---- Event catalog ---------------------------------------------------------
+// Each event declares EXACTLY the (non-health) properties it may carry. Adding
+// a new event here is the only supported way to track something.
+export interface AnalyticsEventMap {
+  onboarding_started: Record<string, never>;
+  onboarding_completed: { goal?: string; trainingLevel?: string };
+  health_source_connected: { source?: string };
+  daily_plan_viewed: Record<string, never>;
+  score_viewed: Record<string, never>;
+  workout_logged: { kind?: string };
+  meal_logged: { slot?: string };
+  recovery_mode_activated: { mode?: string };
+  challenge_joined: { challengeId?: string };
+  purchase_completed: { items?: number; cents?: number; usedCredit?: boolean };
+  subscription_started: { plan?: string };
+  connect_booking_created: { category?: string };
+}
+
+export type AnalyticsEvent = keyof AnalyticsEventMap;
+
+// Defence-in-depth: even though properties are allow-listed per event, any key
+// that looks like a health value is dropped at send time. Names are matched
+// case-insensitively as substrings.
+const HEALTH_KEY_DENYLIST = [
+  "score",
+  "hrv",
+  "rhr",
+  "heart",
+  "sleep",
+  "recovery",
+  "recover",
+  "readiness",
+  "pillar",
+  "mood",
+  "stress",
+  "soreness",
+  "focus",
+  "calorie",
+  "kcal",
+  "protein",
+  "carb",
+  "fat",
+  "fiber",
+  "weight",
+  "bmi",
+  "steps",
+  "hydration",
+  "caffeine",
+  "vo2",
+  "glucose",
+  "bloodpressure",
+  "spo2",
+  "temperature",
+  "metric",
+  "burnout",
+];
+
+interface AnalyticsConfig {
+  key: string | null;
+  host: string;
+}
+
+let config: AnalyticsConfig = { key: null, host: "https://us.i.posthog.com" };
+let consentGranted = false;
+let distinctId: string | null = null;
+// Stable pseudonymous fallback id for an unauthenticated session.
+const anonId = `anon_${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
+
+/**
+ * Initialise from EXPO_PUBLIC_* env (which originate in Replit Secrets, never
+ * the client source). Safe to call with no key — analytics then no-ops.
+ */
+export function initAnalytics(): void {
+  const key = process.env.EXPO_PUBLIC_POSTHOG_KEY ?? null;
+  const host = process.env.EXPO_PUBLIC_POSTHOG_HOST ?? "https://us.i.posthog.com";
+  config = { key: key && key.length > 0 ? key : null, host: host.replace(/\/+$/, "") };
+}
+
+/** Tie analytics to the consent state (Privacy Center block G). */
+export function setAnalyticsConsent(granted: boolean): void {
+  consentGranted = granted;
+}
+
+/** Attach a pseudonymous distinct id (the signed-in account id, or null). */
+export function identifyUser(id: string | null): void {
+  distinctId = id;
+}
+
+export function analyticsEnabled(): boolean {
+  return consentGranted && !!config.key;
+}
+
+function sanitizeProps(
+  props: Record<string, unknown> | undefined,
+): Record<string, string | number | boolean> {
+  const clean: Record<string, string | number | boolean> = {};
+  if (!props) return clean;
+  for (const [k, v] of Object.entries(props)) {
+    if (v == null) continue;
+    const lower = k.toLowerCase();
+    if (HEALTH_KEY_DENYLIST.some((d) => lower.includes(d))) continue;
+    if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") {
+      clean[k] = v;
+    }
+    // objects / arrays / functions are intentionally dropped.
+  }
+  return clean;
+}
+
+/**
+ * Capture a product event. No-op unless consent is granted AND a key exists.
+ * Never throws — analytics must never break the app.
+ */
+export function track<E extends AnalyticsEvent>(
+  event: E,
+  props?: AnalyticsEventMap[E],
+): void {
+  try {
+    if (!analyticsEnabled() || !config.key) {
+      if (__DEV__ && consentGranted) {
+        // Visibility while developing without a key — still no health data.
+        console.log(`[analytics] ${event}`, props ?? {});
+      }
+      return;
+    }
+    const body = JSON.stringify({
+      api_key: config.key,
+      event,
+      distinct_id: distinctId ?? anonId,
+      properties: {
+        ...sanitizeProps(props as Record<string, unknown>),
+        $lib: "foodloop-mobile",
+        platform: process.env.EXPO_OS ?? "unknown",
+      },
+      timestamp: new Date().toISOString(),
+    });
+    void fetch(`${config.host}/capture/`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body,
+    }).catch(() => {});
+  } catch {
+    // swallow — analytics is best-effort only
+  }
+}

@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Platform,
   Pressable,
@@ -31,6 +31,7 @@ import { useColors } from "@/hooks/useColors";
 import { buildDailyOperatingPlan } from "@/lib/dailyPlan";
 import { demoPartners } from "@/lib/demoData";
 import { topLoopMatch } from "@/lib/loopMatch";
+import { track } from "@/lib/analytics";
 import { buildScoreSeries, PILLAR_META } from "@/lib/scoreEngine";
 import { getProduct } from "@/lib/shopServices";
 import { currentPhase, latestEntry as rehabLatestEntry, loadClearance } from "@/lib/rehabEngine";
@@ -453,6 +454,10 @@ export default function TodayScreen() {
     autopilotEnabled,
     autopilotPendingCount,
   } = useFoodLoop();
+
+  useEffect(() => {
+    track("daily_plan_viewed");
+  }, []);
 
   const reminderProduct = feedbackReminder
     ? getProduct(feedbackReminder.purchase.productId)

@@ -1,7 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { Redirect, Stack, useRouter } from "expo-router";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Platform,
   Pressable,
@@ -17,6 +17,7 @@ import { LogoMark } from "@/components/Logo";
 import { PrimaryButton, withAlpha } from "@/components/ui";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
+import { track } from "@/lib/analytics";
 import {
   dietaryStyles,
   goalOptions,
@@ -38,6 +39,10 @@ export default function OnboardingScreen() {
     hydrated,
     onboarded,
   } = useFoodLoop();
+
+  useEffect(() => {
+    track("onboarding_started");
+  }, []);
 
   const [step, setStep] = useState(0);
   const [goal, setGoal] = useState<string>(goalOptions[0].label);

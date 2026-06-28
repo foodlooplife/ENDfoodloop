@@ -1,5 +1,5 @@
 import { Feather } from "@expo/vector-icons";
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   LayoutAnimation,
   Platform,
@@ -19,6 +19,7 @@ import { ProgressBar, withAlpha } from "@/components/ui";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useServerScore } from "@/hooks/useServerScore";
 import { useColors } from "@/hooks/useColors";
+import { track } from "@/lib/analytics";
 import {
   buildScoreSeries,
   categoryInterpretation,
@@ -240,6 +241,10 @@ export default function ScoreDetailScreen() {
   const bioTotal = server.source === "server" ? server.total : score.total;
   const bioConfidence =
     server.source === "server" ? server.confidence : score.confidence;
+
+  useEffect(() => {
+    track("score_viewed");
+  }, []);
   const [whyOpen, setWhyOpen] = useState(false);
   const [selectedKey, setSelectedKey] = useState<LifeComponentKey | null>(null);
 

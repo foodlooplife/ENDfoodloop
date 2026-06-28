@@ -16,6 +16,7 @@ import mailRouter from "./mail";
 import notificationsRouter from "./notifications";
 import mapsRouter from "./maps";
 import billingRouter, { billingReturnRouter } from "./billing";
+import telemetryRouter from "./telemetry";
 import { requireAuth } from "../lib/auth";
 
 const router: IRouter = Router();
@@ -28,6 +29,10 @@ router.use(healthRouter);
 // static map is loaded via <Image> (no bearer token) and neither endpoint
 // touches user data. The Google API key stays server-side.
 router.use("/maps", mapsRouter);
+
+// Client crash/error telemetry ingest. Public on purpose — crashes can occur
+// before authentication — and carries no health data.
+router.use("/telemetry", telemetryRouter);
 
 // Authenticated account + role surface.
 router.use("/me", meRouter);

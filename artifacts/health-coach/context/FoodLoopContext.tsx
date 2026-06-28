@@ -8,6 +8,11 @@ import React, {
   useState,
 } from "react";
 
+import {
+  identifyUser,
+  setAnalyticsConsent,
+  track,
+} from "@/lib/analytics";
 import { applyActionsToDay } from "@/lib/feedbackLoop";
 import { buildDailyPlan, buildRecommendations } from "@/lib/recommendations";
 import { buildScoreSeries, computeScore } from "@/lib/scoreEngine";
@@ -744,6 +749,18 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       .finally(() => setHydrated(true));
   }, []);
 
+  // Analytics consent is driven by Privacy Center block G ("Anonyme Forschung"
+  // / anonymous_research). When it is off, analytics no-ops entirely.
+  useEffect(() => {
+    const granted = consents.find((b) => b.id === "G")?.enabled ?? false;
+    setAnalyticsConsent(granted);
+  }, [consents]);
+
+  // Pseudonymous identity = the signed-in account id (never name/email).
+  useEffect(() => {
+    identifyUser(account?.id ?? null);
+  }, [account]);
+
   const persist = useCallback(
     (patch: Partial<Persisted>) => {
       const data: Persisted = {
@@ -850,6 +867,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         persist({ loggedMeals: next });
         return next;
       });
+      track("meal_logged");
     },
     [persist, baseHistory],
   );
@@ -995,6 +1013,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         persist({ workoutSessions: next });
         return next;
       });
+      track("workout_logged", { kind: s.category });
     },
     [persist, baseHistory],
   );
@@ -1146,6 +1165,11 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const toggleSource = useCallback(
     (id: string) => {
       setSources((prev) => {
+        const target = prev.find((s) => s.id === id);
+        // Only a connect (off → on) is a "source connected" product event.
+        if (target && !target.connected) {
+          track("health_source_connected", { source: target.name });
+        }
         const next = prev.map((s) =>
           s.id === id
             ? {
@@ -1258,6 +1282,10 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         walletEntries: nextWallet,
         cart: [],
       });
+      track("purchase_completed", {
+        items: result.purchases.length,
+        usedCredit: useCredit,
+      });
       return result.purchases;
     },
     [baseHistory, cart, walletEntries, purchases, persist],
@@ -1336,6 +1364,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         persist({ bookings: next });
         return next;
       });
+      track("connect_booking_created", { category: b.category });
       return id;
     },
     [persist],
@@ -1435,6 +1464,10 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         persist({ profile: next, onboarded: true });
         return next;
       });
+      track("onboarding_completed", {
+        goal: p.primaryGoal,
+        trainingLevel: p.trainingLevel,
+      });
     },
     [persist],
   );
@@ -1447,9 +1480,11 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const toggleChallenge = useCallback(
     (id: string) => {
       setJoinedChallenges((prev) => {
-        const next = prev.includes(id)
-          ? prev.filter((x) => x !== id)
-          : [...prev, id];
+        const joining = !prev.includes(id);
+        const next = joining
+          ? [...prev, id]
+          : prev.filter((x) => x !== id);
+        if (joining) track("challenge_joined", { challengeId: id });
         persist({ joinedChallenges: next });
         return next;
       });
@@ -1527,6 +1562,9 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     (enabled: boolean) => {
       setRecoveryConfig((prev) => {
         const next = { ...prev, enabled };
+        if (enabled && !prev.enabled) {
+          track("recovery_mode_activated", { mode: next.mode });
+        }
         persist({ recoveryConfig: next });
         return next;
       });

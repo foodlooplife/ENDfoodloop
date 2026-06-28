@@ -17,3 +17,4 @@
 - [Google Maps proxy](google-maps-proxy.md) — Connect map = Static Maps + Geocoding via public server proxy (not react-native-maps); key must have Static+Geocoding APIs enabled or 403.
 - [Server-side Biological Score pipeline](server-score-pipeline.md) — score runs server+app off shared @workspace/score-engine (never fork); raw→metrics→summary→scores→recs; neutral baselines; orval coerces dates→Date (slice back); useServerScore demo fallback.
 - [stripe-replit-sync quirks](stripe-replit-sync-quirks.md) — credential proxy uses `settings.secret`+`x-replit-token` header; must be esbuild-external; use syncProducts/syncPrices not syncBackfill.
+- [Analytics & error monitoring](analytics-monitoring.md) — PostHog+Sentry via plain fetch (no SDKs: @sentry/node's OTEL breaks drizzle peer resolution); consent-gated, health-scrubbed, no-op without keys.

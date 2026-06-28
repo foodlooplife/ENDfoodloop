@@ -21,8 +21,18 @@ import { LaunchSequence } from "@/components/LaunchSequence";
 import { AccountSync } from "@/components/auth/AccountSync";
 import { PushRegistration } from "@/components/auth/PushRegistration";
 import { FoodLoopProvider } from "@/context/FoodLoopContext";
+import { initAnalytics } from "@/lib/analytics";
+import {
+  installGlobalErrorHandlers,
+  reportClientError,
+} from "@/lib/clientTelemetry";
 
 SplashScreen.preventAutoHideAsync();
+
+// Product analytics (consent-gated downstream) + global crash forwarding are
+// wired up once at startup, before the tree renders.
+initAnalytics();
+installGlobalErrorHandlers();
 
 const queryClient = new QueryClient();
 
@@ -162,7 +172,11 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <ErrorBoundary>
+      <ErrorBoundary
+        onError={(error, stackTrace) =>
+          reportClientError({ error, componentStack: stackTrace, fatal: true })
+        }
+      >
         <ClerkProvider
           publishableKey={publishableKey}
           tokenCache={tokenCache}

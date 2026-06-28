@@ -8,6 +8,7 @@ import {
 } from "@workspace/db";
 import { sendWeeklyReviewEmail, sendWelcomeEmail } from "../lib/mail";
 import type { WeeklyReviewDetailRow } from "../lib/mail";
+import { captureServerEvent } from "../lib/analytics";
 
 const router: IRouter = Router();
 
@@ -37,6 +38,9 @@ function avg(values: number[]): number | null {
 router.post("/welcome", async (req, res) => {
   const user = req.dbUser!;
   const result = await sendWelcomeEmail(user.email, { name: user.name });
+  if (result.status === "sent") {
+    void captureServerEvent(user.id, "email_sent", { kind: "welcome" });
+  }
   res.json(result);
 });
 
@@ -124,6 +128,9 @@ router.post("/weekly-review", async (req, res) => {
     periodLabel,
     details,
   });
+  if (result.status === "sent") {
+    void captureServerEvent(user.id, "email_sent", { kind: "weekly_review" });
+  }
   res.json(result);
 });
 

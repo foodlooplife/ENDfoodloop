@@ -1,3 +1,5 @@
+// Sentry must initialise before any other application module loads.
+import "./instrument";
 import { runMigrations } from "stripe-replit-sync";
 import app from "./app";
 import { logger } from "./lib/logger";

@@ -1,6 +1,12 @@
-import express, { type Express } from "express";
+import express, {
+  type Express,
+  type NextFunction,
+  type Request,
+  type Response,
+} from "express";
 import cors from "cors";
 import pinoHttp from "pino-http";
+import { captureError } from "./instrument";
 import { clerkMiddleware } from "@clerk/express";
 import { publishableKeyFromHost } from "@clerk/shared/keys";
 import {
@@ -77,5 +83,19 @@ app.use(
 );
 
 app.use("/api", router);
+
+// Final error-handling middleware: report to Sentry (no-op when disabled) and
+// return a generic 500 without leaking internals to the client.
+app.use(
+  (err: unknown, req: Request, res: Response, _next: NextFunction): void => {
+    captureError(err, {
+      userId: req.dbUser?.id,
+      tags: { source: "server", method: req.method },
+    });
+    req.log?.error({ err }, "unhandled request error");
+    if (res.headersSent) return;
+    res.status(500).json({ error: "internal_error" });
+  },
+);
 
 export default app;
