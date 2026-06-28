@@ -215,20 +215,25 @@ router.post("/checkout", async (req, res) => {
     const customerId = await ensureStripeCustomer(user);
     const stripe = await getUncachableStripeClient();
 
-    const session = await stripe.checkout.sessions.create({
-      mode: "subscription",
-      customer: customerId,
-      line_items: [{ price: parsed.data.priceId, quantity: 1 }],
-      allow_promotion_codes: true,
-      success_url:
-        bridgeUrl("success", parsed.data.successUrl) ??
-        parsed.data.successUrl ??
-        "https://stripe.com",
-      cancel_url:
-        bridgeUrl("cancel", parsed.data.cancelUrl) ??
-        parsed.data.cancelUrl ??
-        "https://stripe.com",
-    });
+    const idempotencyKey = `checkout-${user.id}-${parsed.data.priceId}-${new Date().toISOString().slice(0, 10)}`;
+
+    const session = await stripe.checkout.sessions.create(
+      {
+        mode: "subscription",
+        customer: customerId,
+        line_items: [{ price: parsed.data.priceId, quantity: 1 }],
+        allow_promotion_codes: true,
+        success_url:
+          bridgeUrl("success", parsed.data.successUrl) ??
+          parsed.data.successUrl ??
+          "https://stripe.com",
+        cancel_url:
+          bridgeUrl("cancel", parsed.data.cancelUrl) ??
+          parsed.data.cancelUrl ??
+          "https://stripe.com",
+      },
+      { idempotencyKey },
+    );
 
     if (!session.url) {
       res
