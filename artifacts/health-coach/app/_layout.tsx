@@ -91,6 +91,10 @@ function RootLayoutNav() {
           options={{ title: "Rewards", presentation: "card" }}
         />
         <Stack.Screen
+          name="membership"
+          options={{ title: "Mitgliedschaft", presentation: "card" }}
+        />
+        <Stack.Screen
           name="wallet"
           options={{ title: "Wallet", presentation: "card" }}
         />

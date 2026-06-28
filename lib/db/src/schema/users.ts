@@ -17,6 +17,14 @@ export type UserRole = (typeof USER_ROLES)[number];
 
 export const userRoleEnum = pgEnum("user_role", USER_ROLES);
 
+// Subscription tiers / entitlement levels. "free" is the implicit default and is
+// NOT a paid Stripe product; Athlete and Longevity are Stripe subscriptions whose
+// product metadata carries `tier`. The entitlement column is a denormalized cache
+// of the user's currently active Stripe subscription tier — Stripe (via the synced
+// `stripe` schema, kept fresh by webhooks) remains the source of truth.
+export const ENTITLEMENT_TIERS = ["free", "athlete", "longevity"] as const;
+export type EntitlementTier = (typeof ENTITLEMENT_TIERS)[number];
+
 export const usersTable = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
   clerkUserId: text("clerk_user_id").unique(),
@@ -28,6 +36,9 @@ export const usersTable = pgTable("users", {
   height: integer("height"),
   timezone: text("timezone"),
   country: text("country"),
+  stripeCustomerId: text("stripe_customer_id"),
+  stripeSubscriptionId: text("stripe_subscription_id"),
+  entitlement: text("entitlement").notNull().default("free"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

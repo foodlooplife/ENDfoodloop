@@ -32,6 +32,8 @@ tags:
     description: Transactional email (welcome, weekly review, magic link, report, invoice)
   - name: notifications
     description: Push notification device tokens and targeted sending
+  - name: billing
+    description: Stripe subscription tiers, checkout, plan status and billing portal
 paths:
   /healthz:
     get:
@@ -162,6 +164,73 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /billing/plans:
+    get:
+      operationId: getBillingPlans
+      tags: [billing]
+      summary: List subscription tiers
+      description: >-
+        Returns the available subscription tiers (Free + any Stripe products
+        carrying a `tier` metadata key) with their prices, and the requesting
+        user's current tier. Degrades gracefully to Free-only when Stripe is
+        not yet connected.
+      responses:
+        "200":
+          description: Plans
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingPlansResponse"
+  /billing/subscription:
+    get:
+      operationId: getBillingSubscription
+      tags: [billing]
+      summary: Current subscription + invoices
+      description: >-
+        Returns the user's current entitlement tier, active subscription
+        details (if any) and recent invoices, all derived from the synced
+        Stripe data.
+      responses:
+        "200":
+          description: Subscription status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingSubscriptionResponse"
+  /billing/checkout:
+    post:
+      operationId: createBillingCheckout
+      tags: [billing]
+      summary: Create a Stripe Checkout session
+      description: >-
+        Creates (or reuses) a Stripe customer for the user and returns a
+        hosted Stripe Checkout URL for the given price in subscription mode.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CheckoutRequest"
+      responses:
+        "200":
+          description: Checkout URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckoutResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Stripe not configured
           content:
             application/json:
               schema:
@@ -308,6 +377,39 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /billing/portal:
+    post:
+      operationId: createBillingPortal
+      tags: [billing]
+      summary: Create a Stripe billing portal session
+      description: >-
+        Returns a Stripe billing portal URL where the user can manage their
+        subscription, payment methods, view invoices and request cancellation.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PortalRequest"
+      responses:
+        "200":
+          description: Portal URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalResponse"
+        "400":
+          description: No Stripe customer for user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Stripe not configured
           content:
             application/json:
               schema:
@@ -970,6 +1072,176 @@ components:
         - sent
         - failed
         - removed
+
+    # ----- Billing -----
+    EntitlementTier:
+      type: string
+      description: Subscription entitlement tier
+      enum:
+        - free
+        - athlete
+        - longevity
+    BillingPrice:
+      type: object
+      properties:
+        id:
+          type: string
+        unitAmount:
+          type: integer
+          description: Price in the smallest currency unit (e.g. cents)
+          nullable: true
+        currency:
+          type: string
+        interval:
+          type: string
+          description: Recurring interval (month/year)
+          nullable: true
+        intervalCount:
+          type: integer
+          nullable: true
+      required:
+        - id
+        - currency
+    BillingPlan:
+      type: object
+      properties:
+        tier:
+          $ref: "#/components/schemas/EntitlementTier"
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        prices:
+          type: array
+          items:
+            $ref: "#/components/schemas/BillingPrice"
+        current:
+          type: boolean
+          description: Whether this is the user's currently active tier
+      required:
+        - tier
+        - name
+        - prices
+        - current
+    BillingPlansResponse:
+      type: object
+      properties:
+        configured:
+          type: boolean
+          description: Whether the Stripe integration is connected in this environment
+        currentTier:
+          $ref: "#/components/schemas/EntitlementTier"
+        plans:
+          type: array
+          items:
+            $ref: "#/components/schemas/BillingPlan"
+      required:
+        - configured
+        - currentTier
+        - plans
+    BillingSubscription:
+      type: object
+      properties:
+        subscriptionId:
+          type: string
+        tier:
+          $ref: "#/components/schemas/EntitlementTier"
+        status:
+          type: string
+          nullable: true
+        priceId:
+          type: string
+          nullable: true
+        currentPeriodEnd:
+          type: integer
+          description: Unix timestamp (seconds) when the current period ends
+          nullable: true
+        cancelAtPeriodEnd:
+          type: boolean
+          nullable: true
+      required:
+        - subscriptionId
+        - tier
+    BillingInvoice:
+      type: object
+      properties:
+        id:
+          type: string
+        number:
+          type: string
+          nullable: true
+        total:
+          type: integer
+          nullable: true
+        currency:
+          type: string
+          nullable: true
+        status:
+          type: string
+          nullable: true
+        created:
+          type: integer
+          nullable: true
+        hostedInvoiceUrl:
+          type: string
+          nullable: true
+        invoicePdf:
+          type: string
+          nullable: true
+      required:
+        - id
+    BillingSubscriptionResponse:
+      type: object
+      properties:
+        configured:
+          type: boolean
+        currentTier:
+          $ref: "#/components/schemas/EntitlementTier"
+        subscription:
+          $ref: "#/components/schemas/BillingSubscription"
+          nullable: true
+        invoices:
+          type: array
+          items:
+            $ref: "#/components/schemas/BillingInvoice"
+      required:
+        - configured
+        - currentTier
+        - invoices
+    CheckoutRequest:
+      type: object
+      properties:
+        priceId:
+          type: string
+        successUrl:
+          type: string
+          nullable: true
+        cancelUrl:
+          type: string
+          nullable: true
+      required:
+        - priceId
+    CheckoutResponse:
+      type: object
+      properties:
+        url:
+          type: string
+      required:
+        - url
+    PortalRequest:
+      type: object
+      properties:
+        returnUrl:
+          type: string
+          nullable: true
+    PortalResponse:
+      type: object
+      properties:
+        url:
+          type: string
+      required:
+        - url
 
     # ----- Health -----
     HealthProvider:

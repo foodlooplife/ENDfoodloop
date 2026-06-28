@@ -1,0 +1,218 @@
+import { Router, type IRouter } from "express";
+import {
+  GetBillingPlansResponse,
+  GetBillingSubscriptionResponse,
+  CreateBillingCheckoutBody,
+  CreateBillingCheckoutResponse,
+  CreateBillingPortalBody,
+  CreateBillingPortalResponse,
+} from "@workspace/api-zod";
+import { requireAuth } from "../lib/auth";
+import {
+  getUncachableStripeClient,
+  isStripeConfigured,
+} from "../lib/stripeClient";
+import {
+  reconcileEntitlement,
+  listPlans,
+  getSubscriptionDetail,
+  listInvoices,
+  ensureStripeCustomer,
+} from "../lib/billing";
+
+/**
+ * Public sub-router: the post-checkout/portal return bridge. Stripe requires
+ * https(s) success/cancel/return URLs, but the app lives behind a custom scheme
+ * (foodloop://). This page receives the https redirect from Stripe and bounces
+ * the user back into the app deep link, which lets expo-web-browser's auth
+ * session detect the redirect and auto-close.
+ */
+export const billingReturnRouter: IRouter = Router();
+
+billingReturnRouter.get("/return", (req, res) => {
+  const status = typeof req.query.status === "string" ? req.query.status : "";
+  const redirect =
+    typeof req.query.redirect === "string" ? req.query.redirect : null;
+
+  const safeRedirect =
+    redirect && /^[a-z][a-z0-9+.-]*:\/\//i.test(redirect) ? redirect : null;
+  const heading =
+    status === "cancel" ? "Vorgang abgebrochen" : "Vielen Dank!";
+  const sub =
+    status === "cancel"
+      ? "Du kannst dieses Fenster schließen und zur App zurückkehren."
+      : "Dein Abo wird aktiviert. Du kannst dieses Fenster schließen.";
+
+  res.set("content-type", "text/html; charset=utf-8");
+  res.send(`<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+${safeRedirect ? `<meta http-equiv="refresh" content="0;url=${safeRedirect}" />` : ""}
+<title>FoodLoop</title>
+<style>
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    background:#fff;color:#000;display:flex;min-height:100vh;align-items:center;justify-content:center}
+  .card{text-align:center;padding:32px;max-width:360px}
+  h1{font-size:22px;font-weight:700;margin:0 0 8px}
+  p{font-size:15px;line-height:1.5;color:#444;margin:0 0 24px}
+  a{display:inline-block;background:#000;color:#fff;text-decoration:none;
+    padding:14px 22px;border-radius:14px;font-weight:600;font-size:15px}
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>${heading}</h1>
+    <p>${sub}</p>
+    ${safeRedirect ? `<a href="${safeRedirect}">Zurück zur App</a>` : ""}
+  </div>
+  ${safeRedirect ? `<script>setTimeout(function(){location.replace(${JSON.stringify(safeRedirect)})},150)</script>` : ""}
+</body>
+</html>`);
+});
+
+/**
+ * Authed sub-router: subscription tiers, status, checkout and portal.
+ */
+const router: IRouter = Router();
+router.use(requireAuth);
+
+function serverBaseUrl(): string | null {
+  const domain = (process.env.REPLIT_DOMAINS ?? "").split(",")[0]?.trim();
+  return domain ? `https://${domain}` : null;
+}
+
+function bridgeUrl(status: string, appTarget?: string | null): string | undefined {
+  const base = serverBaseUrl();
+  if (!base) return undefined;
+  const u = new URL(`${base}/api/billing/return`);
+  u.searchParams.set("status", status);
+  if (appTarget) u.searchParams.set("redirect", appTarget);
+  return u.toString();
+}
+
+router.get("/plans", async (req, res) => {
+  const user = req.dbUser!;
+  const configured = isStripeConfigured();
+  const currentTier = await reconcileEntitlement(user);
+  const plans = await listPlans();
+
+  const data = GetBillingPlansResponse.parse({
+    configured,
+    currentTier,
+    plans: plans.map((p) => ({
+      tier: p.tier,
+      name: p.name,
+      description: p.description,
+      prices: p.prices,
+      current: p.tier === currentTier,
+    })),
+  });
+  res.json(data);
+});
+
+router.get("/subscription", async (req, res) => {
+  const user = req.dbUser!;
+  const configured = isStripeConfigured();
+  const currentTier = await reconcileEntitlement(user);
+  const subscription = await getSubscriptionDetail(user);
+  const invoices = await listInvoices(user);
+
+  const data = GetBillingSubscriptionResponse.parse({
+    configured,
+    currentTier,
+    subscription,
+    invoices,
+  });
+  res.json(data);
+});
+
+router.post("/checkout", async (req, res) => {
+  if (!isStripeConfigured()) {
+    res
+      .status(503)
+      .json({ error: "stripe_not_configured", message: "Stripe ist nicht verbunden." });
+    return;
+  }
+
+  const parsed = CreateBillingCheckoutBody.safeParse(req.body);
+  if (!parsed.success) {
+    res
+      .status(400)
+      .json({ error: "invalid_body", message: parsed.error.message });
+    return;
+  }
+
+  const user = req.dbUser!;
+  try {
+    const customerId = await ensureStripeCustomer(user);
+    const stripe = await getUncachableStripeClient();
+
+    const session = await stripe.checkout.sessions.create({
+      mode: "subscription",
+      customer: customerId,
+      line_items: [{ price: parsed.data.priceId, quantity: 1 }],
+      allow_promotion_codes: true,
+      success_url:
+        bridgeUrl("success", parsed.data.successUrl) ??
+        parsed.data.successUrl ??
+        "https://stripe.com",
+      cancel_url:
+        bridgeUrl("cancel", parsed.data.cancelUrl) ??
+        parsed.data.cancelUrl ??
+        "https://stripe.com",
+    });
+
+    if (!session.url) {
+      res
+        .status(502)
+        .json({ error: "checkout_failed", message: "Keine Checkout-URL erhalten." });
+      return;
+    }
+
+    res.json(CreateBillingCheckoutResponse.parse({ url: session.url }));
+  } catch (err) {
+    req.log?.error({ err }, "checkout failed");
+    res
+      .status(500)
+      .json({ error: "checkout_error", message: "Checkout konnte nicht erstellt werden." });
+  }
+});
+
+router.post("/portal", async (req, res) => {
+  if (!isStripeConfigured()) {
+    res
+      .status(503)
+      .json({ error: "stripe_not_configured", message: "Stripe ist nicht verbunden." });
+    return;
+  }
+
+  const parsed = CreateBillingPortalBody.safeParse(req.body ?? {});
+  const returnUrl = parsed.success ? parsed.data.returnUrl : undefined;
+
+  const user = req.dbUser!;
+  if (!user.stripeCustomerId) {
+    res
+      .status(400)
+      .json({ error: "no_customer", message: "Kein Stripe-Kunde für diesen Nutzer." });
+    return;
+  }
+
+  try {
+    const stripe = await getUncachableStripeClient();
+    const session = await stripe.billingPortal.sessions.create({
+      customer: user.stripeCustomerId,
+      return_url:
+        bridgeUrl("portal", returnUrl) ?? returnUrl ?? "https://stripe.com",
+    });
+    res.json(CreateBillingPortalResponse.parse({ url: session.url }));
+  } catch (err) {
+    req.log?.error({ err }, "portal failed");
+    res
+      .status(500)
+      .json({ error: "portal_error", message: "Portal konnte nicht erstellt werden." });
+  }
+});
+
+export default router;

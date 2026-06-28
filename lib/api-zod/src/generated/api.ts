@@ -120,6 +120,72 @@ export const RegisterPushTokenResponse = zod.object({
 
 
 /**
+ * Returns the available subscription tiers (Free + any Stripe products carrying a `tier` metadata key) with their prices, and the requesting user's current tier. Degrades gracefully to Free-only when Stripe is not yet connected.
+ * @summary List subscription tiers
+ */
+export const GetBillingPlansResponse = zod.object({
+  "configured": zod.boolean().describe('Whether the Stripe integration is connected in this environment'),
+  "currentTier": zod.enum(['free', 'athlete', 'longevity']).describe('Subscription entitlement tier'),
+  "plans": zod.array(zod.object({
+  "tier": zod.enum(['free', 'athlete', 'longevity']).describe('Subscription entitlement tier'),
+  "name": zod.string(),
+  "description": zod.string().nullish(),
+  "prices": zod.array(zod.object({
+  "id": zod.string(),
+  "unitAmount": zod.number().nullish().describe('Price in the smallest currency unit (e.g. cents)'),
+  "currency": zod.string(),
+  "interval": zod.string().nullish().describe('Recurring interval (month\/year)'),
+  "intervalCount": zod.number().nullish()
+})),
+  "current": zod.boolean().describe('Whether this is the user\'s currently active tier')
+}))
+})
+
+
+/**
+ * Returns the user's current entitlement tier, active subscription details (if any) and recent invoices, all derived from the synced Stripe data.
+ * @summary Current subscription + invoices
+ */
+export const GetBillingSubscriptionResponse = zod.object({
+  "configured": zod.boolean(),
+  "currentTier": zod.enum(['free', 'athlete', 'longevity']).describe('Subscription entitlement tier'),
+  "subscription": zod.object({
+  "subscriptionId": zod.string(),
+  "tier": zod.enum(['free', 'athlete', 'longevity']).describe('Subscription entitlement tier'),
+  "status": zod.string().nullish(),
+  "priceId": zod.string().nullish(),
+  "currentPeriodEnd": zod.number().nullish().describe('Unix timestamp (seconds) when the current period ends'),
+  "cancelAtPeriodEnd": zod.boolean().nullish()
+}).nullish(),
+  "invoices": zod.array(zod.object({
+  "id": zod.string(),
+  "number": zod.string().nullish(),
+  "total": zod.number().nullish(),
+  "currency": zod.string().nullish(),
+  "status": zod.string().nullish(),
+  "created": zod.number().nullish(),
+  "hostedInvoiceUrl": zod.string().nullish(),
+  "invoicePdf": zod.string().nullish()
+}))
+})
+
+
+/**
+ * Creates (or reuses) a Stripe customer for the user and returns a hosted Stripe Checkout URL for the given price in subscription mode.
+ * @summary Create a Stripe Checkout session
+ */
+export const CreateBillingCheckoutBody = zod.object({
+  "priceId": zod.string(),
+  "successUrl": zod.string().nullish(),
+  "cancelUrl": zod.string().nullish()
+})
+
+export const CreateBillingCheckoutResponse = zod.object({
+  "url": zod.string()
+})
+
+
+/**
  * Returns the full consent catalogue (A–H) merged with the user's stored decisions. On first access the catalogue's defaults are seeded.
  * @summary List the current user's consents
  */
@@ -213,6 +279,19 @@ export const GrantConsentResponse = zod.object({
   "grantedAt": zod.coerce.date().nullish(),
   "revokedAt": zod.coerce.date().nullish()
 }).describe('A consent catalogue entry merged with the user\'s decision.')
+
+
+/**
+ * Returns a Stripe billing portal URL where the user can manage their subscription, payment methods, view invoices and request cancellation.
+ * @summary Create a Stripe billing portal session
+ */
+export const CreateBillingPortalBody = zod.object({
+  "returnUrl": zod.string().nullish()
+})
+
+export const CreateBillingPortalResponse = zod.object({
+  "url": zod.string()
+})
 
 
 /**

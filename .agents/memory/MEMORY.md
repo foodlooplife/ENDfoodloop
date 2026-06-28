@@ -16,3 +16,4 @@
 - [Autopilot design](autopilot-design.md) — proposals/week DERIVED (never persisted), only decisions persist; confirm routes through existing context loggers so score+rewards react identically; navigate=reminder only.
 - [Google Maps proxy](google-maps-proxy.md) — Connect map = Static Maps + Geocoding via public server proxy (not react-native-maps); key must have Static+Geocoding APIs enabled or 403.
 - [Server-side Biological Score pipeline](server-score-pipeline.md) — score runs server+app off shared @workspace/score-engine (never fork); raw→metrics→summary→scores→recs; neutral baselines; orval coerces dates→Date (slice back); useServerScore demo fallback.
+- [stripe-replit-sync quirks](stripe-replit-sync-quirks.md) — credential proxy uses `settings.secret`+`x-replit-token` header; must be esbuild-external; use syncProducts/syncPrices not syncBackfill.

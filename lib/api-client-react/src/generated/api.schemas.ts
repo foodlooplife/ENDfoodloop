@@ -107,6 +107,90 @@ export interface NotificationSendResult {
 }
 
 /**
+ * Subscription entitlement tier
+ */
+export type EntitlementTier = typeof EntitlementTier[keyof typeof EntitlementTier];
+
+
+export const EntitlementTier = {
+  free: 'free',
+  athlete: 'athlete',
+  longevity: 'longevity',
+} as const;
+
+export interface BillingPrice {
+  id: string;
+  /** Price in the smallest currency unit (e.g. cents) */
+  unitAmount?: number | null;
+  currency: string;
+  /** Recurring interval (month/year) */
+  interval?: string | null;
+  intervalCount?: number | null;
+}
+
+export interface BillingPlan {
+  tier: EntitlementTier;
+  name: string;
+  description?: string | null;
+  prices: BillingPrice[];
+  /** Whether this is the user's currently active tier */
+  current: boolean;
+}
+
+export interface BillingPlansResponse {
+  /** Whether the Stripe integration is connected in this environment */
+  configured: boolean;
+  currentTier: EntitlementTier;
+  plans: BillingPlan[];
+}
+
+export interface BillingSubscription {
+  subscriptionId: string;
+  tier: EntitlementTier;
+  status?: string | null;
+  priceId?: string | null;
+  /** Unix timestamp (seconds) when the current period ends */
+  currentPeriodEnd?: number | null;
+  cancelAtPeriodEnd?: boolean | null;
+}
+
+export interface BillingInvoice {
+  id: string;
+  number?: string | null;
+  total?: number | null;
+  currency?: string | null;
+  status?: string | null;
+  created?: number | null;
+  hostedInvoiceUrl?: string | null;
+  invoicePdf?: string | null;
+}
+
+export interface BillingSubscriptionResponse {
+  configured: boolean;
+  currentTier: EntitlementTier;
+  subscription?: BillingSubscription | null;
+  invoices: BillingInvoice[];
+}
+
+export interface CheckoutRequest {
+  priceId: string;
+  successUrl?: string | null;
+  cancelUrl?: string | null;
+}
+
+export interface CheckoutResponse {
+  url: string;
+}
+
+export interface PortalRequest {
+  returnUrl?: string | null;
+}
+
+export interface PortalResponse {
+  url: string;
+}
+
+/**
  * Health data source provider
  */
 export type HealthProvider = typeof HealthProvider[keyof typeof HealthProvider];

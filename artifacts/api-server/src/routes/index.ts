@@ -15,6 +15,7 @@ import partnerRouter from "./partner";
 import mailRouter from "./mail";
 import notificationsRouter from "./notifications";
 import mapsRouter from "./maps";
+import billingRouter, { billingReturnRouter } from "./billing";
 import { requireAuth } from "../lib/auth";
 
 const router: IRouter = Router();
@@ -49,5 +50,10 @@ router.use("/community", requireAuth, communityRouter);
 router.use("/partner", requireAuth, partnerRouter);
 router.use("/mail", requireAuth, mailRouter);
 router.use("/notifications", requireAuth, notificationsRouter);
+
+// Billing: the return bridge is public (the browser hits it without a token),
+// the rest is authed and operates on the requesting user's own subscription.
+router.use("/billing", billingReturnRouter);
+router.use("/billing", billingRouter);
 
 export default router;

@@ -7,7 +7,15 @@
  */
 
 export * from './auditLogEntry';
+export * from './billingInvoice';
+export * from './billingPlan';
+export * from './billingPlansResponse';
+export * from './billingPrice';
+export * from './billingSubscription';
+export * from './billingSubscriptionResponse';
 export * from './challenge';
+export * from './checkoutRequest';
+export * from './checkoutResponse';
 export * from './coachMessage';
 export * from './coachMessageRole';
 export * from './consent';
@@ -16,6 +24,7 @@ export * from './consentBlockStatus';
 export * from './consentMutationRequest';
 export * from './consentStatus';
 export * from './dailyHealthSummary';
+export * from './entitlementTier';
 export * from './errorResponse';
 export * from './feedPost';
 export * from './getScoreExplanationParams';
@@ -40,6 +49,8 @@ export * from './notificationSendResult';
 export * from './partner';
 export * from './partnerEvent';
 export * from './pillar';
+export * from './portalRequest';
+export * from './portalResponse';
 export * from './privacyConnection';
 export * from './privacyExport';
 export * from './product';
