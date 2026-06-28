@@ -16,6 +16,7 @@ import { Card, ProgressBar, SectionHeader, tapFeedback, withAlpha } from "@/comp
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { buildScoreSeries, PILLAR_META } from "@/lib/scoreEngine";
+import { getProduct } from "@/lib/shopServices";
 import { dailySummary } from "@/lib/coach";
 import { PillarKey, RecommendationType } from "@/lib/types";
 
@@ -81,8 +82,20 @@ export default function TodayScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { profile, score, plan, togglePlanAction, checkin, history, recommendations } =
-    useFoodLoop();
+  const {
+    profile,
+    score,
+    plan,
+    togglePlanAction,
+    checkin,
+    history,
+    recommendations,
+    feedbackReminder,
+  } = useFoodLoop();
+
+  const reminderProduct = feedbackReminder
+    ? getProduct(feedbackReminder.purchase.productId)
+    : undefined;
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
   const bottomPad = Platform.OS === "web" ? 34 : 0;
@@ -289,6 +302,62 @@ export default function TodayScreen() {
             <Feather name="chevron-right" size={20} color={checkin ? c.tertiary : withAlpha("#FFFFFF", 0.6)} />
           </Card>
         </Animated.View>
+
+        {/* Feedback reminder — close the Score-to-Cart loop */}
+        {feedbackReminder && reminderProduct ? (
+          <>
+            <View style={{ height: 12 }} />
+            <Animated.View entering={FadeInDown.delay(185).duration(520)}>
+              <Card
+                onPress={() =>
+                  router.push(
+                    `/product-feedback?purchaseId=${feedbackReminder.purchase.id}` as never,
+                  )
+                }
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 14,
+                  backgroundColor: c.surface,
+                  borderColor: c.borderStrong,
+                }}
+              >
+                <View
+                  style={[
+                    styles.checkinIcon,
+                    { backgroundColor: withAlpha(c.ink, 0.06) },
+                  ]}
+                >
+                  <Feather name="message-square" size={20} color={c.ink} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={{
+                      fontFamily: "Inter_600SemiBold",
+                      fontSize: 16,
+                      color: c.ink,
+                    }}
+                  >
+                    Wie wirkt {reminderProduct.name}?
+                  </Text>
+                  <Text
+                    style={{
+                      fontFamily: "Inter_400Regular",
+                      fontSize: 13,
+                      color: c.secondary,
+                      marginTop: 2,
+                      lineHeight: 18,
+                    }}
+                  >
+                    Seit {feedbackReminder.daysSince} Tagen in deiner Routine —
+                    dein Feedback schließt den Loop und zählt in den Score.
+                  </Text>
+                </View>
+                <Feather name="chevron-right" size={20} color={c.tertiary} />
+              </Card>
+            </Animated.View>
+          </>
+        ) : null}
 
         {/* AI Coach */}
         <View style={{ height: 24 }} />

@@ -255,6 +255,54 @@ export function topShopRecommendation(
   return top.length ? top[0] : null;
 }
 
+// ---- Feedback-loop reminder -------------------------------------------------
+// A purchase only yields observed/confirmed impact once the user logs real usage
+// via the feedback screen. These constants keep the nudge gentle (same restraint
+// spirit as the Mind/Recover product rules above): wait a few days, surface at
+// most ONE reminder at a time, and give up gracefully after a window so it never
+// nags forever.
+export const FEEDBACK_REMINDER_DELAY_DAYS = 3; // wait N days before nudging
+export const FEEDBACK_REMINDER_WINDOW_DAYS = 14; // stop nudging after this
+
+export interface FeedbackReminder {
+  purchase: PurchaseEvent;
+  daysSince: number;
+}
+
+function isoDaysBetween(fromISO: string, toISO: string): number {
+  const a = Date.parse(`${fromISO}T00:00:00Z`);
+  const b = Date.parse(`${toISO}T00:00:00Z`);
+  if (Number.isNaN(a) || Number.isNaN(b)) return 0;
+  return Math.round((b - a) / 86_400_000);
+}
+
+/**
+ * The single oldest purchase that has a routine added but no usage feedback yet,
+ * within the gentle reminder window. Returns null when nothing should be nudged.
+ * Deterministic — purely a function of the persisted purchases/usage + today.
+ */
+export function pendingFeedbackReminder(args: {
+  purchases: PurchaseEvent[];
+  usage: ProductUsageEvent[];
+  todayDate: string;
+}): FeedbackReminder | null {
+  const { purchases, usage, todayDate } = args;
+  const haveFeedback = new Set(usage.map((u) => u.purchaseId));
+
+  const eligible = purchases
+    .filter((p) => p.routineAdded && !haveFeedback.has(p.id))
+    .map((p) => ({ purchase: p, daysSince: isoDaysBetween(p.date, todayDate) }))
+    .filter(
+      (r) =>
+        r.daysSince >= FEEDBACK_REMINDER_DELAY_DAYS &&
+        r.daysSince <= FEEDBACK_REMINDER_WINDOW_DAYS,
+    )
+    // Nudge the one that has been waiting longest first.
+    .sort((a, b) => b.daysSince - a.daysSince);
+
+  return eligible.length ? eligible[0] : null;
+}
+
 /** Adapt a shop recommendation into the Today "Empfohlene Aktionen" rail. */
 export function shopRecToRecommendation(
   rec: ProductRecommendation,

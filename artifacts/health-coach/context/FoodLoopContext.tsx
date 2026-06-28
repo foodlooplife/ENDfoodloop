@@ -33,6 +33,8 @@ import {
 } from "@/lib/scoreImpact";
 import {
   buildShopRecommendations,
+  FeedbackReminder,
+  pendingFeedbackReminder,
   shopRecToRecommendation,
   ShopContext,
   topShopRecommendation,
@@ -94,6 +96,7 @@ interface FoodLoopState {
   scoreImpact: ImpactSummary;
   shopRecommendations: ProductRecommendation[];
   topShopRec: ProductRecommendation | null;
+  feedbackReminder: FeedbackReminder | null;
   bookings: Booking[];
   sessionRatings: SessionRating[];
   partnerSuggestions: PartnerSuggestion[];
@@ -348,6 +351,18 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     };
     return topShopRecommendation(ctx);
   }, [score, profile, consents, purchases, productUsage, productDismissals]);
+
+  // Gentle reminder to close the loop: a purchase with a routine added but no
+  // usage feedback yet (after a few days, within a window). At most one at a time.
+  const feedbackReminder = useMemo<FeedbackReminder | null>(
+    () =>
+      pendingFeedbackReminder({
+        purchases,
+        usage: productUsage,
+        todayDate: today.date,
+      }),
+    [purchases, productUsage, today.date],
+  );
 
   // Combine the score-driven actions with at most one shop recommendation.
   const recommendations = useMemo<Recommendation[]>(() => {
@@ -1014,6 +1029,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     scoreImpact,
     shopRecommendations,
     topShopRec,
+    feedbackReminder,
     bookings,
     sessionRatings,
     partnerSuggestions,
