@@ -35,6 +35,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Badge, Card, tapFeedback, withAlpha } from "@/components/ui";
 import { useColors } from "@/hooks/useColors";
+import { billingActionForResult } from "@/lib/billingSync";
 
 const TIER_META: Record<
   EntitlementTier,
@@ -342,8 +343,8 @@ export default function MembershipScreen() {
       // On success (checkout completed OR portal change saved) the browser was
       // redirected to our custom scheme. Run the direct-Stripe sync to pick up
       // the new/changed subscription immediately, before the webhook fires.
-      // On cancel (user dismissed without action), just refresh from cache.
-      if (result.type === "success") {
+      // On cancel/dismiss (user closed without action), just refresh from cache.
+      if (billingActionForResult(result.type) === "sync") {
         await syncAndRefresh();
       } else {
         // User dismissed without completing — no pending sync to recover.
