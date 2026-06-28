@@ -55,7 +55,7 @@ before(async () => {
     }),
   });
 
-  ({ captureServerEvent } = await import("./analytics.ts"));
+  ({ captureServerEvent } = await import("./analytics"));
 });
 
 beforeEach(() => {

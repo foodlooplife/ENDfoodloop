@@ -7,9 +7,10 @@ import { Router, type IRouter } from "express";
 //
 //   GET /weather?lat=<latitude>&lng=<longitude>
 //
-// Returns a slim WeatherDTO. Results are cached in-memory for 30 min per
-// rounded coordinate cell (±0.025°) so repeated calls within the same
-// forecast window hit the cache rather than Open-Meteo.
+// Returns current conditions + a 12-hour hourly Kurzvorhersage (temperature,
+// precipitation probability). Results are cached 30 min per coordinate cell
+// (rounded to ±0.025°) so repeated calls within a forecast window hit the
+// local cache rather than Open-Meteo.
 
 const router: IRouter = Router();
 
@@ -17,30 +18,49 @@ const OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast";
 const UPSTREAM_TIMEOUT_MS = 8_000;
 const CACHE_TTL_MS = 30 * 60 * 1_000; // 30 min
 
+// ---------------------------------------------------------------------------
+// DTO — the shape returned to app clients
+// ---------------------------------------------------------------------------
+
+export interface WeatherForecastHour {
+  hour: string;           // "HH:00" local time
+  temperature: number;    // °C
+  precipProb: number;     // 0–100 %
+  weatherCode: number;    // WMO code for that hour
+  condition: string;      // German label
+}
+
 export interface WeatherDTO {
   lat: number;
   lng: number;
-  temperature: number;        // °C rounded to integer
-  apparentTemperature: number; // °C rounded to integer
-  precipitation: number;       // mm (current hour)
+  // Current conditions
+  temperature: number;         // °C rounded
+  apparentTemperature: number; // °C rounded
+  precipitation: number;       // mm in current period
   weatherCode: number;         // WMO weather interpretation code
   windspeed: number;           // km/h rounded
-  uvIndex: number;             // 0–11+
+  uvIndex: number;
   condition: string;           // German human-readable label
-  fetchedAt: string;           // ISO timestamp of the Open-Meteo response
+  // Short forecast: next 12 hours from now (inclusive)
+  hourlyForecast: WeatherForecastHour[];
+  fetchedAt: string;           // ISO timestamp of this response
 }
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
 
 interface CacheEntry { data: WeatherDTO; exp: number }
 const cache = new Map<string, CacheEntry>();
 
-/** Round to nearest 0.05° so cells are ~5 km wide — fine for weather. */
+/** Round to nearest 0.05° → cells ~5 km wide, fine for weather. */
 function roundCoord(v: number): number {
   return Math.round(v * 20) / 20;
 }
 
 function cacheKey(lat: number, lng: number): string {
-  const day = new Date().toISOString().slice(0, 10);
-  return `${roundCoord(lat)},${roundCoord(lng)}:${day}`;
+  const slot = Math.floor(Date.now() / CACHE_TTL_MS); // bucket changes every 30 min
+  return `${roundCoord(lat)},${roundCoord(lng)}:${slot}`;
 }
 
 function parseCoord(v: unknown, axis: "lat" | "lng"): number | null {
@@ -65,15 +85,61 @@ function wmoLabel(code: number): string {
   return "unbekannt";
 }
 
+// ---------------------------------------------------------------------------
+// Strict upstream response validation
+// ---------------------------------------------------------------------------
+
+interface RawCurrent {
+  temperature_2m?: unknown;
+  apparent_temperature?: unknown;
+  precipitation?: unknown;
+  weather_code?: unknown;
+  windspeed_10m?: unknown;
+  uv_index?: unknown;
+}
+
+interface RawHourly {
+  time?: unknown[];
+  temperature_2m?: unknown[];
+  precipitation_probability?: unknown[];
+  weather_code?: unknown[];
+}
+
+interface RawOpenMeteo {
+  current?: RawCurrent;
+  hourly?: RawHourly;
+}
+
+function validateUpstream(raw: unknown): RawOpenMeteo | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const r = raw as Record<string, unknown>;
+  if (typeof r["current"] !== "object" || r["current"] === null) return null;
+  return r as RawOpenMeteo;
+}
+
+function safeNum(v: unknown, fallback = 0): number {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function safeArr(v: unknown): unknown[] {
+  return Array.isArray(v) ? v : [];
+}
+
+// ---------------------------------------------------------------------------
+// Route
+// ---------------------------------------------------------------------------
+
 // GET /weather?lat=...&lng=...
 router.get("/", async (req, res) => {
   const lat = parseCoord(req.query["lat"], "lat");
   const lng = parseCoord(req.query["lng"], "lng");
 
   if (lat === null || lng === null) {
-    res
-      .status(400)
-      .json({ error: "invalid_coords", detail: "lat and lng must be valid decimal coordinates" });
+    res.status(400).json({
+      error: "invalid_coords",
+      detail: "lat and lng must be valid decimal coordinates (lat: -90..90, lng: -180..180)",
+    });
     return;
   }
 
@@ -84,12 +150,17 @@ router.get("/", async (req, res) => {
     return;
   }
 
+  // Request current conditions + next 12 hours of hourly data
   const url = new URL(OPEN_METEO_URL);
   url.searchParams.set("latitude", String(lat));
   url.searchParams.set("longitude", String(lng));
   url.searchParams.set(
     "current",
     "temperature_2m,apparent_temperature,precipitation,weather_code,windspeed_10m,uv_index",
+  );
+  url.searchParams.set(
+    "hourly",
+    "temperature_2m,precipitation_probability,weather_code",
   );
   url.searchParams.set("timezone", "auto");
   url.searchParams.set("forecast_days", "1");
@@ -101,7 +172,9 @@ router.get("/", async (req, res) => {
       headers: { "User-Agent": "FoodLoop/1.0 (https://foodloop.life)" },
     });
   } catch {
-    res.status(502).json({ error: "upstream_timeout", detail: "Open-Meteo nicht erreichbar" });
+    res
+      .status(502)
+      .json({ error: "upstream_timeout", detail: "Open-Meteo nicht erreichbar" });
     return;
   }
 
@@ -110,26 +183,57 @@ router.get("/", async (req, res) => {
     return;
   }
 
-  let raw: unknown;
+  let parsed: unknown;
   try {
-    raw = await upstream.json();
+    parsed = await upstream.json();
   } catch {
-    res.status(502).json({ error: "invalid_upstream_response" });
+    res.status(502).json({ error: "invalid_upstream_response", detail: "JSON parse failure" });
     return;
   }
 
-  const cur = (raw as any)?.current ?? {};
+  const raw = validateUpstream(parsed);
+  if (!raw) {
+    res.status(502).json({ error: "unexpected_upstream_shape", detail: "current field missing" });
+    return;
+  }
+
+  const cur = raw.current ?? {};
+  const hourlyRaw = raw.hourly ?? {};
+  const times = safeArr(hourlyRaw.time);
+  const temps = safeArr(hourlyRaw.temperature_2m);
+  const probs = safeArr(hourlyRaw.precipitation_probability);
+  const codes = safeArr(hourlyRaw.weather_code);
+
+  // Build 12-hour forecast starting from the current full hour
+  const nowHour = new Date().getHours();
+  const hourlyForecast: WeatherForecastHour[] = [];
+  for (let i = 0; i < times.length && hourlyForecast.length < 12; i++) {
+    const timeStr = String(times[i] ?? "");
+    // ISO time format from Open-Meteo: "2024-06-28T14:00"
+    const match = /T(\d{2}):00/.exec(timeStr);
+    if (!match) continue;
+    const h = parseInt(match[1]!, 10);
+    if (h < nowHour) continue; // skip past hours
+    hourlyForecast.push({
+      hour: `${String(h).padStart(2, "0")}:00`,
+      temperature: Math.round(safeNum(temps[i])),
+      precipProb: Math.round(safeNum(probs[i])),
+      weatherCode: Math.round(safeNum(codes[i])),
+      condition: wmoLabel(Math.round(safeNum(codes[i]))),
+    });
+  }
 
   const dto: WeatherDTO = {
     lat,
     lng,
-    temperature: Math.round(Number(cur.temperature_2m ?? 0)),
-    apparentTemperature: Math.round(Number(cur.apparent_temperature ?? 0)),
-    precipitation: Math.round(Number(cur.precipitation ?? 0) * 10) / 10,
-    weatherCode: Math.round(Number(cur.weather_code ?? 0)),
-    windspeed: Math.round(Number(cur.windspeed_10m ?? 0)),
-    uvIndex: Math.round(Number(cur.uv_index ?? 0) * 10) / 10,
-    condition: wmoLabel(Math.round(Number(cur.weather_code ?? 0))),
+    temperature: Math.round(safeNum(cur.temperature_2m)),
+    apparentTemperature: Math.round(safeNum(cur.apparent_temperature)),
+    precipitation: Math.round(safeNum(cur.precipitation) * 10) / 10,
+    weatherCode: Math.round(safeNum(cur.weather_code)),
+    windspeed: Math.round(safeNum(cur.windspeed_10m)),
+    uvIndex: Math.round(safeNum(cur.uv_index) * 10) / 10,
+    condition: wmoLabel(Math.round(safeNum(cur.weather_code))),
+    hourlyForecast,
     fetchedAt: new Date().toISOString(),
   };
 

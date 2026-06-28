@@ -7,9 +7,18 @@
 // The proxy is public and cached server-side (30 min). Never throws: the hook
 // wraps every call in a try/catch so a weather failure never blocks the UI.
 
+export interface WeatherForecastHour {
+  hour: string;         // "HH:00" local time
+  temperature: number;  // °C
+  precipProb: number;   // 0–100 %
+  weatherCode: number;
+  condition: string;    // German label
+}
+
 export interface WeatherData {
   lat: number;
   lng: number;
+  // Current conditions
   temperature: number;         // °C
   apparentTemperature: number; // °C
   precipitation: number;       // mm
@@ -17,6 +26,8 @@ export interface WeatherData {
   windspeed: number;           // km/h
   uvIndex: number;
   condition: string;           // German label ("klar", "regnerisch", …)
+  // Short forecast: next 12 hours
+  hourlyForecast: WeatherForecastHour[];
   fetchedAt: string;           // ISO timestamp
 }
 

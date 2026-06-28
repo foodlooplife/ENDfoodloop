@@ -8,7 +8,6 @@ import {
   type EntitlementTier,
 } from "@workspace/db";
 import { getUncachableStripeClient, isStripeConfigured } from "./stripeClient";
-import { getSubscriberInfo, resolveRCTier } from "./revenueCatClient";
 import { logger } from "./logger";
 
 /**
