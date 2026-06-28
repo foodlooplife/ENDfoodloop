@@ -76,6 +76,9 @@ import {
   WorkoutSession,
 } from "@/lib/types";
 
+let __idCounter = 0;
+const uid = () => `${Date.now().toString(36)}-${(__idCounter++).toString(36)}`;
+
 interface FoodLoopState {
   profile: UserProfile;
   history: DayMetrics[];
@@ -487,7 +490,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           ...prev,
           {
             ...m,
-            id: Date.now().toString(),
+            id: uid(),
             date: baseHistory[baseHistory.length - 1].date,
             at: Date.now(),
           },
@@ -517,7 +520,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           ...prev,
           {
             ...f,
-            id: Date.now().toString(),
+            id: uid(),
             date: baseHistory[baseHistory.length - 1].date,
             at: Date.now(),
           },
@@ -547,7 +550,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           ...prev,
           {
             ...s,
-            id: Date.now().toString(),
+            id: uid(),
             date: baseHistory[baseHistory.length - 1].date,
             at: Date.now(),
           },
@@ -577,7 +580,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           ...prev,
           {
             ...r,
-            id: Date.now().toString(),
+            id: uid(),
             date: baseHistory[baseHistory.length - 1].date,
             at: Date.now(),
           },
@@ -607,7 +610,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           ...prev,
           {
             ...c,
-            id: Date.now().toString(),
+            id: uid(),
             date: baseHistory[baseHistory.length - 1].date,
             at: Date.now(),
           },
@@ -787,7 +790,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
 
   const addBooking = useCallback(
     (b: Omit<Booking, "id" | "createdAt" | "rated">) => {
-      const id = Date.now().toString();
+      const id = uid();
       setBookings((prev) => {
         const next = [
           ...prev,
@@ -834,7 +837,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       setPartnerSuggestions((prev) => {
         const next = [
           ...prev,
-          { ...s, id: Date.now().toString(), createdAt: Date.now() },
+          { ...s, id: uid(), createdAt: Date.now() },
         ];
         persist({ partnerSuggestions: next });
         return next;
@@ -848,7 +851,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       setMatchFeedback((prev) => {
         const next = [
           ...prev,
-          { ...f, id: Date.now().toString(), createdAt: Date.now() },
+          { ...f, id: uid(), createdAt: Date.now() },
         ];
         persist({ matchFeedback: next });
         return next;
@@ -954,7 +957,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       setEventFeedback((prev) => {
         const next = [
           ...prev.filter((x) => x.refId !== f.refId),
-          { ...f, id: Date.now().toString(), createdAt: Date.now() },
+          { ...f, id: uid(), createdAt: Date.now() },
         ];
         persist({ eventFeedback: next });
         return next;
