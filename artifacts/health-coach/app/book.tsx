@@ -1,13 +1,66 @@
 import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useMemo, useState } from "react";
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { tapFeedback } from "@/components/ui";
 import { demoPartners, useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { sessionDateISO, sessionDateLabel } from "@/lib/loopMatch";
+import type { PartnerCategory } from "@/lib/types";
+
+/**
+ * Maps PartnerCategory to the booking extra-field contract:
+ *   physiotherapy → Gesundheitliche Hinweise (freiwillig)
+ *   outdoor       → Telefonnummer
+ *   class-based   → Erfahrungslevel
+ */
+type PartnerType = "physiotherapy" | "outdoor" | "class-based" | null;
+
+function partnerType(category: PartnerCategory): PartnerType {
+  switch (category) {
+    case "Recovery":
+      return "physiotherapy";
+    case "Laufen":
+    case "Calisthenics":
+      return "outdoor";
+    case "Fitness":
+    case "Pilates":
+    case "Yoga":
+      return "class-based";
+    default:
+      return null;
+  }
+}
+
+interface ExtraField {
+  label: string;
+  placeholder: string;
+  multiline?: boolean;
+  keyboard?: "phone-pad" | "default";
+}
+
+function extraFieldsForType(type: PartnerType): ExtraField[] {
+  switch (type) {
+    case "physiotherapy":
+      return [{ label: "Gesundheitliche Hinweise (freiwillig)", placeholder: "z. B. Knieprobleme, Rückenschmerzen …", multiline: true }];
+    case "outdoor":
+      return [{ label: "Telefonnummer (optional)", placeholder: "+49 …", keyboard: "phone-pad" }];
+    case "class-based":
+      return [{ label: "Erfahrungslevel (optional)", placeholder: "Einsteiger / Fortgeschritten / Profi" }];
+    default:
+      return [];
+  }
+}
 
 export default function BookScreen() {
   const c = useColors();
@@ -15,12 +68,10 @@ export default function BookScreen() {
   const { partnerId, sessionId } = useLocalSearchParams<{ partnerId: string; sessionId: string }>();
   const { addBooking } = useFoodLoop();
   const [confirmed, setConfirmed] = useState(false);
+  const [extraValues, setExtraValues] = useState<string[]>([]);
 
   const partner = useMemo(() => demoPartners.find((p) => p.id === partnerId), [partnerId]);
-  const session = useMemo(
-    () => partner?.sessions.find((s) => s.id === sessionId),
-    [partner, sessionId],
-  );
+  const session = useMemo(() => partner?.sessions.find((s) => s.id === sessionId), [partner, sessionId]);
 
   const topPad = Platform.OS === "web" ? 20 : insets.top;
   const bottomPad = Platform.OS === "web" ? 34 : 0;
@@ -35,6 +86,12 @@ export default function BookScreen() {
       </View>
     );
   }
+
+  const type = partnerType(partner.category);
+  const extraFields = extraFieldsForType(type);
+
+  const setExtra = (i: number, v: string) =>
+    setExtraValues((prev) => { const next = [...prev]; next[i] = v; return next; });
 
   const confirm = () => {
     tapFeedback();
@@ -58,7 +115,7 @@ export default function BookScreen() {
         </View>
         <Text style={[styles.confirmTitle, { color: c.ink }]}>Session gebucht</Text>
         <Text style={[styles.confirmBody, { color: c.tertiary }]}>
-          {session.title} bei {partner.name} – {sessionDateLabel(session.dayOffset)} um {session.time}.
+          {session.title} bei {partner.name} – {sessionDateLabel(session.dayOffset, true)} um {session.time}.
           Du findest die Buchung unter „Gebucht".
         </Text>
         <Pressable
@@ -79,6 +136,7 @@ export default function BookScreen() {
       <ScrollView
         contentContainerStyle={{ paddingTop: topPad + 8, paddingBottom: bottomPad + 60, paddingHorizontal: 20 }}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         <Pressable onPress={() => router.back()} hitSlop={10} style={styles.back}>
           <Feather name="chevron-left" size={22} color={c.ink} />
@@ -87,68 +145,66 @@ export default function BookScreen() {
 
         <Text style={[styles.title, { color: c.ink }]}>Buchung prüfen</Text>
 
+        {/* Session summary card */}
         <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
           <Text style={[styles.sessionTitle, { color: c.ink }]}>{session.title}</Text>
-          <Text style={[styles.partnerLine, { color: c.secondary }]}>
-            {partner.name} · {partner.category}
-          </Text>
-
+          <Text style={[styles.partnerLine, { color: c.secondary }]}>{partner.name} · {partner.category}</Text>
           <View style={[styles.divider, { backgroundColor: c.border }]} />
-
-          <Row icon="calendar" label="Datum" value={`${sessionDateLabel(session.dayOffset, true)}`} c={c} />
+          <Row icon="calendar" label="Datum" value={sessionDateLabel(session.dayOffset, true)} c={c} />
           <Row icon="clock" label="Uhrzeit" value={`${session.time} · ${session.durationMin} Min`} c={c} />
           <Row icon="activity" label="Intensität" value={session.intensity} c={c} />
           <Row icon="map-pin" label="Ort" value={partner.address} c={c} />
-          <Row
-            icon="credit-card"
-            label="Preis"
-            value={partner.priceEuro === 0 ? "Gratis" : `€${partner.priceEuro}`}
-            c={c}
-            last
-          />
+          <Row icon="credit-card" label="Preis" value={partner.priceEuro === 0 ? "Gratis" : `€${partner.priceEuro}`} c={c} last />
         </View>
 
-        {/* Cancellation hint — monochrome, informational (never amber) */}
+        {/* Cancellation hint */}
         <View style={[styles.hint, { backgroundColor: c.surfaceSunken }]}>
           <Feather name="info" size={15} color={c.secondary} />
           <Text style={[styles.hintTxt, { color: c.secondary }]}>
-            Kostenlose Stornierung bis 24 Stunden vor Beginn. Danach wird die Session als
-            wahrgenommen gewertet.
+            Kostenlose Stornierung bis 24 Stunden vor Beginn.
           </Text>
         </View>
+
+        {/* Partner-type-specific optional fields */}
+        {extraFields.length > 0 ? (
+          <View style={{ marginTop: 18, gap: 14 }}>
+            {extraFields.map((f, i) => (
+              <View key={f.label}>
+                <Text style={[styles.extraLabel, { color: c.secondary }]}>{f.label}</Text>
+                <TextInput
+                  value={extraValues[i] ?? ""}
+                  onChangeText={(v) => setExtra(i, v)}
+                  placeholder={f.placeholder}
+                  placeholderTextColor={c.tertiary}
+                  multiline={f.multiline}
+                  keyboardType={f.keyboard ?? "default"}
+                  style={[styles.extraInput, { backgroundColor: c.surface, borderColor: c.border, color: c.ink, minHeight: f.multiline ? 72 : undefined }]}
+                />
+              </View>
+            ))}
+          </View>
+        ) : null}
 
         <Pressable onPress={confirm} style={[styles.cta, { backgroundColor: c.ink }]}>
           <Text style={styles.ctaTxt}>Verbindlich buchen</Text>
           <Feather name="arrow-right" size={17} color="#fff" />
         </Pressable>
-        <Text style={[styles.demoNote, { color: c.tertiary }]}>
-          Demo-Buchung – es entstehen keine Kosten.
-        </Text>
+        <Text style={[styles.demoNote, { color: c.tertiary }]}>Demo-Buchung – es entstehen keine Kosten.</Text>
       </ScrollView>
     </View>
   );
 }
 
-function Row({
-  icon,
-  label,
-  value,
-  c,
-  last,
-}: {
+function Row({ icon, label, value, c, last }: {
   icon: React.ComponentProps<typeof Feather>["name"];
-  label: string;
-  value: string;
-  c: ReturnType<typeof useColors>;
-  last?: boolean;
+  label: string; value: string;
+  c: ReturnType<typeof useColors>; last?: boolean;
 }) {
   return (
     <View style={[styles.row, !last && { marginBottom: 14 }]}>
       <Feather name={icon} size={16} color={c.tertiary} />
       <Text style={[styles.rowLabel, { color: c.tertiary }]}>{label}</Text>
-      <Text style={[styles.rowValue, { color: c.ink }]} numberOfLines={1}>
-        {value}
-      </Text>
+      <Text style={[styles.rowValue, { color: c.ink }]} numberOfLines={1}>{value}</Text>
     </View>
   );
 }
@@ -158,7 +214,6 @@ const styles = StyleSheet.create({
   back: { flexDirection: "row", alignItems: "center", gap: 2, marginBottom: 14, marginLeft: -6 },
   backTxt: { fontFamily: "Inter_500Medium", fontSize: 16 },
   title: { fontFamily: "Inter_700Bold", fontSize: 28, letterSpacing: -0.5, marginBottom: 18 },
-
   card: { padding: 20, borderWidth: StyleSheet.hairlineWidth },
   sessionTitle: { fontFamily: "Inter_700Bold", fontSize: 20, letterSpacing: -0.3 },
   partnerLine: { fontFamily: "Inter_400Regular", fontSize: 14, marginTop: 4 },
@@ -166,22 +221,13 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 10 },
   rowLabel: { fontFamily: "Inter_400Regular", fontSize: 14, width: 78 },
   rowValue: { fontFamily: "Inter_600SemiBold", fontSize: 14, flex: 1, textAlign: "right" },
-
   hint: { flexDirection: "row", gap: 10, padding: 14, borderRadius: 14, marginTop: 16, alignItems: "flex-start" },
   hintTxt: { fontFamily: "Inter_400Regular", fontSize: 12.5, lineHeight: 18, flex: 1 },
-
-  cta: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    paddingVertical: 16,
-    borderRadius: 16,
-    marginTop: 20,
-  },
+  extraLabel: { fontFamily: "Inter_500Medium", fontSize: 12.5, marginBottom: 8 },
+  extraInput: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 11, fontFamily: "Inter_400Regular", fontSize: 14, textAlignVertical: "top" },
+  cta: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 16, borderRadius: 16, marginTop: 22 },
   ctaTxt: { fontFamily: "Inter_600SemiBold", fontSize: 16, color: "#fff" },
   demoNote: { fontFamily: "Inter_400Regular", fontSize: 11.5, textAlign: "center", marginTop: 12 },
-
   confirmIcon: { width: 72, height: 72, borderRadius: 24, alignItems: "center", justifyContent: "center" },
   confirmTitle: { fontFamily: "Inter_700Bold", fontSize: 24, marginTop: 20 },
   confirmBody: { fontFamily: "Inter_400Regular", fontSize: 14.5, lineHeight: 21, textAlign: "center", marginTop: 10 },

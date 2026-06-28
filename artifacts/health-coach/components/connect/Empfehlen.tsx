@@ -1,114 +1,80 @@
 import { Feather } from "@expo/vector-icons";
-import React, { useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { router } from "expo-router";
+import React from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { tapFeedback } from "@/components/ui";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
-import { PARTNER_CATEGORIES } from "@/lib/types";
 
 export function Empfehlen() {
   const c = useColors();
-  const { suggestPartner, partnerSuggestions } = useFoodLoop();
-  const [name, setName] = useState("");
-  const [location, setLocation] = useState("");
-  const [category, setCategory] = useState<string>("");
-  const [contact, setContact] = useState("");
-  const [sent, setSent] = useState(false);
-
-  const valid = name.trim().length > 1 && location.trim().length > 1;
-
-  const submit = () => {
-    if (!valid) return;
-    tapFeedback();
-    suggestPartner({
-      name: name.trim(),
-      location: location.trim(),
-      category: category || "Sonstige",
-      contact: contact.trim() || undefined,
-    });
-    setName("");
-    setLocation("");
-    setCategory("");
-    setContact("");
-    setSent(true);
-  };
-
-  if (sent) {
-    return (
-      <View style={styles.done}>
-        <View style={[styles.doneIcon, { backgroundColor: c.ink }]}>
-          <Feather name="check" size={24} color="#fff" />
-        </View>
-        <Text style={[styles.doneTitle, { color: c.ink }]}>Danke für deinen Tipp!</Text>
-        <Text style={[styles.doneBody, { color: c.tertiary }]}>
-          Wir prüfen den Partner und nehmen ihn bei Eignung in Connect auf. Du
-          hast bisher {partnerSuggestions.length}{" "}
-          {partnerSuggestions.length === 1 ? "Partner" : "Partner"} empfohlen.
-        </Text>
-        <Pressable
-          onPress={() => setSent(false)}
-          style={[styles.again, { borderColor: c.borderStrong }]}
-        >
-          <Text style={[styles.againTxt, { color: c.ink }]}>Weiteren Partner empfehlen</Text>
-        </Pressable>
-      </View>
-    );
-  }
+  const { partnerSuggestions } = useFoodLoop();
 
   return (
-    <View style={{ gap: 18 }}>
-      <View>
-        <Text style={[styles.lead, { color: c.ink }]}>
-          Dein Studio ist nicht dabei?
-        </Text>
-        <Text style={[styles.leadSub, { color: c.tertiary }]}>
-          Empfiehl uns einen Partner – wir prüfen ihn und bauen das lokale Netzwerk
-          rund um deine Gesundheit weiter aus.
-        </Text>
-      </View>
-
-      <Field label="Name des Studios / Partners" value={name} onChange={setName} placeholder="z. B. Athletic Club" c={c} />
-      <Field label="Adresse oder Stadt" value={location} onChange={setLocation} placeholder="z. B. Sendlinger Str. 12, München" c={c} />
-
-      <View>
-        <Text style={[styles.fieldLabel, { color: c.secondary }]}>Kategorie (optional)</Text>
-        <View style={styles.catWrap}>
-          {PARTNER_CATEGORIES.map((cat) => {
-            const on = category === cat;
-            return (
-              <Pressable
-                key={cat}
-                onPress={() => setCategory(on ? "" : cat)}
-                style={[
-                  styles.catChip,
-                  {
-                    backgroundColor: on ? c.ink : c.surface,
-                    borderColor: on ? c.ink : c.border,
-                  },
-                ]}
-              >
-                <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: on ? "#fff" : c.secondary }}>
-                  {cat}
-                </Text>
-              </Pressable>
-            );
-          })}
+    <View style={{ marginTop: 18 }}>
+      {/* Hero section */}
+      <View style={[styles.hero, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
+        <View style={[styles.heroIcon, { backgroundColor: c.surfaceSunken }]}>
+          <Feather name="map-pin" size={22} color={c.ink} />
         </View>
+        <Text style={[styles.heroTitle, { color: c.ink }]}>Dein Top-Studio fehlt?</Text>
+        <Text style={[styles.heroBody, { color: c.secondary }]}>
+          Empfiehl uns einen Partner – wir prüfen ihn und bauen das lokale
+          Netzwerk rund um deine Gesundheit weiter aus.
+        </Text>
+        <Pressable
+          onPress={() => { tapFeedback(); router.push("/recommend-partner" as never); }}
+          style={[styles.cta, { backgroundColor: c.ink }]}
+        >
+          <Feather name="plus" size={16} color="#fff" />
+          <Text style={styles.ctaTxt}>Partner empfehlen</Text>
+        </Pressable>
       </View>
 
-      <Field label="Kontakt (optional)" value={contact} onChange={setContact} placeholder="E-Mail oder Telefon" c={c} />
+      {/* Existing suggestions */}
+      {partnerSuggestions.length > 0 ? (
+        <View style={{ marginTop: 28 }}>
+          <Text style={[styles.sectionLabel, { color: c.tertiary }]}>DEINE EMPFEHLUNGEN</Text>
+          <View style={{ gap: 10 }}>
+            {partnerSuggestions.map((s) => {
+              const activated = s.status === "activated";
+              return (
+                <View
+                  key={s.id}
+                  style={[
+                    styles.suggCard,
+                    { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg },
+                  ]}
+                >
+                  <View style={styles.suggRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.suggName, { color: c.ink }]}>{s.name}</Text>
+                      {s.location && s.location !== "–" ? (
+                        <Text style={[styles.suggMeta, { color: c.tertiary }]}>{s.location}</Text>
+                      ) : null}
+                      {s.category ? (
+                        <Text style={[styles.suggMeta, { color: c.tertiary }]}>{s.category}</Text>
+                      ) : null}
+                    </View>
+                    <View
+                      style={[
+                        styles.statusPill,
+                        { backgroundColor: activated ? c.ink : c.surfaceSunken },
+                      ]}
+                    >
+                      <Text style={[styles.statusTxt, { color: activated ? "#fff" : c.secondary }]}>
+                        {activated ? "Aktiviert" : "Eingegangen"}
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        </View>
+      ) : null}
 
-      <Pressable
-        onPress={submit}
-        disabled={!valid}
-        style={[styles.submit, { backgroundColor: valid ? c.ink : c.surfaceSunken }]}
-      >
-        <Feather name="send" size={16} color={valid ? "#fff" : c.tertiary} />
-        <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: valid ? "#fff" : c.tertiary }}>
-          Partner empfehlen
-        </Text>
-      </Pressable>
       <Text style={[styles.note, { color: c.tertiary }]}>
         Deine Empfehlung ist unverbindlich und hilft, Connect lokal relevant zu halten.
       </Text>
@@ -116,82 +82,64 @@ export function Empfehlen() {
   );
 }
 
-function Field({
-  label,
-  value,
-  onChange,
-  placeholder,
-  c,
-}: {
-  label: string;
-  value: string;
-  onChange: (s: string) => void;
-  placeholder: string;
-  c: ReturnType<typeof useColors>;
-}) {
-  return (
-    <View>
-      <Text style={[styles.fieldLabel, { color: c.secondary }]}>{label}</Text>
-      <TextInput
-        value={value}
-        onChangeText={onChange}
-        placeholder={placeholder}
-        placeholderTextColor={c.tertiary}
-        style={[
-          styles.input,
-          { backgroundColor: c.surface, borderColor: c.border, color: c.ink },
-        ]}
-      />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  lead: { fontFamily: "Inter_700Bold", fontSize: 20, letterSpacing: -0.3 },
-  leadSub: { fontFamily: "Inter_400Regular", fontSize: 14, lineHeight: 20, marginTop: 6 },
-  fieldLabel: { fontFamily: "Inter_500Medium", fontSize: 12.5, marginBottom: 8 },
-  input: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 13,
-    fontFamily: "Inter_400Regular",
-    fontSize: 15,
-  },
-  catWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  catChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  submit: {
-    flexDirection: "row",
+  hero: {
+    padding: 24,
     alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    paddingVertical: 15,
-    borderRadius: 16,
-    marginTop: 4,
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  note: { fontFamily: "Inter_400Regular", fontSize: 11.5, lineHeight: 16, textAlign: "center" },
-  done: { alignItems: "center", paddingVertical: 50, paddingHorizontal: 10 },
-  doneIcon: {
-    width: 60,
-    height: 60,
-    borderRadius: 20,
+  heroIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 18,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 16,
   },
-  doneTitle: { fontFamily: "Inter_700Bold", fontSize: 20 },
-  doneBody: {
+  heroTitle: { fontFamily: "Inter_700Bold", fontSize: 22, letterSpacing: -0.3, textAlign: "center" },
+  heroBody: {
     fontFamily: "Inter_400Regular",
     fontSize: 14,
-    lineHeight: 20,
+    lineHeight: 21,
     textAlign: "center",
     marginTop: 8,
   },
-  again: { marginTop: 22, paddingHorizontal: 20, paddingVertical: 13, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth },
-  againTxt: { fontFamily: "Inter_600SemiBold", fontSize: 14 },
+  cta: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 24,
+    paddingVertical: 14,
+    borderRadius: 999,
+    marginTop: 20,
+  },
+  ctaTxt: { fontFamily: "Inter_600SemiBold", fontSize: 15, color: "#fff" },
+
+  sectionLabel: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 11,
+    letterSpacing: 1.2,
+    marginBottom: 12,
+  },
+  suggCard: {
+    padding: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  suggRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  suggName: { fontFamily: "Inter_600SemiBold", fontSize: 15 },
+  suggMeta: { fontFamily: "Inter_400Regular", fontSize: 12.5, marginTop: 2 },
+  statusPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  statusTxt: { fontFamily: "Inter_600SemiBold", fontSize: 11.5 },
+
+  note: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 12,
+    lineHeight: 17,
+    textAlign: "center",
+    marginTop: 24,
+  },
 });

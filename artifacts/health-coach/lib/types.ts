@@ -422,6 +422,9 @@ export interface PartnerSuggestion {
   location: string;
   category: string;
   contact?: string;
+  description?: string;
+  /** Lifecycle status — "pending" = eingegangen, "activated" = aktiviert */
+  status?: "pending" | "activated";
   createdAt: number;
 }
 
