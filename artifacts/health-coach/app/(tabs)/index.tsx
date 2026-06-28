@@ -2,7 +2,6 @@ import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useMemo, useState } from "react";
 import {
-  Alert,
   Platform,
   Pressable,
   ScrollView,
@@ -239,11 +238,7 @@ function AICoachCard({
 
   const handleSprechen = () => {
     tapFeedback();
-    Alert.alert(
-      "Voice Coach — Coming soon",
-      "Sprachsteuerung ist in Entwicklung. Nutze vorerst den Text-Chat.",
-      [{ text: "OK", style: "default" }],
-    );
+    onNavigate("/(tabs)/coach?intent=voice");
   };
 
   return (

@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Platform,
   Pressable,
@@ -19,6 +19,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { VoiceCaptureBar } from "@/components/VoiceCaptureBar";
 import { EntryView, tapFeedback } from "@/components/ui";
 import { demoPartners, useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
@@ -101,6 +102,8 @@ export default function CoachScreen() {
   const liveIds = useRef<Set<string>>(new Set()).current;
   // guard so a deep-linked product explanation is only injected once.
   const handledProduct = useRef<string | null>(null);
+  // Whether to auto-open the mic when the screen mounts via intent=voice.
+  const voiceAutoStart = intent === "voice";
 
   useEffect(() => {
     if (intent === "ask") {
@@ -108,6 +111,16 @@ export default function CoachScreen() {
       return () => clearTimeout(t);
     }
   }, [intent]);
+
+  // Voice transcript → send through the exact same coach pipeline as typed messages.
+  const onTranscript = useCallback(
+    (text: string) => {
+      send(text);
+    },
+    // send is stable within a render; eslint-disable needed because it closes over mutable refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
 
   // Deep-link: product detail "Coach fragen" → explain that recommendation.
   useEffect(() => {
@@ -329,23 +342,26 @@ export default function CoachScreen() {
           ))}
         </ScrollView>
 
-        <View style={[styles.inputWrap, { backgroundColor: c.surface, borderColor: c.border }]}>
-          <TextInput
-            ref={inputRef}
-            value={input}
-            onChangeText={setInput}
-            placeholder="Frag deinen Coach…"
-            placeholderTextColor={c.tertiary}
-            style={{ flex: 1, fontFamily: "Inter_400Regular", fontSize: 15, color: c.ink, paddingVertical: 4 }}
-            onSubmitEditing={() => send(input)}
-            returnKeyType="send"
-          />
-          <Pressable
-            onPress={() => send(input)}
-            style={[styles.sendBtn, { backgroundColor: input.trim() ? c.ink : c.surfaceSunken }]}
-          >
-            <Feather name="arrow-up" size={18} color={input.trim() ? "#fff" : c.tertiary} />
-          </Pressable>
+        <View style={styles.inputRow}>
+          <VoiceCaptureBar onTranscript={onTranscript} autoStart={voiceAutoStart} />
+          <View style={[styles.inputWrap, { backgroundColor: c.surface, borderColor: c.border, flex: 1 }]}>
+            <TextInput
+              ref={inputRef}
+              value={input}
+              onChangeText={setInput}
+              placeholder="Frag deinen Coach…"
+              placeholderTextColor={c.tertiary}
+              style={{ flex: 1, fontFamily: "Inter_400Regular", fontSize: 15, color: c.ink, paddingVertical: 4 }}
+              onSubmitEditing={() => send(input)}
+              returnKeyType="send"
+            />
+            <Pressable
+              onPress={() => send(input)}
+              style={[styles.sendBtn, { backgroundColor: input.trim() ? c.ink : c.surfaceSunken }]}
+            >
+              <Feather name="arrow-up" size={18} color={input.trim() ? "#fff" : c.tertiary} />
+            </Pressable>
+          </View>
         </View>
       </View>
     </View>
@@ -520,6 +536,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
+  },
+  inputRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
   },
   inputWrap: {
     flexDirection: "row",
