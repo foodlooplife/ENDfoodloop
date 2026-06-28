@@ -9,11 +9,14 @@ import {
   LifeScoreResult,
   PartnerLocation,
   ProductRecommendation,
+  RehabCase,
+  RehabEntry,
   ScoreResult,
   SubScore,
   SubScoreKey,
   UserProfile,
 } from "./types";
+import type { RehabDailyRec } from "./rehabEngine";
 
 export interface CoachResponse {
   text: string;
@@ -30,7 +33,43 @@ const CHIP = {
   toShop: { id: "to-shop", label: "Passende Produkte", icon: "shopping-bag", kind: "route", value: "/shop" } as CoachChip,
   toCheckin: { id: "to-checkin", label: "Atemprotokoll", icon: "wind", kind: "route", value: "/checkin" } as CoachChip,
   toConnect: { id: "to-connect", label: "Community & Partner", icon: "users", kind: "route", value: "/discover" } as CoachChip,
+  toRehab: { id: "to-rehab", label: "Reha öffnen", icon: "activity", kind: "route", value: "/rehab" } as CoachChip,
 };
+
+/**
+ * Compact, read-only rehab snapshot for the Coach. The Coach explains the
+ * deterministic daily recommendation; it never re-derives it or contradicts it.
+ */
+export interface RehabCoachContext {
+  /** Human label of the injury type, e.g. "Kreuzband (ACL)" */
+  caseLabel: string;
+  /** Body area, e.g. "Knie" */
+  bodyArea: string;
+  /** Weeks since the injury / OP date */
+  weeks: number;
+  /** Current rehab phase label, e.g. "Kraft & Symmetrie" */
+  phaseLabel: string;
+  /** Focus description of the current phase */
+  phaseFocus: string;
+  /** The recommended daily intensity: "rest" | "mobility" | "light" | "load" | "progress" */
+  intensity: RehabDailyRec["intensity"];
+  /** The engine-generated rationale string (already medizin-sicher) */
+  rationale: string;
+  /** The headline from the engine, e.g. "Heute Mobility statt Belastung" */
+  headline: string;
+  /** Max training load in % of normal (0..100) */
+  loadCap: number;
+  /** Factors listed in the engine rationale */
+  reasons: string[];
+  /** Whether a daily entry has been logged */
+  hasEntry: boolean;
+  /** Latest self-reported pain (0–10), null if no entry */
+  latestPain: number | null;
+  /** Latest self-reported mobility (%), null if no entry */
+  latestMobility: number | null;
+  /** Latest self-reported symmetry (%), null if no entry */
+  latestSymmetry: number | null;
+}
 
 export interface CoachContext {
   userProfile: {
@@ -53,12 +92,16 @@ export interface CoachContext {
     weakestSub: { key: SubScoreKey; label: string; score: number; summary: string } | null;
     strongestSub: { key: SubScoreKey; label: string; score: number; summary: string } | null;
   };
+  // Active rehab case (read-only snapshot). The Coach explains the engine's
+  // daily recommendation; it never re-derives it or contradicts it.
+  rehab?: RehabCoachContext;
 }
 
 export function buildCoachContext(
   score: ScoreResult,
   profile: UserProfile,
   life?: LifeScoreResult | null,
+  rehabSnap?: RehabCoachContext | null,
 ): CoachContext {
   const recoverLow = score.pillars.recover.score < 60;
   return {
@@ -90,6 +133,41 @@ export function buildCoachContext(
       : ["Geplantes Training", "Mobility", "Post-Workout Fuel"],
     restrictions: recoverLow ? ["Kein HIIT", "Kein spätes Koffein"] : [],
     lifeScore: life ? lifeScoreContext(life) : undefined,
+    rehab: rehabSnap ?? undefined,
+  };
+}
+
+/**
+ * Build the compact rehab snapshot that the Coach reads. Call this in the
+ * component layer when an active rehab case exists; pass the result as
+ * `rehabCtx` to `generateCoachResponse`.
+ *
+ * The snapshot is a pure, readonly mirror of engine outputs — the Coach never
+ * re-derives the daily recommendation; it only explains the one already made.
+ */
+export function buildRehabCoachContext(
+  rehabCase: RehabCase,
+  entry: RehabEntry | null,
+  rec: RehabDailyRec,
+  weeks: number,
+  phaseLabel: string,
+  phaseFocus: string,
+): RehabCoachContext {
+  return {
+    caseLabel: rehabCase.label,
+    bodyArea: rehabCase.bodyArea,
+    weeks,
+    phaseLabel,
+    phaseFocus,
+    intensity: rec.intensity,
+    rationale: rec.rationale,
+    headline: rec.headline,
+    loadCap: rec.loadCap,
+    reasons: rec.reasons,
+    hasEntry: rec.hasEntry,
+    latestPain: entry?.pain ?? null,
+    latestMobility: entry?.mobility ?? null,
+    latestSymmetry: entry?.symmetry ?? null,
   };
 }
 
@@ -357,6 +435,106 @@ export function explainProductRecommendation(
   return { text: lines.filter((l, i, a) => !(l === "" && a[i - 1] === "")).join("\n"), chips };
 }
 
+// ---------- rehab explanation helpers ----------
+
+/** Returns true when the question is about the active rehab case or its daily recommendation. */
+function isRehabIntent(q: string): boolean {
+  const REHAB_WORDS = [
+    "reha",
+    "rehab",
+    "verletzung",
+    "verletzt",
+    "reha-modus",
+    "rehamodus",
+    "warum nur mobility",
+    "warum keine belastung",
+    "warum kein training",
+    "warum heute nur",
+    "warum so wenig",
+    "belastungsfreigabe",
+    "load cap",
+    "rückkehr",
+    "return to sport",
+    "kreuzband",
+    "acl",
+    "schulter-op",
+    "hüft-op",
+    "knie-op",
+    "muskelfaserriss",
+    "zerrung",
+    "schutzphase",
+    "aufbauphase",
+  ];
+  return REHAB_WORDS.some((w) => q.includes(w));
+}
+
+/**
+ * Deterministic, medizin-sichere explanation of the active rehab daily
+ * recommendation. The reply mirrors what the engine already computed — it never
+ * contradicts or re-derives it. Safe language: "FoodLoop empfiehlt", ends with
+ * "bitte ärztlich abklären" for cautious intensities. No diagnosis, no medical
+ * advice beyond the engine's own framing.
+ */
+function rehabExplanationReply(rehab: RehabCoachContext, score: ScoreResult): CoachResponse {
+  const cautious = rehab.intensity === "rest" || rehab.intensity === "mobility";
+  const noEntry = !rehab.hasEntry;
+
+  const lines: string[] = [
+    `Du bist im Reha-Modus: ${rehab.caseLabel} (${rehab.bodyArea}), Woche ${rehab.weeks}.`,
+    `Aktuelle Phase: ${rehab.phaseLabel} — ${rehab.phaseFocus}`,
+    "",
+    `FoodLoop empfiehlt heute: ${rehab.headline}`,
+    "",
+    "Warum das?",
+    rehab.rationale,
+  ];
+
+  if (rehab.reasons.length) {
+    lines.push("", "Die ausschlaggebenden Faktoren:", ...rehab.reasons.map((r) => `• ${r}`));
+  }
+
+  if (rehab.hasEntry && (rehab.latestPain !== null || rehab.latestMobility !== null)) {
+    const parts: string[] = [];
+    if (rehab.latestPain !== null) parts.push(`Schmerz ${rehab.latestPain}/10`);
+    if (rehab.latestMobility !== null) parts.push(`Beweglichkeit ${rehab.latestMobility} %`);
+    if (rehab.latestSymmetry !== null) parts.push(`Symmetrie ${rehab.latestSymmetry} %`);
+    lines.push("", `Letzte erfasste Werte: ${parts.join(" · ")}.`);
+  }
+
+  if (noEntry) {
+    lines.push("", "Du hast heute noch keine Tageswerte erfasst — mit einem kurzen Log kann FoodLoop die Empfehlung präzisieren.");
+  }
+
+  lines.push(
+    "",
+    `Maximale Trainingsbelastung heute: ${rehab.loadCap} % der Normallast.`,
+  );
+
+  if (cautious) {
+    lines.push(
+      "",
+      "Halten Schmerz oder Schwellung an, bitte ärztlich abklären. FoodLoop unterstützt deinen Prozess — ersetzt aber keine medizinische Betreuung.",
+    );
+  } else {
+    lines.push(
+      "",
+      "Bei unerwarteten Schmerzen oder Schwellung nach der Einheit: eine Stufe zurückgehen und im Zweifelsfall ärztlich abklären.",
+    );
+  }
+
+  const chips: CoachChip[] = [
+    CHIP.toRehab,
+    { id: "rehab-why", label: "Warum diese Phase?", icon: "help-circle", kind: "ask", value: `Warum bin ich noch in der Phase ${rehab.phaseLabel}?` } as CoachChip,
+  ];
+
+  return {
+    text: lines
+      .filter((l, i, a) => !(l === "" && (a[i - 1] === "" || a[i - 1] === undefined)))
+      .join("\n"),
+    chips,
+  };
+}
+
 /** Structured Coach reply: text + inline action chips. */
 export function generateCoachResponse(
   question: string,
@@ -364,6 +542,7 @@ export function generateCoachResponse(
   partners: PartnerLocation[],
   shopRecs: ProductRecommendation[] = [],
   life?: LifeScoreResult | null,
+  rehabCtx?: RehabCoachContext | null,
 ): CoachResponse {
   const safety = checkSafety(question);
   if (safety === "red") return { text: RED_FLAG_RESPONSE, chips: [] };
@@ -374,6 +553,13 @@ export function generateCoachResponse(
   const recoverLow = recover < 60;
   const topNeg = score.drivers.find((d) => d.direction === "negative");
   const match = partners.find((p) => p.matchToday && p.pillar === "recover");
+
+  // Intent: rehab — any question about the active rehab case, the daily
+  // recommendation, or why intensity was reduced. The Coach always explains
+  // from the engine's already-made recommendation; it never re-derives it.
+  if (rehabCtx && isRehabIntent(q)) {
+    return rehabExplanationReply(rehabCtx, score);
+  }
 
   // Intent: a supplementary Life Score sub-score (Consistency / Social /
   // Lifestyle). Only when the Life Score is available; the Coach explains the

@@ -23,6 +23,8 @@ import type {
   Product,
   ProductUsageEvent,
   PurchaseEvent,
+  RehabCase,
+  RehabEntry,
   ScoreResult,
   SubScore,
   SubScoreKey,
@@ -31,11 +33,14 @@ import type {
 import { buildShopRecommendations, type ShopContext } from "./shopEngine";
 import {
   buildCoachContext,
+  buildRehabCoachContext,
   dailySummary,
-  generateCoachResponse,
   explainProductRecommendation,
+  generateCoachResponse,
   suggestedQuestions,
+  type RehabCoachContext,
 } from "./coach";
+import { rehabDailyRecommendation } from "./rehabEngine";
 
 const TODAY = "2026-06-28";
 const GATED_NAME = "Partner Recovery Box";
@@ -381,4 +386,143 @@ test("dailySummary does not append a nudge when all sub-scores are healthy", () 
 test("dailySummary with null life is identical to calling without a life score", () => {
   const score = mkScore();
   assert.equal(dailySummary(score, null), dailySummary(score));
+});
+
+// ============================================================
+// Rehab Coach integration
+// ============================================================
+
+function mkRehabCase(over: Partial<RehabCase> = {}): RehabCase {
+  return {
+    id: "rc1",
+    type: "knee",
+    label: "Knie-OP",
+    bodyArea: "Knie",
+    injuryDate: "2026-04-01",
+    createdAt: Date.now(),
+    active: true,
+    ...over,
+  };
+}
+
+function mkRehabEntry(over: Partial<RehabEntry> = {}): RehabEntry {
+  return {
+    id: "re1",
+    date: TODAY,
+    pain: 5,
+    swelling: 2,
+    mobility: 60,
+    symmetry: 55,
+    at: Date.now(),
+    ...over,
+  };
+}
+
+function mkRehabCtx(over: Partial<RehabCoachContext> = {}): RehabCoachContext {
+  const entry = mkRehabEntry();
+  const rec = rehabDailyRecommendation({
+    caseType: "knee",
+    entry,
+    recoverScore: 40,
+  });
+  const base: RehabCoachContext = {
+    caseLabel: "Knie-OP",
+    bodyArea: "Knie",
+    weeks: 12,
+    phaseLabel: "Beweglichkeit",
+    phaseFocus: "Volle Beweglichkeit zurückgewinnen, sanfte Aktivierung.",
+    intensity: rec.intensity,
+    rationale: rec.rationale,
+    headline: rec.headline,
+    loadCap: rec.loadCap,
+    reasons: rec.reasons,
+    hasEntry: true,
+    latestPain: entry.pain,
+    latestMobility: entry.mobility,
+    latestSymmetry: entry.symmetry,
+  };
+  return { ...base, ...over };
+}
+
+test("Coach answers a 'Warum heute nur Mobility?' question with the engine's rationale", () => {
+  const rehab = mkRehabCtx();
+  const res = generateCoachResponse(
+    "Warum heute nur Mobility?",
+    mkScore(),
+    [],
+    [],
+    null,
+    rehab,
+  );
+  assert.ok(res.text.includes("FoodLoop empfiehlt"), "reply uses FoodLoop framing");
+  assert.ok(res.text.includes(rehab.caseLabel), "reply names the injury case");
+  assert.ok(res.text.includes("ärztlich abklären"), "reply ends with medical disclaimer");
+  assert.ok(
+    res.chips.some((c) => c.value === "/rehab"),
+    "chip routes to /rehab",
+  );
+});
+
+test("Coach answers a 'Was ist mein Reha-Status?' question deterministically", () => {
+  const rehab = mkRehabCtx();
+  const res = generateCoachResponse("Was ist mein Reha-Status?", mkScore(), [], [], null, rehab);
+  assert.ok(res.text.includes(rehab.phaseLabel), "phase label present");
+  assert.ok(res.text.includes(`Woche ${rehab.weeks}`), "week count present");
+});
+
+test("Coach reply never contradicts the engine's load cap", () => {
+  const rehab = mkRehabCtx();
+  const res = generateCoachResponse("Warum kein Training?", mkScore(), [], [], null, rehab);
+  assert.ok(
+    res.text.includes(`${rehab.loadCap} %`),
+    "load cap from engine appears verbatim in the reply",
+  );
+});
+
+test("Coach reply includes the engine reasons as bullet points", () => {
+  const rehab = mkRehabCtx();
+  const res = generateCoachResponse("Erkläre meine Verletzung", mkScore(), [], [], null, rehab);
+  for (const reason of rehab.reasons) {
+    assert.ok(res.text.includes(reason), `reason '${reason}' should appear in reply`);
+  }
+});
+
+test("Coach includes latest entry values when a daily log exists", () => {
+  const rehab = mkRehabCtx({ hasEntry: true, latestPain: 5, latestMobility: 60, latestSymmetry: 55 });
+  const res = generateCoachResponse("Warum nur Mobility?", mkScore(), [], [], null, rehab);
+  assert.ok(res.text.includes("5/10"), "pain value shown");
+  assert.ok(res.text.includes("60 %"), "mobility value shown");
+});
+
+test("Coach prompts to log entry when none exists", () => {
+  const rehab = mkRehabCtx({ hasEntry: false, latestPain: null, latestMobility: null, latestSymmetry: null });
+  const res = generateCoachResponse("Warum so wenig Belastung?", mkScore(), [], [], null, rehab);
+  assert.ok(res.text.includes("noch keine Tageswerte"), "prompts to log when no entry");
+});
+
+test("Coach falls through to normal reply when no rehab case is active", () => {
+  const res = generateCoachResponse("Warum kein Training?", mkScore(), [], [], null, null);
+  assert.ok(!res.text.includes("Reha-Modus"), "no rehab framing without an active case");
+});
+
+test("buildRehabCoachContext mirrors the engine rec exactly", () => {
+  const entry = mkRehabEntry({ pain: 1, swelling: 0, mobility: 92, symmetry: 91 });
+  const rec = rehabDailyRecommendation({ caseType: "knee", entry, recoverScore: 70 });
+  const ctx = buildRehabCoachContext(mkRehabCase(), entry, rec, 14, "Return-to-Sport Aufbau", "Sportartspezifische Belastung");
+  assert.equal(ctx.intensity, rec.intensity);
+  assert.equal(ctx.loadCap, rec.loadCap);
+  assert.equal(ctx.rationale, rec.rationale);
+  assert.equal(ctx.latestPain, entry.pain);
+});
+
+test("buildCoachContext exposes the rehab snapshot when provided", () => {
+  const snap = mkRehabCtx();
+  const ctx = buildCoachContext(mkScore(), mkProfile(), null, snap);
+  assert.ok(ctx.rehab, "rehab snapshot present in context");
+  assert.equal(ctx.rehab?.caseLabel, snap.caseLabel);
+});
+
+test("buildCoachContext omits rehab when none supplied", () => {
+  const ctx = buildCoachContext(mkScore(), mkProfile());
+  assert.equal(ctx.rehab, undefined);
 });

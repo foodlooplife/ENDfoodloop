@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Platform,
   Pressable,
@@ -23,11 +23,17 @@ import { EntryView, tapFeedback } from "@/components/ui";
 import { demoPartners, useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import {
+  buildRehabCoachContext,
   dailySummary,
   explainProductRecommendation,
   generateCoachResponse,
   suggestedQuestions,
 } from "@/lib/coach";
+import {
+  currentPhase,
+  latestEntry as rehabLatestEntry,
+  rehabDailyRecommendation,
+} from "@/lib/rehabEngine";
 import { CoachChip, CoachMessage } from "@/lib/types";
 
 const QUICK: { label: string; icon: React.ComponentProps<typeof Feather>["name"]; value: string }[] = [
@@ -40,8 +46,23 @@ const QUICK: { label: string; icon: React.ComponentProps<typeof Feather>["name"]
 export default function CoachScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const { score, lifeScore, coachMessages, addCoachMessage, shopRecommendations } = useFoodLoop();
+  const { score, lifeScore, coachMessages, addCoachMessage, shopRecommendations, rehabCase, rehabEntries } = useFoodLoop();
   const { intent, productId } = useLocalSearchParams<{ intent?: string; productId?: string }>();
+
+  // Build a compact, read-only rehab snapshot for the Coach when an active
+  // case exists. This is derived purely from engine outputs — the Coach reads
+  // it but never re-derives or contradicts the daily recommendation.
+  const rehabCtx = useMemo(() => {
+    if (!rehabCase || !rehabCase.active) return null;
+    const entry = rehabLatestEntry(rehabEntries, score.date);
+    const rec = rehabDailyRecommendation({
+      caseType: rehabCase.type,
+      entry,
+      recoverScore: score.pillars.recover.score,
+    });
+    const { phase, weeks } = currentPhase(rehabCase, entry, score.date);
+    return buildRehabCoachContext(rehabCase, entry, rec, weeks, phase.label, phase.focus);
+  }, [rehabCase, rehabEntries, score.date, score.pillars.recover.score]);
   const [input, setInput] = useState("");
   const [thinking, setThinking] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
@@ -100,7 +121,7 @@ export default function CoachScreen() {
     setInput("");
     setThinking(true);
     setTimeout(scrollEnd, 80);
-    const res = generateCoachResponse(t, score, demoPartners, shopRecommendations, lifeScore);
+    const res = generateCoachResponse(t, score, demoPartners, shopRecommendations, lifeScore, rehabCtx);
     setTimeout(() => {
       const id = `a_${Date.now()}`;
       liveIds.add(id);
