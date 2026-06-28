@@ -9,6 +9,7 @@
 // The Biological Score in scoreEngine.ts remains the single source of truth;
 // this engine only visualizes historical metrics, it never changes the score.
 
+import { PILLAR_META } from "./scoreEngine";
 import {
   DayMetrics,
   LabMetric,
@@ -18,6 +19,7 @@ import {
   LabStats,
   LabSummary,
   LabSummaryEntry,
+  PillarKey,
 } from "./types";
 
 // ---------- deterministic helpers ----------
@@ -444,4 +446,96 @@ export function formatLabValue(metric: LabMetric, value: number): string {
 /** Format a signed delta for a stat row. */
 export function formatLabDelta(metric: LabMetric, stats: LabStats): string {
   return fmtSigned(stats.delta, metric.precision, metric.unit);
+}
+
+// ---------- metric → pillar influence ----------
+/**
+ * Which pillar drives a given Lab Timeline metric, plus a short, deterministic
+ * "Was bewegt diesen Wert?" line naming the real levers. The levers map onto
+ * existing pillar features (protocols / recommendations) so the timeline links
+ * back into the actionable coaching surfaces. Static mapping — no fake data.
+ */
+export interface MetricInfluence {
+  pillar: PillarKey;
+  pillarLabel: string;
+  route: string; // e.g. "/pillar/recover"
+  line: string; // "Was bewegt diesen Wert?" explanation
+}
+
+const INFLUENCE_MAP: Record<string, { pillar: PillarKey; line: string }> = {
+  // vitals
+  hrv: {
+    pillar: "recover",
+    line: "Tiefschlaf, ein ruhiger Ruhepuls und abendliche Atemarbeit heben deine HRV.",
+  },
+  restingHR: {
+    pillar: "recover",
+    line: "Konstante Schlafenszeiten und weniger später Stress senken den Ruhepuls.",
+  },
+  sleep: {
+    pillar: "recover",
+    line: "Eine feste Schlafenszeit und die Wind-Down-Routine verlängern deinen Schlaf.",
+  },
+  recovery: {
+    pillar: "recover",
+    line: "Erholung folgt aus genug Schlaf, moderater Belastung und Stressabbau.",
+  },
+  stress: {
+    pillar: "mind",
+    line: "Atemarbeit, Fokus-Pausen und guter Schlaf senken dein Stresslevel.",
+  },
+  fitness: {
+    pillar: "move",
+    line: "Regelmäßige Einheiten mit kontrollierter Belastung bauen deine Fitness-Basis auf.",
+  },
+  // body
+  weight: {
+    pillar: "fuel",
+    line: "Kalorienbilanz, Proteinanteil und Bewegung steuern dein Gewicht.",
+  },
+  bodyFat: {
+    pillar: "fuel",
+    line: "Proteinreiche Ernährung plus Training reduziert den Körperfettanteil.",
+  },
+  visceralFat: {
+    pillar: "fuel",
+    line: "Weniger Zucker, mehr Bewegung und guter Schlaf senken das Viszeralfett.",
+  },
+  muscleMass: {
+    pillar: "move",
+    line: "Krafttraining mit progressiver Last und genug Protein baut Muskelmasse auf.",
+  },
+  // lab
+  vitaminD: {
+    pillar: "fuel",
+    line: "Tageslicht und gezielte Supplemente heben deinen Vitamin-D-Spiegel.",
+  },
+  cholesterol: {
+    pillar: "fuel",
+    line: "Ballaststoffe, gute Fette und Bewegung senken dein LDL.",
+  },
+  glucose: {
+    pillar: "fuel",
+    line: "Mahlzeiten-Timing, Ballaststoffe und Bewegung stabilisieren den Blutzucker.",
+  },
+  inflammation: {
+    pillar: "recover",
+    line: "Guter Schlaf, weniger Stress und Omega-3 senken den Entzündungsindikator.",
+  },
+  biologicalAge: {
+    pillar: "recover",
+    line: "Schlaf, Training und Ernährung zusammen verlangsamen dein biologisches Alter.",
+  },
+};
+
+/** Deterministic pillar + lever line for a metric, or null if unmapped. */
+export function metricInfluence(metricKey: string): MetricInfluence | null {
+  const m = INFLUENCE_MAP[metricKey];
+  if (!m) return null;
+  return {
+    pillar: m.pillar,
+    pillarLabel: PILLAR_META[m.pillar].label,
+    route: `/pillar/${m.pillar}`,
+    line: m.line,
+  };
 }

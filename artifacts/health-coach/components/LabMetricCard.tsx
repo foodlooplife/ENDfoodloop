@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import { router } from "expo-router";
 import React, { useMemo, useState } from "react";
 import { LayoutChangeEvent, Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Line, Path } from "react-native-svg";
@@ -9,6 +10,7 @@ import {
   formatLabDelta,
   formatLabValue,
   isImprovement,
+  metricInfluence,
 } from "@/lib/labTimeline";
 import { LabMetric } from "@/lib/types";
 import { Card, tapFeedback, withAlpha } from "./ui";
@@ -63,6 +65,14 @@ export function LabMetricCard({ metric }: { metric: LabMetric }) {
   const last = metric.series[metric.series.length - 1]?.value ?? 0;
   const trendIcon: Feat =
     stats.trend === "up" ? "trending-up" : stats.trend === "down" ? "trending-down" : "minus";
+
+  const influence = useMemo(() => metricInfluence(metric.key), [metric.key]);
+
+  const openPillar = () => {
+    if (!influence) return;
+    tapFeedback();
+    router.push(influence.route as never);
+  };
 
   return (
     <Card style={{ padding: 16 }}>
@@ -160,6 +170,32 @@ export function LabMetricCard({ metric }: { metric: LabMetric }) {
           </Text>
         </View>
       </View>
+
+      {/* what moves this value → routes to the driving pillar */}
+      {influence ? (
+        <Pressable
+          onPress={openPillar}
+          style={[styles.influence, { backgroundColor: c.surfaceSunken }]}
+          accessibilityRole="button"
+          accessibilityLabel={`${influence.pillarLabel} öffnen — was bewegt ${metric.label}`}
+        >
+          <View style={{ flex: 1 }}>
+            <View style={styles.influenceHead}>
+              <Feather name="zap" size={12} color={c.secondary} />
+              <Text style={[styles.influenceTitle, { color: c.secondary }]}>
+                Was bewegt diesen Wert?
+              </Text>
+            </View>
+            <Text style={[styles.influenceLine, { color: c.ink }]}>{influence.line}</Text>
+            <View style={styles.influenceCta}>
+              <Text style={[styles.influenceCtaText, { color: c.ink }]}>
+                {influence.pillarLabel} öffnen
+              </Text>
+              <Feather name="arrow-right" size={13} color={c.ink} />
+            </View>
+          </View>
+        </Pressable>
+      ) : null}
     </Card>
   );
 }
@@ -209,4 +245,15 @@ const styles = StyleSheet.create({
   statValue: { fontFamily: "Inter_700Bold", fontSize: 15, color: "#000", fontVariant: ["tabular-nums"] },
   statLabel: { fontFamily: "Inter_500Medium", fontSize: 11, marginTop: 2 },
   trendVal: { flexDirection: "row", alignItems: "center", gap: 4 },
+  influence: { marginTop: 14, borderRadius: 14, padding: 12 },
+  influenceHead: { flexDirection: "row", alignItems: "center", gap: 6 },
+  influenceTitle: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 11,
+    letterSpacing: 0.2,
+    textTransform: "uppercase",
+  },
+  influenceLine: { fontFamily: "Inter_400Regular", fontSize: 13, lineHeight: 18, marginTop: 5 },
+  influenceCta: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: 9 },
+  influenceCtaText: { fontFamily: "Inter_600SemiBold", fontSize: 13 },
 });
