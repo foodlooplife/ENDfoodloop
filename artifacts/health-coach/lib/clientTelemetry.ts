@@ -11,18 +11,11 @@
  * obvious PII (emails) before they ever leave the device.
  */
 import Constants from "expo-constants";
-
-const EMAIL_RE = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
-const MAX_LEN = 4000;
+import { scrubText, MAX_LEN } from "./errorScrub";
 
 function baseUrl(): string | null {
   const domain = process.env.EXPO_PUBLIC_DOMAIN;
   return domain ? `https://${domain}` : null;
-}
-
-function scrub(input: string | undefined, limit = MAX_LEN): string | undefined {
-  if (!input) return undefined;
-  return input.replace(EMAIL_RE, "[redacted-email]").slice(0, limit);
 }
 
 export interface ClientErrorReport {
@@ -44,10 +37,10 @@ export function reportClientError({
     const appVersion =
       Constants.expoConfig?.version ?? Constants.nativeAppVersion ?? "unknown";
     const payload = {
-      name: scrub(err.name, 200) ?? "Error",
-      message: scrub(err.message, 1000) ?? "",
-      stack: scrub(err.stack),
-      componentStack: scrub(componentStack),
+      name: scrubText(err.name, 200) ?? "Error",
+      message: scrubText(err.message, 1000) ?? "",
+      stack: scrubText(err.stack),
+      componentStack: scrubText(componentStack),
       fatal: !!fatal,
       platform: process.env.EXPO_OS ?? "unknown",
       appVersion: String(appVersion).slice(0, 50),

@@ -13,6 +13,16 @@
 const EMAIL_RE = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
 const BEARER_RE = /Bearer\s+[A-Za-z0-9._\-]+/gi;
 
+/**
+ * Matches "health-keyword = numeric-value" or "health-keyword: numeric-value"
+ * in free-text strings (error messages, stack traces). Only fires when a health
+ * term is immediately followed by = or : and a number, so plain occurrences of
+ * the word ("score calculation failed") are left unchanged. The full matched
+ * token is replaced with "[redacted]".
+ */
+const HEALTH_METRIC_RE =
+  /\b(hrv|rhr|score|sleep|recovery|readiness|calories?|kcal|protein|carbs?|fat|fiber|weight|bmi|steps|hydration|caffeine|vo2(?:max)?|glucose|spo2|biological|burnout|soreness|mood|stress)\s*[:=]\s*[\d.]+/gi;
+
 // Credential / PII-bearing keys.
 const SENSITIVE_KEYS = [
   "authorization",
@@ -70,9 +80,12 @@ function keyShouldDrop(key: string): boolean {
   return DROP_KEYS.some((d) => k.includes(d));
 }
 
-/** Redact PII inside a string value. */
+/** Redact PII and health-metric patterns inside a string value. */
 export function scrubString(input: string): string {
-  return input.replace(EMAIL_RE, "[redacted-email]").replace(BEARER_RE, "Bearer [redacted]");
+  return input
+    .replace(EMAIL_RE, "[redacted-email]")
+    .replace(BEARER_RE, "Bearer [redacted]")
+    .replace(HEALTH_METRIC_RE, "[redacted]");
 }
 
 /**

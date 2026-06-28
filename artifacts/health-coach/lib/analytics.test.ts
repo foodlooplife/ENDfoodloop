@@ -1,206 +1,475 @@
 /**
- * Analytics consent-revocation tests.
+ * Unit tests for the app-side analytics privacy guarantees.
  *
- * Guards the GDPR-critical invariant: revoking consent block G must
- * immediately halt all PostHog calls AND wipe identity state from memory.
+ * Verifies:
+ *   1. Consent / key gate — no events fire without both.
+ *   2. Consent revocation immediately stops events and clears identity.
+ *   3. HEALTH_KEY_DENYLIST — all known health field names are stripped from
+ *      every event payload before it reaches the network.
+ *   4. Only primitive values (string / number / boolean) survive; objects and
+ *      arrays are silently dropped.
+ *   5. Every event in the typed AnalyticsEventMap catalog produces a payload
+ *      free of health data.
+ *   6. errorScrub — the free-text scrubber used by clientTelemetry redacts
+ *      emails and health-metric key=value patterns.
  *
  * Run with: pnpm --filter @workspace/health-coach run test
  */
 
-import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
+import { test, describe, beforeEach, mock } from "node:test";
+
+// ---------------------------------------------------------------------------
+// Mock global fetch BEFORE importing analytics so track() can be tested.
+// We capture the serialized body of every call.
+// ---------------------------------------------------------------------------
+
+interface CapturedCall {
+  url: string;
+  body: Record<string, unknown>;
+}
+
+const capturedCalls: CapturedCall[] = [];
+
+global.fetch = mock.fn(async (url: unknown, init?: { body?: string }) => {
+  capturedCalls.push({
+    url: String(url),
+    body: JSON.parse(init?.body ?? "{}") as Record<string, unknown>,
+  });
+  return new Response(null, { status: 200 });
+}) as unknown as typeof fetch;
+
+// Mock __DEV__ (React Native global — not present in Node).
+(global as unknown as Record<string, unknown>).__DEV__ = false;
 
 import {
+  analyticsEnabled,
+  identifyUser,
   initAnalytics,
   setAnalyticsConsent,
-  identifyUser,
-  analyticsEnabled,
   track,
-} from "./analytics";
+  type AnalyticsEventMap,
+} from "./analytics.js";
 
 // ---------------------------------------------------------------------------
-// Fetch stub helpers
+// Helpers
 // ---------------------------------------------------------------------------
 
-type FetchStub = {
-  calls: number;
-  restore: () => void;
-};
-
-function stubFetch(): FetchStub {
-  const stub = { calls: 0, restore: () => {} };
-  const orig = global.fetch;
-  global.fetch = (async (_url: string, _init?: RequestInit) => {
-    stub.calls++;
-    return new Response("ok", { status: 200 });
-  }) as unknown as typeof fetch;
-  stub.restore = () => {
-    global.fetch = orig;
-  };
-  return stub;
+function enableAnalytics() {
+  process.env.EXPO_PUBLIC_POSTHOG_KEY = "phc_test_key_fake";
+  initAnalytics();
+  setAnalyticsConsent(true);
+  identifyUser("test-user-123");
 }
 
-/** Wait one micro-task turn so fire-and-forget fetch Promises can settle. */
-function flushMicrotasks(): Promise<void> {
-  return new Promise<void>((resolve) => setTimeout(resolve, 0));
+function disableAnalytics() {
+  process.env.EXPO_PUBLIC_POSTHOG_KEY = "";
+  initAnalytics();
+  setAnalyticsConsent(false);
+}
+
+function lastCall(): Record<string, unknown> {
+  const call = capturedCalls[capturedCalls.length - 1];
+  assert.ok(call, "Expected at least one fetch call");
+  return call.body;
+}
+
+function flush(ms = 20): Promise<void> {
+  return new Promise((r) => setTimeout(r, ms));
 }
 
 // ---------------------------------------------------------------------------
-// State reset between tests
-// ---------------------------------------------------------------------------
-// analytics.ts uses module-level mutable state — each test must reinitialise
-// it via the public API to avoid inter-test pollution.
-
-beforeEach(() => {
-  // Start each test with a clean, no-key, no-consent slate.
-  delete process.env.EXPO_PUBLIC_POSTHOG_KEY;
-  delete process.env.EXPO_PUBLIC_POSTHOG_HOST;
-  initAnalytics();
-  setAnalyticsConsent(false);
-  identifyUser(null);
-});
-
-// ---------------------------------------------------------------------------
-// Tests
+// HEALTH_KEY_DENYLIST copy — every key that must never reach the wire.
 // ---------------------------------------------------------------------------
 
-test("analyticsEnabled() is false without a key, even with consent", () => {
-  setAnalyticsConsent(true);
-  assert.equal(analyticsEnabled(), false, "no key → no-op regardless of consent");
-});
+const KNOWN_HEALTH_KEYS = [
+  "score", "hrv", "rhr", "heart", "sleep", "recovery", "recover",
+  "readiness", "pillar", "mood", "stress", "soreness", "focus",
+  "calorie", "kcal", "protein", "carb", "fat", "fiber", "weight",
+  "bmi", "steps", "hydration", "caffeine", "vo2", "glucose",
+  "bloodpressure", "spo2", "temperature", "metric", "burnout",
+];
 
-test("analyticsEnabled() is false with a key but without consent", () => {
-  process.env.EXPO_PUBLIC_POSTHOG_KEY = "ph_test_key";
-  initAnalytics();
-  setAnalyticsConsent(false);
-  assert.equal(analyticsEnabled(), false, "consent required");
-});
+// ---------------------------------------------------------------------------
+// Consent / key gate
+// ---------------------------------------------------------------------------
 
-test("analyticsEnabled() is true when key is set AND consent is granted", () => {
-  process.env.EXPO_PUBLIC_POSTHOG_KEY = "ph_test_key";
-  initAnalytics();
-  setAnalyticsConsent(true);
-  assert.equal(analyticsEnabled(), true);
-});
+describe("analytics — consent & key gate", () => {
+  beforeEach(() => capturedCalls.splice(0));
 
-test("track() calls fetch exactly once when consent is active", async () => {
-  process.env.EXPO_PUBLIC_POSTHOG_KEY = "ph_test_key";
-  initAnalytics();
-  setAnalyticsConsent(true);
-  identifyUser("user-abc");
+  test("analyticsEnabled() is false without a key, even with consent", () => {
+    delete process.env.EXPO_PUBLIC_POSTHOG_KEY;
+    initAnalytics();
+    setAnalyticsConsent(true);
+    assert.equal(analyticsEnabled(), false, "no key → no-op regardless of consent");
+  });
 
-  const stub = stubFetch();
-  try {
+  test("analyticsEnabled() is false with a key but without consent", () => {
+    process.env.EXPO_PUBLIC_POSTHOG_KEY = "ph_test_key";
+    initAnalytics();
+    setAnalyticsConsent(false);
+    assert.equal(analyticsEnabled(), false, "consent required");
+  });
+
+  test("analyticsEnabled() is true when key is set AND consent is granted", () => {
+    process.env.EXPO_PUBLIC_POSTHOG_KEY = "ph_test_key";
+    initAnalytics();
+    setAnalyticsConsent(true);
+    assert.equal(analyticsEnabled(), true);
+  });
+
+  test("no fetch call when consent is off", async () => {
+    disableAnalytics();
     track("score_viewed");
-    await flushMicrotasks();
-    assert.equal(stub.calls, 1, "one fetch call with consent");
-  } finally {
-    stub.restore();
-  }
+    await flush();
+    assert.equal(capturedCalls.length, 0);
+  });
+
+  test("no fetch call when key is empty (even with consent)", async () => {
+    process.env.EXPO_PUBLIC_POSTHOG_KEY = "";
+    initAnalytics();
+    setAnalyticsConsent(true);
+    track("score_viewed");
+    await flush();
+    assert.equal(capturedCalls.length, 0);
+  });
+
+  test("track() fires exactly once when consent is active", async () => {
+    process.env.EXPO_PUBLIC_POSTHOG_KEY = "ph_test_key";
+    initAnalytics();
+    setAnalyticsConsent(true);
+    identifyUser("user-abc");
+    track("score_viewed");
+    await flush();
+    assert.equal(capturedCalls.length, 1, "one fetch call with consent");
+  });
+
+  test("track() never fires when both consent and key are absent", async () => {
+    delete process.env.EXPO_PUBLIC_POSTHOG_KEY;
+    initAnalytics();
+    setAnalyticsConsent(false);
+    track("onboarding_started");
+    track("meal_logged", { slot: "lunch" });
+    await flush();
+    assert.equal(capturedCalls.length, 0, "no fetch without key or consent");
+  });
 });
 
-test("track() stops calling fetch immediately after consent is revoked", async () => {
-  process.env.EXPO_PUBLIC_POSTHOG_KEY = "ph_test_key";
-  initAnalytics();
-  setAnalyticsConsent(true);
-  identifyUser("user-abc");
+// ---------------------------------------------------------------------------
+// Consent revocation (GDPR critical)
+// ---------------------------------------------------------------------------
 
-  const stub = stubFetch();
-  try {
-    // First event — should fire.
+describe("analytics — consent revocation", () => {
+  beforeEach(() => {
+    capturedCalls.splice(0);
+    process.env.EXPO_PUBLIC_POSTHOG_KEY = "ph_test_key";
+    initAnalytics();
+    setAnalyticsConsent(false);
+    identifyUser(null);
+  });
+
+  test("track() stops calling fetch immediately after consent is revoked", async () => {
+    setAnalyticsConsent(true);
+    identifyUser("user-abc");
+
     track("daily_plan_viewed");
-    await flushMicrotasks();
-    assert.equal(stub.calls, 1, "first event fires with consent");
+    await flush();
+    assert.equal(capturedCalls.length, 1, "first event fires with consent");
 
-    // Revoke consent.
     setAnalyticsConsent(false);
 
-    // Subsequent events must be suppressed.
     track("score_viewed");
     track("workout_logged", { kind: "strength" });
-    await flushMicrotasks();
-    assert.equal(stub.calls, 1, "no further fetch calls after revocation");
-  } finally {
-    stub.restore();
-  }
-});
+    await flush();
+    assert.equal(capturedCalls.length, 1, "no further fetch calls after revocation");
+  });
 
-test("setAnalyticsConsent(false) clears in-memory identity (distinctId reset)", async () => {
-  process.env.EXPO_PUBLIC_POSTHOG_KEY = "ph_test_key";
-  initAnalytics();
-  setAnalyticsConsent(true);
-  identifyUser("user-xyz");
+  test("setAnalyticsConsent(false) clears in-memory identity (distinctId reset)", async () => {
+    setAnalyticsConsent(true);
+    identifyUser("user-xyz");
 
-  // Revoke consent — this must clear the distinctId.
-  setAnalyticsConsent(false);
+    setAnalyticsConsent(false);
+    setAnalyticsConsent(true);
 
-  // Even if someone re-grants consent (e.g. a bug), the identity must have
-  // been cleared so no stale distinctId leaks into any subsequent event.
-  // We verify by granting consent again and checking fetch body.
-  setAnalyticsConsent(true);
-
-  let sentBody: string | null = null;
-  const stub = stubFetch();
-  global.fetch = (async (_url: string, init?: RequestInit) => {
-    sentBody = (init?.body as string) ?? null;
-    stub.calls++;
-    return new Response("ok");
-  }) as unknown as typeof fetch;
-
-  try {
     track("score_viewed");
-    await flushMicrotasks();
+    await flush();
 
-    assert.ok(sentBody, "fetch was called");
-    const payload = JSON.parse(sentBody!);
-    // After revocation cleared distinctId, re-granting without calling
-    // identifyUser again means the module falls back to the stable anonId
-    // (not the user-xyz that was set before revocation).
+    const call = capturedCalls[capturedCalls.length - 1];
+    assert.ok(call, "fetch was called");
     assert.notEqual(
-      payload.distinct_id,
+      call.body["distinct_id"],
       "user-xyz",
       "revocation must have cleared the user-specific distinctId",
     );
-  } finally {
-    stub.restore();
-  }
-});
+  });
 
-test("track() never fires when both consent and key are absent", async () => {
-  // Default state: no key, no consent.
-  const stub = stubFetch();
-  try {
-    track("onboarding_started");
-    track("meal_logged", { slot: "lunch" });
-    await flushMicrotasks();
-    assert.equal(stub.calls, 0, "no fetch without key or consent");
-  } finally {
-    stub.restore();
-  }
-});
-
-test("track() sanitises health-like property keys before sending", async () => {
-  process.env.EXPO_PUBLIC_POSTHOG_KEY = "ph_test_key";
-  initAnalytics();
-  setAnalyticsConsent(true);
-
-  let sentBody: string | null = null;
-  const orig = global.fetch;
-  global.fetch = (async (_url: string, init?: RequestInit) => {
-    sentBody = (init?.body as string) ?? null;
-    return new Response("ok");
-  }) as unknown as typeof fetch;
-
-  try {
-    // purchase_completed carries "items" and "cents" — both safe.
+  test("safe event properties survive after re-granting consent", async () => {
+    setAnalyticsConsent(true);
     track("purchase_completed", { items: 2, cents: 4999, usedCredit: false });
-    await flushMicrotasks();
+    await flush();
 
-    assert.ok(sentBody, "fetch was called");
-    const payload = JSON.parse(sentBody!);
-    assert.ok("items" in payload.properties, "safe key 'items' is kept");
-    assert.ok("cents" in payload.properties, "safe key 'cents' is kept");
-  } finally {
-    global.fetch = orig;
+    const props = lastCall()["properties"] as Record<string, unknown>;
+    assert.ok("items" in props, "safe key 'items' is kept");
+    assert.ok("cents" in props, "safe key 'cents' is kept");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Health keys stripped from event properties
+// ---------------------------------------------------------------------------
+
+describe("analytics — health keys are stripped from event properties", () => {
+  beforeEach(() => {
+    capturedCalls.splice(0);
+    enableAnalytics();
+  });
+
+  for (const key of KNOWN_HEALTH_KEYS) {
+    test(`health key "${key}" is stripped`, async () => {
+      (track as Function)("workout_logged", { [key]: 99, kind: "run" });
+      await flush();
+      const props = lastCall()["properties"] as Record<string, unknown>;
+      assert.ok(!(key in props), `key "${key}" must not appear in sent properties`);
+      assert.equal(props["kind"], "run");
+    });
   }
+
+  test("compound key containing a health word is stripped", async () => {
+    (track as Function)("workout_logged", {
+      biologicalScore: 82, hrvReading: 55, sleepHours: 7, kind: "strength",
+    });
+    await flush();
+    const props = lastCall()["properties"] as Record<string, unknown>;
+    assert.ok(!("biologicalScore" in props));
+    assert.ok(!("hrvReading" in props));
+    assert.ok(!("sleepHours" in props));
+    assert.equal(props["kind"], "strength");
+  });
+
+  test("null / undefined values are dropped", async () => {
+    (track as Function)("workout_logged", { kind: null, mode: undefined, label: "ok" });
+    await flush();
+    const props = lastCall()["properties"] as Record<string, unknown>;
+    assert.ok(!("kind" in props));
+    assert.ok(!("mode" in props));
+    assert.equal(props["label"], "ok");
+  });
+
+  test("object values are dropped (only primitives survive)", async () => {
+    (track as Function)("workout_logged", {
+      kind: "run",
+      nestedObject: { hrv: 55, label: "sneaky" },
+      arrayValue: [1, 2, 3],
+    });
+    await flush();
+    const props = lastCall()["properties"] as Record<string, unknown>;
+    assert.ok(!("nestedObject" in props), "nested object must be dropped");
+    assert.ok(!("arrayValue" in props), "array must be dropped");
+    assert.equal(props["kind"], "run");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// All catalog events are health-data-free
+// ---------------------------------------------------------------------------
+
+describe("analytics — all catalog events are health-data-free", () => {
+  beforeEach(() => {
+    capturedCalls.splice(0);
+    enableAnalytics();
+  });
+
+  const catalogSamples: {
+    [E in keyof AnalyticsEventMap]: AnalyticsEventMap[E] & Record<string, unknown>;
+  } = {
+    onboarding_started: {},
+    onboarding_completed: { goal: "Gewicht verlieren", trainingLevel: "beginner" },
+    health_source_connected: { source: "apple_health" },
+    daily_plan_viewed: {},
+    score_viewed: {},
+    workout_logged: { kind: "strength" },
+    meal_logged: { slot: "lunch" },
+    recovery_mode_activated: { mode: "light" },
+    challenge_joined: { challengeId: "ch_abc123" },
+    purchase_completed: { items: 3, cents: 2999, usedCredit: true },
+    subscription_started: { plan: "premium_monthly" },
+    connect_booking_created: { category: "yoga" },
+  };
+
+  for (const [eventName, props] of Object.entries(catalogSamples)) {
+    test(`catalog event "${eventName}" produces no health keys`, async () => {
+      const injectedProps = { ...props, score: 82, hrv: 55, sleepDuration: 420 };
+      (track as Function)(eventName, injectedProps);
+      await flush();
+      const sentProps = lastCall()["properties"] as Record<string, unknown>;
+
+      for (const healthKey of KNOWN_HEALTH_KEYS) {
+        const leaked = Object.keys(sentProps).filter((k) =>
+          k.toLowerCase().includes(healthKey),
+        );
+        assert.equal(
+          leaked.length, 0,
+          `event "${eventName}": health key(s) [${leaked.join(", ")}] leaked into sent properties`,
+        );
+      }
+      assert.equal(lastCall()["event"], eventName);
+    });
+  }
+
+  test("no health key is present in the $lib or platform meta-props", async () => {
+    track("score_viewed");
+    await flush();
+    const props = lastCall()["properties"] as Record<string, unknown>;
+    assert.equal(props["$lib"], "foodloop-mobile");
+    assert.ok(typeof props["platform"] === "string");
+    for (const healthKey of KNOWN_HEALTH_KEYS) {
+      const leaked = Object.keys(props).filter((k) => k.toLowerCase().includes(healthKey));
+      assert.equal(leaked.length, 0, `meta-prop leaked health key: ${leaked.join(", ")}`);
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// errorScrub — the shared free-text scrubber used by clientTelemetry
+//
+// clientTelemetry.ts imports expo-constants which chains through react-native;
+// tsx cannot process that in a plain Node test runner. The scrubbing logic was
+// extracted into lib/errorScrub.ts (no native dependencies) and imported by
+// clientTelemetry.ts. These tests exercise the real module directly.
+// ---------------------------------------------------------------------------
+
+import { scrubText, HEALTH_METRIC_RE, MAX_LEN } from "./errorScrub.js";
+
+describe("errorScrub — email and PII redaction", () => {
+  test("email in error message is redacted", () => {
+    const out = scrubText("Failed for user anna@example.com — please retry");
+    assert.ok(out !== undefined);
+    assert.ok(!out.includes("anna@example.com"), "email must be gone");
+    assert.ok(out.includes("[redacted-email]"), "placeholder must be present");
+  });
+
+  test("multiple emails in a stack trace are all redacted", () => {
+    const out = scrubText("Error from a@x.com forwarded to b@y.org") ?? "";
+    assert.equal((out.match(/\[redacted-email\]/g) ?? []).length, 2);
+    assert.ok(!out.includes("@x.com"));
+    assert.ok(!out.includes("@y.org"));
+  });
+
+  test("undefined input returns undefined (payload field is omitted)", () => {
+    assert.equal(scrubText(undefined), undefined);
+  });
+
+  test("empty string returns undefined", () => {
+    assert.equal(scrubText(""), undefined);
+  });
+
+  test("plain message without PII passes through unchanged", () => {
+    const msg = "TypeError: cannot read property 'x' of undefined";
+    assert.equal(scrubText(msg), msg);
+  });
+});
+
+describe("errorScrub — health-metric redaction in free-text strings", () => {
+  const healthPatterns: [string, string][] = [
+    ["score=82",       "score with = separator"],
+    ["score: 82",      "score with : separator"],
+    ["hrv=55",         "hrv with = separator"],
+    ["hrv: 55",        "hrv with : separator"],
+    ["sleep=420",      "sleep duration"],
+    ["calories=2000",  "calorie count (plural)"],
+    ["calorie=500",    "calorie count (singular)"],
+    ["weight=72.5",    "weight with decimal"],
+    ["bmi=23.1",       "bmi"],
+    ["steps=8500",     "steps"],
+    ["glucose=95",     "blood glucose"],
+    ["spo2=98",        "blood oxygen"],
+    ["hydration=2.5",  "hydration level"],
+    ["caffeine=200",   "caffeine amount"],
+    ["recovery=4",     "recovery score"],
+    ["readiness=78",   "readiness score"],
+    ["mood=3",         "mood value"],
+    ["stress=2",       "stress level"],
+    ["burnout=0.4",    "burnout index"],
+    ["soreness=3",     "soreness rating"],
+    ["protein=150",    "protein grams"],
+    ["carbs=200",      "carb grams (plural)"],
+    ["fat=60",         "fat grams"],
+    ["fiber=30",       "fiber grams"],
+    ["kcal=2100",      "kcal count"],
+    ["vo2max=48",      "vo2max"],
+    ["vo2=48",         "vo2"],
+    ["biological=82",  "biological score"],
+  ];
+
+  for (const [pattern, label] of healthPatterns) {
+    test(`redacts "${pattern}" (${label}) from error message`, () => {
+      const msg = `debug dump: ${pattern} logged`;
+      const out = scrubText(msg) ?? "";
+      const numericPart = pattern.split(/[:=]/)[1].trim();
+      const escaped = pattern.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      assert.ok(!new RegExp(escaped).test(out), `pattern "${pattern}" must be gone — ${label}`);
+      assert.ok(out.includes("[redacted]"), `[redacted] placeholder must appear for ${label}`);
+    });
+  }
+
+  test("health metric in a realistic stack trace line is redacted", () => {
+    const line = "  at computeScore (scoreEngine.ts:42) score=82 hrv=55 sleep=420";
+    const out = scrubText(line) ?? "";
+    assert.ok(!out.match(/score=\d+/), "score=NN must be gone");
+    assert.ok(!out.match(/hrv=\d+/), "hrv=NN must be gone");
+    assert.ok(!out.match(/sleep=\d+/), "sleep=NN must be gone");
+    assert.ok(out.includes("at computeScore"), "stack frame must survive");
+  });
+
+  test("plain word 'score' without a numeric value is NOT redacted", () => {
+    const msg = "failed to calculate score for the user";
+    assert.equal(scrubText(msg), msg, "plain text without key=value is untouched");
+  });
+
+  test("plain word 'weight' without a numeric value is NOT redacted", () => {
+    const msg = "weight calculation failed in module";
+    assert.equal(scrubText(msg), msg, "plain text without key=value is untouched");
+  });
+
+  test("email + health metric in same string — both are redacted", () => {
+    const msg = "Error for user anna@example.com: score=82 hrv=55";
+    const out = scrubText(msg) ?? "";
+    assert.ok(!out.includes("anna@example.com"), "email must be gone");
+    assert.ok(!out.match(/score=\d+/), "score must be gone");
+    assert.ok(!out.match(/hrv=\d+/), "hrv must be gone");
+    assert.ok(out.includes("[redacted-email]"), "email placeholder must appear");
+    assert.ok(out.includes("[redacted]"), "health placeholder must appear");
+  });
+});
+
+describe("errorScrub — truncation", () => {
+  test("output is truncated to MAX_LEN (4000) by default", () => {
+    const out = scrubText("x".repeat(5000));
+    assert.ok(out !== undefined);
+    assert.ok(out.length <= MAX_LEN, `length ${out.length} exceeds ${MAX_LEN}`);
+  });
+
+  test("custom limit is honoured (message field uses 1000)", () => {
+    const out = scrubText("x".repeat(2000), 1000);
+    assert.ok(out !== undefined);
+    assert.ok(out.length <= 1000);
+  });
+});
+
+describe("errorScrub — HEALTH_METRIC_RE export is the authoritative pattern", () => {
+  test("the exported regex is a RegExp", () => {
+    assert.ok(HEALTH_METRIC_RE instanceof RegExp, "HEALTH_METRIC_RE must be a RegExp");
+  });
+
+  test("the regex has global and case-insensitive flags", () => {
+    assert.ok(HEALTH_METRIC_RE.flags.includes("g"), "must be global");
+    assert.ok(HEALTH_METRIC_RE.flags.includes("i"), "must be case-insensitive");
+  });
+
+  test("the regex matches uppercase health terms (case-insensitive)", () => {
+    HEALTH_METRIC_RE.lastIndex = 0;
+    assert.ok(HEALTH_METRIC_RE.test("SCORE=82"), "must match uppercase SCORE=82");
+    HEALTH_METRIC_RE.lastIndex = 0;
+    assert.ok(HEALTH_METRIC_RE.test("HRV: 55"), "must match uppercase HRV: 55");
+  });
 });
