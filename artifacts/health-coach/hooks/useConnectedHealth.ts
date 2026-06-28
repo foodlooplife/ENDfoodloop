@@ -3,8 +3,11 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useAuth } from "@clerk/expo";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  getGetScoreExplanationQueryKey,
   getListHealthConnectionsQueryKey,
   getListPrivacyConnectionsQueryKey,
+  getListRecommendationsTodayQueryKey,
+  getListScoreHistoryQueryKey,
   useConnectHealthSource,
   useDeleteHealthData,
   useDisconnectHealthSource,
@@ -117,6 +120,11 @@ export function useConnectedHealth(): UseConnectedHealth {
   const invalidate = useCallback(() => {
     void qc.invalidateQueries({ queryKey: getListHealthConnectionsQueryKey() });
     void qc.invalidateQueries({ queryKey: getListPrivacyConnectionsQueryKey() });
+    // A sync recomputes the server-side score, so the score caches must refetch
+    // too — otherwise the Today screen shows the stale value until a manual reload.
+    void qc.invalidateQueries({ queryKey: getGetScoreExplanationQueryKey() });
+    void qc.invalidateQueries({ queryKey: getListScoreHistoryQueryKey() });
+    void qc.invalidateQueries({ queryKey: getListRecommendationsTodayQueryKey() });
   }, [qc]);
 
   const connections = useMemo<NativeConnectionState[]>(() => {
