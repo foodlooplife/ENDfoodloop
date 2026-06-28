@@ -106,11 +106,13 @@ export function sleepArchitecture(day: DayMetrics): SleepArchitecture {
   const deepDeficit = deepMin < deepTargetMin;
   const remDeficit = remMin < remTargetMin;
 
+  // Guard against a zero/absent total so pct never becomes NaN.
+  const pctOf = (min: number) => (total > 0 ? min / total : 0);
   const stages: SleepStage[] = [
-    { key: "deep", label: "Tiefschlaf", minutes: deepMin, pct: deepMin / total },
-    { key: "rem", label: "REM", minutes: remMin, pct: remMin / total },
-    { key: "light", label: "Leichtschlaf", minutes: lightMin, pct: lightMin / total },
-    { key: "awake", label: "Wach", minutes: awakeMin, pct: awakeMin / total },
+    { key: "deep", label: "Tiefschlaf", minutes: deepMin, pct: pctOf(deepMin) },
+    { key: "rem", label: "REM", minutes: remMin, pct: pctOf(remMin) },
+    { key: "light", label: "Leichtschlaf", minutes: lightMin, pct: pctOf(lightMin) },
+    { key: "awake", label: "Wach", minutes: awakeMin, pct: pctOf(awakeMin) },
   ];
 
   let note: string;
@@ -513,7 +515,8 @@ export interface FitnessEstimate {
 /** Estimate VO₂max (Uth–Sørensen) and map to a fitness age. */
 export function fitnessEstimate(day: DayMetrics, hist: DayMetrics[]): FitnessEstimate {
   const maxHr = 220 - ASSUMED_AGE;
-  const rhrAvg = mean(hist.slice(-14).map((d) => d.restingHR));
+  // Fall back to today's resting HR when history is empty so we never divide by zero.
+  const rhrAvg = mean(hist.slice(-14).map((d) => d.restingHR)) || day.restingHR || maxHr;
   // Uth–Sørensen: VO2max ≈ 15.3 × (HRmax / HRrest), nudged by activity volume.
   const activityBonus = clamp((mean(hist.slice(-14).map((d) => d.activeMinutes)) - 45) / 30, -1, 2);
   const vo2max = round(15.3 * (maxHr / rhrAvg) + activityBonus, 1);
@@ -660,7 +663,8 @@ const MICRO_DEFS: { name: string; group: string; link?: keyof DayMetrics; driver
 
 export function micronutrients(day: DayMetrics): MicronutrientReport {
   const rng = rngFrom(hashStr(day.date + "micro"));
-  const proteinRatio = clamp(day.protein / day.proteinTarget, 0, 1.2);
+  // Guard the protein target so a zero target can't produce NaN ratios.
+  const proteinRatio = clamp(day.proteinTarget > 0 ? day.protein / day.proteinTarget : 0, 0, 1.2);
   const fiberRatio = clamp(day.fiber / 30, 0, 1.2);
   const hydrationRatio = clamp(day.hydration / 2.5, 0, 1.2);
   const supp = day.supplementAdherence;

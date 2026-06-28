@@ -1,0 +1,259 @@
+// Deterministic regression tests for the pillar engines.
+//
+// These guard the temporal invariants that are easy to break silently:
+//   1. Determinism — same input + same day → byte-identical result.
+//   2. The `history` contract: `hist` from FoodLoopContext ENDS WITH today,
+//      so load windows (ACWR/acute/chronic) must count today exactly once,
+//      `sleepRootCause` must read the real prior day (`hist[len-2]`), and the
+//      HRV baseline must EXCLUDE today before comparing today against it.
+//   3. No NaN / division-by-zero on empty or minimal histories.
+//
+// Run with: pnpm --filter @workspace/health-coach run test
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+import type { DayMetrics } from "./types";
+import {
+  sleepArchitecture,
+  sleepRootCause,
+  hrvFingerprint,
+  caffeineModel,
+  biohackingLibrary,
+  loadStatus,
+  trainingCalibration,
+  injuryRisk,
+  hrZones,
+  fitnessEstimate,
+  mobilityRoutine,
+  macroSplit,
+  micronutrients,
+  supplementIntelligence,
+  chronoNutrition,
+  periWorkout,
+  cognitiveForecast,
+  burnoutRisk,
+  meditationRec,
+  dopamineState,
+} from "./pillarEngines";
+
+// ---------- fixtures ----------
+
+/** A neutral, mid-range day. Override only the fields a test cares about. */
+function mkDay(over: Partial<DayMetrics> = {}): DayMetrics {
+  return {
+    date: "2026-06-28",
+    hrv: 60,
+    restingHR: 54,
+    sleepDuration: 460,
+    sleepEfficiency: 89,
+    sleepConsistency: 82,
+    subjectiveRecovery: 3.6,
+    steps: 8500,
+    activeMinutes: 50,
+    trainingLoad: 80,
+    mobilityMinutes: 15,
+    soreness: 2,
+    goalAdherence: 78,
+    protein: 120,
+    proteinTarget: 130,
+    fiber: 26,
+    hydration: 2.4,
+    calories: 2200,
+    calorieTarget: 2250,
+    mealTimingScore: 72,
+    supplementAdherence: 0.7,
+    stress: 2.4,
+    mood: 3.6,
+    focus: 3.5,
+    breathworkDone: true,
+    ...over,
+  };
+}
+
+/**
+ * Build a history whose LAST element is today (the documented contract).
+ * `loads` are chronological; the final entry is today.
+ */
+function histWithLoads(loads: number[]): DayMetrics[] {
+  return loads.map((trainingLoad, i) =>
+    mkDay({ date: `2026-04-${String(i + 1).padStart(2, "0")}`, trainingLoad }),
+  );
+}
+
+function mean(a: number[]): number {
+  return a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0;
+}
+
+/** Recursively assert every number in a result is finite (no NaN / Infinity). */
+function assertAllFinite(value: unknown, path = "root"): void {
+  if (typeof value === "number") {
+    assert.ok(Number.isFinite(value), `${path} is not finite: ${value}`);
+  } else if (Array.isArray(value)) {
+    value.forEach((v, i) => assertAllFinite(v, `${path}[${i}]`));
+  } else if (value && typeof value === "object") {
+    for (const [k, v] of Object.entries(value)) assertAllFinite(v, `${path}.${k}`);
+  }
+}
+
+// ============================================================
+// 1. Determinism
+// ============================================================
+
+test("seeded engines are deterministic for the same day", () => {
+  const day = mkDay();
+  const hist = histWithLoads(Array.from({ length: 30 }, () => 80));
+
+  assert.deepStrictEqual(sleepArchitecture(day), sleepArchitecture(day));
+  assert.deepStrictEqual(micronutrients(day), micronutrients(day));
+  assert.deepStrictEqual(dopamineState(day), dopamineState(day));
+  assert.deepStrictEqual(sleepRootCause(day, hist), sleepRootCause(day, hist));
+  assert.deepStrictEqual(hrvFingerprint(day, hist), hrvFingerprint(day, hist));
+  assert.deepStrictEqual(loadStatus(day, hist), loadStatus(day, hist));
+  assert.deepStrictEqual(cognitiveForecast(day, hist), cognitiveForecast(day, hist));
+  assert.deepStrictEqual(burnoutRisk(day, hist), burnoutRisk(day, hist));
+  assert.deepStrictEqual(injuryRisk(day, hist), injuryRisk(day, hist));
+});
+
+test("the per-day seed changes the seeded output across different dates", () => {
+  const a = sleepArchitecture(mkDay({ date: "2026-06-28" }));
+  const b = sleepArchitecture(mkDay({ date: "2026-07-15" }));
+  // Stable per day, but the seed must actually depend on the date.
+  assert.notDeepStrictEqual(a.stages, b.stages);
+});
+
+// ============================================================
+// 2. History contract — today counted exactly once
+// ============================================================
+
+test("loadStatus counts today exactly once in acute/chronic windows", () => {
+  // 7 distinct loads; today (last) = 70. Mean of the 7-day window is 40.
+  // If today were re-appended (8 elements), the mean would be 43.75.
+  const loads = [10, 20, 30, 40, 50, 60, 70];
+  const hist = histWithLoads(loads);
+  const today = hist[hist.length - 1];
+
+  const ls = loadStatus(today, hist);
+  assert.equal(ls.acute, 40, "acute must be the mean of the 7-day window incl. today once");
+  assert.equal(ls.chronic, 40, "chronic over <28 days is the mean of all entries incl. today once");
+  assert.equal(ls.acwr, 1);
+});
+
+test("loadStatus acute/chronic match the documented today-inclusive windows", () => {
+  // 28 chronic days at 60, then last 7 ramped up to create acwr > 1.
+  const loads = [
+    ...Array.from({ length: 21 }, () => 60),
+    100, 100, 100, 100, 100, 100, 100,
+  ];
+  const hist = histWithLoads(loads);
+  const today = hist[hist.length - 1];
+
+  const expectedAcute = Math.round(mean(loads.slice(-7)));
+  const expectedChronic = Math.round(mean(loads.slice(-28)));
+  const ls = loadStatus(today, hist);
+
+  assert.equal(ls.acute, expectedAcute);
+  assert.equal(ls.chronic, expectedChronic);
+  assert.ok(ls.acwr > 1, "ramping last week should push ACWR above 1");
+  assert.equal(ls.zone, ls.acwr > 1.3 ? "hoch" : ls.acwr < 0.8 ? "niedrig" : "optimal");
+});
+
+test("sleepRootCause reads the real prior day (hist[len-2]), not today", () => {
+  // Calm baseline at load 50, a hard YESTERDAY at 200, and a light TODAY at 50.
+  const loads = [...Array.from({ length: 28 }, () => 50), 200, 50];
+  const hist = histWithLoads(loads);
+  const today = hist[hist.length - 1]; // trainingLoad 50
+
+  const rc = sleepRootCause(today, hist);
+  const priorLoad = rc.factors.find((f) => f.id === "prior_load");
+
+  assert.ok(priorLoad, "high prior-day load must surface as a cause");
+  // The detail must reference yesterday's 200, never today's 50.
+  assert.match(priorLoad!.detail, /200/);
+  assert.doesNotMatch(priorLoad!.detail, /Trainingslast 50/);
+  assert.ok(priorLoad!.severity > 0.5);
+});
+
+test("sleepRootCause falls back to today when there is no prior day", () => {
+  const today = mkDay({ trainingLoad: 90 });
+  const rc = sleepRootCause(today, [today]);
+  assertAllFinite(rc);
+});
+
+test("hrvFingerprint baseline excludes today", () => {
+  // 30 prior days averaging HRV 60 (small variance so z is meaningful), today at 20.
+  // Baseline must stay 60, not be pulled down toward today.
+  const hist: DayMetrics[] = [
+    ...Array.from({ length: 30 }, (_, i) =>
+      mkDay({ date: `2026-05-${String(i + 1).padStart(2, "0")}`, hrv: i % 2 === 0 ? 58 : 62 }),
+    ),
+    mkDay({ date: "2026-06-28", hrv: 20 }),
+  ];
+  const today = hist[hist.length - 1];
+
+  const fp = hrvFingerprint(today, hist);
+  assert.equal(fp.baseline, 60, "baseline must exclude today");
+  assert.equal(fp.today, 20);
+  assert.equal(fp.band, "unter");
+  assert.ok(fp.deltaPct < 0);
+});
+
+// ============================================================
+// 3. No NaN / division-by-zero on empty or minimal histories
+// ============================================================
+
+test("engines stay finite on an empty history", () => {
+  const day = mkDay();
+  assertAllFinite(loadStatus(day, []));
+  assertAllFinite(hrvFingerprint(day, []));
+  assertAllFinite(sleepRootCause(day, []));
+  assertAllFinite(cognitiveForecast(day, []));
+  assertAllFinite(burnoutRisk(day, []));
+  assertAllFinite(injuryRisk(day, []));
+  assertAllFinite(fitnessEstimate(day, []));
+  assertAllFinite(trainingCalibration(day, [], 65));
+});
+
+test("engines stay finite on a single-day history", () => {
+  const day = mkDay();
+  const hist = [day];
+  assertAllFinite(loadStatus(day, hist));
+  assertAllFinite(hrvFingerprint(day, hist));
+  assertAllFinite(sleepRootCause(day, hist));
+  assertAllFinite(cognitiveForecast(day, hist));
+  assertAllFinite(burnoutRisk(day, hist));
+  assertAllFinite(injuryRisk(day, hist));
+  assertAllFinite(fitnessEstimate(day, hist));
+});
+
+test("macroSplit handles zero calories without dividing by zero", () => {
+  const r = macroSplit(mkDay({ calories: 0, protein: 0 }));
+  assertAllFinite(r);
+});
+
+test("day-only engines stay finite across extreme inputs", () => {
+  for (const day of [
+    mkDay({ sleepDuration: 0, sleepEfficiency: 0 }),
+    mkDay({ sleepDuration: 600, sleepEfficiency: 100 }),
+    mkDay({ stress: 5, mood: 1, focus: 1 }),
+    mkDay({ protein: 0, proteinTarget: 0, fiber: 0, hydration: 0 }),
+  ]) {
+    assertAllFinite(sleepArchitecture(day));
+    assertAllFinite(caffeineModel(day, 50));
+    assertAllFinite(hrZones(day, 50));
+    assertAllFinite(mobilityRoutine(day));
+    assertAllFinite(chronoNutrition(day));
+    assertAllFinite(periWorkout(day));
+    assertAllFinite(meditationRec(day, 50));
+    assertAllFinite(dopamineState(day));
+    const micro = micronutrients(day);
+    assertAllFinite(micro);
+    assertAllFinite(supplementIntelligence(day, micro));
+  }
+});
+
+test("biohackingLibrary recommends exactly one protocol", () => {
+  const lib = biohackingLibrary(45);
+  assertAllFinite(lib);
+  assert.equal(lib.filter((p) => p.recommended).length, 1);
+});
