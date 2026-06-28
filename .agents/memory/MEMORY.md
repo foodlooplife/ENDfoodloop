@@ -21,3 +21,4 @@
 - [Metro static require](metro-static-require.md) — guarded native-module loading must use string-literal require per module, not require(variable); typecheck passes but Metro bundle fails. Verify the bundle, not just tsc.
 - [Stale workspace symlinks](stale-workspace-symlinks.md) — "Cannot find module @workspace/X" in a leaf can mean the pnpm node_modules symlink is missing despite lockfile having it; `pnpm install` relinks.
 - [LLM Coach transport (RN SSE)](llm-coach-transport.md) — Coach LLM streams via XHR (RN fetch has no body); chips/fallback always deterministic; safety before+after; consent `ai_processing`/block J gated; LLM only explains, never recomputes score.
+- [Open Food Facts search endpoint](off-search-endpoint.md) — use search-a-licious for OFF text search (cgi/search.pl hangs 30s+ over undici); v2 product API for barcode; hits[] shape, brands is string[].

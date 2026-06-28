@@ -1,7 +1,16 @@
 import { Feather } from "@expo/vector-icons";
 import { Stack, router, useLocalSearchParams } from "expo-router";
-import React, { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import React, { useCallback, useEffect, useState } from "react";
+import {
+  ActivityIndicator,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { UpgradeGate } from "@/components/UpgradeGate";
 
 import {
@@ -20,6 +29,13 @@ import {
 } from "@/components/pillars/parts";
 import { ProgressBar, tapFeedback, withAlpha } from "@/components/ui";
 import { ProtocolPlayer } from "@/components/ProtocolPlayer";
+import { BarcodeScanner } from "@/components/BarcodeScanner";
+import {
+  lookupBarcode,
+  searchExternalFoods,
+  sourceLabel,
+  type ExternalFood,
+} from "@/lib/nutrition";
 import {
   exerciseProvider,
   foodProvider,
@@ -1051,57 +1067,135 @@ function MacroTargetRow({
   );
 }
 
-// Food search & add (uses foodProvider — internal library, no external API).
+// Food search & add. Combines the internal FOOD_LIBRARY (foodProvider) with
+// real external foods (Open Food Facts products + USDA generic foods) and a
+// real camera barcode scanner — all external calls go through the server proxy
+// (lib/nutrition), so no API keys ever live in the app.
 function FoodSearchAdd() {
   const c = useColors();
   const { addFoodLog, foodLogs, today } = useFoodLoop();
   const [search, setSearch] = useState("");
   const [phNote, setPhNote] = useState<string | null>(null);
-  const results = search.trim().length
-    ? foodProvider.list({ search }).slice(0, 8)
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [scanState, setScanState] = useState<"idle" | "looking" | "notfound" | "error">("idle");
+  const [scanned, setScanned] = useState<ExternalFood | null>(null);
+  const [external, setExternal] = useState<ExternalFood[]>([]);
+  const [extLoading, setExtLoading] = useState(false);
+
+  const internalResults = search.trim().length
+    ? foodProvider.list({ search }).slice(0, 6)
     : foodProvider.list({}).slice(0, 6);
   const loggedToday = foodLogs.filter((f) => f.date === today.date);
+
+  // Debounced external search through the server proxy.
+  useEffect(() => {
+    const q = search.trim();
+    if (q.length < 2) {
+      setExternal([]);
+      setExtLoading(false);
+      return;
+    }
+    setExtLoading(true);
+    const ctrl = new AbortController();
+    const handle = setTimeout(() => {
+      void searchExternalFoods(q, ctrl.signal).then((items) => {
+        setExternal(items);
+        setExtLoading(false);
+      });
+    }, 450);
+    return () => {
+      clearTimeout(handle);
+      ctrl.abort();
+    };
+  }, [search]);
+
+  const logExternal = useCallback(
+    (f: ExternalFood) => {
+      tapFeedback();
+      addFoodLog({
+        name: f.brand ? `${f.name} (${f.brand})` : f.name,
+        mealType: "Snack",
+        servings: 1,
+        protein: f.protein,
+        carbs: f.carbs,
+        fat: f.fat,
+        fiber: f.fiber,
+        calories: f.calories,
+      });
+    },
+    [addFoodLog],
+  );
+
+  const handleScanned = useCallback(async (code: string) => {
+    setScannerOpen(false);
+    setScanState("looking");
+    setScanned(null);
+    const res = await lookupBarcode(code);
+    if (res.status === "found") {
+      setScanned(res.food);
+      setScanState("idle");
+      setPhNote(null);
+    } else {
+      setScanState(res.status === "not_found" ? "notfound" : "error");
+    }
+  }, []);
 
   return (
     <FeatureSection
       icon="search"
       title="Lebensmittel suchen"
-      tag="DATENBANK"
-      summary={`${foodProvider.list({}).length} Lebensmittel · per Suche oder Scan hinzufügen.`}
+      tag="LIVE-DATENBANK"
+      summary="Echte Produkte & Lebensmittel suchen oder Barcode scannen — mit korrekten Makros."
     >
       <View style={[styles.searchBox, { backgroundColor: c.surface, borderColor: c.border }]}>
         <Feather name="search" size={16} color={c.tertiary} />
         <TextInput
           value={search}
           onChangeText={setSearch}
-          placeholder="z. B. Skyr, Linsen, Lachs…"
+          placeholder="z. B. Skyr, Haferflocken, Lachs…"
           placeholderTextColor={c.tertiary}
           style={[styles.searchInput, { color: c.ink }]}
         />
+        {extLoading ? <ActivityIndicator size="small" color={c.tertiary} /> : null}
       </View>
 
       <View style={styles.placeholderRow}>
-        {[
-          { icon: "maximize", label: "Barcode scannen", note: "Barcode-Scan ist in dieser Demo ein Platzhalter — nutze Suche oder manuelle Eingabe." },
-          { icon: "camera", label: "Foto-Analyse", note: "Foto-KI ist in dieser Demo ein Platzhalter — die Foto-Logging-Mahlzeiten unten sind voll funktional." },
-        ].map((b) => (
-          <Pressable
-            key={b.label}
-            onPress={() => { tapFeedback(); setPhNote(b.note); }}
-            style={({ pressed }) => [styles.placeholderBtn, { borderColor: c.borderStrong, opacity: pressed ? 0.6 : 1 }]}
-          >
-            <Feather name={b.icon as any} size={14} color={c.ink} />
-            <Text style={[styles.placeholderText, { color: c.ink }]}>{b.label}</Text>
-            <View style={[styles.demoTag, { backgroundColor: c.surfaceSunken }]}>
-              <Text style={[styles.demoTagText, { color: c.tertiary }]}>DEMO</Text>
-            </View>
-          </Pressable>
-        ))}
+        <Pressable
+          onPress={() => {
+            tapFeedback();
+            setScanState("idle");
+            setScannerOpen(true);
+          }}
+          style={({ pressed }) => [styles.placeholderBtn, { borderColor: c.borderStrong, opacity: pressed ? 0.6 : 1 }]}
+        >
+          <Feather name="maximize" size={14} color={c.ink} />
+          <Text style={[styles.placeholderText, { color: c.ink }]}>Barcode scannen</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => { tapFeedback(); setPhNote("Foto-KI ist in dieser Demo ein Platzhalter — nutze Suche oder Barcode-Scan."); }}
+          style={({ pressed }) => [styles.placeholderBtn, { borderColor: c.borderStrong, opacity: pressed ? 0.6 : 1 }]}
+        >
+          <Feather name="camera" size={14} color={c.ink} />
+          <Text style={[styles.placeholderText, { color: c.ink }]}>Foto-Analyse</Text>
+          <View style={[styles.demoTag, { backgroundColor: c.surfaceSunken }]}>
+            <Text style={[styles.demoTagText, { color: c.tertiary }]}>DEMO</Text>
+          </View>
+        </Pressable>
       </View>
       {phNote ? <Callout icon="info" text={phNote} /> : null}
+      {scanState === "looking" ? <Callout icon="search" text="Produkt wird gesucht…" /> : null}
+      {scanState === "notfound" ? <Callout icon="info" text="Produkt nicht in der Datenbank gefunden. Versuche die Textsuche." /> : null}
+      {scanState === "error" ? <Callout icon="alert-triangle" text="Suche derzeit nicht möglich. Bitte später erneut versuchen." /> : null}
 
-      <View style={{ gap: 8, marginTop: 4 }}>
-        {results.map((f) => (
+      {scanned ? (
+        <View style={{ marginTop: 6, gap: 6 }}>
+          <Text style={[styles.scanLabel, { color: c.tertiary }]}>GESCANNTES PRODUKT</Text>
+          <ExternalFoodRow food={scanned} onAdd={() => { logExternal(scanned); setScanned(null); }} />
+        </View>
+      ) : null}
+
+      <View style={{ gap: 8, marginTop: 8 }}>
+        {internalResults.map((f) => (
           <View key={f.id} style={[styles.loggedRow, { backgroundColor: c.surfaceSunken }]}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.loggedName, { color: c.ink }]}>{f.name}</Text>
@@ -1132,10 +1226,69 @@ function FoodSearchAdd() {
           </View>
         ))}
       </View>
+
+      {external.length ? (
+        <View style={{ gap: 8, marginTop: 12 }}>
+          <Text style={[styles.scanLabel, { color: c.tertiary }]}>AUS LEBENSMITTEL-DATENBANK</Text>
+          {external.map((f) => (
+            <ExternalFoodRow key={f.id} food={f} onAdd={() => logExternal(f)} />
+          ))}
+        </View>
+      ) : null}
+
       {loggedToday.length ? (
         <Callout icon="zap" text={`${loggedToday.length} Lebensmittel heute geloggt · +${loggedToday.reduce((s, f) => s + f.protein, 0)}g Protein — im Score verrechnet. Verwalten im Verlauf.`} />
       ) : null}
+
+      <Modal
+        visible={scannerOpen}
+        animationType="slide"
+        presentationStyle="fullScreen"
+        onRequestClose={() => setScannerOpen(false)}
+      >
+        <BarcodeScanner
+          onClose={() => setScannerOpen(false)}
+          onScanned={(code) => { void handleScanned(code); }}
+        />
+      </Modal>
     </FeatureSection>
+  );
+}
+
+// A single real food/product result row (external source) with macro readout,
+// source + Nutri-Score badges, and an add button.
+function ExternalFoodRow({ food, onAdd }: { food: ExternalFood; onAdd: () => void }) {
+  const c = useColors();
+  return (
+    <View style={[styles.loggedRow, { backgroundColor: c.surfaceSunken }]}>
+      <View style={{ flex: 1 }}>
+        <Text style={[styles.loggedName, { color: c.ink }]} numberOfLines={1}>
+          {food.name}{food.brand ? ` · ${food.brand}` : ""}
+        </Text>
+        <Text style={[styles.loggedMacros, { color: c.tertiary }]}>
+          {food.servingLabel} · {food.protein}g P · {food.fiber}g Ballast. · {food.calories} kcal
+        </Text>
+        <View style={styles.extBadgeRow}>
+          <View style={[styles.extBadge, { borderColor: c.border }]}>
+            <Text style={[styles.extBadgeText, { color: c.tertiary }]}>{sourceLabel(food.source)}</Text>
+          </View>
+          {food.nutriScore ? (
+            <View style={[styles.extBadge, { borderColor: c.border }]}>
+              <Text style={[styles.extBadgeText, { color: c.tertiary }]}>
+                Nutri-Score {food.nutriScore.toUpperCase()}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+      </View>
+      <Pressable
+        onPress={onAdd}
+        hitSlop={8}
+        style={({ pressed }) => [styles.addPill, { backgroundColor: c.ink, opacity: pressed ? 0.8 : 1 }]}
+      >
+        <Feather name="plus" size={13} color="#fff" />
+      </Pressable>
+    </View>
   );
 }
 
@@ -2846,6 +2999,10 @@ const styles = StyleSheet.create({
   placeholderText: { fontFamily: "Inter_500Medium", fontSize: 11, flex: 1 },
   demoTag: { borderRadius: 4, paddingHorizontal: 4, paddingVertical: 2 },
   demoTagText: { fontFamily: "Inter_700Bold", fontSize: 8, letterSpacing: 0.5 },
+  scanLabel: { fontFamily: "Inter_700Bold", fontSize: 9, letterSpacing: 0.8 },
+  extBadgeRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 6 },
+  extBadge: { borderWidth: 1, borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2 },
+  extBadgeText: { fontFamily: "Inter_600SemiBold", fontSize: 9, letterSpacing: 0.3 },
   addPill: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center" },
 
   // Fuel u2014 supplement checklist

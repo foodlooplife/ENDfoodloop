@@ -18,6 +18,7 @@ import notificationsRouter from "./notifications";
 import mapsRouter from "./maps";
 import billingRouter, { billingReturnRouter } from "./billing";
 import telemetryRouter from "./telemetry";
+import nutritionRouter from "./nutrition";
 import { requireAuth } from "../lib/auth";
 
 const router: IRouter = Router();
@@ -34,6 +35,11 @@ router.use("/maps", mapsRouter);
 // Client crash/error telemetry ingest. Public on purpose — crashes can occur
 // before authentication — and carries no health data.
 router.use("/telemetry", telemetryRouter);
+
+// Nutrition proxy (Open Food Facts product/barcode + USDA FoodData Central
+// generic foods). Intentionally public — it relays only impersonal food data
+// (no user records) and is consumed by plain fetch. API keys stay server-side.
+router.use("/nutrition", nutritionRouter);
 
 // Authenticated account + role surface.
 router.use("/me", meRouter);

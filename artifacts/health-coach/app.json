@@ -65,7 +65,13 @@
           "healthUpdatePermission": "FoodLoop benötigt Zugriff auf Apple Health, um deine Gesundheitsdaten zu synchronisieren."
         }
       ],
-      "react-native-health-connect"
+      "react-native-health-connect",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "FoodLoop nutzt die Kamera, um Lebensmittel-Barcodes zu scannen und Produkte automatisch zu finden."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
