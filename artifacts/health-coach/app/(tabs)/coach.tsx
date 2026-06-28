@@ -47,10 +47,8 @@ import {
 import { buildCoachContextDTO, streamCoachMessage } from "@/lib/coachStream";
 import { coachRole as resolveCoachRole } from "@/lib/coach";
 import { buildScoreSeries } from "@/lib/scoreEngine";
+import { aiProcessingConsentGranted } from "@/lib/consentGates";
 import { CoachChip, CoachMessage } from "@/lib/types";
-
-/** Demo consent block id for KI-Verarbeitung (mirrors server `ai_processing`). */
-const AI_CONSENT_ID = "J";
 
 const QUICK: { label: string; icon: React.ComponentProps<typeof Feather>["name"]; value: string }[] = [
   { label: "Erklär warum", icon: "help-circle", value: "Warum ist mein Score heute so?" },
@@ -79,7 +77,7 @@ export default function CoachScreen() {
   } = useFoodLoop();
   const role = resolveRole(coachRole);
   const { isSignedIn, getToken } = useAuth();
-  const aiConsent = consents.find((b) => b.id === AI_CONSENT_ID)?.enabled ?? false;
+  const aiConsent = aiProcessingConsentGranted(consents);
 
   // Proactive, day-accompanying entry — derived from the live score + active
   // role + the real clock. Deterministic for a given hour/weekday/score/role.

@@ -13,6 +13,10 @@ import {
   setAnalyticsConsent,
   track,
 } from "@/lib/analytics";
+import {
+  analyticsConsentGranted,
+  toggleConsentBlock,
+} from "@/lib/consentGates";
 import { applyActionsToDay } from "@/lib/feedbackLoop";
 import { buildDailyPlan, buildRecommendations } from "@/lib/recommendations";
 import { buildScoreSeries, computeScore } from "@/lib/scoreEngine";
@@ -774,8 +778,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   // Analytics consent is driven by Privacy Center block G ("Anonyme Forschung"
   // / anonymous_research). When it is off, analytics no-ops entirely.
   useEffect(() => {
-    const granted = consents.find((b) => b.id === "G")?.enabled ?? false;
-    setAnalyticsConsent(granted);
+    setAnalyticsConsent(analyticsConsentGranted(consents));
   }, [consents]);
 
   // Pseudonymous identity = the signed-in account id (never name/email).
@@ -1177,9 +1180,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const toggleConsent = useCallback(
     (id: string) => {
       setConsents((prev) => {
-        const next = prev.map((c) =>
-          c.id === id ? { ...c, enabled: !c.enabled } : c,
-        );
+        const next = toggleConsentBlock(prev, id);
         persist({ consents: next });
         return next;
       });

@@ -10,6 +10,10 @@
 //
 // Strictly monochrome by design: status is carried by wording, never by hue.
 
+import {
+  CONSENT_BLOCK_IDS,
+  preventionSharingConsentGranted,
+} from "./consentGates";
 import { weakestPillar } from "./loopMatch";
 import type {
   ConsentBlock,
@@ -21,7 +25,7 @@ import type {
 } from "./types";
 
 /** Consent block that gates sharing prevention data with kasse/insurer/employer. */
-export const PREVENTION_CONSENT_ID = "H";
+export const PREVENTION_CONSENT_ID = CONSENT_BLOCK_IDS.prevention;
 
 const PILLAR_LABEL: Record<PillarKey, string> = {
   recover: "Recover",
@@ -57,8 +61,7 @@ function goalPillars(goal: string): PillarKey[] {
  * block is absent we default to FALSE — sharing is never assumed.
  */
 export function canSharePreventionData(consents: ConsentBlock[]): boolean {
-  const block = consents.find((c) => c.id === PREVENTION_CONSENT_ID);
-  return block ? block.enabled : false;
+  return preventionSharingConsentGranted(consents);
 }
 
 /**

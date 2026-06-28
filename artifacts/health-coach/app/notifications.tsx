@@ -15,6 +15,7 @@ import { Card, PrimaryButton, SectionHeader, tapFeedback } from "@/components/ui
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
+import { pushRemindersConsentGranted } from "@/lib/consentGates";
 
 type ResultLine = { kind: "ok" | "info" | "err"; text: string };
 
@@ -27,7 +28,7 @@ export default function NotificationsScreen() {
   const [result, setResult] = useState<ResultLine | null>(null);
   const [working, setWorking] = useState(false);
 
-  const reminderConsent = consents.find((c) => c.id === "I")?.enabled ?? false;
+  const reminderConsent = pushRemindersConsentGranted(consents);
 
   const statusLabel: Record<string, string> = {
     unsupported: "Auf diesem Gerät nicht verfügbar",

@@ -10,6 +10,7 @@
 //   - Mind & Recover are conservative; Recover shows the free routine first
 //   - max N on the shop home, max 1 on Today.
 
+import { partnerRecommendationsConsentGranted } from "./consentGates";
 import {
   ConsentBlock,
   PillarKey,
@@ -110,8 +111,7 @@ function goalPillars(goal: string): PillarKey[] {
 
 function pillarConsentOk(consents: ConsentBlock[]): boolean {
   // Partner-data sharing rides on consent block "F"; default to allowed.
-  const f = consents.find((c) => c.id === "F");
-  return f ? f.enabled : true;
+  return partnerRecommendationsConsentGranted(consents);
 }
 
 /** Build the ranked, explainable shop recommendations (no-spam enforced). */
