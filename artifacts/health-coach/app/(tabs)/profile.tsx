@@ -196,6 +196,12 @@ export default function ProfileScreen() {
             onPress={() => router.push("/travel" as never)}
           />
           <ControlRow
+            icon="activity"
+            label="Reha-Modus öffnen"
+            color={c.recover}
+            onPress={() => router.push("/rehab")}
+          />
+          <ControlRow
             icon="trending-up"
             label="Investor-Demo öffnen"
             color={c.indigo}

@@ -70,11 +70,13 @@ const RECO_ICON: Record<RecommendationType, React.ComponentProps<typeof Feather>
   mind: "wind",
   shop: "shopping-bag",
   connect: "calendar",
+  rehab: "activity",
 };
 
 function recoRoute(type: RecommendationType, pillar: PillarKey): string {
   if (type === "shop") return "/shop";
   if (type === "connect") return "/(tabs)/discover";
+  if (type === "rehab") return "/rehab";
   return `/pillar/${pillar}`;
 }
 

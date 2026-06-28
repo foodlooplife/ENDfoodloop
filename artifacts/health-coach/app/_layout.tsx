@@ -74,6 +74,18 @@ function RootLayoutNav() {
         name="travel"
         options={{ title: "Travel Mode", presentation: "card" }}
       />
+      <Stack.Screen
+        name="rehab"
+        options={{ title: "Reha-Modus", presentation: "card" }}
+      />
+      <Stack.Screen
+        name="rehab-entry"
+        options={{ title: "Reha-Tageslog", presentation: "modal" }}
+      />
+      <Stack.Screen
+        name="rehab-report"
+        options={{ title: "Reha-Bericht", presentation: "card" }}
+      />
       <Stack.Screen name="protocol/[id]" options={{ headerShown: false, presentation: "modal" }} />
       <Stack.Screen name="shop" options={{ headerShown: false, presentation: "card" }} />
       <Stack.Screen name="product/[id]" options={{ headerShown: false, presentation: "card" }} />

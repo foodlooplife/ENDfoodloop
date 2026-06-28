@@ -195,7 +195,8 @@ export type RecommendationType =
   | "move"
   | "mind"
   | "shop"
-  | "connect";
+  | "connect"
+  | "rehab";
 
 export interface Recommendation {
   id: string;
@@ -1127,3 +1128,70 @@ export interface LabChartDims {
   padTop: number;
   padBottom: number;
 }
+
+// ============================================================
+// Rehab Mode (Reha nach Verletzung / OP)
+// ------------------------------------------------------------
+// A deterministic recovery companion. Everything is derived from the user's
+// self-reported rehab log plus the existing Recover metrics. FoodLoop only
+// *recommends* and *organizes* — it never diagnoses. Medizin-sichere Sprache
+// is enforced at the copy level ("FoodLoop empfiehlt", "bitte ärztlich
+// abklären"); there is no medical advice, only structured guidance.
+// ============================================================
+
+/** Kind of injury / surgery a rehab case tracks. */
+export type RehabType =
+  | "acl" // Kreuzband (ACL)
+  | "knee" // Knie-OP
+  | "hip" // Hüft-OP
+  | "shoulder" // Schulter-OP
+  | "back" // Rücken
+  | "muscle" // Muskelverletzung
+  | "rts"; // allgemeine Sport-Rückkehr
+
+/** An active (or archived) rehab case. */
+export interface RehabCase {
+  id: string;
+  type: RehabType;
+  label: string; // human label of the type, e.g. "Kreuzband (ACL)"
+  bodyArea: string; // e.g. "Knie", "Schulter"
+  injuryDate: string; // YYYY-MM-DD of injury / OP
+  note?: string;
+  createdAt: number;
+  active: boolean;
+}
+
+/** One daily rehab self-report. */
+export interface RehabEntry {
+  id: string;
+  date: string; // YYYY-MM-DD
+  pain: number; // 0–10 (higher = worse)
+  swelling: number; // 0–4 (0 keine … 4 stark)
+  mobility: number; // 0–100 % Beweglichkeit vs. gesunde Seite
+  symmetry: number; // 0–100 % Kraftsymmetrie vs. gesunde Seite
+  at: number;
+}
+
+/** A return-to-sport phase. */
+export type RehabPhaseKey =
+  | "protect" // Schutz & Entzündung
+  | "restore" // Beweglichkeit
+  | "strengthen" // Kraft & Symmetrie
+  | "rts" // Return-to-Sport Aufbau
+  | "return"; // zurück im Sport
+
+export interface RehabPhase {
+  key: RehabPhaseKey;
+  label: string;
+  weeks: string; // human week range label
+  focus: string;
+  criteria: string[]; // exit criteria (to advance)
+}
+
+/** Recommended daily loading band derived deterministically. */
+export type RehabIntensity =
+  | "rest" // Ruhe & Schutz
+  | "mobility" // Mobility statt Belastung
+  | "light" // leichte kontrollierte Belastung
+  | "load" // kontrolliertes Krafttraining
+  | "progress"; // progressive Belastung

@@ -26,6 +26,11 @@ import {
   computeLifeScore,
 } from "@/lib/lifeScore";
 import {
+  applyRehabToRecommendations,
+  latestEntry as rehabLatestEntry,
+  rehabDailyRecommendation,
+} from "@/lib/rehabEngine";
+import {
   annaProfile,
   defaultAudit,
   defaultConsents,
@@ -90,6 +95,8 @@ import {
   Recommendation,
   RewardEarnEntry,
   RewardRedemption,
+  RehabCase,
+  RehabEntry,
   RunSession,
   ScoreResult,
   SessionRating,
@@ -153,6 +160,8 @@ interface FoodLoopState {
   workoutSessions: WorkoutSession[];
   runSessions: RunSession[];
   protocolCompletions: PillarProtocolCompletion[];
+  rehabCase: RehabCase | null;
+  rehabEntries: RehabEntry[];
 
   togglePlanAction: (id: string) => void;
   submitCheckin: (c: Omit<DailyCheckin, "at" | "date">) => void;
@@ -174,6 +183,12 @@ interface FoodLoopState {
     c: Omit<PillarProtocolCompletion, "id" | "at" | "date">,
   ) => void;
   removeProtocolCompletion: (id: string) => void;
+  startRehabCase: (
+    c: Omit<RehabCase, "id" | "createdAt" | "active">,
+  ) => void;
+  endRehabCase: () => void;
+  addRehabEntry: (e: Omit<RehabEntry, "id" | "at" | "date">) => void;
+  removeRehabEntry: (id: string) => void;
   toggleConsent: (id: string) => void;
   toggleSource: (id: string) => void;
   addCoachMessage: (m: CoachMessage) => void;
@@ -250,6 +265,8 @@ interface Persisted {
   protocolCompletions: PillarProtocolCompletion[];
   trip: Trip | null;
   travelActive: boolean;
+  rehabCase: RehabCase | null;
+  rehabEntries: RehabEntry[];
 }
 
 export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
@@ -266,6 +283,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   >([]);
   const [trip, setTripState] = useState<Trip | null>(null);
   const [travelActive, setTravelActive] = useState(false);
+  const [rehabCase, setRehabCase] = useState<RehabCase | null>(null);
+  const [rehabEntries, setRehabEntries] = useState<RehabEntry[]>([]);
 
   // Today's metrics = generated baseline, overridden by the subjective check-in
   // and augmented by meals logged today (Foto-Logging). The score is genuinely
@@ -545,15 +564,28 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     [purchases, productUsage, today.date],
   );
 
-  // Combine the score-driven actions with at most one shop recommendation.
+  // The active rehab daily recommendation (deterministic), derived from the
+  // most recent rehab log and today's Recover score.
+  const rehabDaily = useMemo(() => {
+    if (!rehabCase || !rehabCase.active) return null;
+    return rehabDailyRecommendation({
+      caseType: rehabCase.type,
+      entry: rehabLatestEntry(rehabEntries, today.date),
+      recoverScore: score.pillars.recover.score,
+    });
+  }, [rehabCase, rehabEntries, today.date, score.pillars.recover.score]);
+
+  // Combine the score-driven actions with at most one shop recommendation, then
+  // fold in the active rehab case: it pins a top recommendation and, while pain
+  // is elevated, deterministically removes high-intensity Move recommendations.
   const recommendations = useMemo<Recommendation[]>(() => {
     const base = buildRecommendations(score);
-    if (!topShopRec) return base;
-    const shopRec = shopRecToRecommendation(topShopRec);
-    return [...base, shopRec]
-      .sort((a, b) => b.priority - a.priority)
-      .slice(0, 4);
-  }, [score, topShopRec]);
+    const withShop = topShopRec
+      ? [...base, shopRecToRecommendation(topShopRec)]
+      : base;
+    const ranked = withShop.sort((a, b) => b.priority - a.priority).slice(0, 4);
+    return applyRehabToRecommendations(ranked, rehabCase, rehabDaily).slice(0, 4);
+  }, [score, topShopRec, rehabCase, rehabDaily]);
 
   // hydrate
   useEffect(() => {
@@ -609,6 +641,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
             setProtocolCompletions(p.protocolCompletions);
           if (p.trip) setTripState(p.trip);
           if (typeof p.travelActive === "boolean") setTravelActive(p.travelActive);
+          if (p.rehabCase) setRehabCase(p.rehabCase);
+          if (p.rehabEntries?.length) setRehabEntries(p.rehabEntries);
           if (p.completedPlan?.length) {
             setPlan((prev) =>
               prev.map((a) => ({ ...a, done: p.completedPlan.includes(a.id) })),
@@ -656,11 +690,13 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         protocolCompletions,
         trip,
         travelActive,
+        rehabCase,
+        rehabEntries,
         ...patch,
       };
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(() => {});
     },
-    [profile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, checkin, loggedMeals, foodLogs, mealFavorites, fuelIntakes, workoutSessions, runSessions, protocolCompletions, trip, travelActive],
+    [profile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, checkin, loggedMeals, foodLogs, mealFavorites, fuelIntakes, workoutSessions, runSessions, protocolCompletions, trip, travelActive, rehabCase, rehabEntries],
   );
 
   const submitCheckin = useCallback(
@@ -934,6 +970,53 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       setProtocolCompletions((prev) => {
         const next = prev.filter((x) => x.id !== id);
         persist({ protocolCompletions: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  const startRehabCase = useCallback(
+    (c: Omit<RehabCase, "id" | "createdAt" | "active">) => {
+      const next: RehabCase = {
+        ...c,
+        id: uid(),
+        createdAt: Date.now(),
+        active: true,
+      };
+      setRehabCase(next);
+      persist({ rehabCase: next });
+    },
+    [persist],
+  );
+
+  const endRehabCase = useCallback(() => {
+    setRehabCase(null);
+    setRehabEntries([]);
+    persist({ rehabCase: null, rehabEntries: [] });
+  }, [persist]);
+
+  const addRehabEntry = useCallback(
+    (e: Omit<RehabEntry, "id" | "at" | "date">) => {
+      const date = baseHistory[baseHistory.length - 1].date;
+      setRehabEntries((prev) => {
+        // One entry per day: replace any existing entry for today.
+        const next: RehabEntry[] = [
+          ...prev.filter((x) => x.date !== date),
+          { ...e, id: uid(), date, at: Date.now() },
+        ];
+        persist({ rehabEntries: next });
+        return next;
+      });
+    },
+    [persist, baseHistory],
+  );
+
+  const removeRehabEntry = useCallback(
+    (id: string) => {
+      setRehabEntries((prev) => {
+        const next = prev.filter((x) => x.id !== id);
+        persist({ rehabEntries: next });
         return next;
       });
     },
@@ -1343,6 +1426,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     setProtocolCompletions([]);
     setTripState(null);
     setTravelActive(false);
+    setRehabCase(null);
+    setRehabEntries([]);
     persist({
       completedPlan: [],
       cart: [],
@@ -1370,6 +1455,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       protocolCompletions: [],
       trip: null,
       travelActive: false,
+      rehabCase: null,
+      rehabEntries: [],
     });
   }, [score, persist]);
 
@@ -1421,6 +1508,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     workoutSessions,
     runSessions,
     protocolCompletions,
+    rehabCase,
+    rehabEntries,
     togglePlanAction,
     submitCheckin,
     clearCheckin,
@@ -1439,6 +1528,10 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     removeRunSession,
     completeProtocol,
     removeProtocolCompletion,
+    startRehabCase,
+    endRehabCase,
+    addRehabEntry,
+    removeRehabEntry,
     toggleConsent,
     toggleSource,
     addCoachMessage,
