@@ -1,0 +1,158 @@
+Du bist ein Weltklasse-UI/UX-Designer, Creative Director und Senior Mobile App Developer. 
+Entwickle für meine App „FoodLoop“ das bestmögliche App-Design, sodass sie sich wie eine Premium-App auf dem Niveau von Duolingo, Whoop, Yazio, Too Good To Go, Airbnb und TikTok anfühlt.
+
+FoodLoop ist eine Health- und Food-App, die Lebensmittelverschwendung reduziert, gesunde Ernährung vereinfacht und Nutzern hilft, mit ihren vorhandenen Zutaten perfekte Rezepte, Wochenpläne, Einkaufslisten und Fitnessziele zu verbinden.
+
+Das Design muss so gut sein, dass Nutzer Screenshots davon auf Instagram und TikTok posten wollen. Die App soll sich modern, clean, hochwertig, emotional, spielerisch und viral anfühlen.
+
+Wichtige Designrichtung:
+- Premium, aber nicht langweilig
+- Frisch, gesund, lebendig, modern
+- Glasmorphism + weiche Schatten + runde Karten
+- Große, emotionale Food-Bilder
+- Sehr klare Typografie
+- Smooth Micro-Animations
+- TikTok-/Instagram-taugliche visuelle Elemente
+- Alles muss mobile-first und App-Store-ready wirken
+- Die App soll sofort Vertrauen, Motivation und Spaß erzeugen
+
+Farbstil:
+- Hauptfarbe: frisches FoodLoop-Grün
+- Akzente: Lime, Weiß, sanftes Beige, dunkles Anthrazit
+- Verwende Farbverläufe dezent
+- Der Look soll gesund, hochwertig und modern wirken
+- Keine billige Standard-App-Optik
+
+Erstelle einen extrem starken Homescreen für FoodLoop mit folgenden Bereichen:
+
+1. Hero-Bereich oben:
+- Persönliche Begrüßung: „Hi Benedict 👋“
+- Großer Claim: „Eat smart. Waste less. Feel better.“
+- Darunter ein kurzer Satz: „Dein smarter Tagesplan aus Zutaten, Ernährung und Fitness.“
+- Premium-Card mit Tagesstatus
+
+2. Viral FoodLoop Score:
+- Großer animierter Kreis oder Ring mit „FoodLoop Score“
+- Score von 0–100
+- Beispiel: 87/100
+- Zeigt an, wie gut der heutige Tag in Bezug auf Ernährung, Budget, Nachhaltigkeit und Fitness ist
+- Dieser Score muss so gestaltet sein, dass Nutzer ihn als Screenshot posten wollen
+
+3. Grüner Punkt:
+- Baue eine auffällige Funktion „Der grüne Punkt“ ein
+- Der grüne Punkt zeigt: Heute sind Ernährung, Budget und Nachhaltigkeit im grünen Bereich
+- Wenn alles passt, leuchtet der Punkt mit sanfter Animation
+- Text: „Du bist heute im Loop“
+- Das soll ein wiedererkennbares Markenzeichen der App werden
+
+4. Zutaten-Scanner / Fridge-to-Meal:
+- Karte: „Was hast du zuhause?“
+- Button: „Zutaten scannen“
+- Nutzer können Zutaten fotografieren oder eingeben
+- Danach generiert die App Rezepte
+- Design wie eine magische KI-Funktion
+
+5. KI-Rezeptvorschlag:
+- Große Karte mit schönem Food-Bild
+- Titel: „Dein perfektes Gericht heute“
+- Beispiel: „Glutenfreie Chicken Bowl“
+- Zeige Kalorien, Protein, Kosten und Food-Waste-Ersparnis
+- Button: „Kochen starten“
+- Button: „Für TikTok teilen“
+
+6. Wochenplan:
+- Kleine horizontale Karten für Montag bis Sonntag
+- Jede Karte zeigt Gericht, Kalorien und Budget
+- Montag soll aktiv markiert sein
+- Design sehr clean und swipebar
+
+7. Budget-Tracker:
+- Karte: „Wochenbudget“
+- Beispiel: „42,80 € von 65 € genutzt“
+- Fortschrittsbalken
+- Hinweis: „Du sparst diese Woche ca. 18 €“
+- Muss motivierend wirken, nicht wie eine Finanz-App
+
+8. Food-Waste Impact:
+- Karte mit emotionalem Impact:
+  „Du hast diese Woche 3,2 kg Lebensmittel gerettet“
+  „≈ 7,5 kg CO₂ gespart“
+- Zeige kleine Icons und eine schöne Animation
+- Das soll User motivieren, ihren Impact zu teilen
+
+9. Fitness-Verbindung:
+- Karte: „Heute passend zu deinem Workout“
+- Beispiel: „Mehr Protein empfohlen“
+- Zeige Makros: Protein, Carbs, Fett
+- Button: „Workout-Ernährung anpassen“
+
+10. Viral Sharing Features:
+Baue eigene Share-Funktionen ein:
+- „Share my Loop“
+- „Poste deinen FoodLoop Score“
+- „Vorher/Nachher: Kühlschrank zu Gericht“
+- „Diese Woche gerettet“
+- „Mein 65€ Wochenplan“
+- Erstelle schöne Share-Cards im Instagram-Story-Format 9:16
+- Die Share-Cards sollen automatisch generiert werden und modern aussehen
+
+11. Gamification:
+- Streak: „5 Tage im Loop“
+- Badges:
+  „Zero Waste Hero“
+  „Budget King“
+  „Protein Pro“
+  „Green Week“
+- Daily Challenge:
+  „Rette heute 2 Zutaten“
+- Belohnungen visuell darstellen
+
+12. Navigation:
+Unten eine moderne Tab-Bar mit:
+- Home
+- Rezepte
+- Plan
+- Scanner
+- Profil
+Die Navigation soll hochwertig, rund und leicht schwebend wirken.
+
+13. Animationen:
+- Sanfte Übergänge
+- Karten schweben leicht beim Laden
+- FoodLoop Score zählt animiert hoch
+- Grüner Punkt pulsiert leicht
+- Buttons haben leichte Tap-Animation
+- Swipe-Karten fühlen sich flüssig an
+- Kein überladenes Design
+
+14. Viraler Charakter:
+Die App muss so aussehen, dass Leute denken:
+„Wow, welche App ist das?“
+„Das sieht aus wie die Zukunft von Ernährung.“
+„Das will ich auch ausprobieren.“
+
+Erstelle bitte:
+- Einen vollständigen modernen React/React Native/Expo Homescreen
+- Mobile-first Design
+- Wiederverwendbare Komponenten
+- Sauberen Code
+- Premium UI
+- Dummy-Daten für alle Karten
+- Schöne Icons
+- Animationen
+- Responsive Layout
+- App-Store-würdige Optik
+- Instagram-/TikTok-taugliche Share-Cards
+
+Wichtig:
+Bitte nicht nur eine einfache Standard-App bauen. 
+Das Design muss außergewöhnlich sein, emotional wirken und eine klare Markenidentität haben.
+
+FoodLoop soll sich anfühlen wie:
+- Health App
+- Food App
+- Sustainability App
+- AI Assistant
+- Social Challenge App
+
+Alles in einer extrem schönen, einfachen und viralen Oberfläche.

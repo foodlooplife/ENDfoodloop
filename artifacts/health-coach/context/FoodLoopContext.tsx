@@ -15,8 +15,11 @@ import {
   defaultAudit,
   defaultConsents,
   defaultSources,
+  demoBuddies,
   demoChallenges,
+  demoEvents,
   demoFeed,
+  demoGroups,
   demoPartners,
   demoProducts,
   generateHistory,
@@ -29,6 +32,7 @@ import {
   DailyCheckin,
   DataSource,
   DayMetrics,
+  EventFeedback,
   LoggedMeal,
   MatchFeedback,
   PartnerSuggestion,
@@ -60,6 +64,10 @@ interface FoodLoopState {
   onboarded: boolean;
   joinedChallenges: string[];
   likedPosts: string[];
+  joinedGroups: string[];
+  eventRSVPs: string[];
+  buddyConnections: string[];
+  eventFeedback: EventFeedback[];
   checkin: DailyCheckin | null;
   loggedMeals: LoggedMeal[];
 
@@ -83,6 +91,10 @@ interface FoodLoopState {
   resetOnboarding: () => void;
   toggleChallenge: (id: string) => void;
   toggleLike: (id: string) => void;
+  toggleGroup: (id: string) => void;
+  toggleEventRSVP: (id: string) => void;
+  requestBuddy: (id: string) => void;
+  sendEventFeedback: (f: Omit<EventFeedback, "id" | "createdAt">) => void;
   reseed: () => void;
 }
 
@@ -103,6 +115,10 @@ interface Persisted {
   onboarded: boolean;
   joinedChallenges: string[];
   likedPosts: string[];
+  joinedGroups: string[];
+  eventRSVPs: string[];
+  buddyConnections: string[];
+  eventFeedback: EventFeedback[];
   checkin: DailyCheckin | null;
   loggedMeals: LoggedMeal[];
 }
@@ -171,6 +187,10 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const [onboarded, setOnboarded] = useState(false);
   const [joinedChallenges, setJoinedChallenges] = useState<string[]>([]);
   const [likedPosts, setLikedPosts] = useState<string[]>([]);
+  const [joinedGroups, setJoinedGroups] = useState<string[]>([]);
+  const [eventRSVPs, setEventRSVPs] = useState<string[]>([]);
+  const [buddyConnections, setBuddyConnections] = useState<string[]>([]);
+  const [eventFeedback, setEventFeedback] = useState<EventFeedback[]>([]);
 
   // hydrate
   useEffect(() => {
@@ -190,6 +210,10 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           if (p.onboarded) setOnboarded(true);
           if (p.joinedChallenges) setJoinedChallenges(p.joinedChallenges);
           if (p.likedPosts) setLikedPosts(p.likedPosts);
+          if (p.joinedGroups) setJoinedGroups(p.joinedGroups);
+          if (p.eventRSVPs) setEventRSVPs(p.eventRSVPs);
+          if (p.buddyConnections) setBuddyConnections(p.buddyConnections);
+          if (p.eventFeedback) setEventFeedback(p.eventFeedback);
           if (p.checkin && p.checkin.date === baseHistory[baseHistory.length - 1].date) {
             setCheckin(p.checkin);
           }
@@ -224,13 +248,17 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         onboarded,
         joinedChallenges,
         likedPosts,
+        joinedGroups,
+        eventRSVPs,
+        buddyConnections,
+        eventFeedback,
         checkin,
         loggedMeals,
         ...patch,
       };
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(() => {});
     },
-    [profile, consents, sources, plan, cart, bookings, sessionRatings, partnerSuggestions, matchFeedback, onboarded, joinedChallenges, likedPosts, checkin, loggedMeals],
+    [profile, consents, sources, plan, cart, bookings, sessionRatings, partnerSuggestions, matchFeedback, onboarded, joinedChallenges, likedPosts, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, checkin, loggedMeals],
   );
 
   const submitCheckin = useCallback(
@@ -470,6 +498,58 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     [persist],
   );
 
+  const toggleGroup = useCallback(
+    (id: string) => {
+      setJoinedGroups((prev) => {
+        const next = prev.includes(id)
+          ? prev.filter((x) => x !== id)
+          : [...prev, id];
+        persist({ joinedGroups: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  const toggleEventRSVP = useCallback(
+    (id: string) => {
+      setEventRSVPs((prev) => {
+        const next = prev.includes(id)
+          ? prev.filter((x) => x !== id)
+          : [...prev, id];
+        persist({ eventRSVPs: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  const requestBuddy = useCallback(
+    (id: string) => {
+      setBuddyConnections((prev) => {
+        if (prev.includes(id)) return prev;
+        const next = [...prev, id];
+        persist({ buddyConnections: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  const sendEventFeedback = useCallback(
+    (f: Omit<EventFeedback, "id" | "createdAt">) => {
+      setEventFeedback((prev) => {
+        const next = [
+          ...prev.filter((x) => x.refId !== f.refId),
+          { ...f, id: Date.now().toString(), createdAt: Date.now() },
+        ];
+        persist({ eventFeedback: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
   const reseed = useCallback(() => {
     setPlan(buildDailyPlan(score));
     setCoachMessages([]);
@@ -478,6 +558,10 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     setSessionRatings([]);
     setPartnerSuggestions([]);
     setMatchFeedback([]);
+    setJoinedGroups([]);
+    setEventRSVPs([]);
+    setBuddyConnections([]);
+    setEventFeedback([]);
     setCheckin(null);
     setLoggedMeals([]);
     persist({
@@ -487,6 +571,10 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       sessionRatings: [],
       partnerSuggestions: [],
       matchFeedback: [],
+      joinedGroups: [],
+      eventRSVPs: [],
+      buddyConnections: [],
+      eventFeedback: [],
       checkin: null,
       loggedMeals: [],
     });
@@ -512,6 +600,10 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     onboarded,
     joinedChallenges,
     likedPosts,
+    joinedGroups,
+    eventRSVPs,
+    buddyConnections,
+    eventFeedback,
     checkin,
     loggedMeals,
     togglePlanAction,
@@ -534,6 +626,10 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     resetOnboarding,
     toggleChallenge,
     toggleLike,
+    toggleGroup,
+    toggleEventRSVP,
+    requestBuddy,
+    sendEventFeedback,
     reseed,
   };
 
@@ -550,4 +646,12 @@ export function useFoodLoop() {
   return ctx;
 }
 
-export { demoChallenges, demoFeed, demoPartners, demoProducts };
+export {
+  demoBuddies,
+  demoChallenges,
+  demoEvents,
+  demoFeed,
+  demoGroups,
+  demoPartners,
+  demoProducts,
+};

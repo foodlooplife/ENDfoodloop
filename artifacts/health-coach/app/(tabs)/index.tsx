@@ -131,7 +131,7 @@ export default function TodayScreen() {
           </View>
           <View style={styles.headerActions}>
             <Pressable
-              onPress={() => router.push("/(tabs)/community")}
+              onPress={() => router.push("/discover")}
               onPressIn={tapFeedback}
               style={[styles.iconBtn, { backgroundColor: c.surface, borderColor: c.border }]}
               hitSlop={6}

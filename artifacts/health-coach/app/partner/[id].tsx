@@ -6,7 +6,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { LoopFactorList, StatusChip } from "@/components/connect/parts";
 import { tapFeedback } from "@/components/ui";
-import { demoPartners, useFoodLoop } from "@/context/FoodLoopContext";
+import {
+  demoEvents,
+  demoGroups,
+  demoPartners,
+  useFoodLoop,
+} from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import {
   loopFactors,
@@ -14,6 +19,7 @@ import {
   partnerMatches,
   sessionDateLabel,
 } from "@/lib/loopMatch";
+import { PILLAR_META } from "@/lib/scoreEngine";
 
 const MISMATCH_REASONS = [
   "Zu weit entfernt",
@@ -28,11 +34,26 @@ export default function PartnerScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { score, sendMatchFeedback } = useFoodLoop();
+  const {
+    score,
+    sendMatchFeedback,
+    joinedGroups,
+    toggleGroup,
+    eventRSVPs,
+    toggleEventRSVP,
+  } = useFoodLoop();
 
   const partner = useMemo(() => demoPartners.find((p) => p.id === id), [id]);
   const factors = useMemo(() => loopFactors(score), [score]);
   const matches = partner ? partnerMatches(partner, score) : false;
+  const linkedGroups = useMemo(
+    () => (partner ? demoGroups.filter((g) => g.partnerId === partner.id) : []),
+    [partner],
+  );
+  const linkedEvents = useMemo(
+    () => (partner ? demoEvents.filter((e) => e.partnerId === partner.id) : []),
+    [partner],
+  );
 
   const [warumOpen, setWarumOpen] = useState(false);
   const [openSession, setOpenSession] = useState<string | null>(null);
@@ -183,6 +204,83 @@ export default function PartnerScreen() {
           ) : null}
         </View>
 
+        {/* Community hier */}
+        {linkedGroups.length > 0 || linkedEvents.length > 0 ? (
+          <>
+            <Text style={[styles.sectionLabel, { color: c.tertiary }]}>
+              COMMUNITY HIER
+            </Text>
+            <View style={{ gap: 12 }}>
+              {linkedGroups.map((g) => {
+                const joined = joinedGroups.includes(g.id);
+                return (
+                  <View
+                    key={g.id}
+                    style={[styles.commCard, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}
+                  >
+                    <View style={[styles.commIcon, { backgroundColor: c.surfaceSunken }]}>
+                      <Feather name={PILLAR_META[g.pillar].icon as any} size={18} color={c.ink} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.commTitle, { color: c.ink }]} numberOfLines={1}>
+                        {g.name}
+                      </Text>
+                      <Text style={[styles.commSub, { color: c.tertiary }]} numberOfLines={1}>
+                        Gruppe · {g.schedule} · {g.communityMembers} dabei
+                      </Text>
+                    </View>
+                    <Pressable
+                      onPress={() => {
+                        tapFeedback();
+                        toggleGroup(g.id);
+                      }}
+                      style={[styles.commBtn, { backgroundColor: joined ? c.surfaceSunken : c.ink }]}
+                    >
+                      <Feather name={joined ? "check" : "plus"} size={15} color={joined ? c.secondary : "#fff"} />
+                    </Pressable>
+                  </View>
+                );
+              })}
+              {linkedEvents.map((e) => {
+                const going = eventRSVPs.includes(e.id);
+                return (
+                  <View
+                    key={e.id}
+                    style={[styles.commCard, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}
+                  >
+                    <View style={[styles.commIcon, { backgroundColor: c.surfaceSunken }]}>
+                      <Feather name="calendar" size={18} color={c.ink} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.commTitle, { color: c.ink }]} numberOfLines={1}>
+                        {e.title}
+                      </Text>
+                      <Text style={[styles.commSub, { color: c.tertiary }]} numberOfLines={1}>
+                        Event · {sessionDateLabel(e.dayOffset)} · {e.time} · {e.friendsAttending} dabei
+                      </Text>
+                    </View>
+                    <Pressable
+                      onPress={() => {
+                        tapFeedback();
+                        toggleEventRSVP(e.id);
+                      }}
+                      style={[styles.commBtn, { backgroundColor: going ? c.surfaceSunken : c.ink }]}
+                    >
+                      <Feather name={going ? "check" : "plus"} size={15} color={going ? c.secondary : "#fff"} />
+                    </Pressable>
+                  </View>
+                );
+              })}
+            </View>
+            <View style={styles.commPrivacy}>
+              <Feather name="lock" size={11} color={c.tertiary} />
+              <Text style={{ flex: 1, fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary, lineHeight: 15 }}>
+                Du teilst hier nur deine Teilnahme – keine Gesundheitsdaten.
+              </Text>
+            </View>
+          </>
+        ) : null}
+
         {/* Sessions */}
         <Text style={[styles.sectionLabel, { color: c.tertiary }]}>VERFÜGBARE SESSIONS</Text>
         <View style={{ gap: 12 }}>
@@ -311,6 +409,19 @@ const styles = StyleSheet.create({
     marginTop: 28,
     marginBottom: 12,
   },
+  commCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  commIcon: { width: 40, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  commTitle: { fontFamily: "Inter_600SemiBold", fontSize: 14.5 },
+  commSub: { fontFamily: "Inter_400Regular", fontSize: 12, marginTop: 2 },
+  commBtn: { width: 38, height: 38, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  commPrivacy: { flexDirection: "row", alignItems: "flex-start", gap: 6, marginTop: 12 },
+
   sessionCard: { borderWidth: StyleSheet.hairlineWidth, overflow: "hidden" },
   sessionTop: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16 },
   sessionDate: { fontFamily: "Inter_600SemiBold", fontSize: 11.5, letterSpacing: 0.5 },

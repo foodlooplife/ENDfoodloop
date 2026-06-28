@@ -1,0 +1,849 @@
+Hier ist der ergänzende Replit-Prompt für den FoodLoop Shop, inklusive der Logik, dass gebuchte Connect-Sessions, absolvierte Workouts, gekaufte Produkte und Feedback wieder in den Score einfließen.
+
+Du kannst ihn direkt an deinen bestehenden Replit-Prompt anhängen.
+
+⸻
+
+Ergänzung für Replit: FoodLoop Shop als Score-to-Cart Health Commerce Engine
+
+Erweitere FoodLoop um einen vollständigen Shop-/Commerce-Pillar, der nicht wie ein normaler Online-Shop funktioniert, sondern als Score-to-Cart Engine innerhalb des FoodLoop Health OS.
+
+Der FoodLoop Shop darf niemals wie ein generischer Supplement-Shop wirken. Er muss wie ein intelligenter, kontextbasierter Health-Commerce-Layer funktionieren.
+
+Die Grundlogik lautet:
+
+Biological Score → Pillar Trigger → AI Coach Erklärung → kuratierte Empfehlung → Kauf / Ablehnung → Feedback → Score Impact → bessere Empfehlung
+
+Wichtig: Der Shop verkauft nicht einfach Produkte. Der Shop macht die nächste sinnvolle Handlung möglich, wenn sie aus dem Health-Kontext ableitbar ist.
+
+⸻
+
+1. Grundprinzip des Shops
+
+Der Shop ist kein separater E-Commerce-Bereich. Er ist Teil des FoodLoop-Ökosystems.
+
+Der Nutzer soll nicht denken:
+
+„FoodLoop will mir etwas verkaufen.“
+
+Der Nutzer soll denken:
+
+„FoodLoop hat verstanden, was mein Körper heute braucht, und zeigt mir passende Optionen — inklusive kostenloser Alternativen.“
+
+Jede Shop-Empfehlung muss deshalb diese Fragen beantworten:
+
+1. Warum sehe ich diese Empfehlung?
+2. Welcher Score oder Pillar hat sie ausgelöst?
+3. Ist sie notwendig oder optional?
+4. Welche Alternative gibt es ohne Kauf?
+5. Welche Wirkung soll beobachtet werden?
+6. Fließt mein Feedback zurück in meinen Score?
+7. Welche Daten werden an Partner weitergegeben?
+8. Kann ich diese Empfehlung ausblenden?
+
+Keine Empfehlung ohne Grund.
+Keine aggressiven Sales-Popups.
+Keine Angstkommunikation.
+Keine medizinischen Heilversprechen.
+Keine Diagnose.
+Keine Weitergabe von Gesundheitsdaten an Partner ohne separates Opt-in.
+
+⸻
+
+2. Shop-Positionierung im FoodLoop-System
+
+Der Shop ist einer von mehreren Action-Layern.
+
+FoodLoop besteht aus:
+
+* Score
+* AI Coach
+* Fuel
+* Move
+* Recover
+* Mind
+* Connect
+* Community
+* Shop
+* Wallet
+* Corporate
+* Protection später
+* API später
+
+Der Shop muss mit allen Bereichen verbunden sein.
+
+Beispiele:
+
+* Fuel niedrig → proteinreiche Produkte, Meal Kits, Hydration
+* Move hoch → Post-Workout Nutrition, Elektrolyte, Recovery Gear
+* Recover niedrig → Sleep Routine, Recovery Tools, Mobility Tools
+* Mind belastet → Journal, Focus Planner, Breathwork Tools, keine aggressiven Produkte
+* Connect Buchung → passende Vorbereitung / Nachbereitung
+* Community Challenge → Challenge Kit / Equipment optional
+* Corporate Wallet → Arbeitgeberbudget kann für kuratierte Produkte genutzt werden
+
+Der Shop darf niemals isoliert wachsen. Jede Produktkategorie muss mindestens einen klaren Score- oder Pillar-Bezug haben.
+
+⸻
+
+3. Gebuchte Sessions, gekaufte Produkte und Aktionen müssen in den Score zurückwirken
+
+Baue einen echten Feedback Loop.
+
+Nicht nur Health-Daten wirken auf den Score, sondern auch:
+
+* gebuchte Connect-Sessions
+* absolvierte Connect-Sessions
+* abgeschlossene Workouts
+* durchgeführte Recovery-Protokolle
+* gekaufte Produkte
+* tatsächlich genutzte Produkte
+* Shop-Feedback
+* Nebenwirkungen / Nicht-Verträglichkeit
+* subjektives Nutzerfeedback
+* Wiederkäufe
+* abgebrochene Empfehlungen
+* dismissals
+
+Wichtig: Ein Kauf alleine darf den Score nicht automatisch stark verbessern. Der Score darf erst dann positiv beeinflusst werden, wenn der Nutzer das Produkt oder die Aktion tatsächlich nutzt und ein plausibles Feedback oder Messsignal folgt.
+
+Beispiel:
+
+Nicht:
+
+„Magnesium gekauft → Recover Score +10.“
+
+Sondern:
+
+„Recovery-Protokoll gekauft, 5 Tage genutzt, Schlafroutine eingehalten, Nutzerfeedback positiv, Schlafqualität verbessert → Empfehlung wird künftig höher gewichtet.“
+
+⸻
+
+4. Score Impact Logik
+
+Implementiere eine ScoreImpactEvent-Logik.
+
+Jede relevante Handlung erzeugt ein Event:
+
+type ScoreImpactEvent = {
+  id: string;
+  userId: string;
+  source:
+    | "shop_purchase"
+    | "shop_usage"
+    | "connect_booking"
+    | "connect_attendance"
+    | "workout_completed"
+    | "recovery_protocol_completed"
+    | "mind_protocol_completed"
+    | "meal_plan_completed"
+    | "community_challenge_completed"
+    | "wallet_usage";
+  relatedEntityId?: string;
+  relatedEntityType?: "product" | "booking" | "session" | "protocol" | "workout" | "meal" | "challenge";
+  pillarImpact: {
+    fuel?: number;
+    move?: number;
+    recover?: number;
+    mind?: number;
+  };
+  confidence: number;
+  impactType: "expected" | "observed" | "confirmed" | "dismissed" | "negative";
+  explanation: string;
+  createdAt: string;
+};
+
+Impact-Regeln
+
+Expected Impact
+
+Wird erzeugt, wenn Nutzer kauft oder bucht.
+
+Beispiel:
+
+„Du hast eine Mobility Class gebucht. Erwarteter positiver Einfluss auf Move und Recover.“
+
+Dieser Impact ist noch schwach.
+
+Observed Impact
+
+Wird erzeugt, wenn Nutzer die Aktion durchführt.
+
+Beispiel:
+
+„Du hast die Mobility Class besucht. FoodLoop beobachtet, ob sich Recovery, Muskelkater oder HRV in den nächsten Tagen verbessern.“
+
+Confirmed Impact
+
+Wird erzeugt, wenn Feedback oder Daten zeigen, dass es geholfen hat.
+
+Beispiel:
+
+„Nach drei Mobility Sessions sank dein Muskelkater und dein Recovery Score stabilisierte sich.“
+
+Negative Impact
+
+Wird erzeugt, wenn Nutzer Feedback gibt, dass es nicht gepasst hat.
+
+Beispiel:
+
+„Produkt nicht vertragen“ oder „Session war zu intensiv“.
+
+Dismissed Impact
+
+Wird erzeugt, wenn Nutzer die Empfehlung mehrfach ablehnt.
+
+Beispiel:
+
+„Magnesium-Empfehlungen werden reduziert, weil du sie wiederholt ausgeblendet hast.“
+
+⸻
+
+5. Shop Recommendation Engine
+
+Baue eine Shop Recommendation Engine, die Produkte nur auf Basis von Score, Pillar-Treibern, Zielen und Consent empfiehlt.
+
+Die Engine soll so funktionieren:
+
+ShopRecommendationPriority =
+pillarImpact
+* confidence
+* userGoalFit
+* actionability
+* evidenceTier
+* affordability
+* nonSpamFactor
+* feedbackFit
+
+Parameter
+
+* pillarImpact: Wie stark passt das Produkt zum aktuellen limitierenden Pillar?
+* confidence: Sind genug Daten vorhanden?
+* userGoalFit: Passt es zum Ziel des Nutzers?
+* actionability: Kann der Nutzer es jetzt sinnvoll nutzen?
+* evidenceTier: Wie gut ist die Evidenz / interne Kuratierung?
+* affordability: Passt Preis und Wallet-Budget?
+* nonSpamFactor: Wird nicht zu oft empfohlen?
+* feedbackFit: Hat der Nutzer ähnliche Empfehlungen akzeptiert oder abgelehnt?
+
+⸻
+
+6. No-Spam-Regeln
+
+Der Shop muss extrem vertrauenswürdig bleiben.
+
+Implementiere folgende Regeln:
+
+* maximal 1 Haupt-Shop-Empfehlung auf dem Today Screen
+* maximal 3 Shop-Empfehlungen auf der Shop-Startseite
+* keine Empfehlung bei niedriger Datenqualität
+* keine Wiederholung, wenn Nutzer 3x dismissed hat
+* keine Angstkommunikation
+* keine medizinischen Heilversprechen
+* kein „Du brauchst das unbedingt“
+* keine Pushy Countdown-Angebote
+* kein Dark Pattern
+* keine Partnerdatenweitergabe ohne Opt-in
+* bei Mind-Themen besonders zurückhaltend
+* bei Recovery zuerst kostenlose Routine empfehlen, dann optional Produkt
+* Produkt darf niemals medizinische Behandlung ersetzen
+
+⸻
+
+7. Shop-Kategorien
+
+Baue folgende Shop-Kategorien:
+
+7.1 Fuel Shop
+
+Produkte und Angebote:
+
+* Protein
+* Elektrolyte
+* Ballaststoffe
+* Meal Kits
+* gesunde Snacks
+* Hydration
+* Pre-Workout Nutrition
+* Post-Workout Nutrition
+* Meal Prep
+* Supplements optional
+* Food Boxes
+* Rezeptpakete
+* Bluttest später
+* CGM später
+
+Trigger:
+
+* Protein-Ziel verfehlt
+* Hydration niedrig
+* Ballaststoffe niedrig
+* intensives Training geplant
+* hoher Trainingsload gestern
+* spätes Essen beeinflusst Recovery
+* Nutzerziel Fat Loss / Muscle Gain / Performance
+
+Beispiel:
+
+„Empfohlen, weil du dein Protein-Ziel an 4 von 7 Tagen nicht erreicht hast und heute Krafttraining geplant ist.“
+
+Immer kostenlose Alternative anzeigen:
+
+„Alternative ohne Kauf: Wähle heute eine proteinreiche Mahlzeit mit Quark, Eiern, Hülsenfrüchten oder Fisch.“
+
+⸻
+
+7.2 Move Shop
+
+Produkte und Angebote:
+
+* Mobility Tools
+* Resistance Bands
+* Foam Roller
+* Running Gear
+* Gym Accessories
+* Trainingsprogramme
+* Recovery Gear
+* Elektrolyte
+* Sport Nutrition
+* Schuhe optional später
+* Wearables optional
+* Smart Scale optional
+
+Trigger:
+
+* Trainingsziel aktiv
+* Mobility Defizit
+* Running Plan aktiv
+* Gym Plan aktiv
+* hoher Trainingsload
+* fehlendes Equipment
+* Connect / Community Challenge
+
+Beispiel:
+
+„Empfohlen, weil dein Plan heute Mobility enthält und du Mobility-Equipment noch nicht in deinem Setup hast.“
+
+Kostenlose Alternative:
+
+„Du kannst die Mobility Routine auch ohne Equipment durchführen.“
+
+⸻
+
+7.3 Recover Shop
+
+Produkte und Angebote:
+
+* Sleep Routine Kit
+* Magnesium optional
+* Elektrolyte
+* Recovery Tools
+* Blue Light / Sleep Hygiene Tools
+* Foam Roller
+* Atemtraining Tool
+* Kissen / Schlafumgebung optional
+* Sauna / Cold Partner Voucher
+* NSDR Audio Program
+* Sleep Coaching später
+
+Trigger:
+
+* Recover Score niedrig
+* HRV unter Baseline
+* Schlafqualität niedrig
+* spätes Abendessen
+* Trainingsload hoch
+* Ruhepuls über Baseline
+* Nutzerfeedback: schlecht eingeschlafen
+
+Beispiel:
+
+„Optional empfohlen, weil deine Schlafqualität seit drei Tagen niedriger ist und dein Recovery Score heute limitiert. Starte zuerst mit der kostenlosen Abendroutine.“
+
+Kostenlose Alternative immer zuerst:
+
+„Heute kostenlos: letzte große Mahlzeit bis 19:30, 8-Minuten-Breathdown, Koffein-Cutoff morgen beachten.“
+
+⸻
+
+7.4 Mind Shop
+
+Mind-Shop muss besonders vorsichtig sein.
+
+Produkte und Angebote:
+
+* Journal
+* Focus Planner
+* Atemkarten
+* Digital Detox Tools
+* Focus Timer
+* Meditation Audio Packs
+* Breathwork Programs
+* Stress Reset Course
+* Walk & Talk Event Voucher
+
+Trigger:
+
+* Stress hoch
+* Fokus niedrig
+* Schlaf niedrig
+* Nutzer will Deep Work verbessern
+* Nutzer nutzt Breathwork häufig
+
+Regeln:
+
+* keine psychologischen Heilversprechen
+* keine aggressiven Produkte
+* keine mentalen Diagnosen
+* immer als optionales Wellbeing-Tool formulieren
+
+Beispiel:
+
+„Optional: Ein Focus Planner kann helfen, deine Deep-Work-Blöcke sichtbarer zu machen. FoodLoop empfiehlt heute aber zuerst eine kostenlose 5-Minuten-Atempause.“
+
+⸻
+
+8. Product Entity
+
+Baue ein sauberes Produktdatenmodell.
+
+type Product = {
+  id: string;
+  name: string;
+  brand: string;
+  category:
+    | "protein"
+    | "electrolytes"
+    | "fiber"
+    | "recovery"
+    | "sleep"
+    | "mobility"
+    | "running"
+    | "gym"
+    | "mind"
+    | "testing"
+    | "hardware"
+    | "meal_kit"
+    | "program";
+  pillarTags: ("fuel" | "move" | "recover" | "mind")[];
+  triggerTags: string[];
+  description: string;
+  priceCents: number;
+  currency: "EUR";
+  imageUrl?: string;
+  partnerId?: string;
+  affiliateUrl?: string;
+  evidenceTier: 1 | 2 | 3 | 4;
+  medicalClaimFree: boolean;
+  requiresConsent?: boolean;
+  alternativesFreeText: string[];
+  usageInstructions?: string[];
+  safetyNotes?: string[];
+  active: boolean;
+};
+
+⸻
+
+9. Product Recommendation Entity
+
+type ProductRecommendation = {
+  id: string;
+  userId: string;
+  productId: string;
+  date: string;
+  sourcePillar: "fuel" | "move" | "recover" | "mind";
+  triggerMetric: string;
+  triggerExplanation: string;
+  recommendationStrength: "low" | "medium" | "high";
+  confidence: number;
+  optional: boolean;
+  freeAlternative: string;
+  status:
+    | "shown"
+    | "clicked"
+    | "added_to_cart"
+    | "purchased"
+    | "dismissed"
+    | "used"
+    | "feedback_positive"
+    | "feedback_negative";
+  scoreContextSnapshot: {
+    biologicalScore: number;
+    fuelScore: number;
+    moveScore: number;
+    recoverScore: number;
+    mindScore: number;
+    topDrivers: string[];
+  };
+  createdAt: string;
+};
+
+⸻
+
+10. Purchase und Usage Feedback
+
+Kauf ist nicht gleich Wirkung.
+
+Baue getrennte Events:
+
+type PurchaseEvent = {
+  id: string;
+  userId: string;
+  productId: string;
+  purchasedAt: string;
+  priceCents: number;
+  currency: "EUR";
+  sourceRecommendationId?: string;
+  usedWalletCredit?: boolean;
+  walletAmountCents?: number;
+};
+type ProductUsageEvent = {
+  id: string;
+  userId: string;
+  productId: string;
+  usedAt: string;
+  usageType: "started" | "completed" | "repeated" | "stopped";
+  subjectiveEffect?: "positive" | "neutral" | "negative";
+  notes?: string;
+  relatedPillar?: "fuel" | "move" | "recover" | "mind";
+};
+
+Wirkung auf Score
+
+* PurchaseEvent erzeugt nur schwachen expected impact.
+* ProductUsageEvent kann observed impact erzeugen.
+* Mehrere positive Usage Events + bessere Metriken können confirmed impact erzeugen.
+* Negative Feedback senkt künftige Empfehlungen.
+
+⸻
+
+11. Connect + Shop Kombination
+
+Shop und Connect müssen miteinander verbunden sein.
+
+Beispiele:
+
+Vor Connect-Session
+
+Nutzer bucht Running Club:
+
+* Shop kann optional Elektrolyte / Running Gear anzeigen
+* aber nur dezent und begründet
+
+Nutzer bucht Mobility Class:
+
+* Shop kann Mobility Band oder Foam Roller anzeigen
+* kostenlose Alternative zeigen
+
+Nutzer bucht Breathwork:
+
+* Shop zeigt keinen aggressiven Verkauf, höchstens Focus Journal optional
+
+Nach Connect-Session
+
+Nach besuchter Session:
+
+* Nutzer gibt Feedback
+* ScoreImpactEvent wird erzeugt
+* Partnerqualität wird aktualisiert
+* passende Shop-Empfehlungen werden angepasst
+
+Beispiel:
+
+„Du hast die Mobility Class besucht und sie als hilfreich bewertet. FoodLoop wird ähnliche Recovery-Actions künftig höher gewichten.“
+
+⸻
+
+12. Wallet Integration
+
+Baue Shop mit Wallet zusammen.
+
+Health Wallet kann genutzt werden für:
+
+* Connect-Sessions
+* Recovery-Produkte
+* Meal Kits
+* Tests
+* Coaching
+* Corporate Benefits
+* Gutscheine
+* Partner Credits
+
+Regeln:
+
+* Wallet ist Budget-/Benefit-Logik, keine Bank
+* Ledger muss jede Buchung speichern
+* Arbeitgeber sieht keine individuellen Produktkäufe mit Gesundheitsbezug
+* Corporate-Auswertung nur aggregiert und anonymisiert
+
+Beispiel:
+
+„Du hast 50 € Health Budget. Dieses Recovery Kit kann mit 12 € Wallet-Credit reduziert werden.“
+
+⸻
+
+13. Shop UI
+
+Baue folgende Shop-Screens:
+
+13.1 Shop Home
+
+Oben:
+
+“Recommended from your score”
+
+Zeige maximal 3 Hauptempfehlungen:
+
+* Hauptprodukt
+* Grund
+* Pillar Trigger
+* kostenlose Alternative
+* optionales Label
+* Add to Cart
+* Dismiss
+
+Dann Kategorien:
+
+* Fuel
+* Move
+* Recover
+* Mind
+* Programs
+* Hardware
+* Tests später
+
+13.2 Product Detail
+
+Muss enthalten:
+
+* Produktname
+* Partner / Brand
+* Preis
+* Pillar Tags
+* Warum empfohlen?
+* Welche Daten haben Empfehlung ausgelöst?
+* Was ist die kostenlose Alternative?
+* Was sollte beobachtet werden?
+* Evidence Tier
+* Safety Notes
+* Partner Transparency
+* Add to Cart
+* Not relevant
+* Hide similar recommendations
+
+13.3 Cart
+
+* Produkte
+* Preis
+* Wallet Credit
+* Demo Checkout
+* Datenschutz-Hinweis
+* keine Health-Daten an Partner ohne Opt-in
+* Bestätigen
+
+13.4 After Purchase
+
+Nach Kauf:
+
+* „Möchtest du dieses Produkt als Routine hinzufügen?“
+* „Wann willst du es nutzen?“
+* „FoodLoop fragt später nach Feedback.“
+* „Kauf allein verbessert den Score nicht. Nutzung und Ergebnis zählen.“
+
+13.5 Product Feedback
+
+Nach einigen Tagen:
+
+* genutzt?
+* vertragen?
+* hilfreich?
+* Score-Veränderung bemerkt?
+* wieder empfehlen?
+* Notiz
+
+⸻
+
+14. Shop Animationen und Design
+
+Der Shop muss premium wirken, nicht wie Amazon.
+
+Design:
+
+* Apple-like
+* ruhig
+* schwarz-weiß
+* Liquid Glass Cards
+* hochwertige Produktkarten
+* keine lauten Rabattbanner
+* keine roten Sales-Labels
+* keine Countdown-Timer
+* keine aggressiven Popups
+
+Animationen:
+
+* Score-to-Cart Flow Animation
+* Product Cards mit sanftem Hover
+* Recommendation Reason expandiert weich
+* Cart gleitet als Bottom Sheet
+* Wallet Credit animiert dezent
+* Feedback Loop als kleine Datenanimation
+* Produktnutzung fließt als Event zurück in Health Graph
+
+4D-Animation:
+
+Baue eine Visualisierung:
+
+Score Trigger → Product Recommendation → Usage → Feedback → Score Impact
+
+Diese Animation soll zeigen, wie eine Empfehlung nicht beim Kauf endet, sondern in den Health Graph zurückfließt.
+
+⸻
+
+15. Externe Shop- und Produktdaten via API
+
+Baue eine Produktdaten-Abstraktion.
+
+type ProductProvider = {
+  id: string;
+  name: string;
+  type: "affiliate" | "partner_api" | "csv_import" | "manual" | "internal_demo";
+  categories: string[];
+  syncStatus: "active" | "paused" | "error";
+  lastSyncAt?: string;
+};
+
+Baue Services:
+
+* productProviderService
+* partnerCatalogImportService
+* affiliateLinkService
+* productRecommendationService
+* cartService
+* walletCheckoutService
+* productFeedbackService
+* scoreImpactService
+
+Für Replit:
+
+* interne Demo-Produkte bauen
+* CSV/API-Import vorbereiten
+* Affiliate-URL als Feld vorbereiten
+* echte Partnerdaten später anbinden
+
+⸻
+
+16. API-Routen für Shop
+
+Baue oder plane:
+
+GET    /api/shop/home
+GET    /api/shop/products
+GET    /api/shop/products/:id
+GET    /api/shop/recommendations/today
+POST   /api/shop/recommendations/:id/dismiss
+POST   /api/shop/cart/add
+GET    /api/shop/cart
+POST   /api/shop/cart/remove
+POST   /api/shop/checkout/demo
+POST   /api/shop/purchase/:id/usage
+POST   /api/shop/purchase/:id/feedback
+GET    /api/shop/orders
+GET    /api/shop/impact-history
+POST   /api/admin/products/import-demo
+POST   /api/admin/products/sync-provider
+
+⸻
+
+17. Shop Seed-Daten
+
+Erstelle mindestens 60 Demo-Produkte:
+
+Fuel
+
+* Protein
+* Elektrolyte
+* Fiber
+* Meal Kit
+* Healthy Snack
+* Hydration
+* Pre-Workout Meal
+* Post-Workout Meal
+
+Move
+
+* Resistance Band
+* Foam Roller
+* Running Belt
+* Gym Gloves
+* Mobility Ball
+* Training Program
+* Running Plan
+* Strength Plan
+
+Recover
+
+* Sleep Routine Kit
+* Recovery Protocol
+* Breathdown Audio
+* Magnesium optional
+* Blue Light Hygiene Tool
+* Mobility Tool
+* Sauna Voucher
+* NSDR Program
+
+Mind
+
+* Journal
+* Focus Planner
+* Breathwork Program
+* Digital Detox Cards
+* Focus Timer
+* Walk & Talk Voucher
+
+Testing / Hardware später
+
+* Blood Test Placeholder
+* CGM Placeholder
+* Smart Scale
+* EKG Device
+* Wearable Placeholder
+
+Jedes Produkt braucht:
+
+* Bild / Placeholder
+* Preis
+* Kategorie
+* Pillar Tags
+* Trigger Tags
+* Evidence Tier
+* kostenlose Alternative
+* Safety Notes
+* Partner
+
+⸻
+
+18. Shop-Akzeptanzkriterien
+
+Der Shop ist nur fertig, wenn:
+
+* Shop-Empfehlungen aus Score/Pillar-Daten entstehen
+* jede Empfehlung erklärt wird
+* immer kostenlose Alternative sichtbar ist
+* keine Empfehlung wie Werbung wirkt
+* Cart funktioniert
+* Demo Checkout funktioniert
+* Wallet Credit optional funktioniert
+* Kauf erzeugt PurchaseEvent
+* Nutzung erzeugt ProductUsageEvent
+* Feedback erzeugt ScoreImpactEvent
+* Score Engine kann Impact Events berücksichtigen
+* negative Feedbacks reduzieren künftige Empfehlungen
+* Partner erhält keine Gesundheitsdaten ohne Opt-in
+* UI wirkt premium und nicht wie normaler Online-Shop
+* Shop ist mit Fuel, Move, Recover, Mind, Connect und Wallet verbunden
+
+⸻
+
+Finaler Replit-Zusatzauftrag Shop
+
+Erweitere FoodLoop um einen vollständigen Shop als Score-to-Cart Health Commerce Engine. Der Shop darf nicht wie ein normaler Online-Shop funktionieren, sondern muss aus Biological Score, Pillar Scores, AI Coach, Connect-Buchungen, Community-Challenges, Wallet und Nutzerfeedback entstehen. Jede Produktempfehlung braucht einen klaren Trigger, eine Erklärung, eine kostenlose Alternative und eine Datenschutzgrenze. Käufe verbessern den Score nicht automatisch. Erst Nutzung, Feedback und passende Folgedaten können als ScoreImpactEvent in Fuel, Move, Recover oder Mind zurückwirken. Gebuchte Sessions, absolvierte Sessions, abgeschlossene Workouts, Recovery-Protokolle, Mind-Protokolle, Mahlzeitenpläne, Shop-Käufe, Produktnutzung und Community-Challenges müssen alle in den Feedback Loop einfließen. Baue ProductRecommendation, PurchaseEvent, ProductUsageEvent und ScoreImpactEvent. Baue Shop Home, Product Detail, Cart, Demo Checkout, After Purchase Flow und Feedback Flow. Baue interne Demo-Produkte und API-Abstraktionen für spätere Partnerkataloge, Affiliate-Links und CSV/API-Importe. Design muss extrem modern, Apple-like, schwarz-weiß, ruhig, hochwertig, Liquid Glass und mit 4D-artiger Score-to-Cart-to-Score-Animation sein. Keine Diagnosen, keine Heilversprechen, keine Angstkommunikation, keine aggressiven Sales-Mechaniken, keine Datenweitergabe an Partner ohne separates Opt-in. Ziel: Der Shop wird nicht E-Commerce, sondern ein vertrauenswürdiger Health-Action-Layer im FoodLoop Super-App-Ökosystem.

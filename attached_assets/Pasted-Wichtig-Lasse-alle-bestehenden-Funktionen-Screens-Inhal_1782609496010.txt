@@ -1,0 +1,255 @@
+Wichtig: Lasse alle bestehenden Funktionen, Screens, Inhalte, User Flows und App-Logik exakt so, wie sie aktuell sind.
+
+Erfinde keine neuen Features.
+Entferne keine bestehenden Features.
+Ändere keine Funktionsweise.
+Ändere keine Navigation.
+Ändere keine Datenlogik.
+Ändere keine Texte grundlegend.
+Ändere keine Struktur der App.
+
+Deine Aufgabe ist ausschließlich:
+Verbessere das bestehende FoodLoop-Design visuell durch hochwertige 4D-Animationen, Premium-UI, räumliche Effekte, Micro-Interactions und moderne Motion-Design-Elemente.
+
+FoodLoop ist Europe’s Health Super App.
+Das Design muss sich anfühlen wie ein futuristisches Daily Health Command Center, aber die bestehenden Funktionen bleiben unverändert.
+
+Designziel:
+Die App soll hochwertiger, moderner, emotionaler, viraler und professioneller wirken, ohne dass die Funktionalität verändert wird.
+
+Baue designtechnisch folgende Verbesserungen ein:
+
+1. 4D Look & Feel
+
+Verleihe der gesamten App mehr Tiefe durch:
+- räumliche Karten
+- weiche Schatten
+- leichte Parallax-Effekte
+- Layering
+- dezente Glas-Effekte
+- Premium-Glow
+- flüssige Übergänge
+- moderne Health-OS-Ästhetik
+
+Die App soll nicht flach wirken, sondern wie ein hochwertiges, interaktives Health Operating System.
+
+Wichtig:
+Die 4D-Effekte sollen edel und clean sein.
+Nicht überladen.
+Nicht kitschig.
+Nicht wie ein Gaming-Interface.
+Nicht zu viel Neon.
+
+2. 4D Card Design
+
+Alle bestehenden Karten sollen visuell verbessert werden.
+
+Verbessere:
+- Border Radius
+- Schatten
+- Tiefe
+- Layering
+- Glassmorphism
+- dezente Verläufe
+- Premium-Abstände
+- bessere Typografie
+- weichere Card-Hintergründe
+- leichte Hover-/Press-Effekte
+- Swipe-Gefühl
+
+Die Inhalte der Karten bleiben gleich.
+Nur die Darstellung wird hochwertiger.
+
+3. 4D Daily Biological Score
+
+Falls ein Score, Kreis, Status oder Health-Indikator bereits vorhanden ist:
+Verbessere ihn designtechnisch.
+
+Der Score soll:
+- animiert hochzählen
+- als hochwertiger 3D-/4D-Ring wirken
+- Tiefe und Glow haben
+- sanft pulsieren
+- beim Öffnen elegant erscheinen
+- visuell das wichtigste Element des Screens sein
+
+Keine neue Score-Logik bauen.
+Nur die bestehende Darstellung verbessern.
+
+4. 4D Animationen beim Laden
+
+Beim Öffnen der App sollen bestehende Elemente elegant erscheinen:
+
+- Header fährt weich ein
+- Score baut sich animiert auf
+- Cards erscheinen nacheinander
+- Buttons bekommen leichte Motion
+- Icons erscheinen mit sanftem Fade/Scale
+- Listen laden mit Premium-Skeletons
+
+Alles soll schnell, flüssig und hochwertig wirken.
+
+5. 4D Micro-Interactions
+
+Füge Micro-Interactions hinzu, ohne Funktionen zu ändern:
+
+- Buttons skalieren minimal beim Tippen
+- Cards kippen minimal beim Drücken
+- Tabs wechseln weich
+- Icons animieren dezent
+- Fortschrittsbalken füllen sich flüssig
+- Statuspunkte pulsieren leicht
+- Success-Zustände bekommen kurze Glow-Animation
+- Share-/Action-Buttons bekommen Premium-Feedback
+
+Wichtig:
+Micro-Interactions sollen die App teurer und lebendiger wirken lassen, aber nicht stören.
+
+6. 4D Übergänge zwischen Screens
+
+Verbessere die bestehenden Screen-Transitions:
+
+- weiche Fade-Transitions
+- dezente Scale-Transitions
+- Card-Expansion-Effekte
+- Parallax beim Wechseln
+- Bottom-Tab-Animationen
+- Smooth Swipe
+
+Keine Navigation ändern.
+Nur die Übergänge hochwertiger machen.
+
+7. 4D Health Command Center Atmosphäre
+
+Das bestehende Design soll stärker wie ein Health Command Center wirken.
+
+Nutze visuell:
+- dunkle Premium-Flächen
+- helle, klare Karten
+- gesunde Akzentfarben
+- dezente Glow-Highlights
+- starke Typografie
+- ruhige Animationen
+- klare visuelle Hierarchie
+
+FoodLoop soll sich nicht wie eine normale Rezept-, Fitness- oder Tracker-App anfühlen, sondern wie ein Premium Health OS.
+
+8. 4D Fuel / Move / Recover / Mind Darstellung
+
+Falls Fuel, Move, Recover oder Mind bereits als Bereiche, Karten oder Werte vorhanden sind:
+Verbessere nur deren Darstellung.
+
+Nutze:
+- kleine animierte Pillar-Cards
+- Mini-Ringe
+- sanfte Linienanimationen
+- Statusfarben
+- Tiefeneffekte
+- dezente Bewegung
+
+Keine neuen Daten hinzufügen.
+Nur bestehende Werte schöner visualisieren.
+
+9. 4D AI Coach Darstellung
+
+Falls es bereits eine AI-Coach-Card oder Empfehlung gibt:
+Verbessere nur das Design.
+
+Die AI-Coach-Card soll:
+- wie eine Premium-Entscheidungskarte wirken
+- nicht wie ein Standard-Chatbot aussehen
+- mit sanfter Text-Animation erscheinen
+- klare Actions visuell hervorheben
+- hochwertigen Hintergrund und Tiefe haben
+
+Inhalt und Funktion bleiben gleich.
+
+10. 4D Share- und Social-Optik
+
+Falls es bereits Share-Funktionen oder Social-Elemente gibt:
+Verbessere sie visuell.
+
+Die Share-Ansichten sollen:
+- Instagram-/TikTok-tauglicher aussehen
+- starke Typografie haben
+- hochwertige 9:16 Story-Optik bekommen
+- Score, Status oder Health-Fortschritt clean darstellen
+- leichte Motion- und Glow-Effekte bekommen
+
+Keine neuen Share-Funktionen bauen, außer sie existieren bereits.
+Nur bestehende Share-Elemente schöner machen.
+
+11. Premium Typografie
+
+Verbessere die gesamte Typografie:
+
+- stärkere Headlines
+- bessere Größenhierarchie
+- mehr Weißraum
+- klare Labels
+- bessere Lesbarkeit
+- moderne Health-Tech-Ästhetik
+- keine überladenen Textblöcke
+
+Die Texte inhaltlich nicht verändern.
+Nur Darstellung und Hierarchie verbessern.
+
+12. Premium Farb- und Lichtsystem
+
+Verbessere das bestehende Farbsystem:
+
+- FoodLoop-Grün als hochwertiger Akzent
+- dunkles Anthrazit für Premium-Flächen
+- Weiß / Off-White für Klarheit
+- Lime-Highlights sehr sparsam
+- dezente Verläufe
+- leichte Lichtkanten
+- keine billigen Neonfarben
+
+Ziel:
+Modern, gesund, europäisch, vertrauenswürdig, hochwertig.
+
+13. Performance-Regel
+
+Alle 4D-Animationen müssen performant bleiben.
+
+Nutze:
+- native Animationen, wo möglich
+- keine unnötig schweren Effekte
+- keine ruckelnden Animationen
+- keine zu langen Ladezeiten
+- mobile-first Optimierung
+- flüssiges Verhalten auf iPhone
+
+Design darf beeindruckend sein, aber die App muss schnell bleiben.
+
+14. Keine Feature-Änderungen
+
+Ganz wichtig:
+Du darfst keine neuen Kernfunktionen bauen.
+Du darfst keine bestehende Funktion entfernen.
+Du darfst keine bestehenden Flows kaputt machen.
+Du darfst keine App-Logik ändern.
+Du darfst keine neuen Hauptbereiche ergänzen.
+Du darfst keine Dummy-Funktionen hinzufügen, wenn sie nicht schon vorgesehen sind.
+
+Nur:
+Design verbessern.
+Animationen verbessern.
+UI hochwertiger machen.
+4D-Präsentation ergänzen.
+Micro-Interactions einbauen.
+Bestehende Screens schöner machen.
+
+15. Ergebnis
+
+Am Ende soll die App exakt dieselben Funktionen haben wie vorher, aber sich deutlich hochwertiger anfühlen.
+
+Der Nutzer soll denken:
+"Wow, das sieht aus wie eine Premium Health Super App."
+"Das fühlt sich viel moderner an."
+"Das wirkt wie ein echtes Health Command Center."
+"Das könnte auf Instagram oder TikTok viral gehen."
+
+Arbeite wie ein Senior UI/UX Designer, Motion Designer und React Native / Expo Developer.
+Optimiere ausschließlich Design, Animation, Motion, Layout, Typografie und visuelle Qualität.

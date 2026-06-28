@@ -211,7 +211,85 @@ export interface SessionRating {
   intensity?: string;
   bodyAfter?: string;
   improvements?: string[];
+  groupHelped?: boolean; // did the group/setting help? (feeds matching)
+  rebook?: boolean; // would book again? (feeds matching)
   comment?: string;
+  createdAt: number;
+}
+
+/**
+ * Today's activity intensity band, derived deterministically from the score.
+ * The whole Connect-Community-Layer matches people/groups/events to the band,
+ * not just to location.
+ */
+export type IntensityBand = "high" | "easy" | "recovery";
+
+/** Score-driven "what should I do today" recommendation (the Loop's first step). */
+export interface ActivityRecommendation {
+  band: IntensityBand;
+  bandLabel: string; // "High-Performance" | "Easy" | "Recovery"
+  activity: string; // e.g. "45-min Mobility"
+  pillar: PillarKey;
+  category: PartnerCategory;
+  timeHint: string; // e.g. "18:30"
+  why: string; // "Recovery niedrig → sanfte Mobility heute"
+}
+
+/** A community group (Run Club, Mobility/Recovery group, …). */
+export interface CommunityGroup {
+  id: string;
+  name: string;
+  kind: string; // "Run Club" | "Mobility Group" | …
+  category: PartnerCategory;
+  pillar: PillarKey;
+  intensity: IntensityBand;
+  partnerId?: string; // optional venue/partner link
+  members: number;
+  communityMembers: number; // "X aus deiner Community"
+  level: string; // "Alle Level" | "Fortgeschritten"
+  schedule: string; // "Di & Do · 18:30"
+  location: string;
+  privacyNote: string; // what (little) is shared
+}
+
+/** A bookable/attendable community event. */
+export interface CommunityEvent {
+  id: string;
+  title: string;
+  category: PartnerCategory;
+  pillar: PillarKey;
+  intensity: IntensityBand;
+  partnerId?: string;
+  groupId?: string;
+  dayOffset: number; // 0 = heute
+  time: string; // "18:30"
+  durationMin: number;
+  location: string;
+  attendees: number;
+  friendsAttending: number; // people from your community going
+  isPartnerEvent: boolean;
+}
+
+/** An accountability-buddy suggestion (opt-in, privacy-first). */
+export interface Buddy {
+  id: string;
+  name: string;
+  initial: string;
+  goal: string; // shared, self-chosen goal — never health data
+  level: string;
+  city: string;
+  distanceKm: number;
+  sharedActivity: string;
+  matchReason: string;
+}
+
+/** Feedback collected after an event/booking — visibly tunes future matches. */
+export interface EventFeedback {
+  id: string;
+  refId: string; // eventId or bookingId
+  intensityFit: string; // "Zu sanft" | "Genau richtig" | "Zu intensiv"
+  groupHelped: boolean;
+  rebook: boolean;
   createdAt: number;
 }
 
@@ -293,6 +371,9 @@ export interface Challenge {
   participants: number;
   daysLeft: number;
   progress: number; // 0-100
+  category?: PartnerCategory; // links the challenge to bookable activity
+  partnerId?: string; // optional partner sponsoring / hosting the challenge
+  groupId?: string; // optional group the challenge runs with
 }
 
 export interface InvestorMetric {

@@ -39,6 +39,8 @@ export default function RateScreen() {
   const [intensity, setIntensity] = useState<string | null>(null);
   const [body, setBody] = useState<string | null>(null);
   const [tags, setTags] = useState<string[]>([]);
+  const [groupHelped, setGroupHelped] = useState<boolean | null>(null);
+  const [rebook, setRebook] = useState<boolean | null>(null);
   const [comment, setComment] = useState("");
 
   const topPad = Platform.OS === "web" ? 16 : insets.top;
@@ -72,6 +74,8 @@ export default function RateScreen() {
       intensity: intensity ?? undefined,
       bodyAfter: body ?? undefined,
       improvements: tags.length ? tags : undefined,
+      groupHelped: groupHelped ?? undefined,
+      rebook: rebook ?? undefined,
       comment: comment.trim() || undefined,
     });
     router.back();
@@ -132,9 +136,21 @@ export default function RateScreen() {
               <Chips options={BODY_AFTER} selected={body ? [body] : []} onToggle={(t) => setBody(body === t ? null : t)} c={c} />
             </Section>
 
+            <Section label="Hat dir das Gruppen-/Setting-Erlebnis geholfen?" c={c}>
+              <YesNo value={groupHelped} onChange={setGroupHelped} c={c} />
+            </Section>
+
+            <Section label="Würdest du wieder hier buchen?" c={c}>
+              <YesNo value={rebook} onChange={setRebook} c={c} />
+            </Section>
+
             <Section label={tagLabel} c={c}>
               <Chips options={tagPool} selected={tags} onToggle={toggleTag} c={c} />
             </Section>
+
+            <Text style={[styles.loopNote, { color: c.tertiary }]}>
+              Dein Feedback verbessert deine nächsten Connect-Empfehlungen.
+            </Text>
 
             <Section label="Kommentar (optional)" c={c}>
               <TextInput
@@ -204,8 +220,59 @@ function Chips({
   );
 }
 
+function YesNo({
+  value,
+  onChange,
+  c,
+}: {
+  value: boolean | null;
+  onChange: (v: boolean) => void;
+  c: ReturnType<typeof useColors>;
+}) {
+  return (
+    <View style={styles.chipWrap}>
+      {(
+        [
+          [true, "Ja", "check"],
+          [false, "Nein", "x"],
+        ] as [boolean, string, "check" | "x"][]
+      ).map(([v, label, icon]) => {
+        const on = value === v;
+        return (
+          <Pressable
+            key={label}
+            onPress={() => {
+              tapFeedback();
+              onChange(v);
+            }}
+            style={[
+              styles.yesNo,
+              { backgroundColor: on ? c.ink : c.surface, borderColor: on ? c.ink : c.border },
+            ]}
+          >
+            <Feather name={icon} size={15} color={on ? "#fff" : c.secondary} />
+            <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13.5, color: on ? "#fff" : c.secondary }}>
+              {label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
+  loopNote: { fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 17, marginTop: 18 },
+  yesNo: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    paddingHorizontal: 18,
+    paddingVertical: 11,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
   headerRow: { flexDirection: "row", alignItems: "flex-start", gap: 12, marginBottom: 8 },
   eyebrow: { fontFamily: "Inter_600SemiBold", fontSize: 11, letterSpacing: 1.1 },
   title: { fontFamily: "Inter_700Bold", fontSize: 24, letterSpacing: -0.4, marginTop: 6 },

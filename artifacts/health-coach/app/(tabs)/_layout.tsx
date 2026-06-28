@@ -25,12 +25,8 @@ function NativeTabLayout() {
         <Label>Pillars</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="discover">
-        <Icon sf={{ default: "mappin.and.ellipse", selected: "mappin.and.ellipse" }} />
-        <Label>Connect</Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="community">
         <Icon sf={{ default: "person.2", selected: "person.2.fill" }} />
-        <Label>Community</Label>
+        <Label>Connect</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="profile">
         <Icon sf={{ default: "person", selected: "person.fill" }} />
@@ -104,13 +100,6 @@ function ClassicTabLayout() {
         name="discover"
         options={{
           title: "Connect",
-          tabBarIcon: ({ color }) => icon("mappin.and.ellipse", "map-pin", color),
-        }}
-      />
-      <Tabs.Screen
-        name="community"
-        options={{
-          title: "Community",
           tabBarIcon: ({ color }) => icon("person.2", "users", color),
         }}
       />
