@@ -6,8 +6,11 @@
 import { categoryLabelDE } from "./scoreEngine";
 import {
   CoachChip,
+  CoachContextKind,
+  CoachRoleId,
   LifeScoreResult,
   PartnerLocation,
+  PillarKey,
   ProductRecommendation,
   RehabCase,
   RehabEntry,
@@ -34,6 +37,7 @@ const CHIP = {
   toCheckin: { id: "to-checkin", label: "Atemprotokoll", icon: "wind", kind: "route", value: "/checkin" } as CoachChip,
   toConnect: { id: "to-connect", label: "Community & Partner", icon: "users", kind: "route", value: "/discover" } as CoachChip,
   toRehab: { id: "to-rehab", label: "Reha öffnen", icon: "activity", kind: "route", value: "/rehab" } as CoachChip,
+  toPillars: { id: "to-pillars", label: "Säulen ansehen", icon: "grid", kind: "route", value: "/pillars" } as CoachChip,
 };
 
 /**
@@ -69,6 +73,154 @@ export interface RehabCoachContext {
   latestMobility: number | null;
   /** Latest self-reported symmetry (%), null if no entry */
   latestSymmetry: number | null;
+}
+
+// ---------- coach roles (deterministic personas) ----------
+//
+// A role tunes TONE, FOCUS and which levers the Coach leads with — but never
+// the score and never the safety layer. Some roles (rehab, longevity) SHARPEN
+// safety with extra red-/medical-flags so a body-/age-focused persona can never
+// drift into diagnosis. The role is always *referenced* in the reply so the
+// user knows which persona is speaking.
+
+export interface CoachRole {
+  id: CoachRoleId;
+  label: string; // German display name
+  short: string; // one-line tagline for the picker
+  icon: string; // Feather icon
+  focus: PillarKey | null; // pillar this persona emphasises (null = limiting)
+  tone: string; // descriptor (kept for transparency / future LLM prompt)
+  focusLine: string; // role lead referenced in every reply
+  extraMedicalFlags?: string[]; // sharpen the medical-safety net
+}
+
+export const COACH_ROLES: Record<CoachRoleId, CoachRole> = {
+  balanced: {
+    id: "balanced",
+    label: "FoodLoop Coach",
+    short: "Ausgewogen über alle Säulen",
+    icon: "zap",
+    focus: null,
+    tone: "neutral, klar",
+    focusLine: "",
+  },
+  performance: {
+    id: "performance",
+    label: "Performance Coach",
+    short: "Leistung & Belastung steuern",
+    icon: "trending-up",
+    focus: "move",
+    tone: "fokussiert, antreibend",
+    focusLine: "Wir maximieren Leistung — Belastung sauber steuern und Recovery absichern.",
+  },
+  nutrition: {
+    id: "nutrition",
+    label: "Ernährungs-Coach",
+    short: "Protein, Timing, Hydration",
+    icon: "coffee",
+    focus: "fuel",
+    tone: "präzise, pragmatisch",
+    focusLine: "Wir optimieren deine Ernährung — Protein, Timing und Hydration.",
+  },
+  sleep: {
+    id: "sleep",
+    label: "Schlaf-Coach",
+    short: "Schlaf & Erholung priorisieren",
+    icon: "moon",
+    focus: "recover",
+    tone: "ruhig, entlastend",
+    focusLine: "Wir priorisieren Schlaf & Erholung — Routine, Timing und weniger Reize am Abend.",
+  },
+  rehab: {
+    id: "rehab",
+    label: "Reha-Coach",
+    short: "Behutsam zurück zur Belastung",
+    icon: "shield",
+    focus: "recover",
+    tone: "vorsichtig, konservativ",
+    focusLine: "Wir gehen behutsam vor — Belastung dosieren und Beschwerden respektieren. Das ist kein medizinischer Rat.",
+    extraMedicalFlags: ["schmerz", "verletzung", "physio", "reha", "entzündung", "op", "gelenk"],
+  },
+  longevity: {
+    id: "longevity",
+    label: "Longevity-Coach",
+    short: "Langfristig & konsistent",
+    icon: "heart",
+    focus: "recover",
+    tone: "langfristig, gelassen",
+    focusLine: "Wir denken langfristig — Konsistenz schlägt Intensität.",
+    extraMedicalFlags: ["blutdruck", "cholesterin", "vorsorge"],
+  },
+  mental: {
+    id: "mental",
+    label: "Mental-Coach",
+    short: "Fokus & Stressregulation",
+    icon: "smile",
+    focus: "mind",
+    tone: "achtsam, unterstützend",
+    focusLine: "Wir stärken Fokus & Stressregulation — Atmung, Pausen und Schlaf.",
+  },
+  executive: {
+    id: "executive",
+    label: "Executive-Coach",
+    short: "Leistungsfähig unter Druck",
+    icon: "briefcase",
+    focus: "mind",
+    tone: "effizient, direkt",
+    focusLine: "Wir halten dich unter Druck leistungsfähig — Energie und Fokus gezielt managen.",
+  },
+  beginner: {
+    id: "beginner",
+    label: "Einsteiger-Coach",
+    short: "Kleine, machbare Schritte",
+    icon: "user",
+    focus: "move",
+    tone: "geduldig, ermutigend",
+    focusLine: "Wir starten einfach — kleine, machbare Schritte, die du durchhältst.",
+  },
+  athlete: {
+    id: "athlete",
+    label: "Athleten-Coach",
+    short: "Wettkampfniveau & Regeneration",
+    icon: "award",
+    focus: "move",
+    tone: "ambitioniert, strukturiert",
+    focusLine: "Wir trainieren auf Wettkampfniveau — Last, Regeneration und Fuel im Takt.",
+  },
+  weightloss: {
+    id: "weightloss",
+    label: "Abnehm-Coach",
+    short: "Moderates Defizit halten",
+    icon: "activity",
+    focus: "fuel",
+    tone: "motivierend, nachhaltig",
+    focusLine: "Wir halten ein moderates Defizit — Protein hoch, Bewegung konstant.",
+  },
+};
+
+export const COACH_ROLE_ORDER: CoachRoleId[] = [
+  "balanced",
+  "performance",
+  "sleep",
+  "nutrition",
+  "mental",
+  "rehab",
+  "longevity",
+  "athlete",
+  "beginner",
+  "weightloss",
+  "executive",
+];
+
+export function coachRole(id: CoachRoleId): CoachRole {
+  return COACH_ROLES[id] ?? COACH_ROLES.balanced;
+}
+
+/** Prefix a base reply with the active role's lead so it references the persona. */
+function decorateWithRole(res: CoachResponse, roleId: CoachRoleId): CoachResponse {
+  const role = coachRole(roleId);
+  if (!role.focusLine) return res; // balanced → unchanged
+  return { ...res, text: `${role.focusLine}\n\n${res.text}` };
 }
 
 export interface CoachContext {
@@ -209,10 +361,16 @@ const RED_FLAGS = [
 ];
 const MEDICAL_FLAGS = ["diagnose", "medikament", "dosierung", "schwanger", "tumor", "depression"];
 
-export function checkSafety(input: string): "red" | "medical" | "ok" {
+export function checkSafety(
+  input: string,
+  roleId: CoachRoleId = "balanced",
+): "red" | "medical" | "ok" {
   const t = input.toLowerCase();
   if (RED_FLAGS.some((f) => t.includes(f))) return "red";
-  if (MEDICAL_FLAGS.some((f) => t.includes(f))) return "medical";
+  // Role-sharpened medical net: body-/age-focused personas (rehab, longevity)
+  // route extra terms to the medical fallback so they can never give diagnoses.
+  const medicalFlags = [...MEDICAL_FLAGS, ...(coachRole(roleId).extraMedicalFlags ?? [])];
+  if (medicalFlags.some((f) => t.includes(f))) return "medical";
   return "ok";
 }
 
@@ -361,20 +519,43 @@ const SUB_SCORE_QUESTIONS: Record<SubScoreKey, string> = {
   lifestyle: "Wie ist mein Alltag-Rhythmus?",
 };
 
+/** Role-specific lead question prepended to the generic suggestions. */
+const ROLE_QUESTION: Record<CoachRoleId, string | null> = {
+  balanced: null,
+  performance: "Wie steuere ich heute meine Belastung?",
+  nutrition: "Wie treffe ich heute meine Protein- und Fuel-Ziele?",
+  sleep: "Wie verbessere ich heute meinen Schlaf?",
+  rehab: "Wie belaste ich mich heute behutsam?",
+  longevity: "Was bringt mir langfristig am meisten?",
+  mental: "Wie senke ich heute meinen Stress?",
+  executive: "Wie bleibe ich heute fokussiert und energiegeladen?",
+  beginner: "Was ist heute ein einfacher erster Schritt?",
+  athlete: "Wie plane ich Training und Regeneration heute optimal?",
+  weightloss: "Wie halte ich heute mein Defizit, ohne auszubrennen?",
+};
+
 /**
- * Returns suggested Coach questions, enriched with a prompt about the weakest
- * supplementary sub-score when it is below 60. The sub-score question replaces
- * the last static entry so the list length stays constant. Deterministic.
+ * Returns suggested Coach questions. The active role's lead question comes
+ * first; a weak Life Score sub-score replaces the last entry with a targeted
+ * prompt. Deterministic — same inputs → same list.
  */
-export function suggestedQuestions(life?: LifeScoreResult | null): string[] {
-  if (!life) return SUGGESTED_QUESTIONS_BASE;
+export function suggestedQuestions(
+  roleId: CoachRoleId = "balanced",
+  life?: LifeScoreResult | null,
+): string[] {
+  const lead = ROLE_QUESTION[roleId];
+  let base = lead
+    ? [lead, ...SUGGESTED_QUESTIONS_BASE.filter((q) => q !== lead)].slice(0, 4)
+    : [...SUGGESTED_QUESTIONS_BASE];
 
-  const subs = subScoresOf(life);
-  const weakest = [...subs].sort((a, b) => a.score - b.score)[0];
-  if (!weakest || weakest.score >= 60) return SUGGESTED_QUESTIONS_BASE;
-
-  const subQuestion = SUB_SCORE_QUESTIONS[weakest.key];
-  return [...SUGGESTED_QUESTIONS_BASE.slice(0, -1), subQuestion];
+  if (life) {
+    const subs = subScoresOf(life);
+    const weakest = [...subs].sort((a, b) => a.score - b.score)[0];
+    if (weakest && weakest.score < 60) {
+      base = [...base.slice(0, -1), SUB_SCORE_QUESTIONS[weakest.key]];
+    }
+  }
+  return base;
 }
 
 /** Backward-compatible plain-text reply (delegates to the structured generator). */
@@ -535,24 +716,48 @@ function rehabExplanationReply(rehab: RehabCoachContext, score: ScoreResult): Co
   };
 }
 
-/** Structured Coach reply: text + inline action chips. */
+/**
+ * Structured Coach reply: text + inline action chips.
+ *
+ * The optional `roleId` selects a persona that tunes tone, focus and safety —
+ * but never the score. Safety is always evaluated first (role-sharpened), then
+ * the deterministic body is built, then the active role's lead is prefixed so
+ * the reply references the persona. Same role + same inputs → same structure.
+ */
 export function generateCoachResponse(
   question: string,
   score: ScoreResult,
   partners: PartnerLocation[],
   shopRecs: ProductRecommendation[] = [],
+  roleId: CoachRoleId = "balanced",
   life?: LifeScoreResult | null,
   rehabCtx?: RehabCoachContext | null,
 ): CoachResponse {
-  const safety = checkSafety(question);
+  const safety = checkSafety(question, roleId);
   if (safety === "red") return { text: RED_FLAG_RESPONSE, chips: [] };
   if (safety === "medical") return { text: MEDICAL_RESPONSE, chips: [] };
+  return decorateWithRole(
+    buildBaseResponse(question, score, partners, shopRecs, roleId, life, rehabCtx),
+    roleId,
+  );
+}
 
+/** The deterministic reply body (safety already cleared by the caller). */
+function buildBaseResponse(
+  question: string,
+  score: ScoreResult,
+  partners: PartnerLocation[],
+  shopRecs: ProductRecommendation[],
+  roleId: CoachRoleId,
+  life?: LifeScoreResult | null,
+  rehabCtx?: RehabCoachContext | null,
+): CoachResponse {
   const q = question.toLowerCase();
   const recover = score.pillars.recover.score;
   const recoverLow = recover < 60;
   const topNeg = score.drivers.find((d) => d.direction === "negative");
   const match = partners.find((p) => p.matchToday && p.pillar === "recover");
+  const focus = coachRole(roleId).focus;
 
   // Intent: rehab — any question about the active rehab case, the daily
   // recommendation, or why intensity was reduced. The Coach always explains
@@ -715,21 +920,179 @@ export function generateCoachResponse(
     };
   }
 
-  // Intent: most important lever / default
+  // Intent: most important lever / default.
+  // The active role re-weights which lever leads: its focus pillar's actions
+  // are surfaced first (stable sort keeps the algorithmic order otherwise), so
+  // a Sleep Coach leads with Recover, a Performance Coach with Move, etc.
+  const levers = score.drivers
+    .filter((d) => d.direction === "negative" && d.recommendedAction)
+    .map((d, i) => ({ d, i }))
+    .sort((a, b) => {
+      const fa = focus && a.d.pillar === focus ? 0 : 1;
+      const fb = focus && b.d.pillar === focus ? 0 : 1;
+      return fa - fb || a.i - b.i;
+    })
+    .slice(0, 3)
+    .map(({ d }, i) => `${i + 1}. ${d.recommendedAction}`);
   const nudge = life ? weakSubScoreNudge(life) : null;
   return {
     text: [
       dailySummary(score),
       "",
       "Heute sinnvoll:",
-      ...score.drivers
-        .filter((d) => d.direction === "negative" && d.recommendedAction)
-        .slice(0, 3)
-        .map((d, i) => `${i + 1}. ${d.recommendedAction}`),
+      ...levers,
       "",
       recoverLow ? "Heute vermeiden: maximale Intensität und spätes schweres Essen." : "Heute vermeiden: unnötige Volumensteigerung.",
       ...(nudge ? ["", nudge] : []),
     ].join("\n"),
     chips: [CHIP.adjust, CHIP.toScore],
+  };
+}
+
+// ---------- proactive, day-accompanying entries ----------
+//
+// The Coach does not only react — it opens the conversation with a contextual
+// entry that depends on the time of day, the weekday and the active role. All
+// content is DERIVED from the existing score / pillar / driver data (no invented
+// metrics). The kind is chosen deterministically so the same clock + score +
+// role always yields the same entry (testable, offline-safe).
+
+export interface CoachContextEntry {
+  kind: CoachContextKind;
+  title: string; // card headline
+  intro: string; // one-line subtitle for the entry card
+  response: CoachResponse; // the body the user can act on / send into chat
+}
+
+/** Deterministically pick the relevant entry kind from the clock. */
+export function pickContextKind(hour: number, weekday: number): CoachContextKind {
+  if (weekday === 0) return "weekly"; // Sunday → weekly review
+  if (hour < 11) return "morning";
+  if (hour < 14) return "preworkout";
+  if (hour < 18) return "postworkout";
+  return "evening";
+}
+
+const KIND_TITLE: Record<CoachContextKind, string> = {
+  morning: "Guten Morgen — dein Tagesplan",
+  preworkout: "Vor dem Training",
+  postworkout: "Nach dem Training",
+  evening: "Abend-Routine",
+  weekly: "Dein Wochen-Review",
+};
+
+/**
+ * Build the proactive entry for the given clock + score + role. `weekScores`
+ * (optional, last ~7 daily totals) powers the weekly review trend; without it
+ * the review falls back to today's score only.
+ */
+export function coachContextEntry(
+  score: ScoreResult,
+  roleId: CoachRoleId,
+  opts: { hour: number; weekday: number; weekScores?: number[] },
+): CoachContextEntry {
+  const kind = pickContextKind(opts.hour, opts.weekday);
+  const role = coachRole(roleId);
+  const recover = score.pillars.recover.score;
+  const recoverLow = recover < 60;
+  const cat = categoryLabelDE(score.category).toLowerCase();
+
+  // Role-prioritised levers (focus pillar first), same ordering as the chat.
+  const levers = score.drivers
+    .filter((d) => d.direction === "negative" && d.recommendedAction)
+    .map((d, i) => ({ d, i }))
+    .sort((a, b) => {
+      const fa = role.focus && a.d.pillar === role.focus ? 0 : 1;
+      const fb = role.focus && b.d.pillar === role.focus ? 0 : 1;
+      return fa - fb || a.i - b.i;
+    })
+    .map(({ d }) => d.recommendedAction as string);
+
+  let body: CoachResponse;
+  switch (kind) {
+    case "morning":
+      body = {
+        text: [
+          `Dein Score startet bei ${score.total}/100 (${cat}).`,
+          "",
+          "Heute sinnvoll:",
+          ...levers.slice(0, 3).map((a, i) => `${i + 1}. ${a}`),
+        ].join("\n"),
+        chips: [CHIP.toPlan, CHIP.adjust],
+      };
+      break;
+    case "preworkout":
+      body = {
+        text: recoverLow
+          ? [
+              `Recover ist mit ${recover}/100 der limitierende Faktor.`,
+              "",
+              "Vor dem Training:",
+              "1. Statt harter Einheit 25–35 Min Zone 2 oder Mobility.",
+              "2. Intensität bewusst niedrig halten.",
+              "3. Vorher gut hydrieren.",
+            ].join("\n")
+          : [
+              `Gute Bereitschaft (Score ${score.total}/100).`,
+              "",
+              "Vor dem Training:",
+              "1. Geplante Einheit freigeben.",
+              "2. Sauberes Warmup + Mobility.",
+              "3. Vorher leicht essen und hydrieren.",
+            ].join("\n"),
+        chips: [CHIP.toPlan, CHIP.adjust],
+      };
+      break;
+    case "postworkout":
+      body = {
+        text: [
+          "Nach dem Training:",
+          "1. 30–40 g Protein innerhalb von ~2 Stunden.",
+          "2. Kohlenhydrate passend zur Belastung ergänzen.",
+          "3. Hydration mit Elektrolyten auffüllen.",
+        ].join("\n"),
+        chips: [CHIP.toShop, CHIP.why],
+      };
+      break;
+    case "evening":
+      body = {
+        text: [
+          "Abend-Routine für morgen:",
+          "1. Abendessen 2–3 h vor dem Schlafen, eher leicht.",
+          "2. Bildschirme dimmen, Reize runterfahren.",
+          "3. 8-Min-Atemprotokoll und konstante Schlafenszeit.",
+        ].join("\n"),
+        chips: [CHIP.toCheckin, CHIP.toScore],
+      };
+      break;
+    case "weekly":
+    default: {
+      const week = opts.weekScores?.length ? opts.weekScores : [score.total];
+      const avg = Math.round(week.reduce((s, v) => s + v, 0) / week.length);
+      const trend =
+        week.length >= 2
+          ? week[week.length - 1] - week[0] >= 2
+            ? "Dein Score zeigt diese Woche nach oben."
+            : week[0] - week[week.length - 1] >= 2
+              ? "Dein Score ist diese Woche leicht gefallen."
+              : "Dein Score war diese Woche stabil."
+          : "Noch zu wenig Daten für einen Trend.";
+      body = {
+        text: [
+          `Wochenschnitt: ${avg}/100. ${trend}`,
+          "",
+          "Fokus für die neue Woche:",
+          ...levers.slice(0, 2).map((a, i) => `${i + 1}. ${a}`),
+        ].join("\n"),
+        chips: [CHIP.toScore, CHIP.adjust],
+      };
+    }
+  }
+
+  return {
+    kind,
+    title: KIND_TITLE[kind],
+    intro: role.focusLine || "Ausgewogene Begleitung über alle Säulen.",
+    response: decorateWithRole(body, roleId),
   };
 }

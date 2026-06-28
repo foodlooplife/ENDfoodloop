@@ -34,13 +34,19 @@ import { buildShopRecommendations, type ShopContext } from "./shopEngine";
 import {
   buildCoachContext,
   buildRehabCoachContext,
+  checkSafety,
+  coachContextEntry,
   dailySummary,
   explainProductRecommendation,
   generateCoachResponse,
   suggestedQuestions,
-  type RehabCoachContext,
+  COACH_ROLE_ORDER,
+  RED_FLAG_RESPONSE,
+  MEDICAL_RESPONSE,
 } from "./coach";
 import { rehabDailyRecommendation } from "./rehabEngine";
+import type { ScoreDriver } from "./types";
+import type { RehabCoachContext } from "./coach";
 
 const TODAY = "2026-06-28";
 const GATED_NAME = "Partner Recovery Box";
@@ -226,6 +232,7 @@ test("Coach explains the Consistency sub-score when asked about a streak", () =>
     mkScore(),
     [],
     [],
+    "balanced",
     life,
   );
   assert.ok(res.text.includes("Consistency"), "names the Consistency sub-score");
@@ -243,6 +250,7 @@ test("Coach nudges Social toward community/booking when asked", () => {
     mkScore(),
     [],
     [],
+    "balanced",
     life,
   );
   assert.ok(res.text.includes("Social"));
@@ -257,6 +265,7 @@ test("Coach flags an irregular Lifestyle rhythm when asked", () => {
     mkScore(),
     [],
     [],
+    "balanced",
     life,
   );
   assert.ok(res.text.includes("Lifestyle"));
@@ -270,6 +279,7 @@ test("the default lever reply surfaces the weakest sub-score when it is low", ()
     mkScore(),
     [],
     [],
+    "balanced",
     life,
   );
   assert.ok(res.text.includes("Begleit-Score"), "appends a supplementary nudge");
@@ -284,6 +294,7 @@ test("no weak-sub nudge is appended when all sub-scores are healthy", () => {
     mkScore(),
     [],
     [],
+    "balanced",
     life,
   );
   assert.ok(!res.text.includes("Begleit-Score"));
@@ -298,7 +309,7 @@ test("the Coach never changes the score while explaining a sub-score", () => {
   const life = mkLife({ consistency: 20 });
   const score = mkScore();
   const before = score.total;
-  generateCoachResponse("Wie ist meine Konstanz?", score, [], [], life);
+  generateCoachResponse("Wie ist meine Konstanz?", score, [], [], "balanced", life);
   assert.equal(score.total, before, "the score object is untouched");
 });
 
@@ -329,7 +340,7 @@ test("suggestedQuestions without a life score returns the 4 static questions", (
 
 test("suggestedQuestions replaces the last question with a streak prompt when Consistency is the weakest low sub-score", () => {
   const life = mkLife({ consistency: 35, social: 70, lifestyle: 65 });
-  const qs = suggestedQuestions(life);
+  const qs = suggestedQuestions("balanced", life);
   assert.equal(qs.length, 4, "list length stays constant");
   assert.ok(qs.includes("Wie steht es um meinen Streak?"), "includes the consistency question");
   assert.ok(!qs.includes("Warum ist mein Recovery niedrig?"), "replaced the last static entry");
@@ -337,19 +348,19 @@ test("suggestedQuestions replaces the last question with a streak prompt when Co
 
 test("suggestedQuestions injects community question when Social is the weakest low sub-score", () => {
   const life = mkLife({ consistency: 72, social: 28, lifestyle: 68 });
-  const qs = suggestedQuestions(life);
+  const qs = suggestedQuestions("balanced", life);
   assert.ok(qs.includes("Wie ist meine Community-Einbindung?"));
 });
 
 test("suggestedQuestions injects rhythm question when Lifestyle is the weakest low sub-score", () => {
   const life = mkLife({ consistency: 75, social: 70, lifestyle: 42 });
-  const qs = suggestedQuestions(life);
+  const qs = suggestedQuestions("balanced", life);
   assert.ok(qs.includes("Wie ist mein Alltag-Rhythmus?"));
 });
 
 test("suggestedQuestions returns static list when all sub-scores are healthy (≥60)", () => {
   const life = mkLife({ consistency: 80, social: 65, lifestyle: 70 });
-  const qs = suggestedQuestions(life);
+  const qs = suggestedQuestions("balanced", life);
   assert.ok(qs.includes("Warum ist mein Recovery niedrig?"), "unchanged last entry");
   assert.ok(!qs.includes("Wie steht es um meinen Streak?"));
   assert.ok(!qs.includes("Wie ist meine Community-Einbindung?"));
@@ -451,6 +462,7 @@ test("Coach answers a 'Warum heute nur Mobility?' question with the engine's rat
     mkScore(),
     [],
     [],
+    "balanced",
     null,
     rehab,
   );
@@ -465,14 +477,14 @@ test("Coach answers a 'Warum heute nur Mobility?' question with the engine's rat
 
 test("Coach answers a 'Was ist mein Reha-Status?' question deterministically", () => {
   const rehab = mkRehabCtx();
-  const res = generateCoachResponse("Was ist mein Reha-Status?", mkScore(), [], [], null, rehab);
+  const res = generateCoachResponse("Was ist mein Reha-Status?", mkScore(), [], [], "balanced", null, rehab);
   assert.ok(res.text.includes(rehab.phaseLabel), "phase label present");
   assert.ok(res.text.includes(`Woche ${rehab.weeks}`), "week count present");
 });
 
 test("Coach reply never contradicts the engine's load cap", () => {
   const rehab = mkRehabCtx();
-  const res = generateCoachResponse("Warum kein Training?", mkScore(), [], [], null, rehab);
+  const res = generateCoachResponse("Warum kein Training?", mkScore(), [], [], "balanced", null, rehab);
   assert.ok(
     res.text.includes(`${rehab.loadCap} %`),
     "load cap from engine appears verbatim in the reply",
@@ -481,7 +493,7 @@ test("Coach reply never contradicts the engine's load cap", () => {
 
 test("Coach reply includes the engine reasons as bullet points", () => {
   const rehab = mkRehabCtx();
-  const res = generateCoachResponse("Erkläre meine Verletzung", mkScore(), [], [], null, rehab);
+  const res = generateCoachResponse("Erkläre meine Verletzung", mkScore(), [], [], "balanced", null, rehab);
   for (const reason of rehab.reasons) {
     assert.ok(res.text.includes(reason), `reason '${reason}' should appear in reply`);
   }
@@ -489,19 +501,19 @@ test("Coach reply includes the engine reasons as bullet points", () => {
 
 test("Coach includes latest entry values when a daily log exists", () => {
   const rehab = mkRehabCtx({ hasEntry: true, latestPain: 5, latestMobility: 60, latestSymmetry: 55 });
-  const res = generateCoachResponse("Warum nur Mobility?", mkScore(), [], [], null, rehab);
+  const res = generateCoachResponse("Warum nur Mobility?", mkScore(), [], [], "balanced", null, rehab);
   assert.ok(res.text.includes("5/10"), "pain value shown");
   assert.ok(res.text.includes("60 %"), "mobility value shown");
 });
 
 test("Coach prompts to log entry when none exists", () => {
   const rehab = mkRehabCtx({ hasEntry: false, latestPain: null, latestMobility: null, latestSymmetry: null });
-  const res = generateCoachResponse("Warum so wenig Belastung?", mkScore(), [], [], null, rehab);
+  const res = generateCoachResponse("Warum so wenig Belastung?", mkScore(), [], [], "balanced", null, rehab);
   assert.ok(res.text.includes("noch keine Tageswerte"), "prompts to log when no entry");
 });
 
 test("Coach falls through to normal reply when no rehab case is active", () => {
-  const res = generateCoachResponse("Warum kein Training?", mkScore(), [], [], null, null);
+  const res = generateCoachResponse("Warum kein Training?", mkScore(), [], [], "balanced", null, null);
   assert.ok(!res.text.includes("Reha-Modus"), "no rehab framing without an active case");
 });
 
@@ -525,4 +537,96 @@ test("buildCoachContext exposes the rehab snapshot when provided", () => {
 test("buildCoachContext omits rehab when none supplied", () => {
   const ctx = buildCoachContext(mkScore(), mkProfile());
   assert.equal(ctx.rehab, undefined);
+});
+
+// ---------- Coach roles / proactive guidance ----------
+
+function mkDriver(pillar: ScoreDriver["pillar"], action: string): ScoreDriver {
+  return {
+    direction: "negative",
+    pillar,
+    metricKey: `${pillar}_m`,
+    impact: -5,
+    title: `${pillar} schwach`,
+    explanation: "erklärung",
+    recommendedAction: action,
+  };
+}
+
+/** A score with one negative, actionable driver per pillar (stable order). */
+function mkDriverScore(): ScoreResult {
+  const s = mkScore();
+  s.drivers = [
+    mkDriver("recover", "Schlaf priorisieren"),
+    mkDriver("move", "Zone-2-Einheit einplanen"),
+    mkDriver("fuel", "Protein erhöhen"),
+    mkDriver("mind", "Atemübung machen"),
+  ];
+  return s;
+}
+
+const LEVER_QUESTION = "Was ist heute mein wichtigster Hebel?";
+
+test("the same role + inputs produce an identical response (deterministic)", () => {
+  const score = mkDriverScore();
+  const a = generateCoachResponse(LEVER_QUESTION, score, [], [], "performance");
+  const b = generateCoachResponse(LEVER_QUESTION, score, [], [], "performance");
+  assert.equal(a.text, b.text);
+  assert.deepEqual(a.chips, b.chips);
+});
+
+test("the active role re-weights which lever leads", () => {
+  const score = mkDriverScore();
+  // Performance focuses Move → the Move action should lead the lever list.
+  const perf = generateCoachResponse(LEVER_QUESTION, score, [], [], "performance");
+  assert.ok(
+    perf.text.includes("1. Zone-2-Einheit einplanen"),
+    "performance role must surface the Move lever first",
+  );
+  // Nutrition focuses Fuel → the Fuel action should lead instead.
+  const fuel = generateCoachResponse(LEVER_QUESTION, score, [], [], "nutrition");
+  assert.ok(
+    fuel.text.includes("1. Protein erhöhen"),
+    "nutrition role must surface the Fuel lever first",
+  );
+});
+
+test("every role references its focus in proactive + chat replies", () => {
+  const score = mkDriverScore();
+  for (const roleId of COACH_ROLE_ORDER) {
+    const res = generateCoachResponse(LEVER_QUESTION, score, [], [], roleId);
+    assert.ok(res.text.length > 0, `${roleId} must return a reply`);
+    const entry = coachContextEntry(score, roleId, { hour: 8, weekday: 1 });
+    assert.ok(entry.title.length > 0 && entry.response.text.length > 0);
+    assert.ok(suggestedQuestions(roleId).length > 0);
+  }
+});
+
+test("the safety layer fires in every role for red-flag and medical inputs", () => {
+  for (const roleId of COACH_ROLE_ORDER) {
+    assert.equal(checkSafety("Ich habe Brustschmerzen", roleId), "red");
+    assert.equal(checkSafety("Welche Dosierung Medikament?", roleId), "medical");
+    const red = generateCoachResponse("Ich habe Brustschmerzen", mkScore(), [], [], roleId);
+    assert.equal(red.text, RED_FLAG_RESPONSE);
+    const med = generateCoachResponse("Welche Dosierung?", mkScore(), [], [], roleId);
+    assert.equal(med.text, MEDICAL_RESPONSE);
+  }
+});
+
+test("rehab/longevity roles sharpen the medical net beyond the default", () => {
+  // "Gelenkschmerz" is not a default medical flag but rehab adds it.
+  assert.equal(checkSafety("Mein Gelenk tut weh", "balanced"), "ok");
+  assert.equal(checkSafety("Mein Gelenk tut weh", "rehab"), "medical");
+  // Longevity sharpens around preventive-medicine terms.
+  assert.equal(checkSafety("Frage zum Cholesterin", "balanced"), "ok");
+  assert.equal(checkSafety("Frage zum Cholesterin", "longevity"), "medical");
+});
+
+test("proactive entry kind is chosen deterministically from the clock", () => {
+  const score = mkDriverScore();
+  assert.equal(coachContextEntry(score, "balanced", { hour: 8, weekday: 1 }).kind, "morning");
+  assert.equal(coachContextEntry(score, "balanced", { hour: 12, weekday: 1 }).kind, "preworkout");
+  assert.equal(coachContextEntry(score, "balanced", { hour: 16, weekday: 1 }).kind, "postworkout");
+  assert.equal(coachContextEntry(score, "balanced", { hour: 21, weekday: 1 }).kind, "evening");
+  assert.equal(coachContextEntry(score, "balanced", { hour: 10, weekday: 0 }).kind, "weekly");
 });

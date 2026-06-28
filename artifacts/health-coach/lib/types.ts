@@ -545,6 +545,28 @@ export interface CoachMessage {
   chips?: CoachChip[];
 }
 
+/** Selectable AI Coach personas/modes. "balanced" is the neutral default. */
+export type CoachRoleId =
+  | "balanced"
+  | "performance"
+  | "nutrition"
+  | "sleep"
+  | "rehab"
+  | "longevity"
+  | "mental"
+  | "executive"
+  | "beginner"
+  | "athlete"
+  | "weightloss";
+
+/** Time-/context-driven proactive Coach entry kind. */
+export type CoachContextKind =
+  | "morning"
+  | "preworkout"
+  | "postworkout"
+  | "evening"
+  | "weekly";
+
 export interface AuditEntry {
   id: string;
   date: string;

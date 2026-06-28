@@ -24,6 +24,10 @@ import { demoPartners, useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import {
   buildRehabCoachContext,
+  coachContextEntry,
+  coachRole as resolveRole,
+  COACH_ROLE_ORDER,
+  COACH_ROLES,
   dailySummary,
   explainProductRecommendation,
   generateCoachResponse,
@@ -34,6 +38,7 @@ import {
   latestEntry as rehabLatestEntry,
   rehabDailyRecommendation,
 } from "@/lib/rehabEngine";
+import { buildScoreSeries } from "@/lib/scoreEngine";
 import { CoachChip, CoachMessage } from "@/lib/types";
 
 const QUICK: { label: string; icon: React.ComponentProps<typeof Feather>["name"]; value: string }[] = [
@@ -46,7 +51,32 @@ const QUICK: { label: string; icon: React.ComponentProps<typeof Feather>["name"]
 export default function CoachScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const { score, lifeScore, coachMessages, addCoachMessage, shopRecommendations, rehabCase, rehabEntries } = useFoodLoop();
+  const {
+    score,
+    lifeScore,
+    history,
+    coachMessages,
+    addCoachMessage,
+    shopRecommendations,
+    rehabCase,
+    rehabEntries,
+    coachRole,
+    setCoachRole,
+  } = useFoodLoop();
+  const role = resolveRole(coachRole);
+
+  // Proactive, day-accompanying entry — derived from the live score + active
+  // role + the real clock. Deterministic for a given hour/weekday/score/role.
+  const entry = React.useMemo(() => {
+    const now = new Date();
+    const weekScores = buildScoreSeries(history, 7).map((s) => s.total);
+    return coachContextEntry(score, coachRole, {
+      hour: now.getHours(),
+      weekday: now.getDay(),
+      weekScores,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [score, coachRole, history]);
   const { intent, productId } = useLocalSearchParams<{ intent?: string; productId?: string }>();
 
   // Build a compact, read-only rehab snapshot for the Coach when an active
@@ -121,7 +151,7 @@ export default function CoachScreen() {
     setInput("");
     setThinking(true);
     setTimeout(scrollEnd, 80);
-    const res = generateCoachResponse(t, score, demoPartners, shopRecommendations, lifeScore, rehabCtx);
+    const res = generateCoachResponse(t, score, demoPartners, shopRecommendations, coachRole, lifeScore, rehabCtx);
     setTimeout(() => {
       const id = `a_${Date.now()}`;
       liveIds.add(id);
@@ -155,33 +185,88 @@ export default function CoachScreen() {
       >
         <View style={styles.header}>
           <View style={[styles.avatar, { backgroundColor: c.ink }]}>
-            <Feather name="zap" size={18} color="#fff" />
+            <Feather name={role.icon as React.ComponentProps<typeof Feather>["name"]} size={18} color="#fff" />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={{ fontFamily: "Inter_700Bold", fontSize: 22, color: c.ink, letterSpacing: -0.4 }}>
               AI Coach
             </Text>
             <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.tertiary }}>
-              Erklärt deinen Score · stellt keine Diagnosen
+              {role.id === "balanced" ? "Erklärt deinen Score · stellt keine Diagnosen" : `Modus: ${role.label} · ${role.short}`}
             </Text>
           </View>
         </View>
+
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 8, paddingVertical: 2, paddingRight: 8 }}
+          style={{ marginBottom: 18 }}
+          keyboardShouldPersistTaps="handled"
+        >
+          {COACH_ROLE_ORDER.map((rid) => {
+            const r = COACH_ROLES[rid];
+            const active = rid === coachRole;
+            return (
+              <Pressable
+                key={rid}
+                onPress={() => {
+                  if (rid === coachRole) return;
+                  tapFeedback();
+                  setCoachRole(rid);
+                }}
+                style={[
+                  styles.roleChip,
+                  {
+                    backgroundColor: active ? c.ink : c.surface,
+                    borderColor: active ? c.ink : c.border,
+                    borderRadius: c.radius,
+                  },
+                ]}
+              >
+                <Feather name={r.icon as React.ComponentProps<typeof Feather>["name"]} size={13} color={active ? "#fff" : c.secondary} />
+                <Text
+                  style={{
+                    fontFamily: "Inter_600SemiBold",
+                    fontSize: 13,
+                    color: active ? "#fff" : c.ink,
+                  }}
+                >
+                  {r.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
 
         {empty ? (
           <>
             <View style={[styles.summaryCard, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
               <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.secondary, marginBottom: 8, letterSpacing: 0.4 }}>
-                HEUTIGE EINSCHÄTZUNG
+                {entry.title.toUpperCase()}
               </Text>
               <Text style={{ fontFamily: "Inter_500Medium", fontSize: 16, color: c.ink, lineHeight: 24 }}>
-                {dailySummary(score, lifeScore)}
+                {entry.response.text}
               </Text>
+              {entry.response.chips.length > 0 && (
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 14 }}>
+                  {entry.response.chips.map((chip) => (
+                    <Pressable
+                      key={chip.label}
+                      onPress={() => onChip(chip)}
+                      style={[styles.entryChip, { borderColor: c.border, borderRadius: c.radius, backgroundColor: c.background }]}
+                    >
+                      <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.ink }}>{chip.label}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              )}
             </View>
             <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: c.secondary, marginTop: 24, marginBottom: 12 }}>
               Vorschläge
             </Text>
             <View style={{ gap: 10 }}>
-              {suggestedQuestions(lifeScore).map((q, idx) => (
+              {suggestedQuestions(coachRole, lifeScore).map((q, idx) => (
                 <EntryView key={q} delay={120 + idx * 70}>
                   <Pressable
                     onPress={() => send(q)}
@@ -387,6 +472,19 @@ const styles = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 20 },
   avatar: { width: 42, height: 42, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   summaryCard: { padding: 18, borderWidth: StyleSheet.hairlineWidth },
+  roleChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 13,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  entryChip: {
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
   suggestion: {
     flexDirection: "row",
     alignItems: "center",

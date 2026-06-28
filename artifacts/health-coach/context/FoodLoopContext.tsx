@@ -76,6 +76,7 @@ import {
   Booking,
   CartLine,
   CoachMessage,
+  CoachRoleId,
   ConsentBlock,
   DailyCheckin,
   DataSource,
@@ -138,6 +139,7 @@ interface FoodLoopState {
   sources: DataSource[];
   audit: AuditEntry[];
   coachMessages: CoachMessage[];
+  coachRole: CoachRoleId;
   cart: CartLine[];
   purchases: PurchaseEvent[];
   productUsage: ProductUsageEvent[];
@@ -219,6 +221,7 @@ interface FoodLoopState {
   toggleSource: (id: string) => void;
   addCoachMessage: (m: CoachMessage) => void;
   clearCoach: () => void;
+  setCoachRole: (role: CoachRoleId) => void;
   addToCart: (id: string, qty?: number) => void;
   setCartQty: (id: string, qty: number) => void;
   removeFromCart: (id: string) => void;
@@ -296,6 +299,7 @@ interface Persisted {
   rehabEntries: RehabEntry[];
   recoveryConfig: RecoveryConfig;
   recoveryLogs: RecoveryWindowLog[];
+  coachRole: CoachRoleId;
 }
 
 export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
@@ -383,6 +387,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     buildDailyPlan(baseScore),
   );
   const [coachMessages, setCoachMessages] = useState<CoachMessage[]>([]);
+  const [coachRole, setCoachRoleState] = useState<CoachRoleId>("balanced");
   const [cart, setCart] = useState<CartLine[]>([]);
   const [purchases, setPurchases] = useState<PurchaseEvent[]>([]);
   const [productUsage, setProductUsage] = useState<ProductUsageEvent[]>([]);
@@ -694,6 +699,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           if (p.recoveryConfig)
             setRecoveryConfig({ ...DEFAULT_RECOVERY_CONFIG, ...p.recoveryConfig });
           if (p.recoveryLogs?.length) setRecoveryLogs(p.recoveryLogs);
+          if (p.coachRole) setCoachRoleState(p.coachRole);
           if (p.completedPlan?.length) {
             setPlan((prev) =>
               prev.map((a) => ({ ...a, done: p.completedPlan.includes(a.id) })),
@@ -745,11 +751,12 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         rehabEntries,
         recoveryConfig,
         recoveryLogs,
+        coachRole,
         ...patch,
       };
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(() => {});
     },
-    [profile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, checkin, loggedMeals, foodLogs, mealFavorites, fuelIntakes, workoutSessions, runSessions, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs],
+    [profile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, checkin, loggedMeals, foodLogs, mealFavorites, fuelIntakes, workoutSessions, runSessions, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole],
   );
 
   const submitCheckin = useCallback(
@@ -1146,6 +1153,17 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const clearCoach = useCallback(() => setCoachMessages([]), []);
+
+  // Switching the Coach persona clears the conversation so the proactive entry
+  // re-renders in the new role's tone/focus.
+  const setCoachRole = useCallback(
+    (role: CoachRoleId) => {
+      setCoachRoleState(role);
+      setCoachMessages([]);
+      persist({ coachRole: role });
+    },
+    [persist],
+  );
 
   const addToCart = useCallback(
     (id: string, qty = 1) => {
@@ -1554,6 +1572,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const reseed = useCallback(() => {
     setPlan(buildDailyPlan(score));
     setCoachMessages([]);
+    setCoachRoleState("balanced");
     setCart([]);
     setPurchases([]);
     setProductUsage([]);
@@ -1614,6 +1633,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       rehabEntries: [],
       recoveryConfig: DEFAULT_RECOVERY_CONFIG,
       recoveryLogs: [],
+      coachRole: "balanced",
     });
   }, [score, persist]);
 
@@ -1631,6 +1651,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     sources,
     audit,
     coachMessages,
+    coachRole,
     cart,
     purchases,
     productUsage,
@@ -1703,6 +1724,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     toggleSource,
     addCoachMessage,
     clearCoach,
+    setCoachRole,
     addToCart,
     setCartQty,
     removeFromCart,
