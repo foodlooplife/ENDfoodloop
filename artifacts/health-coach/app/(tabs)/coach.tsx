@@ -10,6 +10,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { useSpeech } from "@/hooks/useSpeech";
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -187,6 +188,7 @@ export default function CoachScreen() {
   };
 
   const empty = coachMessages.length === 0;
+  const speech = useSpeech();
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
@@ -306,6 +308,9 @@ export default function CoachScreen() {
                 animate={m.role === "assistant" && liveIds.has(m.id)}
                 onChip={onChip}
                 onTick={scrollEnd}
+                speechAvailable={speech.available}
+                isSpeaking={speech.speakingId === m.id}
+                onSpeak={() => speech.speak(m.id, m.text)}
               />
             ))}
             {thinking ? <ThinkingBubble /> : null}
@@ -373,15 +378,22 @@ function Bubble({
   animate,
   onChip,
   onTick,
+  speechAvailable,
+  isSpeaking,
+  onSpeak,
 }: {
   message: CoachMessage;
   animate: boolean;
   onChip: (chip: CoachChip) => void;
   onTick: () => void;
+  speechAvailable: boolean;
+  isSpeaking: boolean;
+  onSpeak: () => void;
 }) {
   const c = useColors();
   const isUser = message.role === "user";
   const done = useTypewriter(message.text, animate, onTick);
+  const isComplete = !animate || done.complete;
 
   return (
     <View style={{ alignSelf: isUser ? "flex-end" : "flex-start", maxWidth: "88%" }}>
@@ -398,9 +410,38 @@ function Bubble({
         </Text>
       </View>
 
-      {!isUser && message.chips && (!animate || done.complete) ? (
-        <View style={styles.chipRow}>
-          {message.chips.map((chip) => (
+      {!isUser && isComplete ? (
+        <View style={[styles.chipRow, { alignItems: "center" }]}>
+          {speechAvailable && (
+            <Pressable
+              onPress={() => { tapFeedback(); onSpeak(); }}
+              style={({ pressed }) => [
+                styles.chip,
+                styles.speakBtn,
+                {
+                  backgroundColor: isSpeaking ? c.ink : c.surface,
+                  borderColor: isSpeaking ? c.ink : c.border,
+                },
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Feather
+                name={isSpeaking ? "volume-x" : "volume-2"}
+                size={13}
+                color={isSpeaking ? "#fff" : c.secondary}
+              />
+              <Text
+                style={{
+                  fontFamily: "Inter_500Medium",
+                  fontSize: 12,
+                  color: isSpeaking ? "#fff" : c.secondary,
+                }}
+              >
+                {isSpeaking ? "Stop" : "Vorlesen"}
+              </Text>
+            </Pressable>
+          )}
+          {message.chips?.map((chip) => (
             <Pressable
               key={chip.id}
               onPress={() => onChip(chip)}
@@ -518,6 +559,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
+  },
+  speakBtn: {
+    paddingVertical: 6,
+    paddingHorizontal: 10,
   },
   composer: {
     position: "absolute",
