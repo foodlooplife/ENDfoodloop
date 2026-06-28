@@ -1,0 +1,602 @@
+Hier ist der copy-paste-fertige Prompt, damit dein Entwickler/Replit/Manus/Cursor FoodLoop sauber mit Apple Health / HealthKit verbindet und die Daten für Scores, KI-Empfehlungen und den Daily Plan nutzt:
+
+⸻
+
+PROMPT: Apple Health Integration für FoodLoop
+
+Du bist ein erfahrener iOS HealthKit Engineer, Mobile-App-Architekt, Datenschutzexperte und Senior Fullstack Developer.
+
+Baue in FoodLoop eine professionelle Apple Health / HealthKit Integration, damit FoodLoop nach Zustimmung des Nutzers automatisch Gesundheitsdaten aus Apple Health ausliest, normalisiert, speichert, analysiert und für den FoodLoop Life Score, Biological Score, AI Daily Operating Plan, Fuel, Move, Recover und Mind verwendet.
+
+FoodLoop soll nicht wie eine normale Fitness-App einzelne Werte anzeigen, sondern Apple-Health-Daten intelligent in ein geschlossenes Gesundheitsbetriebssystem übersetzen.
+
+⸻
+
+1. Grundprinzip
+
+FoodLoop soll sich nicht heimlich oder automatisch ohne Zustimmung verbinden.
+
+Die App soll beim Onboarding einen hochwertigen Apple-Style Permission Flow zeigen:
+
+„Verbinde Apple Health, damit FoodLoop Schlaf, Aktivität, Herzfrequenz, HRV und Trainingsdaten nutzen kann, um deinen täglichen Plan zu personalisieren.“
+
+Der Nutzer muss aktiv zustimmen.
+
+Nach Zustimmung soll FoodLoop regelmäßig Daten aus Apple Health synchronisieren und für personalisierte Empfehlungen nutzen.
+
+⸻
+
+2. Onboarding Flow
+
+Baue einen eigenen Screen:
+
+Connect Apple Health
+
+Text:
+
+„FoodLoop nutzt Apple Health, um deine Gesundheitsdaten sicher zu verbinden. Deine Daten werden nur mit deiner Zustimmung gelesen und niemals ohne Erlaubnis weitergegeben.“
+
+Der Screen soll zeigen, welche Daten FoodLoop nutzen möchte:
+
+* Schritte
+* aktive Energie
+* Ruheenergie
+* Workouts
+* Herzfrequenz
+* Ruheherzfrequenz
+* HRV
+* Schlafanalyse
+* Atemfrequenz
+* Sauerstoffsättigung
+* Körpertemperatur, falls verfügbar
+* Gewicht
+* Körperfettanteil, falls verfügbar
+* VO2max
+* Trainingsminuten
+* Stehstunden
+* Achtsamkeitsminuten
+* Wasser, falls vorhanden
+* Ernährung, falls vorhanden
+* Blutzucker / Glukose, falls vorhanden
+* Zyklusdaten nur optional und mit separater expliziter Zustimmung
+
+Buttons:
+
+* Connect Apple Health
+* Maybe Later
+
+Nach Klick auf „Connect Apple Health“ öffnet sich der native HealthKit Permission Dialog.
+
+⸻
+
+3. HealthKit Datenpunkte
+
+Implementiere HealthKit Read Permissions für folgende Datentypen, soweit verfügbar:
+
+Activity / Move
+
+* Step Count
+* Distance Walking Running
+* Active Energy Burned
+* Basal Energy Burned
+* Apple Exercise Time
+* Apple Stand Time
+* Flights Climbed
+* Workouts
+* VO2max
+
+Heart / Recovery
+
+* Heart Rate
+* Resting Heart Rate
+* Heart Rate Variability SDNN
+* Walking Heart Rate Average
+* Heart Rate Recovery One Minute
+* Respiratory Rate
+* Oxygen Saturation
+* Wrist Temperature, falls verfügbar
+* Body Temperature, falls verfügbar
+
+Sleep / Recover
+
+* Sleep Analysis
+* Time in Bed
+* Time Asleep
+* Sleep Stages, falls verfügbar:
+    * Core
+    * Deep
+    * REM
+    * Awake
+
+Body / Longevity
+
+* Body Mass
+* Body Fat Percentage
+* Lean Body Mass
+* BMI
+* Waist Circumference, falls verfügbar
+
+Mind
+
+* Mindful Session
+* State of Mind, falls verfügbar
+* Stress wird nicht direkt aus Apple Health gelesen, sondern aus HRV, Schlaf, Ruhepuls, Check-ins und Verhalten abgeleitet.
+
+Nutrition / Fuel
+
+Wenn verfügbar:
+
+* Dietary Energy Consumed
+* Protein
+* Carbohydrates
+* Fat Total
+* Fiber
+* Sugar
+* Water
+* Caffeine
+* Sodium
+* Potassium
+* Vitamin D
+* Magnesium
+* Iron
+* Calcium
+
+Optional / Sensitive
+
+Nur mit separatem Consent:
+
+* Blood Glucose
+* Blood Pressure
+* Menstrual Flow
+* Ovulation Test Result
+* Sexual Activity
+* Symptoms
+* ECG Data, falls verfügbar
+* Lab Results, falls verfügbar
+
+Diese Daten dürfen nicht automatisch ohne zusätzliche Erklärung abgefragt werden.
+
+⸻
+
+4. Technische Umsetzung iOS
+
+Verwende HealthKit.
+
+Prüfe zuerst:
+
+HKHealthStore.isHealthDataAvailable()
+
+Erstelle einen zentralen Service:
+
+HealthKitService
+
+Dieser Service soll enthalten:
+
+* requestAuthorization()
+* fetchTodayActivity()
+* fetchSleepData()
+* fetchHeartMetrics()
+* fetchHRV()
+* fetchWorkouts()
+* fetchBodyMetrics()
+* fetchNutritionData()
+* observeHealthKitChanges()
+* syncHistoricalData()
+* normalizeHealthData()
+* sendToBackendSecurely()
+
+Nutze:
+
+* HKHealthStore
+* HKQuantityType
+* HKCategoryType
+* HKSampleQuery
+* HKStatisticsQuery
+* HKStatisticsCollectionQuery
+* HKObserverQuery
+* HKAnchoredObjectQuery
+* HKWorkoutType
+
+FoodLoop soll nicht nur beim App-Start synchronisieren, sondern auch HealthKit Observer nutzen, damit neue Daten erkannt werden.
+
+⸻
+
+5. Sync-Logik
+
+Baue eine robuste Sync-Architektur.
+
+Initial Sync
+
+Beim ersten Verbinden:
+
+* letzte 30 Tage Aktivitätsdaten
+* letzte 30 Tage Schlafdaten
+* letzte 30 Tage HRV / Herzfrequenz
+* letzte 90 Tage Workouts
+* aktuelle Körperwerte
+* optionale Nutrition-Daten, falls vorhanden
+
+Daily Sync
+
+Mehrmals täglich, wenn App geöffnet wird:
+
+* heutige Schritte
+* aktive Energie
+* Trainingsminuten
+* Workouts
+* HRV
+* Ruhepuls
+* Schlaf der letzten Nacht
+* Atemfrequenz
+* SpO2
+* Gewicht, falls neu
+* Nutrition-Daten, falls vorhanden
+
+Background / Observer Sync
+
+Wenn HealthKit neue Daten meldet:
+
+* neue Samples abrufen
+* deduplizieren
+* normalisieren
+* Scores neu berechnen
+* Daily Plan aktualisieren
+* Nutzer nur bei relevanten Änderungen informieren
+
+⸻
+
+6. Daten-Normalisierung
+
+Alle Apple-Health-Daten müssen normalisiert werden.
+
+Speichere jeden Wert mit:
+
+* user_id
+* source = apple_health
+* metric_type
+* value
+* unit
+* start_time
+* end_time
+* timezone
+* device/source app
+* confidence / quality score
+* created_at
+* updated_at
+* external_id / sample_uuid, falls verfügbar
+
+Deduplizierung:
+
+* keine doppelten Werte speichern
+* gleiche Samples über UUID erkennen
+* bei Konflikten Quelle priorisieren
+* Apple Watch Daten höher gewichten als manuelle Eingaben
+* manuelle Daten markieren
+
+Zeitzonen sauber behandeln.
+
+Alle Zeitstempel in UTC speichern, aber in der App lokal anzeigen.
+
+⸻
+
+7. Backend-Datenmodell
+
+Erstelle Tabellen / Collections:
+
+health_connections
+
+* id
+* user_id
+* provider: apple_health
+* status: connected / disconnected / permission_limited
+* granted_permissions
+* last_sync_at
+* created_at
+* updated_at
+
+health_metrics
+
+* id
+* user_id
+* provider
+* metric_type
+* value
+* unit
+* start_time
+* end_time
+* timezone
+* source_device
+* source_app
+* quality_score
+* external_id
+* metadata_json
+* created_at
+
+daily_health_summary
+
+* id
+* user_id
+* date
+* steps
+* active_energy
+* exercise_minutes
+* stand_hours
+* sleep_duration
+* deep_sleep
+* rem_sleep
+* resting_hr
+* avg_hrv
+* respiratory_rate
+* spo2
+* vo2max
+* workouts_count
+* training_load
+* recovery_index
+* stress_index
+* created_at
+* updated_at
+
+score_inputs
+
+* id
+* user_id
+* date
+* fuel_inputs_json
+* move_inputs_json
+* recover_inputs_json
+* mind_inputs_json
+* data_quality_score
+* missing_data_json
+* created_at
+
+scores
+
+* id
+* user_id
+* date
+* foodloop_life_score
+* biological_score
+* fuel_score
+* move_score
+* recover_score
+* mind_score
+* consistency_score
+* explanation_json
+* created_at
+
+⸻
+
+8. Score-Nutzung
+
+Apple-Health-Daten sollen direkt in die FoodLoop-Scores einfließen.
+
+Move Score nutzt:
+
+* Schritte
+* aktive Energie
+* Workouts
+* Trainingsminuten
+* VO2max
+* Distanz
+* Trainingsfrequenz
+* Herzfrequenzzonen, falls berechenbar
+
+Recover Score nutzt:
+
+* Schlafdauer
+* Schlafqualität
+* Schlafphasen
+* HRV
+* Ruhepuls
+* Atemfrequenz
+* SpO2
+* Körpertemperatur
+* Herzfrequenz-Erholung
+
+Mind Score nutzt:
+
+* HRV-Trend
+* Schlafdefizit
+* Ruhepuls-Trend
+* Achtsamkeitsminuten
+* Check-in
+* Digital Recovery Mode
+* Bildschirmzeit, falls separat verfügbar
+
+Fuel Score nutzt:
+
+* Ernährungseinträge aus Apple Health, falls vorhanden
+* Wasser
+* Koffein
+* Makros
+* Kalorien
+* Mahlzeiten aus FoodLoop Foto-KI
+* Blutglukose, falls vorhanden und erlaubt
+
+⸻
+
+9. AI Daily Operating Plan
+
+Nach jeder relevanten Synchronisierung soll FoodLoop den Tagesplan aktualisieren.
+
+Beispiele:
+
+Wenn HRV niedrig und Ruhepuls hoch:
+
+„Dein Körper zeigt heute erhöhte Belastung. FoodLoop empfiehlt ein lockeres Zone-2-Training oder aktive Erholung statt HIIT.“
+
+Wenn Schlaf schlecht:
+
+„Dein Schlaf war kürzer als deine Baseline. Heute liegt der Fokus auf Recovery, früherem Abendessen und Digital Recovery ab 22:00 Uhr.“
+
+Wenn Schritte niedrig:
+
+„Dir fehlen heute noch 3.200 Schritte bis zu deinem Bewegungsziel. Ein 25-minütiger Spaziergang würde deinen Move Score verbessern.“
+
+Wenn Training hart war:
+
+„Nach deinem intensiven Training gestern empfiehlt FoodLoop heute mehr Protein, ausreichend Hydration und niedrigere Trainingsintensität.“
+
+⸻
+
+10. Privacy & Consent
+
+Baue Datenschutz absolut sauber.
+
+Requirements:
+
+* kein HealthKit-Zugriff ohne aktive Zustimmung
+* klare Erklärung vor dem Apple Permission Dialog
+* einzelne Datenkategorien transparent anzeigen
+* Nutzer kann Verbindung jederzeit trennen
+* Nutzer kann Daten löschen
+* Nutzer kann Daten exportieren
+* keine Weitergabe an Partner ohne separates Opt-in
+* keine Nutzung für Werbung ohne explizite Zustimmung
+* keine individuellen Gesundheitsdaten an Arbeitgeber, Versicherungen oder Partner
+* EU-Hosting
+* Verschlüsselung at rest
+* TLS
+* rollenbasierte Zugriffskontrolle
+* Audit Logs
+
+Settings Screen:
+
+Apple Health Connection
+
+Zeige:
+
+* Connected / Not Connected
+* Last Sync
+* Granted Data Types
+* Sync Now
+* Manage Permissions
+* Disconnect
+* Delete Imported Apple Health Data
+
+⸻
+
+11. UI / UX Anforderungen
+
+Die Apple-Health-Verbindung muss hochwertig wirken.
+
+Screens:
+
+1. Connect Apple Health Onboarding
+2. Permission Explanation
+3. Connection Success
+4. Sync Progress
+5. Data Quality Overview
+6. Daily Summary
+7. Missing Data Hints
+8. Privacy Settings
+
+Beispiel nach erfolgreicher Verbindung:
+
+„Apple Health verbunden. FoodLoop hat deine letzten 30 Tage analysiert und deinen ersten persönlichen Baseline-Report erstellt.“
+
+Zeige danach:
+
+* erste Baseline
+* Schlafdurchschnitt
+* durchschnittliche HRV
+* Ruhepuls
+* Aktivitätsniveau
+* Trainingsfrequenz
+* Datenqualität
+* nächste beste Handlung
+
+⸻
+
+12. Fehlerfälle
+
+Baue saubere Error States:
+
+* Apple Health nicht verfügbar
+* Nutzer lehnt Berechtigung ab
+* nur teilweise Berechtigung
+* keine Daten vorhanden
+* Datenquelle unvollständig
+* Sync fehlgeschlagen
+* HealthKit nicht auf Gerät verfügbar
+* Nutzer nutzt kein Wearable
+* Schlafdaten fehlen
+* HRV fehlt
+
+Beispiel:
+
+„FoodLoop kann deinen Recovery Score noch nicht vollständig berechnen, weil HRV-Daten fehlen. Du kannst trotzdem Schlafdauer, Schritte und Check-ins nutzen.“
+
+⸻
+
+13. Keine falschen medizinischen Aussagen
+
+FoodLoop darf aus Apple-Health-Daten keine Diagnose stellen.
+
+Verwende sichere Formulierungen:
+
+* „dein Trend zeigt“
+* „könnte auf erhöhte Belastung hinweisen“
+* „FoodLoop empfiehlt“
+* „basierend auf deinen verfügbaren Daten“
+* „dies ersetzt keine medizinische Beratung“
+
+Keine Aussagen wie:
+
+* „du bist krank“
+* „du hast Herzprobleme“
+* „du hast Burnout“
+* „du brauchst Medikament X“
+
+⸻
+
+14. MVP-Priorität
+
+Baue zuerst diese Apple-Health-Daten ein:
+
+1. Schritte
+2. Workouts
+3. aktive Energie
+4. Schlafanalyse
+5. Herzfrequenz
+6. Ruheherzfrequenz
+7. HRV
+8. Atemfrequenz
+9. VO2max
+10. Gewicht
+
+Danach erweitern um:
+
+* SpO2
+* Körpertemperatur
+* Ernährung
+* Wasser
+* Koffein
+* Blutzucker
+* Blutdruck
+* Zyklusdaten
+* EKG
+* Labordaten
+
+⸻
+
+15. Ziel
+
+Nach Umsetzung muss FoodLoop Folgendes können:
+
+* Nutzer verbindet Apple Health sauber im Onboarding
+* FoodLoop liest Apple-Health-Daten mit Zustimmung aus
+* FoodLoop normalisiert und speichert Daten
+* FoodLoop erstellt eine persönliche Baseline
+* FoodLoop berechnet Scores
+* FoodLoop aktualisiert den Daily Plan
+* FoodLoop erklärt, warum Empfehlungen entstehen
+* FoodLoop zeigt fehlende Daten transparent
+* Nutzer kann Verbindung verwalten, trennen und Daten löschen
+* Daten werden datenschutzkonform verarbeitet
+
+Das Ziel ist:
+
+Apple Health ist nicht nur eine Datenquelle. Apple Health wird zur Basis des persönlichen FoodLoop Health Operating Systems.
+
+Baue die Integration so, dass FoodLoop täglich automatisch versteht, wie es dem Nutzer geht, und daraus konkrete, personalisierte Handlungen für Fuel, Move, Recover und Mind ableitet.
