@@ -45,7 +45,7 @@ export interface WearableConnectionState {
 export interface WearableConnectOutcome {
   ok: boolean;
   demoMode?: boolean;
-  reason?: "signed_out" | "fetch_error" | "browser_cancelled" | "sync_error" | "not_connected";
+  reason?: "signed_out" | "fetch_error" | "browser_cancelled" | "sync_error" | "not_connected" | "expired";
 }
 
 export interface UseWearableConnect {
@@ -202,11 +202,17 @@ export function useWearableConnect(): UseWearableConnect {
       setBusyProvider(provider);
       try {
         await syncM.mutateAsync({ data: { provider } });
-        invalidate();
         return { ok: true };
-      } catch {
-        return { ok: false, reason: "sync_error" };
+      } catch (err) {
+        // The server marks a connection "expired" (HTTP 409) when its OAuth
+        // token can no longer be refreshed; surface that so the UI can prompt
+        // a reconnect rather than a generic retry.
+        const status = (err as { status?: number } | null)?.status;
+        return { ok: false, reason: status === 409 ? "expired" : "sync_error" };
       } finally {
+        // Always refresh the connection list — on an expired sync the server
+        // has flipped the row's status, which the cards render reactively.
+        invalidate();
         setBusyProvider(null);
       }
     },

@@ -6,6 +6,8 @@
  */
 
 import type { RawSample } from "../normalize";
+import { decryptToken } from "./tokenEncryption";
+import { WearableAuthError } from "./errors";
 
 const BASE_AUTH = "https://api.prod.whoop.com/oauth/oauth2/auth";
 const BASE_TOKEN = "https://api.prod.whoop.com/oauth/oauth2/token";
@@ -104,7 +106,28 @@ export async function refreshWhoopToken(
 }
 
 /**
+ * Refresh a WHOOP connection's access token using its stored (encrypted)
+ * refresh token. Decrypts the refresh token, calls the provider, and returns
+ * the fresh token set. The caller is responsible for persisting the result.
+ *
+ * Throws if no refresh token is stored or the provider rejects the refresh
+ * (revoked token) — callers treat the latter as an expired connection.
+ */
+export async function refreshToken(conn: {
+  refreshTokenEncrypted: string | null;
+}): Promise<WhoopTokens> {
+  if (!conn.refreshTokenEncrypted) {
+    throw new Error("WHOOP connection has no stored refresh token");
+  }
+  const refresh = decryptToken(conn.refreshTokenEncrypted);
+  return refreshWhoopToken(refresh);
+}
+
+/**
  * Fetch recent WHOOP data since `since` (ISO date) and map to canonical samples.
+ *
+ * Throws {@link WearableAuthError} on a 401 so the sync handler can refresh
+ * the token and retry once.
  */
 export async function fetchWhoopSamples(
   accessToken: string,
@@ -123,6 +146,7 @@ export async function fetchWhoopSamples(
     let next: string | null = `${BASE_API}${path}?start=${startTime}&end=${endTime}&limit=25`;
     while (next) {
       const r = await fetch(next, { headers });
+      if (r.status === 401) throw new WearableAuthError("whoop");
       if (!r.ok) break;
       const body = (await r.json()) as {
         records?: unknown[];

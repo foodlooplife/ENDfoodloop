@@ -6,6 +6,8 @@
  */
 
 import type { RawSample } from "../normalize";
+import { decryptToken } from "./tokenEncryption";
+import { WearableAuthError } from "./errors";
 
 const BASE_AUTH = "https://cloud.ouraring.com/oauth/authorize";
 const BASE_TOKEN = "https://api.ouraring.com/oauth/token";
@@ -92,8 +94,29 @@ export async function refreshOuraToken(refreshToken: string): Promise<OuraTokens
 }
 
 /**
+ * Refresh an Oura connection's access token using its stored (encrypted)
+ * refresh token. Decrypts the refresh token, calls the provider, and returns
+ * the fresh token set. The caller is responsible for persisting the result.
+ *
+ * Throws if no refresh token is stored or the provider rejects the refresh
+ * (revoked token) — callers treat the latter as an expired connection.
+ */
+export async function refreshToken(conn: {
+  refreshTokenEncrypted: string | null;
+}): Promise<OuraTokens> {
+  if (!conn.refreshTokenEncrypted) {
+    throw new Error("Oura connection has no stored refresh token");
+  }
+  const refresh = decryptToken(conn.refreshTokenEncrypted);
+  return refreshOuraToken(refresh);
+}
+
+/**
  * Fetch recent Oura data (last 30 days) using the given access token.
  * Maps Oura v2 API responses onto canonical RawSample format.
+ *
+ * Throws {@link WearableAuthError} on a 401 so the sync handler can refresh
+ * the token and retry once.
  */
 export async function fetchOuraSamples(
   accessToken: string,
@@ -107,6 +130,7 @@ export async function fetchOuraSamples(
   async function getJson(path: string): Promise<unknown> {
     const url = `${BASE_API}${path}?start_date=${startDate}&end_date=${endDate}`;
     const r = await fetch(url, { headers });
+    if (r.status === 401) throw new WearableAuthError("oura");
     if (!r.ok) return null;
     return r.json();
   }

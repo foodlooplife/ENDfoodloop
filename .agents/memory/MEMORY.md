@@ -30,3 +30,4 @@
 - [Pillar viz corridor language](pillar-viz-language.md) — pillar detail charts use shared viz.tsx MetricCorridor/ZoneScale/TargetBand; don't reintroduce Sparkline/RdaBar/ProgressBar calorie-counter optics.
 - [Analytics health-key compile guard](analytics-health-key-guard.md) — AnalyticsEventMap health-sounding props rejected at compile time (template-literal substring vs as-const denylist), mirrors runtime sanitizeProps.
 - [Animated component & toast conventions](animated-component-conventions.md) — every animated component honors useReducedMotion (snap static, no repeat/spring); app-wide showToast emitter + ToastHost; EmptyState/ErrorState for data screens.
+- [Wearable token refresh contract](wearable-token-refresh.md) — Oura/WHOOP /wearable-sync auto-refreshes (proactive + 401 reactive retry); refresh failure ⇒ status="expired" + 409 connection_expired; app maps 409→reconnect.

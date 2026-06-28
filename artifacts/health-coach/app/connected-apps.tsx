@@ -206,6 +206,17 @@ export default function ConnectedAppsScreen() {
     tapFeedback();
     const o = await wearable.sync(conn.provider);
     if (!o.ok) {
+      if (o.reason === "expired") {
+        Alert.alert(
+          "Verbindung abgelaufen",
+          `Die Verbindung zu ${conn.name} ist abgelaufen. Bitte verbinde dich erneut, um deine Daten weiter zu synchronisieren.`,
+          [
+            { text: "Später", style: "cancel" },
+            { text: "Erneut verbinden", onPress: () => void onWearableConnect(conn) },
+          ],
+        );
+        return;
+      }
       Alert.alert(conn.name, "Sync fehlgeschlagen. Bitte versuche es erneut.");
     }
   };
@@ -474,6 +485,7 @@ function WearableCard({
   const c = useColors();
   const [expanded, setExpanded] = useState(false);
   const perms = conn.grantedPermissions;
+  const expired = conn.status === "expired";
 
   return (
     <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
@@ -486,6 +498,13 @@ function WearableCard({
           <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 16, color: c.ink }}>{conn.name}</Text>
           {conn.connected ? (
             <StatusDot connected />
+          ) : expired ? (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 3 }}>
+              <Feather name="alert-triangle" size={12} color={c.ink} />
+              <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.ink }}>
+                Verbindung abgelaufen
+              </Text>
+            </View>
           ) : (
             <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary, marginTop: 2 }}>
               {conn.tagline}
@@ -533,6 +552,16 @@ function WearableCard({
           <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
             <ActionButton icon="x-circle" label="Trennen" onPress={onDisconnect} disabled={busy} />
             <ActionButton icon="trash-2" label="Daten löschen" onPress={onDelete} disabled={busy} />
+          </View>
+        </>
+      ) : expired ? (
+        <>
+          <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary, marginTop: 12, lineHeight: 19 }}>
+            Verbindung abgelaufen — erneut verbinden, um deine Daten weiter zu synchronisieren.
+            Bereits importierte Daten bleiben erhalten.
+          </Text>
+          <View style={{ marginTop: 12 }}>
+            <ConnectButton disabled={disabled || busy} busy={busy} onPress={onConnect} />
           </View>
         </>
       ) : (

@@ -29,7 +29,7 @@ import { encryptToken, decryptToken } from "../lib/health/wearable/tokenEncrypti
 import {
   buildOuraAuthUrl,
   exchangeOuraCode,
-  refreshOuraToken,
+  refreshToken as refreshOuraConnection,
   fetchOuraSamples,
   isOuraConfigured,
   OURA_GRANTED_PERMISSIONS,
@@ -37,7 +37,7 @@ import {
 import {
   buildWhoopAuthUrl,
   exchangeWhoopCode,
-  refreshWhoopToken,
+  refreshToken as refreshWhoopConnection,
   fetchWhoopSamples,
   isWhoopConfigured,
   WHOOP_GRANTED_PERMISSIONS,
@@ -59,6 +59,8 @@ import {
   isFitbitConfigured,
   FITBIT_GRANTED_PERMISSIONS,
 } from "../lib/health/wearable/fitbit";
+import { WearableAuthError, ConnectionExpiredError } from "../lib/health/wearable/errors";
+import type { HealthConnection } from "@workspace/db";
 import type { RawSample } from "../lib/health/normalize";
 
 const router: IRouter = Router();
@@ -307,6 +309,128 @@ async function upsertDemoConnection(
   }
 }
 
+/**
+ * Providers with a real live health API + OAuth token refresh. Strava is
+ * intentionally excluded — it has no live integration yet and always falls back
+ * to demo data.
+ */
+type LiveProvider = "oura" | "whoop" | "garmin" | "fitbit";
+
+const LIVE_PROVIDERS: readonly LiveProvider[] = ["oura", "whoop", "garmin", "fitbit"];
+
+function isLiveProvider(provider: string): provider is LiveProvider {
+  return (LIVE_PROVIDERS as readonly string[]).includes(provider);
+}
+
+interface FreshTokens {
+  accessToken: string;
+  refreshToken: string;
+  expiresAt: Date;
+}
+
+/**
+ * Refresh the OAuth tokens for a live connection using the provider-specific
+ * refresh call. Oura/WHOOP expose a `refreshToken(conn)` helper that decrypts
+ * internally; Garmin/Fitbit take the raw refresh token, so we decrypt first.
+ */
+async function refreshProviderTokens(
+  conn: HealthConnection,
+  provider: LiveProvider,
+): Promise<FreshTokens> {
+  switch (provider) {
+    case "oura":
+      return refreshOuraConnection(conn);
+    case "whoop":
+      return refreshWhoopConnection(conn);
+    case "garmin":
+      return refreshGarminToken(decryptToken(conn.refreshTokenEncrypted!));
+    case "fitbit":
+      return refreshFitbitToken(decryptToken(conn.refreshTokenEncrypted!));
+  }
+}
+
+/**
+ * Refresh the stored OAuth token for a live connection (oura/whoop/garmin/
+ * fitbit), persist the new tokens, and return the fresh access token.
+ *
+ * If the refresh itself fails (revoked / expired refresh token) the connection
+ * row is marked `status = "expired"` and a {@link ConnectionExpiredError} is
+ * thrown so the sync handler can respond 409 and the app can prompt a reconnect.
+ */
+async function refreshAndPersist(
+  conn: HealthConnection,
+  provider: LiveProvider,
+): Promise<string> {
+  try {
+    const fresh = await refreshProviderTokens(conn, provider);
+    await db
+      .update(healthConnectionsTable)
+      .set({
+        status: "connected",
+        accessTokenEncrypted: encryptToken(fresh.accessToken),
+        refreshTokenEncrypted: encryptToken(fresh.refreshToken),
+        expiresAt: fresh.expiresAt,
+        updatedAt: new Date(),
+      })
+      .where(eq(healthConnectionsTable.id, conn.id));
+    return fresh.accessToken;
+  } catch (err) {
+    if (err instanceof ConnectionExpiredError) throw err;
+    await db
+      .update(healthConnectionsTable)
+      .set({ status: "expired", updatedAt: new Date() })
+      .where(eq(healthConnectionsTable.id, conn.id));
+    await writeAudit(conn.userId, "health_source_expired", provider).catch(() => {});
+    throw new ConnectionExpiredError(provider);
+  }
+}
+
+/**
+ * Fetch fresh samples from a live connection (oura/whoop/garmin/fitbit),
+ * transparently handling token refresh: proactively when the stored token is
+ * already past its expiry, and reactively on a 401 from the provider API
+ * (refresh + single retry — only Oura/WHOOP surface a {@link WearableAuthError}
+ * on 401 today). Throws {@link ConnectionExpiredError} when the connection can
+ * no longer be refreshed.
+ */
+async function fetchLiveProviderSamples(
+  conn: HealthConnection,
+  provider: LiveProvider,
+  since: string,
+): Promise<RawSample[]> {
+  const fetchSamples = (token: string): Promise<RawSample[]> => {
+    switch (provider) {
+      case "oura":
+        return fetchOuraSamples(token, since);
+      case "whoop":
+        return fetchWhoopSamples(token, since);
+      case "garmin":
+        return fetchGarminSamples(token, since);
+      case "fitbit":
+        return fetchFitbitSamples(token, since);
+    }
+  };
+
+  let accessToken = decryptToken(conn.accessTokenEncrypted!);
+
+  // Proactive refresh when we already know the token is past expiry.
+  if (conn.refreshTokenEncrypted && conn.expiresAt && conn.expiresAt <= new Date()) {
+    accessToken = await refreshAndPersist(conn, provider);
+  }
+
+  try {
+    return await fetchSamples(accessToken);
+  } catch (err) {
+    // Reactive refresh: the provider rejected the token with a 401. Refresh
+    // once and retry the fetch a single time.
+    if (err instanceof WearableAuthError) {
+      const refreshed = await refreshAndPersist(conn, provider);
+      return fetchSamples(refreshed);
+    }
+    throw err;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // HTML pages
 // ---------------------------------------------------------------------------
@@ -454,11 +578,11 @@ router.get("/oauth/callback", async (req, res) => {
       grantedPermissions = WHOOP_GRANTED_PERMISSIONS;
       await upsertConnection(userId, provider, tokens.accessToken, tokens.refreshToken, tokens.expiresAt, grantedPermissions);
     } else if (provider === "garmin") {
-      if (!payload.cv) {
+      if (!stateResult.payload.cv) {
         res.status(400).send(errorPage("Fehlender PKCE-Code. Bitte erneut verbinden."));
         return;
       }
-      const tokens = await exchangeGarminCode(code, callbackUrl, payload.cv);
+      const tokens = await exchangeGarminCode(code, callbackUrl, stateResult.payload.cv);
       samples = await fetchGarminSamples(tokens.accessToken, since);
       grantedPermissions = GARMIN_GRANTED_PERMISSIONS;
       await upsertConnection(userId, provider, tokens.accessToken, tokens.refreshToken, tokens.expiresAt, grantedPermissions);
@@ -579,75 +703,13 @@ router.post("/wearable-sync", requireAuth, requireConsent("wearable_sync"), asyn
     if (!conn.accessTokenEncrypted) {
       // Demo connection (no real token) — import a fresh window of synthetic data
       samples = generateDemoSamples(userId + Date.now(), provider);
+    } else if (isLiveProvider(provider)) {
+      // Live connection (oura/whoop/garmin/fitbit) — fetch with transparent
+      // token refresh (proactive + reactive 401 retry) and expired handling.
+      samples = await fetchLiveProviderSamples(conn, provider, since);
     } else {
-      let accessToken = decryptToken(conn.accessTokenEncrypted);
-
-      // Refresh if expired
-      if (conn.refreshTokenEncrypted && conn.expiresAt && conn.expiresAt <= new Date()) {
-        const refreshToken = decryptToken(conn.refreshTokenEncrypted);
-        if (provider === "oura") {
-          const fresh = await refreshOuraToken(refreshToken);
-          accessToken = fresh.accessToken;
-          await db
-            .update(healthConnectionsTable)
-            .set({
-              accessTokenEncrypted: encryptToken(fresh.accessToken),
-              refreshTokenEncrypted: encryptToken(fresh.refreshToken),
-              expiresAt: fresh.expiresAt,
-              updatedAt: new Date(),
-            })
-            .where(eq(healthConnectionsTable.id, conn.id));
-        } else if (provider === "whoop") {
-          const fresh = await refreshWhoopToken(refreshToken);
-          accessToken = fresh.accessToken;
-          await db
-            .update(healthConnectionsTable)
-            .set({
-              accessTokenEncrypted: encryptToken(fresh.accessToken),
-              refreshTokenEncrypted: encryptToken(fresh.refreshToken),
-              expiresAt: fresh.expiresAt,
-              updatedAt: new Date(),
-            })
-            .where(eq(healthConnectionsTable.id, conn.id));
-        } else if (provider === "garmin") {
-          const fresh = await refreshGarminToken(refreshToken);
-          accessToken = fresh.accessToken;
-          await db
-            .update(healthConnectionsTable)
-            .set({
-              accessTokenEncrypted: encryptToken(fresh.accessToken),
-              refreshTokenEncrypted: encryptToken(fresh.refreshToken),
-              expiresAt: fresh.expiresAt,
-              updatedAt: new Date(),
-            })
-            .where(eq(healthConnectionsTable.id, conn.id));
-        } else if (provider === "fitbit") {
-          const fresh = await refreshFitbitToken(refreshToken);
-          accessToken = fresh.accessToken;
-          await db
-            .update(healthConnectionsTable)
-            .set({
-              accessTokenEncrypted: encryptToken(fresh.accessToken),
-              refreshTokenEncrypted: encryptToken(fresh.refreshToken),
-              expiresAt: fresh.expiresAt,
-              updatedAt: new Date(),
-            })
-            .where(eq(healthConnectionsTable.id, conn.id));
-        }
-      }
-
-      if (provider === "oura") {
-        samples = await fetchOuraSamples(accessToken, since);
-      } else if (provider === "whoop") {
-        samples = await fetchWhoopSamples(accessToken, since);
-      } else if (provider === "garmin") {
-        samples = await fetchGarminSamples(accessToken, since);
-      } else if (provider === "fitbit") {
-        samples = await fetchFitbitSamples(accessToken, since);
-      } else {
-        // strava: demo data only (no live health API integration)
-        samples = generateDemoSamples(userId, provider);
-      }
+      // strava: demo data only (no live health API integration)
+      samples = generateDemoSamples(userId, provider);
     }
 
     const { metricsNormalized, daysAffected, scoresRecomputed } = await runImportPipeline(userId, provider, samples);
@@ -671,6 +733,15 @@ router.post("/wearable-sync", requireAuth, requireConsent("wearable_sync"), asyn
       }),
     );
   } catch (err) {
+    if (err instanceof ConnectionExpiredError) {
+      req.log?.warn({ provider }, "wearable token refresh failed — connection marked expired");
+      res.status(409).json({
+        error: "connection_expired",
+        message: "Verbindung abgelaufen — erneut verbinden",
+        provider,
+      });
+      return;
+    }
     req.log?.error({ err, provider }, "wearable sync failed");
     res.status(500).json({ error: "sync_failed", message: "Sync fehlgeschlagen" });
   }
