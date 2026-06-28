@@ -59,6 +59,7 @@ export function VoiceCaptureBar({ onTranscript, autoStart = false }: Props) {
   const [processing, setProcessing] = useState(false);
   const [hidden, setHidden] = useState(Platform.OS === "web");
   const [showDisclaimer, setShowDisclaimer] = useState(false);
+  const [unavailable, setUnavailable] = useState(false);
   const autoStartHandled = useRef(false);
 
   const elapsed = Math.floor(elapsedMs / 1000);
@@ -101,7 +102,11 @@ export function VoiceCaptureBar({ onTranscript, autoStart = false }: Props) {
       });
 
       if (res.status === 503) {
-        setHidden(true);
+        setUnavailable(true);
+        setTimeout(() => {
+          setUnavailable(false);
+          setHidden(true);
+        }, 2000);
         return;
       }
 
@@ -142,7 +147,14 @@ export function VoiceCaptureBar({ onTranscript, autoStart = false }: Props) {
         onDismiss={() => setShowDisclaimer(false)}
       />
 
-      {processing ? (
+      {unavailable ? (
+        <View style={[styles.processingRow, { backgroundColor: c.surfaceSunken, borderRadius: c.radius }]}>
+          <Feather name="mic-off" size={14} color={c.secondary} />
+          <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary }}>
+            Sprachsteuerung nicht verfügbar
+          </Text>
+        </View>
+      ) : processing ? (
         <View style={[styles.processingRow, { backgroundColor: c.surfaceSunken, borderRadius: c.radius }]}>
           <ActivityIndicator size="small" color={c.ink} />
           <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary }}>
