@@ -61,6 +61,14 @@ const PILLAR_WEIGHTS: Record<PillarKey, number> = {
   mind: 0.15,
 };
 
+const REQUIRED_PILLAR_KEYS: PillarKey[] = ["recover", "move", "fuel", "mind"];
+
+/** True only when the server returned a score for every pillar the UI renders. */
+function hasAllPillars(pillars: ServerScorePillar[]): boolean {
+  const present = new Set(pillars.map((p) => p.key));
+  return REQUIRED_PILLAR_KEYS.every((k) => present.has(k));
+}
+
 function fromExplanation(exp: ScoreExplanation): {
   pillars: ServerScorePillar[];
   drivers: ServerScoreDriver[];
@@ -152,6 +160,17 @@ export function useServerScore(): ServerScore {
     const exp = explanationQ.data;
     if (enabled && exp) {
       const { pillars, drivers } = fromExplanation(exp);
+      if (!hasAllPillars(pillars)) {
+        // Server resolved with an incomplete pillar set (cold-start race or a
+        // partial/500 payload). Switching to "server" here would render an orb
+        // and pillar rows full of 0s. Stay on the deterministic demo data and
+        // warn instead of silently showing a wrong score.
+        console.warn(
+          "[useServerScore] server explanation missing pillar keys; staying on demo. got:",
+          pillars.map((p) => p.key),
+        );
+        return demoShape(demo.score, demoTrend, demo.recommendations);
+      }
       return {
         source: "server",
         loading: explanationQ.isLoading || historyQ.isLoading || recsQ.isLoading,
