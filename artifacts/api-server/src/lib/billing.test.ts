@@ -38,44 +38,20 @@ const { dbExecuteMock, dbUpdateChain, dbSelectChain, dbInsertChain } =
     const dbExecuteMock = vi.fn<() => Promise<{ rows: unknown[] }>>();
 
     const dbUpdateChain = {
-      set: vi.fn().mockReturnThis() as unknown as { set: unknown; where: unknown },
-      where: vi.fn().mockResolvedValue(undefined) as unknown as { set: unknown; where: unknown },
+      set: vi.fn().mockReturnThis(),
+      where: vi.fn().mockResolvedValue(undefined),
     };
 
     const dbInsertChain = {
-      values: vi.fn().mockResolvedValue(undefined) as unknown as {
-        values: unknown;
-        onConflictDoUpdate: unknown;
-        returning: unknown;
-      },
-      onConflictDoUpdate: vi.fn().mockReturnThis() as unknown as {
-        values: unknown;
-        onConflictDoUpdate: unknown;
-        returning: unknown;
-      },
-      returning: vi.fn().mockResolvedValue([]) as unknown as {
-        values: unknown;
-        onConflictDoUpdate: unknown;
-        returning: unknown;
-      },
+      values: vi.fn().mockResolvedValue(undefined),
+      onConflictDoUpdate: vi.fn().mockReturnThis(),
+      returning: vi.fn().mockResolvedValue([]),
     };
 
     const dbSelectChain = {
-      from: vi.fn().mockReturnThis() as unknown as {
-        from: unknown;
-        where: unknown;
-        limit: unknown;
-      },
-      where: vi.fn().mockReturnThis() as unknown as {
-        from: unknown;
-        where: unknown;
-        limit: unknown;
-      },
-      limit: vi.fn().mockResolvedValue([]) as unknown as {
-        from: unknown;
-        where: unknown;
-        limit: unknown;
-      },
+      from: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+      limit: vi.fn().mockResolvedValue([]),
     };
 
     return { dbExecuteMock, dbUpdateChain, dbSelectChain, dbInsertChain };
@@ -465,6 +441,11 @@ function makeExpiredStoreUser() {
     name: "Expired Store",
     entitlement: "athlete" as EntitlementTier,
     role: "user" as const,
+    dateOfBirth: null,
+    gender: null,
+    height: null,
+    timezone: null,
+    country: null,
     stripeCustomerId: null,
     stripeSubscriptionId: null,
     storeEntitlement: "athlete" as EntitlementTier,

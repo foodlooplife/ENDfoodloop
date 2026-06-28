@@ -908,7 +908,7 @@ function FuelFeatures({
                     {m.protein}g Protein · {m.fiber}g Ballast. · {m.calories} kcal
                   </Text>
                 </View>
-                <Pressable onPress={() => { tapFeedback(); removeMeal(m.id); }} hitSlop={8}>
+                <Pressable onPress={() => { tapFeedback(); removeMeal(m.id); }} hitSlop={8} accessibilityRole="button" accessibilityLabel={`${m.name} entfernen`}>
                   <Feather name="x" size={18} color={c.tertiary} />
                 </Pressable>
               </View>
@@ -1403,7 +1403,7 @@ function HydrationTracker({ today }: { today: DayMetrics }) {
           {todays.map((i) => (
             <View key={i.id} style={[styles.loggedRow, { backgroundColor: c.surfaceSunken }]}>
               <Text style={[styles.loggedName, { color: c.ink, flex: 1 }]}>{i.label}</Text>
-              <Pressable onPress={() => { tapFeedback(); removeFuelIntake(i.id); }} hitSlop={8}>
+              <Pressable onPress={() => { tapFeedback(); removeFuelIntake(i.id); }} hitSlop={8} accessibilityRole="button" accessibilityLabel={`${i.label} entfernen`}>
                 <Feather name="x" size={17} color={c.tertiary} />
               </Pressable>
             </View>
@@ -1452,7 +1452,7 @@ function CaffeineTracker({ today, recoverScore }: { today: DayMetrics; recoverSc
           {todays.map((i) => (
             <View key={i.id} style={[styles.loggedRow, { backgroundColor: c.surfaceSunken }]}>
               <Text style={[styles.loggedName, { color: c.ink, flex: 1 }]}>{i.label} · {i.amount} mg</Text>
-              <Pressable onPress={() => { tapFeedback(); removeFuelIntake(i.id); }} hitSlop={8}>
+              <Pressable onPress={() => { tapFeedback(); removeFuelIntake(i.id); }} hitSlop={8} accessibilityRole="button" accessibilityLabel={`${i.label} entfernen`}>
                 <Feather name="x" size={17} color={c.tertiary} />
               </Pressable>
             </View>
@@ -2652,6 +2652,8 @@ function HistoryTab({ pk }: { pk: PillarKey }) {
             }}
             hitSlop={8}
             style={({ pressed }) => [styles.histDel, { opacity: pressed ? 0.6 : 1 }]}
+            accessibilityRole="button"
+            accessibilityLabel="Eintrag entfernen"
           >
             <Feather name="x" size={16} color={c.tertiary} />
           </Pressable>

@@ -521,6 +521,8 @@ export default function CoachScreen() {
             <Pressable
               onPress={() => send(input)}
               style={[styles.sendBtn, { backgroundColor: input.trim() ? c.ink : c.surfaceSunken }]}
+              accessibilityRole="button"
+              accessibilityLabel="Nachricht senden"
             >
               <Feather name="arrow-up" size={18} color={input.trim() ? "#fff" : c.tertiary} />
             </Pressable>

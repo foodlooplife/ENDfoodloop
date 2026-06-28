@@ -767,6 +767,8 @@ function PaymentFailureBanner({ onNavigate }: { onNavigate: (r: string) => void 
           }}
           hitSlop={12}
           style={{ padding: 4 }}
+          accessibilityRole="button"
+          accessibilityLabel="Hinweis ausblenden"
         >
           <Feather name="x" size={16} color={withAlpha("#FFFFFF", 0.5)} />
         </Pressable>

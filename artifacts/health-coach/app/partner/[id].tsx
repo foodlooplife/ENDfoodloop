@@ -117,13 +117,25 @@ export default function PartnerScreen() {
       >
         {/* Nav bar: back (left) + name (center) + share (right) */}
         <View style={styles.nav}>
-          <Pressable onPress={() => router.back()} hitSlop={10} style={styles.navBtn}>
+          <Pressable
+            onPress={() => router.back()}
+            hitSlop={10}
+            style={styles.navBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Zurück"
+          >
             <Feather name="chevron-left" size={22} color={c.ink} />
           </Pressable>
           <Text style={[styles.navTitle, { color: c.ink }]} numberOfLines={1}>
             {partner.name}
           </Text>
-          <Pressable onPress={onShare} hitSlop={10} style={styles.navBtn}>
+          <Pressable
+            onPress={onShare}
+            hitSlop={10}
+            style={styles.navBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Partner teilen"
+          >
             <Feather name="share" size={19} color={c.ink} />
           </Pressable>
         </View>

@@ -42,20 +42,20 @@ const { dbExecuteMock, dbSelectChain, dbInsertChain, dbUpdateChain } =
     const dbExecuteMock = vi.fn<() => Promise<{ rows: unknown[] }>>();
 
     const dbUpdateChain = {
-      set: vi.fn().mockReturnThis() as unknown as typeof dbUpdateChain,
-      where: vi.fn().mockResolvedValue(undefined) as unknown as typeof dbUpdateChain,
+      set: vi.fn().mockReturnThis(),
+      where: vi.fn().mockResolvedValue(undefined),
     };
 
     const dbInsertChain = {
-      values: vi.fn().mockResolvedValue(undefined) as unknown as typeof dbInsertChain,
-      onConflictDoUpdate: vi.fn().mockReturnThis() as unknown as typeof dbInsertChain,
-      returning: vi.fn().mockResolvedValue([]) as unknown as typeof dbInsertChain,
+      values: vi.fn().mockResolvedValue(undefined),
+      onConflictDoUpdate: vi.fn().mockReturnThis(),
+      returning: vi.fn().mockResolvedValue([]),
     };
 
     const dbSelectChain = {
-      from: vi.fn().mockReturnThis() as unknown as typeof dbSelectChain,
-      where: vi.fn().mockReturnThis() as unknown as typeof dbSelectChain,
-      limit: vi.fn().mockResolvedValue([]) as unknown as typeof dbSelectChain,
+      from: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+      limit: vi.fn().mockResolvedValue([]),
     };
 
     return { dbExecuteMock, dbSelectChain, dbInsertChain, dbUpdateChain };
