@@ -1,0 +1,558 @@
+Hier ist der fertige Prompt für Replit/Manus/Claude für das Running Feature im Pillar Move:
+
+Baue im FoodLoop-System unter dem Pillar Move ein vollständiges, modernes und professionelles Running Feature ein.
+
+Ziel: FoodLoop soll nicht nur Läufe tracken, sondern dem Nutzer ein intelligentes, personalisiertes Running-System bieten, das Training, Regeneration, Belastung, Ernährung, mentale Stärke und Fortschritt miteinander verbindet. Das Running Feature soll so hochwertig wirken wie eine Kombination aus Strava, Adidas Running, Garmin Coach, Apple Fitness und WHOOP — aber im FoodLoop-Stil: moderner, klarer, personalisierter und stärker mit dem gesamten Gesundheitsprofil verbunden.
+
+Grundidee
+
+Das Running Feature soll im Pillar Move als eigener Bereich erscheinen:
+
+Move → Running
+
+Der Nutzer kann dort Läufe aufzeichnen, Laufpläne erhalten, Fortschritte analysieren, Ziele setzen und seine Laufbelastung mit Recovery, Schlaf, HRV, Ernährung und mentalem Zustand verbinden.
+
+FoodLoop soll dem Nutzer nicht nur sagen, wie weit er gelaufen ist, sondern auch:
+
+* ob der Lauf heute sinnvoll war
+* wie stark der Körper belastet wurde
+* ob die Intensität zur Erholung passt
+* wie sich Schlaf, Stress und Ernährung auf den Lauf ausgewirkt haben
+* wie der nächste Lauf angepasst werden sollte
+* wie der Nutzer gesünder, schneller und verletzungsfreier läuft
+
+Hauptfunktionen
+
+Baue folgende Funktionen ein:
+
+1. Lauftracking
+
+Der Nutzer kann einen Lauf direkt in FoodLoop starten.
+
+Erfasst werden sollen:
+
+* Distanz
+* Dauer
+* Pace
+* aktuelle Pace
+* Durchschnittspace
+* Herzfrequenz
+* Herzfrequenzzonen
+* Kalorien
+* Höhenmeter
+* Route per GPS
+* Schrittfrequenz/Cadence
+* Schrittlänge
+* Split-Zeiten pro Kilometer
+* Wetterdaten
+* Tageszeit
+* gefühlte Anstrengung nach dem Lauf
+* Stimmung nach dem Lauf
+* optional: Laufuntergrund, Schuhe, Schmerzlevel
+
+Das Tracking soll sehr sauber, modern und übersichtlich dargestellt werden.
+
+2. GPS-Karte
+
+Baue eine moderne Kartenansicht ein.
+
+Anforderungen:
+
+* Live-Route während des Laufes
+* fertige Route nach dem Lauf
+* Kilometer-Markierungen
+* Pace-Farbverlauf entlang der Route
+* Höhenprofil
+* Start- und Zielpunkt
+* Datenschutzmodus, damit Start/Ziel in der Nähe des Wohnortes ausgeblendet werden können
+* Option: Route teilen
+* Option: Route als Favorit speichern
+
+Die Karte soll modern und clean wirken, nicht überladen.
+
+3. Running Dashboard
+
+Erstelle ein eigenes Running Dashboard innerhalb von Move.
+
+Es soll anzeigen:
+
+* letzte Läufe
+* Wochenkilometer
+* Monatskilometer
+* Gesamtstrecke
+* aktuelle Laufserie
+* persönliche Bestzeiten
+* VO2max-Schätzung
+* durchschnittliche Pace
+* Trainingsbelastung
+* Recovery-Status
+* Verletzungsrisiko
+* nächste empfohlene Einheit
+* Fortschritt zum Ziel
+
+Das Dashboard soll im modernen Apple-Design aufgebaut sein: große Karten, klare Typografie, sanfte Animationen, schwarz-weiß, Premium-Look.
+
+4. Personalisierte Laufpläne
+
+FoodLoop soll intelligente Laufpläne erstellen können.
+
+Der Nutzer wählt ein Ziel:
+
+* 5 km schaffen
+* 5 km schneller laufen
+* 10 km schaffen
+* Halbmarathon
+* Marathon
+* Fettverbrennung
+* allgemeine Ausdauer
+* Wiedereinstieg nach Pause
+* Lauftraining für Anfänger
+* Lauftraining für Fortgeschrittene
+* Regeneration nach Verletzung
+
+Danach fragt FoodLoop wichtige Informationen ab:
+
+* aktuelles Lauflevel
+* verfügbare Trainingstage pro Woche
+* bevorzugte Lauftage
+* maximale Zeit pro Einheit
+* Zieltermin optional
+* Verletzungshistorie
+* aktuelles Stresslevel
+* Schlafqualität
+* vorhandene Wearable-Daten
+* aktuelles Gewicht optional
+* Trainingsumgebung
+* Zielmotivation
+
+Auf Basis dieser Daten erstellt die KI einen adaptiven Laufplan.
+
+5. Adaptive KI-Anpassung
+
+Der Laufplan darf nicht statisch sein.
+
+FoodLoop muss den Plan täglich anpassen anhand von:
+
+* Schlafqualität
+* HRV
+* Ruhepuls
+* Muskelkater
+* Stresslevel
+* vorherigem Training
+* Trainingsbelastung
+* subjektivem Check-in
+* Krankheitssignalen
+* verpassten Einheiten
+* Wetter
+* verfügbarer Zeit
+* Biological Score
+
+Beispiele:
+
+* Wenn HRV niedrig und Schlaf schlecht ist: Lauf in Zone 2 oder Recovery Walk statt Intervalltraining.
+* Wenn der Nutzer sehr gut erholt ist: geplante Einheit kann normal oder leicht progressiv durchgeführt werden.
+* Wenn der Nutzer Schmerzen angibt: Belastung reduzieren und Mobility/Rehab empfehlen.
+* Wenn der Nutzer eine Einheit verpasst: Plan automatisch neu kalibrieren.
+* Wenn Hitze oder schlechtes Wetter erkannt wird: Warnung und Alternative anzeigen.
+
+6. Trainingsarten
+
+Das Running Feature soll verschiedene Laufeinheiten unterstützen:
+
+* Easy Run
+* Zone 2 Run
+* Long Run
+* Tempo Run
+* Intervalle
+* Fartlek
+* Hill Sprints
+* Recovery Run
+* Progression Run
+* Race Pace Run
+* Techniktraining
+* Lauf-ABC
+* Warm-up
+* Cool-down
+* Mobility nach dem Lauf
+
+Jede Einheit soll klar erklärt werden:
+
+* Ziel der Einheit
+* Dauer
+* Intensität
+* Ziel-Herzfrequenzzone
+* Pace-Bereich
+* Warm-up
+* Hauptteil
+* Cool-down
+* Hinweis, wann man abbrechen oder reduzieren sollte
+
+7. Herzfrequenzzonen
+
+Baue ein System für Herzfrequenzzonen ein:
+
+* Zone 1: sehr leicht
+* Zone 2: Grundlagenausdauer
+* Zone 3: moderat
+* Zone 4: hart
+* Zone 5: maximal
+
+FoodLoop soll die Zonen automatisch berechnen können anhand von:
+
+* maximaler Herzfrequenz
+* Ruhepuls
+* Alter
+* Wearable-Daten
+* bisherigen Läufen
+
+Wenn keine Daten vorhanden sind, soll FoodLoop mit geschätzten Werten starten und diese später durch echte Daten verbessern.
+
+8. Laufanalyse nach dem Training
+
+Nach jedem Lauf soll FoodLoop eine intelligente Analyse erstellen.
+
+Die Analyse soll enthalten:
+
+* Was war gut?
+* Was war auffällig?
+* Wie war die Belastung?
+* Welche Herzfrequenzzonen wurden getroffen?
+* War die Pace stabil?
+* Gab es Einbruch ab einem bestimmten Kilometer?
+* War der Lauf im Verhältnis zur Recovery sinnvoll?
+* Wie beeinflusst der Lauf den nächsten Trainingsplan?
+* Was sollte der Nutzer beim nächsten Mal beachten?
+
+Beispiel:
+
+„Dein Lauf war heute solide, aber deine Herzfrequenz ist ab Kilometer 4 deutlich gestiegen, obwohl deine Pace gleich geblieben ist. Das kann auf Ermüdung, Hitze, Stress oder unzureichende Erholung hinweisen. Für morgen empfiehlt FoodLoop eine lockere Recovery-Einheit oder Mobility statt intensiver Belastung.“
+
+9. Verletzungsprävention
+
+Baue eine Verletzungspräventionslogik ein.
+
+FoodLoop soll erkennen:
+
+* zu schnelle Steigerung der Wochenkilometer
+* zu viele intensive Einheiten
+* zu wenig Erholung
+* niedrige HRV
+* schlechter Schlaf
+* wiederholtes Schmerzlevel
+* hohe Trainingsbelastung
+* starke Pace-Abfälle
+* zu wenig Krafttraining
+* einseitige Belastung
+
+Dann soll FoodLoop Empfehlungen geben:
+
+* Belastung reduzieren
+* Mobility einbauen
+* Krafttraining für Läufer vorschlagen
+* Pausentag empfehlen
+* Schuhe wechseln, wenn viele Kilometer erreicht sind
+* Warnung bei wiederkehrenden Schmerzen
+* Hinweis auf ärztliche/physiotherapeutische Abklärung bei anhaltenden Beschwerden
+
+Wichtig: FoodLoop darf keine Diagnose stellen.
+
+10. Integration mit anderen Pillars
+
+Das Running Feature muss mit allen FoodLoop Pillars verbunden sein.
+
+Fuel
+
+* Ernährungsempfehlungen vor und nach dem Lauf
+* Hydration-Hinweise
+* Kohlenhydratbedarf bei langen Läufen
+* Proteinempfehlung nach intensiven Einheiten
+* Elektrolyte bei Hitze
+* Mahlzeiten-Timing
+
+Recover
+
+* Schlafqualität beeinflusst Trainingsempfehlung
+* HRV beeinflusst Intensität
+* Ruhepuls und Recovery Score beeinflussen Belastung
+* Empfehlung für Regeneration, Mobility und Pausen
+
+Mind
+
+* Stresslevel beeinflusst Laufintensität
+* mentale Motivation vor dem Lauf
+* Atemfokus während lockerer Läufe
+* mentaler Check-in nach dem Lauf
+* Reflexionsfrage: „Wie hat sich dein Körper heute angefühlt?“
+
+Biological Score
+
+* Läufe beeinflussen den Biological Score indirekt über Bewegung, Erholung und Belastungsbalance
+* Das System soll erklären, warum sich der Score verändert hat
+* Nicht jeder harte Lauf verbessert den Score; Überlastung kann ihn senken
+
+11. Connect / Community Integration
+
+Das Running Feature soll optional mit FoodLoop Connect verbunden werden.
+
+Funktionen:
+
+* Lauf posten
+* Route teilen
+* Pace, Distanz und Gefühl teilen
+* private oder öffentliche Aktivität
+* Laufgruppen erstellen
+* Run Clubs integrieren
+* Challenges erstellen
+* Wochenkilometer-Challenge
+* 5K-Challenge
+* Zone-2-Challenge
+* Streak-Challenge
+* Leaderboards optional
+* Freunde zu Läufen einladen
+* Kommentare und Likes im Connect-Stil
+
+Wichtig: Community soll motivieren, aber keinen ungesunden Druck erzeugen.
+
+12. Ziele und persönliche Bestzeiten
+
+Der Nutzer kann Ziele setzen:
+
+* Distanzziel
+* Pace-Ziel
+* Rennziel
+* Wochenziel
+* Monatsziel
+* Gewichts-/Fitnessziel
+* Gesundheitsziel
+* Stressabbau-Ziel
+
+FoodLoop trackt persönliche Bestzeiten:
+
+* schnellster 1 km
+* schnellste 5 km
+* schnellste 10 km
+* längster Lauf
+* beste Durchschnittspace
+* meiste Wochenkilometer
+* längste Streak
+
+13. Wearable- und API-Integration
+
+Das Running Feature soll mit relevanten Datenquellen verbunden werden:
+
+* Apple HealthKit
+* Google Health Connect
+* Garmin
+* Strava
+* Polar
+* Fitbit
+* Whoop
+* Oura
+* Apple Watch
+* GPS vom Smartphone
+* Wetter-API
+* Karten-API wie Apple Maps, Google Maps oder Mapbox
+
+Wenn eine Integration noch nicht aktiv ist, soll das System sauber vorbereitet sein und mit Mock-Daten funktionieren.
+
+14. UX während des Laufes
+
+Der Live-Run-Screen soll extrem einfach und sicher bedienbar sein.
+
+Anzeigen während des Laufes:
+
+* große Pace-Anzeige
+* Distanz
+* Zeit
+* Herzfrequenz
+* aktuelle Zone
+* Karte optional
+* Pause-Button
+* Stop-Button mit Sicherheitsgeste
+* Audio-Cues optional
+* Kilometer-Splits
+* Vibration bei Zonenwechsel
+* Warnung bei zu hoher Intensität
+* Dark Mode
+* Always-on-kompatibles Layout
+
+Der Nutzer soll während des Laufes nicht abgelenkt werden.
+
+15. Audio-Coach
+
+Baue optional einen AI Running Audio Coach ein.
+
+Der Coach gibt kurze Hinweise:
+
+* „Du bist etwas zu schnell für Zone 2.“
+* „Halte diese Pace noch 3 Minuten.“
+* „Sehr gut, dein Puls stabilisiert sich.“
+* „Heute geht es nicht um Bestzeit, sondern um saubere Grundlage.“
+* „Achte auf lockere Schultern und ruhige Atmung.“
+
+Die Hinweise sollen selten, hilfreich und nicht nervig sein.
+
+16. Datenschutz
+
+Das Running Feature muss DSGVO-konform sein.
+
+Besonders wichtig:
+
+* Standortdaten nur mit ausdrücklicher Zustimmung
+* klare Erklärung, warum GPS benötigt wird
+* Option, Läufe privat zu speichern
+* Datenschutzzone rund um Zuhause und Arbeit
+* keine öffentliche Route ohne Zustimmung
+* jederzeitige Löschung von Laufdaten
+* Export der Daten
+* keine Weitergabe an Werbepartner
+
+17. Datenmodell
+
+Erstelle passende Datenstrukturen für:
+
+Run Activity
+
+* run_id
+* user_id
+* start_time
+* end_time
+* duration
+* distance
+* avg_pace
+* best_pace
+* avg_heart_rate
+* max_heart_rate
+* heart_rate_zones
+* calories
+* elevation_gain
+* cadence
+* stride_length
+* gps_route
+* splits
+* weather
+* perceived_effort
+* mood_after
+* pain_level
+* shoes_used
+* notes
+* training_type
+* recovery_impact
+* biological_score_impact
+* created_at
+
+Running Plan
+
+* plan_id
+* user_id
+* goal_type
+* target_date
+* level
+* weekly_sessions
+* preferred_days
+* current_week
+* plan_status
+* adaptive_rules
+* created_at
+* updated_at
+
+Running Workout
+
+* workout_id
+* plan_id
+* user_id
+* scheduled_date
+* workout_type
+* duration
+* distance
+* target_zone
+* target_pace
+* warmup
+* main_set
+* cooldown
+* instructions
+* status
+* completion_data
+
+Running Goal
+
+* goal_id
+* user_id
+* goal_type
+* target_value
+* target_date
+* progress
+* status
+
+Running Shoes
+
+* shoe_id
+* user_id
+* brand
+* model
+* start_date
+* total_distance
+* max_recommended_distance
+* status
+
+18. Admin Dashboard
+
+Erweitere das Admin Dashboard um Running Analytics:
+
+* aktive Running-Nutzer
+* gestartete Läufe
+* abgeschlossene Läufe
+* durchschnittliche Distanz
+* beliebteste Trainingsziele
+* Plan-Abbruchquote
+* Verletzungswarnungen aggregiert
+* beliebteste Challenges
+* genutzte Integrationen
+* Retention durch Running Feature
+* Conversion von Free zu Athlete durch Running
+
+19. Monetarisierung
+
+Das Feature soll sauber in die FoodLoop-Tiers passen:
+
+Free
+
+* Basis-Lauftracking
+* Distanz, Zeit, Pace
+* einfache Laufhistorie
+* Basis-Ziele
+* limitierte Insights
+
+Athlete
+
+* adaptive Laufpläne
+* HR-Zonen
+* VO2max-Schätzung
+* Verletzungsprävention
+* Running Analytics
+* AI Coach
+* Wearable-Integration
+* Connect Challenges
+
+Longevity
+
+* alles aus Athlete
+* tiefere Recovery- und Biomarker-Verknüpfung
+* Biological Age Zusammenhang
+* EKG-/HRV-Kontext
+* erweiterte Health Reports
+* langfristige Präventionsanalyse
+
+20. Qualitätsziel
+
+Das Running Feature soll sich nicht wie ein normales Tracking-Tool anfühlen. Es soll wie ein intelligenter Laufbegleiter wirken, der den ganzen Körper versteht.
+
+Der Nutzer soll nach jedem Lauf verstehen:
+
+* was der Lauf seinem Körper gebracht hat
+* ob die Belastung sinnvoll war
+* wie er sich verbessern kann
+* wie er gesund bleibt
+* was er als nächstes tun sollte
+
+Baue das Feature vollständig, modular, skalierbar, testbar, DSGVO-konform und im extrem hochwertigen FoodLoop Apple-Style.

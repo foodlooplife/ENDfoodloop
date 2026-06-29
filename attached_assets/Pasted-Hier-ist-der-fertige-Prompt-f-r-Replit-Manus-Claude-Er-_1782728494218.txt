@@ -1,0 +1,200 @@
+Hier ist der fertige Prompt für Replit/Manus/Claude. Er passt zum FoodLoop-Konzept, bei dem Mind mentale Gesundheit, Stressreduktion, Burnout-Prävention, HRV-Stressindikator, KI-Coach und Gesundheitskompetenz abdeckt.  
+
+Baue im FoodLoop-System unter dem Pillar Mind einen neuen Bereich namens Daily Health Article bzw. Daily Mind Article ein.
+
+Ziel: Jeden Tag soll automatisch ein hochwertiger, leicht verständlicher und wissenschaftlich fundierter Artikel durch KI erstellt und veröffentlicht werden. Der Artikel soll dem Nutzer helfen, mehr über den eigenen Körper, Gesundheit, mentale Stärke, Stress, Schlaf, Sport, Ernährung, Regeneration, Gewohnheiten und langfristige Leistungsfähigkeit zu lernen.
+
+Der Bereich muss sich perfekt in das bestehende FoodLoop-Design einfügen: minimalistisch, modern, schwarz-weiß, Apple-like, hochwertig, ruhig und vertrauenswürdig.
+
+Funktion
+
+Unter dem Pillar Mind soll es eine eigene Artikel-Sektion geben:
+
+Mind → Daily Knowledge / Daily Article
+
+Dort erscheint täglich ein neuer Artikel, der automatisch von KI generiert wird. Jeder Artikel soll auf wissenschaftlich geprüften Gesundheitsprinzipien basieren, aber so geschrieben sein, dass ihn jeder normale Nutzer versteht.
+
+Der Artikel darf nicht wie ein trockener Fachtext wirken, sondern wie ein hochwertiger, motivierender Health-Artikel in einer Premium-App.
+
+Themenbereiche
+
+Die KI soll täglich aus verschiedenen Themenclustern auswählen, zum Beispiel:
+
+* Wie Stress den Körper beeinflusst
+* Was HRV wirklich bedeutet
+* Warum Schlaf für Muskeln, Hormone und mentale Leistung wichtig ist
+* Wie Ernährung die Konzentration beeinflusst
+* Warum Bewegung gegen Stress hilft
+* Was Cortisol ist und wie man es reguliert
+* Wie Routinen die Gesundheit verbessern
+* Was Regeneration wirklich bedeutet
+* Wie der Körper auf Training reagiert
+* Warum Atmung das Nervensystem beeinflusst
+* Wie mentale Belastung den Biological Score beeinflussen kann
+* Wie Sport, Schlaf, Ernährung und Mindset zusammenhängen
+* Kleine tägliche Gesundheitslektionen für bessere Entscheidungen
+
+Personalisierung
+
+Die Artikel sollen nicht komplett generisch sein. Wenn der Nutzer Daten freigegeben hat, soll der Artikel leicht personalisiert werden.
+
+Beispiele:
+
+* Wenn der Nutzer schlecht geschlafen hat, kann der Artikel über Schlaf, Stress oder Regeneration gehen.
+* Wenn der HRV-Wert niedrig ist, kann der Artikel erklären, was HRV bedeutet und wie man das Nervensystem beruhigt.
+* Wenn der Nutzer viel trainiert hat, kann der Artikel über Erholung, Übertraining oder mentale Balance gehen.
+* Wenn der Nutzer häufig Stress im Check-in angibt, kann der Artikel über Stressmanagement, Atemübungen oder Cortisol gehen.
+* Wenn keine Daten vorhanden sind, wird ein allgemeiner hochwertiger Gesundheitsartikel veröffentlicht.
+
+Wichtig: Die Artikel dürfen keine medizinische Diagnose stellen. Sie sollen informieren, motivieren und Gesundheitskompetenz aufbauen.
+
+Artikelstruktur
+
+Jeder Artikel soll klar strukturiert sein:
+
+1. Titel
+    Kurz, stark und neugierig machend.
+2. Einleitung
+    2–3 Sätze, die erklären, warum das Thema für den Nutzer wichtig ist.
+3. Hauptteil
+    Verständliche Erklärung des Themas mit Bezug zu Körper, Gesundheit, Sport oder mentaler Leistung.
+4. FoodLoop-Relevanz
+    Erklärung, wie das Thema mit den vier Pillars Fuel, Move, Recover und Mind zusammenhängt.
+5. Konkreter Tagesimpuls
+    Eine einfache Handlung, die der Nutzer heute ausprobieren kann.
+6. Mini-Zusammenfassung
+    3 kurze Takeaways am Ende.
+
+Beispiel für die Tonalität
+
+Der Text soll so klingen:
+
+„Deine HRV ist mehr als nur eine Zahl. Sie zeigt, wie flexibel dein Nervensystem auf Belastung und Erholung reagieren kann. Wenn sie über mehrere Tage sinkt, kann das ein Hinweis sein, dass dein Körper mehr Ruhe, besseren Schlaf oder weniger Stress braucht. Genau hier hilft dir FoodLoop: Mind erkennt mentale Belastung, Recover zeigt deine Erholung, Move passt dein Training an und Fuel unterstützt deinen Körper mit der richtigen Energie.“
+
+Der Stil soll sein:
+
+* professionell
+* ruhig
+* motivierend
+* leicht verständlich
+* wissenschaftlich fundiert
+* nicht belehrend
+* nicht übertrieben
+* nicht medizinisch-diagnostisch
+* hochwertig wie Apple Health, WHOOP, Headspace und Harvard Health kombiniert
+
+UI/UX
+
+Der Daily Article Bereich soll sehr modern dargestellt werden:
+
+* Große hochwertige Artikelkarte im Mind-Pillar
+* Titel, Lesezeit, Kategorie und kurzer Teaser
+* Fortschrittsanzeige beim Lesen
+* „Heute gelesen“-Status
+* Speichern-Funktion
+* Teilen-Funktion
+* Favoriten-Bereich
+* Archiv mit allen vergangenen Artikeln
+* Kategorie-Tags wie Stress, Schlaf, Fokus, Körper, Training, Ernährung, Regeneration
+* Sanfte Animation beim Öffnen des Artikels
+* Ruhige Microinteractions
+* Dark/Light Mode im FoodLoop-Stil
+
+Gamification
+
+Füge eine dezente Lern-Mechanik ein:
+
+* Streak: „Du hast 5 Tage in Folge deinen Daily Article gelesen“
+* Knowledge Score: Nutzer sammeln Wissen durch tägliches Lesen
+* Kleine Quizfrage am Ende des Artikels
+* Optional: 1 Frage mit 3 Antwortmöglichkeiten, um das Wissen zu festigen
+* Belohnung durch kleine Animation nach abgeschlossenem Artikel
+* Der Biological Score soll nicht direkt durch das Lesen verbessert werden, aber Mind-Engagement kann als positiver Verhaltensindikator gespeichert werden
+
+Backend-Anforderungen
+
+Erstelle eine Datenstruktur für Artikel mit folgenden Feldern:
+
+* article_id
+* user_id optional, falls personalisiert
+* date
+* title
+* subtitle
+* category
+* tags
+* reading_time
+* content
+* summary_takeaways
+* daily_action
+* quiz_question
+* quiz_answers
+* correct_answer
+* personalization_reason
+* created_by_ai
+* source_quality_score
+* reviewed_status
+* published_at
+* read_status
+* saved_status
+
+KI-Generierung
+
+Die KI soll jeden Tag automatisch einen Artikel erzeugen. Dafür braucht es einen Scheduled Job / Cron Job, der täglich läuft.
+
+Der Ablauf:
+
+1. Prüfe, ob für den aktuellen Tag bereits ein Artikel existiert.
+2. Wenn nein, wähle ein passendes Thema aus.
+3. Berücksichtige allgemeine Gesundheitslogik und, wenn vorhanden, anonymisierte Nutzerdaten.
+4. Generiere Artikel, Tagesimpuls, Takeaways und Quizfrage.
+5. Prüfe den Artikel automatisch auf:
+    * keine Diagnosen
+    * keine Heilversprechen
+    * keine gefährlichen Gesundheitstipps
+    * keine extremen Sport- oder Diätempfehlungen
+    * verständliche Sprache
+    * wissenschaftlich vorsichtige Formulierungen
+6. Veröffentliche den Artikel automatisch im Mind-Pillar.
+7. Speichere den Artikel im Archiv.
+
+Sicherheitsregeln
+
+Der KI-Artikel darf niemals:
+
+* Diagnosen stellen
+* Medikamente empfehlen
+* Krankheiten sicher erkennen
+* Therapie ersetzen
+* gefährliche Diäten empfehlen
+* extreme Trainingspläne empfehlen
+* Angst erzeugen
+* medizinische Notfälle verharmlosen
+* behaupten, dass FoodLoop einen Arzt ersetzt
+
+Bei sensiblen Themen muss immer ein Hinweis erscheinen:
+
+„Dieser Artikel dient der Gesundheitsbildung und ersetzt keine medizinische Beratung. Bei Beschwerden oder Unsicherheit solltest du ärztlichen Rat einholen.“
+
+Admin Dashboard
+
+Füge im Admin Dashboard einen Bereich hinzu, in dem das FoodLoop-Team sehen kann:
+
+* welcher Artikel heute veröffentlicht wurde
+* welche Artikel geplant sind
+* welche Artikel besonders gut gelesen wurden
+* Lesequote
+* durchschnittliche Lesezeit
+* gespeicherte Artikel
+* Quiz-Abschlussrate
+* Kategorien mit höchstem Interesse
+* Möglichkeit, Artikel manuell zu bearbeiten
+* Möglichkeit, Artikel vor Veröffentlichung freizugeben
+* Möglichkeit, bestimmte Themen zu priorisieren oder auszuschließen
+
+Ziel
+
+Der Daily Article Bereich soll FoodLoop stärker machen, weil Nutzer nicht nur Daten sehen, sondern täglich etwas über ihren Körper lernen. FoodLoop soll dadurch nicht nur eine Tracking-App sein, sondern ein persönliches Gesundheitsbetriebssystem, das Wissen, Verhalten und Daten miteinander verbindet.
+
+Der Nutzer soll jeden Tag das Gefühl haben:
+
+„Ich verstehe meinen Körper besser als gestern.“
