@@ -122,6 +122,7 @@ export const partnerApplicationsTable = pgTable("partner_applications", {
   profileServices: text("profile_services").notNull().default("[]"),
   profileAvailability: text("profile_availability").notNull().default("[]"),
   profileCompletedAt: timestamp("profile_completed_at", { withTimezone: true }),
+  profileReminderSentAt: timestamp("profile_reminder_sent_at", { withTimezone: true }),
 
   // Review metadata
   submittedAt: timestamp("submitted_at", { withTimezone: true }),

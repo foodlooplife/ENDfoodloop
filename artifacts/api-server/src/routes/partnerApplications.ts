@@ -16,7 +16,7 @@ import {
 } from "@workspace/api-zod";
 import { requireAuth, requireRole } from "../lib/auth";
 import { writeAudit } from "../lib/audit";
-import { sendEmail } from "../lib/mail/mailer";
+import { sendEmail, sendPartnerApprovedEmail } from "../lib/mail/mailer";
 import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
@@ -139,23 +139,21 @@ async function sendApplicationReceivedEmail(
   );
 }
 
+function partnerDashboardBase(): string {
+  if (process.env.PARTNER_DASHBOARD_URL) {
+    return process.env.PARTNER_DASHBOARD_URL.replace(/\/$/, "");
+  }
+  const domain =
+    (process.env.REPLIT_DOMAINS ?? "").split(",")[0]?.trim() || "foodloop.life";
+  return `https://${domain}/partners`;
+}
+
 async function sendApplicationApprovedEmail(
   to: string,
   name: string,
 ): Promise<void> {
-  void sendEmail({
-    to,
-    template: "partner_application_approved",
-    email: {
-      subject: "Deine FoodLoop Partner-Bewerbung wurde genehmigt 🎉",
-      html: `<p>Hallo ${name},</p>
-<p><strong>Deine FoodLoop Partner-Bewerbung wurde genehmigt.</strong></p>
-<p>Du kannst jetzt auf dein Partner-Dashboard zugreifen, dein öffentliches Profil vervollständigen, Events erstellen, Challenges vorschlagen und dich mit der FoodLoop Community verbinden.</p>
-<p>Herzlich willkommen im FoodLoop Partner-Netzwerk!</p>
-<p>Mit freundlichen Grüßen<br/>Das FoodLoop-Team</p>`,
-      text: `Hallo ${name},\n\nDeine FoodLoop Partner-Bewerbung wurde genehmigt.\n\nDu kannst jetzt auf dein Partner-Dashboard zugreifen, dein öffentliches Profil vervollständigen und Events sowie Challenges erstellen.\n\nHerzlich willkommen im FoodLoop Partner-Netzwerk!\n\nMit freundlichen Grüßen\nDas FoodLoop-Team`,
-    },
-  }).catch((err) =>
+  const profileUrl = `${partnerDashboardBase()}/partner/profile`;
+  void sendPartnerApprovedEmail(to, { name, profileUrl }).catch((err) =>
     logger.warn({ err }, "partner_application_approved email failed"),
   );
 }

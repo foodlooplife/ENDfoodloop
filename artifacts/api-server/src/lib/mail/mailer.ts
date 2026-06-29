@@ -3,12 +3,16 @@ import { resolveResendTransport, resendSend } from "./resend";
 import {
   renderInvoice,
   renderMagicLink,
+  renderPartnerApproved,
+  renderPartnerProfileReminder,
   renderPaymentFailed,
   renderReport,
   renderWeeklyReview,
   renderWelcome,
   type InvoiceData,
   type MagicLinkData,
+  type PartnerApprovedData,
+  type PartnerProfileReminderData,
   type PaymentFailedData,
   type RenderedEmail,
   type ReportData,
@@ -136,5 +140,27 @@ export function sendPaymentFailedEmail(
     to,
     template: "payment_failed",
     email: renderPaymentFailed(data),
+  });
+}
+
+export function sendPartnerApprovedEmail(
+  to: string,
+  data: PartnerApprovedData,
+): Promise<MailSendResult> {
+  return sendEmail({
+    to,
+    template: "partner_application_approved",
+    email: renderPartnerApproved(data),
+  });
+}
+
+export function sendPartnerProfileReminderEmail(
+  to: string,
+  data: PartnerProfileReminderData,
+): Promise<MailSendResult> {
+  return sendEmail({
+    to,
+    template: "partner_profile_reminder",
+    email: renderPartnerProfileReminder(data),
   });
 }

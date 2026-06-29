@@ -307,6 +307,103 @@ export function renderPaymentFailed(data: PaymentFailedData): RenderedEmail {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Partner application approved (with profile setup CTA)
+// ---------------------------------------------------------------------------
+
+export interface PartnerApprovedData {
+  name: string;
+  profileUrl: string;
+}
+
+export function renderPartnerApproved(data: PartnerApprovedData): RenderedEmail {
+  const hi = greeting(data.name);
+  const subject = "Deine FoodLoop Partner-Bewerbung wurde genehmigt";
+  const preheader = "Richte jetzt dein Profil ein, um in der FoodLoop Community sichtbar zu werden.";
+  const bodyHtml = `
+    <p style="margin:0 0 16px;">${escapeHtml(hi)}, herzlich willkommen im FoodLoop Partner-Netzwerk!</p>
+    <p style="margin:0 0 16px;"><strong>Deine Bewerbung wurde genehmigt.</strong> Richte jetzt dein Profil ein, damit Nutzerinnen und Nutzer dich in der App finden können.</p>
+    <p style="margin:0 0 8px;">So bereitest du dich vor:</p>
+    <ul style="margin:0 0 16px;padding-left:20px;">
+      <li style="margin-bottom:8px;"><strong>Logo</strong> &mdash; Lade dein Logo hoch (quadratisch, mind. 400&thinsp;&times;&thinsp;400&thinsp;px).</li>
+      <li style="margin-bottom:8px;"><strong>Bio</strong> &mdash; Schreib eine kurze Beschreibung deines Angebots (2&ndash;4 S&auml;tze).</li>
+      <li style="margin-bottom:8px;"><strong>Leistungen</strong> &mdash; Trage deine konkreten Services oder Produkte ein.</li>
+      <li style="margin-bottom:8px;"><strong>Verf&uuml;gbarkeit</strong> &mdash; Gib an, wann und wo du buchbar bist.</li>
+    </ul>
+    ${button("Profil jetzt einrichten \u2192", data.profileUrl)}
+    <p style="margin:0;color:#6a6a6a;font-size:14px;">Bei Fragen erreichst du uns unter <a href="mailto:partner@foodloop.life" style="color:#0a0a0a;">partner@foodloop.life</a>.</p>`;
+  const text = [
+    `${hi}, herzlich willkommen im FoodLoop Partner-Netzwerk!`,
+    "",
+    "Deine Bewerbung wurde genehmigt. Richte jetzt dein Profil ein:",
+    data.profileUrl,
+    "",
+    "Was du vorbereiten solltest:",
+    "- Logo (quadratisch, mind. 400x400 px)",
+    "- Bio (2-4 Sätze zu deinem Angebot)",
+    "- Leistungen (deine konkreten Services oder Produkte)",
+    "- Verfügbarkeit (wann und wo du buchbar bist)",
+    "",
+    "Bei Fragen: partner@foodloop.life",
+  ].join("\n");
+  return {
+    subject,
+    html: layout({ preheader, heading: "Willkommen im Partner-Netzwerk", bodyHtml }),
+    text,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Partner profile setup reminder (sent 48 h after approval when still incomplete)
+// ---------------------------------------------------------------------------
+
+export interface PartnerProfileReminderData {
+  name: string;
+  profileUrl: string;
+}
+
+export function renderPartnerProfileReminder(data: PartnerProfileReminderData): RenderedEmail {
+  const hi = greeting(data.name);
+  const subject = "Erinnerung: Dein FoodLoop-Partnerprofil ist noch nicht vollständig";
+  const preheader = "Richte dein Profil ein, um in der FoodLoop Community sichtbar zu werden.";
+  const bodyHtml = `
+    <p style="margin:0 0 16px;">${escapeHtml(hi)}, wir wollten kurz nachfragen.</p>
+    <p style="margin:0 0 16px;">Dein FoodLoop-Partnerprofil ist noch nicht eingerichtet. Nutzerinnen und Nutzer k&ouml;nnen dich noch nicht in der App finden.</p>
+    <p style="margin:0 0 8px;">Das brauchst du f&uuml;r ein vollst&auml;ndiges Profil:</p>
+    <ul style="margin:0 0 16px;padding-left:20px;">
+      <li style="margin-bottom:8px;"><strong>Logo</strong> &mdash; Quadratisch, mind. 400&thinsp;&times;&thinsp;400&thinsp;px.</li>
+      <li style="margin-bottom:8px;"><strong>Bio</strong> &mdash; 2&ndash;4 S&auml;tze zu deinem Angebot.</li>
+      <li style="margin-bottom:8px;"><strong>Leistungen</strong> &mdash; Deine konkreten Services oder Produkte.</li>
+      <li style="margin-bottom:8px;"><strong>Verf&uuml;gbarkeit</strong> &mdash; Wann und wo du buchbar bist.</li>
+    </ul>
+    ${button("Profil jetzt einrichten \u2192", data.profileUrl)}
+    <p style="margin:0;color:#6a6a6a;font-size:14px;">Du bekommst diese Erinnerung nur einmal. Bei Fragen melde dich unter <a href="mailto:partner@foodloop.life" style="color:#0a0a0a;">partner@foodloop.life</a>.</p>`;
+  const text = [
+    `${hi}, dein FoodLoop-Partnerprofil ist noch nicht eingerichtet.`,
+    "",
+    "Nutzerinnen und Nutzer können dich noch nicht in der App finden.",
+    "Richte dein Profil jetzt ein:",
+    data.profileUrl,
+    "",
+    "Was du brauchst:",
+    "- Logo (quadratisch, mind. 400x400 px)",
+    "- Bio (2-4 Sätze zu deinem Angebot)",
+    "- Leistungen (deine konkreten Services oder Produkte)",
+    "- Verfügbarkeit (wann und wo du buchbar bist)",
+    "",
+    "Du bekommst diese Erinnerung nur einmal. Bei Fragen: partner@foodloop.life",
+  ].join("\n");
+  return {
+    subject,
+    html: layout({ preheader, heading: "Dein Profil wartet auf dich", bodyHtml }),
+    text,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Invoice
+// ---------------------------------------------------------------------------
+
 export interface InvoiceData {
   name?: string | null;
   invoiceNumber: string;
