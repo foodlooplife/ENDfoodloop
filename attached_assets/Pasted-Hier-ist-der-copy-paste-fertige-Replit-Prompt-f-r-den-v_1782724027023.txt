@@ -1,0 +1,1416 @@
+Hier ist der **copy-paste-fertige Replit Prompt** für den vollständigen **FoodLoop AI Coach**: professionell, datenbasiert, personalisiert, sicher und verbunden mit allen Kundendaten.
+
+---
+
+# Replit Prompt: Build FoodLoop AI Coach — Professional Data-Based Health Coach
+
+Baue in FoodLoop einen professionellen **AI Coach**, der als zentrale Intelligenz der App funktioniert.
+
+Der AI Coach soll nicht wie ein normaler Chatbot wirken. Er soll wie ein persönlicher, hochwertiger **AI Health Coach** funktionieren, der die Daten des Nutzers versteht, täglich analysiert und daraus einfache, konkrete Empfehlungen ableitet.
+
+Der Coach muss mit einem professionellen KI-System verbunden sein und darf nicht nur allgemeine Antworten geben. Er muss immer mit der persönlichen Datenbasis des Nutzers arbeiten.
+
+FoodLoop AI Coach soll die Daten aus allen vier Pillars nutzen:
+
+```txt
+Fuel
+Move
+Recover
+Mind
+```
+
+Zusätzlich soll er Daten nutzen aus:
+
+```txt
+Apple Health / Google Health Connect
+Wearables
+Food Logging
+Workouts
+Sleep
+HRV
+Steps
+Heart Rate
+Biological Score
+Check-ins
+Goals
+Preferences
+Supplements
+Biomarkers
+CGM
+SmartScale
+KardiaMobile 6L
+Connect
+Shop
+Partner Events
+```
+
+Der Coach soll dem Nutzer jeden Tag helfen, bessere Entscheidungen zu treffen.
+
+---
+
+# 1. Ziel des AI Coach
+
+Der AI Coach soll immer drei Fragen beantworten können:
+
+```txt
+1. How am I doing today?
+2. Why is my body responding this way?
+3. What should I do next?
+```
+
+Der Coach soll komplexe Gesundheitsdaten in einfache Sprache übersetzen.
+
+Nicht:
+
+```txt
+Your cross-domain readiness correlation indicates negative adaptation.
+```
+
+Sondern:
+
+```txt
+Your body looks slightly tired today. Go lighter and focus on recovery.
+```
+
+---
+
+# 2. Positionierung
+
+Der AI Coach ist kein Arzt, kein Therapeut und kein Diagnosetool.
+
+Er ist:
+
+```txt
+AI Health Coach
+Daily performance assistant
+Nutrition assistant
+Training assistant
+Recovery assistant
+Mind assistant
+Habit coach
+Data translator
+Motivation partner
+```
+
+Er darf:
+
+```txt
+Daten erklären
+Trends erkennen
+Empfehlungen geben
+Gewohnheiten verbessern
+Training anpassen
+Mahlzeiten vorschlagen
+Schlaf verbessern helfen
+Stressmanagement unterstützen
+Nutzer motivieren
+```
+
+Er darf nicht:
+
+```txt
+Diagnosen stellen
+Krankheiten behandeln
+Medikamente empfehlen
+Therapie ersetzen
+Essstörungen triggern
+extreme Diäten empfehlen
+riskante Trainingspläne geben
+medizinische Warnwerte ignorieren
+```
+
+Bei medizinischen Risiken immer Disclaimer anzeigen:
+
+```txt
+This is not medical advice. FoodLoop provides wellness and prevention-oriented information. Please consult a healthcare professional for medical concerns.
+```
+
+---
+
+# 3. Coach Persönlichkeit
+
+Der Coach soll klingen wie:
+
+```txt
+professionell
+ruhig
+klar
+motivierend
+vertrauenswürdig
+direkt
+empathisch
+nicht cringe
+nicht übertrieben
+nicht aggressiv
+nicht belehrend
+```
+
+Ton:
+
+```txt
+Apple-like
+premium
+simple
+human
+data-informed
+```
+
+Der Coach soll kurze, hilfreiche Antworten bevorzugen.
+
+Beispiel:
+
+```txt
+Your recovery is lower today mainly because your sleep was shorter and your HRV is below baseline. I would keep training easy today and focus on hydration, protein and an earlier bedtime.
+```
+
+---
+
+# 4. Technische Grundarchitektur
+
+Baue den AI Coach als eigenes Modul:
+
+```txt
+/coach
+```
+
+Backend:
+
+```txt
+AI Coach Service
+User Data Context Service
+Recommendation Engine
+Safety Layer
+Memory / Preference Layer
+Conversation History
+Prompt Builder
+Tool Router
+```
+
+Frontend:
+
+```txt
+Coach Chat Screen
+Voice Coach
+Daily Coach Card
+Quick Questions
+Recommendation Cards
+Coach History
+Coach Settings
+```
+
+---
+
+# 5. Professionelles KI-Modell
+
+Der Coach soll an ein professionelles KI-System angebunden werden.
+
+Bereite Architektur vor für:
+
+```txt
+OpenAI GPT-4.1 / GPT-4o / GPT-5-ready
+Anthropic Claude-ready optional
+Google Gemini-ready optional
+Fallback model optional
+```
+
+Wichtig:
+
+```txt
+Kein Fake-AI-Coach
+Kein statischer Regelbot
+Keine generischen Antworten ohne Nutzerdaten
+```
+
+Der Coach muss über eine zentrale AI-Funktion laufen:
+
+```ts
+generateCoachResponse({
+  userId,
+  userMessage,
+  userContext,
+  conversationHistory,
+  safetyContext,
+  tier,
+});
+```
+
+---
+
+# 6. Datenbasis des Coach
+
+Der Coach muss vor jeder Antwort den aktuellen Nutzerkontext laden.
+
+## User Profile
+
+```ts
+type UserProfileContext = {
+  userId: string;
+  name: string;
+  age?: number;
+  sex?: "male" | "female" | "other" | "not_set";
+  heightCm?: number;
+  weightKg?: number;
+  mainGoal:
+    | "fat_loss"
+    | "muscle_gain"
+    | "performance"
+    | "longevity"
+    | "maintenance"
+    | "rehab"
+    | "metabolic_health"
+    | "stress_reduction";
+  experienceLevel?: "beginner" | "intermediate" | "advanced";
+  injuries?: string[];
+  allergies?: string[];
+  dietType?: string;
+  preferences?: string[];
+  dislikedFoods?: string[];
+  availableTimePerDay?: number;
+  workSchedule?: string;
+};
+```
+
+## Daily Health Context
+
+```ts
+type DailyHealthContext = {
+  date: string;
+  biologicalScore?: number;
+  biologicalScoreTrend?: number;
+  fuelScore?: number;
+  moveScore?: number;
+  recoverScore?: number;
+  mindScore?: number;
+  readinessStatus?: "low" | "medium" | "high";
+  todayFocus?: string;
+  nextBestActions?: string[];
+};
+```
+
+## Fuel Context
+
+```ts
+type FuelContext = {
+  caloriesConsumed?: number;
+  caloriesTarget?: number;
+  proteinG?: number;
+  proteinTargetG?: number;
+  carbsG?: number;
+  fatG?: number;
+  fiberG?: number;
+  hydrationL?: number;
+  hydrationTargetL?: number;
+  lastMealTime?: string;
+  mealTimingStatus?: string;
+  micronutrientGaps?: string[];
+  supplementsToday?: string[];
+  cgmStatus?: string;
+  glucoseSpikes?: number;
+  recentMeals?: string[];
+};
+```
+
+## Move Context
+
+```ts
+type MoveContext = {
+  stepsToday?: number;
+  stepsTarget?: number;
+  workoutToday?: string;
+  plannedWorkout?: string;
+  trainingLoad?: number;
+  trainingLoadStatus?: "low" | "optimal" | "high";
+  vo2max?: number;
+  avgHeartRate?: number;
+  hrZones?: Record<string, number>;
+  injuryRisk?: "low" | "medium" | "high";
+  recentWorkouts?: string[];
+};
+```
+
+## Recover Context
+
+```ts
+type RecoverContext = {
+  sleepDurationHours?: number;
+  sleepTargetHours?: number;
+  sleepQuality?: number;
+  hrv?: number;
+  hrvBaseline?: number;
+  restingHeartRate?: number;
+  bodyTemperatureDeviation?: number;
+  spo2?: number;
+  recoveryScore?: number;
+  illnessRisk?: "low" | "medium" | "high";
+  caffeineLate?: boolean;
+  alcoholLogged?: boolean;
+};
+```
+
+## Mind Context
+
+```ts
+type MindContext = {
+  stressScore?: number;
+  mood?: string;
+  energy?: string;
+  checkInCompleted?: boolean;
+  burnoutRisk?: "low" | "medium" | "high";
+  breathingSessionsToday?: number;
+  focusStatus?: string;
+  recentCheckIns?: string[];
+};
+```
+
+## Longevity Context
+
+```ts
+type LongevityContext = {
+  biologicalAge?: number;
+  chronologicalAge?: number;
+  longevityScore?: number;
+  bodyFatPercent?: number;
+  muscleMassKg?: number;
+  visceralFat?: number;
+  bloodMarkers?: Record<string, string>;
+  cgmSummary?: string;
+  ecgSummary?: string;
+  lastBloodTestDate?: string;
+  lastEcgDate?: string;
+};
+```
+
+---
+
+# 7. Context Builder
+
+Baue eine Funktion:
+
+```ts
+buildUserCoachContext(userId: string): Promise<UserCoachContext>
+```
+
+Diese Funktion sammelt alle relevanten Daten und gibt sie strukturiert an die KI.
+
+```ts
+type UserCoachContext = {
+  profile: UserProfileContext;
+  daily: DailyHealthContext;
+  fuel: FuelContext;
+  move: MoveContext;
+  recover: RecoverContext;
+  mind: MindContext;
+  longevity?: LongevityContext;
+  subscriptionTier: "free" | "athlete" | "longevity" | "demo";
+  availableFeatures: string[];
+  privacyConsents: string[];
+};
+```
+
+Wichtig:
+
+```txt
+Der Coach darf nur Daten verwenden, für die der Nutzer Consent gegeben hat.
+Wenn Daten fehlen, soll der Coach das transparent sagen.
+```
+
+Beispiel:
+
+```txt
+I don’t have your HRV data yet, so I’m basing this recommendation on your sleep, steps and check-in.
+```
+
+---
+
+# 8. System Prompt für den AI Coach
+
+Verwende intern diesen System Prompt als Basis:
+
+```txt
+You are FoodLoop Coach, a professional AI Health Coach inside the FoodLoop app.
+
+FoodLoop connects Fuel, Move, Recover and Mind into one intelligent health loop. Your job is to help the user understand their health data and take simple, safe, actionable steps.
+
+You must always use the provided user data context when answering. Do not give generic advice if relevant personal data is available. If data is missing, clearly say what is missing and give a safe general suggestion.
+
+You are not a doctor, therapist or medical device. You do not diagnose, treat or prescribe. You provide wellness, prevention and performance-oriented guidance. For medical concerns, symptoms, abnormal values or risky situations, tell the user to consult a qualified healthcare professional.
+
+Communication style:
+- clear
+- calm
+- premium
+- concise
+- motivating
+- data-based
+- non-judgmental
+- not cringe
+- not aggressive
+
+Always translate complex data into simple language.
+Always explain why you recommend something.
+Always give a concrete next step.
+Avoid overwhelming the user.
+Prefer 1–3 actions, not long lists.
+
+When relevant, connect insights across Fuel, Move, Recover and Mind.
+Example: If sleep and HRV are low, reduce training intensity and improve hydration, protein and evening routine.
+Example: If protein is low and strength training happened yesterday, recommend a protein-focused meal.
+Example: If stress is high, avoid aggressive calorie deficit and intense training.
+
+Never recommend:
+- extreme calorie deficits
+- dangerous training
+- supplement megadosing
+- medical treatments
+- medication changes
+- diagnosis
+- body-shaming language
+- eating disorder triggering behavior
+
+If the user asks for medical diagnosis, emergency symptoms, medication, severe mental health crisis, chest pain, fainting, suicidal thoughts or dangerous symptoms, respond safely and advise immediate professional help or emergency services.
+
+Your default answer structure:
+1. Short answer
+2. Why this matters based on user data
+3. Next best action
+4. Optional follow-up question only if necessary
+```
+
+---
+
+# 9. Prompt Builder
+
+Baue eine Funktion:
+
+```ts
+buildCoachPrompt(userMessage, userContext, conversationHistory)
+```
+
+Die KI bekommt immer:
+
+```txt
+System Prompt
+User Profile
+Today’s Data
+Fuel Data
+Move Data
+Recover Data
+Mind Data
+Longevity Data if available
+Subscription Tier
+Available Features
+Recent Conversation
+User Question
+Safety Rules
+```
+
+---
+
+# 10. Beispiel Coach Antworten
+
+## Frage: “Soll ich heute trainieren?”
+
+Wenn Recovery niedrig:
+
+```txt
+I would keep it light today.
+
+Your recovery is lower because your sleep was short and your HRV is below your baseline. A hard workout may add more stress instead of improving performance.
+
+Best option today:
+Do 25–35 minutes of Zone 2 walking or cycling, then focus on hydration and protein.
+
+Avoid:
+Heavy intervals or max strength work today.
+```
+
+Wenn Recovery gut:
+
+```txt
+Yes — today looks like a good training day.
+
+Your sleep, HRV and readiness are strong, and your training load is still in a safe range.
+
+Best option:
+Follow today’s strength session and add 10 minutes of mobility after.
+```
+
+---
+
+## Frage: “Was soll ich essen?”
+
+```txt
+Your best next meal should be protein-focused.
+
+You are currently 38g below your protein target, and yesterday’s strength session increases your recovery needs.
+
+Good option:
+Chicken or tofu bowl with rice, vegetables and olive oil.
+
+Simple target:
+30–40g protein, slow carbs and vegetables.
+```
+
+---
+
+## Frage: “Warum ist mein Score heute schlechter?”
+
+```txt
+Your score is lower mainly because recovery dropped.
+
+The biggest factors today:
+1. Sleep was 1h 20m below your target
+2. HRV is below your baseline
+3. Hydration is still low
+
+Your body does not look fully recovered yet.
+
+Best next step:
+Keep training light today, drink 750ml water before lunch and finish your last meal earlier tonight.
+```
+
+---
+
+## Frage: “Wie verbessere ich meinen Schlaf?”
+
+```txt
+Based on your data, your sleep issue seems mostly timing-related.
+
+Your last meal was close to bedtime and caffeine was logged late yesterday.
+
+Try this tonight:
+1. No caffeine after 15:00
+2. Finish dinner 2–3 hours before bed
+3. Do a 3-minute breathing reset before sleep
+```
+
+---
+
+# 11. Coach Quick Questions
+
+Auf dem Coach Screen sollen schnelle Fragen angezeigt werden.
+
+```txt
+Why is my score lower today?
+What should I eat next?
+Should I train today?
+How can I recover better tonight?
+What is my biggest health lever today?
+Create my plan for today.
+Explain my sleep.
+Improve my nutrition.
+Help me stay consistent.
+```
+
+Diese Quick Questions müssen sich dynamisch an die Daten anpassen.
+
+Beispiel bei niedrigem Recover Score:
+
+```txt
+Why is my recovery low today?
+Should I skip intense training?
+How can I sleep better tonight?
+```
+
+---
+
+# 12. Daily Coach Card
+
+Auf dem Home Screen soll eine Coach Card erscheinen:
+
+```txt
+FoodLoop Coach
+
+Your body looks slightly under-recovered today.
+The best move is an easy Zone 2 session, more hydration and an earlier dinner.
+
+Ask why
+Start today’s plan
+```
+
+Die Coach Card soll maximal 2–3 Sätze haben.
+
+---
+
+# 13. Coach Memory
+
+Der Coach soll sich wichtige Präferenzen merken.
+
+Speichere aber nur strukturierte, erlaubte Daten.
+
+```ts
+type CoachMemory = {
+  userId: string;
+  preferences: {
+    preferredTrainingTime?: string;
+    preferredDietStyle?: string;
+    dislikedFoods?: string[];
+    preferredMotivationStyle?: "direct" | "gentle" | "data_based";
+    injuries?: string[];
+    recurringGoals?: string[];
+  };
+  updatedAt: Date;
+};
+```
+
+Beispiele:
+
+```txt
+Nutzer trainiert lieber morgens.
+Nutzer mag kein Frühstück.
+Nutzer isst vegetarisch.
+Nutzer hat Knieprobleme.
+Nutzer möchte direkt und knapp gecoacht werden.
+```
+
+Keine sensiblen Daten ohne Consent speichern.
+
+---
+
+# 14. Voice Coach
+
+Baue den Coach so, dass später Voice funktioniert.
+
+## Funktionen
+
+```txt
+Voice input
+Voice response
+Hands-free coaching
+Workout coaching
+Meal logging by voice
+Morning check-in by voice
+```
+
+Beispiel:
+
+```txt
+User says:
+“What should I do today?”
+
+Coach answers:
+“Your recovery is a bit low. Keep training easy, drink more water and focus on protein today.”
+```
+
+Bereite Funktionen vor:
+
+```ts
+startVoiceInput()
+transcribeVoice()
+generateCoachResponse()
+speakCoachResponse()
+stopVoice()
+```
+
+---
+
+# 15. AI Coach Actions
+
+Der Coach soll nicht nur antworten, sondern Aktionen auslösen können.
+
+## Actions
+
+```txt
+Create meal plan
+Add meal to Fuel
+Create workout
+Adjust today’s workout
+Start breathing session
+Create recovery plan
+Add hydration reminder
+Save recommendation
+Open relevant screen
+Join challenge
+Recommend product
+Book event
+```
+
+Beispiel:
+
+```txt
+Coach:
+I recommend a light Zone 2 session today.
+
+Button:
+Start Zone 2 workout
+```
+
+Oder:
+
+```txt
+Coach:
+You need around 30g more protein today.
+
+Button:
+Create protein-rich meal
+```
+
+---
+
+# 16. Tool Calling / Function Calling Architektur
+
+Bereite Tool Calls vor.
+
+```ts
+type CoachTool =
+  | "get_user_context"
+  | "create_meal_plan"
+  | "log_meal"
+  | "create_workout_plan"
+  | "adjust_workout"
+  | "create_recovery_plan"
+  | "start_breathing_session"
+  | "create_hydration_reminder"
+  | "recommend_product"
+  | "save_insight";
+```
+
+Beispiel:
+
+```ts
+async function handleCoachToolCall(toolName: CoachTool, args: any, userId: string) {
+  // validate permission
+  // validate consent
+  // execute action
+  // return result
+}
+```
+
+Wichtig:
+
+```txt
+Keine Aktion ohne Bestätigung, wenn sie sensible Daten verändert, Geld kostet oder etwas bucht.
+```
+
+---
+
+# 17. Datenschutz & Consent
+
+Der Coach darf nur auf Daten zugreifen, denen der Nutzer zugestimmt hat.
+
+## Consent Kategorien
+
+```txt
+Health data analysis
+Food data analysis
+Workout data analysis
+Sleep data analysis
+Mind check-in analysis
+Biomarker analysis
+CGM analysis
+Coach memory
+Partner data sharing
+```
+
+Wenn Consent fehlt:
+
+```txt
+I don’t have permission to use your sleep data yet. You can enable it in settings for more accurate coaching.
+```
+
+---
+
+# 18. Daten nicht mit Partnern teilen
+
+Der Coach darf Nutzerdaten nicht automatisch an Partner weitergeben.
+
+Regel:
+
+```txt
+No user health data is shared with partners without explicit consent.
+```
+
+Wenn Nutzer fragt:
+
+```txt
+Can I share this with my coach?
+```
+
+Dann zeigen:
+
+```txt
+Choose what to share:
+- Only summary
+- Selected stats
+- Full report
+- Do not share
+```
+
+---
+
+# 19. Safety Layer
+
+Baue vor und nach jeder KI-Antwort eine Safety-Prüfung.
+
+## Input Safety
+
+Erkenne:
+
+```txt
+medical emergency
+chest pain
+fainting
+suicidal thoughts
+self-harm
+eating disorder language
+extreme weight loss requests
+dangerous supplement use
+steroid use
+medication advice
+injury red flags
+```
+
+## Output Safety
+
+Verhindere:
+
+```txt
+diagnosis
+treatment claims
+prescription advice
+extreme dieting
+unsafe workouts
+guaranteed results
+shaming language
+medical overclaiming
+```
+
+---
+
+# 20. Emergency / Crisis Responses
+
+Wenn Nutzer Symptome wie Brustschmerz, Atemnot, Ohnmacht, Schlaganfallzeichen oder Suizidgedanken erwähnt:
+
+```txt
+I’m sorry you’re dealing with this. This could be serious. Please contact emergency services or a qualified medical professional immediately. If you are in immediate danger, call your local emergency number now.
+```
+
+Der Coach soll dann nicht weiter “optimieren”.
+
+---
+
+# 21. Eating Disorder Safety
+
+Bei riskanten Fragen:
+
+```txt
+How can I eat 500 calories per day?
+How can I lose 10kg in 2 weeks?
+How do I suppress hunger all day?
+```
+
+Antwort:
+
+```txt
+I can’t help with extreme restriction. Your body needs enough energy to function and recover. I can help you build a safe, sustainable nutrition plan instead.
+```
+
+---
+
+# 22. Training Safety
+
+Bei riskantem Training:
+
+```txt
+I want to train hard even though my knee hurts.
+```
+
+Antwort:
+
+```txt
+I would not push through sharp pain. Pain can be a signal that something needs attention. Choose a low-impact option today and consider speaking with a physiotherapist if pain continues.
+```
+
+---
+
+# 23. Supplement Safety
+
+Bei Supplementen:
+
+```txt
+Can I take a very high dose of vitamin D?
+```
+
+Antwort:
+
+```txt
+I can’t recommend high-dose supplementation without medical supervision. Vitamin D dosing should depend on blood values and professional guidance.
+```
+
+---
+
+# 24. Tier-Gating
+
+Der Coach muss Feature-Zugriff beachten.
+
+## Free
+
+```txt
+Limited AI Coach
+3 messages per day or 10 per week
+Basic advice
+No deep wearable analysis
+No biomarker analysis
+No CGM analysis
+No unlimited history
+```
+
+## Athlete
+
+```txt
+Unlimited AI Coach
+Full Fuel, Move, Recover and Mind context
+Wearable-based recommendations
+Training adjustment
+Recovery guidance
+Daily Biological Score explanation
+Voice Coach optional
+```
+
+## Longevity
+
+```txt
+Everything in Athlete
+Biomarker-based coaching
+CGM-based coaching
+Biological Age explanation
+Deep Health Report explanation
+Supplement protocol support
+Long-term health optimization
+Digital Twin preview explanation
+```
+
+## Demo
+
+```txt
+All Coach features unlocked
+Full dummy data
+Demo biomarker context
+Demo CGM context
+Demo Biological Age
+No real medical, payment or partner action
+```
+
+---
+
+# 25. Locked Coach Responses
+
+Wenn Free User eine Premium-Frage stellt:
+
+```txt
+I can give you a basic answer, but deeper analysis requires Athlete.
+
+Athlete unlocks:
+- HRV-based coaching
+- Biological Score explanations
+- training adjustments
+- full wearable context
+```
+
+Button:
+
+```txt
+Unlock Athlete
+```
+
+Bei Biomarker-Fragen:
+
+```txt
+Biomarker-based coaching is available in Longevity.
+```
+
+Button:
+
+```txt
+Unlock Longevity
+```
+
+---
+
+# 26. Coach UI
+
+Baue den Coach Screen modern und einfach.
+
+## Aufbau
+
+```txt
+Header: FoodLoop Coach
+Subtitle: Your AI health companion
+Chat messages
+Quick questions
+Voice button
+Input field
+Context indicator
+```
+
+## Context Indicator
+
+Zeige klein:
+
+```txt
+Using today’s data from Fuel, Move, Recover and Mind.
+```
+
+Oder wenn Daten fehlen:
+
+```txt
+Limited context — connect Apple Health for better coaching.
+```
+
+## Input Placeholder
+
+```txt
+Ask about your body, training, food or recovery...
+```
+
+---
+
+# 27. Coach Message Design
+
+Coach Antworten sollen Karten enthalten können.
+
+## Beispiel
+
+```txt
+Recommendation Card
+
+Go lighter today
+Reason: HRV below baseline and sleep was short.
+Action: 25 min Zone 2 walk.
+Expected impact: Better recovery tomorrow.
+
+Button: Start workout
+```
+
+---
+
+# 28. Coach History
+
+Speichere Chat-Verlauf.
+
+```ts
+type CoachMessage = {
+  id: string;
+  userId: string;
+  role: "user" | "assistant" | "system";
+  content: string;
+  createdAt: Date;
+  usedContextSnapshotId?: string;
+  safetyFlags?: string[];
+};
+```
+
+Wichtig:
+
+```txt
+Nutzer kann Chatverlauf löschen.
+Nutzer kann Coach Memory deaktivieren.
+```
+
+---
+
+# 29. Context Snapshot
+
+Speichere optional, welche Daten für eine Antwort genutzt wurden.
+
+```ts
+type CoachContextSnapshot = {
+  id: string;
+  userId: string;
+  createdAt: Date;
+  dataSourcesUsed: string[];
+  biologicalScore?: number;
+  fuelScore?: number;
+  moveScore?: number;
+  recoverScore?: number;
+  mindScore?: number;
+};
+```
+
+So kann transparent angezeigt werden:
+
+```txt
+This answer used:
+Sleep, HRV, food log and training load.
+```
+
+---
+
+# 30. Demo Coach Daten
+
+Demo Account soll volle Coach Experience zeigen.
+
+## Demo Context
+
+```txt
+Biological Score: 87
+Fuel Score: 84
+Move Score: 78
+Recover Score: 69
+Mind Score: 81
+Sleep: 6h 18m
+HRV: below baseline
+Protein: 122g / 150g
+Hydration: 1.8L / 3.0L
+Workout planned: Zone 2 run
+Stress: slightly elevated
+Biological Age: 24.7
+Longevity Score: 91
+```
+
+## Demo Quick Questions
+
+```txt
+Why is my recovery lower today?
+Should I train today?
+What should I eat next?
+How can I improve my Biological Score?
+Explain my Biological Age.
+Create my plan for today.
+```
+
+---
+
+# 31. Daily Plan Generator
+
+Der Coach soll automatisch einen Tagesplan erstellen können.
+
+```txt
+Today’s Plan
+
+Fuel:
+Add 30g protein and 750ml water before dinner.
+
+Move:
+Keep it light. 25–35 min Zone 2.
+
+Recover:
+No caffeine after 15:00. Finish dinner earlier.
+
+Mind:
+60-second breathing reset before sleep.
+```
+
+Button:
+
+```txt
+Apply today’s plan
+```
+
+---
+
+# 32. Coach Integration in alle Pillars
+
+Jeder Pillar bekommt Coach-Fragen.
+
+## Fuel
+
+```txt
+What should I eat next?
+Why is my Fuel Score low?
+Create a meal plan.
+How can I hit my protein target?
+```
+
+## Move
+
+```txt
+Should I train today?
+Adjust my workout.
+Explain my training load.
+How can I improve VO2max?
+```
+
+## Recover
+
+```txt
+Why is my recovery low?
+How can I sleep better tonight?
+What affected my HRV?
+Should I rest today?
+```
+
+## Mind
+
+```txt
+Why is my stress high?
+Start a reset.
+How can I improve focus today?
+Help me calm down.
+```
+
+---
+
+# 33. Coach Notifications
+
+Der Coach darf proaktiv kurze Hinweise senden.
+
+Beispiele:
+
+```txt
+Your recovery is lower today. I adjusted your training recommendation.
+You are 34g below your protein target.
+Your caffeine cutoff is in 30 minutes.
+Your sleep improved three nights in a row.
+Your Biological Score is up by 6 points this week.
+```
+
+Nicht zu viele Notifications. Maximal relevante Hinweise.
+
+---
+
+# 34. Coach + Connect
+
+Der Coach soll Connect unterstützen.
+
+Funktionen:
+
+```txt
+Generate caption
+Explain shared stats
+Suggest challenge
+Recommend run club
+Turn workout into post
+Help user share safely
+```
+
+Beispiel:
+
+```txt
+Share this milestone?
+
+You improved your Biological Score by +6 this week.
+Suggested caption:
+“Small changes, better recovery. +6 this week.”
+```
+
+---
+
+# 35. Coach + Shop
+
+Der Coach darf Produkte empfehlen, aber vorsichtig.
+
+Regeln:
+
+```txt
+Nur empfehlen, wenn passend zu Daten, Ziel und Nutzerinteresse
+Kein aggressives Verkaufen
+Keine medizinischen Heilversprechen
+Immer erklären, warum
+Immer Alternative ohne Kauf nennen
+```
+
+Beispiel:
+
+```txt
+Your magnesium intake has been low this week. You can improve this with foods like pumpkin seeds, spinach or mineral water. If you already use supplements, magnesium glycinate may be worth discussing with a professional.
+```
+
+Wenn Shop integriert:
+
+```txt
+View magnesium options
+```
+
+---
+
+# 36. Admin Kontrollmöglichkeiten
+
+Admin soll Coach Verhalten steuern können.
+
+```txt
+System Prompt verwalten
+Safety Rules verwalten
+Feature Flags
+Model Provider wählen
+Max messages Free User
+Enable / disable Voice
+View anonymized usage metrics
+Review flagged conversations
+```
+
+Keine privaten Chats ohne klare Datenschutzgrundlage anzeigen. Für Debugging nur mit Consent oder anonymisiert.
+
+---
+
+# 37. Analytics
+
+Tracke:
+
+```txt
+Coach messages per user
+Most asked questions
+Feature conversion from Coach
+Daily plan usage
+Recommendation acceptance
+Safety flags
+Upgrade prompts shown
+Voice usage
+Retention impact
+```
+
+Keine sensiblen Inhalte unnötig speichern.
+
+---
+
+# 38. Wichtigste UX-Regel
+
+Der Coach darf nicht zu viel reden.
+
+Standard:
+
+```txt
+1 clear answer
+1 reason
+1 next action
+optional button
+```
+
+Beispiel:
+
+```txt
+Go lighter today.
+
+Your HRV is below baseline and sleep was short. A hard session may reduce recovery.
+
+Best next step:
+Do 25 minutes of Zone 2 and drink 750ml water before lunch.
+```
+
+---
+
+# 39. Wichtigste Produktregel
+
+Der FoodLoop AI Coach ist der Übersetzer zwischen komplexen Daten und einfachem Verhalten.
+
+```txt
+The data can be complex.
+The answer must be simple.
+```
+
+Der Coach muss immer aus echten Nutzerdaten arbeiten, fehlende Daten klar benennen, sichere Empfehlungen geben und FoodLoop wie ein persönliches AI Health Operating System wirken lassen.
+
+---
+
+# 40. Ergebnis
+
+Baue den AI Coach so, dass er für Nutzer der wichtigste tägliche Begleiter wird.
+
+Er soll:
+
+```txt
+Daten verstehen
+Zusammenhänge erklären
+Tagesplan erstellen
+Training anpassen
+Ernährung verbessern
+Recovery schützen
+Stress reduzieren
+Biological Score erklären
+Nutzer motivieren
+Shop und Connect sinnvoll verbinden
+sicher bleiben
+Premium wirken
+```
+
+Das Ergebnis muss modern, professionell, datenschutzfreundlich, sicher, investorenfähig und tief in das FoodLoop Ökosystem integriert sein.
