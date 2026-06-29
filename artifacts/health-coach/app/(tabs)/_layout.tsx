@@ -4,13 +4,43 @@ import { Redirect, Tabs } from "expo-router";
 import { Icon, Label, NativeTabs } from "expo-router/unstable-native-tabs";
 import { SymbolView } from "expo-symbols";
 import { Feather } from "@expo/vector-icons";
-import React from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import React, { useMemo } from "react";
+import { Platform, StyleSheet, Text, View } from "react-native";
 import { useColors } from "@/hooks/useColors";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { QuickAddFAB } from "@/components/QuickAddFAB";
 
+function CartBadge({ count }: { count: number }) {
+  if (count === 0) return null;
+  return (
+    <View
+      style={{
+        position: "absolute",
+        top: -4,
+        right: -6,
+        minWidth: 16,
+        height: 16,
+        borderRadius: 8,
+        backgroundColor: "#000",
+        alignItems: "center",
+        justifyContent: "center",
+        paddingHorizontal: 3,
+      }}
+    >
+      <Text style={{ color: "#fff", fontSize: 10, fontFamily: "Inter_600SemiBold", lineHeight: 14 }}>
+        {count > 99 ? "99+" : count}
+      </Text>
+    </View>
+  );
+}
+
 function NativeTabLayout() {
+  const { cart } = useFoodLoop();
+  const cartCount = useMemo(
+    () => cart.reduce((sum, line) => sum + line.qty, 0),
+    [cart],
+  );
+
   return (
     <NativeTabs>
       <NativeTabs.Trigger name="index">
@@ -30,7 +60,10 @@ function NativeTabLayout() {
         <Label>Coach</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="shop">
-        <Icon sf={{ default: "bag", selected: "bag.fill" }} />
+        <View style={{ position: "relative" }}>
+          <Icon sf={{ default: "bag", selected: "bag.fill" }} />
+          <CartBadge count={cartCount} />
+        </View>
         <Label>Shop</Label>
       </NativeTabs.Trigger>
     </NativeTabs>
@@ -41,6 +74,11 @@ function ClassicTabLayout() {
   const colors = useColors();
   const isIOS = Platform.OS === "ios";
   const isWeb = Platform.OS === "web";
+  const { cart } = useFoodLoop();
+  const cartCount = useMemo(
+    () => cart.reduce((sum, line) => sum + line.qty, 0),
+    [cart],
+  );
 
   const icon = (
     sf: string,
@@ -109,6 +147,16 @@ function ClassicTabLayout() {
         options={{
           title: "Shop",
           tabBarIcon: ({ color }) => icon("bag", "shopping-bag", color),
+          tabBarBadge: cartCount > 0 ? cartCount : undefined,
+          tabBarBadgeStyle: {
+            backgroundColor: colors.ink,
+            color: colors.surface,
+            fontSize: 10,
+            fontFamily: "Inter_600SemiBold",
+            minWidth: 16,
+            height: 16,
+            borderRadius: 8,
+          },
         }}
       />
       <Tabs.Screen name="profile" options={{ href: null }} />
