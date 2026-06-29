@@ -1134,6 +1134,8 @@ export interface UpdatePartnerProfileInput {
   publicBio?: string | null;
   services?: PartnerService[];
   availability?: PartnerAvailabilityWindow[];
+}
+
 export interface StorageUploadRequestInput {
   name: string;
   size: number;

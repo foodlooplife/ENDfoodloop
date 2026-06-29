@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import { useLocation } from "wouter";
 import { useUser } from "@clerk/react";
 import {
@@ -9,6 +9,7 @@ import {
   type PartnerService,
   type PartnerAvailabilityWindow,
 } from "@workspace/api-client-react";
+import { useUpload } from "@workspace/object-storage-web";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -25,6 +26,8 @@ import {
   Euro,
   ChevronRight,
   ArrowLeft,
+  Upload,
+  X,
 } from "lucide-react";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -45,6 +48,104 @@ const DAY_LABELS_LONG = [
   "Samstag",
   "Sonntag",
 ];
+
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
+const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+
+// ─── Image upload hook wrapper ────────────────────────────────────────────────
+
+function useImageUpload(onSuccess: (objectPath: string) => void) {
+  const { toast } = useToast();
+  const { uploadFile, isUploading, progress } = useUpload({
+    onSuccess: (res) => onSuccess(`/api/storage${res.objectPath}`),
+    onError: (err) => {
+      toast({
+        title: "Upload fehlgeschlagen",
+        description: err instanceof Error ? err.message : "Bitte erneut versuchen.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleFile = useCallback(
+    (file: File) => {
+      if (!ACCEPTED_TYPES.includes(file.type)) {
+        toast({
+          title: "Ungültiges Format",
+          description: "Bitte eine JPEG-, PNG-, WebP- oder GIF-Datei wählen.",
+          variant: "destructive",
+        });
+        return;
+      }
+      if (file.size > MAX_FILE_SIZE) {
+        toast({
+          title: "Datei zu groß",
+          description: "Bitte eine Datei unter 5 MB wählen.",
+          variant: "destructive",
+        });
+        return;
+      }
+      void uploadFile(file);
+    },
+    [uploadFile, toast],
+  );
+
+  return { handleFile, isUploading, progress };
+}
+
+// ─── ImageUploadButton component ─────────────────────────────────────────────
+
+function ImageUploadButton({
+  label,
+  onFile,
+  isUploading,
+  progress,
+  className,
+}: {
+  label: string;
+  onFile: (file: File) => void;
+  isUploading: boolean;
+  progress: number;
+  className?: string;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  return (
+    <>
+      <input
+        ref={inputRef}
+        type="file"
+        accept={ACCEPTED_TYPES.join(",")}
+        className="sr-only"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) {
+            onFile(file);
+            e.target.value = "";
+          }
+        }}
+      />
+      <button
+        type="button"
+        onClick={() => inputRef.current?.click()}
+        disabled={isUploading}
+        className={`flex items-center gap-2 rounded-lg border border-dashed border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-600 transition-colors hover:border-gray-500 hover:bg-gray-100 disabled:opacity-50 ${className ?? ""}`}
+      >
+        {isUploading ? (
+          <>
+            <span className="h-3.5 w-3.5 rounded-full border-2 border-gray-400 border-t-black animate-spin shrink-0" />
+            {progress > 0 ? `${progress} %` : "Wird hochgeladen …"}
+          </>
+        ) : (
+          <>
+            <Upload className="h-3.5 w-3.5 shrink-0" />
+            {label}
+          </>
+        )}
+      </button>
+    </>
+  );
+}
 
 // ─── Sub-components ──────────────────────────────────────────────────────────
 
@@ -314,7 +415,6 @@ export default function PartnerProfilePage() {
     useUpdatePartnerProfile();
 
   const [logoUrl, setLogoUrl] = useState<string>("");
-  const [photoInput, setPhotoInput] = useState("");
   const [photoUrls, setPhotoUrls] = useState<string[]>([]);
   const [publicBio, setPublicBio] = useState("");
   const [services, setServices] = useState<PartnerService[]>([]);
@@ -333,6 +433,26 @@ export default function PartnerProfilePage() {
     setInitialized(true);
   }
 
+  // ── Logo upload ────────────────────────────────────────────────────────────
+  const {
+    handleFile: handleLogoFile,
+    isUploading: isLogoUploading,
+    progress: logoProgress,
+  } = useImageUpload((url) => setLogoUrl(url));
+
+  // ── Photo upload ───────────────────────────────────────────────────────────
+  const {
+    handleFile: handlePhotoFile,
+    isUploading: isPhotoUploading,
+    progress: photoProgress,
+  } = useImageUpload((url) => {
+    setPhotoUrls((prev) => [...prev.slice(0, 7), url]);
+  });
+
+  const removePhoto = (idx: number) => {
+    setPhotoUrls((prev) => prev.filter((_, i) => i !== idx));
+  };
+
   const addService = useCallback(() => {
     setServices((prev) => [
       ...prev,
@@ -347,17 +467,6 @@ export default function PartnerProfilePage() {
   const removeService = useCallback((idx: number) => {
     setServices((prev) => prev.filter((_, i) => i !== idx));
   }, []);
-
-  const addPhoto = () => {
-    const url = photoInput.trim();
-    if (!url) return;
-    setPhotoUrls((prev) => [...prev.slice(0, 7), url]);
-    setPhotoInput("");
-  };
-
-  const removePhoto = (idx: number) => {
-    setPhotoUrls((prev) => prev.filter((_, i) => i !== idx));
-  };
 
   const handleSave = () => {
     const validServices = services.filter((s) => s.name.trim());
@@ -525,85 +634,109 @@ export default function PartnerProfilePage() {
 
       {/* Logo */}
       <SectionCard title="Logo / Avatar">
-        <div>
-          <Label className="text-xs text-gray-500 mb-1.5 block">
-            Logo-URL (öffentlich zugänglich)
-          </Label>
-          <Input
-            placeholder="https://example.com/logo.png"
-            value={logoUrl}
-            onChange={(e) => setLogoUrl(e.target.value)}
-          />
-          {logoUrl && (
-            <div className="mt-3 flex items-center gap-3">
-              <img
-                src={logoUrl}
-                alt="Logo-Vorschau"
-                className="h-14 w-14 rounded-xl object-cover border border-gray-100"
-                onError={(e) => {
-                  (e.target as HTMLImageElement).style.display = "none";
-                }}
+        <div className="space-y-3">
+          <div className="flex items-center gap-3">
+            {/* Preview */}
+            {logoUrl ? (
+              <div className="relative shrink-0 group">
+                <img
+                  src={logoUrl}
+                  alt="Logo-Vorschau"
+                  className="h-16 w-16 rounded-xl object-cover border border-gray-100"
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).style.display = "none";
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => setLogoUrl("")}
+                  className="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full bg-black text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                  title="Logo entfernen"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </div>
+            ) : (
+              <div className="h-16 w-16 rounded-xl border-2 border-dashed border-gray-200 flex items-center justify-center shrink-0">
+                <ImageIcon className="h-6 w-6 text-gray-300" />
+              </div>
+            )}
+
+            <div className="flex-1 space-y-2">
+              <ImageUploadButton
+                label="Logo hochladen"
+                onFile={handleLogoFile}
+                isUploading={isLogoUploading}
+                progress={logoProgress}
+                className="w-full justify-center"
               />
-              <span className="text-xs text-gray-400">Vorschau</span>
+              <p className="text-xs text-gray-400">
+                JPEG, PNG oder WebP · max. 5 MB
+              </p>
             </div>
-          )}
+          </div>
+
+          {/* URL fallback input */}
+          <div>
+            <Label className="text-xs text-gray-400 mb-1 block">
+              Oder URL direkt einfügen (z. B. bereits öffentlich gehostetes Bild)
+            </Label>
+            <Input
+              placeholder="https://example.com/logo.png"
+              value={logoUrl}
+              onChange={(e) => setLogoUrl(e.target.value)}
+              className="text-sm"
+            />
+          </div>
         </div>
       </SectionCard>
 
       {/* Photos */}
       <SectionCard title="Fotos (max. 8)">
-        <div className="flex gap-2">
-          <Input
-            placeholder="Foto-URL hinzufügen"
-            value={photoInput}
-            onChange={(e) => setPhotoInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                addPhoto();
-              }
-            }}
-          />
-          <Button
-            type="button"
-            variant="outline"
-            onClick={addPhoto}
-            disabled={!photoInput.trim() || photoUrls.length >= 8}
-            className="shrink-0"
-          >
-            <Plus className="h-4 w-4" />
-          </Button>
-        </div>
+        <div className="space-y-3">
+          {/* Upload button */}
+          <div className="flex items-center gap-3">
+            <ImageUploadButton
+              label={`Foto hochladen (${photoUrls.length}/8)`}
+              onFile={handlePhotoFile}
+              isUploading={isPhotoUploading}
+              progress={photoProgress}
+              className={photoUrls.length >= 8 ? "pointer-events-none opacity-40" : ""}
+            />
+            <p className="text-xs text-gray-400">JPEG, PNG oder WebP · max. 5 MB</p>
+          </div>
 
-        {photoUrls.length > 0 ? (
-          <div className="grid grid-cols-4 gap-2 mt-1">
-            {photoUrls.map((url, idx) => (
-              <div key={idx} className="relative group">
-                <img
-                  src={url}
-                  alt={`Foto ${idx + 1}`}
-                  className="h-20 w-full rounded-xl object-cover border border-gray-100"
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).parentElement!.style.display =
-                      "none";
-                  }}
-                />
-                <button
-                  type="button"
-                  onClick={() => removePhoto(idx)}
-                  className="absolute top-1 right-1 h-5 w-5 rounded-full bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
-                >
-                  <Trash2 className="h-3 w-3" />
-                </button>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="flex flex-col items-center justify-center h-20 rounded-xl border border-dashed border-gray-200 text-gray-400">
-            <ImageIcon className="h-5 w-5 mb-1" />
-            <span className="text-xs">Noch keine Fotos</span>
-          </div>
-        )}
+          {/* Grid of uploaded photos */}
+          {photoUrls.length > 0 ? (
+            <div className="grid grid-cols-4 gap-2">
+              {photoUrls.map((url, idx) => (
+                <div key={idx} className="relative group">
+                  <img
+                    src={url}
+                    alt={`Foto ${idx + 1}`}
+                    className="h-20 w-full rounded-xl object-cover border border-gray-100"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).parentElement!.style.display =
+                        "none";
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removePhoto(idx)}
+                    className="absolute top-1 right-1 h-5 w-5 rounded-full bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center h-20 rounded-xl border border-dashed border-gray-200 text-gray-400">
+              <ImageIcon className="h-5 w-5 mb-1" />
+              <span className="text-xs">Noch keine Fotos</span>
+            </div>
+          )}
+        </div>
       </SectionCard>
 
       {/* Public bio */}
@@ -683,7 +816,7 @@ export default function PartnerProfilePage() {
         </p>
         <Button
           onClick={handleSave}
-          disabled={isSaving}
+          disabled={isSaving || isLogoUploading || isPhotoUploading}
           className="bg-black text-white hover:bg-gray-800 min-w-28"
         >
           {isSaving ? (
