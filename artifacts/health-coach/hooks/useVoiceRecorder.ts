@@ -7,6 +7,7 @@ export interface VoiceRecorderResult {
   elapsedMs: number;
   startRecording: () => Promise<void>;
   stopRecording: () => Promise<{ uri: string; durationMs: number } | null>;
+  cancelRecording: () => Promise<void>;
 }
 
 /**
@@ -17,6 +18,8 @@ export interface VoiceRecorderResult {
  * - If permission is denied, permissionGranted = false and the mic button
  *   should be hidden gracefully.
  * - stopRecording resolves with the file URI + duration, or null on failure.
+ * - cancelRecording discards the audio without returning a URI; no transcript
+ *   will be produced from a cancelled session.
  */
 export function useVoiceRecorder(): VoiceRecorderResult {
   const [isRecording, setIsRecording] = useState(false);
@@ -35,6 +38,13 @@ export function useVoiceRecorder(): VoiceRecorderResult {
       }
     };
   }, []);
+
+  const _clearTimer = () => {
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+  };
 
   const startRecording = useCallback(async () => {
     try {
@@ -69,10 +79,7 @@ export function useVoiceRecorder(): VoiceRecorderResult {
     uri: string;
     durationMs: number;
   } | null> => {
-    if (timerRef.current) {
-      clearInterval(timerRef.current);
-      timerRef.current = null;
-    }
+    _clearTimer();
     setIsRecording(false);
 
     const rec = recordingRef.current;
@@ -91,5 +98,25 @@ export function useVoiceRecorder(): VoiceRecorderResult {
     }
   }, []);
 
-  return { isRecording, permissionGranted, elapsedMs, startRecording, stopRecording };
+  /**
+   * Discard the current recording without producing a transcript.
+   * Safe to call even when not recording (no-op).
+   */
+  const cancelRecording = useCallback(async () => {
+    _clearTimer();
+    setIsRecording(false);
+
+    const rec = recordingRef.current;
+    if (!rec) return;
+    recordingRef.current = null;
+
+    try {
+      await rec.stopAndUnloadAsync();
+      await Audio.setAudioModeAsync({ allowsRecordingIOS: false });
+    } catch {
+      // Swallow — we're discarding intentionally; no need to surface errors.
+    }
+  }, []);
+
+  return { isRecording, permissionGranted, elapsedMs, startRecording, stopRecording, cancelRecording };
 }

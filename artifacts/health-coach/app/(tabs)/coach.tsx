@@ -13,6 +13,7 @@ import {
   View,
 } from "react-native";
 import { useSpeech } from "@/hooks/useSpeech";
+import { useSpeechSettings } from "@/hooks/useSpeechSettings";
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -457,7 +458,16 @@ export default function CoachScreen() {
   };
 
   const empty = coachMessages.length === 0;
-  const speech = useSpeech();
+  const { settings: speechSettings } = useSpeechSettings();
+  const speech = useSpeech({ rate: speechSettings.rate, voice: speechSettings.voice ?? undefined });
+
+  // Stop any in-progress read-aloud when the Coach role switches so there are
+  // no orphaned speakingId references after the role change.
+  useEffect(() => {
+    speech.stop();
+    // speech.stop is stable; only coachRole triggers this.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [coachRole]);
 
   return (
     <KeyboardAvoidingView

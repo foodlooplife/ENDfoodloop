@@ -25,6 +25,8 @@ import { LEGAL_URLS, openLegalUrl } from "@/constants/legal";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { usePrivacyCenter } from "@/hooks/usePrivacyCenter";
 import { useColors } from "@/hooks/useColors";
+import * as Speech from "expo-speech";
+import { SPEECH_RATES, SPEECH_RATE_LABELS, useSpeechSettings } from "@/hooks/useSpeechSettings";
 
 const ROLE_LABELS: Record<string, string> = {
   user: "Nutzer",
@@ -141,6 +143,19 @@ export default function ProfileScreen() {
     exportData,
     deleteAccount,
   } = usePrivacyCenter();
+  const { settings: speechSettings, update: updateSpeechSettings } = useSpeechSettings();
+  const [germanVoices, setGermanVoices] = React.useState<Speech.Voice[]>([]);
+
+  React.useEffect(() => {
+    if (Platform.OS === "web") return;
+    Speech.getAvailableVoicesAsync()
+      .then((all) => {
+        const de = all.filter((v) => v.language?.startsWith("de"));
+        setGermanVoices(de);
+      })
+      .catch(() => {});
+  }, []);
+
   const connectedCount = sources.filter((s) => s.connected).length;
 
   const initials = profile.displayName
@@ -444,6 +459,148 @@ export default function ProfileScreen() {
               </View>
             </View>
           ))}
+        </View>
+
+        {/* Einstellungen */}
+        <SectionLabel icon="settings" title="Einstellungen" subtitle="Coach-Stimme & Vorlesegeschwindigkeit" />
+        <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
+          <View style={{ paddingVertical: 14 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 12 }}>
+              <Feather name="volume-2" size={15} color={c.ink} />
+              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: c.ink }}>
+                Vorlesegeschwindigkeit
+              </Text>
+            </View>
+            <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+              {SPEECH_RATES.map((rate) => {
+                const active = speechSettings.rate === rate;
+                return (
+                  <Pressable
+                    key={rate}
+                    onPress={() => { tapFeedback(); void updateSpeechSettings({ rate }); }}
+                    style={({ pressed }) => [
+                      {
+                        paddingHorizontal: 14,
+                        paddingVertical: 8,
+                        borderRadius: 999,
+                        borderWidth: StyleSheet.hairlineWidth,
+                        backgroundColor: active ? c.ink : c.background,
+                        borderColor: active ? c.ink : c.border,
+                        opacity: pressed ? 0.75 : 1,
+                      },
+                    ]}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: active }}
+                    accessibilityLabel={`Geschwindigkeit ${SPEECH_RATE_LABELS[rate]}`}
+                  >
+                    <Text style={{
+                      fontFamily: active ? "Inter_600SemiBold" : "Inter_400Regular",
+                      fontSize: 14,
+                      color: active ? "#fff" : c.ink,
+                    }}>
+                      {SPEECH_RATE_LABELS[rate]}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {/* Voice picker — shown only when the device has multiple German TTS voices */}
+            {germanVoices.length > 1 ? (
+              <View style={{ marginTop: 18 }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 12 }}>
+                  <Feather name="mic" size={15} color={c.ink} />
+                  <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: c.ink }}>
+                    Stimme
+                  </Text>
+                </View>
+                <View style={{ gap: 8 }}>
+                  {/* "Systemstandard" option — voice = null */}
+                  {(() => {
+                    const isDefault = speechSettings.voice == null;
+                    return (
+                      <Pressable
+                        onPress={() => { tapFeedback(); void updateSpeechSettings({ voice: null }); }}
+                        style={({ pressed }) => [
+                          {
+                            flexDirection: "row" as const,
+                            alignItems: "center" as const,
+                            gap: 10,
+                            paddingHorizontal: 14,
+                            paddingVertical: 10,
+                            borderRadius: 12,
+                            borderWidth: StyleSheet.hairlineWidth,
+                            backgroundColor: isDefault ? c.ink : c.background,
+                            borderColor: isDefault ? c.ink : c.border,
+                            opacity: pressed ? 0.75 : 1,
+                          },
+                        ]}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected: isDefault }}
+                        accessibilityLabel="Systemstandard-Stimme"
+                      >
+                        <Text style={{
+                          fontFamily: isDefault ? "Inter_600SemiBold" : "Inter_400Regular",
+                          fontSize: 14,
+                          color: isDefault ? "#fff" : c.ink,
+                          flex: 1,
+                        }}>
+                          Systemstandard
+                        </Text>
+                        {isDefault ? <Feather name="check" size={14} color="#fff" /> : null}
+                      </Pressable>
+                    );
+                  })()}
+                  {germanVoices.map((v) => {
+                    const voiceName = v.name ?? v.identifier;
+                    const isActive = speechSettings.voice === v.identifier;
+                    return (
+                      <Pressable
+                        key={v.identifier}
+                        onPress={() => { tapFeedback(); void updateSpeechSettings({ voice: v.identifier }); }}
+                        style={({ pressed }) => [
+                          {
+                            flexDirection: "row" as const,
+                            alignItems: "center" as const,
+                            gap: 10,
+                            paddingHorizontal: 14,
+                            paddingVertical: 10,
+                            borderRadius: 12,
+                            borderWidth: StyleSheet.hairlineWidth,
+                            backgroundColor: isActive ? c.ink : c.background,
+                            borderColor: isActive ? c.ink : c.border,
+                            opacity: pressed ? 0.75 : 1,
+                          },
+                        ]}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected: isActive }}
+                        accessibilityLabel={`Stimme: ${voiceName}`}
+                      >
+                        <Text style={{
+                          fontFamily: isActive ? "Inter_600SemiBold" : "Inter_400Regular",
+                          fontSize: 14,
+                          color: isActive ? "#fff" : c.ink,
+                          flex: 1,
+                        }}>
+                          {voiceName}
+                        </Text>
+                        {v.quality ? (
+                          <Text style={{
+                            fontFamily: "Inter_400Regular",
+                            fontSize: 11,
+                            color: isActive ? "rgba(255,255,255,0.6)" : c.tertiary,
+                          }}>
+                            {v.quality === "Enhanced" ? "Erweitert" : v.quality === "Default" ? "Standard" : v.quality}
+                          </Text>
+                        ) : null}
+                        {isActive ? <Feather name="check" size={14} color="#fff" /> : null}
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            ) : null}
+          </View>
         </View>
 
         {/* Demo & more */}

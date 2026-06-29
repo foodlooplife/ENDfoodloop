@@ -803,3 +803,105 @@ test("safety red-flag still fires even for off-topic-looking questions", () => {
     "red-flag term in a Warum question must still trigger the emergency response",
   );
 });
+
+// ============================================================
+// Read-aloud role-switch invariant (#148)
+//
+// The Coach screen calls speech.stop() in a useEffect whenever coachRole
+// changes. We test the underlying state-machine contract here: after stop()
+// is called, speakingId must be null regardless of which message was active.
+// A second speak() call can then activate a new id cleanly.
+//
+// The useSpeech hook is React-specific and cannot be instantiated in a plain
+// node:test runner, so we model its state machine as a minimal simulation
+// that mirrors the exact logic in hooks/useSpeech.ts.
+// ============================================================
+
+// Minimal simulation of the useSpeech state machine (mirrors useSpeech.ts logic).
+function makeSpeechSim() {
+  let speakingId: string | null = null;
+  let activeId: string | null = null;
+
+  function stop() {
+    activeId = null;
+    speakingId = null;
+  }
+
+  function speak(id: string) {
+    if (activeId === id) {
+      stop();
+      return;
+    }
+    // stop any current playback first (mirrors Speech.stop())
+    stop();
+    activeId = id;
+    speakingId = id;
+  }
+
+  function getSpeakingId() {
+    return speakingId;
+  }
+
+  return { speak, stop, getSpeakingId };
+}
+
+test("role switch clears speakingId — no orphaned id after stop()", () => {
+  const sim = makeSpeechSim();
+
+  // Simulate: user taps "Vorlesen" on message "m1"
+  sim.speak("m1");
+  assert.equal(sim.getSpeakingId(), "m1", "speaking id is set after speak()");
+
+  // Simulate: user switches Coach role → useEffect fires → stop() is called
+  sim.stop();
+
+  assert.equal(sim.getSpeakingId(), null, "speakingId must be null after role-switch stop()");
+});
+
+test("a new speak() after a role-switch stop() binds to the new id cleanly", () => {
+  const sim = makeSpeechSim();
+
+  sim.speak("m1");
+  assert.equal(sim.getSpeakingId(), "m1");
+
+  // Role switches → stop
+  sim.stop();
+  assert.equal(sim.getSpeakingId(), null);
+
+  // User taps read-aloud on a different message in the new role
+  sim.speak("m2");
+  assert.equal(sim.getSpeakingId(), "m2", "new id binds correctly after role-switch stop()");
+});
+
+test("stop() on an already-idle speech session is a no-op (safe to call multiple times)", () => {
+  const sim = makeSpeechSim();
+
+  // stop() when nothing is speaking — must not throw or corrupt state
+  sim.stop();
+  assert.equal(sim.getSpeakingId(), null);
+
+  sim.stop();
+  assert.equal(sim.getSpeakingId(), null, "repeated stop() stays null");
+});
+
+test("toggling speak on the same id stops it (mirrors tap-to-stop behaviour)", () => {
+  const sim = makeSpeechSim();
+
+  sim.speak("m1");
+  assert.equal(sim.getSpeakingId(), "m1");
+
+  // Tapping the same bubble again should stop
+  sim.speak("m1");
+  assert.equal(sim.getSpeakingId(), null, "same-id speak() acts as stop");
+});
+
+test("scrolling (external stop) while speaking clears the id correctly", () => {
+  const sim = makeSpeechSim();
+
+  sim.speak("m1");
+  assert.equal(sim.getSpeakingId(), "m1");
+
+  // External stop (e.g. scroll event or unmount)
+  sim.stop();
+  assert.equal(sim.getSpeakingId(), null, "external stop clears id");
+});

@@ -27,6 +27,11 @@ const DISCLAIMER_KEY = "foodloop_voice_disclaimer_shown";
 const NUM_BARS = 5;
 const BAR_HEIGHTS = [18, 28, 36, 26, 20];
 
+/** Minimum word count for a transcript to be forwarded to the Coach. */
+const MIN_WORD_COUNT = 2;
+/** Minimum character count (secondary guard). */
+const MIN_CHAR_COUNT = 6;
+
 const domain = process.env.EXPO_PUBLIC_DOMAIN ?? "";
 
 function buildTranscribeUrl(): string {
@@ -43,9 +48,11 @@ interface Props {
  * VoiceCaptureBar — mic button + animated waveform + transcription pipeline.
  *
  * When idle: a small monochrome mic icon button.
- * When recording: 5 animated bars + "Tippen zum Beenden" + elapsed-seconds badge.
+ * When recording: 5 animated bars + "Abbrechen" + elapsed-seconds badge.
  * After stop: "Verarbeite Sprache…" spinner.
- * On transcript: calls onTranscript(text) so the caller can send the message.
+ * On transcript: validates minimum length/word-count, then calls onTranscript(text).
+ * On error: shows a brief inline error message.
+ * Cancel during recording: discards audio, no transcript, no chat bubble.
  *
  * Gracefully hidden when:
  * - OPENAI_API_KEY is not configured on the server (detected after first attempt)
@@ -54,13 +61,15 @@ interface Props {
  */
 export function VoiceCaptureBar({ onTranscript, autoStart = false }: Props) {
   const c = useColors();
-  const { isRecording, permissionGranted, elapsedMs, startRecording, stopRecording } =
+  const { isRecording, permissionGranted, elapsedMs, startRecording, stopRecording, cancelRecording } =
     useVoiceRecorder();
 
   const [processing, setProcessing] = useState(false);
   const [hidden, setHidden] = useState(Platform.OS === "web");
   const [showDisclaimer, setShowDisclaimer] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const errorTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autoStartHandled = useRef(false);
 
   const elapsed = Math.floor(elapsedMs / 1000);
@@ -68,6 +77,20 @@ export function VoiceCaptureBar({ onTranscript, autoStart = false }: Props) {
   useEffect(() => {
     if (permissionGranted === false) setHidden(true);
   }, [permissionGranted]);
+
+  const showError = useCallback((msg: string) => {
+    setErrorMsg(msg);
+    if (errorTimerRef.current) clearTimeout(errorTimerRef.current);
+    errorTimerRef.current = setTimeout(() => {
+      setErrorMsg(null);
+    }, 4000);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (errorTimerRef.current) clearTimeout(errorTimerRef.current);
+    };
+  }, []);
 
   const handleStart = useCallback(async () => {
     const shown = await AsyncStorage.getItem(DISCLAIMER_KEY);
@@ -83,6 +106,11 @@ export function VoiceCaptureBar({ onTranscript, autoStart = false }: Props) {
     setShowDisclaimer(false);
     await startRecording();
   }, [startRecording]);
+
+  const handleCancel = useCallback(async () => {
+    await cancelRecording();
+    // No transcript forwarded — discard silently.
+  }, [cancelRecording]);
 
   const handleStop = useCallback(async () => {
     const result = await stopRecording();
@@ -111,16 +139,32 @@ export function VoiceCaptureBar({ onTranscript, autoStart = false }: Props) {
         return;
       }
 
-      if (res.ok) {
-        const data = (await res.json()) as { transcript?: string };
-        if (data.transcript) onTranscript(data.transcript);
+      if (!res.ok) {
+        showError("Aufnahme konnte nicht verarbeitet werden");
+        return;
       }
+
+      const data = (await res.json()) as { transcript?: string };
+      if (!data.transcript) {
+        showError("Kein Text erkannt — bitte wiederholen");
+        return;
+      }
+
+      const trimmed = data.transcript.trim();
+      const wordCount = trimmed.split(/\s+/).filter(Boolean).length;
+
+      if (trimmed.length < MIN_CHAR_COUNT || wordCount < MIN_WORD_COUNT) {
+        showError("Zu kurz — bitte deutlicher sprechen");
+        return;
+      }
+
+      onTranscript(trimmed);
     } catch {
-      // Network or server error — silently degrade, stay visible
+      showError("Aufnahme konnte nicht verarbeitet werden");
     } finally {
       setProcessing(false);
     }
-  }, [stopRecording, onTranscript]);
+  }, [stopRecording, onTranscript, showError]);
 
   const handleToggle = useCallback(() => {
     if (isRecording) {
@@ -155,6 +199,13 @@ export function VoiceCaptureBar({ onTranscript, autoStart = false }: Props) {
             Sprachsteuerung nicht verfügbar
           </Text>
         </View>
+      ) : errorMsg ? (
+        <View style={[styles.processingRow, { backgroundColor: c.surfaceSunken, borderRadius: c.radius }]}>
+          <Feather name="alert-circle" size={14} color={c.secondary} />
+          <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary, flex: 1 }}>
+            {errorMsg}
+          </Text>
+        </View>
       ) : processing ? (
         <View style={[styles.processingRow, { backgroundColor: c.surfaceSunken, borderRadius: c.radius }]}>
           <ActivityIndicator size="small" color={c.ink} />
@@ -163,17 +214,26 @@ export function VoiceCaptureBar({ onTranscript, autoStart = false }: Props) {
           </Text>
         </View>
       ) : isRecording ? (
-        <Pressable onPress={handleToggle} style={[styles.recordingRow, { backgroundColor: c.surfaceSunken, borderRadius: c.radius }]}>
-          <WaveformBars color={c.ink} />
-          <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.secondary, flex: 1 }}>
-            Tippen zum Beenden
-          </Text>
+        <View style={[styles.recordingRow, { backgroundColor: c.surfaceSunken, borderRadius: c.radius }]}>
+          <Pressable onPress={handleToggle} style={styles.waveformArea} accessibilityRole="button" accessibilityLabel="Aufnahme beenden">
+            <WaveformBars color={c.ink} />
+          </Pressable>
           <View style={[styles.timerBadge, { backgroundColor: c.ink }]}>
             <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: "#fff" }}>
               {elapsed}s
             </Text>
           </View>
-        </Pressable>
+          <Pressable
+            onPress={handleCancel}
+            style={({ pressed }) => [styles.cancelBtn, { borderColor: c.border }, pressed && { opacity: 0.7 }]}
+            accessibilityRole="button"
+            accessibilityLabel="Aufnahme abbrechen"
+          >
+            <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.secondary }}>
+              Abbrechen
+            </Text>
+          </Pressable>
+        </View>
       ) : (
         <Pressable
           onPress={handleToggle}
@@ -207,7 +267,6 @@ function AnimatedBar({ maxHeight, delay, color }: { maxHeight: number; delay: nu
   const h = useSharedValue(6);
 
   useEffect(() => {
-    // Reduced motion: a static bar at a calm mid height, no pulsing waveform.
     if (reduce) {
       h.value = maxHeight * 0.6;
       return;
@@ -293,10 +352,15 @@ const styles = StyleSheet.create({
   recordingRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    height: 36,
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    height: 40,
+  },
+  waveformArea: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "flex-start",
   },
   processingRow: {
     flexDirection: "row",
@@ -316,6 +380,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 999,
+  },
+  cancelBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   modalOverlay: {
     flex: 1,
