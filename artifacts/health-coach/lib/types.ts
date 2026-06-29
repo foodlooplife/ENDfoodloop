@@ -275,6 +275,9 @@ export interface FreeAlternative {
   route?: string; // optional in-app route (e.g. a pillar protocol)
 }
 
+/** Tier access level for shop products. */
+export type ProductTierAccess = "free" | "athlete" | "longevity";
+
 export interface Product {
   id: string;
   name: string;
@@ -297,6 +300,30 @@ export interface Product {
   affiliateUrl?: string; // prepared field, never used in the demo
   active: boolean;
   placeholder?: boolean; // hardware/testing "kommt später", not buyable
+  // Extended marketplace fields
+  tierAccess?: ProductTierAccess; // gating tier; absent = "free"
+  refillAfterDays?: number; // expected supply duration → refill reminder
+  suitableFor?: string[]; // e.g. ["Athlet", "Veganer"]
+  notSuitableFor?: string[]; // safety warnings, e.g. ["Schwangerschaft"]
+  ingredients?: string; // plain-text ingredient list
+  warningText?: string; // supplement/regulatory warning
+  qualityScore?: number; // 0-100 internal curation score
+  demoRating?: number; // 1-5 display star rating
+  subscriptionAvailable?: boolean;
+}
+
+/** A curated product bundle sold at a discount vs individual prices. */
+export interface ShopBundle {
+  id: string;
+  name: string;
+  description: string;
+  targetAudience: string; // e.g. "Läufer & Ausdauersportler"
+  pillars: PillarKey[];
+  productIds: string[];
+  originalPriceCents: number; // sum of individual prices
+  bundlePriceCents: number; // discounted bundle price
+  highlight?: string; // short tagline for hero card
+  tierAccess?: ProductTierAccess;
 }
 
 /** A line in the (local) cart. */

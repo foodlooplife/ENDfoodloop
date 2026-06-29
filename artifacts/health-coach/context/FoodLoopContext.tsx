@@ -67,6 +67,7 @@ import {
   demoRunningPlan,
   demoWallet,
   generateHistory,
+  shopBundles,
 } from "@/lib/demoData";
 import {
   demoHealthProfile,
@@ -2675,4 +2676,5 @@ export {
   demoGroups,
   demoPartners,
   demoProducts,
+  shopBundles,
 };

@@ -10,12 +10,15 @@
 //   - Mind & Recover are conservative; Recover shows the free routine first
 //   - max N on the shop home, max 1 on Today.
 
-import { partnerRecommendationsConsentGranted } from "./consentGates";
+import { partnerRecommendationsConsentGranted, shopPersonalizationConsentGranted } from "./consentGates";
+import { sanitizeRecommendationText } from "./shopSafety";
+import { EntitlementTier } from "./featureAccess";
 import {
   ConsentBlock,
   PillarKey,
   Product,
   ProductRecommendation,
+  ProductTierAccess,
   ProductUsageEvent,
   PurchaseEvent,
   Recommendation,
@@ -95,6 +98,21 @@ export interface ShopContext {
   purchases: PurchaseEvent[];
   usage: ProductUsageEvent[];
   dismissals: Record<string, number>; // productId → dismiss count
+  tier?: EntitlementTier; // entitlement tier for product gating
+}
+
+/** Tier ordering for gating. */
+const TIER_ORDER: Record<ProductTierAccess, number> = {
+  free: 0,
+  athlete: 1,
+  longevity: 2,
+};
+
+function tierAllowed(productTier: ProductTierAccess | undefined, userTier: EntitlementTier | undefined): boolean {
+  if (!productTier || productTier === "free") return true;
+  if (!userTier) return false;
+  const ut = userTier === "demo" ? "longevity" : userTier;
+  return TIER_ORDER[ut as ProductTierAccess] >= TIER_ORDER[productTier];
 }
 
 interface Scored {
@@ -114,11 +132,51 @@ function pillarConsentOk(consents: ConsentBlock[]): boolean {
   return partnerRecommendationsConsentGranted(consents);
 }
 
+/**
+ * Generic (non-personalized) fallback when shop_personalization consent is OFF.
+ * Returns products sorted by evidence tier + affordability, no health data used.
+ */
+function buildGenericRecommendations(
+  ctx: ShopContext,
+  limit: number,
+): ProductRecommendation[] {
+  const partnerConsent = pillarConsentOk(ctx.consents);
+  const eligible = ctx.products.filter(
+    (p) =>
+      p.active &&
+      !p.placeholder &&
+      !(p.requiresConsent && !partnerConsent) &&
+      (ctx.dismissals[p.id] ?? 0) < DISMISS_LIMIT &&
+      tierAllowed(p.tierAccess, ctx.tier),
+  );
+  // Sort by evidence tier asc (1=best) then price asc
+  const sorted = [...eligible].sort(
+    (a, b) => a.evidenceTier - b.evidenceTier || a.priceCents - b.priceCents,
+  );
+  return sorted.slice(0, limit).map((product) => ({
+    id: `srec_generic_${product.id}`,
+    product,
+    pillar: product.pillar,
+    triggerKey: product.triggerTags[0],
+    triggerLabel: PILLAR_LABEL[product.pillar],
+    reason: sanitizeRecommendationText(product.reason),
+    strength: 0.5,
+    confidence: 0.6,
+    optional: true,
+    freeFirst: product.pillar === "recover" || product.pillar === "mind",
+    observe: product.observe,
+  }));
+}
+
 /** Build the ranked, explainable shop recommendations (no-spam enforced). */
 export function buildShopRecommendations(
   ctx: ShopContext,
   limit: number,
 ): ProductRecommendation[] {
+  // shop_personalization consent gate: without consent use generic popularity ranking
+  const personalized = shopPersonalizationConsentGranted(ctx.consents);
+  if (!personalized) return buildGenericRecommendations(ctx, limit);
+
   // Data-quality gate: never push products when confidence is low.
   if (ctx.score.confidence < MIN_CONFIDENCE) return [];
 
@@ -136,6 +194,8 @@ export function buildShopRecommendations(
   for (const product of ctx.products) {
     if (!product.active || product.placeholder) continue;
     if (product.requiresConsent && !partnerConsent) continue;
+    // Tier gating
+    if (!tierAllowed(product.tierAccess, ctx.tier)) continue;
 
     const dismissed = ctx.dismissals[product.id] ?? 0;
     if (dismissed >= DISMISS_LIMIT) continue; // no re-pitch after 3× dismiss
@@ -202,9 +262,10 @@ export function buildShopRecommendations(
     // Recover (and Mind) lead with the free routine first.
     const freeFirst = pk === "recover" || pk === "mind";
 
-    const reason = driverMatch
+    const rawReason = driverMatch
       ? `${triggerLabel} limitiert deinen ${PILLAR_LABEL[pk]}-Score (${Math.round(pillarScore)}). ${product.reason}`
       : `${PILLAR_LABEL[pk]} liegt bei ${Math.round(pillarScore)}. ${product.reason}`;
+    const reason = sanitizeRecommendationText(rawReason);
 
     scored.push({
       priority,

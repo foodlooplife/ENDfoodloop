@@ -10,6 +10,7 @@ import {
   LogOut,
   AlertTriangle,
   Bot,
+  ShoppingBag,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
@@ -24,6 +25,7 @@ const NAV_ITEMS = [
   { href: "/flags", label: "Feature-Flags", icon: Flag },
   { href: "/rewards", label: "Rewards", icon: Gift },
   { href: "/coach", label: "Coach", icon: Bot },
+  { href: "/shop", label: "Shop", icon: ShoppingBag },
 ];
 
 export function AdminLayout({

@@ -9,6 +9,7 @@ import {
   StyleSheet,
   Switch,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import Animated, {
@@ -25,6 +26,9 @@ import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { getProduct } from "@/lib/shopServices";
 
+const DISCOUNT_CODE = "LOOP10";
+const DISCOUNT_RATE = 0.1; // 10 %
+
 export function CartSheet({
   visible,
   onClose,
@@ -39,9 +43,11 @@ export function CartSheet({
     setCartQty,
     removeFromCart,
     walletAvailableCents,
-    checkout,
   } = useFoodLoop();
   const [useCredit, setUseCredit] = useState(true);
+  const [code, setCode] = useState("");
+  const [codeApplied, setCodeApplied] = useState(false);
+  const [codeError, setCodeError] = useState(false);
 
   const lines = useMemo(
     () =>
@@ -59,21 +65,39 @@ export function CartSheet({
       ),
     [lines],
   );
-  const creditApplied = useCredit
-    ? Math.min(walletAvailableCents, subtotal)
-    : 0;
-  const total = subtotal - creditApplied;
 
-  const onConfirm = () => {
+  const discountCents = codeApplied ? Math.round(subtotal * DISCOUNT_RATE) : 0;
+  const afterDiscount = subtotal - discountCents;
+  const creditApplied = useCredit
+    ? Math.min(walletAvailableCents, afterDiscount)
+    : 0;
+  const total = afterDiscount - creditApplied;
+
+  const applyCode = () => {
     tapFeedback();
-    const purchases = checkout(useCredit);
-    onClose();
-    if (purchases.length) {
-      router.push({
-        pathname: "/purchase-success",
-        params: { ids: purchases.map((p) => p.id).join(",") },
-      });
+    if (code.trim().toUpperCase() === DISCOUNT_CODE) {
+      setCodeApplied(true);
+      setCodeError(false);
+    } else {
+      setCodeError(true);
+      setCodeApplied(false);
     }
+  };
+
+  const onProceed = () => {
+    tapFeedback();
+    onClose();
+    router.push({
+      pathname: "/checkout/address",
+      params: {
+        subtotalCents: String(subtotal),
+        discountCents: String(discountCents),
+        creditCents: String(creditApplied),
+        totalCents: String(total),
+        useCredit: useCredit ? "1" : "0",
+        codeApplied: codeApplied ? DISCOUNT_CODE : "",
+      },
+    });
   };
 
   const bottomPad = Platform.OS === "web" ? 24 : insets.bottom + 12;
@@ -116,7 +140,7 @@ export function CartSheet({
             </View>
           ) : (
             <ScrollView
-              style={{ maxHeight: 320 }}
+              style={{ maxHeight: 280 }}
               showsVerticalScrollIndicator={false}
             >
               {lines.map(({ line, product }) =>
@@ -174,6 +198,40 @@ export function CartSheet({
 
           {lines.length > 0 ? (
             <>
+              {/* Discount code */}
+              <View style={[styles.codeRow, { borderColor: c.border }]}>
+                <TextInput
+                  value={code}
+                  onChangeText={(t) => {
+                    setCode(t);
+                    setCodeError(false);
+                    if (t.trim().toUpperCase() !== DISCOUNT_CODE) setCodeApplied(false);
+                  }}
+                  placeholder="Rabattcode (z.B. LOOP10)"
+                  placeholderTextColor={c.tertiary}
+                  autoCapitalize="characters"
+                  returnKeyType="done"
+                  onSubmitEditing={applyCode}
+                  style={[styles.codeInput, { color: c.ink }]}
+                />
+                <Pressable
+                  onPress={applyCode}
+                  style={[
+                    styles.codeBtn,
+                    { backgroundColor: codeApplied ? c.surfaceSunken : c.ink },
+                  ]}
+                >
+                  <Text style={[styles.codeBtnTxt, { color: codeApplied ? c.secondary : "#fff" }]}>
+                    {codeApplied ? "✓ Angewandt" : "Einlösen"}
+                  </Text>
+                </Pressable>
+              </View>
+              {codeError ? (
+                <Text style={[styles.codeErr, { color: c.secondary }]}>
+                  Ungültiger Code — probiere „LOOP10"
+                </Text>
+              ) : null}
+
               {walletAvailableCents > 0 ? (
                 <View
                   style={[
@@ -211,6 +269,13 @@ export function CartSheet({
 
               <View style={styles.totals}>
                 <Row label="Zwischensumme" value={formatEuro(subtotal)} c={c} />
+                {discountCents > 0 ? (
+                  <Row
+                    label={`Code ${DISCOUNT_CODE} (−10 %)`}
+                    value={`− ${formatEuro(discountCents)}`}
+                    c={c}
+                  />
+                ) : null}
                 {creditApplied > 0 ? (
                   <Row
                     label="Wallet-Guthaben"
@@ -243,16 +308,16 @@ export function CartSheet({
               </View>
 
               <Pressable
-                onPress={onConfirm}
+                onPress={onProceed}
                 style={({ pressed }) => [
                   styles.checkout,
                   { backgroundColor: c.ink },
                   pressed && { opacity: 0.9, transform: [{ scale: 0.99 }] },
                 ]}
               >
-                <Feather name="check" size={17} color="#fff" />
+                <Feather name="arrow-right" size={17} color="#fff" />
                 <Text style={styles.checkoutTxt}>
-                  Demo-Checkout · {formatEuro(total)}
+                  Zur Kasse · {formatEuro(total)}
                 </Text>
               </Pressable>
             </>
@@ -333,6 +398,29 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontVariant: ["tabular-nums"],
   },
+  codeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingBottom: 14,
+  },
+  codeInput: {
+    flex: 1,
+    fontFamily: "Inter_500Medium",
+    fontSize: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+  },
+  codeBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+  },
+  codeBtnTxt: { fontFamily: "Inter_600SemiBold", fontSize: 13 },
+  codeErr: { fontFamily: "Inter_400Regular", fontSize: 12, marginTop: 4 },
   creditRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -340,7 +428,7 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
-    marginTop: 16,
+    marginTop: 14,
   },
   creditIcon: {
     width: 32,
@@ -351,7 +439,7 @@ const styles = StyleSheet.create({
   },
   creditTitle: { fontFamily: "Inter_600SemiBold", fontSize: 14 },
   creditSub: { fontFamily: "Inter_400Regular", fontSize: 12, marginTop: 1 },
-  totals: { marginTop: 16, gap: 8 },
+  totals: { marginTop: 14, gap: 8 },
   subRow: { flexDirection: "row", justifyContent: "space-between" },
   subLabel: { fontFamily: "Inter_500Medium", fontSize: 14 },
   subValue: {

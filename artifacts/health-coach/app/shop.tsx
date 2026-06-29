@@ -20,12 +20,19 @@ import {
   formatEuro,
 } from "@/components/shop/parts";
 import { SectionHeader, withAlpha } from "@/components/ui";
-import { demoProducts, useFoodLoop } from "@/context/FoodLoopContext";
+import {
+  demoProducts,
+  shopBundles,
+  useFoodLoop,
+} from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
+import { shopPersonalizationConsentGranted } from "@/lib/consentGates";
+import { getActiveRefillReminders, RefillReminder } from "@/lib/refillEngine";
 import {
   PillarKey,
   PRODUCT_CATEGORIES,
   ProductCategory,
+  ProductTierAccess,
 } from "@/lib/types";
 
 const CATEGORY_LABEL: Record<ProductCategory, string> = {
@@ -49,6 +56,12 @@ const CATEGORY_ICON: Record<
   hardware: "cpu",
 };
 
+const TIER_LABEL: Record<ProductTierAccess, string> = {
+  free: "Kostenlos",
+  athlete: "Athlete",
+  longevity: "Longevity",
+};
+
 export default function ShopScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
@@ -58,9 +71,13 @@ export default function ShopScreen() {
     dismissProduct,
     shopRecommendations,
     score,
+    purchases,
+    consents,
+    today,
   } = useFoodLoop();
   const [cartOpen, setCartOpen] = useState(false);
   const [activeCat, setActiveCat] = useState<ProductCategory | "all">("all");
+  const [activeTab, setActiveTab] = useState<"recs" | "bundles" | "catalog">("recs");
 
   const cartCount = useMemo(
     () => cart.reduce((s, l) => s + l.qty, 0),
@@ -69,6 +86,7 @@ export default function ShopScreen() {
   const inCart = (id: string) => cart.some((l) => l.productId === id);
 
   const topRecs = shopRecommendations.slice(0, 3);
+  const personalized = shopPersonalizationConsentGranted(consents);
 
   const weakScore = useMemo(
     () =>
@@ -90,6 +108,11 @@ export default function ShopScreen() {
     });
   }, [activeCat, score]);
 
+  const refillReminders = useMemo(
+    () => getActiveRefillReminders({ purchases, products: demoProducts, todayDate: today.date }),
+    [purchases, today.date],
+  );
+
   const topPad = Platform.OS === "web" ? 20 : insets.top;
   const bottomPad = Platform.OS === "web" ? 34 : 0;
 
@@ -103,6 +126,7 @@ export default function ShopScreen() {
         }}
         showsVerticalScrollIndicator={false}
       >
+        {/* Top bar */}
         <View style={styles.topBar}>
           <Pressable
             onPress={() => router.back()}
@@ -134,136 +158,317 @@ export default function ShopScreen() {
           kostenloser Alternative und echtem Feedback-Loop.
         </Text>
 
-        {topRecs.length > 0 ? (
-          <>
-            <View style={{ height: 22 }} />
-            <SectionHeader title="Aus deinem Score empfohlen" />
-            <View style={{ gap: 14 }}>
-              {topRecs.map((rec) => (
-                <Animated.View key={rec.id} entering={FadeIn.duration(260)}>
-                  <RecommendationCard
-                    rec={rec}
-                    inCart={inCart(rec.product.id)}
-                    onAdd={() => addToCart(rec.product.id)}
-                    onDismiss={() => dismissProduct(rec.product.id)}
-                    onOpen={() =>
-                      router.push(`/product/${rec.product.id}`)
-                    }
-                    onFreeAlt={
-                      rec.product.freeAlternative.route
-                        ? () =>
-                            router.push(
-                              rec.product.freeAlternative.route as never,
-                            )
-                        : undefined
-                    }
-                  />
-                </Animated.View>
-              ))}
-            </View>
-          </>
-        ) : (
-          <View
+        {/* Consent notice for personalization */}
+        {!personalized ? (
+          <Pressable
+            onPress={() => router.push("/(tabs)/profile")}
             style={[
-              styles.noReco,
-              { backgroundColor: c.surface, borderColor: c.border },
+              styles.consentBanner,
+              { backgroundColor: c.surfaceSunken, borderColor: c.border },
             ]}
           >
-            <Feather name="shield" size={18} color={c.secondary} />
-            <Text style={[styles.noRecoTxt, { color: c.secondary }]}>
-              Aktuell keine Empfehlung — deine Datenqualität ist zu niedrig oder
-              alle Säulen sind stabil. Wir empfehlen nur, wenn es wirklich passt.
+            <Feather name="shield" size={14} color={c.secondary} />
+            <Text style={[styles.consentTxt, { color: c.secondary }]}>
+              Shop-Personalisierung (K) ist deaktiviert — du siehst generische Empfehlungen.
             </Text>
-          </View>
-        )}
+            <Feather name="chevron-right" size={14} color={c.tertiary} />
+          </Pressable>
+        ) : null}
 
-        {/* Feedback-loop viz */}
-        <View
-          style={[
-            styles.loopCard,
-            { backgroundColor: c.surface, borderColor: c.border },
-          ]}
-        >
-          <Text style={[styles.loopTitle, { color: c.ink }]}>
-            So schließt sich der Loop
-          </Text>
-          <Text style={[styles.loopSub, { color: c.tertiary }]}>
-            Ein Kauf allein bewegt den Score nicht — Nutzung und Ergebnis zählen.
-          </Text>
-          <View style={{ height: 14 }} />
-          <LoopViz />
-        </View>
-
-        {/* Category filter */}
-        <View style={{ height: 24 }} />
-        <SectionHeader title="Katalog" />
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: 8, paddingBottom: 4 }}
-        >
-          {(["all", ...PRODUCT_CATEGORIES] as const).map((cat) => {
-            const active = activeCat === cat;
-            return (
+        {/* Refill reminders */}
+        {refillReminders.length > 0 ? (
+          <>
+            <View style={{ height: 20 }} />
+            <SectionHeader title="Vorrat prüfen" />
+            {refillReminders.map((r) => (
               <Pressable
-                key={cat}
-                onPress={() => setActiveCat(cat)}
+                key={r.product.id}
+                onPress={() => addToCart(r.product.id)}
                 style={[
-                  styles.chip,
-                  {
-                    backgroundColor: active ? c.ink : c.surface,
-                    borderColor: active ? c.ink : c.border,
-                  },
+                  styles.refillCard,
+                  { backgroundColor: c.surface, borderColor: c.border },
                 ]}
               >
-                {cat !== "all" ? (
-                  <Feather
-                    name={CATEGORY_ICON[cat]}
-                    size={13}
-                    color={active ? "#fff" : c.secondary}
-                  />
-                ) : null}
-                <Text
-                  style={[
-                    styles.chipTxt,
-                    { color: active ? "#fff" : c.secondary },
-                  ]}
-                >
-                  {cat === "all" ? "Alle" : CATEGORY_LABEL[cat]}
+                <Feather name="refresh-cw" size={16} color={c.secondary} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.refillName, { color: c.ink }]}>{r.product.name}</Text>
+                  <Text style={[styles.refillSub, { color: c.tertiary }]}>
+                    {r.daysOverdue > 0
+                      ? `${r.daysOverdue} Tage überfällig`
+                      : "Fällig heute — jetzt nachbestellen"}
+                    {" · "}{formatEuro(r.product.priceCents)}
+                  </Text>
+                </View>
+                <View style={[styles.refillBtn, { backgroundColor: c.ink }]}>
+                  <Text style={styles.refillBtnTxt}>+ Warenkorb</Text>
+                </View>
+              </Pressable>
+            ))}
+          </>
+        ) : null}
+
+        {/* Tab switcher */}
+        <View style={{ height: 22 }} />
+        <View style={[styles.tabs, { backgroundColor: c.surface, borderColor: c.border }]}>
+          {(["recs", "bundles", "catalog"] as const).map((tab) => {
+            const active = activeTab === tab;
+            const label = tab === "recs" ? "Empfohlen" : tab === "bundles" ? "Bundles" : "Katalog";
+            return (
+              <Pressable
+                key={tab}
+                onPress={() => setActiveTab(tab)}
+                style={[
+                  styles.tab,
+                  { backgroundColor: active ? c.ink : "transparent" },
+                ]}
+              >
+                <Text style={[styles.tabTxt, { color: active ? "#fff" : c.secondary }]}>
+                  {label}
                 </Text>
               </Pressable>
             );
           })}
-        </ScrollView>
-
-        <View
-          style={[
-            styles.listCard,
-            { backgroundColor: c.surface, borderColor: c.border },
-          ]}
-        >
-          {catProducts.map((p, i) => (
-            <View
-              key={p.id}
-              style={
-                i > 0
-                  ? {
-                      borderTopWidth: StyleSheet.hairlineWidth,
-                      borderTopColor: c.border,
-                    }
-                  : undefined
-              }
-            >
-              <ProductRow
-                product={p}
-                weakScore={weakScore}
-                inCart={inCart(p.id)}
-                onOpen={() => router.push(`/product/${p.id}`)}
-                onAdd={() => addToCart(p.id)}
-              />
-            </View>
-          ))}
         </View>
+
+        {/* Tab: Recommendations */}
+        {activeTab === "recs" ? (
+          <>
+            {topRecs.length > 0 ? (
+              <View style={{ gap: 14, marginTop: 16 }}>
+                {topRecs.map((rec) => (
+                  <Animated.View key={rec.id} entering={FadeIn.duration(260)}>
+                    <RecommendationCard
+                      rec={rec}
+                      inCart={inCart(rec.product.id)}
+                      onAdd={() => addToCart(rec.product.id)}
+                      onDismiss={() => dismissProduct(rec.product.id)}
+                      onOpen={() => router.push(`/product/${rec.product.id}`)}
+                      onFreeAlt={
+                        rec.product.freeAlternative.route
+                          ? () =>
+                              router.push(
+                                rec.product.freeAlternative.route as never,
+                              )
+                          : undefined
+                      }
+                    />
+                  </Animated.View>
+                ))}
+              </View>
+            ) : (
+              <View
+                style={[
+                  styles.noReco,
+                  { backgroundColor: c.surface, borderColor: c.border },
+                ]}
+              >
+                <Feather name="shield" size={18} color={c.secondary} />
+                <Text style={[styles.noRecoTxt, { color: c.secondary }]}>
+                  Aktuell keine Empfehlung — deine Datenqualität ist zu niedrig oder
+                  alle Säulen sind stabil. Wir empfehlen nur, wenn es wirklich passt.
+                </Text>
+              </View>
+            )}
+
+            {/* Feedback-loop viz */}
+            <View
+              style={[
+                styles.loopCard,
+                { backgroundColor: c.surface, borderColor: c.border },
+              ]}
+            >
+              <Text style={[styles.loopTitle, { color: c.ink }]}>
+                So schließt sich der Loop
+              </Text>
+              <Text style={[styles.loopSub, { color: c.tertiary }]}>
+                Ein Kauf allein bewegt den Score nicht — Nutzung und Ergebnis zählen.
+              </Text>
+              <View style={{ height: 14 }} />
+              <LoopViz />
+            </View>
+          </>
+        ) : null}
+
+        {/* Tab: Bundles */}
+        {activeTab === "bundles" ? (
+          <View style={{ gap: 14, marginTop: 16 }}>
+            {shopBundles.map((b) => {
+              const savings = b.originalPriceCents - b.bundlePriceCents;
+              const savingsPct = Math.round((savings / b.originalPriceCents) * 100);
+              const locked = b.tierAccess !== "free";
+              return (
+                <Pressable
+                  key={b.id}
+                  onPress={() => router.push(`/bundle/${b.id}`)}
+                  style={({ pressed }) => [
+                    styles.bundleCard,
+                    { backgroundColor: c.surface, borderColor: c.border },
+                    pressed && { opacity: 0.88 },
+                  ]}
+                >
+                  {b.highlight ? (
+                    <View style={[styles.bundleHighlight, { backgroundColor: c.ink }]}>
+                      <Text style={styles.bundleHighlightTxt}>{b.highlight}</Text>
+                    </View>
+                  ) : null}
+
+                  {/* Tier lock */}
+                  {locked ? (
+                    <View
+                      style={[
+                        styles.tierBadge,
+                        { backgroundColor: c.surfaceSunken, borderColor: c.border },
+                      ]}
+                    >
+                      <Feather name="lock" size={11} color={c.secondary} />
+                      <Text style={[styles.tierBadgeTxt, { color: c.secondary }]}>
+                        {TIER_LABEL[b.tierAccess ?? "free"]}
+                      </Text>
+                    </View>
+                  ) : null}
+
+                  <Text style={[styles.bundleName, { color: locked ? c.secondary : c.ink }]}>
+                    {b.name}
+                  </Text>
+                  <Text style={[styles.bundleAudience, { color: c.tertiary }]}>
+                    {b.targetAudience}
+                  </Text>
+                  <Text
+                    numberOfLines={2}
+                    style={[styles.bundleDesc, { color: c.secondary }]}
+                  >
+                    {b.description}
+                  </Text>
+
+                  {/* Pillar pills */}
+                  <View style={styles.bundlePillars}>
+                    {b.pillars.map((pk) => (
+                      <View
+                        key={pk}
+                        style={[
+                          styles.pillarPill,
+                          { borderColor: c.border, backgroundColor: c.surfaceSunken },
+                        ]}
+                      >
+                        <Text style={[styles.pillarPillTxt, { color: c.secondary }]}>
+                          {pk.charAt(0).toUpperCase() + pk.slice(1)}
+                        </Text>
+                      </View>
+                    ))}
+                    <Text style={[styles.bundleCount, { color: c.tertiary }]}>
+                      {b.productIds.length} Produkte
+                    </Text>
+                  </View>
+
+                  <View style={[styles.bundlePriceRow, { borderColor: c.border }]}>
+                    <View>
+                      <Text style={[styles.originalPrice, { color: c.tertiary }]}>
+                        {formatEuro(b.originalPriceCents)}
+                      </Text>
+                      <Text style={[styles.bundlePrice, { color: locked ? c.secondary : c.ink }]}>
+                        {formatEuro(b.bundlePriceCents)}
+                      </Text>
+                    </View>
+                    <View style={styles.savingsRow}>
+                      <View style={[styles.savingsBadge, { backgroundColor: withAlpha(c.ink, 0.08) }]}>
+                        <Text style={[styles.savingsBadgeTxt, { color: c.ink }]}>
+                          − {savingsPct} %
+                        </Text>
+                      </View>
+                      <Text style={[styles.savingsAmt, { color: c.secondary }]}>
+                        Du sparst {formatEuro(savings)}
+                      </Text>
+                    </View>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
+
+        {/* Tab: Catalog */}
+        {activeTab === "catalog" ? (
+          <>
+            {/* Category filter */}
+            <View style={{ height: 16 }} />
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 8, paddingBottom: 4 }}
+            >
+              {(["all", ...PRODUCT_CATEGORIES] as const).map((cat) => {
+                const active = activeCat === cat;
+                return (
+                  <Pressable
+                    key={cat}
+                    onPress={() => setActiveCat(cat)}
+                    style={[
+                      styles.chip,
+                      {
+                        backgroundColor: active ? c.ink : c.surface,
+                        borderColor: active ? c.ink : c.border,
+                      },
+                    ]}
+                  >
+                    {cat !== "all" ? (
+                      <Feather
+                        name={CATEGORY_ICON[cat]}
+                        size={13}
+                        color={active ? "#fff" : c.secondary}
+                      />
+                    ) : null}
+                    <Text
+                      style={[
+                        styles.chipTxt,
+                        { color: active ? "#fff" : c.secondary },
+                      ]}
+                    >
+                      {cat === "all" ? "Alle" : CATEGORY_LABEL[cat]}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+
+            <View
+              style={[
+                styles.listCard,
+                { backgroundColor: c.surface, borderColor: c.border },
+              ]}
+            >
+              {catProducts.map((p, i) => (
+                <View
+                  key={p.id}
+                  style={
+                    i > 0
+                      ? {
+                          borderTopWidth: StyleSheet.hairlineWidth,
+                          borderTopColor: c.border,
+                        }
+                      : undefined
+                  }
+                >
+                  {/* Tier lock badge on row */}
+                  {p.tierAccess && p.tierAccess !== "free" ? (
+                    <View style={[styles.rowTierBadge, { backgroundColor: c.surfaceSunken }]}>
+                      <Feather name="lock" size={10} color={c.tertiary} />
+                      <Text style={[styles.rowTierTxt, { color: c.tertiary }]}>
+                        {TIER_LABEL[p.tierAccess ?? "free"]}
+                      </Text>
+                    </View>
+                  ) : null}
+                  <ProductRow
+                    product={p}
+                    weakScore={weakScore}
+                    inCart={inCart(p.id)}
+                    onOpen={() => router.push(`/product/${p.id}`)}
+                    onAdd={() => addToCart(p.id)}
+                  />
+                </View>
+              ))}
+            </View>
+          </>
+        ) : null}
 
         <Text style={[styles.disclaimer, { color: c.tertiary }]}>
           Empfehlungen sind kein medizinischer Rat. Evidence-Tiers zeigen die
@@ -317,11 +522,52 @@ const styles = StyleSheet.create({
     marginTop: 6,
     lineHeight: 21,
   },
+  consentBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    padding: 12,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginTop: 14,
+  },
+  consentTxt: { fontFamily: "Inter_500Medium", fontSize: 12.5, flex: 1, lineHeight: 17 },
+  refillCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 14,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginBottom: 8,
+  },
+  refillName: { fontFamily: "Inter_600SemiBold", fontSize: 14 },
+  refillSub: { fontFamily: "Inter_400Regular", fontSize: 12, marginTop: 2 },
+  refillBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+  },
+  refillBtnTxt: { fontFamily: "Inter_600SemiBold", fontSize: 12, color: "#fff" },
+  tabs: {
+    flexDirection: "row",
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 4,
+    gap: 4,
+  },
+  tab: {
+    flex: 1,
+    alignItems: "center",
+    paddingVertical: 9,
+    borderRadius: 12,
+  },
+  tabTxt: { fontFamily: "Inter_600SemiBold", fontSize: 13.5 },
   noReco: {
     flexDirection: "row",
     gap: 12,
     alignItems: "center",
-    marginTop: 20,
+    marginTop: 16,
     padding: 16,
     borderRadius: 20,
     borderWidth: StyleSheet.hairlineWidth,
@@ -345,6 +591,76 @@ const styles = StyleSheet.create({
     marginTop: 4,
     lineHeight: 18,
   },
+  bundleCard: {
+    borderRadius: 24,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 18,
+    gap: 6,
+  },
+  bundleHighlight: {
+    alignSelf: "flex-start",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    marginBottom: 6,
+  },
+  bundleHighlightTxt: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 11,
+    color: "#fff",
+    letterSpacing: 0.3,
+  },
+  tierBadge: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginBottom: 6,
+  },
+  tierBadgeTxt: { fontFamily: "Inter_500Medium", fontSize: 11 },
+  bundleName: { fontFamily: "Inter_700Bold", fontSize: 18, letterSpacing: -0.3 },
+  bundleAudience: { fontFamily: "Inter_500Medium", fontSize: 12.5 },
+  bundleDesc: { fontFamily: "Inter_400Regular", fontSize: 13.5, lineHeight: 20 },
+  bundlePillars: { flexDirection: "row", gap: 6, flexWrap: "wrap", alignItems: "center", marginTop: 4 },
+  pillarPill: {
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  pillarPillTxt: { fontFamily: "Inter_500Medium", fontSize: 11 },
+  bundleCount: { fontFamily: "Inter_400Regular", fontSize: 12, marginLeft: 2 },
+  bundlePriceRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 10,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  originalPrice: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 12,
+    textDecorationLine: "line-through",
+  },
+  bundlePrice: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 22,
+    letterSpacing: -0.3,
+    fontVariant: ["tabular-nums"],
+  },
+  savingsRow: { alignItems: "flex-end", gap: 4 },
+  savingsBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  savingsBadgeTxt: { fontFamily: "Inter_700Bold", fontSize: 12 },
+  savingsAmt: { fontFamily: "Inter_400Regular", fontSize: 11 },
   chip: {
     flexDirection: "row",
     alignItems: "center",
@@ -361,6 +677,18 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     borderWidth: StyleSheet.hairlineWidth,
   },
+  rowTierBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+    alignSelf: "flex-start",
+    marginLeft: 14,
+    marginTop: 10,
+  },
+  rowTierTxt: { fontFamily: "Inter_500Medium", fontSize: 10 },
   disclaimer: {
     fontFamily: "Inter_400Regular",
     fontSize: 11,

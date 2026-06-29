@@ -27,11 +27,13 @@ import {
   PreventionOffer,
   Product,
   ProductCategory,
+  ProductTierAccess,
   RunActivity,
   RunHRZoneDistribution,
   RunningGoal,
   RunningPlan,
   RunSplit,
+  ShopBundle,
   UserProfile,
   WalletEntry,
 } from "./types";
@@ -470,6 +472,15 @@ interface ProductSeed {
   freeAlternative?: FreeAlternative;
   observe?: string;
   placeholder?: boolean;
+  tierAccess?: ProductTierAccess;
+  refillAfterDays?: number;
+  suitableFor?: string[];
+  notSuitableFor?: string[];
+  ingredients?: string;
+  warningText?: string;
+  qualityScore?: number;
+  demoRating?: number;
+  subscriptionAvailable?: boolean;
 }
 
 function buildProducts(): Product[] {
@@ -573,11 +584,85 @@ function buildProducts(): Product[] {
       affiliateUrl: undefined,
       active: !s.placeholder,
       placeholder: s.placeholder ?? false,
+      tierAccess: s.tierAccess ?? "free",
+      refillAfterDays: s.refillAfterDays,
+      suitableFor: s.suitableFor,
+      notSuitableFor: s.notSuitableFor,
+      ingredients: s.ingredients,
+      warningText: s.warningText,
+      qualityScore: s.qualityScore,
+      demoRating: s.demoRating,
+      subscriptionAvailable: s.subscriptionAvailable,
     } satisfies Product;
   });
 }
 
 export const demoProducts: Product[] = buildProducts();
+
+// ---------- shop bundles ----------
+// Five curated bundles with a price advantage vs buying items individually.
+export const shopBundles: ShopBundle[] = [
+  {
+    id: "bundle-runner-recovery",
+    name: "Runner Recovery Bundle",
+    description: "Alles für schnellere Erholung nach langen Läufen: Muskelkater reduzieren, Schlaf verbessern, Hydration optimieren.",
+    targetAudience: "Läufer & Ausdauersportler",
+    pillars: ["recover", "move"],
+    productIds: ["prod5", "prod2", "prod8", "prod13", "prod22"], // Fiber, Vegan Protein, Magnesium, Kompressions-Waden, Faszienrolle
+    originalPriceCents: 12450,
+    bundlePriceCents: 9990,
+    highlight: "−20 % auf 5 Produkte",
+    tierAccess: "free",
+  },
+  {
+    id: "bundle-sleep-support",
+    name: "Sleep Support Bundle",
+    description: "Dein Schlaf-Stack: Abendroutine, Dunkelheit, Entspannung und das richtige Mikronährstoff-Fundament.",
+    targetAudience: "Menschen mit Schlafproblemen",
+    pillars: ["recover", "mind"],
+    productIds: ["prod17", "prod18", "prod19", "prod20", "prod25"], // Magnesium, Schlafmaske, Ohrstöpsel, Sleep Kit, Kräutertee
+    originalPriceCents: 10360,
+    bundlePriceCents: 7990,
+    highlight: "−23 % · Top-Seller",
+    tierAccess: "free",
+  },
+  {
+    id: "bundle-longevity-starter",
+    name: "Longevity Starter Bundle",
+    description: "Biomarker-informiertes Supplement-Fundament für langfristige Gesundheit: Omega-3, D3+K2, Kreatin und Mikronährstoffe.",
+    targetAudience: "Longevity-Enthusiasten",
+    pillars: ["fuel", "recover", "mind"],
+    productIds: ["prod9", "prod10", "prod12", "prod11", "prod27"], // Omega-3, D3+K2, Kreatin, Mikro-Daily, Glycin
+    originalPriceCents: 11360,
+    bundlePriceCents: 8990,
+    highlight: "Exklusiv · Longevity",
+    tierAccess: "longevity",
+  },
+  {
+    id: "bundle-gym-performance",
+    name: "Gym Performance Bundle",
+    description: "Maximale Trainingsleistung: Pre-Workout, Kreatin, Protein, Elektrolyte und Faszienarbeit.",
+    targetAudience: "Kraftsportler & Fitness-Enthusiasten",
+    pillars: ["move", "fuel"],
+    productIds: ["prod1", "prod12", "prod7", "prod29", "prod22"], // Whey, Kreatin, Elektrolyte, Pre-Workout, Faszienrolle
+    originalPriceCents: 14860,
+    bundlePriceCents: 11990,
+    highlight: "−19 % · Bestseller",
+    tierAccess: "athlete",
+  },
+  {
+    id: "bundle-mind-reset",
+    name: "Mind Reset Bundle",
+    description: "Fokus, Stressresistenz und mentale Klarheit: Tageslicht, Journal, Atem-Trainer, L-Theanin und Meditation.",
+    targetAudience: "Wissensarbeiter & Gestresste",
+    pillars: ["mind", "recover"],
+    productIds: ["prod37", "prod36", "prod35", "prod28", "prod24"], // Tageslichtlampe, Journal, Meditation, L-Theanin, Kräutertee
+    originalPriceCents: 17650,
+    bundlePriceCents: 13990,
+    highlight: "−21 % · Mind-Fokus",
+    tierAccess: "free",
+  },
+];
 
 // ---------- consent blocks A-G ----------
 export const defaultConsents: ConsentBlock[] = [
@@ -591,6 +676,7 @@ export const defaultConsents: ConsentBlock[] = [
   { id: "H", title: "Prävention & Erstattung", purpose: "Teilen mit Kasse/Versicherung — nur nach Opt-in", enabled: false },
   { id: "I", title: "Push-Erinnerungen", purpose: "Tagesplan, Check-in & Coach als Push", enabled: false },
   { id: "J", title: "KI-Verarbeitung", purpose: "Coach-Antworten von einer KI generieren (pseudonymisiert)", enabled: true },
+  { id: "K", title: "Shop-Personalisierung", purpose: "Gesundheitsdaten für personalisierte Produktempfehlungen nutzen", enabled: false },
 ];
 
 // ---------- data sources ----------

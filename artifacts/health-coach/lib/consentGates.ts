@@ -29,6 +29,7 @@ export const CONSENT_BLOCK_IDS = {
   prevention: "H",
   pushReminders: "I",
   aiProcessing: "J",
+  shopPersonalization: "K",
 } as const;
 
 export type ConsentFeature = keyof typeof CONSENT_BLOCK_IDS;
@@ -92,4 +93,9 @@ export function preventionSharingConsentGranted(consents: ConsentBlock[]): boole
 /** Privacy Center block I — push reminders. */
 export function pushRemindersConsentGranted(consents: ConsentBlock[]): boolean {
   return isConsentEnabled(consents, CONSENT_BLOCK_IDS.pushReminders, false);
+}
+
+/** Privacy Center block K — shop personalization (health data → product recs). */
+export function shopPersonalizationConsentGranted(consents: ConsentBlock[]): boolean {
+  return isConsentEnabled(consents, CONSENT_BLOCK_IDS.shopPersonalization, false);
 }
