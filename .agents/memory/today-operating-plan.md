@@ -45,9 +45,16 @@ when regenerating so overlay fractions still align; the head MUST be a smooth bl
 ovoid — image generation needs explicit "faceless / no eyes-nose-mouth, blank head"
 POSITIVE prompting (negatives alone still produced a face).
 **Critical faceless lesson:** a pure SIDE/profile pose RELIABLY renders a face no
-matter the prompt — so there is NO side frame. The turntable uses only front + back
-and crossfades the two by opacity at the edge-on yaw moments (~70–110° and ~250–290°),
-so a face is never synthesizable; worst case is a mirrored front/back plane.
+matter the prompt — so there is NO side frame. Only a faceless FRONT and BACK frame
+exist; a face is never synthesizable.
+**Decision — drag-to-rotate REMOVED (do not re-add):** the user explicitly asked to
+remove the turntable/"Ziehen zum Drehen" interaction. The hero now shows a single
+STATIC front frame (no Gesture.Pan, no yaw, no front/back crossfade, no floating
+score pill, no rotate hint). `body-back.png` still exists on disk but is unused.
+Tapping the body still opens the Twin detail. Don't reintroduce rotation.
+**Decision — Twin-accuracy "nextStep" line REMOVED:** the footer no longer renders
+the `{accuracy.nextStep}, um deinen Zwilling genauer zu machen` sentence (the "WHOOP
+verbinden …" hint). The Twin-Genauigkeit bar + label stay; just the hint is gone.
 **Sizing lesson — keep the figure noticeably SMALLER than the stage.** The body asset
 fills its 768×1408 frame edge-to-edge (head at top, feet at bottom). With `contain`,
 if `STAGE_H ≈ FIG_H` the body touches the panel edges and reads as "cut off". The user

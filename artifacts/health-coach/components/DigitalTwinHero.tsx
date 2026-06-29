@@ -1,21 +1,16 @@
 // FoodLoop — Digital Twin Hero (Home centerpiece).
 //
-// A premium, ROTATABLE "Digital Twin": a realistic, anonymized human-body
+// A premium, anonymized "Digital Twin": a realistic, faceless human-body
 // hologram (a generated, faceless medical body-scan image) standing on a light
 // Apple-style scan stage. The deterministic Biological Score lives inside the
 // body core (chest); four tappable pillar "readout" chips have data-streams
 // that converge on the core; a soft scan line sweeps the body; the figure
 // breathes; and a Twin-Genauigkeit (data-completeness) footer + a one-line
-// explainer frame it.
+// explainer frame it. Tapping the body opens the Twin detail screen.
 //
-// ROTATION: drag the body horizontally to turn it a full 360°. Only two frames
-// are ever shown — a faceless FRONT and a faceless BACK (a true side profile
-// reliably renders a face, which violates the no-face rule, so we never show
-// one). A 3D rotateY turns the figure and the two frames crossfade exactly at
-// the edge-on moment (≈90°/270°), so the turn reads naturally and no face is
-// ever visible. The front-anchored HUD (core score + pillar chips + streams)
-// fades out while rotating and a compact floating score pill takes over so the
-// score is never lost.
+// The figure shows a single faceless FRONT frame (a true side profile reliably
+// renders a face, which violates the no-face rule, so no side/back pose is
+// shown).
 //
 // SCOPED COLOR OVERRIDE: the rest of FoodLoop is strictly monochrome. The user
 // approved a blue medical-hologram look for THIS Home hero only — but ONLY the
@@ -24,7 +19,7 @@
 // they are NOT added to constants/colors.ts and must never leak elsewhere.
 //
 // Motion is Reanimated + react-native-svg + gradient only (no Skia/Three.js).
-// Reduced-motion: ambient animations snap static (drag-to-rotate still works).
+// Reduced-motion: ambient animations snap static.
 // SVG Defs IDs are instance-unique via useId. The score is only VISUALIZED
 // here — it is never recomputed.
 
@@ -32,13 +27,10 @@ import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import React, { useEffect, useId, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   cancelAnimation,
   Easing,
-  Extrapolation,
   interpolate,
-  runOnJS,
   useAnimatedProps,
   useAnimatedStyle,
   useReducedMotion,
@@ -65,7 +57,6 @@ const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 const FRONT_IMG = require("../assets/images/twin/body-front.png");
-const BACK_IMG = require("../assets/images/twin/body-back.png");
 
 // ──────────────────────────────────────────────────────────────────────────
 // Home-only color tokens (approved scoped override — keep out of colors.ts).
@@ -216,41 +207,6 @@ export function DigitalTwinHero({
     return () => cancelAnimationFrame(raf);
   }, [target, reduce]);
 
-  // ── Rotation (drag-to-turn) ──────────────────────────────────────────────
-  const yaw = useSharedValue(0); // degrees, can exceed 0..360 (wrapped in worklets)
-  const startYaw = useSharedValue(0);
-  const [frontActive, setFrontActive] = useState(true);
-
-  const pan = Gesture.Pan()
-    .activeOffsetX([-10, 10])
-    .failOffsetY([-14, 14])
-    .onStart(() => {
-      "worklet";
-      startYaw.value = yaw.value;
-      runOnJS(setFrontActive)(false);
-    })
-    .onUpdate((e) => {
-      "worklet";
-      yaw.value = startYaw.value + e.translationX * 0.7;
-    })
-    .onEnd((e) => {
-      "worklet";
-      // Light momentum, then snap to the nearest facing (front or back).
-      const projected = yaw.value + e.velocityX * 0.04;
-      const snapped = Math.round(projected / 180) * 180;
-      yaw.value = withTiming(snapped, {
-        duration: 360,
-        easing: Easing.out(Easing.cubic),
-      });
-      const isFront = (((snapped % 360) + 360) % 360) === 0;
-      runOnJS(setFrontActive)(isFront);
-    });
-
-  // Pan only. Body-open is a child Pressable so core/chip taps never also fire
-  // the body tap (a stationary tap doesn't activate the pan, so the topmost
-  // Pressable handles it; a horizontal drag activates the pan and cancels it).
-  const gesture = pan;
-
   // Data streams.
   const flow = useSharedValue(0);
   useEffect(() => {
@@ -343,59 +299,11 @@ export function DigitalTwinHero({
     opacity: interpolate(live.value, [0, 1], [0.35, 1]),
   }));
 
-  // ── Rotation-derived animated styles ─────────────────────────────────────
   const figureStyle = useAnimatedStyle(() => ({
     transform: [
-      { perspective: 900 },
-      { rotateY: `${yaw.value}deg` },
       { scale: reduce ? 1 : interpolate(breathe.value, [0, 1], [1, 1.012]) },
     ],
   }));
-
-  const frontImgStyle = useAnimatedStyle(() => {
-    const a = ((yaw.value % 360) + 360) % 360;
-    return {
-      opacity: interpolate(
-        a,
-        [0, 70, 110, 250, 290, 360],
-        [1, 1, 0, 0, 1, 1],
-        Extrapolation.CLAMP,
-      ),
-    };
-  });
-  const backImgStyle = useAnimatedStyle(() => {
-    const a = ((yaw.value % 360) + 360) % 360;
-    return {
-      opacity: interpolate(
-        a,
-        [0, 70, 110, 250, 290, 360],
-        [0, 0, 1, 1, 0, 0],
-        Extrapolation.CLAMP,
-      ),
-    };
-  });
-  const hudStyle = useAnimatedStyle(() => {
-    const a = ((yaw.value % 360) + 360) % 360;
-    return {
-      opacity: interpolate(
-        a,
-        [0, 20, 340, 360],
-        [1, 0, 0, 1],
-        Extrapolation.CLAMP,
-      ),
-    };
-  });
-  const pillStyle = useAnimatedStyle(() => {
-    const a = ((yaw.value % 360) + 360) % 360;
-    return {
-      opacity: interpolate(
-        a,
-        [0, 24, 336, 360],
-        [0, 1, 1, 0],
-        Extrapolation.CLAMP,
-      ),
-    };
-  });
 
   const accuracyPct = Math.round(Math.max(0, Math.min(100, accuracy.score)));
 
@@ -417,22 +325,9 @@ export function DigitalTwinHero({
         </View>
       </View>
 
-      {/* Stage (drag anywhere to rotate) */}
-      <GestureDetector gesture={gesture}>
-        <View style={styles.stage}>
-          {/* Floating score pill — appears while the body is rotated */}
-          <Animated.View
-            pointerEvents="none"
-            style={[styles.pill, { backgroundColor: c.surface, borderColor: c.border }, pillStyle]}
-          >
-            <Text style={[styles.pillScore, { color: c.ink }]}>{target}</Text>
-            <View>
-              <Text style={[styles.pillEyebrow, { color: c.tertiary }]}>SCORE</Text>
-              <Text style={[styles.pillStatus, { color: c.secondary }]}>{status.label}</Text>
-            </View>
-          </Animated.View>
-
-          <View style={styles.figureFrame}>
+      {/* Stage */}
+      <View style={styles.stage}>
+        <View style={styles.figureFrame}>
             {/* Aura + ground shadow (behind the body) */}
             <Svg
               width={FIG_W + 120}
@@ -477,15 +372,9 @@ export function DigitalTwinHero({
                   onBodyPress();
                 }}
               >
-                <Animated.Image
-                  source={BACK_IMG}
-                  style={[StyleSheet.absoluteFill, backImgStyle]}
-                  resizeMode="contain"
-                  accessibilityIgnoresInvertColors
-                />
-                <Animated.Image
+                <Image
                   source={FRONT_IMG}
-                  style={[StyleSheet.absoluteFill, frontImgStyle]}
+                  style={StyleSheet.absoluteFill}
                   resizeMode="contain"
                   accessibilityIgnoresInvertColors
                 />
@@ -504,8 +393,8 @@ export function DigitalTwinHero({
 
             {/* Front-anchored HUD: streams + core + chips (fades out on rotate) */}
             <Animated.View
-              style={[styles.figureBox, styles.hudLayer, hudStyle]}
-              pointerEvents={frontActive ? "box-none" : "none"}
+              style={[styles.figureBox, styles.hudLayer]}
+              pointerEvents="box-none"
             >
               <Svg
                 width={FIG_W}
@@ -626,16 +515,7 @@ export function DigitalTwinHero({
               })}
             </Animated.View>
           </View>
-
-          {/* Rotate hint */}
-          <View style={styles.hintRow} pointerEvents="none">
-            <Feather name="rotate-cw" size={12} color={c.tertiary} />
-            <Text style={[styles.hintText, { color: c.tertiary }]}>
-              Ziehen zum Drehen
-            </Text>
-          </View>
         </View>
-      </GestureDetector>
 
       {/* Footer: status + main driver + twin accuracy + model explainer */}
       <View style={styles.footer}>
@@ -666,11 +546,6 @@ export function DigitalTwinHero({
               style={[styles.accFill, { width: `${accuracyPct}%`, backgroundColor: c.ink }]}
             />
           </View>
-          {accuracy.nextStep ? (
-            <Text style={[styles.accHint, { color: c.tertiary }]} numberOfLines={1}>
-              {accuracy.nextStep}, um deinen Zwilling genauer zu machen
-            </Text>
-          ) : null}
         </View>
 
         <Text style={[styles.explainer, { color: c.tertiary }]} numberOfLines={2}>
@@ -820,50 +695,6 @@ const styles = StyleSheet.create({
     marginTop: 3,
   },
 
-  pill: {
-    position: "absolute",
-    top: 4,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: 18,
-    borderWidth: StyleSheet.hairlineWidth,
-    zIndex: 5,
-    shadowColor: "#0A1A33",
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
-  },
-  pillScore: {
-    fontFamily: "Inter_700Bold",
-    fontSize: 26,
-  },
-  pillEyebrow: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 8,
-    letterSpacing: 1,
-  },
-  pillStatus: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 12,
-  },
-
-  hintRow: {
-    position: "absolute",
-    bottom: 0,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-  },
-  hintText: {
-    fontFamily: "Inter_500Medium",
-    fontSize: 11,
-    letterSpacing: 0.2,
-  },
-
   footer: { marginTop: 8 },
   statusRow: {
     flexDirection: "row",
@@ -908,11 +739,6 @@ const styles = StyleSheet.create({
   accFill: {
     height: 5,
     borderRadius: 3,
-  },
-  accHint: {
-    fontFamily: "Inter_500Medium",
-    fontSize: 10.5,
-    marginTop: 6,
   },
   explainer: {
     fontFamily: "Inter_500Medium",
