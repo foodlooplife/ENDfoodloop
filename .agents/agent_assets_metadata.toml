@@ -12,6 +12,30 @@ uri = "file://attached_assets/generated_images/minimalist_premium_app_icon_ed4e.
 type = "image"
 title = "generated_image"
 
+[[generated]]
+id = "cFe-_NQkUe8XZU_96GqNQ"
+uri = "file://artifacts/health-coach/assets/images/twin-body-1.png"
+type = "image"
+title = "holographic body scan"
+
+[[generated]]
+id = "a5qSt99cunGaFsqFjFsAA"
+uri = "file://artifacts/health-coach/assets/images/twin-body-2.png"
+type = "image"
+title = "holographic body scan"
+
+[[generated]]
+id = "go-Mk79vQz9RyATx_zn0t"
+uri = "file://artifacts/health-coach/assets/images/twin-faceless-1.png"
+type = "image"
+title = "faceless holographic body scan"
+
+[[generated]]
+id = "BciMx8RzYdNPYr_HsMf7F"
+uri = "file://artifacts/health-coach/assets/images/twin-faceless-2.png"
+type = "image"
+title = "faceless holographic body scan"
+
 [[outputs]]
 id = "twgGt7CafZ8S1x9pjn_3_"
 uri = "file://artifacts/health-coach/assets/audio/intro_chime.mp3"

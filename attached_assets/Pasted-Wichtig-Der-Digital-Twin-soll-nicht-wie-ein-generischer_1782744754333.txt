@@ -1,0 +1,108 @@
+Wichtig: Der Digital Twin soll nicht wie ein generischer Avatar, eine Spielfigur oder eine abstrakte Figur aussehen. Er soll den **Körper eines echten Menschen** darstellen — als digitalisierte, holografische 3D-Version.
+
+Der Körper soll wirken, als wäre ein realer Mensch medizinisch gescannt und als digitaler Zwilling in FoodLoop rekonstruiert worden.
+
+## Beschreibung des Körpers
+
+Erstelle einen realistischen menschlichen Körper als 3D Digital Twin.
+
+Der Körper soll:
+
+* wie der Körper eines echten Menschen wirken
+* natürliche Proportionen haben
+* realistische Schultern, Arme, Brust, Bauch, Beine und Füße besitzen
+* keine Comic- oder Gaming-Optik haben
+* nicht wie ein Roboter aussehen
+* nicht wie eine Fantasy-Figur aussehen
+* nicht wie ein einfacher Fitness-Avatar aussehen
+* eine ruhige, neutrale, medizinische Darstellung haben
+* halbtransparent und holografisch leuchten
+* wie ein echter Körperscan aussehen
+* keine übertriebenen Muskeln haben
+* keine unnatürliche Pose haben
+* keine sichtbaren intimen Details zeigen
+* keine realistische Identität oder Gesichtszüge einer bestimmten Person zeigen
+* neutral, anonymisiert und hochwertig wirken
+
+Der Körper steht frontal im Zentrum des Screens, leicht perspektivisch, mit locker herunterhängenden Armen und natürlicher Körperhaltung. Er soll aussehen, als würde FoodLoop den echten Körper des Nutzers als digitalen Gesundheitszwilling darstellen.
+
+## Visueller Stil
+
+Der Körper soll eine hochwertige medizinische Hologramm-Optik haben:
+
+* tiefblauer Hintergrund
+* leuchtende blaue Körperkontur
+* halbtransparente Hautoberfläche
+* weicher Lichtschein um den Körper
+* dezente innere Partikel
+* leichte Scan-Linien
+* minimale Datenpunkte
+* subtil sichtbare Körperform
+* ruhige Atmungsanimation
+* sanfter Health-Core im Brustbereich
+* keine sichtbaren Organe, außer optional sehr abstrakte Linien
+* keine blutige oder anatomisch unangenehme Darstellung
+
+Der Eindruck soll sein:
+
+**„Das ist mein echter Körper als intelligenter Digital Twin.“**
+
+Nicht:
+
+**„Das ist ein Avatar.“**
+
+## Medizinische Interpretation
+
+Der Digital Twin soll wie ein persönliches Körpermodell wirken, das aus echten Gesundheitsdaten entsteht:
+
+* Wearable-Daten
+* Schlafdaten
+* HRV
+* Herzfrequenz
+* Ruhepuls
+* Trainingsdaten
+* Ernährung
+* Stresslevel
+* Check-ins
+* Körperzusammensetzung
+* SmartScale-Daten
+* Blutwerte optional
+* EKG optional
+
+Die App soll dem Nutzer erklären:
+
+**“Your Digital Twin is a living model of your real body, built from your health, movement, recovery, nutrition and mind data.”**
+
+Oder auf Deutsch:
+
+**„Dein Digital Twin ist ein lebendiges Modell deines echten Körpers, aufgebaut aus deinen Gesundheits-, Bewegungs-, Ernährungs-, Erholungs- und Mind-Daten.“**
+
+## Integration in den Home Screen
+
+Der Digital Twin ersetzt die alte reine Biological-Score-Karte.
+
+Der Score wird direkt im Körper sichtbar gemacht:
+
+* im Brust-/Core-Bereich
+* als leuchtender Health-Core
+* mit der Zahl des Biological Scores
+* mit Status wie Balanced, Recovering, Building oder Overloaded
+
+Beispiel:
+
+**Biological Score 82**
+**Balanced**
+
+Dadurch sieht der Nutzer nicht nur eine Zahl, sondern versteht:
+
+**„Mein Score beschreibt den aktuellen Zustand meines echten Körpers.“**
+
+## Wichtige Designregel
+
+Der Körper darf niemals wie ein beliebiger App-Avatar wirken. Er muss wie ein echter menschlicher Körper erscheinen, der digital gescannt, anonymisiert und in ein hochwertiges Health-OS übertragen wurde.
+
+Der Digital Twin soll realistisch genug sein, um Vertrauen aufzubauen, aber abstrakt genug, um Datenschutz, Anonymität und Premium-Ästhetik zu bewahren.
+
+Ziel ist ein Look wie:
+
+**echter menschlicher Körperscan + medizinisches Hologramm + Apple-like Health OS + FoodLoop Biological Intelligence.**
