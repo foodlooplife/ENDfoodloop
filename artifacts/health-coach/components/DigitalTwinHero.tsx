@@ -91,10 +91,12 @@ const TWIN = {
 // The Biological Score lives in its own header above the stage; the body no
 // longer has to contain a readable score so it stays compact.
 // FIG_H drives all HUD proportions — change only this value to resize.
-// STAGE_H adds generous top/bottom clearance so the whole silhouette breathes.
-const FIG_H = 220;
-const FIG_W = Math.round((FIG_H * 768) / 1408); // ≈ 120
-const STAGE_H = FIG_H + 100; // 320 px total — head-to-toe clearance
+// STAGE_H gives the (small) body very generous top/bottom clearance so the
+// whole silhouette floats fully head-to-toe inside the panel — and the shorter
+// overall hero keeps the feet above the iPhone viewport fold.
+const FIG_H = 132;
+const FIG_W = Math.round((FIG_H * 768) / 1408); // ≈ 72
+const STAGE_H = FIG_H + 128; // 260 px total — roomy clearance around the body
 
 // Anatomical core (chest / sternum) — a glowing node where the data streams
 // converge (the score itself now lives in the header above the stage).

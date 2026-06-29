@@ -64,14 +64,18 @@ was removed too (score is always visible up top now). **Why:** the user wanted t
 body ~50 % smaller and fully visible head-to-toe; a readable score can't live inside a
 tiny chest, so it moved up. **How to apply:** keep score in the header, keep the core
 as a decorative convergence node only.
-**Figure sizing (current):** FIG_H=220, FIG_W≈120, STAGE_H=320 (FIG_H+100).
+**Figure sizing (current):** FIG_H=132, FIG_W≈72, STAGE_H=260 (FIG_H+128).
 Core node: halo r=26, ring r=14, solid dot r=4.5. chip dot 30×30 unchanged, chipWrap
 offset left: n.x-25, top: n.y-16. All HUD/core/chip/scan/aura anchors are FIG_W/FIG_H
 fractions — change only FIG_H to resize everything in lockstep.
-**CRITICAL sizing lesson:** FIG_H=160 → FIG_W=87 logical px on screen = only 22% of
-a 390px-wide iPhone. The transparent body silhouette blends into the white stage
-background making only the head visible. **Minimum visible FIG_W is ~120px (FIG_H=220)
-to ensure the full body silhouette reads clearly on native iOS.**
+**CRITICAL "cut off" lesson:** body asset is 768×1408 (aspect 0.546) and figureBox is
+FIG_W×FIG_H (aspect ~0.545) → resizeMode is irrelevant, the body ALWAYS fills the box.
+So "halber Körper abgeschnitten" / "nur den Kopf" is NOT internal image clipping — it is
+the **total hero height** (score header ~109px + STAGE_H + footer) pushing the body's
+lower half below the iPhone viewport fold. **Fix by reducing total hero height (smaller
+FIG_H/STAGE_H), NOT by enlarging the body.** The score lineHeight:64 fontSize:60 header
+is a big fixed contributor. Keep STAGE_H roomy relative to FIG_H for breathing room, but
+keep the whole hero short enough that the feet clear the fold.
 **Sizing lesson — keep the figure noticeably SMALLER than the stage.** The body asset
 fills its 768×1408 frame edge-to-edge (head at top, feet at bottom). With `contain`,
 if `STAGE_H ≈ FIG_H` the body touches the panel edges and reads as "cut off". The user
