@@ -3600,6 +3600,9 @@ components:
         trainingLevel:
           type: string
           nullable: true
+        dietaryStyle:
+          type: string
+          nullable: true
         roleId:
           type: string
           nullable: true

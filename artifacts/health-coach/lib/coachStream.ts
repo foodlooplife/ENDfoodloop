@@ -30,6 +30,7 @@ function coachUrl(path: string): string {
 export interface CoachContextDTO {
   goal?: string | null;
   trainingLevel?: string | null;
+  dietaryStyle?: string | null;
   roleId?: string | null;
   roleFocusLine?: string | null;
   score: { total: number; category: string; confidence: number };
@@ -113,6 +114,7 @@ export function buildCoachContextDTO(opts: {
   return {
     goal: profile.primaryGoal || null,
     trainingLevel: profile.trainingLevel || null,
+    dietaryStyle: profile.dietaryStyle || null,
     roleId,
     roleFocusLine: role.focusLine || null,
     score: {

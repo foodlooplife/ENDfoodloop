@@ -299,6 +299,7 @@ export default function CoachScreen() {
         coachRole,
         lifeScore,
         rehabCtx,
+        profile,
       );
       const id = `a_${Date.now()}`;
       liveIds.add(id);
@@ -314,7 +315,7 @@ export default function CoachScreen() {
       setTimeout(scrollEnd, 60);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [score, shopRecommendations, coachRole, lifeScore, rehabCtx],
+    [score, shopRecommendations, coachRole, lifeScore, rehabCtx, profile],
   );
 
   const send = (text: string) => {
@@ -358,6 +359,7 @@ export default function CoachScreen() {
       coachRole,
       lifeScore,
       rehabCtx,
+      profile,
     );
     const id = `a_${Date.now()}`;
     let opened = false;

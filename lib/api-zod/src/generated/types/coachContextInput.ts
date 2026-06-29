@@ -12,6 +12,7 @@ import type { CoachContextInputScore } from './coachContextInputScore';
 export interface CoachContextInput {
   goal?: string | null;
   trainingLevel?: string | null;
+  dietaryStyle?: string | null;
   roleId?: string | null;
   roleFocusLine?: string | null;
   score: CoachContextInputScore;

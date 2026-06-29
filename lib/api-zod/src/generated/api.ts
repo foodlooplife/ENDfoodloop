@@ -1618,6 +1618,7 @@ export const SendCoachMessageBody = zod.object({
   "context": zod.object({
   "goal": zod.string().nullish(),
   "trainingLevel": zod.string().nullish(),
+  "dietaryStyle": zod.string().nullish(),
   "roleId": zod.string().nullish(),
   "roleFocusLine": zod.string().nullish(),
   "score": zod.object({
@@ -1655,6 +1656,7 @@ export const GetCoachDailyPlanBody = zod.object({
   "context": zod.object({
   "goal": zod.string().nullish(),
   "trainingLevel": zod.string().nullish(),
+  "dietaryStyle": zod.string().nullish(),
   "roleId": zod.string().nullish(),
   "roleFocusLine": zod.string().nullish(),
   "score": zod.object({
@@ -1694,6 +1696,7 @@ export const GetCoachCheckInBody = zod.object({
   "context": zod.object({
   "goal": zod.string().nullish(),
   "trainingLevel": zod.string().nullish(),
+  "dietaryStyle": zod.string().nullish(),
   "roleId": zod.string().nullish(),
   "roleFocusLine": zod.string().nullish(),
   "score": zod.object({
@@ -1733,6 +1736,7 @@ export const GetCoachWeeklyReviewBody = zod.object({
   "context": zod.object({
   "goal": zod.string().nullish(),
   "trainingLevel": zod.string().nullish(),
+  "dietaryStyle": zod.string().nullish(),
   "roleId": zod.string().nullish(),
   "roleFocusLine": zod.string().nullish(),
   "score": zod.object({

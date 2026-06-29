@@ -12,6 +12,7 @@ import { getCoachClient, COACH_MODEL } from "../openaiClient";
 export interface CoachContext {
   goal?: string | null;
   trainingLevel?: string | null;
+  dietaryStyle?: string | null;
   roleId?: string | null;
   roleFocusLine?: string | null;
   score: { total: number; category: string; confidence: number };
@@ -86,6 +87,7 @@ export function buildContextMessage(ctx: CoachContext): string {
   );
   if (ctx.goal) lines.push(`Ziel des Nutzers: ${ctx.goal}.`);
   if (ctx.trainingLevel) lines.push(`Trainingslevel: ${ctx.trainingLevel}.`);
+  if (ctx.dietaryStyle) lines.push(`Ernährungsstil: ${ctx.dietaryStyle}.`);
   if (ctx.roleFocusLine) lines.push(`Coach-Fokus: ${ctx.roleFocusLine}.`);
   if (ctx.drivers && ctx.drivers.length > 0) {
     lines.push("Wichtigste Treiber:");

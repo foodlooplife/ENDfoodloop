@@ -617,6 +617,7 @@ export type CoachContextInputDriversItem = {
 export interface CoachContextInput {
   goal?: string | null;
   trainingLevel?: string | null;
+  dietaryStyle?: string | null;
   roleId?: string | null;
   roleFocusLine?: string | null;
   score: CoachContextInputScore;

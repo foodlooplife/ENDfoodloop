@@ -280,6 +280,7 @@ export interface CoachContext {
     displayName: string;
     primaryGoal: string;
     trainingLevel: string;
+    dietaryStyle: string;
   };
   today: { date: string; biologicalScore: number; category: string; confidence: number };
   pillars: { recover: number; move: number; fuel: number; mind: number };
@@ -313,6 +314,7 @@ export function buildCoachContext(
       displayName: profile.displayName,
       primaryGoal: profile.primaryGoal,
       trainingLevel: profile.trainingLevel,
+      dietaryStyle: profile.dietaryStyle,
     },
     today: {
       date: score.date,
@@ -823,12 +825,13 @@ export function generateCoachResponse(
   roleId: CoachRoleId = "balanced",
   life?: LifeScoreResult | null,
   rehabCtx?: RehabCoachContext | null,
+  profile?: UserProfile | null,
 ): CoachResponse {
   const safety = checkSafety(question, roleId);
   if (safety === "red") return { text: RED_FLAG_RESPONSE, chips: [] };
   if (safety === "medical") return { text: MEDICAL_RESPONSE, chips: [] };
   const base = decorateWithRole(
-    buildBaseResponse(question, score, partners, shopRecs, roleId, life, rehabCtx),
+    buildBaseResponse(question, score, partners, shopRecs, roleId, life, rehabCtx, profile),
     roleId,
   );
   return {
@@ -950,6 +953,7 @@ function buildBaseResponse(
   roleId: CoachRoleId,
   life?: LifeScoreResult | null,
   rehabCtx?: RehabCoachContext | null,
+  profile?: UserProfile | null,
 ): CoachResponse {
   const q = question.toLowerCase();
   const recover = score.pillars.recover.score;
@@ -1096,6 +1100,10 @@ function buildBaseResponse(
 
   // Intent: nutrition after training
   if (q.includes("essen") || q.includes("ernähr") || q.includes("protein") || q.includes("mahlzeit")) {
+    const style = profile?.dietaryStyle;
+    const styleHint = style
+      ? `\nErnährungsstil (${style}): Quellen entsprechend wählen, Protein-Ziel bleibt gleich.`
+      : "";
     return {
       text: [
         "Nach dem Training:",
@@ -1104,7 +1112,8 @@ function buildBaseResponse(
         "3. Hydration mit Elektrolyten auffüllen.",
         "",
         "Über den Tag: Protein auf 3–4 Mahlzeiten verteilen und das Abendessen 2–3 h vor dem Schlafen planen.",
-      ].join("\n"),
+        styleHint,
+      ].filter(Boolean).join("\n"),
       chips: [CHIP.toShop, CHIP.why],
     };
   }
@@ -1155,9 +1164,13 @@ function buildBaseResponse(
     .slice(0, 3)
     .map(({ d }, i) => `${i + 1}. ${d.recommendedAction}`);
   const nudge = life ? weakSubScoreNudge(life) : null;
+  const goalLine = profile?.primaryGoal
+    ? `Ziel: ${profile.primaryGoal}.`
+    : null;
   return {
     text: [
       dailySummary(score),
+      ...(goalLine ? ["", goalLine] : []),
       "",
       "Heute sinnvoll:",
       ...levers,
