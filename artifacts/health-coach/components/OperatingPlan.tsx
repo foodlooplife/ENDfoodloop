@@ -8,6 +8,14 @@ import { DailyOperatingPlan, DailyPlanRow, WeatherAdaptation } from "@/lib/daily
 
 type IconName = React.ComponentProps<typeof Feather>["name"];
 
+/** Extract product id from a purchased schedule row id. */
+function purchasedProductId(rowId: string): string | null {
+  if (rowId.startsWith("sch-purchased-")) {
+    return rowId.slice("sch-purchased-".length);
+  }
+  return null;
+}
+
 /** Small monochrome chip shown on the Move row when a weather adaptation is active. */
 function WeatherBadge({ adaptation }: { adaptation: WeatherAdaptation }) {
   const c = useColors();
@@ -20,16 +28,29 @@ function WeatherBadge({ adaptation }: { adaptation: WeatherAdaptation }) {
   );
 }
 
+/** "Gekauft ✓" badge shown on purchased supplement rows. */
+function PurchasedBadge() {
+  const c = useColors();
+  return (
+    <View style={[styles.purchasedBadge, { backgroundColor: withAlpha(c.ink, 0.06), borderColor: withAlpha(c.ink, 0.12) }]}>
+      <Feather name="check-circle" size={10} color={c.secondary} />
+      <Text style={[styles.purchasedBadgeText, { color: c.secondary }]}>Gekauft</Text>
+    </View>
+  );
+}
+
 function PlanRow({
   row,
   onPress,
   showDivider,
   weatherAdaptation,
+  isPurchased,
 }: {
   row: DailyPlanRow;
   onPress: () => void;
   showDivider: boolean;
   weatherAdaptation?: WeatherAdaptation;
+  isPurchased?: boolean;
 }) {
   const c = useColors();
   const showWeather = row.pillar === "move" && weatherAdaptation?.active;
@@ -40,14 +61,18 @@ function PlanRow({
       style={({ pressed }) => [
         styles.row,
         showDivider && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border },
+        isPurchased && { backgroundColor: withAlpha(c.ink, 0.025) },
         pressed && { opacity: 0.6 },
       ]}
     >
-      <View style={[styles.rowIcon, { backgroundColor: withAlpha(c.ink, 0.06) }]}>
+      <View style={[styles.rowIcon, { backgroundColor: isPurchased ? withAlpha(c.ink, 0.1) : withAlpha(c.ink, 0.06) }]}>
         <Feather name={row.icon as IconName} size={16} color={c.ink} />
       </View>
       <View style={{ flex: 1 }}>
-        <Text style={[styles.rowLabel, { color: c.ink }]}>{row.label}</Text>
+        <View style={styles.labelRow}>
+          <Text style={[styles.rowLabel, { color: c.ink, flex: 1 }]}>{row.label}</Text>
+          {isPurchased ? <PurchasedBadge /> : null}
+        </View>
         <Text style={[styles.rowReason, { color: c.secondary }]}>{row.reason}</Text>
         {showWeather && weatherAdaptation ? (
           <WeatherBadge adaptation={weatherAdaptation} />
@@ -64,9 +89,11 @@ function PlanRow({
 export function OperatingPlan({
   plan,
   onNavigate,
+  onPurchasedRowPress,
 }: {
   plan: DailyOperatingPlan;
   onNavigate: (route: string) => void;
+  onPurchasedRowPress?: (productId: string) => void;
 }) {
   const c = useColors();
 
@@ -100,14 +127,25 @@ export function OperatingPlan({
       {/* Tagesablauf */}
       <Card style={{ padding: 0, overflow: "hidden" }}>
         <Text style={[styles.cardTitle, { color: c.ink }]}>Tagesablauf</Text>
-        {plan.scheduleRows.map((row, i) => (
-          <PlanRow
-            key={row.id}
-            row={row}
-            showDivider={i > 0}
-            onPress={() => onNavigate(row.route)}
-          />
-        ))}
+        {plan.scheduleRows.map((row, i) => {
+          const productId = purchasedProductId(row.id);
+          const isPurchased = productId !== null;
+          return (
+            <PlanRow
+              key={row.id}
+              row={row}
+              showDivider={i > 0}
+              isPurchased={isPurchased}
+              onPress={() => {
+                if (isPurchased && productId && onPurchasedRowPress) {
+                  onPurchasedRowPress(productId);
+                } else {
+                  onNavigate(row.route);
+                }
+              }}
+            />
+          );
+        })}
       </Card>
 
       {/* Warnungen */}
@@ -190,6 +228,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  labelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
   rowLabel: {
     fontFamily: "Inter_600SemiBold",
     fontSize: 15,
@@ -205,6 +248,21 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_700Bold",
     fontSize: 13,
     letterSpacing: -0.2,
+  },
+  purchasedBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+    flexShrink: 0,
+  },
+  purchasedBadgeText: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 10.5,
+    letterSpacing: 0.1,
   },
   clear: {
     flexDirection: "row",

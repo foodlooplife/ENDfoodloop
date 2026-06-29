@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React, { useCallback, useMemo } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import {
   Pressable,
   ScrollView,
@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LogoMark } from "@/components/Logo";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { ScoreHeroCard } from "@/components/ScoreHeroCard";
+import { ProductDetailSheet } from "@/components/shop/ProductDetailSheet";
 import { tapFeedback, withAlpha } from "@/components/ui";
 import { demoProducts, useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
@@ -21,8 +22,8 @@ import { serverScoreToScoreResult } from "@/lib/serverScoreAdapter";
 import { buildDailyOperatingPlan, PurchasedScheduleItem } from "@/lib/dailyPlan";
 import { PILLAR_META } from "@/lib/scoreEngine";
 import { buildGreetingSubline } from "@/lib/todayCenter";
-import { PillarKey, WeatherContext } from "@/lib/types";
-import { toWeatherContext, wmoToCondition } from "@/lib/weatherUtils";
+import { PillarKey, Product } from "@/lib/types";
+import { toWeatherContext } from "@/lib/weatherUtils";
 
 function greetingLabel(name: string): string {
   const h = new Date().getHours();
@@ -46,6 +47,7 @@ export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const c = useColors();
+  const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
 
   const {
     today,
@@ -142,6 +144,16 @@ export default function HomeScreen() {
   }, [plan.pillarRows]);
 
   const displayName = profile.displayName ?? "Anna";
+
+  const purchasedScheduleRows = useMemo(
+    () => plan.scheduleRows.filter((r) => r.id.startsWith("sch-purchased-")),
+    [plan.scheduleRows],
+  );
+
+  const selectedProduct = useMemo<Product | null>(() => {
+    if (!selectedProductId) return null;
+    return demoProducts.find((p) => p.id === selectedProductId) ?? null;
+  }, [selectedProductId]);
 
   const navigate = useCallback(
     (route: string) => {
@@ -255,6 +267,52 @@ export default function HomeScreen() {
           })}
         </View>
 
+        {/* ── Aktive Supplemente heute ── */}
+        {purchasedScheduleRows.length > 0 ? (
+          <>
+            <Text style={[s.sectionTitle, { color: c.tertiary }]}>DEINE SUPPLEMENTE HEUTE</Text>
+            <View style={[s.nextStepsCard, { backgroundColor: c.surface, borderColor: c.border }]}>
+              {purchasedScheduleRows.map((row, idx) => {
+                const productId = row.id.replace("sch-purchased-", "");
+                return (
+                  <Pressable
+                    key={row.id}
+                    onPress={() => { tapFeedback(); setSelectedProductId(productId); }}
+                    onPressIn={tapFeedback}
+                    style={({ pressed }) => [
+                      s.actionRow,
+                      idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border },
+                      pressed && { opacity: 0.7 },
+                    ]}
+                  >
+                    <View style={[s.actionIconWrap, { backgroundColor: c.surfaceSunken }]}>
+                      <Feather name="package" size={16} color={c.ink} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                        <Text style={[s.actionLabel, { color: c.ink, flex: 1 }]} numberOfLines={1}>
+                          {row.label}
+                        </Text>
+                        <View style={[s.purchasedBadge, { backgroundColor: withAlpha(c.ink, 0.06), borderColor: withAlpha(c.ink, 0.12) }]}>
+                          <Feather name="check-circle" size={10} color={c.secondary} />
+                          <Text style={[s.purchasedBadgeText, { color: c.secondary }]}>Gekauft</Text>
+                        </View>
+                      </View>
+                      <Text style={[s.actionReason, { color: c.tertiary }]} numberOfLines={1}>
+                        {row.reason}
+                      </Text>
+                    </View>
+                    {row.time ? (
+                      <Text style={[s.supplementTime, { color: c.ink }]}>{row.time}</Text>
+                    ) : null}
+                    <Feather name="chevron-right" size={16} color={c.tertiary} />
+                  </Pressable>
+                );
+              })}
+            </View>
+          </>
+        ) : null}
+
         {/* ── Check-in CTA (wenn noch nicht erledigt) ── */}
         {!checkin ? (
           <Pressable
@@ -330,6 +388,20 @@ export default function HomeScreen() {
           <Feather name="arrow-right" size={16} color={c.tertiary} />
         </Pressable>
       </ScrollView>
+
+      {/* ── Produkt-Detail-Sheet für gekaufte Supplemente ── */}
+      <ProductDetailSheet
+        product={selectedProduct}
+        visible={selectedProduct !== null}
+        inCart={false}
+        isPurchased
+        onClose={() => setSelectedProductId(null)}
+        onAddToCart={() => {}}
+        onActivate={() => {}}
+        pillarScoreBefore={
+          selectedProduct ? Math.round(score.pillars[selectedProduct.pillar]?.score ?? 60) : 60
+        }
+      />
     </View>
   );
 }
@@ -514,6 +586,26 @@ const s = StyleSheet.create({
     fontFamily: "Inter_400Regular",
     fontSize: 12,
     marginTop: 2,
+  },
+  purchasedBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+    flexShrink: 0,
+  },
+  purchasedBadgeText: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 10.5,
+    letterSpacing: 0.1,
+  },
+  supplementTime: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 13,
+    letterSpacing: -0.2,
   },
 
   checkinCta: {
