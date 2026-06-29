@@ -49,6 +49,7 @@ import {
   type SubscriptionStatus,
 } from "@/lib/featureAccess";
 import { useWeather, type WeatherState } from "@/hooks/useWeather";
+import { useUserLocation, type UserLocationState } from "@/hooks/useUserLocation";
 import {
   annaProfile,
   defaultAudit,
@@ -395,6 +396,10 @@ interface FoodLoopState {
   /** Current weather state for the user's location (Munich demo coords). Status
    *  is "idle" until the fetch resolves; consumers must check status before use. */
   weather: WeatherState;
+  /** Device location state. Status is "idle" until the user explicitly requests it. */
+  userLocation: UserLocationState;
+  /** Request device location permission and get coordinates for weather. */
+  requestWeatherLocation: () => Promise<void>;
 }
 
 const FoodLoopContext = createContext<FoodLoopState | null>(null);
@@ -465,17 +470,22 @@ interface Persisted {
   isTestPlan: boolean;
 }
 
-// München city centre — used in the Connect map, partner data, and weather.
-// Weather is fetched once here in the provider so all screens share the same
-// result without triggering redundant network calls.
+// München city centre — fallback used for the Connect map, partner data, and
+// weather when the user has not granted location permission.
 const DEMO_WEATHER_COORDS = { lat: 48.137, lng: 11.576 };
 
 export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const baseHistory = useMemo(() => generateHistory(), []);
 
+  // Location is requested on-demand only (not on cold start). When granted the
+  // real device coords are forwarded to useWeather; otherwise the München demo
+  // default is used so the hook never sits idle.
+  const userLocationState = useUserLocation();
+  const weatherCoords = userLocationState.coords ?? DEMO_WEATHER_COORDS;
+
   // Non-blocking: status stays "idle" → "loading" → "ready" | "unavailable".
   // All consumers must guard on status === "ready" before using the data.
-  const weather = useWeather(DEMO_WEATHER_COORDS);
+  const weather = useWeather(weatherCoords);
   const [checkin, setCheckin] = useState<DailyCheckin | null>(null);
   const [loggedMeals, setLoggedMeals] = useState<LoggedMeal[]>([]);
   const [foodLogs, setFoodLogs] = useState<FoodLog[]>([]);
@@ -2666,6 +2676,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     isTestPlan,
     setSelectedTier,
     weather,
+    userLocation: userLocationState,
+    requestWeatherLocation: userLocationState.useDeviceLocation,
   };
 
   return (

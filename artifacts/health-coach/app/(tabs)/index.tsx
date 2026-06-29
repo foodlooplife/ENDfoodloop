@@ -55,6 +55,8 @@ export default function HomeScreen() {
     healthProfile,
     checkin,
     weather: weatherState,
+    userLocation,
+    requestWeatherLocation,
     purchases,
     shopRecommendations,
   } = useFoodLoop();
@@ -182,6 +184,26 @@ export default function HomeScreen() {
         <View style={{ marginTop: 22, marginBottom: 20 }}>
           <Text style={[s.greeting, { color: c.ink }]}>{greetingLabel(displayName)}</Text>
           <Text style={[s.greetingSub, { color: c.secondary }]}>{greetingSubLine}</Text>
+          {/* Show a subtle chip to let the user personalise weather to their real location.
+              Hidden once granted (the weather already uses real coords then). */}
+          {userLocation.status !== "granted" && userLocation.status !== "loading" && (
+            <Pressable
+              onPress={requestWeatherLocation}
+              onPressIn={tapFeedback}
+              accessibilityRole="button"
+              accessibilityLabel="Standort für Wetter verwenden"
+              style={({ pressed }) => [
+                s.locationChip,
+                { borderColor: c.border },
+                pressed && { opacity: 0.65 },
+              ]}
+            >
+              <Feather name="map-pin" size={11} color={c.tertiary} />
+              <Text style={[s.locationChipLabel, { color: c.tertiary }]}>
+                Standort für Wetter verwenden
+              </Text>
+            </Pressable>
+          )}
         </View>
 
         {/* ── Score Hero Card ── */}
@@ -344,6 +366,21 @@ const s = StyleSheet.create({
     fontSize: 15,
     lineHeight: 22,
     marginTop: 6,
+  },
+  locationChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: 5,
+    marginTop: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  locationChipLabel: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 12,
   },
 
   heroCard: {
