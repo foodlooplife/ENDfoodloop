@@ -196,7 +196,7 @@ export default function ConnectScreen() {
             </Pressable>
           )}
           <Pressable
-            onPress={() => { tapFeedback(); setShowReels(true); }}
+            onPress={() => { tapFeedback(); router.push("/reels" as any); }}
             style={[styles.topBarIconBtn, { backgroundColor: c.surfaceSunken }]}
           >
             <Feather name="play-circle" size={18} color={c.ink} />
@@ -266,13 +266,16 @@ export default function ConnectScreen() {
                   router.push("/pillar/fuel" as any); break;
                 case "recovery-tips":
                   router.push("/pillar/recover" as any); break;
+                case "trending-workouts":
+                case "gym-sessions":
+                  router.push("/pillar/move" as any); break;
                 case "partner-offers":
                   router.push("/pillar/move" as any); break;
                 default:
                   handleTabPress("foryou"); break;
               }
             }}
-            onNavigateReels={() => setShowReels(true)}
+            onNavigateReels={() => router.push("/reels" as any)}
           />
         </ScrollView>
       )}

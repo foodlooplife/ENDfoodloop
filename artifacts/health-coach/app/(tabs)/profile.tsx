@@ -673,6 +673,12 @@ export default function ProfileScreen() {
             onPress={() => router.push("/recovery")}
           />
           <ControlRow
+            icon="book-open"
+            label="Artikel & Wissen"
+            color={c.ink}
+            onPress={() => router.push("/article/archive" as any)}
+          />
+          <ControlRow
             icon="activity"
             label="Lab Timeline öffnen"
             color={c.indigo}

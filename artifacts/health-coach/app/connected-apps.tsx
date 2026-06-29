@@ -372,7 +372,19 @@ export default function ConnectedAppsScreen() {
         <SectionLabel icon="grid" title="Weitere Quellen" subtitle="Geplante Integrationen" />
         <View style={{ gap: 10 }}>
           {OTHER_CATEGORIES.map((cat) => (
-            <PlaceholderRow key={cat.id} icon={cat.icon} name={cat.name} note={cat.note} />
+            <PlaceholderRow
+              key={cat.id}
+              icon={cat.icon}
+              name={cat.name}
+              note={cat.note}
+              onPress={
+                cat.id === "labs"
+                  ? () => router.push("/lab-timeline")
+                  : cat.id === "partners"
+                  ? () => router.push("/(tabs)/discover" as any)
+                  : undefined
+              }
+            />
           ))}
         </View>
 
@@ -932,21 +944,35 @@ function PlaceholderRow({
   icon,
   name,
   note,
+  onPress,
 }: {
   icon: React.ComponentProps<typeof Feather>["name"];
   name: string;
   note: string;
+  onPress?: () => void;
 }) {
   const c = useColors();
-  return (
+  const inner = (
     <View style={[styles.placeholderRow, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radius }]}>
       <View style={[styles.iconBoxSm, { backgroundColor: c.backgroundAlt }]}>
-        <Feather name={icon} size={15} color={c.tertiary} />
+        <Feather name={icon} size={15} color={onPress ? c.ink : c.tertiary} />
       </View>
       <Text style={{ flex: 1, fontFamily: "Inter_500Medium", fontSize: 15, color: c.ink }}>{name}</Text>
-      <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.tertiary }}>{note}</Text>
+      {onPress ? (
+        <Feather name="chevron-right" size={16} color={c.tertiary} />
+      ) : (
+        <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.tertiary }}>{note}</Text>
+      )}
     </View>
   );
+  if (onPress) {
+    return (
+      <Pressable onPress={onPress} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+        {inner}
+      </Pressable>
+    );
+  }
+  return inner;
 }
 
 function SectionLabel({
@@ -981,10 +1007,10 @@ const OTHER_CATEGORIES: {
   note: string;
 }[] = [
   { id: "nutrition", name: "Ernährungs-Apps", icon: "coffee", note: "Bald" },
-  { id: "labs", name: "Laborwerte", icon: "droplet", note: "Bald" },
+  { id: "labs", name: "Laborwerte", icon: "droplet", note: "Öffnen" },
   { id: "shop", name: "Shop-Bestellungen", icon: "shopping-bag", note: "Bald" },
   { id: "screentime", name: "Bildschirmzeit", icon: "smartphone", note: "Bald" },
-  { id: "partners", name: "Partner & Studios", icon: "users", note: "Bald" },
+  { id: "partners", name: "Partner & Studios", icon: "users", note: "Entdecken" },
 ];
 
 const styles = StyleSheet.create({
