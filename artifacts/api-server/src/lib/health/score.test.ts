@@ -1,7 +1,10 @@
-import { describe, it, expect } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 
 import { summaryToDayMetrics } from "./score.js";
+import { computeScore } from "@workspace/score-engine";
 import type { DailyHealthSummary } from "@workspace/db";
+import type { DayMetrics } from "@workspace/score-engine";
 
 /**
  * Tests for the server-side score pipeline helper (score.ts).
@@ -48,28 +51,28 @@ describe("summaryToDayMetrics — neutral baselines", () => {
   it("returns neutral baselines for a fully null summary", () => {
     const day = summaryToDayMetrics(blankSummary());
 
-    expect(day.date).toBe("2026-06-28");
+    assert.equal(day.date, "2026-06-28");
 
     // Recover
-    expect(day.hrv).toBe(55);
-    expect(day.restingHR).toBe(60);
-    expect(day.sleepDuration).toBe(420);
-    expect(day.sleepEfficiency).toBe(90);
-    expect(day.sleepConsistency).toBe(75);
+    assert.equal(day.hrv, 55);
+    assert.equal(day.restingHR, 60);
+    assert.equal(day.sleepDuration, 420);
+    assert.equal(day.sleepEfficiency, 90);
+    assert.equal(day.sleepConsistency, 75);
 
     // Move
-    expect(day.steps).toBe(6000);
-    expect(day.activeMinutes).toBe(30);
-    expect(day.trainingLoad).toBe(60);
+    assert.equal(day.steps, 6000);
+    assert.equal(day.activeMinutes, 30);
+    assert.equal(day.trainingLoad, 60);
 
     // Fuel — neutral placeholders when wearable provides none
-    expect(day.protein).toBeGreaterThan(0);
-    expect(day.calories).toBeGreaterThan(0);
+    assert.ok(day.protein > 0, "protein must be > 0");
+    assert.ok(day.calories > 0, "calories must be > 0");
 
     // Mind
-    expect(day.stress).toBeGreaterThan(0);
-    expect(day.stress).toBeLessThanOrEqual(5);
-    expect(day.mood).toBeGreaterThan(0);
+    assert.ok(day.stress > 0, "stress must be > 0");
+    assert.ok(day.stress <= 5, "stress must be <= 5");
+    assert.ok(day.mood > 0, "mood must be > 0");
   });
 });
 
@@ -80,24 +83,24 @@ describe("summaryToDayMetrics — neutral baselines", () => {
 describe("summaryToDayMetrics — wearable value passthrough", () => {
   it("maps real HRV and RHR", () => {
     const day = summaryToDayMetrics(blankSummary({ avgHrv: 72, restingHr: 52 }));
-    expect(day.hrv).toBe(72);
-    expect(day.restingHR).toBe(52);
+    assert.equal(day.hrv, 72);
+    assert.equal(day.restingHR, 52);
   });
 
   it("maps sleep duration", () => {
     const day = summaryToDayMetrics(blankSummary({ sleepDuration: 390 }));
-    expect(day.sleepDuration).toBe(390);
+    assert.equal(day.sleepDuration, 390);
   });
 
   it("maps steps and active minutes", () => {
     const day = summaryToDayMetrics(blankSummary({ steps: 11200, exerciseMinutes: 45 }));
-    expect(day.steps).toBe(11200);
-    expect(day.activeMinutes).toBe(45);
+    assert.equal(day.steps, 11200);
+    assert.equal(day.activeMinutes, 45);
   });
 
   it("maps training load", () => {
     const day = summaryToDayMetrics(blankSummary({ trainingLoad: 120 }));
-    expect(day.trainingLoad).toBe(120);
+    assert.equal(day.trainingLoad, 120);
   });
 });
 
@@ -107,19 +110,19 @@ describe("summaryToDayMetrics — wearable value passthrough", () => {
 
 describe("recoveryIndex → subjectiveRecovery", () => {
   it("100 → 5 (best)", () => {
-    expect(summaryToDayMetrics(blankSummary({ recoveryIndex: 100 })).subjectiveRecovery).toBe(5);
+    assert.equal(summaryToDayMetrics(blankSummary({ recoveryIndex: 100 })).subjectiveRecovery, 5);
   });
 
   it("0 → 1 (worst)", () => {
-    expect(summaryToDayMetrics(blankSummary({ recoveryIndex: 0 })).subjectiveRecovery).toBe(1);
+    assert.equal(summaryToDayMetrics(blankSummary({ recoveryIndex: 0 })).subjectiveRecovery, 1);
   });
 
   it("50 → 3 (neutral)", () => {
-    expect(summaryToDayMetrics(blankSummary({ recoveryIndex: 50 })).subjectiveRecovery).toBe(3);
+    assert.equal(summaryToDayMetrics(blankSummary({ recoveryIndex: 50 })).subjectiveRecovery, 3);
   });
 
   it("null → 3 (neutral fallback)", () => {
-    expect(summaryToDayMetrics(blankSummary({ recoveryIndex: null })).subjectiveRecovery).toBe(3);
+    assert.equal(summaryToDayMetrics(blankSummary({ recoveryIndex: null })).subjectiveRecovery, 3);
   });
 });
 
@@ -129,15 +132,15 @@ describe("recoveryIndex → subjectiveRecovery", () => {
 
 describe("stressIndex → stress", () => {
   it("0 → 1 (no stress)", () => {
-    expect(summaryToDayMetrics(blankSummary({ stressIndex: 0 })).stress).toBe(1);
+    assert.equal(summaryToDayMetrics(blankSummary({ stressIndex: 0 })).stress, 1);
   });
 
   it("100 → 5 (max stress)", () => {
-    expect(summaryToDayMetrics(blankSummary({ stressIndex: 100 })).stress).toBe(5);
+    assert.equal(summaryToDayMetrics(blankSummary({ stressIndex: 100 })).stress, 5);
   });
 
   it("null → 2.5 (neutral fallback)", () => {
-    expect(summaryToDayMetrics(blankSummary({ stressIndex: null })).stress).toBe(2.5);
+    assert.equal(summaryToDayMetrics(blankSummary({ stressIndex: null })).stress, 2.5);
   });
 });
 
@@ -148,14 +151,14 @@ describe("stressIndex → stress", () => {
 describe("Fuel neutral baselines", () => {
   it("uses neutral baselines (wearables don't provide nutrition)", () => {
     const day = summaryToDayMetrics(blankSummary());
-    expect(day.proteinTarget).toBe(120);
-    expect(day.protein).toBe(96); // 120 * 0.8
-    expect(day.calorieTarget).toBe(2200);
-    expect(day.calories).toBe(2200);
-    expect(day.hydration).toBe(2.5);
-    expect(day.mealTimingScore).toBe(70);
-    expect(day.supplementAdherence).toBe(0.5);
-    expect(day.breathworkDone).toBe(false);
+    assert.equal(day.proteinTarget, 120);
+    assert.equal(day.protein, 96); // 120 * 0.8
+    assert.equal(day.calorieTarget, 2200);
+    assert.equal(day.calories, 2200);
+    assert.equal(day.hydration, 2.5);
+    assert.equal(day.mealTimingScore, 70);
+    assert.equal(day.supplementAdherence, 0.5);
+    assert.equal(day.breathworkDone, false);
   });
 });
 
@@ -187,13 +190,161 @@ describe("summaryToDayMetrics output satisfies score engine contract", () => {
     ];
 
     for (const field of requiredFields) {
-      expect(day[field], `Field '${field}' must not be undefined`).not.toBeUndefined();
-      expect(day[field], `Field '${field}' must not be null`).not.toBeNull();
+      assert.notEqual(day[field], undefined, `Field '${field}' must not be undefined`);
+      assert.notEqual(day[field], null, `Field '${field}' must not be null`);
     }
 
     const numericFields = requiredFields.filter((f) => typeof day[f] === "number");
     for (const field of numericFields) {
-      expect(Number.isFinite(day[field] as number), `Field '${field}' must be finite`).toBe(true);
+      assert.ok(
+        Number.isFinite(day[field] as number),
+        `Field '${field}' must be finite`,
+      );
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Server / app parity test
+//
+// The score runs on two paths:
+//   Server path: DailyHealthSummary → summaryToDayMetrics → computeScore
+//   App path:    DayMetrics (manually constructed) → computeScore
+//
+// This test locks in that the server mapping never drifts from the app's
+// direct usage. Any divergence in summaryToDayMetrics would cause the stored
+// server scores to differ from what the app shows, so we assert exact equality
+// (no tolerance) on the totalScore and all pillar scores.
+// ---------------------------------------------------------------------------
+
+describe("server / app parity: summaryToDayMetrics → computeScore equals direct DayMetrics → computeScore", () => {
+  const FULL_SUMMARY: DailyHealthSummary = {
+    id: "parity-test-id",
+    userId: "parity-user",
+    date: "2026-06-15",
+    steps: 11200,
+    activeEnergy: 520,
+    workoutsCount: 1,
+    exerciseMinutes: 55,
+    sleepDuration: 450,
+    deepSleep: 90,
+    remSleep: 100,
+    restingHr: 52,
+    avgHrv: 72,
+    respiratoryRate: 14,
+    spo2: 98,
+    vo2max: 48,
+    weight: 75,
+    bodyFat: 18,
+    trainingLoad: 95,
+    recoveryIndex: 80,
+    stressIndex: 25,
+    dataQualityScore: 1,
+  };
+
+  function makeHistory(template: DayMetrics, n = 28): DayMetrics[] {
+    return Array.from({ length: n }, (_, i) => ({
+      ...template,
+      date: `2026-05-${String(i + 1).padStart(2, "0")}`,
+    }));
+  }
+
+  it("totalScore is exactly equal on both paths (no tolerance)", () => {
+    // --- Server path ---
+    const serverDay = summaryToDayMetrics(FULL_SUMMARY);
+    const serverHistory = makeHistory(serverDay);
+    const serverResult = computeScore(serverDay, serverHistory);
+
+    // --- App path: manually construct the identical DayMetrics ---
+    // summaryToDayMetrics derives stress and subjectiveRecovery via these formulas;
+    // we replicate them here so the manual day is byte-for-byte identical.
+    const stress = 1 + (25 / 100) * 4;             // stressIndex 25 → 2.0
+    const subjectiveRecovery = 1 + (80 / 100) * 4; // recoveryIndex 80 → 4.2
+
+    const appDay: DayMetrics = {
+      date: "2026-06-15",
+      hrv: 72,
+      restingHR: 52,
+      sleepDuration: 450,
+      sleepEfficiency: 90,
+      sleepConsistency: 75,
+      subjectiveRecovery,
+      steps: 11200,
+      activeMinutes: 55,
+      trainingLoad: 95,
+      mobilityMinutes: 10,
+      soreness: 2,
+      goalAdherence: 70,
+      protein: 120 * 0.8,
+      proteinTarget: 120,
+      fiber: 25,
+      hydration: 2.5,
+      calories: 2200,
+      calorieTarget: 2200,
+      mealTimingScore: 70,
+      supplementAdherence: 0.5,
+      stress,
+      mood: 3.5,
+      focus: 3.5,
+      breathworkDone: false,
+    };
+    const appHistory = makeHistory(appDay);
+    const appResult = computeScore(appDay, appHistory);
+
+    // The two DayMetrics objects must be byte-for-byte identical — this proves
+    // we replicated the mapping correctly, not just that the engine is deterministic.
+    assert.deepEqual(serverDay, appDay, "summaryToDayMetrics output must match manually-built DayMetrics");
+
+    // The score results must match exactly — no tolerance.
+    assert.equal(serverResult.total, appResult.total,
+      `server total ${serverResult.total} must equal app total ${appResult.total}`);
+    assert.equal(serverResult.category, appResult.category, "categories must match");
+    assert.equal(serverResult.pillars.recover.score, appResult.pillars.recover.score, "recover pillar must match");
+    assert.equal(serverResult.pillars.move.score, appResult.pillars.move.score, "move pillar must match");
+    assert.equal(serverResult.pillars.fuel.score, appResult.pillars.fuel.score, "fuel pillar must match");
+    assert.equal(serverResult.pillars.mind.score, appResult.pillars.mind.score, "mind pillar must match");
+  });
+
+  it("parity holds for a null-field summary (all neutral baselines)", () => {
+    const serverDay = summaryToDayMetrics(blankSummary());
+    const serverHistory = makeHistory(serverDay);
+    const serverResult = computeScore(serverDay, serverHistory);
+
+    const appDay: DayMetrics = {
+      date: "2026-06-28",
+      hrv: 55,
+      restingHR: 60,
+      sleepDuration: 420,
+      sleepEfficiency: 90,
+      sleepConsistency: 75,
+      subjectiveRecovery: 3,
+      steps: 6000,
+      activeMinutes: 30,
+      trainingLoad: 60,
+      mobilityMinutes: 10,
+      soreness: 2,
+      goalAdherence: 70,
+      protein: 120 * 0.8,
+      proteinTarget: 120,
+      fiber: 25,
+      hydration: 2.5,
+      calories: 2200,
+      calorieTarget: 2200,
+      mealTimingScore: 70,
+      supplementAdherence: 0.5,
+      stress: 2.5,
+      mood: 3.5,
+      focus: 3.5,
+      breathworkDone: false,
+    };
+    const appHistory = makeHistory(appDay);
+    const appResult = computeScore(appDay, appHistory);
+
+    assert.deepEqual(serverDay, appDay, "neutral-baseline DayMetrics must match");
+    assert.equal(serverResult.total, appResult.total, "neutral-baseline totals must match");
+    assert.equal(serverResult.pillars.recover.score, appResult.pillars.recover.score);
+    assert.equal(serverResult.pillars.move.score, appResult.pillars.move.score);
+    assert.equal(serverResult.pillars.fuel.score, appResult.pillars.fuel.score);
+    assert.equal(serverResult.pillars.mind.score, appResult.pillars.mind.score);
   });
 });

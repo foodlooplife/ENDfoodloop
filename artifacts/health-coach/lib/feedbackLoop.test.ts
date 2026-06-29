@@ -10,6 +10,7 @@ import { computeScore } from "./scoreEngine";
 import {
   DayMetrics,
   FoodLog,
+  FuelIntake,
   LoggedMeal,
   PillarProtocolCompletion,
   RunSession,
@@ -445,6 +446,173 @@ test("an action folded into history still shapes the next day's score", () => {
     `expected carried load to lower Move, got ${nextNoCarry.pillars.move.score} -> ${nextWithCarry.pillars.move.score}`,
   );
 });
+
+// ---- FuelIntake fold-in ----
+//
+// `applyActionsToDay` routes each FuelIntake kind to its exact DayMetrics
+// field. These tests assert the three paths exhaustively:
+//   hydration  → day.hydration  (scored by the Fuel pillar)
+//   supplement → day.supplementAdherence (clamped to 1.0)
+//   caffeine   → score-neutral: NO metric changes
+
+function hydrationIntake(date: string, liters: number): FuelIntake {
+  return { id: `hi_${date}`, date, kind: "hydration", label: "Wasser", amount: liters, at: 0 };
+}
+
+function supplementIntake(date: string, fraction: number): FuelIntake {
+  return { id: `si_${date}`, date, kind: "supplement", label: "Omega-3", amount: fraction, at: 0 };
+}
+
+function caffeineIntake(date: string, mg: number): FuelIntake {
+  return { id: `ci_${date}`, date, kind: "caffeine", label: "Espresso", amount: mg, at: 0 };
+}
+
+test("hydration FuelIntake adds to day.hydration", () => {
+  const base = baseDay({ hydration: 1.0 });
+  const out = applyActionsToDay(base, {
+    fuelIntakes: [
+      hydrationIntake(TODAY, 0.5),
+      hydrationIntake(TODAY, 0.75),
+    ],
+  });
+  assert.equal(out.hydration, 2.25, "hydration should accumulate across multiple entries");
+  // All other score-affecting metrics must be unchanged.
+  assert.equal(out.protein, base.protein);
+  assert.equal(out.fiber, base.fiber);
+  assert.equal(out.calories, base.calories);
+  assert.equal(out.supplementAdherence, base.supplementAdherence);
+  assert.equal(out.breathworkDone, base.breathworkDone);
+  assert.equal(out.trainingLoad, base.trainingLoad);
+});
+
+test("hydration FuelIntake is date-gated", () => {
+  const base = baseDay({ hydration: 1.0 });
+  const out = applyActionsToDay(base, {
+    fuelIntakes: [
+      hydrationIntake(YESTERDAY, 1.5),
+    ],
+  });
+  assert.equal(out.hydration, base.hydration, "off-day hydration intake must not apply");
+});
+
+test("supplement FuelIntake increments supplementAdherence (clamped to 1.0)", () => {
+  const base = baseDay({ supplementAdherence: 0.6 });
+  const out = applyActionsToDay(base, {
+    fuelIntakes: [supplementIntake(TODAY, 0.3)],
+  });
+  // Use approximate equality because 0.6 + 0.3 = 0.8999... in IEEE 754.
+  assert.ok(
+    Math.abs(out.supplementAdherence - 0.9) < 1e-9,
+    `expected supplementAdherence ≈ 0.9, got ${out.supplementAdherence}`,
+  );
+  // No other metric changes.
+  assert.equal(out.hydration, base.hydration);
+  assert.equal(out.protein, base.protein);
+});
+
+test("supplement FuelIntake is clamped to 1.0 even when it would overflow", () => {
+  const base = baseDay({ supplementAdherence: 0.8 });
+  const out = applyActionsToDay(base, {
+    fuelIntakes: [supplementIntake(TODAY, 0.5)],
+  });
+  assert.equal(out.supplementAdherence, 1.0, "supplementAdherence must not exceed 1.0");
+});
+
+test("supplement FuelIntake accumulates correctly across multiple entries before clamping", () => {
+  const base = baseDay({ supplementAdherence: 0.0 });
+  const out = applyActionsToDay(base, {
+    fuelIntakes: [
+      supplementIntake(TODAY, 0.3),
+      supplementIntake(TODAY, 0.4),
+    ],
+  });
+  assert.equal(out.supplementAdherence, 0.7);
+});
+
+test("caffeine FuelIntake does NOT change any score-affecting metric", () => {
+  const base = baseDay();
+  const out = applyActionsToDay(base, {
+    fuelIntakes: [
+      caffeineIntake(TODAY, 80),
+      caffeineIntake(TODAY, 120),
+    ],
+  });
+  // Every DayMetrics field that feeds the score engine must be unchanged.
+  assert.equal(out.hydration, base.hydration, "hydration unchanged by caffeine");
+  assert.equal(out.supplementAdherence, base.supplementAdherence, "supplementAdherence unchanged by caffeine");
+  assert.equal(out.protein, base.protein);
+  assert.equal(out.fiber, base.fiber);
+  assert.equal(out.calories, base.calories);
+  assert.equal(out.trainingLoad, base.trainingLoad);
+  assert.equal(out.steps, base.steps);
+  assert.equal(out.activeMinutes, base.activeMinutes);
+  assert.equal(out.mobilityMinutes, base.mobilityMinutes);
+  assert.equal(out.breathworkDone, base.breathworkDone);
+  assert.equal(out.stress, base.stress);
+  assert.equal(out.mood, base.mood);
+  assert.equal(out.focus, base.focus);
+  assert.equal(out.hrv, base.hrv);
+  assert.equal(out.restingHR, base.restingHR);
+  assert.equal(out.sleepDuration, base.sleepDuration);
+  assert.equal(out.sleepEfficiency, base.sleepEfficiency);
+  assert.equal(out.sleepConsistency, base.sleepConsistency);
+  assert.equal(out.subjectiveRecovery, base.subjectiveRecovery);
+});
+
+test("caffeine FuelIntake score-neutrality: recomputed total is identical to baseline", () => {
+  const base = baseDay();
+  const hist = priorHistory();
+  const baseScore = computeScore(applyActionsToDay(base, {}), hist);
+  const withCaffeine = computeScore(
+    applyActionsToDay(base, { fuelIntakes: [caffeineIntake(TODAY, 200)] }),
+    hist,
+  );
+  assert.equal(withCaffeine.total, baseScore.total,
+    "caffeine must not change the Biological Score total");
+  assert.deepEqual(withCaffeine, baseScore,
+    "full ScoreResult must be identical when only caffeine is logged");
+});
+
+test("combined hydration + supplement + caffeine intakes on the same day accumulate correctly", () => {
+  const base = baseDay({ hydration: 1.0, supplementAdherence: 0.4 });
+  const out = applyActionsToDay(base, {
+    fuelIntakes: [
+      hydrationIntake(TODAY, 0.75),
+      supplementIntake(TODAY, 0.35),
+      caffeineIntake(TODAY, 80),
+      hydrationIntake(TODAY, 0.5),
+    ],
+  });
+  // hydration: 1.0 + 0.75 + 0.5 = 2.25
+  assert.equal(out.hydration, 2.25);
+  // supplementAdherence: 0.4 + 0.35 = 0.75
+  assert.equal(out.supplementAdherence, 0.75);
+  // caffeine leaves other metrics unchanged
+  assert.equal(out.protein, base.protein);
+  assert.equal(out.trainingLoad, base.trainingLoad);
+  assert.equal(out.breathworkDone, base.breathworkDone);
+});
+
+test("combined intakes: only same-day entries apply (multi-kind date-gating)", () => {
+  const base = baseDay({ hydration: 1.0, supplementAdherence: 0.4 });
+  const out = applyActionsToDay(base, {
+    fuelIntakes: [
+      hydrationIntake(TODAY, 0.5),
+      hydrationIntake(YESTERDAY, 1.0),  // off-day → dropped
+      supplementIntake(TODAY, 0.2),
+      supplementIntake(YESTERDAY, 0.5), // off-day → dropped
+      caffeineIntake(YESTERDAY, 80),    // off-day, also score-neutral anyway
+    ],
+  });
+  assert.equal(out.hydration, 1.5, "only today's hydration applies");
+  // 0.4 + 0.2 = 0.6000...1 in IEEE 754 — use approximate equality.
+  assert.ok(
+    Math.abs(out.supplementAdherence - 0.6) < 1e-9,
+    `expected supplementAdherence ≈ 0.6, got ${out.supplementAdherence}`,
+  );
+});
+
+// ---- end FuelIntake section ----
 
 test("the carried-over action does not double-count as a same-day action on N+1", () => {
   const dayNext = baseDay({ date: DAY_N1 });
