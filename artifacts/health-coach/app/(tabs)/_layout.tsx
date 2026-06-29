@@ -22,6 +22,10 @@ function NativeTabLayout() {
         <Icon sf={{ default: "house", selected: "house.fill" }} />
         <Label>Home</Label>
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="twin">
+        <Icon sf={{ default: "figure.stand", selected: "figure.stand" }} />
+        <Label>Zwilling</Label>
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="loop">
         <Icon sf={{ default: "circle.grid.2x2", selected: "circle.grid.2x2.fill" }} />
         <Label>Loop</Label>
@@ -89,6 +93,13 @@ function ClassicTabLayout() {
         options={{
           title: "Home",
           tabBarIcon: ({ color }) => icon("house", "home", color),
+        }}
+      />
+      <Tabs.Screen
+        name="twin"
+        options={{
+          title: "Zwilling",
+          tabBarIcon: ({ color }) => icon("figure.stand", "user", color),
         }}
       />
       <Tabs.Screen

@@ -17,7 +17,6 @@ import React, {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from "react";
 import {
@@ -25,16 +24,11 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  Switch,
   View,
   useWindowDimensions,
 } from "react-native";
-import Animated, {
-  FadeIn,
-  FadeOut,
-  useReducedMotion,
-} from "react-native-reanimated";
-import Svg, { Circle, Line, Path, Polyline } from "react-native-svg";
+import Animated, { FadeIn } from "react-native-reanimated";
+import Svg, { Line, Path, Polyline } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { DigitalTwinFigure } from "@/components/DigitalTwinFigure";
@@ -52,7 +46,6 @@ import {
   CrossPillarLink,
   SimulationResult,
   SimulationScenario,
-  WhatChangedEntry,
 } from "@/lib/digitalTwin";
 import { PillarKey } from "@/lib/types";
 
@@ -176,7 +169,7 @@ function ConsentGate({ onEnable }: { onEnable: () => void }) {
             Aktivieren
           </Text>
         </Pressable>
-        <Pressable onPress={() => router.back()} style={{ marginTop: 14, padding: 8 }}>
+        <Pressable onPress={() => router.push("/")} style={{ marginTop: 14, padding: 8 }}>
           <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.tertiary }}>
             Nicht jetzt
           </Text>
@@ -1101,14 +1094,7 @@ export default function DigitalTwinScreen() {
           backgroundColor: c.background,
         }}
       >
-        <Pressable
-          onPress={() => router.back()}
-          onPressIn={tapFeedback}
-          style={{ width: 36, height: 36, alignItems: "center", justifyContent: "center" }}
-        >
-          <Feather name="chevron-left" size={22} color={c.ink} />
-        </Pressable>
-        <Text style={{ fontFamily: "Inter_700Bold", fontSize: 18, color: c.ink, letterSpacing: -0.3, flex: 1 }}>
+        <Text style={{ fontFamily: "Inter_700Bold", fontSize: 22, color: c.ink, letterSpacing: -0.4, flex: 1 }}>
           Digitaler Zwilling
         </Text>
         {hasConsent && (

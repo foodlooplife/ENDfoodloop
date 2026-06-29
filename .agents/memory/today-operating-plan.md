@@ -1,16 +1,27 @@
 ---
 name: Today / Home screen design
-description: Today is centered on the Digital Twin hero; the operating-plan cards and earlier recommendation cards were intentionally dropped. Score is only visualized, never recomputed here. Score now lives in a header ABOVE the (smaller) body, not inside the chest core.
+description: The Digital Twin is now its OWN bottom-tab (app/(tabs)/twin.tsx), NOT on Home. Home leads with a compact Biological Score card. The DigitalTwinHero history below (hero-on-home, horizontal layout, scoped colors) is SUPERSEDED — kept only as background for why decisions were made. Score is only visualized, never recomputed.
 ---
 
-The FoodLoop Today/Home screen (`app/(tabs)/index.tsx`) is built around a
+**CURRENT (user pivot) — Digital Twin moved OFF Home into its own nav-bar tab.**
+The user explicitly asked to remove the Twin from Home and make it a dedicated slot on
+the tab bar. So `app/digital-twin/index.tsx` was MOVED to `app/(tabs)/twin.tsx` (route
+`/twin`, tabs group transparent) and registered as a tab (label "Zwilling", SF
+`figure.stand` / Feather `user`) in BOTH `NativeTabLayout` and `ClassicTabLayout` of
+`app/(tabs)/_layout.tsx`, placed right after Home → 6 visible tabs (Home, Zwilling, Loop,
+Connect, Coach, Shop). The moved screen lost its back button (root tab) and its consent
+"Nicht jetzt" now routes to `/` instead of `router.back()`. The twin tab uses
+`DigitalTwinFigure` (its own sub-tabs: Übersicht/System/Timeline/Änderungen/Szenarien) —
+NOT `DigitalTwinHero`. **Home (`app/(tabs)/index.tsx`) no longer renders any twin**: it
+now leads with a compact, tappable **Biological Score card** (big number + status label
+from `computeDigitalTwinStatus` + four tappable pillar mini-bars, limiting pillar inked)
+→ `/score-detail`, then "Beste Aktion heute", "Was hat sich geändert", Quick Actions
+(twin quick-action removed), Coach card. `DigitalTwinHero.tsx` is now ORPHANED (left in
+place, not imported anywhere). **The hero-on-home detail below is historical context.**
+
+The FoodLoop Today/Home screen (`app/(tabs)/index.tsx`) WAS built around a
 **Digital Twin** hero (`components/DigitalTwinHero.tsx`) as the visual
 centerpiece, with the deterministic Biological Score integrated into the body core.
-
-**Current Today sections (and ONLY these):** header (logo + date + coach button +
-avatar), greeting + body-status subtitle, `DigitalTwinHero`, "Was hat sich geändert"
-(`computeWhatChanged(history)[0]`), "Beste Aktion heute" (the `buildDailyOperatingPlan`
-pillar row for the limiting pillar), a Quick Actions row, and a Coach shortcut card.
 
 **Rule — score is only visualized here, never recomputed.** The Twin core shows
 `score.total`; pillar nodes show `score.pillars[*].score`. `lib/dailyPlan.ts`

@@ -11,7 +11,6 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { DigitalTwinHero } from "@/components/DigitalTwinHero";
 import { LogoMark } from "@/components/Logo";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { tapFeedback } from "@/components/ui";
@@ -23,9 +22,7 @@ import { coachRole as resolveCoachRole, COACH_ROLE_ORDER, COACH_ROLES } from "@/
 import { rehabDailyRecommendation, latestEntry as rehabLatestEntry } from "@/lib/rehabEngine";
 import {
   computeDigitalTwinStatus,
-  computeTwinAccuracy,
   computeWhatChanged,
-  type TwinAccuracySignals,
 } from "@/lib/digitalTwin";
 import { PILLAR_META } from "@/lib/scoreEngine";
 import { serverScoreToScoreResult } from "@/lib/serverScoreAdapter";
@@ -65,7 +62,6 @@ const QUICK_ACTIONS: QuickAction[] = [
   { id: "food", icon: "coffee", label: "Essen", route: "/pillar/fuel?tab=track" },
   { id: "run", icon: "activity", label: "Lauf", route: "/move/run" },
   { id: "checkin", icon: "sun", label: "Check-in", route: "/checkin" },
-  { id: "twin", icon: "user", label: "Zwilling", route: "/digital-twin" },
 ];
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -83,12 +79,6 @@ export default function HomeScreen() {
     profile,
     healthProfile,
     weather: weatherState,
-    sources,
-    checkin,
-    foodLogs,
-    fuelIntakes,
-    workoutSessions,
-    runSessions,
     coachRole: coachRoleId,
     setCoachRole,
     rehabCase,
@@ -150,20 +140,6 @@ export default function HomeScreen() {
     if (!rows.length) return null;
     return rows.find((r) => r.pillar === limitingPillar) ?? rows[0];
   }, [plan.pillarRows, limitingPillar]);
-
-  const accuracy = useMemo(() => {
-    const d = today.date;
-    const signals: TwinAccuracySignals = {
-      checkinToday: !!checkin && checkin.date === d,
-      foodLoggedToday: foodLogs.some((f) => f.date === d),
-      fuelIntakeToday: fuelIntakes.some((f) => f.date === d),
-      workoutLoggedToday:
-        workoutSessions.some((w) => w.date === d) || runSessions.some((r) => r.date === d),
-    };
-    return computeTwinAccuracy(sources, signals);
-  }, [sources, checkin, foodLogs, fuelIntakes, workoutSessions, runSessions, today.date]);
-
-  const mainDriverLabel = limitingPillar ? PILLAR_META[limitingPillar].label : "Balance";
 
   const activeRole = useMemo(() => resolveCoachRole(coachRoleId ?? "balanced"), [coachRoleId]);
 
@@ -231,23 +207,56 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        {/* ── Greeting (compact, single line — twin sits right below) ── */}
+        {/* ── Greeting (compact, single line) ── */}
         <Text style={[s.greeting, { color: c.ink }]}>{greetingLabel(displayName)}</Text>
 
-        {/* ── Digital Twin Hero (full-bleed centerpiece) ── */}
-        <View style={{ marginHorizontal: -20 }}>
-          <DigitalTwinHero
-            score={score.total}
-            pillarScores={pillarScores}
-            status={twinStatus}
-            limitingPillar={limitingPillar}
-            mainDriverLabel={mainDriverLabel}
-            accuracy={accuracy}
-            onCorePress={() => navigate("/score-detail")}
-            onPillarPress={(pk) => navigate(`/pillar/${pk}`)}
-            onBodyPress={() => navigate("/digital-twin")}
-          />
-        </View>
+        {/* ── Biological Score (compact summary card) ── */}
+        <Pressable
+          onPress={() => navigate("/score-detail")}
+          onPressIn={tapFeedback}
+          style={({ pressed }) => [
+            s.card,
+            { backgroundColor: c.surface, borderColor: c.border },
+            pressed && { opacity: 0.85 },
+          ]}
+        >
+          <View style={s.scoreTopRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={[s.cardEyebrow, { color: c.tertiary }]}>BIOLOGISCHER SCORE</Text>
+              <View style={s.scoreNumRow}>
+                <Text style={[s.scoreNum, { color: c.ink }]}>{Math.round(score.total)}</Text>
+                <Text style={[s.scoreMax, { color: c.tertiary }]}>/100</Text>
+              </View>
+              <Text style={[s.scoreStatus, { color: c.secondary }]}>{twinStatus.label}</Text>
+            </View>
+            <Feather name="chevron-right" size={18} color={c.tertiary} />
+          </View>
+          <View style={s.scorePillarsRow}>
+            {(["recover", "move", "fuel", "mind"] as PillarKey[]).map((pk) => (
+              <Pressable
+                key={pk}
+                onPress={() => navigate(`/pillar/${pk}`)}
+                onPressIn={tapFeedback}
+                style={s.scorePillarCol}
+              >
+                <View style={[s.scorePillarTrack, { backgroundColor: c.surfaceSunken }]}>
+                  <View
+                    style={[
+                      s.scorePillarFill,
+                      {
+                        backgroundColor: pk === limitingPillar ? c.ink : c.secondary,
+                        width: `${Math.max(4, Math.min(100, pillarScores[pk]))}%`,
+                      },
+                    ]}
+                  />
+                </View>
+                <Text style={[s.scorePillarLabel, { color: c.tertiary }]}>
+                  {PILLAR_META[pk].label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        </Pressable>
 
         {/* ── Beste Aktion heute (most actionable — first) ── */}
         {bestAction ? (
@@ -282,7 +291,7 @@ export default function HomeScreen() {
 
         {/* ── Was hat sich geändert ── */}
         <Pressable
-          onPress={() => navigate("/digital-twin")}
+          onPress={() => navigate("/twin")}
           onPressIn={tapFeedback}
           style={({ pressed }) => [
             s.card,
@@ -480,6 +489,55 @@ const s = StyleSheet.create({
     letterSpacing: -0.5,
     marginTop: 16,
     marginBottom: 12,
+  },
+
+  scoreTopRow: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  scoreNumRow: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    marginTop: 6,
+  },
+  scoreNum: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 48,
+    letterSpacing: -1.5,
+    lineHeight: 52,
+  },
+  scoreMax: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 16,
+    marginBottom: 8,
+    marginLeft: 2,
+  },
+  scoreStatus: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 14,
+    marginTop: 2,
+  },
+  scorePillarsRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 18,
+  },
+  scorePillarCol: {
+    flex: 1,
+    gap: 6,
+  },
+  scorePillarTrack: {
+    height: 5,
+    borderRadius: 3,
+    overflow: "hidden",
+  },
+  scorePillarFill: {
+    height: 5,
+    borderRadius: 3,
+  },
+  scorePillarLabel: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 11,
   },
 
   card: {
