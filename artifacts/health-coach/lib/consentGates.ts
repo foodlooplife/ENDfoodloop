@@ -30,6 +30,7 @@ export const CONSENT_BLOCK_IDS = {
   pushReminders: "I",
   aiProcessing: "J",
   shopPersonalization: "K",
+  digitalTwin: "L",
 } as const;
 
 export type ConsentFeature = keyof typeof CONSENT_BLOCK_IDS;
@@ -98,4 +99,9 @@ export function pushRemindersConsentGranted(consents: ConsentBlock[]): boolean {
 /** Privacy Center block K — shop personalization (health data → product recs). */
 export function shopPersonalizationConsentGranted(consents: ConsentBlock[]): boolean {
   return isConsentEnabled(consents, CONSENT_BLOCK_IDS.shopPersonalization, false);
+}
+
+/** Privacy Center block L — Digital Twin (body model + cross-pillar patterns, opt-in). */
+export function digitalTwinConsentGranted(consents: ConsentBlock[]): boolean {
+  return isConsentEnabled(consents, CONSENT_BLOCK_IDS.digitalTwin, false);
 }

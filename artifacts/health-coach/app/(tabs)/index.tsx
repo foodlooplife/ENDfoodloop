@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { LogoMark } from "@/components/Logo";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
+import { DigitalTwinFigure } from "@/components/DigitalTwinFigure";
 import { ScoreHeroCard } from "@/components/ScoreHeroCard";
 import { ProductDetailSheet } from "@/components/shop/ProductDetailSheet";
 import { tapFeedback, withAlpha } from "@/components/ui";
@@ -22,8 +23,62 @@ import { serverScoreToScoreResult } from "@/lib/serverScoreAdapter";
 import { buildDailyOperatingPlan, PurchasedScheduleItem } from "@/lib/dailyPlan";
 import { PILLAR_META } from "@/lib/scoreEngine";
 import { buildGreetingSubline } from "@/lib/todayCenter";
-import { PillarKey, Product } from "@/lib/types";
+import { PillarKey, Product, ScoreResult } from "@/lib/types";
 import { toWeatherContext } from "@/lib/weatherUtils";
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Digital Twin card (compact inline component, Today-screen only)
+// ─────────────────────────────────────────────────────────────────────────────
+function DigitalTwinCard({ score, onPress }: { score: ScoreResult; onPress: () => void }) {
+  const c = useColors();
+  const pillarScores = {
+    recover: score.pillars.recover.score,
+    move: score.pillars.move.score,
+    fuel: score.pillars.fuel.score,
+    mind: score.pillars.mind.score,
+  };
+  const limiting = score.drivers.find((d) => d.direction === "negative");
+  const limitingLabel = limiting ? PILLAR_META[limiting.pillar].label : null;
+  return (
+    <Pressable
+      onPress={onPress}
+      onPressIn={tapFeedback}
+      style={({ pressed }) => ({
+        backgroundColor: c.surface,
+        borderRadius: 20,
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: c.border,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 14,
+        paddingHorizontal: 16,
+        paddingVertical: 14,
+        marginBottom: 14,
+        opacity: pressed ? 0.85 : 1,
+        shadowColor: "#000",
+        shadowOpacity: 0.05,
+        shadowRadius: 12,
+        shadowOffset: { width: 0, height: 3 },
+        elevation: 2,
+      })}
+    >
+      {/* Compact figure */}
+      <DigitalTwinFigure score={score.total} pillarScores={pillarScores} compact />
+      {/* Text */}
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 11, letterSpacing: 1.1, color: c.tertiary, marginBottom: 4 }}>
+          DIGITALER ZWILLING
+        </Text>
+        <Text style={{ fontFamily: "Inter_700Bold", fontSize: 15, color: c.ink, letterSpacing: -0.2 }}>
+          {limitingLabel ? `${limitingLabel} limitiert dich` : "Alles in Balance"}
+        </Text>
+        <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12.5, color: c.secondary, marginTop: 3 }}>
+          Muster & Szenarien →
+        </Text>
+      </View>
+    </Pressable>
+  );
+}
 
 function greetingLabel(name: string): string {
   const h = new Date().getHours();
@@ -336,6 +391,9 @@ export default function HomeScreen() {
             <Feather name="chevron-right" size={16} color={c.tertiary} />
           </Pressable>
         ) : null}
+
+        {/* ── Digital Twin Card ── */}
+        <DigitalTwinCard score={score} onPress={() => navigate("/digital-twin")} />
 
         {/* ── Shop Spotlight Banner ── */}
         {topShopRec ? (

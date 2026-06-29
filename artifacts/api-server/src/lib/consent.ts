@@ -48,6 +48,7 @@ export const CONSENT_CATALOG: ConsentCatalogEntry[] = [
    * Privacy Center, in which case payment-failure emails are suppressed.
    */
   { consentType: "account_notifications", block: "K", title: "Konto-Benachrichtigungen", purpose: "Transaktionale E-Mails: Zahlungen, Abonnement-Änderungen, Sicherheitshinweise", required: false, defaultGranted: true },
+  { consentType: "digital_twin", block: "L", title: "Digitaler Zwilling", purpose: "Körper­modell, pillar­übergreifende Muster & Szenarien — nur auf deinem Gerät verarbeitet", required: false, defaultGranted: false },
 ];
 
 export const CONSENT_TYPES = CONSENT_CATALOG.map((c) => c.consentType);

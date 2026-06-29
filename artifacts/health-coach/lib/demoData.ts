@@ -686,6 +686,7 @@ export const defaultConsents: ConsentBlock[] = [
   { id: "I", title: "Push-Erinnerungen", purpose: "Tagesplan, Check-in & Coach als Push", enabled: false },
   { id: "J", title: "KI-Verarbeitung", purpose: "Coach-Antworten von einer KI generieren (pseudonymisiert)", enabled: true },
   { id: "K", title: "Shop-Personalisierung", purpose: "Gesundheitsdaten für personalisierte Produktempfehlungen nutzen", enabled: false },
+  { id: "L", title: "Digitaler Zwilling", purpose: "Körpermodell, pillarübergreifende Muster & Szenarien — nur auf deinem Gerät verarbeitet", enabled: true },
 ];
 
 // ---------- data sources ----------
