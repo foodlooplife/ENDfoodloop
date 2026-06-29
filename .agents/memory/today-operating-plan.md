@@ -11,15 +11,24 @@ description: The Digital Twin is its OWN centered bottom-tab (app/(tabs)/twin.ts
   pill in the Twin header + from Home. The classic layout uses a custom elevated center
   button (`TwinCenterButton`: dark circle + figure icon + small chat badge); forward the
   original tab props (`onPress`/`onLongPress`/`testID`/`accessibilityState`) through it.
-- **Twin body = realistic IMAGE-based body, NOT GL/3D and NOT finger-rotatable.**
-  `components/DigitalTwinBody.tsx` renders the realistic translucent body PNG
-  (`assets/images/twin/body-front.png`, 768×1408) on a WHITE Apple stage with calm
-  living motion only (breathing, medical scan-line sweep, ground shadow). **Why:** the
-  user rejected a primitive/cartoon GL 3D body AND rejected free finger-rotation; chose
-  "photo-true realistic on white, best Apple style, sanfte lebendige Animation."
+- **Twin body = realistic IMAGE-based body, NOT GL/3D, but IS drag-to-rotate.**
+  `components/DigitalTwinBody.tsx` renders the realistic translucent body PNGs on a WHITE
+  Apple stage with calm living motion (breathing, medical scan-line sweep, ground shadow).
+  It is a **centered hero** inside its own min-height showcase zone (the body is sized as
+  the screen's main visual; the status/pillar/hebel cards sit in SEPARATE cards strictly
+  BELOW it so nothing overlaps the body). **Rotation is a 2-frame turntable**, NOT a 3D
+  model: `body-front.png` + `body-back.png` (both 768×1408) are crossfaded as `rotateY`
+  drives yaw; drag-to-turn via `react-native-gesture-handler` Pan + Reanimated, snaps to
+  nearest 180° (front⇄back) on release. **Why a flat 2-image flip, not free 3D:** only
+  faceless front/back frames can be generated (a profile reliably renders a face), and the
+  motion contract forbids Three.js — so a true 90° side view is NOT possible; never snap to
+  90° (the flat plane goes edge-on/invisible). Keep it calm/in-place: large `perspective`
+  (~1400, NOT a small value — small = wide orbit swing), moderate gain (~0.6), centered
+  transform-origin so the body pivots on its own axis and never slides sideways. Re-enable
+  the front-only HUD (tappable zones) ONLY after the snap-to-front timing settles.
   `components/DigitalTwin3D.tsx` (GL) and `components/DigitalTwinFigure.tsx` (its SVG
   fallback) were DELETED. `DigitalTwinHero.tsx` (old Home hero) is ORPHANED, kept only as
-  a reference for the scoped-color techniques. `/digital-twin` route does NOT exist.
+  a reference for the scoped-color + rotation techniques. `/digital-twin` route does NOT exist.
 - **Score is only visualized, never recomputed.** `DigitalTwinBody` takes
   `{score, pillarScores, limitingPillar, warning, zones}` and maps them to visuals only:
   score → blue aura intensity; `pillarScores[pk]` → per-zone "vitality" halo (size +

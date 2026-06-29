@@ -24,7 +24,6 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import React, { useEffect, useId, useMemo, useState } from "react";
 import {
-  Image,
   Pressable,
   StyleSheet,
   Text,
@@ -34,8 +33,10 @@ import {
 import Animated, {
   cancelAnimation,
   Easing,
+  Extrapolation,
   FadeIn,
   interpolate,
+  runOnJS,
   useAnimatedProps,
   useAnimatedStyle,
   useReducedMotion,
@@ -43,6 +44,7 @@ import Animated, {
   withRepeat,
   withTiming,
 } from "react-native-reanimated";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Svg, { Circle, Defs, Ellipse, RadialGradient, Stop } from "react-native-svg";
 
 import { useColors } from "@/hooks/useColors";
@@ -52,6 +54,7 @@ import { tapFeedback } from "./ui";
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 const FRONT_IMG = require("../assets/images/twin/body-front.png");
+const BACK_IMG = require("../assets/images/twin/body-back.png");
 
 // ──────────────────────────────────────────────────────────────────────────
 // Scoped color tokens (approved blue medical look — keep OUT of colors.ts).
@@ -115,20 +118,26 @@ export function DigitalTwinBody({
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   const auraId = `twinBodyAura-${uid}`;
 
-  // ~50% smaller than before (was height*0.4, 300–430) so the whole figure
-  // stays well within the card with nothing cut off.
-  const FIG_H = Math.max(150, Math.min(Math.round(height * 0.2), 215));
+  // The body is the centered hero of this screen — sized to fill its own
+  // showcase zone while staying fully visible (never cut off) on every iPhone.
+  const FIG_H = Math.max(220, Math.min(Math.round(height * 0.3), 300));
   const FIG_W = Math.round((FIG_H * 768) / 1408);
-  // Keep the aura proportional to the (now smaller) body so its glow never
-  // overflows the rounded card and gets clipped.
-  const AURA_W = Math.round(FIG_W * 1.8);
-  const AURA_H = Math.round(FIG_H * 1.12);
+  // Aura kept tight to the body so its glow never washes the figure out.
+  const AURA_W = Math.round(FIG_W * 1.7);
+  const AURA_H = Math.round(FIG_H * 1.06);
+  // Dedicated, vertically-centered showcase height so nothing crowds the body.
+  const SHOWCASE_H = Math.max(420, FIG_H + 120);
+  // Orbit-node touch geometry scales with the figure so adjacent zones don't
+  // overlap into ambiguous hit areas and the topmost node never spills out.
+  const NODE_BOX = Math.round(Math.max(32, Math.min(FIG_H * 0.16, 40)));
+  const NODE_SLOP = 6;
 
   const [selected, setSelected] = useState<PillarKey | null>(null);
 
-  // Score → aura strength (calm vitality glow; higher score = brighter).
+  // Score → aura strength (calm vitality glow; higher score = brighter). Kept
+  // soft so the realistic body always reads clearly over it.
   const clamped = Math.max(0, Math.min(100, score));
-  const auraOpacity = 0.12 + (clamped / 100) * 0.22; // 0.12 → 0.34
+  const auraOpacity = 0.08 + (clamped / 100) * 0.16; // 0.08 → 0.24
 
   // ── Ambient breathing (whole figure scale) ───────────────────────────────
   const breathe = useSharedValue(0);
@@ -144,11 +153,6 @@ export function DigitalTwinBody({
     );
     return () => cancelAnimation(breathe);
   }, [reduce, breathe]);
-  const figureStyle = useAnimatedStyle(() => ({
-    transform: [
-      { scale: reduce ? 1 : interpolate(breathe.value, [0, 1], [1, 1.014]) },
-    ],
-  }));
 
   // ── Aura pulse (gentle breathing of the glow) ─────────────────────────────
   const auraPulse = useSharedValue(0);
@@ -206,6 +210,87 @@ export function DigitalTwinBody({
     return () => cancelAnimation(pulse);
   }, [reduce, pulse]);
 
+  // ── Elegant drag-to-rotate turntable (front ⇄ back, snaps on release) ──────
+  const yaw = useSharedValue(0);
+  const startYaw = useSharedValue(0);
+  const [frontActive, setFrontActive] = useState(true);
+
+  const rotate = Gesture.Pan()
+    .activeOffsetX([-10, 10])
+    .failOffsetY([-14, 14])
+    .onStart(() => {
+      "worklet";
+      startYaw.value = yaw.value;
+      runOnJS(setFrontActive)(false);
+      runOnJS(setSelected)(null);
+    })
+    .onUpdate((e) => {
+      "worklet";
+      // Controlled, in-place gain — a small horizontal swipe is enough to turn
+      // the body, but it never feels twitchy. The body pivots on its own axis.
+      yaw.value = startYaw.value + e.translationX * 0.6;
+    })
+    .onEnd((e) => {
+      "worklet";
+      const projected = yaw.value + e.velocityX * 0.06;
+      const snapped = Math.round(projected / 180) * 180;
+      const isFront = (((snapped % 360) + 360) % 360) === 0;
+      // Re-enable the (front-only) HUD hit areas ONLY once the snap settles, so
+      // invisible nodes can't be tapped mid-return.
+      yaw.value = withTiming(
+        snapped,
+        { duration: 380, easing: Easing.out(Easing.cubic) },
+        (finished) => {
+          "worklet";
+          if (finished && isFront) {
+            runOnJS(setFrontActive)(true);
+          }
+        },
+      );
+    });
+
+  // Rotation transform (+ breathing) and a crossfade between the two faceless
+  // frames so the turn reads as a real 3D body, not a flat flip.
+  const rotateStyle = useAnimatedStyle(() => ({
+    transform: [
+      // Large perspective = a calm, in-place turntable (no wide orbit / camera
+      // swing); the body rotates around its own centred vertical axis.
+      { perspective: 1400 },
+      { rotateY: `${yaw.value}deg` },
+      { scale: reduce ? 1 : interpolate(breathe.value, [0, 1], [1, 1.014]) },
+    ],
+  }));
+  const frontImgStyle = useAnimatedStyle(() => {
+    const a = ((yaw.value % 360) + 360) % 360;
+    return {
+      opacity: interpolate(
+        a,
+        [0, 70, 110, 250, 290, 360],
+        [1, 1, 0, 0, 1, 1],
+        Extrapolation.CLAMP,
+      ),
+    };
+  });
+  const backImgStyle = useAnimatedStyle(() => {
+    const a = ((yaw.value % 360) + 360) % 360;
+    return {
+      opacity: interpolate(
+        a,
+        [0, 70, 110, 250, 290, 360],
+        [0, 0, 1, 1, 0, 0],
+        Extrapolation.CLAMP,
+      ),
+    };
+  });
+  // The front-anchored HUD (scan + zone nodes) only makes sense facing front —
+  // fade it out as soon as the body turns.
+  const hudStyle = useAnimatedStyle(() => {
+    const a = ((yaw.value % 360) + 360) % 360;
+    return {
+      opacity: interpolate(a, [0, 22, 338, 360], [1, 0, 0, 1], Extrapolation.CLAMP),
+    };
+  });
+
   const selectedZone = selected ? zones[selected] : null;
 
   // Default interpretation line (when no zone is open) — matches the live state.
@@ -218,96 +303,120 @@ export function DigitalTwinBody({
 
   return (
     <View style={styles.wrap}>
-      {/* ── Stage: aura · body · scan · zones ── */}
-      <View style={{ width: FIG_W, height: FIG_H, alignSelf: "center" }}>
-        {/* Aura behind the body */}
-        <Svg
-          width={AURA_W}
-          height={AURA_H}
-          style={{ position: "absolute", left: (FIG_W - AURA_W) / 2, top: (FIG_H - AURA_H) / 2 }}
-          pointerEvents="none"
-        >
-          <Defs>
-            <RadialGradient id={auraId} cx="50%" cy="44%" r="60%">
-              <Stop offset="0%" stopColor={TWIN.aura} stopOpacity={1} />
-              <Stop offset="62%" stopColor={TWIN.aura} stopOpacity={0.35} />
-              <Stop offset="100%" stopColor={TWIN.aura} stopOpacity={0} />
-            </RadialGradient>
-          </Defs>
-          <AnimatedCircle
-            cx={AURA_W / 2}
-            cy={AURA_H * 0.44}
-            r={AURA_W / 2}
-            fill={`url(#${auraId})`}
-            animatedProps={auraProps}
-          />
-        </Svg>
-
-        {/* Ground shadow under the feet (Apple scan-stage grounding) */}
-        <Svg
-          width={FIG_W}
-          height={28}
-          style={{ position: "absolute", left: 0, bottom: -6 }}
-          pointerEvents="none"
-        >
-          <Ellipse cx={FIG_W / 2} cy={14} rx={FIG_W * 0.32} ry={7} fill="#9FB3C8" opacity={0.22} />
-        </Svg>
-
-        {/* The realistic translucent body (breathing) */}
-        <Animated.View style={[StyleSheet.absoluteFill, figureStyle]} pointerEvents="none">
-          <Image
-            source={FRONT_IMG}
-            style={StyleSheet.absoluteFill}
-            resizeMode="contain"
-            accessibilityIgnoresInvertColors
-          />
-        </Animated.View>
-
-        {/* Scan line sweep */}
-        <Animated.View
-          pointerEvents="none"
-          style={[{ position: "absolute", left: FIG_W * 0.1, width: FIG_W * 0.8, height: 2 }, scanStyle]}
-        >
-          <LinearGradient
-            colors={["transparent", "rgba(120,190,255,0.9)", "transparent"]}
-            start={{ x: 0, y: 0.5 }}
-            end={{ x: 1, y: 0.5 }}
-            style={{ flex: 1, borderRadius: 2 }}
-          />
-        </Animated.View>
-
-        {/* Tappable anatomical zones */}
-        {ORDERED.map((pk) => {
-          const pos = ZONE_POS[pk];
-          const isLimiting = limitingPillar === pk;
-          const isWarn = warning && isLimiting;
-          const isSelected = selected === pk;
-          const nodeColor = isWarn ? TWIN.warn : isLimiting ? TWIN.orange : TWIN.blue;
-          const attention = isLimiting || isWarn;
-          // Per-zone vitality — stronger pillar = brighter, larger healthy glow.
-          const vitality = Math.max(0, Math.min(1, (pillarScores[pk] ?? 0) / 100));
-          return (
-            <ZoneNode
-              key={pk}
-              left={pos.x * FIG_W}
-              top={pos.y * FIG_H}
-              color={nodeColor}
-              vitality={vitality}
-              attention={attention}
-              selected={isSelected}
-              pulse={pulse}
-              reduce={reduce}
-              label={zones[pk].label}
-              onPress={() => {
-                tapFeedback();
-                setSelected((cur) => (cur === pk ? null : pk));
-              }}
+      {/* ── Body showcase zone: centered hero, own space, nothing overlaps ── */}
+      <View style={[styles.showcase, { minHeight: SHOWCASE_H }]}>
+      {/* Stage: aura · rotating body · scan · zones */}
+      <GestureDetector gesture={rotate}>
+        <View style={[styles.stage, { width: FIG_W, height: FIG_H }]}>
+          {/* Aura behind the body (soft — never overlaps the figure) */}
+          <Svg
+            width={AURA_W}
+            height={AURA_H}
+            style={{ position: "absolute", left: (FIG_W - AURA_W) / 2, top: (FIG_H - AURA_H) / 2 }}
+            pointerEvents="none"
+          >
+            <Defs>
+              <RadialGradient id={auraId} cx="50%" cy="44%" r="60%">
+                <Stop offset="0%" stopColor={TWIN.aura} stopOpacity={1} />
+                <Stop offset="62%" stopColor={TWIN.aura} stopOpacity={0.35} />
+                <Stop offset="100%" stopColor={TWIN.aura} stopOpacity={0} />
+              </RadialGradient>
+            </Defs>
+            <AnimatedCircle
+              cx={AURA_W / 2}
+              cy={AURA_H * 0.44}
+              r={AURA_W / 2}
+              fill={`url(#${auraId})`}
+              animatedProps={auraProps}
             />
-          );
-        })}
+          </Svg>
+
+          {/* Ground shadow under the feet (Apple scan-stage grounding) */}
+          <Svg
+            width={FIG_W}
+            height={28}
+            style={{ position: "absolute", left: 0, bottom: -6 }}
+            pointerEvents="none"
+          >
+            <Ellipse cx={FIG_W / 2} cy={14} rx={FIG_W * 0.32} ry={7} fill="#9FB3C8" opacity={0.22} />
+          </Svg>
+
+          {/* Rotating body — two faceless frames crossfaded at the edges */}
+          <Animated.View style={[StyleSheet.absoluteFill, rotateStyle]} pointerEvents="none">
+            <Animated.Image
+              source={BACK_IMG}
+              style={[StyleSheet.absoluteFill, backImgStyle]}
+              resizeMode="contain"
+              accessibilityIgnoresInvertColors
+            />
+            <Animated.Image
+              source={FRONT_IMG}
+              style={[StyleSheet.absoluteFill, frontImgStyle]}
+              resizeMode="contain"
+              accessibilityIgnoresInvertColors
+            />
+          </Animated.View>
+
+          {/* Front-anchored HUD: scan + tappable zones (fades out on rotate) */}
+          <Animated.View
+            style={[StyleSheet.absoluteFill, hudStyle]}
+            pointerEvents={frontActive ? "box-none" : "none"}
+          >
+            {/* Scan line sweep */}
+            <Animated.View
+              pointerEvents="none"
+              style={[{ position: "absolute", left: FIG_W * 0.1, width: FIG_W * 0.8, height: 2 }, scanStyle]}
+            >
+              <LinearGradient
+                colors={["transparent", "rgba(120,190,255,0.9)", "transparent"]}
+                start={{ x: 0, y: 0.5 }}
+                end={{ x: 1, y: 0.5 }}
+                style={{ flex: 1, borderRadius: 2 }}
+              />
+            </Animated.View>
+
+            {/* Tappable anatomical zones */}
+            {ORDERED.map((pk) => {
+              const pos = ZONE_POS[pk];
+              const isLimiting = limitingPillar === pk;
+              const isWarn = warning && isLimiting;
+              const isSelected = selected === pk;
+              const nodeColor = isWarn ? TWIN.warn : isLimiting ? TWIN.orange : TWIN.blue;
+              const attention = isLimiting || isWarn;
+              // Per-zone vitality — stronger pillar = brighter, larger glow.
+              const vitality = Math.max(0, Math.min(1, (pillarScores[pk] ?? 0) / 100));
+              return (
+                <ZoneNode
+                  key={pk}
+                  left={pos.x * FIG_W}
+                  top={pos.y * FIG_H}
+                  size={NODE_BOX}
+                  slop={NODE_SLOP}
+                  color={nodeColor}
+                  vitality={vitality}
+                  attention={attention}
+                  selected={isSelected}
+                  pulse={pulse}
+                  reduce={reduce}
+                  label={zones[pk].label}
+                  onPress={() => {
+                    tapFeedback();
+                    setSelected((cur) => (cur === pk ? null : pk));
+                  }}
+                />
+              );
+            })}
+          </Animated.View>
+        </View>
+      </GestureDetector>
+
+      {/* Subtle rotate affordance, directly under the centered body */}
+      <Text style={[styles.rotateHint, { color: c.tertiary }]}>
+        ↔  Wischen zum Drehen
+      </Text>
       </View>
 
-      {/* ── Callout / interpretation ── */}
+      {/* ── Callout / interpretation (extra space, clearly under the body) ── */}
       {selectedZone ? (
         <Animated.View
           entering={reduce ? undefined : FadeIn.duration(220)}
@@ -381,6 +490,8 @@ export function DigitalTwinBody({
 function ZoneNode({
   left,
   top,
+  size,
+  slop,
   color,
   vitality,
   attention,
@@ -392,6 +503,8 @@ function ZoneNode({
 }: {
   left: number;
   top: number;
+  size: number;
+  slop: number;
   color: string;
   vitality: number;
   attention: boolean;
@@ -415,15 +528,15 @@ function ZoneNode({
   return (
     <Pressable
       onPress={onPress}
-      hitSlop={12}
+      hitSlop={slop}
       accessibilityRole="button"
       accessibilityLabel={`${label} — Zone öffnen`}
       style={{
         position: "absolute",
-        left: left - 22,
-        top: top - 22,
-        width: 44,
-        height: 44,
+        left: left - size / 2,
+        top: top - size / 2,
+        width: size,
+        height: size,
         alignItems: "center",
         justifyContent: "center",
       }}
@@ -500,9 +613,27 @@ const styles = StyleSheet.create({
     width: "100%",
     alignItems: "center",
   },
+  // Dedicated, vertically + horizontally centered zone so the figure is the
+  // clear hero and nothing crowds or overlaps it.
+  showcase: {
+    width: "100%",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  // Body stays centered on its own axis.
+  stage: {
+    alignSelf: "center",
+  },
+  rotateHint: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 11,
+    letterSpacing: 0.2,
+    marginTop: 16,
+    textAlign: "center",
+  },
   callout: {
     width: "100%",
-    marginTop: 18,
+    marginTop: 28,
     borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
     padding: 14,
@@ -544,7 +675,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 18,
     textAlign: "center",
-    marginTop: 16,
+    marginTop: 24,
     paddingHorizontal: 12,
   },
 });

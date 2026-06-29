@@ -278,15 +278,17 @@ function HomeTab() {
       showsVerticalScrollIndicator={false}
       contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 60, gap: 16 }}
     >
-      {/* Figure + Status */}
+      {/* Body showcase — the centered hero; nothing overlaps it */}
       <View
         style={{
           backgroundColor: c.surface,
           borderRadius: 24,
           borderWidth: StyleSheet.hairlineWidth,
           borderColor: c.border,
-          padding: 20,
+          paddingVertical: 20,
+          paddingHorizontal: 16,
           alignItems: "center",
+          justifyContent: "center",
           shadowColor: "#000",
           shadowOpacity: 0.05,
           shadowRadius: 14,
@@ -301,12 +303,24 @@ function HomeTab() {
           warning={status.key === "Overloaded"}
           zones={twinZones}
         />
+      </View>
+
+      {/* Status card — sits clearly below the body, never over it */}
+      <View
+        style={{
+          backgroundColor: c.surface,
+          borderRadius: 20,
+          borderWidth: StyleSheet.hairlineWidth,
+          borderColor: c.border,
+          padding: 18,
+          alignItems: "center",
+        }}
+      >
         <View
           style={{
             flexDirection: "row",
             alignItems: "center",
             gap: 8,
-            marginTop: 14,
             paddingHorizontal: 14,
             paddingVertical: 8,
             borderRadius: 999,

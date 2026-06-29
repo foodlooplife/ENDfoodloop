@@ -1,0 +1,147 @@
+Klar — hier ist die ergänzte Version des Prompts mit dem zusätzlichen Wunsch für den kleineren Dreh-Radius und eine bessere Body-Rotation im Stand:
+
+⸻
+
+Prompt für Layout- und Interaktions-Fix „Digitaler Zwilling“
+
+Bitte überarbeite den Screen „Digitaler Zwilling“ designtechnisch und in der Interaktion, ohne bestehende Funktionen oder die Grundlogik zu verändern.
+
+Hauptziele
+
+1. Body mittig und frei sichtbar
+
+Der 3D/4D Body / digitale Avatar muss klar mittig im sichtbaren Screen-Bereich stehen und darf nicht von Texten, Karten, Buttons, Status-Elementen oder der Bottom Navigation überlappt werden.
+
+Der Body soll:
+
+* vertikal und horizontal sauber zentriert sein
+* vollständig sichtbar bleiben
+* nicht rechts oder unten abgeschnitten sein
+* nicht hinter Cards oder UI-Elementen liegen
+* nicht von Pillar-Status, Hebel-Karten, Floating-Button oder Bottom Navigation verdeckt werden
+* eine eigene klare Visual-Zone bekommen
+* auf allen iPhone-Größen responsive funktionieren
+
+⸻
+
+2. Dreh-Radius verkleinern / bessere Rotation
+
+Zusätzlich soll die Interaktion mit dem Body verbessert werden:
+
+* Der Dreh-Radius soll kleiner und präziser werden
+* Der Nutzer soll den Body direkt im Stand rotieren können
+* Der Body soll sich um seine eigene Mittelachse drehen
+* Beim Swipen soll der Body nicht seitlich wegrutschen
+* Der Body soll an seiner Position stabil zentriert bleiben
+* Der Nutzer soll den Body frontal, seitlich und leicht schräg betrachten können
+* Die Rotation soll sich smooth, hochwertig und kontrolliert anfühlen
+* Kleine horizontale Wischbewegungen sollen schon reichen, um den Körper sauber zu drehen
+* Kein übertrieben weiter Orbit-Effekt
+* Keine Kamerafahrt um den Screen herum, sondern eine ruhige In-Place-Rotation
+
+Gewünschtes Interaktionsgefühl
+
+Die Rotation soll sich so anfühlen, als würde man:
+
+* den Körper direkt anfassen und drehen
+* ihn auf der Stelle inspizieren
+* gezielt Vorderseite, Seitenansicht und Rückansicht ansehen können
+
+Also eher:
+
+* präzise
+* ruhig
+* kontrolliert
+* medical-premium
+* high-end / Apple-like
+
+und nicht:
+
+* zu sensibel
+* zu großräumig
+* unruhig
+* ungenau
+* mit starkem Kamera-Shift
+
+⸻
+
+Layout-Struktur
+
+Baue den Screen in klare Ebenen auf:
+
+1. Header-Bereich
+
+* Titel „Digitaler Zwilling“
+* AI Coach Button
+* Aktiv-Status
+* Tabs
+
+2. Body-Showcase-Zone
+
+* Der digitale Körper steht mittig im Screen
+* Der Body ist das visuelle Hauptelement
+* Keine Textkarte darf über dem Body liegen
+* Nutze ausreichend padding, safeAreaInsets und sauberes Layering
+* Body bekommt eine eigene Container-Fläche mit fester Mindesthöhe, z. B. min-height: 420px
+* Body zentriert mit align-items: center und justify-content: center
+* Die Interaktionsfläche für Rotation soll direkt auf den Body-Bereich optimiert sein
+
+3. Content-Cards darunter
+
+* Status-Card
+* Pillar-Status
+* Deine Hebel heute
+* Diese Cards sollen unterhalb des Body-Bereichs beginnen
+* Cards dürfen den Body nicht überlagern
+
+⸻
+
+Technische / UX-Anforderungen für die Rotation
+
+Bitte optimiere die Body-Rotation so, dass:
+
+* die Rotation auf der Y-Achse priorisiert wird
+* der Body zentriert bleibt
+* der visuelle Pivot sauber im Körperzentrum sitzt
+* die Kamera bzw. das Modell nicht unnötig nach außen schwenkt
+* die Wischgesten horizontal klar und direkt umgesetzt werden
+* die Drehung begrenzt oder kontrolliert wird, damit sie natürlich bleibt
+* bei Bedarf Snap-Points möglich sind, z. B.:
+    * Front
+    * 45° links / rechts
+    * Seitenansicht
+    * Rückansicht
+
+Optional:
+
+* leichte Trägheit / easing
+* sanftes Zurückgleiten in stabile Betrachtungswinkel
+* keine hektische oder lose Rotation
+
+⸻
+
+Wichtiger Fix
+
+Aktuell wirkt der Body:
+
+* rechts abgeschnitten
+* von Cards überdeckt
+* nicht sauber im Zentrum
+* in der Rotation zu weitläufig bzw. nicht präzise genug
+
+Das soll behoben werden.
+
+Der Body soll wie ein hochwertiges Health-Visual wirken:
+ruhig, mittig, präzise rotierbar, premium und klar im Fokus.
+
+⸻
+
+Zielbild
+
+Der Nutzer soll sofort das Gefühl haben:
+
+„Das ist mein digitaler Körper. Er steht im Mittelpunkt. Ich kann ihn direkt auf der Stelle drehen und von vorne, von der Seite und aus anderen Winkeln sauber ansehen, ohne dass das UI stört oder etwas darüberliegt.“
+
+⸻
+
+Wenn du willst, kann ich dir daraus jetzt auch noch eine noch stärkere Replit-/Cursor-Version machen, also in ultra-klaren Entwickleranweisungen mit UI/UX-Fokus.
