@@ -2,15 +2,20 @@ import { Feather } from "@expo/vector-icons";
 import { router, useRouter } from "expo-router";
 import React, { useCallback, useMemo, useState } from "react";
 import {
+  Modal,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   View,
 } from "react-native";
 import Animated, {
   FadeIn,
+  FadeOut,
+  SlideInDown,
+  SlideOutDown,
   useReducedMotion,
   useSharedValue,
   withDelay,
@@ -149,6 +154,120 @@ const TIER_LABEL: Record<ProductTierAccess, string> = {
   longevity: "Longevity",
 };
 
+// ─── Consent bottom sheet for block K ───────────────────────────────────────
+function ConsentSheet({
+  visible,
+  enabled,
+  onToggle,
+  onClose,
+}: {
+  visible: boolean;
+  enabled: boolean;
+  onToggle: () => void;
+  onClose: () => void;
+}) {
+  const c = useColors();
+  const insets = useSafeAreaInsets();
+  const reduce = useReducedMotion();
+
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="none"
+      onRequestClose={onClose}
+      statusBarTranslucent
+    >
+      {visible ? (
+        <Animated.View
+          entering={reduce ? undefined : FadeIn.duration(180)}
+          exiting={reduce ? undefined : FadeOut.duration(160)}
+          style={[styles.sheetOverlay]}
+        >
+          <Pressable style={StyleSheet.absoluteFillObject} onPress={onClose} />
+          <Animated.View
+            entering={reduce ? undefined : SlideInDown.springify().damping(22).stiffness(260)}
+            exiting={reduce ? undefined : SlideOutDown.duration(220)}
+            style={[
+              styles.sheetContainer,
+              {
+                backgroundColor: c.background,
+                paddingBottom: Math.max(insets.bottom, 24),
+              },
+            ]}
+          >
+            <View style={[styles.sheetHandle, { backgroundColor: c.g5 }]} />
+
+            <View style={styles.sheetHeader}>
+              <View style={[styles.sheetIconWrap, { backgroundColor: c.surfaceSunken }]}>
+                <Feather name="shield" size={20} color={c.ink} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.sheetTitle, { color: c.ink }]}>
+                  Shop-Personalisierung
+                </Text>
+                <Text style={[styles.sheetBlock, { color: c.tertiary }]}>
+                  Datenschutz-Block K
+                </Text>
+              </View>
+              <Pressable onPress={onClose} hitSlop={12}>
+                <Feather name="x" size={20} color={c.secondary} />
+              </Pressable>
+            </View>
+
+            <Text style={[styles.sheetBody, { color: c.secondary }]}>
+              Wenn aktiviert, nutzen wir deinen Biological Score und die Pillar-Werte,
+              um Produkte zu empfehlen, die genau zu deinem aktuellen Bedarf passen.
+              Deine Rohdaten verlassen das Gerät nicht — nur aggregierte Score-Kategorien
+              fließen in die Rangfolge ein.
+            </Text>
+
+            <View
+              style={[
+                styles.sheetToggleRow,
+                {
+                  backgroundColor: c.surface,
+                  borderColor: c.border,
+                },
+              ]}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.sheetToggleLabel, { color: c.ink }]}>
+                  Personalisierung aktivieren
+                </Text>
+                <Text style={[styles.sheetToggleSub, { color: c.tertiary }]}>
+                  {enabled
+                    ? "Empfehlungen basieren auf deinem Score"
+                    : "Du siehst generische Empfehlungen"}
+                </Text>
+              </View>
+              <Switch
+                value={enabled}
+                onValueChange={onToggle}
+                trackColor={{ false: c.g5, true: c.ink }}
+                thumbColor="#fff"
+              />
+            </View>
+
+            <Pressable
+              onPress={() => {
+                onClose();
+                router.push("/(tabs)/profile");
+              }}
+              style={styles.sheetLink}
+            >
+              <Feather name="external-link" size={13} color={c.tertiary} />
+              <Text style={[styles.sheetLinkTxt, { color: c.tertiary }]}>
+                Alle Datenschutz-Einstellungen im Privacy Center
+              </Text>
+            </Pressable>
+          </Animated.View>
+        </Animated.View>
+      ) : null}
+    </Modal>
+  );
+}
+
 export default function ShopScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
@@ -162,10 +281,12 @@ export default function ShopScreen() {
     score,
     purchases,
     consents,
+    toggleConsent,
     today,
     checkout,
   } = useFoodLoop();
   const [cartOpen, setCartOpen] = useState(false);
+  const [consentSheetOpen, setConsentSheetOpen] = useState(false);
   const [activeCat, setActiveCat] = useState<ProductCategory | "all">("all");
   const [activeTab, setActiveTab] = useState<"recs" | "bundles" | "catalog">("recs");
   const [detailProduct, setDetailProduct] = useState<Product | null>(null);
@@ -299,15 +420,17 @@ export default function ShopScreen() {
         {/* Consent notice for personalization */}
         {!personalized ? (
           <Pressable
-            onPress={() => router.push("/(tabs)/profile")}
+            onPress={() => setConsentSheetOpen(true)}
             style={[
               styles.consentBanner,
               { backgroundColor: c.surfaceSunken, borderColor: c.border },
             ]}
+            accessibilityRole="button"
+            accessibilityLabel="Shop-Personalisierung aktivieren"
           >
             <Feather name="shield" size={14} color={c.secondary} />
             <Text style={[styles.consentTxt, { color: c.secondary }]}>
-              Shop-Personalisierung (K) ist deaktiviert — du siehst generische Empfehlungen.
+              Shop-Personalisierung (K) ist deaktiviert — tippen zum Aktivieren.
             </Text>
             <Feather name="chevron-right" size={14} color={c.tertiary} />
           </Pressable>
@@ -649,6 +772,12 @@ export default function ShopScreen() {
       </ScrollView>
 
       <CartSheet visible={cartOpen} onClose={() => setCartOpen(false)} />
+      <ConsentSheet
+        visible={consentSheetOpen}
+        enabled={personalized}
+        onToggle={() => toggleConsent("K")}
+        onClose={() => setConsentSheetOpen(false)}
+      />
     </View>
   );
 }
@@ -704,6 +833,64 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   consentTxt: { fontFamily: "Inter_500Medium", fontSize: 12.5, flex: 1, lineHeight: 17 },
+  sheetOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.45)",
+    justifyContent: "flex-end",
+  },
+  sheetContainer: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+  },
+  sheetHandle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: "center",
+    marginBottom: 20,
+  },
+  sheetHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginBottom: 16,
+  },
+  sheetIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  sheetTitle: { fontFamily: "Inter_700Bold", fontSize: 17, letterSpacing: -0.3 },
+  sheetBlock: { fontFamily: "Inter_400Regular", fontSize: 12, marginTop: 2 },
+  sheetBody: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 14,
+    lineHeight: 21,
+    marginBottom: 20,
+  },
+  sheetToggleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 16,
+    padding: 16,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginBottom: 16,
+  },
+  sheetToggleLabel: { fontFamily: "Inter_600SemiBold", fontSize: 15 },
+  sheetToggleSub: { fontFamily: "Inter_400Regular", fontSize: 12.5, marginTop: 3 },
+  sheetLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 4,
+    alignSelf: "flex-start",
+  },
+  sheetLinkTxt: { fontFamily: "Inter_400Regular", fontSize: 13 },
   refillCard: {
     flexDirection: "row",
     alignItems: "center",
