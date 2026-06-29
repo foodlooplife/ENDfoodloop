@@ -25,6 +25,7 @@ import React, {
   useState,
 } from "react";
 import {
+  Alert,
   KeyboardAvoidingView,
   Modal,
   PanResponder,
@@ -629,9 +630,23 @@ function LiveScreen({
 
   return (
     <View style={[ss.screen, { backgroundColor: "#000000", paddingTop: insets.top + 16 }]}>
-      {/* Top bar */}
+      {/* Top bar — X is non-destructive: it pauses and asks for confirmation */}
       <View style={ss.liveTopBar}>
-        <Pressable onPress={onAbort} hitSlop={12} style={ss.iconBtnDark}>
+        <Pressable
+          onPress={() => {
+            setPaused(true);
+            Alert.alert(
+              "Lauf beenden?",
+              "Dein Fortschritt geht verloren. Zum Beenden nach rechts wischen.",
+              [
+                { text: "Weiterlaufen", style: "cancel", onPress: () => setPaused(false) },
+                { text: "Verwerfen", style: "destructive", onPress: onAbort },
+              ],
+            );
+          }}
+          hitSlop={12}
+          style={ss.iconBtnDark}
+        >
           <Feather name="x" size={20} color="rgba(255,255,255,0.5)" />
         </Pressable>
         <View style={ss.liveBadge}>
