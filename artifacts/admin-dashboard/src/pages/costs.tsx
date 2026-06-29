@@ -307,9 +307,9 @@ export default function CostsPage() {
           total={data.mail30dEur}
           grandTotal={data.total30dEur}
           rows={[
-            { label: "Gesendete Mails (30T)", value: `${mailsSent30d.toLocaleString("de-DE")} Mails` },
+            { label: "Gesendete Mails (30T)", value: data.resendKeyMissing ? "API-Key fehlt" : `${mailsSent30d.toLocaleString("de-DE")} Mails` },
             { label: "Kosten pro Mail", value: "0,001 €" },
-            { label: "Quelle", value: "Resend API (live)" },
+            { label: "Quelle", value: data.resendKeyMissing ? "RESEND_API_KEY nicht gesetzt" : "Resend API (live)" },
           ]}
         />
         <CategoryCard

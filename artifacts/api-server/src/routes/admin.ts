@@ -1209,6 +1209,7 @@ router.get("/costs", async (req, res) => {
 
   const payload = {
     hasData,
+    resendKeyMissing: !resendKey,
     weeks: weekBuckets.map((b) => ({
       label: b.label,
       llmCostEur: parseFloat(b.llmCostEur.toFixed(4)),

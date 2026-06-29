@@ -2590,6 +2590,9 @@ components:
         hasData:
           type: boolean
           description: "False when llm_usage_log is empty (no LLM calls logged yet)"
+        resendKeyMissing:
+          type: boolean
+          description: "True when RESEND_API_KEY env var is absent; mail counts will be zero and labeled accordingly"
         weeks:
           type: array
           items:
@@ -2612,6 +2615,7 @@ components:
           type: integer
       required:
         - hasData
+        - resendKeyMissing
         - weeks
         - total30dEur
         - llm30dEur

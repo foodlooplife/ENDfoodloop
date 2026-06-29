@@ -123,6 +123,7 @@ export const GetAdminOverviewResponse = zod.object({
  */
 export const GetAdminCostsResponse = zod.object({
   "hasData": zod.boolean().describe('False when llm_usage_log is empty (no LLM calls logged yet)'),
+  "resendKeyMissing": zod.boolean().describe('True when RESEND_API_KEY env var is absent; mail counts will be zero and labeled accordingly'),
   "weeks": zod.array(zod.object({
   "label": zod.string().describe('Calendar week label, e.g. KW 24'),
   "llmCostEur": zod.number(),

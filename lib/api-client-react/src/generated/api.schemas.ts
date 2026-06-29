@@ -100,6 +100,8 @@ export interface CostWeekRow {
 export interface AdminCostsResponse {
   /** False when llm_usage_log is empty (no LLM calls logged yet) */
   hasData: boolean;
+  /** True when RESEND_API_KEY env var is absent; mail counts will be zero and labeled accordingly */
+  resendKeyMissing: boolean;
   weeks: CostWeekRow[];
   total30dEur: number;
   llm30dEur: number;
