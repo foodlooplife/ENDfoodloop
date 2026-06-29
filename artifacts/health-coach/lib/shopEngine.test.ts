@@ -97,12 +97,25 @@ function mkProduct(over: Partial<Product> = {}): Product {
   };
 }
 
+// Shop personalization rides on Privacy Center block "K" (default OFF). The
+// personalized ranking path below is only taken when it is granted, so the
+// fixtures opt in by default; tests that exercise the generic/consent-off paths
+// override `consents` explicitly.
+function consentK(enabled: boolean): ConsentBlock {
+  return {
+    id: "K",
+    title: "Shop-Personalisierung",
+    purpose: "Gesundheitsdaten für Produktempfehlungen nutzen",
+    enabled,
+  };
+}
+
 function mkCtx(over: Partial<ShopContext> = {}): ShopContext {
   return {
     score: mkScore(),
     profile: mkProfile(),
     products: [],
-    consents: [] as ConsentBlock[],
+    consents: [consentK(true)] as ConsentBlock[],
     purchases: [] as PurchaseEvent[],
     usage: [] as ProductUsageEvent[],
     dismissals: {},
@@ -254,13 +267,13 @@ function consentF(enabled: boolean): ConsentBlock {
 
 test("a consent-gated product is excluded when consent F is disabled", () => {
   const product = mkProduct({ pillar: "recover", requiresConsent: true });
-  const ctx = mkCtx({ products: [product], consents: [consentF(false)] });
+  const ctx = mkCtx({ products: [product], consents: [consentK(true), consentF(false)] });
   assert.deepEqual(buildShopRecommendations(ctx, 3), []);
 });
 
 test("a consent-gated product is included when consent F is enabled", () => {
   const product = mkProduct({ pillar: "recover", requiresConsent: true });
-  const ctx = mkCtx({ products: [product], consents: [consentF(true)] });
+  const ctx = mkCtx({ products: [product], consents: [consentK(true), consentF(true)] });
   const recs = buildShopRecommendations(ctx, 3);
   assert.equal(recs.length, 1);
   assert.equal(recs[0].product.id, product.id);
@@ -268,8 +281,9 @@ test("a consent-gated product is included when consent F is enabled", () => {
 
 test("a consent-gated product is allowed by default when consent F is absent", () => {
   const product = mkProduct({ pillar: "recover", requiresConsent: true });
-  // No consent blocks at all → partner-data sharing defaults to allowed.
-  const ctx = mkCtx({ products: [product], consents: [] });
+  // Partner-data block F absent → partner-data sharing defaults to allowed
+  // (block K stays granted so the personalized path is exercised).
+  const ctx = mkCtx({ products: [product], consents: [consentK(true)] });
   const recs = buildShopRecommendations(ctx, 3);
   assert.equal(recs.length, 1);
   assert.equal(recs[0].product.id, product.id);
@@ -278,7 +292,7 @@ test("a consent-gated product is allowed by default when consent F is absent", (
 test("disabled consent F only suppresses consent-gated products, not others", () => {
   const gated = mkProduct({ pillar: "recover", requiresConsent: true });
   const open = mkProduct({ pillar: "move", requiresConsent: false });
-  const ctx = mkCtx({ products: [gated, open], consents: [consentF(false)] });
+  const ctx = mkCtx({ products: [gated, open], consents: [consentK(true), consentF(false)] });
   const recs = buildShopRecommendations(ctx, 3);
   assert.equal(recs.length, 1);
   assert.equal(recs[0].product.id, open.id);
