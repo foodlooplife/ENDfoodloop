@@ -22,6 +22,7 @@ import { RewardsWidget } from "@/components/widgets/RewardsWidget";
 import { TimelineWidget } from "@/components/widgets/TimelineWidget";
 import { TrendWidget } from "@/components/widgets/TrendWidget";
 import { LogoMark } from "@/components/Logo";
+import { DemoBanner } from "@/components/DemoBanner";
 import { QuickLoopButton, QuickLoopSheet } from "@/components/QuickLoopSheet";
 import { SectionHeader, tapFeedback, withAlpha } from "@/components/ui";
 import { BandedBar } from "@/components/viz";
@@ -319,6 +320,7 @@ export default function TodayScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
+      <DemoBanner />
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{
