@@ -97,10 +97,12 @@ function mkProduct(over: Partial<Product> = {}): Product {
   };
 }
 
-// Shop personalization rides on Privacy Center block "K" (default OFF). The
-// personalized ranking path below is only taken when it is granted, so the
-// fixtures opt in by default; tests that exercise the generic/consent-off paths
-// override `consents` explicitly.
+// Block "K" — shop personalization (default OFF). The personalized ranking
+// engine (confidence gate, pillar-strength skip, feedback weighting) only runs
+// when this consent is granted; otherwise buildShopRecommendations falls back to
+// a generic popularity ranking. These tests target the personalized engine, so
+// every fixture grants it by default; tests that exercise the generic/consent-off
+// paths override `consents` explicitly.
 function consentK(enabled: boolean): ConsentBlock {
   return {
     id: "K",
