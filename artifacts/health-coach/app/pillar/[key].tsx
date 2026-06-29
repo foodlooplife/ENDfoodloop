@@ -818,14 +818,29 @@ function MoveFeatures({
     : [];
 
   // Helper: mark a workout as done.
-  // Writes to BOTH runSessions (score feedback loop + rewards) AND
-  // runActivities (dashboard + track-tab read-path).
+  // 1. Updates runningPlan workout status → "completed" (persisted via setRunningPlan)
+  // 2. Writes runSession for rewards engine (workout rule, 25 pts)
+  // 3. Writes runActivity for dashboard/track read-path
   const handleCompleteWorkout = (w: RunningWorkout) => {
+    if (w.status === "completed") return; // guard: prevent double-completion
     tapFeedback();
     const durationMin = w.durationMin ?? Math.round(w.distanceKm * 6);
     const avgPace = w.targetPaceSecPerKm ?? 360;
     const load = Math.round(durationMin * 1.0);
-    // Feed rewards engine via logRunSession (completed: true → "workout" rule)
+    const activityId = `ra-complete-${w.id}-${Date.now()}`;
+
+    // 1. Persist plan workout status
+    if (runningPlan) {
+      const updatedPlan = {
+        ...runningPlan,
+        workouts: runningPlan.workouts.map((pw) =>
+          pw.id === w.id ? { ...pw, status: "completed" as const, completedActivityId: activityId } : pw,
+        ),
+      };
+      setRunningPlan(updatedPlan);
+    }
+
+    // 2. Feed rewards engine via logRunSession (completed: true → "workout" rule)
     logRunSession({
       kind: w.kind,
       distanceKm: w.distanceKm,
@@ -834,9 +849,10 @@ function MoveFeatures({
       load,
       completed: true,
     });
-    // Feed dashboard/track read-path via addRunActivity
+
+    // 3. Feed dashboard/track read-path via addRunActivity
     const activity: RunActivity = {
-      id: `ra-complete-${w.id}-${Date.now()}`,
+      id: activityId,
       date: today.date,
       kind: w.kind,
       distanceKm: w.distanceKm,
@@ -850,20 +866,43 @@ function MoveFeatures({
     addRunActivity(activity);
   };
 
-  // Helper: save running goal + generate plan
+  // Helper: save running goal + generate plan.
+  // Uses selectedLevel + daysPerWeek to post-process the plan:
+  //  - Level "Einsteiger" → keeps only the first daysPerWeek workouts/week (lower volume)
+  //  - Level "Athlet"     → keeps all workouts up to daysPerWeek (higher volume)
+  //  - Level "Fortgeschritten" → default plan output, capped to daysPerWeek
   const handleSaveGoal = () => {
     tapFeedback();
-    const currentPace = dashboard.avgPaceSecPerKm > 0 ? dashboard.avgPaceSecPerKm : 360;
-    const newPlan = buildRunPlan(selectedGoalType, {
+    const levelPaceAdj =
+      selectedLevel === "Einsteiger" ? 30 : selectedLevel === "Athlet" ? -15 : 0; // sec/km offset vs baseline
+    const currentPace = Math.max(240,
+      (dashboard.avgPaceSecPerKm > 0 ? dashboard.avgPaceSecPerKm : 360) + levelPaceAdj,
+    );
+    const rawPlan = buildRunPlan(selectedGoalType, {
       startDate: today.date,
       currentPaceSecPerKm: currentPace,
       vo2max: fit.vo2max,
     });
+    // Post-process: cap workouts per week to daysPerWeek.
+    // Sort by volume priority (long run first, then tempo, then rest) within each week.
+    const PRIORITY: Record<string, number> = {
+      long: 1, tempo: 2, intervall: 2, zone2: 3, easy: 4, recovery: 5,
+    };
+    const workoutsByWeek: Record<number, typeof rawPlan.workouts> = {};
+    rawPlan.workouts.forEach((w) => {
+      if (!workoutsByWeek[w.week]) workoutsByWeek[w.week] = [];
+      workoutsByWeek[w.week].push(w);
+    });
+    const filteredWorkouts = Object.values(workoutsByWeek).flatMap((ws) => {
+      const sorted = [...ws].sort((a, b) => (PRIORITY[a.kind] ?? 9) - (PRIORITY[b.kind] ?? 9));
+      return sorted.slice(0, daysPerWeek);
+    });
+    const newPlan = { ...rawPlan, workouts: filteredWorkouts };
     setRunningPlan(newPlan);
     setRunningGoal({
       id: `rg-${Date.now()}`,
       type: selectedGoalType,
-      label: GOAL_META[selectedGoalType].label,
+      label: `${GOAL_META[selectedGoalType].label} (${selectedLevel})`,
       currentPaceSecPerKm: currentPace,
       planId: newPlan.id,
       createdAt: Date.now(),
@@ -1036,36 +1075,119 @@ function MoveFeatures({
       {plan && runningPlan && (
       <FeatureSection icon="calendar" title="Wochenplan" tag={`WOCHE ${planWeek}/${runningPlan.totalWeeks}`} summary={`${runningPlan.title} · ${weekWorkouts.length} Einheiten diese Woche`} defaultOpen>
         <Callout icon="info" text={runningPlan.rationale} />
+
+        {/* 7-day compact grid: Mo – So */}
+        {(() => {
+          const todayDate = today.date; // YYYY-MM-DD
+          const todayDow = new Date(todayDate).getDay(); // 0=Sun
+          // Compute Monday of current week
+          const mondayOffset = (todayDow === 0 ? -6 : 1 - todayDow);
+          const mondayMs = new Date(todayDate).getTime() + mondayOffset * 86400_000;
+          const DAYS_SHORT = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+          // Map weekWorkouts by their .day (1=Mo..7=So)
+          const byDay: Record<number, RunningWorkout[]> = {};
+          weekWorkouts.forEach((w) => { const d = ((w.day - 1) % 7) + 1; if (!byDay[d]) byDay[d] = []; byDay[d].push(w); });
+          return (
+            <View style={{ flexDirection: "row", gap: 4, marginBottom: 4 }}>
+              {DAYS_SHORT.map((dayShort, idx) => {
+                const dayNum = idx + 1; // 1=Mo..7=So
+                const cellDateMs = mondayMs + idx * 86400_000;
+                const cellDate = new Date(cellDateMs).toISOString().slice(0, 10);
+                const isToday = cellDate === todayDate;
+                const isPast = cellDate < todayDate;
+                const workoutsForDay = byDay[dayNum] ?? [];
+                const hasWorkout = workoutsForDay.length > 0;
+                const allDone = hasWorkout && workoutsForDay.every((w) => w.status === "completed");
+                const isRest = !hasWorkout;
+
+                const cellBg = allDone
+                  ? c.ink
+                  : isToday && hasWorkout
+                  ? c.ink
+                  : isToday
+                  ? c.surfaceSunken
+                  : c.surface;
+                const cellBorder = isToday ? c.ink : allDone ? c.ink : c.border;
+                const labelColor = (allDone || (isToday && hasWorkout)) ? "#fff" : isToday ? c.ink : c.secondary;
+
+                return (
+                  <View
+                    key={dayShort}
+                    style={{
+                      flex: 1,
+                      alignItems: "center",
+                      paddingVertical: 10,
+                      paddingHorizontal: 2,
+                      borderRadius: c.radius,
+                      borderWidth: isToday ? 1.5 : 1,
+                      borderColor: cellBorder,
+                      backgroundColor: cellBg,
+                      gap: 4,
+                      opacity: isPast && isRest ? 0.5 : 1,
+                    }}
+                  >
+                    <Text style={{ fontFamily: "Inter_700Bold", fontSize: 10, color: labelColor }}>{dayShort}</Text>
+                    {allDone ? (
+                      <Feather name="check" size={12} color="#fff" />
+                    ) : hasWorkout ? (
+                      <>
+                        <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: (isToday ? "#fff" : c.ink) }} />
+                        <Text style={{ fontFamily: "Inter_400Regular", fontSize: 9, color: isToday ? "rgba(255,255,255,0.8)" : c.tertiary, textAlign: "center" }}>
+                          {workoutsForDay[0].distanceKm}km
+                        </Text>
+                      </>
+                    ) : (
+                      <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: "transparent", borderWidth: 1, borderColor: c.border }} />
+                    )}
+                  </View>
+                );
+              })}
+            </View>
+          );
+        })()}
+
+        {/* Detail list for workouts this week */}
         {weekWorkouts.length > 0 ? (
-          <View style={{ gap: 10, marginTop: 4 }}>
+          <View style={{ gap: 8, marginTop: 8 }}>
             {weekWorkouts.map((w) => {
               const dayLabel = DAY_LABELS[(w.day - 1) % 7];
               const isDone = w.status === "completed";
               const isAdapted = w.id === adaptedWorkout?.id && adaptResult?.adapted;
+              const todayDate = today.date;
+              const todayDow = new Date(todayDate).getDay();
+              const mondayOffset = (todayDow === 0 ? -6 : 1 - todayDow);
+              const mondayMs = new Date(todayDate).getTime() + mondayOffset * 86400_000;
+              const workoutDateMs = mondayMs + (((w.day - 1) % 7)) * 86400_000;
+              const workoutDate = new Date(workoutDateMs).toISOString().slice(0, 10);
+              const isToday = workoutDate === todayDate;
+              const rowBg = isDone ? c.surfaceSunken : isToday ? c.ink : c.surface;
+              const rowBorderColor = isDone ? c.borderStrong : isToday ? c.ink : c.border;
+              const titleColor = isDone ? c.tertiary : isToday ? "#fff" : c.ink;
+              const subColor = isDone ? c.tertiary : isToday ? "rgba(255,255,255,0.7)" : c.secondary;
               return (
                 <View
                   key={w.id}
                   style={[
                     styles.weekWorkoutRow,
-                    { borderColor: isDone ? c.borderStrong : c.border, backgroundColor: isDone ? c.surfaceSunken : c.surface },
+                    { borderColor: rowBorderColor, backgroundColor: rowBg },
                   ]}
                 >
-                  <View style={[styles.weekDayBadge, { backgroundColor: isDone ? c.ink : c.surfaceSunken }]}>
-                    <Text style={{ fontFamily: "Inter_700Bold", fontSize: 11, color: isDone ? "#fff" : c.secondary }}>{dayLabel}</Text>
+                  <View style={[styles.weekDayBadge, { backgroundColor: isDone ? c.ink : isToday ? "rgba(255,255,255,0.15)" : c.surfaceSunken }]}>
+                    <Text style={{ fontFamily: "Inter_700Bold", fontSize: 11, color: isDone ? "#fff" : isToday ? "#fff" : c.secondary }}>{dayLabel}</Text>
                   </View>
                   <View style={{ flex: 1 }}>
                     <View style={styles.rowBetween}>
-                      <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: isDone ? c.tertiary : c.ink }}>
+                      <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: titleColor }}>
                         {w.title}
                       </Text>
-                      <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.tertiary }}>
+                      <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: subColor }}>
                         {w.distanceKm} km
                       </Text>
                     </View>
-                    <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary, lineHeight: 16 }} numberOfLines={1}>
+                    <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: subColor, lineHeight: 16 }} numberOfLines={1}>
                       {RUN_KIND_META[w.kind].zone}
                       {isAdapted ? " · Angepasst" : ""}
-                      {isDone ? " · ✓ Absolviert" : ""}
+                      {isDone ? " · ✓ Absolviert" : isToday ? " · Heute" : ""}
                     </Text>
                   </View>
                   {!isDone && (
@@ -1073,7 +1195,7 @@ function MoveFeatures({
                       onPress={() => handleCompleteWorkout(w)}
                       style={{ paddingHorizontal: 8, paddingVertical: 4 }}
                     >
-                      <Feather name="check-circle" size={18} color={c.ink} />
+                      <Feather name="check-circle" size={18} color={isToday ? "#fff" : c.ink} />
                     </Pressable>
                   )}
                 </View>
@@ -1101,7 +1223,7 @@ function MoveFeatures({
 
       {/* ---- Trainingsarten-Bibliothek ---- */}
       {plan && (
-      <FeatureSection icon="play-circle" title="Trainingsarten" tag="BIBLIOTHEK" summary="Wähle eine Lauf-Einheit oder starte einen freien Lauf." defaultOpen>
+      <FeatureSection icon="play-circle" title="Trainingsarten" tag="BIBLIOTHEK" summary="Alle 7 Einheitstypen — wähle oder starte frei." defaultOpen>
         <View style={{ gap: 8 }}>
           {(["recovery", "easy", "zone2", "long", "tempo", "intervall"] as const).map((k) => (
             <Pressable
@@ -1120,6 +1242,21 @@ function MoveFeatures({
               <Feather name="chevron-right" size={16} color={c.tertiary} />
             </Pressable>
           ))}
+          {/* Progression — UI-only advanced type (combo easy→tempo) */}
+          <Pressable
+            onPress={() => { tapFeedback(); router.push(`/move/run?kind=easy`); }}
+            style={[styles.kindCard, { borderColor: c.border, backgroundColor: c.surface }]}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.ink }}>
+                Progressionslauf
+              </Text>
+              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.secondary, marginTop: 2 }}>
+                Zone 2 → Zone 3 · Tempo in letzten 15–20 Min steigern
+              </Text>
+            </View>
+            <Feather name="chevron-right" size={16} color={c.tertiary} />
+          </Pressable>
         </View>
       </FeatureSection>
       )}
