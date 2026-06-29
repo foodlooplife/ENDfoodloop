@@ -279,17 +279,7 @@ function HomeTab() {
       contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 60, gap: 16 }}
     >
       {/* Body showcase — the centered hero; nothing overlaps it */}
-      <View
-        style={{
-          width: "100%",
-          borderRadius: 24,
-          shadowColor: "#000",
-          shadowOpacity: 0.18,
-          shadowRadius: 18,
-          shadowOffset: { width: 0, height: 8 },
-          elevation: 4,
-        }}
-      >
+      <View style={{ width: "100%" }}>
         <DigitalTwinBody
           score={score.total}
           pillarScores={pillarScores}

@@ -1,20 +1,19 @@
 // FoodLoop — Digital Twin Body (Zwilling tab centerpiece).
 //
 // A premium, REALISTIC translucent-blue human body rendered as a medical
-// hologram on a dark radial-blue stage — matching the user's reference image
-// (photoreal anatomical body, glowing core, inner particle/star field, glowing
-// feet, serene face). Front-facing, DATA-DRIVEN (height / weight / body-fat /
-// gender), with a calm breathing motion and a subtle 3-4 sway. It only
-// VISUALIZES the Biological Score; it NEVER recomputes it.
+// hologram. The body sits cleanly on the app's light surface (no dark stage),
+// front-facing, DATA-DRIVEN (height / weight / body-fat / gender), with a calm
+// breathing motion and a subtle sway. It only VISUALIZES the Biological Score;
+// it NEVER recomputes it.
 //
 // Adapts to state: a score-driven core glow, per-pillar vitality halos, four
 // tappable anatomical zones (Mind = head, Recover = chest, Fuel = abdomen,
 // Move = legs), the limiting pillar accented in orange, and an overload warning
-// pulse. Tapping a zone reveals a callout (state + influence + deep-link).
+// glow. Tapping a zone reveals a callout (state + influence + deep-link).
 //
 // SCOPED COLOR OVERRIDE: the rest of FoodLoop is strictly monochrome. The blue
-// medical-hologram look + dark stage are approved for THIS twin screen only —
-// the accent tokens live locally in this file and must NEVER reach colors.ts.
+// medical-hologram look is approved for THIS twin body only — the accent tokens
+// live locally in this file and must NEVER reach colors.ts.
 //
 // Motion is Reanimated + react-native-svg + gradient only (no GL/Three.js), so
 // it renders reliably on web, Expo Go, and device builds. Reduced-motion snaps
@@ -44,14 +43,7 @@ import Animated, {
   withRepeat,
   withTiming,
 } from "react-native-reanimated";
-import Svg, {
-  Circle,
-  Defs,
-  Ellipse,
-  RadialGradient,
-  Rect,
-  Stop,
-} from "react-native-svg";
+import Svg, { Circle, Defs, Ellipse, RadialGradient, Stop } from "react-native-svg";
 
 import { useColors } from "@/hooks/useColors";
 import type { Gender, PillarKey } from "@/lib/types";
@@ -60,37 +52,27 @@ import { tapFeedback } from "./ui";
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 // Realistic translucent-blue hologram bodies (transparent background) — the
-// twin adapts to the user's gender. Generated to match the reference look.
+// twin adapts to the user's gender.
 const MALE_IMG = require("../assets/images/twin/body-holo-male.png");
 const FEMALE_IMG = require("../assets/images/twin/body-holo-female.png");
 
-// Generated at 3:4 — the body fills the frame head-to-toe with even margins.
-const IMG_ASPECT = 3 / 4;
+// Matches the generated PNGs (896×1280) — the body fills the frame head-to-toe.
+const IMG_ASPECT = 896 / 1280;
 
 // ──────────────────────────────────────────────────────────────────────────
 // Scoped color tokens (approved blue medical look — keep OUT of colors.ts).
 // ──────────────────────────────────────────────────────────────────────────
 const TWIN = {
-  // Dark radial stage (deep navy → blue → luminous core).
-  deep: "#070F1F",
-  mid: "#123056",
-  glow: "#2A6AB0",
-  // Hologram accents.
   blue: "#5BA8FF",
   core: "#BFE2FF",
   // FoodLoop-orange — limiting-pillar accent (used sparingly).
   orange: "#FF7A30",
-  // Hot warm tone — overload warning only (matches reference's hot zones).
+  // Hot warm tone — overload warning only.
   warn: "#FF5A4D",
-  // Cool foot scan-pad.
-  feet: "#6FB6FF",
 } as const;
 
-// Particle / starfield tint (kept separate so the token map stays literal).
-const PARTICLE_TINT = "rgba(180,216,255,1)";
-
 // Zone node anchors as a fraction of the figure box (the generated body fills
-// the frame, so these map directly onto the anatomy of the front-facing figure).
+// the frame at 3:4, so these map directly onto the front-facing anatomy).
 const ZONE_POS: Record<PillarKey, { x: number; y: number }> = {
   mind: { x: 0.5, y: 0.1 }, // head
   recover: { x: 0.5, y: 0.27 }, // chest / heart
@@ -111,39 +93,6 @@ function clamp(n: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, n));
 }
 
-// Tiny seeded RNG so the starfield is stable across renders/reloads.
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-interface Particle {
-  x: number;
-  y: number;
-  r: number;
-  o: number;
-}
-
-function makeParticles(w: number, h: number, n = 46): Particle[] {
-  const rng = mulberry32(0x9e3779b1);
-  const out: Particle[] = [];
-  for (let i = 0; i < n; i++) {
-    out.push({
-      x: rng() * w,
-      y: rng() * h,
-      r: 0.6 + rng() * 1.9,
-      o: 0.1 + rng() * 0.4,
-    });
-  }
-  return out;
-}
-
 export interface TwinBodyParams {
   heightCm: number | null;
   weightKg: number | null;
@@ -160,7 +109,7 @@ function computeBodyScale(body?: TwinBodyParams): { sx: number; sy: number } {
 
   let sy = 1;
   if (heightCm && heightCm > 120 && heightCm < 230) {
-    sy = clamp(1 + ((heightCm - 172) / 172) * 0.85, 0.92, 1.1);
+    sy = clamp(1 + ((heightCm - 172) / 172) * 0.85, 0.94, 1.08);
   }
 
   let widthAcc = 0;
@@ -175,7 +124,7 @@ function computeBodyScale(body?: TwinBodyParams): { sx: number; sy: number } {
     widthAcc += (bodyFatPct - 20) / 40;
     n++;
   }
-  const sx = n > 0 ? clamp(1 + (widthAcc / n) * 0.6, 0.9, 1.18) : 1;
+  const sx = n > 0 ? clamp(1 + (widthAcc / n) * 0.55, 0.92, 1.15) : 1;
 
   return { sx, sy };
 }
@@ -214,37 +163,34 @@ export function DigitalTwinBody({
 }: DigitalTwinBodyProps) {
   const c = useColors();
   const reduce = useReducedMotion();
-  const { height } = useWindowDimensions();
+  const { height, width } = useWindowDimensions();
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
-  const bgId = `twinBg-${uid}`;
   const coreId = `twinCore-${uid}`;
   const feetId = `twinFeet-${uid}`;
 
   const [selected, setSelected] = useState<PillarKey | null>(null);
-  const [stageW, setStageW] = useState(0);
 
-  // Figure is the hero — tall and prominent, but always fully visible.
-  const FIG_H = Math.round(clamp(height * 0.42, 300, 430));
-  const FIG_W = Math.round(FIG_H * IMG_ASPECT);
-  const STAGE_H = FIG_H + 64;
-  const bodyTop = Math.round((STAGE_H - FIG_H) / 2);
+  // Figure size: derive from height, then CLAMP to the available width so the
+  // body is always fully visible and centered (no off-screen overflow).
+  const availW = Math.min(width - 48, 340);
+  let FIG_H = Math.round(clamp(height * 0.46, 320, 460));
+  let FIG_W = Math.round(FIG_H * IMG_ASPECT);
+  if (FIG_W > availW) {
+    FIG_W = Math.round(availW);
+    FIG_H = Math.round(FIG_W / IMG_ASPECT);
+  }
+  const STAGE_H = FIG_H + 48;
 
-  // Orbit-node touch geometry scales with the figure so adjacent zones don't
-  // overlap into ambiguous hit areas.
+  // Orbit-node touch geometry scales with the figure.
   const NODE_BOX = Math.round(clamp(FIG_H * 0.15, 34, 44));
   const NODE_SLOP = 6;
 
   const bodyImg = pickBodyImage(body?.gender);
   const { sx, sy } = useMemo(() => computeBodyScale(body), [body]);
 
-  const particles = useMemo(
-    () => (stageW > 0 ? makeParticles(stageW, STAGE_H) : []),
-    [stageW, STAGE_H],
-  );
-
   // Score → core-glow strength (calm vitality; higher score = brighter core).
   const clamped = clamp(score, 0, 100);
-  const coreOpacity = 0.28 + (clamped / 100) * 0.42; // 0.28 → 0.70
+  const coreOpacity = 0.22 + (clamped / 100) * 0.34; // 0.22 → 0.56
 
   // ── Ambient breathing (whole figure scale) ───────────────────────────────
   const breathe = useSharedValue(0);
@@ -313,8 +259,8 @@ export function DigitalTwinBody({
   const scanStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: interpolate(scan.value, [0, 1], [scanTop, scanBottom]) }],
     opacity: reduce
-      ? 0.3
-      : interpolate(scan.value, [0, 0.06, 0.94, 1], [0, 0.6, 0.6, 0]),
+      ? 0.28
+      : interpolate(scan.value, [0, 0.06, 0.94, 1], [0, 0.5, 0.5, 0]),
   }));
 
   // ── Zone node pulse (drives limiting + warning attention) ─────────────────
@@ -336,10 +282,10 @@ export function DigitalTwinBody({
   // tappable zones stay glued to the anatomy as the figure moves.
   const bodyStyle = useAnimatedStyle(() => {
     const b = reduce ? 1 : interpolate(breathe.value, [0, 1], [1, 1.015]);
-    const swayDeg = reduce ? 0 : interpolate(sway.value, [0, 1], [-4.5, 4.5]);
+    const swayDeg = reduce ? 0 : interpolate(sway.value, [0, 1], [-3, 3]);
     return {
       transform: [
-        { perspective: 1200 },
+        { perspective: 1000 },
         { rotateY: `${swayDeg}deg` },
         { scaleX: sx * b },
         { scaleY: sy * b },
@@ -360,152 +306,126 @@ export function DigitalTwinBody({
 
   return (
     <View style={styles.wrap}>
-      {/* ── Dark hologram stage: bg · particles · body · HUD ── */}
-      <View
-        style={[styles.stage, { height: STAGE_H }]}
-        onLayout={(e) => setStageW(Math.round(e.nativeEvent.layout.width))}
-      >
-        {stageW > 0 ? (
-          <>
-            {/* Background: radial-blue gradient · starfield · core glow · feet */}
-            <Svg
-              width={stageW}
-              height={STAGE_H}
-              style={StyleSheet.absoluteFill}
+      {/* ── Clean light stage: the body is the hero, centered ── */}
+      <View style={[styles.stage, { height: STAGE_H }]}>
+        <View style={{ width: FIG_W, height: FIG_H }}>
+          {/* Soft glow behind the body (core + feet contact) */}
+          <Svg
+            width={FIG_W}
+            height={FIG_H}
+            style={StyleSheet.absoluteFill}
+            pointerEvents="none"
+          >
+            <Defs>
+              <RadialGradient id={coreId} cx="50%" cy="50%" r="50%">
+                <Stop offset="0%" stopColor={TWIN.core} stopOpacity={0.85} />
+                <Stop offset="45%" stopColor={TWIN.blue} stopOpacity={0.4} />
+                <Stop offset="100%" stopColor={TWIN.blue} stopOpacity={0} />
+              </RadialGradient>
+              <RadialGradient id={feetId} cx="50%" cy="50%" r="50%">
+                <Stop
+                  offset="0%"
+                  stopColor={warmFeet ? TWIN.warn : TWIN.blue}
+                  stopOpacity={0.34}
+                />
+                <Stop
+                  offset="100%"
+                  stopColor={warmFeet ? TWIN.warn : TWIN.blue}
+                  stopOpacity={0}
+                />
+              </RadialGradient>
+            </Defs>
+
+            {/* Core glow behind the chest — score-driven */}
+            <AnimatedCircle
+              cx={FIG_W / 2}
+              cy={FIG_H * 0.33}
+              r={FIG_W * 0.46}
+              fill={`url(#${coreId})`}
+              animatedProps={coreProps}
+            />
+
+            {/* Feet contact glow */}
+            <Ellipse
+              cx={FIG_W / 2}
+              cy={FIG_H * 0.985}
+              rx={FIG_W * 0.3}
+              ry={FIG_H * 0.03}
+              fill={`url(#${feetId})`}
+            />
+          </Svg>
+
+          {/* Body + HUD (shared breathing + sway + data scale) */}
+          <Animated.View style={[StyleSheet.absoluteFill, bodyStyle]} pointerEvents="box-none">
+            <Image
+              source={bodyImg}
+              style={{ width: FIG_W, height: FIG_H }}
+              resizeMode="contain"
+              accessibilityIgnoresInvertColors
+            />
+
+            {/* Scan line sweep */}
+            <Animated.View
               pointerEvents="none"
+              style={[
+                {
+                  position: "absolute",
+                  left: FIG_W * 0.14,
+                  width: FIG_W * 0.72,
+                  height: 2,
+                },
+                scanStyle,
+              ]}
             >
-              <Defs>
-                <RadialGradient id={bgId} cx="50%" cy="38%" r="82%">
-                  <Stop offset="0%" stopColor={TWIN.glow} stopOpacity={1} />
-                  <Stop offset="46%" stopColor={TWIN.mid} stopOpacity={1} />
-                  <Stop offset="100%" stopColor={TWIN.deep} stopOpacity={1} />
-                </RadialGradient>
-                <RadialGradient id={coreId} cx="50%" cy="50%" r="50%">
-                  <Stop offset="0%" stopColor={TWIN.core} stopOpacity={0.95} />
-                  <Stop offset="55%" stopColor={TWIN.blue} stopOpacity={0.3} />
-                  <Stop offset="100%" stopColor={TWIN.blue} stopOpacity={0} />
-                </RadialGradient>
-                <RadialGradient id={feetId} cx="50%" cy="50%" r="50%">
-                  <Stop
-                    offset="0%"
-                    stopColor={warmFeet ? TWIN.warn : TWIN.feet}
-                    stopOpacity={0.6}
-                  />
-                  <Stop
-                    offset="100%"
-                    stopColor={warmFeet ? TWIN.warn : TWIN.feet}
-                    stopOpacity={0}
-                  />
-                </RadialGradient>
-              </Defs>
-
-              <Rect x={0} y={0} width={stageW} height={STAGE_H} fill={`url(#${bgId})`} />
-
-              {/* Starfield */}
-              {particles.map((p, i) => (
-                <Circle
-                  key={i}
-                  cx={p.x}
-                  cy={p.y}
-                  r={p.r}
-                  fill={PARTICLE_TINT}
-                  opacity={p.o}
-                />
-              ))}
-
-              {/* Core glow behind the chest / abdomen — score-driven */}
-              <AnimatedCircle
-                cx={stageW / 2}
-                cy={bodyTop + FIG_H * 0.33}
-                r={FIG_W * 0.5}
-                fill={`url(#${coreId})`}
-                animatedProps={coreProps}
+              <LinearGradient
+                colors={["transparent", "rgba(91,168,255,0.85)", "transparent"]}
+                start={{ x: 0, y: 0.5 }}
+                end={{ x: 1, y: 0.5 }}
+                style={{ flex: 1, borderRadius: 2 }}
               />
+            </Animated.View>
 
-              {/* Glowing feet scan-pad */}
-              <Ellipse
-                cx={stageW / 2}
-                cy={bodyTop + FIG_H * 0.985}
-                rx={FIG_W * 0.34}
-                ry={FIG_H * 0.035}
-                fill={`url(#${feetId})`}
-              />
-            </Svg>
-
-            {/* Body + HUD (shared breathing + sway + data scale) */}
-            <View
-              style={{
-                position: "absolute",
-                width: FIG_W,
-                height: FIG_H,
-                left: (stageW - FIG_W) / 2,
-                top: bodyTop,
-              }}
-            >
-              <Animated.View style={[StyleSheet.absoluteFill, bodyStyle]} pointerEvents="box-none">
-                <Image
-                  source={bodyImg}
-                  style={StyleSheet.absoluteFill}
-                  resizeMode="contain"
-                  accessibilityIgnoresInvertColors
+            {/* Tappable anatomical zones */}
+            {ORDERED.map((pk) => {
+              const pos = ZONE_POS[pk];
+              const isLimiting = limitingPillar === pk;
+              const isWarn = warning && isLimiting;
+              const isSelected = selected === pk;
+              const nodeColor = isWarn ? TWIN.warn : isLimiting ? TWIN.orange : TWIN.blue;
+              const attention = isLimiting || isWarn;
+              const vitality = clamp((pillarScores[pk] ?? 0) / 100, 0, 1);
+              return (
+                <ZoneNode
+                  key={pk}
+                  left={pos.x * FIG_W}
+                  top={pos.y * FIG_H}
+                  size={NODE_BOX}
+                  slop={NODE_SLOP}
+                  color={nodeColor}
+                  vitality={vitality}
+                  attention={attention}
+                  selected={isSelected}
+                  pulse={pulse}
+                  reduce={reduce}
+                  label={zones[pk].label}
+                  onPress={() => {
+                    tapFeedback();
+                    setSelected((cur) => (cur === pk ? null : pk));
+                  }}
                 />
+              );
+            })}
+          </Animated.View>
+        </View>
 
-                {/* Scan line sweep */}
-                <Animated.View
-                  pointerEvents="none"
-                  style={[
-                    { position: "absolute", left: FIG_W * 0.12, width: FIG_W * 0.76, height: 2 },
-                    scanStyle,
-                  ]}
-                >
-                  <LinearGradient
-                    colors={["transparent", "rgba(150,205,255,0.95)", "transparent"]}
-                    start={{ x: 0, y: 0.5 }}
-                    end={{ x: 1, y: 0.5 }}
-                    style={{ flex: 1, borderRadius: 2 }}
-                  />
-                </Animated.View>
-
-                {/* Tappable anatomical zones */}
-                {ORDERED.map((pk) => {
-                  const pos = ZONE_POS[pk];
-                  const isLimiting = limitingPillar === pk;
-                  const isWarn = warning && isLimiting;
-                  const isSelected = selected === pk;
-                  const nodeColor = isWarn ? TWIN.warn : isLimiting ? TWIN.orange : TWIN.blue;
-                  const attention = isLimiting || isWarn;
-                  const vitality = clamp((pillarScores[pk] ?? 0) / 100, 0, 1);
-                  return (
-                    <ZoneNode
-                      key={pk}
-                      left={pos.x * FIG_W}
-                      top={pos.y * FIG_H}
-                      size={NODE_BOX}
-                      slop={NODE_SLOP}
-                      color={nodeColor}
-                      vitality={vitality}
-                      attention={attention}
-                      selected={isSelected}
-                      pulse={pulse}
-                      reduce={reduce}
-                      label={zones[pk].label}
-                      onPress={() => {
-                        tapFeedback();
-                        setSelected((cur) => (cur === pk ? null : pk));
-                      }}
-                    />
-                  );
-                })}
-              </Animated.View>
-            </View>
-
-            {/* Top-corner live tag (medical-HUD touch) */}
-            <View style={styles.liveTag} pointerEvents="none">
-              <View style={styles.liveDot} />
-              <Text style={styles.liveText}>LIVE</Text>
-            </View>
-          </>
-        ) : null}
+        {/* Top-corner live tag (medical-HUD touch) */}
+        <View
+          style={[styles.liveTag, { backgroundColor: c.surface, borderColor: c.border }]}
+          pointerEvents="none"
+        >
+          <View style={styles.liveDot} />
+          <Text style={[styles.liveText, { color: c.secondary }]}>LIVE</Text>
+        </View>
       </View>
 
       {/* ── Callout / interpretation (clearly under the body) ── */}
@@ -672,7 +592,7 @@ function ZoneNode({
           height: haloSize,
           borderRadius: haloSize / 2,
           backgroundColor: color,
-          opacity: 0.14 + vitality * 0.2,
+          opacity: 0.16 + vitality * 0.22,
         }}
       />
       {/* Core dot + halo */}
@@ -682,7 +602,7 @@ function ZoneNode({
           width: 14,
           height: 14,
           borderRadius: 7,
-          backgroundColor: "rgba(255,255,255,0.7)",
+          backgroundColor: "rgba(255,255,255,0.92)",
           alignItems: "center",
           justifyContent: "center",
         }}
@@ -705,44 +625,38 @@ const styles = StyleSheet.create({
     width: "100%",
     alignItems: "center",
   },
-  // Full-width dark hologram panel — the body is the clear hero.
+  // Clean transparent stage — body centered on the app's light surface.
   stage: {
     width: "100%",
-    borderRadius: 24,
-    overflow: "hidden",
-    backgroundColor: TWIN.deep,
     alignItems: "center",
     justifyContent: "center",
   },
   liveTag: {
     position: "absolute",
-    top: 14,
-    right: 14,
+    top: 4,
+    right: 4,
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 999,
-    backgroundColor: "rgba(255,255,255,0.08)",
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: "rgba(180,216,255,0.35)",
   },
   liveDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: "#7FD0FF",
+    backgroundColor: TWIN.blue,
   },
   liveText: {
     fontFamily: "Inter_600SemiBold",
     fontSize: 9,
     letterSpacing: 1.2,
-    color: "rgba(214,234,255,0.95)",
   },
   callout: {
     width: "100%",
-    marginTop: 24,
+    marginTop: 16,
     borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
     padding: 14,
@@ -784,7 +698,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 18,
     textAlign: "center",
-    marginTop: 24,
+    marginTop: 16,
     paddingHorizontal: 12,
   },
 });
