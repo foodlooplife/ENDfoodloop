@@ -214,6 +214,7 @@ function RootLayoutNav() {
         <Stack.Screen name="book" options={{ headerShown: false, presentation: "card" }} />
         <Stack.Screen name="rate" options={{ headerShown: false, presentation: "modal" }} />
         <Stack.Screen name="create-post" options={{ headerShown: false, presentation: "modal" }} />
+        <Stack.Screen name="run/active" options={{ headerShown: false, presentation: "modal" }} />
         <Stack.Screen name="move/run" options={{ title: "Lauf", presentation: "card" }} />
         <Stack.Screen name="move/builder" options={{ title: "Workout bauen", presentation: "card" }} />
         <Stack.Screen name="move/workout" options={{ title: "Workout", presentation: "card" }} />
