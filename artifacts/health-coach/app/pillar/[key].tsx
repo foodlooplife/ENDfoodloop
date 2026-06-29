@@ -103,7 +103,14 @@ import {
   personalRecords,
   runStats,
   volumeByMuscle,
+  runningContextForMove,
 } from "@/lib/moveEngine";
+import {
+  buildRunDashboard,
+  computeRunningInjuryRisk,
+  adaptDailyWorkout,
+  buildRunPlan,
+} from "@/lib/runningEngine";
 import { pillarProtocol } from "@/lib/protocols";
 import { PILLAR_META } from "@/lib/scoreEngine";
 import {
@@ -115,6 +122,8 @@ import {
   PillarKey,
   Protocol,
   RunSession,
+  RunningGoalType,
+  RunningWorkout,
   ScoreResult,
   WorkoutSession,
 } from "@/lib/types";
@@ -719,6 +728,25 @@ function RecoverFeatures({
 // ============================================================
 // MOVE features
 // ============================================================
+// ---- goal-type metadata used in MoveFeatures --------------------------------
+const GOAL_META: Record<RunningGoalType, { label: string; subtitle: string; icon: string }> = {
+  "5k":           { label: "5 km",                  subtitle: "8 Wochen · bis zu 28 km/Woche",  icon: "zap" },
+  "10k":          { label: "10 km",                 subtitle: "10 Wochen · bis zu 42 km/Woche", icon: "trending-up" },
+  halbmarathon:   { label: "Halbmarathon",          subtitle: "16 Wochen · bis zu 58 km/Woche", icon: "flag" },
+  marathon:       { label: "Marathon",              subtitle: "16 Wochen · bis zu 65 km/Woche", icon: "award" },
+  ausdauer:       { label: "Allgemeine Ausdauer",   subtitle: "8 Wochen · Basis aufbauen",       icon: "activity" },
+  fettverbrennung:{ label: "Fettverbrennung",       subtitle: "8 Wochen · Zone-2-Fokus",         icon: "sun" },
+};
+
+const DAY_LABELS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+
+function currentPlanWeek(startDate: string, todayIso: string): number {
+  const ms = Date.parse(`${startDate}T00:00:00Z`);
+  const now = Date.parse(`${todayIso}T00:00:00Z`);
+  if (Number.isNaN(ms) || Number.isNaN(now)) return 1;
+  return Math.max(1, Math.floor((now - ms) / (7 * 86_400_000)) + 1);
+}
+
 function MoveFeatures({
   view,
   today,
@@ -731,7 +759,18 @@ function MoveFeatures({
   recoverScore: number;
 }) {
   const c = useColors();
-  const { runSessions, workoutSessions } = useFoodLoop();
+  const {
+    runSessions,
+    workoutSessions,
+    runActivities,
+    runningPlan,
+    runningGoal,
+    setRunningPlan,
+    setRunningGoal,
+    logRunSession,
+    score,
+  } = useFoodLoop();
+
   const load = loadStatus(today, history);
   const cal = trainingCalibration(today, history, recoverScore);
   const risk = injuryRisk(today, history);
@@ -741,67 +780,282 @@ function MoveFeatures({
   const track = view === "track";
   const plan = view === "plan";
 
+  // --- Goal sheet state ---
+  const [showGoalSheet, setShowGoalSheet] = useState(false);
+  const [selectedGoalType, setSelectedGoalType] = useState<RunningGoalType>(
+    runningGoal?.type ?? "10k",
+  );
+
+  // --- Legacy quick-plan selector (kept for the "free run" chips) ---
   const [planId, setPlanId] = useState<RunPlanId>("10k");
   const runsDone = runSessions.filter((r) => r.completed).length;
   const activePlan = getRunPlan(planId);
   const nextRun = nextRunSession(activePlan, runsDone, today, history, recoverScore);
-  const rStats = runStats(runSessions, today.date);
+
+  // --- Running Dashboard (uses richer RunActivity data) ---
+  const adaptResult = runningPlan
+    ? adaptDailyWorkout(runningPlan, today, history, score)
+    : null;
+  const adaptedWorkout: RunningWorkout | null = adaptResult?.workout ?? null;
+  const dashboard = buildRunDashboard(history, runActivities, adaptedWorkout);
+
+  // --- Running-specific injury risk ---
+  const runInjuryRisk = computeRunningInjuryRisk(history, runActivities);
+
   const prs = personalRecords(workoutSessions);
   const volume = volumeByMuscle(workoutSessions, today.date);
   const maxVol = Math.max(1, ...volume.map((v) => v.sets));
 
+  // --- Weekly plan: workouts for the current week ---
+  const planWeek = runningPlan ? currentPlanWeek(runningPlan.startDate, today.date) : 1;
+  const weekWorkouts = runningPlan
+    ? runningPlan.workouts.filter((w) => w.week === planWeek)
+    : [];
+
+  // Helper: mark a workout as done (feeds rewards via logRunSession)
+  const handleCompleteWorkout = (w: RunningWorkout) => {
+    tapFeedback();
+    const durationMin = w.durationMin ?? Math.round(w.distanceKm * 6);
+    logRunSession({
+      kind: w.kind,
+      distanceKm: w.distanceKm,
+      durationMin,
+      avgPaceSecPerKm: w.targetPaceSecPerKm ?? 360,
+      load: Math.round(durationMin * 1.0),
+      completed: true,
+    });
+  };
+
+  // Helper: save running goal + generate plan
+  const handleSaveGoal = () => {
+    tapFeedback();
+    const currentPace = dashboard.avgPaceSecPerKm > 0 ? dashboard.avgPaceSecPerKm : 360;
+    const newPlan = buildRunPlan(selectedGoalType, {
+      startDate: today.date,
+      currentPaceSecPerKm: currentPace,
+      vo2max: fit.vo2max,
+    });
+    setRunningPlan(newPlan);
+    setRunningGoal({
+      id: `rg-${Date.now()}`,
+      type: selectedGoalType,
+      label: GOAL_META[selectedGoalType].label,
+      currentPaceSecPerKm: currentPace,
+      planId: newPlan.id,
+      createdAt: Date.now(),
+    });
+    setShowGoalSheet(false);
+  };
+
   return (
     <>
-      {plan && (
-      <FeatureSection icon="play-circle" title="Lauftraining" tag="PLAYER" summary={`Nächste Einheit: ${RUN_KIND_META[nextRun.type].label} · ${nextRun.km} km`} defaultOpen>
-        <View style={styles.runKindRow}>
-          {(["recovery", "easy", "zone2", "long", "tempo", "intervall"] as const).map((k) => (
-            <Pressable
-              key={k}
-              onPress={() => { tapFeedback(); router.push(`/move/run?kind=${k}`); }}
-              style={[styles.runChip, { borderColor: c.border, backgroundColor: c.surface }]}
-            >
-              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: c.ink }}>{RUN_KIND_META[k].short}</Text>
-            </Pressable>
-          ))}
-        </View>
+      {/* ================================================================
+          PLAN TAB
+          ================================================================ */}
 
-        <Text style={[styles.subLabel, { color: c.ink }]}>Trainingsplan</Text>
-        <View style={styles.runKindRow}>
-          {RUN_PLANS.map((p) => {
-            const active = planId === p.id;
-            return (
-              <Pressable
-                key={p.id}
-                onPress={() => { tapFeedback(); setPlanId(p.id); }}
-                style={[styles.runChip, { borderColor: active ? c.ink : c.border, backgroundColor: active ? c.ink : c.surface }]}
-              >
-                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: active ? "#fff" : c.secondary }}>{p.title}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-        <Callout icon="target" text={`${activePlan.subtitle} · ${runsDone} Läufe bisher absolviert.`} />
-        <View style={[styles.nextRunCard, { borderColor: c.borderStrong, borderRadius: c.radius }]}>
-          <View style={styles.rowBetween}>
-            <Text style={{ fontFamily: "Inter_700Bold", fontSize: 15, color: c.ink }}>{RUN_KIND_META[nextRun.type].label}</Text>
-            <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.secondary }}>{nextRun.km} km · ~{fmtDuration(nextRun.estMinutes)}</Text>
-          </View>
-          <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.secondary, marginTop: 4, lineHeight: 18 }}>{nextRun.note}</Text>
-          {nextRun.gated && nextRun.gateNote ? (
-            <View style={[styles.gateInline, { borderColor: c.borderStrong }]}>
-              <Feather name="shield" size={13} color={c.ink} />
-              <Text style={{ fontFamily: "Inter_500Medium", fontSize: 11, color: c.ink, flex: 1, lineHeight: 16 }}>{nextRun.gateNote}</Text>
+      {/* ---- Running Dashboard Hero ---- */}
+      {plan && (
+      <FeatureSection icon="navigation" title="Lauf-Dashboard" tag="LAUFEN" summary={`${dashboard.weekKm} km diese Woche · Ø ${dashboard.avgPaceSecPerKm > 0 ? fmtPace(dashboard.avgPaceSecPerKm) : "–"}/km`} defaultOpen>
+        {/* KM-Trio */}
+        <StatGrid
+          items={[
+            { label: "Diese Woche", value: `${dashboard.weekKm} km` },
+            { label: "Dieser Monat", value: `${dashboard.monthKm} km` },
+            { label: "Gesamt", value: `${dashboard.totalKm} km` },
+            { label: "Streak", value: dashboard.currentStreakDays > 0 ? `${dashboard.currentStreakDays}T` : "–" },
+            { label: "Ø Tempo", value: dashboard.avgPaceSecPerKm > 0 ? `${fmtPace(dashboard.avgPaceSecPerKm)}/km` : "–" },
+            { label: "Ø Woche", value: `${dashboard.avgWeeklyKm} km` },
+          ]}
+        />
+
+        {/* Adapted Next Workout card (from real plan) or fallback next run */}
+        {adaptedWorkout ? (
+          <>
+            <Text style={[styles.subLabel, { color: c.ink }]}>Heutige Einheit</Text>
+            <View style={[styles.nextRunCard, { borderColor: c.borderStrong, borderRadius: c.radius }]}>
+              <View style={styles.rowBetween}>
+                <Text style={{ fontFamily: "Inter_700Bold", fontSize: 15, color: c.ink }}>
+                  {RUN_KIND_META[adaptedWorkout.kind].label}
+                </Text>
+                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.secondary }}>
+                  {adaptedWorkout.distanceKm} km · ~{fmtDuration(adaptedWorkout.durationMin ?? Math.round(adaptedWorkout.distanceKm * 6))}
+                </Text>
+              </View>
+              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.secondary, marginTop: 4, lineHeight: 18 }}>
+                {adaptedWorkout.description}
+              </Text>
+              {adaptResult?.adapted ? (
+                <View style={[styles.gateInline, { borderColor: c.borderStrong }]}>
+                  <Feather name="shield" size={13} color={c.ink} />
+                  <Text style={{ fontFamily: "Inter_500Medium", fontSize: 11, color: c.ink, flex: 1, lineHeight: 16 }}>
+                    Einheit angepasst — {adaptResult.reason}
+                  </Text>
+                </View>
+              ) : null}
+              <View style={{ flexDirection: "row", gap: 8, marginTop: 10 }}>
+                <Pressable
+                  onPress={() => handleCompleteWorkout(adaptedWorkout)}
+                  style={[styles.inlineCta, { backgroundColor: c.ink, flex: 1, marginTop: 0 }]}
+                >
+                  <Feather name="check" size={15} color="#fff" />
+                  <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: "#fff" }}>Absolviert</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => { tapFeedback(); router.push(`/move/run?kind=${adaptedWorkout.kind}`); }}
+                  style={[styles.inlineCta, { backgroundColor: c.surface, borderWidth: 1, borderColor: c.borderStrong, flex: 1, marginTop: 0 }]}
+                >
+                  <Feather name="play" size={15} color={c.ink} />
+                  <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.ink }}>Starten</Text>
+                </Pressable>
+              </View>
             </View>
-          ) : null}
-          <Pressable onPress={() => { tapFeedback(); router.push(`/move/run?kind=${nextRun.type}`); }} style={[styles.inlineCta, { backgroundColor: c.ink }]}>
-            <Feather name="play" size={15} color="#fff" />
-            <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: "#fff" }}>Diese Einheit starten</Text>
-          </Pressable>
+          </>
+        ) : (
+          <>
+            <Text style={[styles.subLabel, { color: c.ink }]}>Nächste Einheit (Schnellplan)</Text>
+            <View style={[styles.nextRunCard, { borderColor: c.borderStrong, borderRadius: c.radius }]}>
+              <View style={styles.rowBetween}>
+                <Text style={{ fontFamily: "Inter_700Bold", fontSize: 15, color: c.ink }}>{RUN_KIND_META[nextRun.type].label}</Text>
+                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.secondary }}>{nextRun.km} km · ~{fmtDuration(nextRun.estMinutes)}</Text>
+              </View>
+              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.secondary, marginTop: 4, lineHeight: 18 }}>{nextRun.note}</Text>
+              {nextRun.gated && nextRun.gateNote ? (
+                <View style={[styles.gateInline, { borderColor: c.borderStrong }]}>
+                  <Feather name="shield" size={13} color={c.ink} />
+                  <Text style={{ fontFamily: "Inter_500Medium", fontSize: 11, color: c.ink, flex: 1, lineHeight: 16 }}>{nextRun.gateNote}</Text>
+                </View>
+              ) : null}
+              <Pressable onPress={() => { tapFeedback(); router.push(`/move/run?kind=${nextRun.type}`); }} style={[styles.inlineCta, { backgroundColor: c.ink }]}>
+                <Feather name="play" size={15} color="#fff" />
+                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: "#fff" }}>Diese Einheit starten</Text>
+              </Pressable>
+            </View>
+          </>
+        )}
+
+        {/* Persönliche Bestzeiten */}
+        {dashboard.pbs.length > 0 && (
+          <>
+            <Text style={[styles.subLabel, { color: c.ink }]}>Persönliche Bestzeiten</Text>
+            <View style={{ gap: 8 }}>
+              {dashboard.pbs.map((pb) => (
+                <View key={pb.label} style={[styles.zoneRow, { borderColor: c.border }]}>
+                  <Text style={[styles.zoneLabel, { color: c.ink }]}>{pb.label}</Text>
+                  <Text style={[styles.zoneBpm, { color: c.ink }]}>
+                    {fmtPace(pb.paceSecPerKm)}/km · {pb.date}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </>
+        )}
+
+        {/* Goal CTA */}
+        <Pressable
+          onPress={() => { tapFeedback(); setShowGoalSheet(true); }}
+          style={[styles.inlineCta, { backgroundColor: runningGoal ? c.surface : c.ink, borderWidth: runningGoal ? 1 : 0, borderColor: c.borderStrong }]}
+        >
+          <Feather name="target" size={15} color={runningGoal ? c.ink : "#fff"} />
+          <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: runningGoal ? c.ink : "#fff" }}>
+            {runningGoal ? `Ziel: ${runningGoal.label} — ändern` : "Laufziel setzen"}
+          </Text>
+        </Pressable>
+      </FeatureSection>
+      )}
+
+      {/* ---- Trainingsplan Wochenansicht ---- */}
+      {plan && runningPlan && (
+      <FeatureSection icon="calendar" title="Wochenplan" tag={`WOCHE ${planWeek}/${runningPlan.totalWeeks}`} summary={`${runningPlan.title} · ${weekWorkouts.length} Einheiten diese Woche`} defaultOpen>
+        <Callout icon="info" text={runningPlan.rationale} />
+        {weekWorkouts.length > 0 ? (
+          <View style={{ gap: 10, marginTop: 4 }}>
+            {weekWorkouts.map((w) => {
+              const dayLabel = DAY_LABELS[(w.day - 1) % 7];
+              const isDone = w.status === "completed";
+              const isAdapted = w.id === adaptedWorkout?.id && adaptResult?.adapted;
+              return (
+                <View
+                  key={w.id}
+                  style={[
+                    styles.weekWorkoutRow,
+                    { borderColor: isDone ? c.borderStrong : c.border, backgroundColor: isDone ? c.surfaceSunken : c.surface },
+                  ]}
+                >
+                  <View style={[styles.weekDayBadge, { backgroundColor: isDone ? c.ink : c.surfaceSunken }]}>
+                    <Text style={{ fontFamily: "Inter_700Bold", fontSize: 11, color: isDone ? "#fff" : c.secondary }}>{dayLabel}</Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <View style={styles.rowBetween}>
+                      <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: isDone ? c.tertiary : c.ink }}>
+                        {w.title}
+                      </Text>
+                      <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.tertiary }}>
+                        {w.distanceKm} km
+                      </Text>
+                    </View>
+                    <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary, lineHeight: 16 }} numberOfLines={1}>
+                      {RUN_KIND_META[w.kind].zone}
+                      {isAdapted ? " · Angepasst" : ""}
+                      {isDone ? " · ✓ Absolviert" : ""}
+                    </Text>
+                  </View>
+                  {!isDone && (
+                    <Pressable
+                      onPress={() => handleCompleteWorkout(w)}
+                      style={{ paddingHorizontal: 8, paddingVertical: 4 }}
+                    >
+                      <Feather name="check-circle" size={18} color={c.ink} />
+                    </Pressable>
+                  )}
+                </View>
+              );
+            })}
+          </View>
+        ) : (
+          <Callout icon="coffee" text="Diese Woche keine geplanten Läufe — Erholungswoche oder Taper." />
+        )}
+
+        {/* Plan progress bar */}
+        <View style={{ marginTop: 14 }}>
+          <View style={styles.rowBetween}>
+            <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.secondary }}>Planfortschritt</Text>
+            <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: c.ink }}>
+              {planWeek > runningPlan.totalWeeks ? runningPlan.totalWeeks : planWeek - 1}/{runningPlan.totalWeeks} Wochen
+            </Text>
+          </View>
+          <View style={[styles.volTrack, { backgroundColor: c.surfaceSunken, marginTop: 6 }]}>
+            <View style={[styles.volFill, { backgroundColor: c.ink, width: `${Math.min(100, ((planWeek - 1) / runningPlan.totalWeeks) * 100)}%` }]} />
+          </View>
         </View>
       </FeatureSection>
       )}
 
+      {/* ---- Trainingsarten-Bibliothek ---- */}
+      {plan && (
+      <FeatureSection icon="play-circle" title="Trainingsarten" tag="BIBLIOTHEK" summary="Wähle eine Lauf-Einheit oder starte einen freien Lauf." defaultOpen>
+        <View style={{ gap: 8 }}>
+          {(["recovery", "easy", "zone2", "long", "tempo", "intervall"] as const).map((k) => (
+            <Pressable
+              key={k}
+              onPress={() => { tapFeedback(); router.push(`/move/run?kind=${k}`); }}
+              style={[styles.kindCard, { borderColor: c.border, backgroundColor: c.surface }]}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.ink }}>
+                  {RUN_KIND_META[k].label}
+                </Text>
+                <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.secondary, marginTop: 2 }}>
+                  {RUN_KIND_META[k].zone} · {RUN_KIND_META[k].purpose}
+                </Text>
+              </View>
+              <Feather name="chevron-right" size={16} color={c.tertiary} />
+            </Pressable>
+          ))}
+        </View>
+      </FeatureSection>
+      )}
+
+      {/* ---- Krafttraining ---- */}
       {plan && (
       <FeatureSection icon="layers" title="Krafttraining" tag="BUILDER" summary="Workout zusammenstellen oder Vorlage starten — Score-gesteuert." defaultOpen>
         <Text style={[styles.bodyText, { color: c.secondary }]}>
@@ -818,30 +1072,185 @@ function MoveFeatures({
       </FeatureSection>
       )}
 
-      {track && (
-      <FeatureSection icon="activity" title="Lauf-Statistik" tag="LÄUFE" summary={`${rStats.weekKm} km diese Woche · ${rStats.runCount} Läufe gesamt`} defaultOpen>
-        <StatGrid
-          items={[
-            { label: "Diese Woche", value: `${rStats.weekKm} km` },
-            { label: "Dieser Monat", value: `${rStats.monthKm} km` },
-            { label: "Gesamt", value: `${rStats.totalKm} km` },
-            { label: "Längster Lauf", value: `${rStats.longestKm} km` },
-          ]}
+      {/* ---- Cross-Pillar-Links (Laufen) ---- */}
+      {plan && (
+      <FeatureSection icon="link" title="Pillar-Verbindungen" tag="LAUFEN" summary="Wie Laufen auf Recover, Fuel und Mind wirkt">
+        <Text style={[styles.bodyText, { color: c.secondary, marginBottom: 10 }]}>
+          Laufen ist der stärkste Hebel für deinen gesamten Biological Score — hier siehst du die direkten Wirkpfade.
+        </Text>
+        <Pressable onPress={() => { tapFeedback(); router.push("/pillar/recover"); }} style={[styles.crossPillarRow, { borderColor: c.border }]}>
+          <View style={[styles.crossPillarIcon, { backgroundColor: c.surfaceSunken }]}>
+            <Feather name="moon" size={16} color={c.ink} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.ink }}>Recover</Text>
+            <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.secondary }}>
+              Moderates Laufen verbessert HRV & Schlafqualität — vermeide Intensivläufe &lt; 3h vor dem Schlafen.
+            </Text>
+          </View>
+          <Feather name="chevron-right" size={15} color={c.tertiary} />
+        </Pressable>
+        <Pressable onPress={() => { tapFeedback(); router.push("/pillar/fuel"); }} style={[styles.crossPillarRow, { borderColor: c.border }]}>
+          <View style={[styles.crossPillarIcon, { backgroundColor: c.surfaceSunken }]}>
+            <Feather name="zap" size={16} color={c.ink} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.ink }}>Fuel</Text>
+            <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.secondary }}>
+              Kohlenhydrate 2–3 h vor dem Lauf, Protein innerhalb von 30 min danach — Chrono-Ernährung optimiert den Effekt.
+            </Text>
+          </View>
+          <Feather name="chevron-right" size={15} color={c.tertiary} />
+        </Pressable>
+        <Pressable onPress={() => { tapFeedback(); router.push("/pillar/mind"); }} style={[styles.crossPillarRow, { borderColor: c.border }]}>
+          <View style={[styles.crossPillarIcon, { backgroundColor: c.surfaceSunken }]}>
+            <Feather name="wind" size={16} color={c.ink} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.ink }}>Mind</Text>
+            <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.secondary }}>
+              Zone-2-Läufe reduzieren Cortisol und steigern BDNF — ein 30-Min-Lauf wirkt wie Meditation.
+            </Text>
+          </View>
+          <Feather name="chevron-right" size={15} color={c.tertiary} />
+        </Pressable>
+      </FeatureSection>
+      )}
+
+      {/* ---- Trainings-Kalibrierung ---- */}
+      {plan && (
+      <FeatureSection icon="sliders" title="Trainings-Kalibrierung" summary={`Heute: ${cal.cap}`} defaultOpen>
+        <Callout emphasis icon="target" text={cal.reason} />
+        <View style={styles.capRow}>
+          {[1, 2, 3].map((lvl) => (
+            <View
+              key={lvl}
+              style={[
+                styles.capPip,
+                { backgroundColor: lvl <= cal.capLevel ? c.ink : c.surfaceSunken },
+              ]}
+            />
+          ))}
+        </View>
+        <Text style={[styles.bodyText, { color: c.secondary }]}>{cal.recommendation}</Text>
+      </FeatureSection>
+      )}
+
+      {/* ---- Herzfrequenz-Zonen ---- */}
+      {plan && (
+      <FeatureSection icon="heart" title="Herzfrequenz-Zonen" summary={zones.note}>
+        <ZoneScale
+          min={zones.restingHr}
+          max={zones.maxHr}
+          rows={zones.zones.map((z) => ({
+            label: z.label,
+            lo: z.lowBpm,
+            hi: z.highBpm,
+            valueText: `${z.lowBpm}–${z.highBpm} bpm`,
+          }))}
         />
-        <Text style={[styles.subLabel, { color: c.ink }]}>Persönliche Bestzeiten</Text>
+        <Text style={[styles.captionText, { color: c.tertiary, marginTop: 12 }]}>Max. HF {zones.maxHr} · Ruhe {zones.restingHr} bpm</Text>
+      </FeatureSection>
+      )}
+
+      {/* ---- Mobility-Routine ---- */}
+      {plan && (
+      <FeatureSection icon="refresh-cw" title="Mobility-Routine" summary={`${mob.focus} · ${mob.totalMin} Min`}>
         <View style={{ gap: 8 }}>
-          {rStats.pbs.map((pb) => (
-            <View key={pb.label} style={[styles.zoneRow, { borderColor: c.border }]}>
-              <Text style={[styles.zoneLabel, { color: c.ink }]}>{pb.label}</Text>
-              <Text style={[styles.zoneBpm, { color: pb.timeSec ? c.ink : c.tertiary }]}>
-                {pb.timeSec ? `${fmtClock(pb.timeSec)} · ${fmtPace(pb.paceSecPerKm!)}/km` : "noch keine"}
-              </Text>
+          {mob.moves.map((m, i) => (
+            <View key={i} style={[styles.zoneRow, { borderColor: c.border }]}>
+              <Text style={[styles.zoneLabel, { color: c.ink }]}>{m.name}</Text>
+              <Text style={[styles.zoneBpm, { color: c.secondary }]}>{m.durationSec}s · {m.area}</Text>
             </View>
           ))}
         </View>
       </FeatureSection>
       )}
 
+      {/* ================================================================
+          TRACK TAB
+          ================================================================ */}
+
+      {/* ---- Lauf-Statistik (erweitert mit RunActivity-Daten) ---- */}
+      {track && (
+      <FeatureSection icon="activity" title="Lauf-Statistik" tag="LÄUFE" summary={`${dashboard.weekKm} km diese Woche · ${dashboard.totalKm} km gesamt`} defaultOpen>
+        <StatGrid
+          items={[
+            { label: "Diese Woche", value: `${dashboard.weekKm} km` },
+            { label: "Dieser Monat", value: `${dashboard.monthKm} km` },
+            { label: "Gesamt", value: `${dashboard.totalKm} km` },
+            { label: "Ø Tempo (4W)", value: dashboard.avgPaceSecPerKm > 0 ? `${fmtPace(dashboard.avgPaceSecPerKm)}/km` : "–" },
+            { label: "Aktuell. Streak", value: dashboard.currentStreakDays > 0 ? `${dashboard.currentStreakDays} Tage` : "–" },
+            { label: "Längster Streak", value: dashboard.longestStreakDays > 0 ? `${dashboard.longestStreakDays} Tage` : "–" },
+          ]}
+        />
+
+        {/* PBs from RunActivities */}
+        {dashboard.pbs.length > 0 && (
+          <>
+            <Text style={[styles.subLabel, { color: c.ink }]}>Persönliche Bestzeiten</Text>
+            <View style={{ gap: 8 }}>
+              {dashboard.pbs.map((pb) => (
+                <View key={pb.label} style={[styles.zoneRow, { borderColor: c.border }]}>
+                  <Text style={[styles.zoneLabel, { color: c.ink }]}>{pb.label}</Text>
+                  <Text style={[styles.zoneBpm, { color: c.ink }]}>
+                    {fmtPace(pb.paceSecPerKm)}/km · {pb.date}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </>
+        )}
+
+        {/* Recent activities */}
+        {dashboard.recentActivities.length > 0 && (
+          <>
+            <Text style={[styles.subLabel, { color: c.ink }]}>Letzte Läufe</Text>
+            <View style={{ gap: 8 }}>
+              {dashboard.recentActivities.slice(0, 5).map((a) => (
+                <View key={a.id} style={[styles.weekWorkoutRow, { borderColor: c.border, backgroundColor: c.surface }]}>
+                  <View style={[styles.weekDayBadge, { backgroundColor: c.surfaceSunken }]}>
+                    <Text style={{ fontFamily: "Inter_700Bold", fontSize: 10, color: c.secondary }}>
+                      {a.date.slice(5).replace("-", ".")}
+                    </Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.ink }}>
+                      {RUN_KIND_META[a.kind]?.label ?? a.kind} · {a.distanceKm} km
+                    </Text>
+                    <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary }}>
+                      {fmtClock(a.durationSec)} · {fmtPace(a.avgPaceSecPerKm)}/km
+                      {a.avgHeartRateBpm ? ` · Ø ${a.avgHeartRateBpm} bpm` : ""}
+                    </Text>
+                  </View>
+                  {a.feeling ? (
+                    <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.secondary }}>
+                      {"★".repeat(a.feeling)}
+                    </Text>
+                  ) : null}
+                </View>
+              ))}
+            </View>
+          </>
+        )}
+      </FeatureSection>
+      )}
+
+      {/* ---- Lauf-Verletzungsrisiko (Running-specific) ---- */}
+      {track && (
+      <FeatureSection icon="alert-triangle" title="Lauf-Verletzungsrisiko" tag="LAUFEN" summary={runInjuryRisk.note} featureKey="move_injury_risk">
+        <LockedFeatureCard featureKey="move_injury_risk" minHeight={120}>
+          <View style={styles.rowBetween}>
+            <Text style={[styles.bigPct, { color: c.ink }]}>{runInjuryRisk.pct}%</Text>
+            <StatusPill label={runInjuryRisk.level} tone={runInjuryRisk.level === "niedrig" ? "good" : "warn"} />
+          </View>
+          <RangeMeter value={runInjuryRisk.pct} invert />
+          {runInjuryRisk.drivers.length > 0 ? <BulletList items={runInjuryRisk.drivers} /> : null}
+        </LockedFeatureCard>
+      </FeatureSection>
+      )}
+
+      {/* ---- Kraft-Fortschritt ---- */}
       {track && (
       <FeatureSection icon="bar-chart" title="Kraft-Fortschritt" tag="PR · 1RM" summary={prs.length ? `${prs.length} Übungen mit Bestwerten` : "Noch keine Kraftwerte geloggt"}>
         {prs.length ? (
@@ -880,6 +1289,7 @@ function MoveFeatures({
       </FeatureSection>
       )}
 
+      {/* ---- Belastungssteuerung ACWR ---- */}
       {track && (
       <FeatureSection icon="trending-up" title="Belastungssteuerung" tag="ACWR" summary={load.note} defaultOpen>
         <MetricCorridor data={load.series} caption="Last · 14 Tage (Korridor = Normalbereich)" />
@@ -896,26 +1306,9 @@ function MoveFeatures({
       </FeatureSection>
       )}
 
-      {plan && (
-      <FeatureSection icon="sliders" title="Trainings-Kalibrierung" summary={`Heute: ${cal.cap}`} defaultOpen>
-        <Callout emphasis icon="target" text={cal.reason} />
-        <View style={styles.capRow}>
-          {[1, 2, 3].map((lvl) => (
-            <View
-              key={lvl}
-              style={[
-                styles.capPip,
-                { backgroundColor: lvl <= cal.capLevel ? c.ink : c.surfaceSunken },
-              ]}
-            />
-          ))}
-        </View>
-        <Text style={[styles.bodyText, { color: c.secondary }]}>{cal.recommendation}</Text>
-      </FeatureSection>
-      )}
-
+      {/* ---- Allgemeines Verletzungsrisiko ---- */}
       {track && (
-      <FeatureSection icon="alert-triangle" title="Verletzungsrisiko" summary={risk.note} featureKey="move_injury_risk">
+      <FeatureSection icon="shield" title="Allgemeines Verletzungsrisiko" summary={risk.note} featureKey="move_injury_risk">
         <LockedFeatureCard featureKey="move_injury_risk" minHeight={120}>
           <View style={styles.rowBetween}>
             <Text style={[styles.bigPct, { color: c.ink }]}>{risk.pct}%</Text>
@@ -927,22 +1320,7 @@ function MoveFeatures({
       </FeatureSection>
       )}
 
-      {plan && (
-      <FeatureSection icon="heart" title="Herzfrequenz-Zonen" summary={zones.note}>
-        <ZoneScale
-          min={zones.restingHr}
-          max={zones.maxHr}
-          rows={zones.zones.map((z) => ({
-            label: z.label,
-            lo: z.lowBpm,
-            hi: z.highBpm,
-            valueText: `${z.lowBpm}–${z.highBpm} bpm`,
-          }))}
-        />
-        <Text style={[styles.captionText, { color: c.tertiary, marginTop: 12 }]}>Max. HF {zones.maxHr} · Ruhe {zones.restingHr} bpm</Text>
-      </FeatureSection>
-      )}
-
+      {/* ---- VO₂max & Fitnessalter ---- */}
       {track && (
       <FeatureSection icon="award" title="VO₂max & Fitnessalter" summary={fit.note}>
         <StatGrid
@@ -956,18 +1334,56 @@ function MoveFeatures({
       </FeatureSection>
       )}
 
-      {plan && (
-      <FeatureSection icon="refresh-cw" title="Mobility-Routine" summary={`${mob.focus} · ${mob.totalMin} Min`}>
-        <View style={{ gap: 8 }}>
-          {mob.moves.map((m, i) => (
-            <View key={i} style={[styles.zoneRow, { borderColor: c.border }]}>
-              <Text style={[styles.zoneLabel, { color: c.ink }]}>{m.name}</Text>
-              <Text style={[styles.zoneBpm, { color: c.secondary }]}>{m.durationSec}s · {m.area}</Text>
-            </View>
-          ))}
+      {/* ================================================================
+          ZIEL-SETZEN SHEET (Modal)
+          ================================================================ */}
+      <Modal visible={showGoalSheet} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowGoalSheet(false)}>
+        <View style={[styles.sheetContainer, { backgroundColor: c.background }]}>
+          <View style={[styles.sheetHandle, { backgroundColor: c.border }]} />
+          <View style={[styles.sheetHeader, { borderBottomColor: c.border }]}>
+            <Text style={{ fontFamily: "Inter_700Bold", fontSize: 20, color: c.ink }}>Laufziel setzen</Text>
+            <Pressable onPress={() => setShowGoalSheet(false)} hitSlop={12}>
+              <Feather name="x" size={22} color={c.ink} />
+            </Pressable>
+          </View>
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, gap: 12 }}>
+            <Text style={{ fontFamily: "Inter_400Regular", fontSize: 14, color: c.secondary, lineHeight: 20, marginBottom: 4 }}>
+              Wähle dein Laufziel — FoodLoop generiert einen persönlichen Trainingsplan, angepasst an deine aktuelle Erholung und deinen Score.
+            </Text>
+            {(Object.keys(GOAL_META) as RunningGoalType[]).map((gt) => {
+              const meta = GOAL_META[gt];
+              const active = selectedGoalType === gt;
+              return (
+                <Pressable
+                  key={gt}
+                  onPress={() => { tapFeedback(); setSelectedGoalType(gt); }}
+                  style={[
+                    styles.goalCard,
+                    {
+                      borderColor: active ? c.ink : c.border,
+                      backgroundColor: active ? c.ink : c.surface,
+                    },
+                  ]}
+                >
+                  <Feather name={meta.icon as any} size={20} color={active ? "#fff" : c.ink} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontFamily: "Inter_700Bold", fontSize: 14, color: active ? "#fff" : c.ink }}>{meta.label}</Text>
+                    <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: active ? "rgba(255,255,255,0.7)" : c.secondary }}>{meta.subtitle}</Text>
+                  </View>
+                  {active && <Feather name="check" size={18} color="#fff" />}
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+          <View style={[styles.sheetFooter, { borderTopColor: c.border, backgroundColor: c.background }]}>
+            <Callout icon="cpu" text={`Plan wird für ${GOAL_META[selectedGoalType].label} generiert — Score-gesteuert, adaptiert an deine Erholung.`} />
+            <Pressable onPress={handleSaveGoal} style={[styles.inlineCta, { backgroundColor: c.ink, marginTop: 12 }]}>
+              <Feather name="check" size={15} color="#fff" />
+              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: "#fff" }}>Ziel speichern & Plan generieren</Text>
+            </Pressable>
+          </View>
         </View>
-      </FeatureSection>
-      )}
+      </Modal>
     </>
   );
 }
@@ -3571,4 +3987,64 @@ const styles = StyleSheet.create({
   f2rRow: { flexDirection: "row", gap: 10, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 14, marginTop: 4 },
   f2rSignal: { flex: 1, alignItems: "flex-start", gap: 6 },
   f2rLabel: { fontFamily: "Inter_500Medium", fontSize: 11, lineHeight: 15 },
+
+  // Move — Running Dashboard & Plan UI
+  weekWorkoutRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 12,
+    padding: 12,
+  },
+  weekDayBadge: {
+    width: 34,
+    height: 34,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  kindCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+  },
+  crossPillarRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    marginBottom: 8,
+  },
+  crossPillarIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 9,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  // Goal sheet (Running goal modal)
+  sheetContainer: { flex: 1, borderTopLeftRadius: 20, borderTopRightRadius: 20, overflow: "hidden" },
+  sheetHandle: { width: 40, height: 4, borderRadius: 2, alignSelf: "center", marginTop: 12, marginBottom: 4 },
+  sheetHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  sheetFooter: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+  },
 });
