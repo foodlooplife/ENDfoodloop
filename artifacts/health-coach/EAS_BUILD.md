@@ -242,6 +242,130 @@ Run through **APP_STORE_LAUNCH.md §4** before every submit. Quick summary:
 
 ---
 
+---
+
+## iOS Widgets & Apple Watch
+
+FoodLoop ships a native **WidgetKit extension** (Home Screen + Lock Screen) and a
+**watchOS App with complications** (score on the watch face). Both require a
+**native EAS build** — they do **not** work in Expo Go, the web preview, or
+`expo start`. They cannot be tested in a simulator without an Apple Developer
+account and a locally-generated provisioning profile.
+
+### How it works
+
+```
+FoodLoopContext (score changes)
+  │
+  └──▶ buildWidgetSnapshot(score)   [lib/widgetSnapshot.ts]
+         │  (score, category, limitingPillar, bestAction, date, updatedAt)
+         │
+         └──▶ writeWidgetSnapshot(snap)  [modules/WidgetBridge/index.ts]
+                │  (no-op on Android/web/Expo Go)
+                │
+                └──▶ WidgetBridgeModule.swift (native iOS)
+                       ├── UserDefaults(suiteName: "group.life.foodloop.app")
+                       │     writes JSON snapshot
+                       └── WidgetCenter.shared.reloadAllTimelines()
+                             triggers immediate widget refresh
+
+WidgetKit Extension (targets/FoodLoopWidget/)
+  └── reads UserDefaults("group.life.foodloop.app") every 30 min or on reload
+      shows: small/medium Home Screen widgets + Lock Screen variants
+
+watchOS App (targets/FoodLoopWatch/)
+  └── reads same UserDefaults, shows score + limiting pillar + best action
+      ComplicationController → all watch face families (modular, graphic, etc.)
+```
+
+All source files:
+
+| File | Purpose |
+|------|---------|
+| `lib/widgetSnapshot.ts` | Snapshot type + `buildWidgetSnapshot(score)` |
+| `modules/WidgetBridge/index.ts` | JS API (`writeWidgetSnapshot`, `readWidgetSnapshot`) |
+| `modules/WidgetBridge/ios/WidgetBridgeModule.swift` | Native module (UserDefaults + WidgetCenter) |
+| `targets/FoodLoopWidget/FoodLoopWidget.swift` | WidgetKit views (small, medium, lock screen variants) |
+| `targets/FoodLoopWidget/FoodLoopWidgetBundle.swift` | Widget entry point (`@main`) |
+| `targets/FoodLoopWatch/FoodLoopWatchApp.swift` | watchOS app entry point |
+| `targets/FoodLoopWatch/ContentView.swift` | Watch main view (score + pillar + action) |
+| `targets/FoodLoopWatch/ComplicationController.swift` | All CLKComplicationFamily variants |
+| `plugins/withFoodLoopWidgets.ts` | Master Expo Config Plugin (orchestrates all sub-plugins) |
+| `plugins/withAppGroup.ts` | Adds `group.life.foodloop.app` entitlement to main app |
+| `plugins/withWidgetExtension.ts` | Adds WidgetKit Xcode target |
+| `plugins/withWatchExtension.ts` | Adds watchOS Xcode target |
+| `plugins/withWidgetBridgeModule.ts` | Adds WidgetBridgeModule.swift to main app target |
+
+### Apple Developer prerequisites
+
+Before the widget and Watch extensions can be code-signed and installed, you need:
+
+1. **App Group registered** in Apple Developer Portal:
+   - Log in at <https://developer.apple.com/> → Identifiers → App Groups
+   - Create `group.life.foodloop.app` if it does not exist
+   - Enable it on the main app identifier (`life.foodloop.app`), the widget identifier
+     (`life.foodloop.app.widget`), and the Watch app identifier
+     (`life.foodloop.app.watchkitapp`)
+
+2. **Provisioning profiles** — EAS regenerates them automatically on build if you
+   use managed credentials (`eas credentials -p ios`). Make sure the App Group
+   capability is included.
+
+3. **Watch pairing** — the watchOS app only appears on a paired Apple Watch. For
+   simulator testing, pair a watchOS simulator to an iOS simulator in Xcode.
+
+### Build commands
+
+```bash
+# From artifacts/health-coach:
+
+# Dev build (includes native debugger, use on a registered test device)
+pnpm run build:dev
+
+# Preview / internal distribution build (ships to TestFlight or ad-hoc devices)
+pnpm run build:preview
+
+# Production build (App Store submission)
+pnpm run build:production
+```
+
+`expo prebuild` (which EAS runs automatically) triggers all Config Plugins, which:
+- Add the App Group entitlement to the main app target
+- Copy Swift sources from `targets/` and `modules/WidgetBridge/ios/` into the
+  generated `ios/` directory
+- Add the `FoodLoopWidget` and `FoodLoopWatch` Xcode targets with correct
+  build settings, frameworks, and entitlements
+
+No manual Xcode project editing is required.
+
+### Widget sizes shipped
+
+| Family | Where |
+|--------|-------|
+| `systemSmall` | Home Screen 2×2 — Score + Category |
+| `systemMedium` | Home Screen 4×2 — Score + Pillar + Best Action |
+| `accessoryCircular` | Lock Screen circular — Score |
+| `accessoryRectangular` | Lock Screen rectangular — Score + Category |
+| `accessoryInline` | Lock Screen inline — Score label |
+
+### Watch complications shipped
+
+All `CLKComplicationFamily` variants are handled:
+`modularSmall`, `modularLarge`, `utilitarianSmall`, `utilitarianLarge`,
+`circularSmall`, `extraLarge`, `graphicCorner`, `graphicCircular`,
+`graphicBezel`, `graphicRectangular`, `graphicExtraLarge`.
+
+### Refresh cadence
+
+- **Immediate** — after every check-in or food log, `WidgetCenter.reloadAllTimelines()`
+  is called from the app, so widgets update within seconds.
+- **Background** — WidgetKit requests a new timeline every 30 minutes as a safety net.
+
+### Deep links from widgets
+
+Tapping any widget opens the app at `foodloop://score-detail` (Score-Detail screen).
+The `scheme: "foodloop"` is already configured in `app.json`.
+
 ## Database migrations in production
 
 Schema migrations run **automatically on every server startup** via

@@ -8,6 +8,7 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { Platform } from "react-native";
 
 import {
   identifyUser,
@@ -15,6 +16,8 @@ import {
   track,
 } from "@/lib/analytics";
 import { showToast } from "@/components/StatusToast";
+import { buildWidgetSnapshot } from "@/lib/widgetSnapshot";
+import { writeWidgetSnapshot } from "@/modules/WidgetBridge";
 import {
   analyticsConsentGranted,
   toggleConsentBlock,
@@ -724,6 +727,18 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       if (scoreToastTimer.current) clearTimeout(scoreToastTimer.current);
     };
   }, [hydrated, score.total]);
+
+  // ---- iOS Widget & Apple Watch snapshot ------------------------------------
+  // Schreibt einen schlanken Snapshot in die App Group UserDefaults, damit
+  // WidgetKit-Widgets und die Watch-App denselben deterministischen Score
+  // anzeigen wie die App. Wird nach jedem Score-Recompute (Check-in, Logging …)
+  // ausgelöst und triggert WidgetCenter.reloadAllTimelines() — kein zweiter
+  // Rechenpfad, nur Visualisierung. Auf Android und Web ist dies ein no-op.
+  useEffect(() => {
+    if (Platform.OS !== "ios") return;
+    const snap = buildWidgetSnapshot(score);
+    void writeWidgetSnapshot(snap);
+  }, [score]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- Community: Relative Performance Index --------------------------------
   // Deterministic, recovery-aware improvement index vs. the user's OWN baseline.

@@ -17,6 +17,12 @@
     ".expo/types/**/*.ts",
     "expo-env.d.ts"
   ],
+  "exclude": [
+    "node_modules",
+    "plugins",
+    "targets",
+    "modules/WidgetBridge/ios"
+  ],
   "references": [
     {
       "path": "../../lib/api-client-react"
