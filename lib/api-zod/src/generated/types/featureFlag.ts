@@ -11,6 +11,8 @@ export interface FeatureFlag {
   label: string;
   description?: string | null;
   enabled: boolean;
+  /** Optional free-text value (e.g. a numeric threshold stored as string) */
+  value?: string | null;
   updatedBy?: string | null;
   updatedAt: Date;
 }

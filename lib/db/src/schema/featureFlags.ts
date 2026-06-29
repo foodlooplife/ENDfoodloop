@@ -11,6 +11,7 @@ export const featureFlagsTable = pgTable("feature_flags", {
   label: text("label").notNull(),
   description: text("description"),
   enabled: boolean("enabled").notNull().default(false),
+  value: text("value"),
   updatedBy: uuid("updated_by").references(() => usersTable.id, {
     onDelete: "set null",
   }),

@@ -150,6 +150,7 @@ export const ListFeatureFlagsResponseItem = zod.object({
   "label": zod.string(),
   "description": zod.string().nullish(),
   "enabled": zod.boolean(),
+  "value": zod.string().nullish().describe('Optional free-text value (e.g. a numeric threshold stored as string)'),
   "updatedBy": zod.string().uuid().nullish(),
   "updatedAt": zod.coerce.date()
 })
@@ -164,7 +165,8 @@ export const SetFeatureFlagParams = zod.object({
 })
 
 export const SetFeatureFlagBody = zod.object({
-  "enabled": zod.boolean()
+  "enabled": zod.boolean(),
+  "value": zod.string().nullish().describe('Optional value to store alongside the boolean (e.g. a threshold)')
 })
 
 export const SetFeatureFlagResponse = zod.object({
@@ -172,6 +174,7 @@ export const SetFeatureFlagResponse = zod.object({
   "label": zod.string(),
   "description": zod.string().nullish(),
   "enabled": zod.boolean(),
+  "value": zod.string().nullish().describe('Optional free-text value (e.g. a numeric threshold stored as string)'),
   "updatedBy": zod.string().uuid().nullish(),
   "updatedAt": zod.coerce.date()
 })

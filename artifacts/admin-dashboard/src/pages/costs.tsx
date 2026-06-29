@@ -1,5 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -8,8 +9,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Bot, Mail, Database, Camera, MessageSquare, CalendarDays, ScanLine, AlertCircle } from "lucide-react";
-import { useGetAdminCosts } from "@workspace/api-client-react";
+import { Bot, Mail, Database, Camera, MessageSquare, CalendarDays, ScanLine, AlertCircle, X, TrendingUp } from "lucide-react";
+import { useGetAdminCosts, useListFeatureFlags, getListFeatureFlagsQueryKey } from "@workspace/api-client-react";
+import type { FeatureFlag } from "@workspace/api-client-react";
+import { useState } from "react";
 
 // ---------------------------------------------------------------------------
 // Per-action fixed cost reference table (informational, not from DB)
@@ -67,6 +70,90 @@ function fmtEur(v: number, digits = 2): string {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   });
+}
+
+// ---------------------------------------------------------------------------
+// Spike alert helpers
+// ---------------------------------------------------------------------------
+interface SpikeInfo {
+  triggered: boolean;
+  latestLabel: string;
+  latestTotal: number;
+  prevTotal: number;
+  threshold: number;
+}
+
+function computeSpike(weeks: WeekData[], flags: FeatureFlag[]): SpikeInfo {
+  const flagRow = flags.find((f) => f.key === "cost_spike_threshold");
+  const alertEnabled = flagRow?.enabled ?? true;
+  const threshold = parseFloat(flagRow?.value ?? "2");
+
+  if (!alertEnabled || weeks.length < 2 || isNaN(threshold) || threshold <= 0) {
+    return { triggered: false, latestLabel: "", latestTotal: 0, prevTotal: 0, threshold };
+  }
+
+  // The last bucket is the current (possibly partial) week.
+  // Compare it against the second-to-last (the most recently completed week).
+  const latest = weeks[weeks.length - 1];
+  const prev = weeks[weeks.length - 2];
+  const latestTotal = latest.ai + latest.mail;
+  const prevTotal = prev.ai + prev.mail;
+
+  // Only fire when prev had non-trivial spend (avoid divide-by-zero spikes on
+  // near-zero baselines). A floor of 0.001 EUR (~1 mail) keeps it realistic.
+  const triggered = prevTotal >= 0.001 && latestTotal >= threshold * prevTotal;
+
+  return { triggered, latestLabel: latest.label, latestTotal, prevTotal, threshold };
+}
+
+const DISMISS_KEY = "cost_spike_dismissed";
+
+function getSpikeAlertDismissed(weekLabel: string): boolean {
+  try {
+    return localStorage.getItem(`${DISMISS_KEY}_${weekLabel}`) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function setSpikeAlertDismissed(weekLabel: string): void {
+  try {
+    localStorage.setItem(`${DISMISS_KEY}_${weekLabel}`, "1");
+  } catch {
+    // ignore
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Spike Alert Banner
+// ---------------------------------------------------------------------------
+function SpikeAlertBanner({ spike, onDismiss }: { spike: SpikeInfo; onDismiss: () => void }) {
+  const ratio = spike.prevTotal > 0 ? spike.latestTotal / spike.prevTotal : 0;
+  return (
+    <div className="rounded-lg border border-foreground/20 bg-foreground text-background p-4 flex items-start gap-3">
+      <TrendingUp className="h-5 w-5 shrink-0 mt-0.5" />
+      <div className="flex-1 min-w-0">
+        <p className="font-semibold text-sm">Kosten-Spike erkannt — {spike.latestLabel}</p>
+        <p className="text-xs mt-0.5 text-background/80">
+          Aktuelle Woche:{" "}
+          <span className="font-medium text-background">{fmtEur(spike.latestTotal, 4)}</span>
+          {" "}— das ist{" "}
+          <span className="font-medium text-background">{ratio.toFixed(1)}×</span>
+          {" "}der Vorwoche ({fmtEur(spike.prevTotal, 4)}).
+          Schwelle: ≥{spike.threshold}×. Mögliche Ursachen: Bot-Traffic, massiver Coach-Einsatz oder E-Mail-Loop.
+        </p>
+      </div>
+      <Button
+        size="icon"
+        variant="ghost"
+        className="h-7 w-7 shrink-0 text-background hover:text-background hover:bg-background/10"
+        onClick={onDismiss}
+        aria-label="Alert schließen"
+      >
+        <X className="h-4 w-4" />
+      </Button>
+    </div>
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -134,6 +221,12 @@ function CategoryCard({
 // ---------------------------------------------------------------------------
 export default function CostsPage() {
   const { data, isLoading, error } = useGetAdminCosts();
+  const { data: flagsData } = useListFeatureFlags({
+    query: { queryKey: getListFeatureFlagsQueryKey(), staleTime: 60_000 },
+  });
+  const flags = (flagsData as FeatureFlag[] | undefined) ?? [];
+
+  const [dismissed, setDismissed] = useState(false);
 
   if (isLoading) {
     return (
@@ -187,6 +280,9 @@ export default function CostsPage() {
   const llmCalls30d = weeks.slice(-4).reduce((s, w) => s + w.llmCalls, 0);
   const mailsSent30d = weeks.slice(-4).reduce((s, w) => s + w.mailsSent, 0);
 
+  const spike = computeSpike(chartWeeks, flags);
+  const spikeDismissed = dismissed || (spike.triggered && getSpikeAlertDismissed(spike.latestLabel));
+
   return (
     <div className="p-6 space-y-8">
       {/* Header */}
@@ -197,6 +293,17 @@ export default function CostsPage() {
           <code className="text-xs bg-muted px-1 rounded">llm_usage_log</code> + Resend API
         </p>
       </div>
+
+      {/* Spike alert banner */}
+      {spike.triggered && !spikeDismissed && (
+        <SpikeAlertBanner
+          spike={spike}
+          onDismiss={() => {
+            setSpikeAlertDismissed(spike.latestLabel);
+            setDismissed(true);
+          }}
+        />
+      )}
 
       {/* No-data state */}
       {!data.hasData && (

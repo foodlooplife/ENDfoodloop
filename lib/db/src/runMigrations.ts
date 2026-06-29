@@ -124,6 +124,13 @@ const MIGRATIONS: Array<{ id: string; sql: string }> = [
         ON "llm_usage_log" ("user_id");
     `,
   },
+  {
+    id: "0013_feature_flags_value",
+    sql: `
+      ALTER TABLE "feature_flags"
+        ADD COLUMN IF NOT EXISTS "value" TEXT;
+    `,
+  },
 ];
 
 const BOOTSTRAP_SQL = `

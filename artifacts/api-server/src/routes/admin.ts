@@ -117,6 +117,13 @@ async function seedFeatureFlags(): Promise<void> {
       description: "Mahlzeiten per Kamera erfassen (GPT-4o Vision).",
       enabled: true,
     },
+    {
+      key: "cost_spike_threshold",
+      label: "Kosten-Spike-Schwelle",
+      description: "Wochenkosten-Multiplikator für den Spike-Alert auf der Betriebskosten-Seite (z. B. 2 = Alarm wenn aktuelle Woche ≥ 2× Vorwoche).",
+      enabled: true,
+      value: "2",
+    },
   ]);
 }
 
@@ -410,6 +417,7 @@ router.put("/feature-flags/:key", async (req, res) => {
     .update(featureFlagsTable)
     .set({
       enabled: parsed.data.enabled,
+      ...(parsed.data.value !== undefined ? { value: parsed.data.value } : {}),
       updatedBy: req.dbUser!.id,
       updatedAt: new Date(),
     })

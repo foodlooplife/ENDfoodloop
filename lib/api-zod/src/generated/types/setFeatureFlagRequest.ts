@@ -8,4 +8,6 @@
 
 export interface SetFeatureFlagRequest {
   enabled: boolean;
+  /** Optional value to store alongside the boolean (e.g. a threshold) */
+  value?: string | null;
 }

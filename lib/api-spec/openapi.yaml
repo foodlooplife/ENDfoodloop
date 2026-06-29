@@ -2637,6 +2637,10 @@ components:
           nullable: true
         enabled:
           type: boolean
+        value:
+          type: string
+          nullable: true
+          description: Optional free-text value (e.g. a numeric threshold stored as string)
         updatedBy:
           type: string
           format: uuid
@@ -2654,6 +2658,10 @@ components:
       properties:
         enabled:
           type: boolean
+        value:
+          type: string
+          nullable: true
+          description: Optional value to store alongside the boolean (e.g. a threshold)
       required:
         - enabled
     ContentReport:
