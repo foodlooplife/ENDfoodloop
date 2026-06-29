@@ -101,8 +101,7 @@
         }
       ],
       "expo-local-authentication",
-      "./plugins/withSiriShortcuts",
-      "./plugins/withFoodLoopWidgets.ts"
+      "./plugins/withSiriShortcuts"
     ],
     "experiments": {
       "typedRoutes": true,
