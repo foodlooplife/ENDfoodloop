@@ -115,10 +115,14 @@ export function DigitalTwinBody({
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   const auraId = `twinBodyAura-${uid}`;
 
-  const FIG_H = Math.max(300, Math.min(Math.round(height * 0.4), 430));
+  // ~50% smaller than before (was height*0.4, 300–430) so the whole figure
+  // stays well within the card with nothing cut off.
+  const FIG_H = Math.max(150, Math.min(Math.round(height * 0.2), 215));
   const FIG_W = Math.round((FIG_H * 768) / 1408);
-  const AURA_W = FIG_W + 180;
-  const AURA_H = FIG_H + 80;
+  // Keep the aura proportional to the (now smaller) body so its glow never
+  // overflows the rounded card and gets clipped.
+  const AURA_W = Math.round(FIG_W * 1.8);
+  const AURA_H = Math.round(FIG_H * 1.12);
 
   const [selected, setSelected] = useState<PillarKey | null>(null);
 
