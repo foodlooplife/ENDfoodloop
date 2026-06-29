@@ -1,0 +1,1001 @@
+Hier ist der **copy-paste-fertige Replit Prompt**, damit FoodLoop deutlich einfacher, übersichtlicher und userfreundlicher wird.
+
+---
+
+# Replit Prompt: Make FoodLoop Simple, Clear & User-Friendly
+
+Überarbeite die komplette FoodLoop App so, dass sie für normale Nutzer extrem einfach, intuitiv und übersichtlich wird.
+
+Aktuell wirkt die App zu voll, zu komplex und zu überladen. FoodLoop hat viele starke Features, aber der Nutzer darf nicht das Gefühl haben, in einem komplizierten Dashboard zu sein. Die App muss sich anfühlen wie ein **Apple Produkt**: klar, ruhig, hochwertig, logisch und sofort verständlich.
+
+Das Ziel ist:
+
+```txt
+Less complexity.
+More clarity.
+One clear next step.
+```
+
+FoodLoop soll dem Nutzer nicht 100 Datenpunkte zeigen, sondern jeden Tag einfach beantworten:
+
+```txt
+How am I doing today?
+What matters most today?
+What should I do next?
+```
+
+---
+
+# 1. Grundprinzip
+
+Baue die Nutzerführung nach dieser Regel:
+
+```txt
+Show the user only what matters right now.
+Hide complexity until it is needed.
+```
+
+FoodLoop darf weiterhin alle komplexen Systeme im Hintergrund haben, aber im Frontend muss alles einfach wirken.
+
+Der Nutzer soll nicht denken:
+
+```txt
+Ich muss meine Gesundheit analysieren.
+```
+
+Sondern:
+
+```txt
+FoodLoop sagt mir einfach, was heute wichtig ist.
+```
+
+---
+
+# 2. Neue App-Struktur
+
+Reduziere die Hauptnavigation radikal.
+
+## Bottom Navigation
+
+Nutze maximal 5 Hauptpunkte:
+
+```txt
+Home
+Loop
+Connect
+Coach
+Profile
+```
+
+## Erklärung
+
+### Home
+
+Täglicher Überblick und wichtigste Empfehlung.
+
+### Loop
+
+Alle vier Health Pillars:
+
+```txt
+Fuel
+Move
+Recover
+Mind
+```
+
+### Connect
+
+Community, Challenges, Run Clubs, Events, Partner.
+
+### Coach
+
+AI Coach, Voice Coach, Fragen, Empfehlungen.
+
+### Profile
+
+Profil, Ziele, Geräte, Einstellungen, Abo, Datenschutz.
+
+Wichtig: Keine überladene Navigation mit zu vielen Tabs wie Fuel, Move, Recover, Mind, Shop, Connect, Coach, Profile gleichzeitig. Das wirkt zu komplex.
+
+---
+
+# 3. Home Screen vereinfachen
+
+Der Home Screen muss der wichtigste Screen der App sein.
+
+## Home Screen Aufbau
+
+Oben:
+
+```txt
+Good morning, Benedict
+Your body is slightly under-recovered today.
+```
+
+Dann eine große zentrale Karte:
+
+```txt
+Biological Score
+87 / 100
+```
+
+Darunter:
+
+```txt
+Today’s focus:
+Prioritize recovery and light Zone 2 movement.
+```
+
+Dann maximal 3 Action Cards:
+
+```txt
+1. Drink 750ml water before lunch
+2. Do a 25 min Zone 2 walk
+3. Eat 30g protein with your next meal
+```
+
+Mehr nicht.
+
+Keine 20 Widgets. Keine zu vielen Graphen. Keine komplizierten Zahlen auf der Startseite.
+
+---
+
+# 4. One Main Action Principle
+
+Auf jedem Screen darf es nur **eine primäre Hauptaktion** geben.
+
+Beispiele:
+
+## Home
+
+Primärer Button:
+
+```txt
+Start Today’s Plan
+```
+
+## Fuel
+
+Primärer Button:
+
+```txt
+Log Food
+```
+
+## Move
+
+Primärer Button:
+
+```txt
+Start Workout
+```
+
+## Recover
+
+Primärer Button:
+
+```txt
+View Recovery Plan
+```
+
+## Mind
+
+Primärer Button:
+
+```txt
+Start Check-in
+```
+
+## Coach
+
+Primärer Button:
+
+```txt
+Ask FoodLoop Coach
+```
+
+Keine fünf gleich wichtigen Buttons nebeneinander.
+
+---
+
+# 5. Dashboard-Komplexität reduzieren
+
+Aktuell sollen viele Funktionen existieren, aber nicht alle gleichzeitig sichtbar sein.
+
+Nutze Progressive Disclosure:
+
+```txt
+Simple first.
+Details second.
+Advanced only if needed.
+```
+
+Beispiel Biological Score:
+
+## Standardansicht
+
+```txt
+Biological Score: 87
+Status: Good
+Main reason: Sleep was strong, but hydration is low.
+```
+
+Button:
+
+```txt
+See details
+```
+
+## Detailansicht
+
+Erst nach Klick anzeigen:
+
+```txt
+Fuel impact
+Move impact
+Recover impact
+Mind impact
+HRV
+Sleep architecture
+Protein
+Hydration
+Stress
+Training load
+```
+
+---
+
+# 6. Neue Informations-Hierarchie
+
+Alle Screens müssen nach dieser Reihenfolge aufgebaut sein:
+
+```txt
+1. Status
+2. Meaning
+3. Next Action
+4. Details
+```
+
+Beispiel Fuel:
+
+```txt
+Status:
+You are slightly below your protein target.
+
+Meaning:
+This may reduce recovery from yesterday’s workout.
+
+Next Action:
+Add 28g protein to your next meal.
+
+Details:
+Calories, macros, micronutrients, meal timing.
+```
+
+Nicht zuerst Tabellen, Zahlen und Graphen zeigen.
+
+---
+
+# 7. Home Screen Cards
+
+Erstelle auf dem Home Screen nur diese Karten:
+
+```txt
+Biological Score Card
+Today’s Focus Card
+Next Best Actions Card
+Upcoming Plan Card
+Coach Suggestion Card
+```
+
+Optional darunter:
+
+```txt
+See full loop
+```
+
+Alles andere in Unterseiten verschieben.
+
+---
+
+# 8. Loop Screen
+
+Der Loop Screen zeigt die vier Pillars einfach und visuell.
+
+```txt
+Fuel
+Move
+Recover
+Mind
+```
+
+Jeder Pillar bekommt eine Karte mit:
+
+```txt
+Score
+Status
+One sentence insight
+One action button
+```
+
+Beispiel:
+
+```txt
+Fuel
+84 / 100
+Protein is slightly low today.
+Log food
+```
+
+```txt
+Move
+76 / 100
+Light movement is best today.
+Start Zone 2
+```
+
+```txt
+Recover
+69 / 100
+Your HRV is below baseline.
+View recovery plan
+```
+
+```txt
+Mind
+81 / 100
+Stress is stable today.
+Start check-in
+```
+
+Keine langen Erklärungen auf dieser Seite.
+
+---
+
+# 9. Fuel UX vereinfachen
+
+Fuel darf nicht wie ein komplizierter Ernährungstracker aussehen.
+
+## Fuel Startscreen
+
+Zeige nur:
+
+```txt
+Fuel Score
+Calories
+Protein
+Hydration
+Next Meal Suggestion
+Log Food Button
+```
+
+Darunter:
+
+```txt
+More details
+```
+
+Erst in Details zeigen:
+
+```txt
+Carbs
+Fat
+Fiber
+Micronutrients
+Meal timing
+Supplements
+CGM
+Biomarkers
+```
+
+## Log Food Flow
+
+Logging muss maximal einfach sein.
+
+Nach Klick auf “Log Food” Bottom Sheet:
+
+```txt
+Take Photo
+Scan Barcode
+Speak Meal
+Search Food
+Quick Add
+```
+
+Nach Food Scan:
+
+```txt
+We found:
+Chicken, rice, broccoli
+
+Does this look right?
+```
+
+Buttons:
+
+```txt
+Confirm
+Edit
+```
+
+Nicht zu viele technische Informationen.
+
+---
+
+# 10. Move UX vereinfachen
+
+Move Startscreen:
+
+```txt
+Move Score
+Today’s Training Recommendation
+Start Workout
+Steps
+Training Load
+```
+
+Beispiel:
+
+```txt
+Today: Light Zone 2
+
+Your recovery is slightly low, so FoodLoop recommends an easy session.
+```
+
+Buttons:
+
+```txt
+Start Workout
+Change Plan
+```
+
+Details wie HR Zones, VO2max, ATL/CTL nur in “Advanced insights”.
+
+---
+
+# 11. Recover UX vereinfachen
+
+Recover Startscreen:
+
+```txt
+Recovery Score
+Sleep Duration
+HRV Status
+Tonight’s Recommendation
+```
+
+Beispiel:
+
+```txt
+Recovery: 69 / 100
+You need a lighter day.
+
+Tonight:
+Finish your last meal before 20:00 and avoid caffeine after 15:00.
+```
+
+Keine komplizierte Schlafarchitektur direkt oben. Deep Sleep, REM, SpO2 und Temperatur erst nach Klick auf Details.
+
+---
+
+# 12. Mind UX vereinfachen
+
+Mind Startscreen:
+
+```txt
+Mind Score
+Stress Status
+Daily Check-in
+Breathing Session
+Coach Reflection
+```
+
+Beispiel:
+
+```txt
+Stress is slightly elevated today.
+Start a 60-second reset.
+```
+
+Button:
+
+```txt
+Start Check-in
+```
+
+Mind darf ruhig und minimal wirken, nicht wie ein medizinisches Stress-Dashboard.
+
+---
+
+# 13. Coach zentraler machen
+
+Der AI Coach soll als einfache Hilfe wirken.
+
+Auf fast jedem Screen unten eine kleine Coach-Karte:
+
+```txt
+Need help understanding this?
+Ask FoodLoop Coach.
+```
+
+Beispiele:
+
+```txt
+Why is my score lower today?
+What should I eat next?
+Should I train today?
+How can I sleep better tonight?
+```
+
+Der Coach soll komplexe Daten in einfache Sprache übersetzen.
+
+---
+
+# 14. Sprache vereinfachen
+
+Alle Texte müssen einfacher werden.
+
+Nicht schreiben:
+
+```txt
+Your cross-domain recovery correlation indicates a negative adaptation load.
+```
+
+Sondern:
+
+```txt
+Your body looks tired today. Go lighter.
+```
+
+Nicht schreiben:
+
+```txt
+Chronobiology deviation detected.
+```
+
+Sondern:
+
+```txt
+Your last meal was too close to bedtime.
+```
+
+Nicht schreiben:
+
+```txt
+Suboptimal macronutrient distribution.
+```
+
+Sondern:
+
+```txt
+You need more protein today.
+```
+
+---
+
+# 15. Visuelle Regeln
+
+Die App soll hochwertig, aber ruhig wirken.
+
+## Design-Regeln
+
+```txt
+More white space
+Fewer cards per screen
+Larger typography
+Clear hierarchy
+Soft animations
+No clutter
+No tiny text
+No overloaded charts
+No too many icons
+No random colors
+```
+
+## Stil
+
+```txt
+Apple-style
+black and white
+premium
+minimal
+calm
+trustworthy
+fast
+clear
+```
+
+---
+
+# 16. Maximal 3 Empfehlungen pro Tag
+
+FoodLoop darf dem Nutzer nicht 15 Aufgaben geben.
+
+Auf Home maximal:
+
+```txt
+3 Next Best Actions
+```
+
+Beispiel:
+
+```txt
+1. Drink 750ml water
+2. Eat 30g protein
+3. Do 20 minutes easy movement
+```
+
+Wenn mehr Empfehlungen existieren, priorisieren und verstecken.
+
+---
+
+# 17. Quick Action Button
+
+Baue einen zentralen Floating Action Button.
+
+Name:
+
+```txt
+Quick Add
+```
+
+Oder:
+
+```txt
++
+```
+
+Beim Klick öffnet sich ein Bottom Sheet:
+
+```txt
+Log food
+Start workout
+Start check-in
+Ask coach
+Add water
+Log sleep note
+```
+
+Dieser Button soll Nutzern helfen, schnell etwas zu machen, ohne lange zu suchen.
+
+---
+
+# 18. Onboarding vereinfachen
+
+Das Onboarding darf nicht zu lang sein.
+
+Maximal 5 Schritte:
+
+```txt
+1. What is your main goal?
+2. Connect Apple Health / Health Connect
+3. Choose your focus: Fuel, Move, Recover or Mind
+4. Set basic preferences
+5. Start your first day
+```
+
+Nicht direkt alles abfragen. Weitere Daten später kontextbasiert sammeln.
+
+---
+
+# 19. Empty States verbessern
+
+Wenn noch keine Daten vorhanden sind, keine leeren Dashboards zeigen.
+
+Beispiel Fuel:
+
+```txt
+Fuel gets smarter with every meal.
+Log your first meal in seconds.
+```
+
+Button:
+
+```txt
+Log first meal
+```
+
+Beispiel Move:
+
+```txt
+Move adapts to your body.
+Connect Apple Health or start your first workout.
+```
+
+Button:
+
+```txt
+Connect Health
+```
+
+---
+
+# 20. Loading States menschlicher machen
+
+Nutze klare Loading Texte:
+
+```txt
+Analyzing your day...
+Updating your score...
+Finding your next best action...
+Connecting Fuel, Move, Recover and Mind...
+```
+
+Nicht technische Texte wie:
+
+```txt
+Fetching dataset...
+Running correlation engine...
+```
+
+---
+
+# 21. Connect vereinfachen
+
+FoodLoop Connect soll nicht direkt mit allen Instagram-Features überladen sein.
+
+MVP Connect Startscreen:
+
+```txt
+Feed
+Challenges
+Run Clubs
+Events
+```
+
+Reels, Stories, Groups, Messages, Leaderboards später unter “More” oder in späteren Versionen.
+
+Connect Home zeigt:
+
+```txt
+Today’s community challenge
+Nearby run club
+Friends activity
+Recommended event
+```
+
+Nicht alles auf einmal.
+
+---
+
+# 22. Shop vereinfachen
+
+Shop soll nicht wie ein riesiger Marktplatz starten.
+
+MVP Shop:
+
+```txt
+Recommended for you
+Protein & recovery
+Sleep support
+Performance
+Devices
+```
+
+Jedes Produkt braucht einfache Erklärung:
+
+```txt
+Why FoodLoop recommends this
+```
+
+Keine aggressiven Sales-Texte.
+
+---
+
+# 23. Partner / Admin nicht im User UI zeigen
+
+Admin, Partner, Approval, Dashboards etc. dürfen normale Nutzer nicht verwirren.
+
+Normale Nutzer sehen nur:
+
+```txt
+Partner Events
+Partner Gyms
+Partner Offers
+Partner Challenges
+```
+
+Alle Admin- und Partnerverwaltungsfunktionen müssen strikt getrennt sein:
+
+```txt
+/admin
+/partner/dashboard
+```
+
+Nicht im normalen User Menü.
+
+---
+
+# 24. Feature-Gating einfacher machen
+
+Wenn ein Feature gesperrt ist, nicht zu viele Texte.
+
+Beispiel:
+
+```txt
+Biological Age
+Available in Longevity.
+
+Understand your long-term health with biomarkers and body composition.
+```
+
+Buttons:
+
+```txt
+Unlock
+Maybe later
+```
+
+Keine riesigen Upsell-Modals mit 20 Vorteilen.
+
+---
+
+# 25. Priorisierung nach Nutzerstatus
+
+FoodLoop soll erkennen, was für den Nutzer gerade relevant ist.
+
+Wenn neuer Nutzer:
+
+```txt
+Focus on onboarding, first meal, first check-in, first health sync.
+```
+
+Wenn aktiver Nutzer:
+
+```txt
+Focus on score, daily actions, streaks, insights.
+```
+
+Wenn Premium Nutzer:
+
+```txt
+Focus on deeper insights, reports, biomarkers, coach.
+```
+
+Wenn Demo Account:
+
+```txt
+Show full FoodLoop vision, but still clean and easy.
+```
+
+---
+
+# 26. Daily Plan statt Feature-Wüste
+
+Baue einen zentralen Tagesplan.
+
+Name:
+
+```txt
+Today’s Plan
+```
+
+Enthält:
+
+```txt
+Morning check-in
+Meal focus
+Movement recommendation
+Recovery focus
+Mind reset
+```
+
+Beispiel:
+
+```txt
+Today’s Plan
+
+Morning:
+Complete your 15-second check-in
+
+Fuel:
+Hit 150g protein
+
+Move:
+25 min Zone 2 walk
+
+Recover:
+No caffeine after 15:00
+
+Mind:
+60-second breathing reset
+```
+
+Das macht FoodLoop viel verständlicher.
+
+---
+
+# 27. Technische UX-Anforderungen
+
+Baue wiederverwendbare Komponenten:
+
+```txt
+ScoreCard
+InsightCard
+ActionCard
+LockedFeatureCard
+BottomSheet
+QuickActionButton
+EmptyState
+LoadingState
+SimpleChart
+ProgressRing
+PillarCard
+CoachCard
+```
+
+Jede Komponente muss einfach, clean und mobil optimiert sein.
+
+---
+
+# 28. Informationsdichte begrenzen
+
+Pro Screen:
+
+```txt
+Maximal 5 Hauptkarten
+Maximal 1 primärer Button
+Maximal 3 Empfehlungen
+Maximal 1 Hauptscore
+Details nur nach Klick
+```
+
+Wenn mehr Informationen vorhanden sind, nutze:
+
+```txt
+See more
+Details
+Advanced insights
+History
+```
+
+---
+
+# 29. Nutzer soll nie fragen müssen: “Was mache ich jetzt?”
+
+Jeder Screen braucht eine klare Antwort.
+
+Beispiel:
+
+```txt
+Your next best action:
+Drink 750ml water before lunch.
+```
+
+Oder:
+
+```txt
+Recommended now:
+Take a light walk instead of intense training.
+```
+
+Oder:
+
+```txt
+Start here:
+Log your first meal.
+```
+
+---
+
+# 30. Ergebnis
+
+Baue FoodLoop so um, dass es nicht wie ein komplexes Health-Dashboard wirkt, sondern wie ein intelligenter persönlicher Begleiter.
+
+Das finale Nutzergefühl:
+
+```txt
+FoodLoop understands me.
+FoodLoop tells me what matters.
+FoodLoop makes health simple.
+```
+
+Wichtigste Designregel:
+
+```txt
+The intelligence can be complex.
+The user experience must be simple.
+```
+
+Reduziere visuelle Unordnung, verbessere Navigation, priorisiere Aktionen, vereinfache Sprache, verstecke Details hinter “See more” und baue eine klare tägliche Nutzerführung.
