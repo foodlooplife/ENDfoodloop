@@ -36,6 +36,8 @@ import type { TravelPlan } from "./pillarEngines";
 // a separate mirrored copy that could diverge silently (#145).
 export { RED_FLAG_RESPONSE, MEDICAL_RESPONSE, RED_FLAGS, MEDICAL_FLAGS };
 
+import type { Protocol } from "./types";
+
 export interface CoachResponse {
   text: string;
   chips: CoachChip[];
@@ -754,6 +756,104 @@ export function explainProductRecommendation(
   }
 
   return { text: lines.filter((l, i, a) => !(l === "" && a[i - 1] === "")).join("\n"), chips: dedupeChips(chips) };
+}
+
+/**
+ * Deterministic explanation of why a specific Connect partner was recommended.
+ * Ties back to the user's limiting pillar, the partner's category and match
+ * status. Never diagnoses; always ends with "kein medizinischer Rat".
+ */
+export function explainPartnerRecommendation(
+  partner: PartnerLocation,
+  score: ScoreResult,
+): CoachResponse {
+  const safety = checkSafety(partner.bio ?? "");
+  if (safety === "red") return { text: RED_FLAG_RESPONSE, chips: [] };
+  if (safety === "medical") return { text: MEDICAL_RESPONSE, chips: [] };
+
+  const limitingPillar = (["recover", "move", "fuel", "mind"] as const)
+    .reduce((a, b) => score.pillars[a].score < score.pillars[b].score ? a : b);
+  const limitingScore = Math.round(score.pillars[limitingPillar].score);
+  const partnerPillarScore = Math.round(score.pillars[partner.pillar].score);
+  const isPrimary = partner.pillar === limitingPillar;
+
+  const PILLAR_DE: Record<string, string> = {
+    recover: "Erholung & Schlaf",
+    move: "Bewegung & Training",
+    fuel: "Ernährung",
+    mind: "mentale Gesundheit",
+  };
+
+  const lines: string[] = [
+    `Du fragst, warum ich dir ${partner.name} empfehle.`,
+    "",
+    isPrimary
+      ? `Dein schwächster Bereich heute: ${PILLAR_DE[limitingPillar]} (${limitingScore}/100). ${partner.name} ist auf ${partner.category} spezialisiert — das unterstützt genau diesen Bereich.`
+      : `Dein ${PILLAR_DE[partner.pillar]}-Score liegt bei ${partnerPillarScore}/100. ${partner.name} bietet ${partner.category}-Sessions an, die diesen Bereich stärken.`,
+    "",
+    partner.matchToday
+      ? "Loop-Match: Das Profil passt heute gut zu deinem Score — Belastungsbereitschaft und Trainingshistorie stimmen."
+      : "Allgemeine Empfehlung: Das Profil passt strukturell zu deinen Zielen, auch ohne exakten Score-Match heute.",
+    "",
+    `Entfernung: ${partner.distanceKm.toFixed(1)} km · Bewertung: ${partner.quality.toFixed(1)}/5.`,
+    "",
+    "Das ist eine Score-basierte Empfehlung — kein medizinischer Rat.",
+  ];
+
+  const nextSession = partner.sessions[0];
+  const chips: CoachChip[] = [
+    partnerChip(partner),
+    ...(nextSession ? [bookChip(partner, nextSession)] : []),
+    CHIP.toScore,
+  ];
+
+  return {
+    text: lines.join("\n"),
+    chips: dedupeChips(chips),
+  };
+}
+
+/**
+ * Deterministic explanation of why a specific protocol was recommended.
+ * Ties back to the pillar score and the protocol's effects. Never diagnoses.
+ */
+export function explainProtocolRecommendation(
+  protocol: Pick<Protocol, "id" | "title" | "pillar" | "summary" | "durationMin" | "goalTags">,
+  score: ScoreResult,
+): CoachResponse {
+  const safety = checkSafety(protocol.summary);
+  if (safety === "red") return { text: RED_FLAG_RESPONSE, chips: [] };
+  if (safety === "medical") return { text: MEDICAL_RESPONSE, chips: [] };
+
+  const pillarScore = Math.round(score.pillars[protocol.pillar].score);
+  const label = pillarName(protocol.pillar);
+  const goalStr = protocol.goalTags.slice(0, 3).join(", ");
+
+  const lines: string[] = [
+    `Du fragst, warum ich dir das Protokoll „${protocol.title}" empfehle.`,
+    "",
+    `Dein ${label}-Score liegt heute bei ${pillarScore}/100 — das Protokoll zielt genau auf diesen Bereich.`,
+    "",
+    protocol.summary,
+    "",
+    goalStr
+      ? `Ziele: ${goalStr}.`
+      : "",
+    "",
+    `Dauer: ${protocol.durationMin} Minuten — ein überschaubarer Aufwand mit messbarem Effekt auf HRV, Ruhepuls und ${label}.`,
+    "",
+    "Das Protokoll ist ein Baustein neben Schlaf, Ernährung und Bewegung — kein Ersatz für medizinische Betreuung.",
+  ];
+
+  const chips: CoachChip[] = [
+    { id: `to-protocol-${protocol.id}`, label: "Protokoll starten", icon: "play", kind: "route", value: `/protocol/${protocol.id}` } as CoachChip,
+    CHIP.toScore,
+  ];
+
+  return {
+    text: lines.filter((l, i, a) => !(l === "" && (a[i - 1] === "" || a[i - 1] === undefined))).join("\n"),
+    chips: dedupeChips(chips),
+  };
 }
 
 // ---------- rehab explanation helpers ----------

@@ -192,6 +192,21 @@ export default function PartnerScreen() {
               dark
             />
           </View>
+
+          {/* "Coach fragen" — deep-links to Chat with tailored explanation */}
+          <Pressable
+            onPress={() => {
+              tapFeedback();
+              router.push(`/(tabs)/coach?partnerId=${partner.id}` as never);
+            }}
+            style={styles.coachAskBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Coach nach dieser Empfehlung fragen"
+          >
+            <Feather name="message-circle" size={14} color="rgba(255,255,255,0.8)" />
+            <Text style={styles.coachAskTxt}>Coach fragen</Text>
+            <Feather name="arrow-right" size={13} color="rgba(255,255,255,0.5)" />
+          </Pressable>
           <Text style={styles.loopReason}>{loopReasonShort(partner, score)}</Text>
 
           <Pressable
@@ -500,6 +515,23 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     color: "rgba(255,255,255,0.7)",
     marginTop: 12,
+  },
+
+  coachAskBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 12,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    backgroundColor: "rgba(255,255,255,0.1)",
+    alignSelf: "flex-start",
+  },
+  coachAskTxt: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 13,
+    color: "rgba(255,255,255,0.85)",
   },
 
   sessionsHead: {

@@ -231,6 +231,22 @@ export default function ProtocolPlayerScreen() {
             <Feather name="play" size={18} color="#fff" />
             <Text style={styles.primaryText}>Starten</Text>
           </Pressable>
+
+          <Pressable
+            onPress={() => {
+              tapFeedback();
+              router.push(`/(tabs)/coach?protocolId=${protocol.id}` as never);
+            }}
+            style={({ pressed }) => [
+              styles.coachAskBtn,
+              { borderColor: c.border, opacity: pressed ? 0.75 : 1 },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="Coach nach diesem Protokoll fragen"
+          >
+            <Feather name="message-circle" size={15} color={c.secondary} />
+            <Text style={[styles.coachAskTxt, { color: c.secondary }]}>Coach fragen — Warum dieses Protokoll?</Text>
+          </Pressable>
         </ScrollView>
       ) : status === "done" ? (
         <View style={{ flex: 1, paddingHorizontal: 20, paddingTop: 24, paddingBottom: bottomPad, justifyContent: "center" }}>
@@ -407,6 +423,21 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
   },
   secondaryText: { fontFamily: "Inter_600SemiBold", fontSize: 16 },
+  coachAskBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignSelf: "flex-start",
+  },
+  coachAskTxt: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 13.5,
+  },
   orbWrap: { width: 260, height: 260, alignItems: "center", justifyContent: "center" },
   orb: {
     position: "absolute",

@@ -1,7 +1,8 @@
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React, { useCallback, useMemo } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import {
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -18,6 +19,8 @@ import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { useServerScore } from "@/hooks/useServerScore";
 import { buildDailyOperatingPlan } from "@/lib/dailyPlan";
+import { coachRole as resolveCoachRole, COACH_ROLE_ORDER, COACH_ROLES } from "@/lib/coach";
+import { rehabDailyRecommendation, latestEntry as rehabLatestEntry } from "@/lib/rehabEngine";
 import {
   computeDigitalTwinStatus,
   computeTwinAccuracy,
@@ -86,6 +89,10 @@ export default function HomeScreen() {
     fuelIntakes,
     workoutSessions,
     runSessions,
+    coachRole: coachRoleId,
+    setCoachRole,
+    rehabCase,
+    rehabEntries,
   } = useFoodLoop();
 
   const serverScoreRaw = useServerScore();
@@ -157,6 +164,20 @@ export default function HomeScreen() {
   }, [sources, checkin, foodLogs, fuelIntakes, workoutSessions, runSessions, today.date]);
 
   const mainDriverLabel = limitingPillar ? PILLAR_META[limitingPillar].label : "Balance";
+
+  const activeRole = useMemo(() => resolveCoachRole(coachRoleId ?? "balanced"), [coachRoleId]);
+
+  const [rolePickerOpen, setRolePickerOpen] = useState(false);
+
+  const rehabSnap = useMemo(() => {
+    if (!rehabCase?.active) return null;
+    const entry = rehabLatestEntry(rehabEntries, score.date);
+    return rehabDailyRecommendation({
+      caseType: rehabCase.type,
+      entry,
+      recoverScore: score.pillars.recover.score,
+    });
+  }, [rehabCase, rehabEntries, score.date, score.pillars.recover.score]);
 
   const bodyStatusLine = useMemo(() => {
     if (limitingPillar) {
@@ -327,6 +348,36 @@ export default function HomeScreen() {
           ))}
         </ScrollView>
 
+        {/* ── Rehab Coach card — only when a rehab case is active ── */}
+        {rehabCase?.active && rehabSnap ? (
+          <Pressable
+            onPress={() => navigate(`/(tabs)/coach?intent=ask&q=${encodeURIComponent("Warum heute nur Mobility?")}` as any)}
+            onPressIn={tapFeedback}
+            style={({ pressed }) => [
+              s.card,
+              { backgroundColor: c.surface, borderColor: c.border },
+              pressed && { opacity: 0.85 },
+            ]}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 10 }}>
+              <Feather name="shield" size={14} color={c.secondary} />
+              <Text style={[s.cardEyebrow, { color: c.tertiary }]}>REHA-COACH</Text>
+            </View>
+            <Text style={[{ fontFamily: "Inter_700Bold", fontSize: 15.5, color: c.ink, letterSpacing: -0.2 }]}>
+              {rehabSnap.headline}
+            </Text>
+            <Text style={[{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary, marginTop: 5, lineHeight: 19 }]} numberOfLines={2}>
+              {rehabSnap.rationale}
+            </Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 10 }}>
+              <Feather name="message-circle" size={13} color={c.tertiary} />
+              <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12.5, color: c.tertiary }}>
+                Warum heute nur Mobility? →
+              </Text>
+            </View>
+          </Pressable>
+        ) : null}
+
         {/* ── Coach Card ── */}
         <Pressable
           onPress={() => navigate("/(tabs)/coach")}
@@ -341,7 +392,19 @@ export default function HomeScreen() {
             <Feather name="message-circle" size={18} color={c.ink} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={s.coachTitle}>AI Coach</Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 2, flexWrap: "wrap" }}>
+              <Text style={s.coachTitle}>AI Coach</Text>
+              <Pressable
+                onPress={(e) => { e.stopPropagation(); tapFeedback(); setRolePickerOpen(true); }}
+                accessibilityRole="button"
+                accessibilityLabel={`Aktiver Modus: ${activeRole.label}. Tippen zum Wechseln.`}
+                style={({ pressed }) => [s.roleBadge, pressed && { opacity: 0.7 }]}
+              >
+                <Feather name={activeRole.icon as React.ComponentProps<typeof Feather>["name"]} size={10} color="rgba(255,255,255,0.7)" />
+                <Text style={s.roleBadgeTxt}>{activeRole.label}</Text>
+                <Feather name="chevron-down" size={9} color="rgba(255,255,255,0.5)" />
+              </Pressable>
+            </View>
             <Text style={s.coachSub} numberOfLines={2}>
               {limitingPillar
                 ? `Warum limitiert ${PILLAR_META[limitingPillar].label} meinen Score heute?`
@@ -351,6 +414,57 @@ export default function HomeScreen() {
           <Feather name="arrow-right" size={16} color="rgba(255,255,255,0.7)" />
         </Pressable>
       </ScrollView>
+
+      {/* ── Coach Mode Picker Modal ── */}
+      <Modal
+        visible={rolePickerOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setRolePickerOpen(false)}
+      >
+        <Pressable style={s.pickerOverlay} onPress={() => setRolePickerOpen(false)}>
+          <Pressable style={[s.pickerSheet, { backgroundColor: c.surface }]} onPress={() => {}}>
+            <View style={[s.pickerHandle, { backgroundColor: c.border }]} />
+            <Text style={[s.pickerTitle, { color: c.ink }]}>Coach-Modus wählen</Text>
+            <Text style={[s.pickerSub, { color: c.secondary }]}>
+              Der Modus beeinflusst, worauf dein Coach seinen Fokus legt.
+            </Text>
+            <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 400 }}>
+              {COACH_ROLE_ORDER.map((id) => {
+                const r = COACH_ROLES[id];
+                const active = id === (coachRoleId ?? "balanced");
+                return (
+                  <Pressable
+                    key={id}
+                    onPress={() => {
+                      tapFeedback();
+                      setCoachRole(id);
+                      setRolePickerOpen(false);
+                    }}
+                    style={({ pressed }) => [
+                      s.pickerRow,
+                      { borderColor: c.border },
+                      active && { backgroundColor: c.surfaceSunken },
+                      pressed && { opacity: 0.75 },
+                    ]}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: active }}
+                  >
+                    <View style={[s.pickerIconWrap, { backgroundColor: active ? c.ink : c.surfaceSunken }]}>
+                      <Feather name={r.icon as React.ComponentProps<typeof Feather>["name"]} size={15} color={active ? "#fff" : c.secondary} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[s.pickerRowLabel, { color: c.ink }]}>{r.label}</Text>
+                      <Text style={[s.pickerRowSub, { color: c.secondary }]} numberOfLines={1}>{r.short}</Text>
+                    </View>
+                    {active ? <Feather name="check" size={15} color={c.ink} /> : null}
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -495,6 +609,78 @@ const s = StyleSheet.create({
     fontSize: 15,
     color: "#fff",
     letterSpacing: -0.2,
+  },
+  roleBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "rgba(255,255,255,0.12)",
+    borderRadius: 999,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
+  roleBadgeTxt: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 10.5,
+    color: "rgba(255,255,255,0.7)",
+  },
+  pickerOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.4)",
+    justifyContent: "flex-end",
+  },
+  pickerSheet: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: 22,
+    paddingTop: 14,
+    paddingBottom: 36,
+  },
+  pickerHandle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: "center",
+    marginBottom: 20,
+  },
+  pickerTitle: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 19,
+    letterSpacing: -0.3,
+    marginBottom: 4,
+  },
+  pickerSub: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 13.5,
+    lineHeight: 20,
+    marginBottom: 16,
+  },
+  pickerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    borderRadius: 14,
+    marginBottom: 4,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  pickerIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pickerRowLabel: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 14.5,
+    letterSpacing: -0.1,
+  },
+  pickerRowSub: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 12.5,
+    marginTop: 1,
   },
   coachSub: {
     fontFamily: "Inter_400Regular",

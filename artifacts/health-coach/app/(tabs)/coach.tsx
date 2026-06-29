@@ -41,10 +41,13 @@ import {
   COACH_ROLE_ORDER,
   COACH_ROLES,
   dailySummary,
+  explainPartnerRecommendation,
   explainProductRecommendation,
+  explainProtocolRecommendation,
   generateCoachResponse,
   suggestedQuestions,
 } from "@/lib/coach";
+import { protocolProvider } from "@/lib/providers";
 import {
   currentPhase,
   latestEntry as rehabLatestEntry,
@@ -199,7 +202,7 @@ export default function CoachScreen() {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [score, coachRole, history]);
-  const { intent, productId, q } = useLocalSearchParams<{ intent?: string; productId?: string; q?: string }>();
+  const { intent, productId, partnerId, protocolId, q } = useLocalSearchParams<{ intent?: string; productId?: string; partnerId?: string; protocolId?: string; q?: string }>();
 
   // Build a compact, read-only rehab snapshot for the Coach when an active
   // case exists. This is derived purely from engine outputs — the Coach reads
@@ -236,10 +239,15 @@ export default function CoachScreen() {
   const inputRef = useRef<TextInput>(null);
   // ids created in this session animate their typing; persisted ones do not.
   const liveIds = useRef<Set<string>>(new Set()).current;
-  // guard so a deep-linked product explanation is only injected once.
+  // guard so deep-linked explanations are only injected once per id.
   const handledProduct = useRef<string | null>(null);
+  const handledPartner = useRef<string | null>(null);
+  const handledProtocol = useRef<string | null>(null);
   // Whether to auto-open the mic when the screen mounts via intent=voice.
   const voiceAutoStart = intent === "voice";
+  // Proactive entry banner — dismissible, day-keyed so it resets the next day.
+  const [proactiveDismissedDay, setProactiveDismissedDay] = React.useState<string | null>(null);
+  const proactiveDismissed = proactiveDismissedDay === today.date;
 
   useEffect(() => {
     if (intent === "ask") {
@@ -288,6 +296,66 @@ export default function CoachScreen() {
     }, 550);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [productId, shopRecommendations]);
+
+  // Deep-link: partner profile "Coach fragen" → explain that partner recommendation.
+  useEffect(() => {
+    if (!partnerId || handledPartner.current === partnerId) return;
+    const partner = demoPartners.find((p) => p.id === partnerId);
+    if (!partner) return;
+    handledPartner.current = partnerId;
+    const res = explainPartnerRecommendation(partner, score);
+    addCoachMessage({
+      id: `u_${Date.now()}`,
+      role: "user",
+      text: `Warum empfiehlst du mir ${partner.name}?`,
+      timestamp: Date.now(),
+    });
+    setThinking(true);
+    setTimeout(() => {
+      const id = `a_${Date.now()}`;
+      liveIds.add(id);
+      addCoachMessage({
+        id,
+        role: "assistant",
+        text: res.text,
+        timestamp: Date.now(),
+        chips: res.chips.length ? res.chips : undefined,
+      });
+      setThinking(false);
+      setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 60);
+    }, 550);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [partnerId]);
+
+  // Deep-link: protocol player "Coach fragen" → explain that protocol recommendation.
+  useEffect(() => {
+    if (!protocolId || handledProtocol.current === protocolId) return;
+    const protocol = protocolProvider.get(protocolId);
+    if (!protocol) return;
+    handledProtocol.current = protocolId;
+    const res = explainProtocolRecommendation(protocol, score);
+    addCoachMessage({
+      id: `u_${Date.now()}`,
+      role: "user",
+      text: `Warum empfiehlst du mir das Protokoll „${protocol.title}"?`,
+      timestamp: Date.now(),
+    });
+    setThinking(true);
+    setTimeout(() => {
+      const id = `a_${Date.now()}`;
+      liveIds.add(id);
+      addCoachMessage({
+        id,
+        role: "assistant",
+        text: res.text,
+        timestamp: Date.now(),
+        chips: res.chips.length ? res.chips : undefined,
+      });
+      setThinking(false);
+      setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 60);
+    }, 550);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [protocolId]);
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
   // useBottomTabBarHeight() returns the full rendered tab bar height including
@@ -622,6 +690,35 @@ export default function CoachScreen() {
           </>
         ) : (
           <View style={{ gap: 14 }}>
+            {/* Proactive entry banner — persists after first message, dismissible per day */}
+            {!proactiveDismissed ? (
+              <View style={[styles.proactiveBanner, { backgroundColor: c.surfaceSunken, borderColor: c.border }]}>
+                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
+                  <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 11, color: c.tertiary, letterSpacing: 1 }}>
+                    {entry.title.toUpperCase()}
+                  </Text>
+                  <Pressable
+                    onPress={() => { tapFeedback(); setProactiveDismissedDay(today.date); }}
+                    hitSlop={10}
+                    accessibilityRole="button"
+                    accessibilityLabel="Tageshinweis schließen"
+                  >
+                    <Feather name="x" size={15} color={c.tertiary} />
+                  </Pressable>
+                </View>
+                <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13.5, color: c.secondary, lineHeight: 20 }} numberOfLines={3}>
+                  {entry.response.text.split("\n")[0]}
+                </Text>
+                <Pressable
+                  onPress={() => send(entry.response.text.split("\n")[0])}
+                  style={{ marginTop: 8, alignSelf: "flex-start" }}
+                >
+                  <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12.5, color: c.ink }}>
+                    Im Chat fortsetzen →
+                  </Text>
+                </Pressable>
+              </View>
+            ) : null}
             {coachMessages.map((m) => (
               <Bubble
                 key={m.id}
@@ -930,6 +1027,11 @@ const styles = StyleSheet.create({
     shadowRadius: 22,
     shadowOffset: { width: 0, height: 8 },
     elevation: 8,
+  },
+  proactiveBanner: {
+    padding: 14,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   summaryCard: { padding: 18, borderWidth: StyleSheet.hairlineWidth },
   roleChip: {
