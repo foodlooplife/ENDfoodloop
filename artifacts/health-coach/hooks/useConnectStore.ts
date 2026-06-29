@@ -1,4 +1,5 @@
-import { useCallback, useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ConnectComment, ConnectPost } from "@/lib/types";
 
 export interface ConnectStoreState {
@@ -32,19 +33,77 @@ export interface ConnectStoreActions {
 
 export type ConnectStore = ConnectStoreState & ConnectStoreActions;
 
+const STORAGE_KEY = "foodloop_connect_v1";
+
 // demo default follows and joined clubs
-const DEFAULT_FOLLOWING = new Set(["cp-lena", "cp-tobias", "cp-mira"]);
-const DEFAULT_CLUBS = new Set(["club-runclub-munich", "club-mindful"]);
+const DEFAULT_FOLLOWING = ["cp-lena", "cp-tobias", "cp-mira"];
+const DEFAULT_CLUBS = ["club-runclub-munich", "club-mindful"];
+const DEFAULT_EVENTS = ["ev-yoga-workshop"];
+
+interface Persisted {
+  likedPosts: string[];
+  savedPosts: string[];
+  followedUsers: string[];
+  hiddenPosts: string[];
+  comments: Record<string, ConnectComment[]>;
+  joinedClubs: string[];
+  joinedEvents: string[];
+  userPosts: ConnectPost[];
+}
 
 export function useConnectStore(): ConnectStore {
   const [likedPosts, setLikedPosts] = useState<Set<string>>(new Set());
   const [savedPosts, setSavedPosts] = useState<Set<string>>(new Set());
-  const [followedUsers, setFollowedUsers] = useState<Set<string>>(DEFAULT_FOLLOWING);
+  const [followedUsers, setFollowedUsers] = useState<Set<string>>(new Set(DEFAULT_FOLLOWING));
   const [hiddenPosts, setHiddenPosts] = useState<Set<string>>(new Set());
   const [comments, setComments] = useState<Record<string, ConnectComment[]>>({});
-  const [joinedClubs, setJoinedClubs] = useState<Set<string>>(DEFAULT_CLUBS);
-  const [joinedEvents, setJoinedEvents] = useState<Set<string>>(new Set(["ev-yoga-workshop"]));
+  const [joinedClubs, setJoinedClubs] = useState<Set<string>>(new Set(DEFAULT_CLUBS));
+  const [joinedEvents, setJoinedEvents] = useState<Set<string>>(new Set(DEFAULT_EVENTS));
   const [userPosts, setUserPosts] = useState<ConnectPost[]>([]);
+
+  // track whether the initial hydration has run so we don't overwrite
+  // loaded state with stale defaults on the first persist flush
+  const hydrated = useRef(false);
+
+  // hydrate from AsyncStorage on mount
+  useEffect(() => {
+    AsyncStorage.getItem(STORAGE_KEY)
+      .then((raw) => {
+        if (!raw) return;
+        try {
+          const p: Persisted = JSON.parse(raw);
+          if (p.likedPosts) setLikedPosts(new Set(p.likedPosts));
+          if (p.savedPosts) setSavedPosts(new Set(p.savedPosts));
+          if (p.followedUsers) setFollowedUsers(new Set(p.followedUsers));
+          if (p.hiddenPosts) setHiddenPosts(new Set(p.hiddenPosts));
+          if (p.comments) setComments(p.comments);
+          if (p.joinedClubs) setJoinedClubs(new Set(p.joinedClubs));
+          if (p.joinedEvents) setJoinedEvents(new Set(p.joinedEvents));
+          if (p.userPosts) setUserPosts(p.userPosts);
+        } catch {
+          // ignore corrupt cache — keep defaults
+        }
+      })
+      .finally(() => {
+        hydrated.current = true;
+      });
+  }, []);
+
+  // persist whenever state changes (skip the very first render before hydration)
+  useEffect(() => {
+    if (!hydrated.current) return;
+    const data: Persisted = {
+      likedPosts: Array.from(likedPosts),
+      savedPosts: Array.from(savedPosts),
+      followedUsers: Array.from(followedUsers),
+      hiddenPosts: Array.from(hiddenPosts),
+      comments,
+      joinedClubs: Array.from(joinedClubs),
+      joinedEvents: Array.from(joinedEvents),
+      userPosts,
+    };
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(() => {});
+  }, [likedPosts, savedPosts, followedUsers, hiddenPosts, comments, joinedClubs, joinedEvents, userPosts]);
 
   const toggleLike = useCallback((postId: string) => {
     setLikedPosts((prev) => {
