@@ -1431,7 +1431,10 @@ export interface WidgetConfig {
 // Connect Social Health Network types
 // ============================================================
 
-/** The 14 post types in the Social Health Network feed. */
+/**
+ * The 14 post types in the Social Health Network feed.
+ * Includes system/partner types (`partner_post`, `event`) that regular users cannot author.
+ */
 export type ConnectPostType =
   | "workout"
   | "run"
@@ -1447,6 +1450,9 @@ export type ConnectPostType =
   | "event"
   | "coach_tip"
   | "partner_post";
+
+/** Post types that a regular user can author (excludes partner_post and event). */
+export type UserConnectPostType = Exclude<ConnectPostType, "partner_post" | "event">;
 
 /** Privacy level for sharing health stats on a post. */
 export type PostPrivacyLevel =
@@ -1471,10 +1477,9 @@ export interface ConnectComment {
   timeAgo: string;
 }
 
-/** A full Instagram-style social post in the Connect feed. */
-export interface ConnectPost {
+/** Fields shared by every ConnectPost variant. */
+interface ConnectPostBase {
   id: string;
-  type: ConnectPostType;
   authorId: string; // "me" for the current user, else a profile id
   authorName: string;
   authorUsername: string;
@@ -1488,12 +1493,32 @@ export interface ConnectPost {
   saveCount: number;
   timeAgo: string;
   createdAt: number;
-  partnerId?: string; // for partner_post / event posts
   challengeId?: string; // for challenge posts
   clubId?: string; // for club feed posts
   isFollowing?: boolean; // whether the viewer follows this author
   isDemo?: boolean; // seeded demo post (not user-created)
 }
+
+/**
+ * A partner-authored or event post — `partnerId` is REQUIRED so UI code can
+ * always navigate to the partner profile without a nullability guard.
+ */
+export interface PartnerConnectPost extends ConnectPostBase {
+  type: "partner_post" | "event";
+  partnerId: string;
+}
+
+/**
+ * A user-authored or coach post — `partnerId` is optional (may tag a partner
+ * studio where the activity took place, but is never structurally required).
+ */
+export interface UserConnectPost extends ConnectPostBase {
+  type: Exclude<ConnectPostType, "partner_post" | "event">;
+  partnerId?: string;
+}
+
+/** A full Instagram-style social post in the Connect feed. */
+export type ConnectPost = PartnerConnectPost | UserConnectPost;
 
 /** A story ring item in the horizontal stories row. */
 export interface ConnectStory {

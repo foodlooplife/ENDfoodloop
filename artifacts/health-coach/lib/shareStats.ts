@@ -1,7 +1,7 @@
-import type { ConnectPostType, ConnectStatItem, DayMetrics, PillarKey, ScoreResult } from "@/lib/types";
+import type { ConnectStatItem, DayMetrics, PillarKey, ScoreResult, UserConnectPostType } from "@/lib/types";
 
 export interface SharePayload {
-  type: ConnectPostType;
+  type: UserConnectPostType;
   stats: ConnectStatItem[];
   caption: string;
   contextSuggestion: string;

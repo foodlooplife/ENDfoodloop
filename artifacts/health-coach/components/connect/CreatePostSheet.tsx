@@ -12,11 +12,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { tapFeedback } from "@/components/ui";
 import { useColors } from "@/hooks/useColors";
-import type { ConnectPost, ConnectPostType, ConnectStatItem } from "@/lib/types";
+import type { ConnectPost, ConnectStatItem, UserConnectPost, UserConnectPostType } from "@/lib/types";
 import { SharePrivacySheet } from "./SharePrivacySheet";
 
 interface CreateAction {
-  id: ConnectPostType;
+  id: UserConnectPostType;
   label: string;
   icon: string;
   suggestion?: string;
@@ -40,8 +40,8 @@ interface CreatePostSheetProps {
   displayName: string;
   contextSuggestion?: string;
   showToast: (msg: string) => void;
-  /** Pre-select a post type and skip the action picker. */
-  prefilledType?: ConnectPostType;
+  /** Pre-select a post type and skip the action picker. Only user-creatable types (not partner_post or event). */
+  prefilledType?: UserConnectPostType;
   /** Stats to embed in the post (from real pillar data). */
   prefilledStats?: ConnectStatItem[];
   /** Caption hint pre-filled in the post. */
@@ -62,7 +62,7 @@ export function CreatePostSheet({
   const c = useColors();
   const insets = useSafeAreaInsets();
   const [showPrivacy, setShowPrivacy] = useState(false);
-  const [pendingType, setPendingType] = useState<ConnectPostType | null>(null);
+  const [pendingType, setPendingType] = useState<UserConnectPostType | null>(null);
   // When true the pending post uses the prefilled payload; when false (user picked a different type) defaults are used.
   const [usePrefill, setUsePrefill] = useState(false);
 
@@ -81,7 +81,7 @@ export function CreatePostSheet({
     setShowPrivacy(true);
   };
 
-  const pillarForType = (type: ConnectPostType): ConnectPost["pillar"] => {
+  const pillarForType = (type: UserConnectPostType): UserConnectPost["pillar"] => {
     if (type === "recovery" || type === "sleep") return "recover";
     if (type === "run" || type === "workout" || type === "gym_session") return "move";
     if (type === "meal" || type === "recipe") return "fuel";
@@ -92,7 +92,7 @@ export function CreatePostSheet({
   const handleConfirmPost = (level: any) => {
     if (!pendingType) return;
     const initial = displayName.charAt(0).toUpperCase() || "A";
-    const newPost: ConnectPost = {
+    const newPost: UserConnectPost = {
       id: `user-post-${Date.now()}`,
       type: pendingType,
       authorId: "me",
