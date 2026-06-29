@@ -48,11 +48,13 @@ import {
   latestEntry as rehabLatestEntry,
   rehabDailyRecommendation,
 } from "@/lib/rehabEngine";
-import { buildCoachContextDTO, streamCoachMessage } from "@/lib/coachStream";
+import { buildCoachContextDTO, extractMemoryUpdates, streamCoachMessage } from "@/lib/coachStream";
 import { coachRole as resolveCoachRole } from "@/lib/coach";
 import { buildScoreSeries } from "@/lib/scoreEngine";
 import { aiProcessingConsentGranted } from "@/lib/consentGates";
 import { CoachChip, CoachMessage } from "@/lib/types";
+
+const FREE_COACH_LIMIT = 3;
 
 function CompactRoleSelector({
   coachRole,
@@ -160,7 +162,16 @@ export default function CoachScreen() {
     rehabEntries,
     coachRole,
     setCoachRole,
+    coachMemory,
+    coachDailyUsage,
+    updateCoachMemory,
+    incrementCoachUsage,
+    demoMode,
   } = useFoodLoop();
+
+  /** Free-tier daily limit (bypassed in demo mode). */
+  const todayMsgCount = coachDailyUsage.date === today.date ? coachDailyUsage.count : 0;
+  const isAtLimit = !demoMode && todayMsgCount >= FREE_COACH_LIMIT;
 
   const plan = React.useMemo(
     () => buildDailyOperatingPlan(today, history, score, profile.primaryGoal ?? "balanced"),
@@ -295,6 +306,7 @@ export default function CoachScreen() {
         text: res.text,
         timestamp: Date.now(),
         chips: res.chips.length ? res.chips : undefined,
+        dataSources: res.dataSources,
       });
       setThinking(false);
       setTimeout(scrollEnd, 60);
@@ -306,11 +318,20 @@ export default function CoachScreen() {
   const send = (text: string) => {
     const t = text.trim();
     if (!t || thinking) return;
+    // Free-tier daily limit gate — demo mode bypasses it entirely.
+    if (isAtLimit) return;
     setLlmFailed(false);
     addCoachMessage({ id: `u_${Date.now()}`, role: "user", text: t, timestamp: Date.now() });
     setInput("");
     setThinking(true);
     setTimeout(scrollEnd, 80);
+
+    // Update daily usage counter.
+    incrementCoachUsage(today.date);
+
+    // Extract preference signals from this message and persist memory updates.
+    const memoryPatch = extractMemoryUpdates(t, coachMemory, today.date);
+    if (memoryPatch !== coachMemory) updateCoachMemory(memoryPatch);
 
     // LLM path requires sign-in AND explicit KI-Verarbeitung consent. Otherwise
     // (or on any transport / model error) we fall back to the deterministic Coach.
@@ -362,6 +383,7 @@ export default function CoachScreen() {
       roleId: coachRole,
       lifeScore,
       rehabSummary: rehabCtx ? rehabCtx.headline : null,
+      memory: coachMemory,
     });
     const extraMedicalFlags = resolveCoachRole(coachRole).extraMedicalFlags;
 
@@ -387,8 +409,11 @@ export default function CoachScreen() {
     });
 
     if (result.ok) {
-      // Attach the deterministic chips to the finished LLM answer.
-      updateCoachMessage(id, { chips: det.chips.length ? det.chips : undefined });
+      // Attach deterministic chips + dataSources to the finished LLM answer.
+      updateCoachMessage(id, {
+        chips: det.chips.length ? det.chips : undefined,
+        dataSources: det.dataSources,
+      });
       setLlmFailed(false);
       setTimeout(scrollEnd, 60);
       return;
@@ -569,6 +594,47 @@ export default function CoachScreen() {
               />
             ))}
             {thinking ? <ThinkingBubble /> : null}
+            {isAtLimit && !thinking ? (
+              <View
+                style={{
+                  backgroundColor: c.surface,
+                  borderRadius: 14,
+                  borderWidth: StyleSheet.hairlineWidth,
+                  borderColor: c.border,
+                  padding: 16,
+                  gap: 8,
+                }}
+              >
+                <Text style={{ fontFamily: "Inter_700Bold", fontSize: 15, color: c.ink, letterSpacing: -0.2 }}>
+                  3 Nachrichten heute gesendet
+                </Text>
+                <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary, lineHeight: 19 }}>
+                  Im kostenlosen Plan kannst du täglich 3 Nachrichten mit dem Coach austauschen. Upgrade auf Athlete für unbegrenzte Anfragen, Coaching-Rollen und wöchentliche Reviews.
+                </Text>
+                <Pressable
+                  onPress={() => { tapFeedback(); router.push("/profile" as any); }}
+                  style={({ pressed }) => [{
+                    marginTop: 4,
+                    backgroundColor: c.ink,
+                    borderRadius: 10,
+                    paddingVertical: 11,
+                    paddingHorizontal: 16,
+                    alignSelf: "flex-start",
+                    flexDirection: "row" as const,
+                    alignItems: "center" as const,
+                    gap: 6,
+                  }, pressed && { opacity: 0.85 }]}
+                >
+                  <Feather name="zap" size={14} color="#fff" />
+                  <Text style={{ fontFamily: "Inter_700Bold", fontSize: 14, color: "#fff" }}>
+                    Athlete werden
+                  </Text>
+                </Pressable>
+                <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary }}>
+                  Morgen früh wird dein Tageslimit zurückgesetzt.
+                </Text>
+              </View>
+            ) : null}
             {llmFailed && !thinking ? (
               <ErrorState
                 compact
@@ -624,19 +690,21 @@ export default function CoachScreen() {
               ref={inputRef}
               value={input}
               onChangeText={setInput}
-              placeholder="Frag deinen Coach…"
+              placeholder={isAtLimit ? "Tageslimit erreicht" : "Frag deinen Coach…"}
               placeholderTextColor={c.tertiary}
-              style={{ flex: 1, fontFamily: "Inter_400Regular", fontSize: 15, color: c.ink, paddingVertical: 4 }}
+              editable={!isAtLimit}
+              style={{ flex: 1, fontFamily: "Inter_400Regular", fontSize: 15, color: c.ink, paddingVertical: 4, opacity: isAtLimit ? 0.5 : 1 }}
               onSubmitEditing={() => send(input)}
               returnKeyType="send"
             />
             <Pressable
               onPress={() => send(input)}
-              style={[styles.sendBtn, { backgroundColor: input.trim() ? c.ink : c.surfaceSunken }]}
+              disabled={isAtLimit}
+              style={[styles.sendBtn, { backgroundColor: input.trim() && !isAtLimit ? c.ink : c.surfaceSunken }]}
               accessibilityRole="button"
               accessibilityLabel="Nachricht senden"
             >
-              <Feather name="arrow-up" size={18} color={input.trim() ? "#fff" : c.tertiary} />
+              <Feather name="arrow-up" size={18} color={input.trim() && !isAtLimit ? "#fff" : c.tertiary} />
             </Pressable>
           </View>
         </View>
@@ -681,6 +749,14 @@ function Bubble({
           {animate ? done.shown : message.text}
         </Text>
       </View>
+
+      {!isUser && message.dataSources?.length ? (
+        <View style={{ paddingHorizontal: 2, paddingTop: 5 }}>
+          <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary, lineHeight: 15 }}>
+            Basierend auf: {message.dataSources.join(" · ")}
+          </Text>
+        </View>
+      ) : null}
 
       {!isUser && isComplete ? (
         <View style={[styles.chipRow, { alignItems: "center" }]}>

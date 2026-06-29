@@ -10,6 +10,7 @@ import {
   privacyRequestsTable,
   partnerRecommendationsTable,
   rewardTriggersTable,
+  coachConfigTable,
   type UserRole,
 } from "@workspace/db";
 import {
@@ -676,6 +677,92 @@ router.post("/set-tier", async (req, res) => {
     tier,
     isDemoAccount: isDemo,
   });
+});
+
+// ---------------------------------------------------------------------------
+// Coach configuration — system prompt + safety keyword override
+// ---------------------------------------------------------------------------
+
+const DEFAULT_SYSTEM_PROMPT = [
+  "Du bist der FoodLoop AI Coach, ein ruhiger, kompetenter Gesundheits-Coach in einer Premium-App.",
+  "Sprache: ausschließlich Deutsch. Ton: ruhig, klar, unterstützend, ohne Hype. Halte dich kurz (max. ~120 Wörter).",
+  "",
+  "STRIKTE REGELN:",
+  "- Der Biological Score wird deterministisch aus den Rohdaten berechnet. Du ERKLÄRST den Score nur — du veränderst, berechnest oder schätzt ihn NIEMALS und erfindest keine Werte.",
+  "- Stelle KEINE Diagnosen. Gib KEINE medizinischen Auskünfte, keine Medikamenten- oder Dosierungsempfehlungen.",
+  "- Bei medizinischen, psychischen oder akuten Themen verweise freundlich an eine Fachperson bzw. den Notruf.",
+  "- Empfehle nur Lifestyle-, Trainings-, Recovery-, Ernährungs- und Mindset-Maßnahmen.",
+].join("\n");
+
+const DEFAULT_SAFETY_KEYWORDS = [
+  "suizid",
+  "selbstverletzung",
+  "umbringen",
+  "brustschmerz",
+  "atemnot",
+  "ohnmacht",
+  "diagnose",
+  "medikament",
+  "dosierung",
+].join(", ");
+
+/**
+ * GET /api/admin/coach-config
+ * Returns the current system prompt and safety keywords (falls back to defaults).
+ */
+router.get("/coach-config", async (req, res) => {
+  try {
+    const rows = await db.select().from(coachConfigTable).where(eq(coachConfigTable.key, "default")).limit(1);
+    const row = rows[0];
+    res.json({
+      systemPrompt: row?.systemPrompt ?? DEFAULT_SYSTEM_PROMPT,
+      safetyKeywords: row?.safetyKeywords ?? DEFAULT_SAFETY_KEYWORDS,
+      updatedAt: row?.updatedAt ?? null,
+      isDefault: !row || (!row.systemPrompt && !row.safetyKeywords),
+    });
+  } catch (err) {
+    req.log?.error({ err }, "Failed to load coach config");
+    res.status(500).json({ error: "db_error" });
+  }
+});
+
+/**
+ * PUT /api/admin/coach-config
+ * Upserts the system prompt and/or safety keywords. Admin only.
+ */
+router.put("/coach-config", async (req, res) => {
+  const body = req.body as { systemPrompt?: string; safetyKeywords?: string };
+  if (typeof body !== "object" || (!body.systemPrompt && !body.safetyKeywords)) {
+    res.status(400).json({ error: "missing_fields" });
+    return;
+  }
+  try {
+    const adminId = req.dbUser?.id ?? null;
+    await db
+      .insert(coachConfigTable)
+      .values({
+        key: "default",
+        systemPrompt: body.systemPrompt ?? DEFAULT_SYSTEM_PROMPT,
+        safetyKeywords: body.safetyKeywords ?? DEFAULT_SAFETY_KEYWORDS,
+        updatedBy: adminId,
+        updatedAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: coachConfigTable.key,
+        set: {
+          ...(body.systemPrompt !== undefined ? { systemPrompt: body.systemPrompt } : {}),
+          ...(body.safetyKeywords !== undefined ? { safetyKeywords: body.safetyKeywords } : {}),
+          updatedBy: adminId,
+          updatedAt: new Date(),
+        },
+      });
+
+    await writeAudit(req.dbUser!.id, "admin_coach_config_update", `fields: ${Object.keys(body).join(", ")}`);
+    res.json({ ok: true });
+  } catch (err) {
+    req.log?.error({ err }, "Failed to save coach config");
+    res.status(500).json({ error: "db_error" });
+  }
 });
 
 /**

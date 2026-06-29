@@ -12,6 +12,7 @@ import ModerationPage from "@/pages/moderation";
 import PrivacyPage from "@/pages/privacy";
 import FlagsPage from "@/pages/flags";
 import RewardsPage from "@/pages/rewards";
+import CoachConfigPage from "@/pages/coach";
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -73,6 +74,7 @@ function AdminRouter() {
         <Route path="/privacy" component={PrivacyPage} />
         <Route path="/flags" component={FlagsPage} />
         <Route path="/rewards" component={RewardsPage} />
+        <Route path="/coach" component={CoachConfigPage} />
       </Switch>
     </AdminLayout>
   );

@@ -17,3 +17,4 @@ export * from "./partnerRecommendations";
 export * from "./rewardTriggers";
 export * from "./partnerApplications";
 export * from "./adminPartnerNotes";
+export * from "./coachConfig";

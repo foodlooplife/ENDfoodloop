@@ -199,21 +199,54 @@ export default function PillarDetailScreen() {
             {proto.rationale}
           </Text>
 
-          <Pressable
-            onPress={() => {
-              tapFeedback();
-              router.push(proto.cta.href as any);
-            }}
-            style={({ pressed }) => [
-              styles.primaryAction,
-              pressed && { opacity: 0.85 },
-            ]}
-          >
-            <Text style={{ fontFamily: "Inter_700Bold", fontSize: 15, color: c.ink, letterSpacing: -0.2 }}>
-              {proto.cta.label}
-            </Text>
-            <Feather name="arrow-right" size={15} color={c.ink} />
-          </Pressable>
+          <View style={{ flexDirection: "row", gap: 8, marginTop: 12 }}>
+            <Pressable
+              onPress={() => {
+                tapFeedback();
+                router.push(proto.cta.href as any);
+              }}
+              style={({ pressed }) => [
+                styles.primaryAction,
+                { flex: 1 },
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Text style={{ fontFamily: "Inter_700Bold", fontSize: 14, color: c.ink, letterSpacing: -0.2 }}>
+                {proto.cta.label}
+              </Text>
+              <Feather name="arrow-right" size={14} color={c.ink} />
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                tapFeedback();
+                const PILLAR_COACH_QUESTIONS: Record<string, string> = {
+                  recover: "Warum ist mein Schlaf und HRV heute so?",
+                  move: "Wie plane ich heute mein Training und Load?",
+                  fuel: "Wie erreiche ich heute mein Protein- und Ernährungsziel?",
+                  mind: "Wie senke ich heute Stress und verbessere meinen Fokus?",
+                };
+                const q = PILLAR_COACH_QUESTIONS[pk] ?? "Erkläre mir diese Säule.";
+                router.push({ pathname: "/(tabs)/coach", params: { intent: "ask", q } } as any);
+              }}
+              style={({ pressed }) => [
+                {
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 6,
+                  paddingVertical: 11,
+                  paddingHorizontal: 14,
+                  borderRadius: 10,
+                  backgroundColor: "rgba(255,255,255,0.14)",
+                },
+                pressed && { opacity: 0.75 },
+              ]}
+            >
+              <Feather name="message-circle" size={14} color="#fff" />
+              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: "#fff" }}>
+                Coach fragen
+              </Text>
+            </Pressable>
+          </View>
         </View>
 
         {/* ── Share button ── */}

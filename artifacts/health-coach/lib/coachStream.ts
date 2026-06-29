@@ -10,6 +10,8 @@
 // explanatory text back.
 
 import type {
+  CoachDailyUsage,
+  CoachMemory,
   CoachRoleId,
   LifeScoreResult,
   ScoreResult,
@@ -41,6 +43,56 @@ export interface CoachContextDTO {
   lifeScoreSummary?: string | null;
   rehabSummary?: string | null;
   note?: string | null;
+  /** Serialised CoachMemory summary — prepended to the system prompt. */
+  memorySummary?: string | null;
+}
+
+/** Render stored CoachMemory as a compact German briefing block. */
+export function buildMemorySummary(memory: CoachMemory | null | undefined): string | null {
+  if (!memory) return null;
+  const lines: string[] = [];
+  if (memory.preferredTrainingTime)
+    lines.push(`Bevorzugte Trainingszeit: ${memory.preferredTrainingTime}.`);
+  if (memory.nutritionStyle)
+    lines.push(`Ernährungsstil: ${memory.nutritionStyle}.`);
+  if (memory.injuries?.length)
+    lines.push(`Bekannte Beschwerden: ${memory.injuries.join(", ")}.`);
+  if (memory.motivationStyle)
+    lines.push(`Motivationsstil: ${memory.motivationStyle}.`);
+  if (memory.notes?.length)
+    lines.push(...memory.notes.map((n) => `Hinweis: ${n}`));
+  return lines.length ? lines.join("\n") : null;
+}
+
+/** Extract CoachMemory updates from a conversation turn (heuristic, deterministic). */
+export function extractMemoryUpdates(
+  question: string,
+  memory: CoachMemory,
+  today: string,
+): CoachMemory {
+  const q = question.toLowerCase();
+  const patch: Partial<CoachMemory> = {};
+
+  if (/trainier\w* (morgens|am morgen|früh)/i.test(q) || /morgens\w* (trainier|sport|gym)/i.test(q))
+    patch.preferredTrainingTime = "morgens";
+  else if (/trainier\w* (abends|am abend)/i.test(q) || /abends\w* (trainier|sport|gym)/i.test(q))
+    patch.preferredTrainingTime = "abends";
+  else if (/trainier\w* (mittags|am mittag)/i.test(q))
+    patch.preferredTrainingTime = "mittags";
+
+  if (/vegan|pflanzenbasiert/i.test(q)) patch.nutritionStyle = "pflanzenbasiert";
+  else if (/proteinreich|viel protein|high.?protein/i.test(q)) patch.nutritionStyle = "proteinreich";
+  else if (/mediterran/i.test(q)) patch.nutritionStyle = "mediterran";
+  else if (/keto|low.?carb/i.test(q)) patch.nutritionStyle = "low-carb";
+
+  if (/ich mag zahlen|daten.*motivier|statistik/i.test(q)) patch.motivationStyle = "zahlen";
+  else if (/gemeinschaft|gruppe.*motivier|zusammen trainier/i.test(q)) patch.motivationStyle = "gemeinschaft";
+  else if (/wettkampf|rennen.*ziel|turnier/i.test(q)) patch.motivationStyle = "wettkampf";
+  else if (/gefühl|wie ich mich fühl/i.test(q)) patch.motivationStyle = "gefühl";
+
+  const hasChange = Object.keys(patch).length > 0;
+  if (!hasChange) return memory;
+  return { ...memory, ...patch, updatedAt: today };
 }
 
 /**
@@ -53,8 +105,9 @@ export function buildCoachContextDTO(opts: {
   roleId: CoachRoleId;
   lifeScore?: LifeScoreResult | null;
   rehabSummary?: string | null;
+  memory?: CoachMemory | null;
 }): CoachContextDTO {
-  const { score, profile, roleId, lifeScore, rehabSummary } = opts;
+  const { score, profile, roleId, lifeScore, rehabSummary, memory } = opts;
   const role = resolveRole(roleId);
 
   return {
@@ -83,6 +136,7 @@ export function buildCoachContextDTO(opts: {
       ? `Life Score ${Math.round(lifeScore.total)}/100 (${lifeScore.category}).`
       : null,
     rehabSummary: rehabSummary ?? null,
+    memorySummary: buildMemorySummary(memory),
   };
 }
 

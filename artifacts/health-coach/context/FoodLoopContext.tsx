@@ -103,6 +103,8 @@ import {
   AuditEntry,
   Booking,
   CartLine,
+  CoachDailyUsage,
+  CoachMemory,
   CoachMessage,
   CoachRoleId,
   ChallengeCheckin,
@@ -187,6 +189,8 @@ interface FoodLoopState {
   audit: AuditEntry[];
   coachMessages: CoachMessage[];
   coachRole: CoachRoleId;
+  coachMemory: CoachMemory;
+  coachDailyUsage: CoachDailyUsage;
   cart: CartLine[];
   purchases: PurchaseEvent[];
   productUsage: ProductUsageEvent[];
@@ -301,6 +305,8 @@ interface FoodLoopState {
   updateCoachMessage: (id: string, patch: Partial<CoachMessage>) => void;
   clearCoach: () => void;
   setCoachRole: (role: CoachRoleId) => void;
+  updateCoachMemory: (patch: Partial<CoachMemory>) => void;
+  incrementCoachUsage: (date: string) => void;
   addToCart: (id: string, qty?: number) => void;
   setCartQty: (id: string, qty: number) => void;
   removeFromCart: (id: string) => void;
@@ -427,6 +433,8 @@ interface Persisted {
   recoveryConfig: RecoveryConfig;
   recoveryLogs: RecoveryWindowLog[];
   coachRole: CoachRoleId;
+  coachMemory: CoachMemory;
+  coachDailyUsage: CoachDailyUsage;
   autopilotEnabled: boolean;
   autopilotDecisions: AutopilotDecision[];
   demoMode: boolean;
@@ -457,6 +465,11 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   );
   const [recoveryLogs, setRecoveryLogs] = useState<RecoveryWindowLog[]>([]);
   const [demoMode, setDemoModeState] = useState(false);
+  const [coachMemory, setCoachMemory] = useState<CoachMemory>({});
+  const [coachDailyUsage, setCoachDailyUsage] = useState<CoachDailyUsage>({
+    date: "",
+    count: 0,
+  });
   const [autopilotEnabled, setAutopilotEnabledState] = useState(false);
   const [selectedTier, setSelectedTierState] = useState<EntitlementTier>(
     TEST_PHASE_FREE_PLANS ? "athlete" : "free",
@@ -925,6 +938,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
             setRecoveryConfig({ ...DEFAULT_RECOVERY_CONFIG, ...p.recoveryConfig });
           if (p.recoveryLogs?.length) setRecoveryLogs(p.recoveryLogs);
           if (p.coachRole) setCoachRoleState(p.coachRole);
+          if (p.coachMemory) setCoachMemory(p.coachMemory);
+          if (p.coachDailyUsage) setCoachDailyUsage(p.coachDailyUsage);
           if (typeof p.demoMode === "boolean") setDemoModeState(p.demoMode);
           if (typeof p.autopilotEnabled === "boolean")
             setAutopilotEnabledState(p.autopilotEnabled);
@@ -1051,6 +1066,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         recoveryConfig,
         recoveryLogs,
         coachRole,
+        coachMemory,
+        coachDailyUsage,
         demoMode,
         autopilotEnabled,
         autopilotDecisions,
@@ -1061,7 +1078,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       };
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(() => {});
     },
-    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealFavorites, fuelIntakes, weightLogs, workoutSessions, runSessions, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, demoMode, autopilotEnabled, autopilotDecisions, selectedTier, subscriptionStatus, isTestPlan],
+    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealFavorites, fuelIntakes, weightLogs, workoutSessions, runSessions, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, selectedTier, subscriptionStatus, isTestPlan],
   );
 
   const submitCheckin = useCallback(
@@ -1519,6 +1536,39 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       setCoachRoleState(role);
       setCoachMessages([]);
       persist({ coachRole: role });
+    },
+    [persist],
+  );
+
+  /**
+   * Merge a partial update into the durable CoachMemory and persist it.
+   * Called after each conversation turn where preferences are detected.
+   */
+  const updateCoachMemory = useCallback(
+    (patch: Partial<CoachMemory>) => {
+      setCoachMemory((prev) => {
+        const next: CoachMemory = { ...prev, ...patch, updatedAt: new Date().toISOString().slice(0, 10) };
+        persist({ coachMemory: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  /**
+   * Increment today's Coach message counter. Automatically resets when the
+   * date changes so the limit is strictly per calendar day.
+   */
+  const incrementCoachUsage = useCallback(
+    (date: string) => {
+      setCoachDailyUsage((prev) => {
+        const next: CoachDailyUsage = {
+          date,
+          count: prev.date === date ? prev.count + 1 : 1,
+        };
+        persist({ coachDailyUsage: next });
+        return next;
+      });
     },
     [persist],
   );
@@ -2488,6 +2538,10 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     updateCoachMessage,
     clearCoach,
     setCoachRole,
+    coachMemory,
+    coachDailyUsage,
+    updateCoachMemory,
+    incrementCoachUsage,
     addToCart,
     setCartQty,
     removeFromCart,

@@ -99,14 +99,20 @@ export function safetyResponse(verdict: "red" | "medical"): string {
 /**
  * Builds the chat message array for a Coach completion. The userText is omitted
  * for non-message tasks (daily-plan / check-in / weekly-review).
+ * Pass `systemPromptOverride` to inject a custom prefix from the admin config DB.
  */
 export function buildMessages(
   task: CoachTask,
   ctx: CoachContext,
   userText?: string,
+  systemPromptOverride?: string | null,
 ): Array<{ role: "system" | "user"; content: string }> {
+  const basePrompt = buildSystemPrompt(task);
+  const systemContent = systemPromptOverride
+    ? `${systemPromptOverride.trim()}\n\n${basePrompt}`
+    : basePrompt;
   const messages: Array<{ role: "system" | "user"; content: string }> = [
-    { role: "system", content: buildSystemPrompt(task) },
+    { role: "system", content: systemContent },
     { role: "user", content: `Kontext (pseudonymisiert):\n${buildContextMessage(ctx)}` },
   ];
   if (userText && userText.trim()) {

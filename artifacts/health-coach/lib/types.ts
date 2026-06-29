@@ -600,6 +600,33 @@ export interface CoachMessage {
   text: string;
   timestamp: number;
   chips?: CoachChip[];
+  /** Compact labels of which data sources informed this reply (e.g. ["Schlaf", "HRV"]). */
+  dataSources?: string[];
+}
+
+/**
+ * Durable user preferences the Coach carries across conversations.
+ * All fields are optional — the Coach merges what it learns over time.
+ */
+export interface CoachMemory {
+  /** e.g. "morgens", "mittags", "abends" */
+  preferredTrainingTime?: string;
+  /** e.g. "proteinreich", "pflanzenbasiert", "mediterran" */
+  nutritionStyle?: string;
+  /** Body areas with recurring issues e.g. ["linkes Knie"] */
+  injuries?: string[];
+  /** e.g. "zahlen", "gefühl", "gemeinschaft", "wettkampf" */
+  motivationStyle?: string;
+  /** Short free-form notes derived from conversations */
+  notes?: string[];
+  /** ISO date of last update */
+  updatedAt?: string;
+}
+
+/** Daily Coach usage tracker — resets automatically on date rollover. */
+export interface CoachDailyUsage {
+  date: string;
+  count: number;
 }
 
 /** Selectable AI Coach personas/modes. "balanced" is the neutral default. */

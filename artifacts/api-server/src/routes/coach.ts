@@ -12,6 +12,8 @@ import {
   GetCoachCheckInBody,
   GetCoachWeeklyReviewBody,
 } from "@workspace/api-zod";
+import { db, coachConfigTable } from "@workspace/db";
+import { eq } from "drizzle-orm";
 import { logger } from "../lib/logger";
 import { requireAuth } from "../lib/auth";
 import { requireEntitlement } from "../lib/billing";
@@ -151,12 +153,21 @@ router.post("/message", requireConsent("ai_processing"), async (req, res) => {
     return;
   }
 
+  // Fetch admin-editable system prompt override (best-effort, never blocks).
+  let systemPromptOverride: string | null = null;
+  try {
+    const [cfg] = await db.select().from(coachConfigTable).where(eq(coachConfigTable.key, "default")).limit(1);
+    systemPromptOverride = cfg?.systemPrompt ?? null;
+  } catch {
+    // DB miss is non-fatal; fall back to the hardcoded prompt.
+  }
+
   try {
     const stream = await openai.chat.completions.create({
       model: COACH_MODEL,
       max_completion_tokens: 8192,
       stream: true,
-      messages: buildMessages("message", body.context as CoachContext, body.question),
+      messages: buildMessages("message", body.context as CoachContext, body.question, systemPromptOverride),
     });
 
     let full = "";

@@ -33,6 +33,8 @@ export { RED_FLAG_RESPONSE, MEDICAL_RESPONSE };
 export interface CoachResponse {
   text: string;
   chips: CoachChip[];
+  /** Compact labels of the data inputs that shaped this reply (shown as transparency line). */
+  dataSources?: string[];
 }
 
 // Reusable inline actions for Coach replies.
@@ -775,6 +777,39 @@ function rehabExplanationReply(rehab: RehabCoachContext, score: ScoreResult): Co
  * the deterministic body is built, then the active role's lead is prefixed so
  * the reply references the persona. Same role + same inputs → same structure.
  */
+/**
+ * Derive compact data-source labels from the question intent and active score.
+ * These are shown as a transparency line under each Coach reply.
+ */
+function deriveDataSources(q: string, score: ScoreResult, hasRehab: boolean): string[] {
+  const sources = new Set<string>(["Biological Score"]);
+  const ql = q.toLowerCase();
+
+  if (ql.includes("schlaf") || ql.includes("hrv") || ql.includes("recover") || ql.includes("nacht"))
+    sources.add("Schlaf & HRV");
+  if (ql.includes("trainier") || ql.includes("workout") || ql.includes("load") || ql.includes("move"))
+    sources.add("Trainingslog");
+  if (ql.includes("protein") || ql.includes("essen") || ql.includes("kalorien") || ql.includes("fuel") || ql.includes("makro"))
+    sources.add("Ernährungslog");
+  if (ql.includes("stress") || ql.includes("fokus") || ql.includes("mind") || ql.includes("burn"))
+    sources.add("Stressmarker");
+  if (ql.includes("suppleme") || ql.includes("produkt") || ql.includes("shop"))
+    sources.add("Supplement-Daten");
+  if (hasRehab || ql.includes("reha") || ql.includes("verletz"))
+    sources.add("Reha-Protokoll");
+
+  // Always show the limiting pillar as a source
+  const pillars = score.pillars;
+  const limiting = (["recover", "move", "fuel", "mind"] as const)
+    .reduce((a, b) => pillars[a].score < pillars[b].score ? a : b);
+  const PILLAR_LABELS: Record<string, string> = {
+    recover: "Recover", move: "Move", fuel: "Fuel", mind: "Mind",
+  };
+  sources.add(`Pillar: ${PILLAR_LABELS[limiting]}`);
+
+  return [...sources];
+}
+
 export function generateCoachResponse(
   question: string,
   score: ScoreResult,
@@ -787,10 +822,14 @@ export function generateCoachResponse(
   const safety = checkSafety(question, roleId);
   if (safety === "red") return { text: RED_FLAG_RESPONSE, chips: [] };
   if (safety === "medical") return { text: MEDICAL_RESPONSE, chips: [] };
-  return decorateWithRole(
+  const base = decorateWithRole(
     buildBaseResponse(question, score, partners, shopRecs, roleId, life, rehabCtx),
     roleId,
   );
+  return {
+    ...base,
+    dataSources: deriveDataSources(question, score, !!rehabCtx),
+  };
 }
 
 /** The deterministic reply body (safety already cleared by the caller). */
