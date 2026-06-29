@@ -49,6 +49,17 @@ export const CONSENT_CATALOG: ConsentCatalogEntry[] = [
    */
   { consentType: "account_notifications", block: "K", title: "Konto-Benachrichtigungen", purpose: "Transaktionale E-Mails: Zahlungen, Abonnement-Änderungen, Sicherheitshinweise", required: false, defaultGranted: true },
   { consentType: "digital_twin", block: "L", title: "Digitaler Zwilling", purpose: "Körper­modell, pillar­übergreifende Muster & Szenarien — nur auf deinem Gerät verarbeitet", required: false, defaultGranted: false },
+  /**
+   * M — Klinische Daten (clinical_data)
+   *
+   * Governs ingestion and storage of clinical-grade health data: CGM glucose
+   * time-series (Dexcom / Abbott LibreLink), manually entered laboratory
+   * results (vitamin D, LDL, HbA1c, CRP, ferritin, B12, TSH), and EKG
+   * point measurements. Stored in `clinical_lab_entries` and indexed into
+   * `daily_health_summary` via the standard ingestion pipeline. defaultGranted
+   * false — users must explicitly opt in before any clinical data is stored.
+   */
+  { consentType: "clinical_data", block: "M", title: "Klinische Daten", purpose: "CGM-Glukose, Laborwerte & EKG — nur für dich sichtbar, nie geteilt", required: false, defaultGranted: false },
 ];
 
 export const CONSENT_TYPES = CONSENT_CATALOG.map((c) => c.consentType);

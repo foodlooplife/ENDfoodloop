@@ -39,6 +39,15 @@ function blankSummary(overrides: Partial<DailyHealthSummary> = {}): DailyHealthS
     recoveryIndex: null,
     stressIndex: null,
     dataQualityScore: 0,
+    bloodGlucose: null,
+    labVitaminD: null,
+    labLdl: null,
+    labHba1c: null,
+    labCrp: null,
+    labFerritin: null,
+    labVitaminB12: null,
+    labTsh: null,
+    ekgRestingHr: null,
     ...overrides,
   };
 }
@@ -240,6 +249,15 @@ describe("server / app parity: summaryToDayMetrics → computeScore equals direc
     recoveryIndex: 80,
     stressIndex: 25,
     dataQualityScore: 1,
+    bloodGlucose: null,
+    labVitaminD: null,
+    labLdl: null,
+    labHba1c: null,
+    labCrp: null,
+    labFerritin: null,
+    labVitaminB12: null,
+    labTsh: null,
+    ekgRestingHr: null,
   };
 
   function makeHistory(template: DayMetrics, n = 28): DayMetrics[] {

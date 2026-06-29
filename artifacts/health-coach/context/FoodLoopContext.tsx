@@ -1,3 +1,4 @@
+import { useAuth } from "@clerk/expo";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { STORAGE_KEY } from "@/lib/syncStorageKey";
 import React, {
@@ -506,6 +507,7 @@ interface Persisted {
 const DEMO_WEATHER_COORDS = { lat: 48.137, lng: 11.576 };
 
 export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
+  const { getToken } = useAuth();
   const baseHistory = useMemo(() => generateHistory(), []);
 
   // Location is requested on-demand only (not on cold start). When granted the
@@ -1476,13 +1478,38 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
 
   const addLabEntry = useCallback(
     (e: Omit<LabEntry, "id">) => {
+      const localId = Math.random().toString(36).slice(2, 10);
       setLabEntries((prev) => {
-        const next = [...prev, { ...e, id: Math.random().toString(36).slice(2, 10) }];
+        const next = [...prev, { ...e, id: localId }];
         persist({ labEntries: next });
         return next;
       });
+      // Fire-and-forget: persist to server health pipeline when available.
+      // Uses the Clerk auth token so the requireAuth middleware accepts the call.
+      // Failures are silent — local state is the source of truth for the app.
+      const domain = typeof process !== "undefined" ? process.env?.EXPO_PUBLIC_DOMAIN ?? "" : "";
+      if (domain && e.metricKey && e.value != null) {
+        getToken()
+          .then((token) => {
+            const headers: Record<string, string> = { "Content-Type": "application/json" };
+            if (token) headers["Authorization"] = `Bearer ${token}`;
+            return fetch(`https://${domain}/api/health/lab/entries`, {
+              method: "POST",
+              headers,
+              body: JSON.stringify({
+                metricKey: e.metricKey,
+                label: e.label,
+                unit: e.unit,
+                value: e.value,
+                date: e.date ?? new Date().toISOString().slice(0, 10),
+                source: e.source ?? "manual",
+              }),
+            });
+          })
+          .catch(() => {});
+      }
     },
-    [persist],
+    [persist, getToken],
   );
 
   const removeLabEntry = useCallback(

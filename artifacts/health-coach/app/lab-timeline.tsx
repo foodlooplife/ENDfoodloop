@@ -1,6 +1,9 @@
+import { useAuth } from "@clerk/expo";
 import { Feather } from "@expo/vector-icons";
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import {
+  Alert,
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -17,24 +20,26 @@ import { withAlpha } from "@/components/ui";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { buildLabSections, buildLabSummary, buildLabTimeline } from "@/lib/labTimeline";
+import { clinicalDataConsentGranted } from "@/lib/consentGates";
 import { LabEntry, LabMetricCategory } from "@/lib/types";
 
 const SECTION_META: Record<LabMetricCategory, { title: string; subtitle: string }> = {
   vitals: { title: "Vitalwerte", subtitle: "Direkt aus deinem Health Graph" },
   body: { title: "Körper", subtitle: "Gewicht & Körperzusammensetzung" },
-  lab: { title: "Laborwerte (Demo)", subtitle: "Deterministisch abgeleitet · nicht real" },
+  lab: { title: "Laborwerte (Demo)", subtitle: "Deterministisch abgeleitet · nicht klinisch validiert" },
 };
 const SECTION_ORDER: LabMetricCategory[] = ["vitals", "body", "lab"];
 
 const LAB_PRESETS = [
-  { key: "vitaminD",    label: "Vitamin D",          unit: "ng/ml",   hint: "Normalwert 30–100" },
-  { key: "cholesterol", label: "LDL-Cholesterin",    unit: "mg/dl",   hint: "Ziel < 100" },
-  { key: "glucose",     label: "Nüchternglukose",    unit: "mg/dl",   hint: "Normalwert 70–99" },
-  { key: "inflammation",label: "hs-CRP",             unit: "mg/l",    hint: "Ziel < 1,0" },
-  { key: "ferritin",    label: "Ferritin",           unit: "μg/l",    hint: "Ziel 20–300" },
-  { key: "vitaminB12",  label: "Vitamin B12",        unit: "pmol/l",  hint: "Normalwert > 148" },
-  { key: "tsh",         label: "TSH",                unit: "mU/l",    hint: "Normalwert 0,4–4,0" },
-  { key: "hba1c",       label: "HbA1c",              unit: "mmol/mol",hint: "Ziel < 39" },
+  { key: "vitaminD",    label: "Vitamin D",          unit: "ng/ml",   metricKey: "lab_vitamin_d",   hint: "Normalwert 30–100" },
+  { key: "cholesterol", label: "LDL-Cholesterin",    unit: "mg/dl",   metricKey: "lab_ldl",         hint: "Ziel < 100" },
+  { key: "glucose",     label: "Nüchternglukose",    unit: "mg/dl",   metricKey: "blood_glucose",   hint: "Normalwert 70–99" },
+  { key: "inflammation",label: "hs-CRP",             unit: "mg/l",    metricKey: "lab_crp",         hint: "Ziel < 1,0" },
+  { key: "ferritin",    label: "Ferritin",           unit: "μg/l",    metricKey: "lab_ferritin",    hint: "Ziel 20–300" },
+  { key: "vitaminB12",  label: "Vitamin B12",        unit: "pmol/l",  metricKey: "lab_vitamin_b12", hint: "Normalwert > 148" },
+  { key: "tsh",         label: "TSH",                unit: "mU/l",    metricKey: "lab_tsh",         hint: "Normalwert 0,4–4,0" },
+  { key: "hba1c",       label: "HbA1c",              unit: "mmol/mol",metricKey: "lab_hba1c",       hint: "Ziel < 39" },
+  { key: "ekg_hr",      label: "EKG Ruhe-HF",        unit: "bpm",     metricKey: "ekg_resting_hr",  hint: "Ziel 50–80" },
 ] as const;
 
 function todayISO() {
@@ -50,7 +55,10 @@ function formatEntryDate(d: string) {
 export default function LabTimelineScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const { history, labEntries, addLabEntry, removeLabEntry } = useFoodLoop();
+  const { history, labEntries, addLabEntry, removeLabEntry, consents } = useFoodLoop();
+  const { getToken } = useAuth();
+
+  const clinicalConsent = clinicalDataConsentGranted(consents);
 
   const metrics = useMemo(() => buildLabTimeline(history), [history]);
   const summary = useMemo(() => buildLabSummary(metrics), [metrics]);
@@ -78,9 +86,43 @@ export default function LabTimelineScreen() {
     if (isNaN(val)) { setSaveErr("Bitte eine gültige Zahl eingeben."); return; }
     if (!dateText.match(/^\d{4}-\d{2}-\d{2}$/)) { setSaveErr("Datum im Format JJJJ-MM-TT eingeben."); return; }
     const preset = LAB_PRESETS[selPreset];
-    addLabEntry({ key: preset.key, label: preset.label, unit: preset.unit, value: val, date: dateText });
+    addLabEntry({
+      key: preset.key,
+      label: preset.label,
+      unit: preset.unit,
+      value: val,
+      date: dateText,
+      metricKey: preset.metricKey,
+      source: "manual",
+    });
     setShowModal(false);
   };
+
+  const connectCGM = useCallback(async (provider: "dexcom" | "abbott") => {
+    const domain = process.env.EXPO_PUBLIC_DOMAIN ?? "";
+    if (!domain) {
+      Alert.alert("Nicht verfügbar", "CGM-Verbindung ist nur in der installierten App verfügbar.");
+      return;
+    }
+    try {
+      const token = await getToken();
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+      const res = await fetch(`https://${domain}/api/health/oauth/url?provider=${provider}`, { headers });
+      if (!res.ok) {
+        Alert.alert("Fehler", "CGM-OAuth-URL konnte nicht abgerufen werden. Bitte erneut versuchen.");
+        return;
+      }
+      const data = await res.json() as { url?: string };
+      if (data.url) {
+        await Linking.openURL(data.url);
+      } else {
+        Alert.alert("Nicht verfügbar", "OAuth-URL für diesen Anbieter ist noch nicht eingerichtet.");
+      }
+    } catch {
+      Alert.alert("Fehler", "Verbindung fehlgeschlagen. Bitte Netzwerk prüfen und erneut versuchen.");
+    }
+  }, [getToken]);
 
   const grouped = useMemo(() => {
     const map = new Map<string, LabEntry[]>();
@@ -149,6 +191,61 @@ export default function LabTimelineScreen() {
           );
         })}
 
+        {/* ── CGM-Verbindung ─────────────────────────────────────────────── */}
+        <View style={{ marginTop: 32 }}>
+          <Text style={{ fontFamily: "Inter_700Bold", fontSize: 20, color: c.ink, letterSpacing: -0.3 }}>
+            Kontinuierliche Glukose (CGM)
+          </Text>
+          <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.tertiary, marginTop: 2, marginBottom: 14 }}>
+            Echtzeitdaten von Dexcom oder Abbott LibreLink
+          </Text>
+
+          {!clinicalConsent ? (
+            <View style={[styles.consentBanner, { borderColor: c.border, backgroundColor: c.surface }]}>
+              <Feather name="lock" size={18} color={c.secondary} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: c.ink }}>
+                  Datenschutz: Klinische Daten (Block M)
+                </Text>
+                <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary, marginTop: 3, lineHeight: 18 }}>
+                  Aktiviere „Klinische Daten" in den Einstellungen um CGM, Laborwerte und EKG zu verknüpfen.
+                </Text>
+              </View>
+            </View>
+          ) : (
+            <View style={{ gap: 10 }}>
+              {(["dexcom", "abbott"] as const).map((provider) => (
+                <View key={provider} style={[styles.cgmCard, { borderColor: c.border, backgroundColor: c.surface }]}>
+                  <View style={{ flex: 1 }}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                      <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: c.ink }}>
+                        {provider === "dexcom" ? "Dexcom G7 / G6" : "Abbott FreeStyle Libre"}
+                      </Text>
+                      <View style={[styles.demoBadge, { backgroundColor: c.border }]}>
+                        <Text style={{ fontFamily: "Inter_500Medium", fontSize: 10, color: c.secondary }}>DEMO</Text>
+                      </View>
+                    </View>
+                    <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary, marginTop: 3 }}>
+                      {provider === "dexcom"
+                        ? "OAuth 2.0 · mg/dL · 5-Minuten-Intervall"
+                        : "LibreLinkUp API · mmol/L → mg/dL · 15-Min-Scan"}
+                    </Text>
+                  </View>
+                  <Pressable
+                    style={({ pressed }) => [
+                      styles.connectBtn,
+                      { backgroundColor: c.ink, opacity: pressed ? 0.75 : 1 },
+                    ]}
+                    onPress={() => connectCGM(provider)}
+                  >
+                    <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: "#fff" }}>Verbinden</Text>
+                  </Pressable>
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
+
         {/* ── Meine Laborwerte ──────────────────────────────────────────── */}
         <View style={{ marginTop: 32 }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }}>
@@ -157,7 +254,7 @@ export default function LabTimelineScreen() {
                 Meine Laborwerte
               </Text>
               <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.tertiary, marginTop: 2 }}>
-                Echte Messwerte aus deinem Blutbild
+                {clinicalConsent ? "Echte Messwerte · wird sicher gespeichert" : "Echte Messwerte aus deinem Blutbild"}
               </Text>
             </View>
             <Pressable
@@ -195,9 +292,19 @@ export default function LabTimelineScreen() {
                     {entries.map((e) => (
                       <View key={e.id} style={[styles.entryRow, { borderColor: c.border }]}>
                         <View style={{ flex: 1 }}>
-                          <Text style={{ fontFamily: "Inter_700Bold", fontSize: 18, color: c.ink, fontVariant: ["tabular-nums"] }}>
-                            {e.value} <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary }}>{e.unit}</Text>
-                          </Text>
+                          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                            <Text style={{ fontFamily: "Inter_700Bold", fontSize: 18, color: c.ink, fontVariant: ["tabular-nums"] }}>
+                              {e.value} <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary }}>{e.unit}</Text>
+                            </Text>
+                            {(e as LabEntry & { source?: string }).source && (e as LabEntry & { source?: string }).source !== "manual" ? (
+                              <View style={[styles.realBadge, { backgroundColor: c.border }]}>
+                                <Feather name="check" size={9} color={c.secondary} />
+                                <Text style={{ fontFamily: "Inter_500Medium", fontSize: 9, color: c.secondary }}>
+                                  {(e as LabEntry & { source?: string }).source?.replace("_", " ").toUpperCase()}
+                                </Text>
+                              </View>
+                            ) : null}
+                          </View>
                           <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary, marginTop: 2 }}>
                             {formatEntryDate(e.date)}
                           </Text>
@@ -248,7 +355,8 @@ export default function LabTimelineScreen() {
         </View>
 
         <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary, textAlign: "center", marginTop: 24, lineHeight: 16 }}>
-          Demo-Werte (Vitalwerte, Körper, Laborwerte oben) sind deterministische Richtwerte. Eigene Einträge sind echte Messwerte.
+          Demo-Werte (Vitalwerte, Körper, Laborwerte oben) sind deterministische Richtwerte. Eigene Einträge sind echte Messwerte.{"\n"}
+          FoodLoop ersetzt keine ärztliche Diagnose.
         </Text>
       </ScrollView>
 
@@ -264,7 +372,16 @@ export default function LabTimelineScreen() {
           </View>
 
           <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: bottomPad + 60 }} showsVerticalScrollIndicator={false}>
-            <Text style={[styles.fieldLabel, { color: c.ink }]}>Messgröße</Text>
+            {clinicalConsent && (
+              <View style={[styles.serverBadge, { borderColor: c.border, backgroundColor: c.surface }]}>
+                <Feather name="cloud" size={13} color={c.secondary} />
+                <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.secondary, flex: 1 }}>
+                  Wird verschlüsselt auf FoodLoop-Servern gespeichert (Block M aktiv)
+                </Text>
+              </View>
+            )}
+
+            <Text style={[styles.fieldLabel, { color: c.ink, marginTop: clinicalConsent ? 16 : 0 }]}>Messgröße</Text>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
               {LAB_PRESETS.map((p, i) => {
                 const active = selPreset === i;
@@ -346,4 +463,10 @@ const styles = StyleSheet.create({
   presetChip: { flexDirection: "column", alignItems: "flex-start", paddingHorizontal: 12, paddingVertical: 8, borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, gap: 2 },
   input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 13, fontFamily: "Inter_400Regular", fontSize: 16, marginTop: 8 },
   saveBtn: { borderRadius: 16, paddingVertical: 16, alignItems: "center" },
+  consentBanner: { flexDirection: "row", alignItems: "flex-start", gap: 12, borderWidth: StyleSheet.hairlineWidth, borderRadius: 16, padding: 16 },
+  cgmCard: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: StyleSheet.hairlineWidth, borderRadius: 16, padding: 16 },
+  connectBtn: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 14 },
+  demoBadge: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 5 },
+  realBadge: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 5 },
+  serverBadge: { flexDirection: "row", alignItems: "center", gap: 8, borderWidth: StyleSheet.hairlineWidth, borderRadius: 10, paddingVertical: 9, paddingHorizontal: 12 },
 });

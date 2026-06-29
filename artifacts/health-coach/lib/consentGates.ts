@@ -31,6 +31,7 @@ export const CONSENT_BLOCK_IDS = {
   aiProcessing: "J",
   shopPersonalization: "K",
   digitalTwin: "L",
+  clinicalData: "M",
 } as const;
 
 export type ConsentFeature = keyof typeof CONSENT_BLOCK_IDS;
@@ -104,4 +105,9 @@ export function shopPersonalizationConsentGranted(consents: ConsentBlock[]): boo
 /** Privacy Center block L — Digital Twin (body model + cross-pillar patterns, opt-in). */
 export function digitalTwinConsentGranted(consents: ConsentBlock[]): boolean {
   return isConsentEnabled(consents, CONSENT_BLOCK_IDS.digitalTwin, false);
+}
+
+/** Privacy Center block M — Klinische Daten (CGM, Labor, EKG, opt-in). */
+export function clinicalDataConsentGranted(consents: ConsentBlock[]): boolean {
+  return isConsentEnabled(consents, CONSENT_BLOCK_IDS.clinicalData, false);
 }

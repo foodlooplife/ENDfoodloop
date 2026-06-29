@@ -53,6 +53,8 @@ const WEARABLE_PROVIDERS: Record<string, WearableProvider> = {
   garmin: { id: "garmin", displayName: "Garmin" },
   fitbit: { id: "fitbit", displayName: "Fitbit" },
   strava: { id: "strava", displayName: "Strava" },
+  dexcom: { id: "dexcom", displayName: "Dexcom" },
+  abbott: { id: "abbott", displayName: "Abbott LibreLink" },
 };
 
 export function isWearableProvider(provider: string): boolean {

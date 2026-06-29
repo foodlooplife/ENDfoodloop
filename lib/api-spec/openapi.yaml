@@ -3378,6 +3378,8 @@ components:
         - oura
         - strava
         - manual
+        - dexcom
+        - abbott
     HealthConnection:
       type: object
       properties:
@@ -4365,6 +4367,8 @@ components:
         - garmin
         - fitbit
         - strava
+        - dexcom
+        - abbott
     WearableOAuthUrl:
       type: object
       properties:

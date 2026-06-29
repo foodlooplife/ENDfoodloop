@@ -18,4 +18,6 @@ export const WearableProvider = {
   garmin: 'garmin',
   fitbit: 'fitbit',
   strava: 'strava',
+  dexcom: 'dexcom',
+  abbott: 'abbott',
 } as const;

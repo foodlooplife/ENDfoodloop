@@ -39,7 +39,16 @@ export type CanonicalMetric =
   | "body_fat"
   | "training_load"
   | "recovery_index"
-  | "stress_index";
+  | "stress_index"
+  | "blood_glucose"
+  | "lab_vitamin_d"
+  | "lab_ldl"
+  | "lab_hba1c"
+  | "lab_crp"
+  | "lab_ferritin"
+  | "lab_vitamin_b12"
+  | "lab_tsh"
+  | "ekg_resting_hr";
 
 type Agg = "sum" | "avg" | "last" | "max" | "min";
 
@@ -68,6 +77,16 @@ const SPECS: Record<CanonicalMetric, CanonicalSpec> = {
   training_load: { metric: "training_load", agg: "sum", unit: "au" },
   recovery_index: { metric: "recovery_index", agg: "avg", unit: "%" },
   stress_index: { metric: "stress_index", agg: "avg", unit: "%" },
+  // Clinical / lab metrics
+  blood_glucose: { metric: "blood_glucose", agg: "avg", unit: "mg/dl" },
+  lab_vitamin_d: { metric: "lab_vitamin_d", agg: "last", unit: "ng/ml" },
+  lab_ldl: { metric: "lab_ldl", agg: "last", unit: "mg/dl" },
+  lab_hba1c: { metric: "lab_hba1c", agg: "last", unit: "mmol/mol" },
+  lab_crp: { metric: "lab_crp", agg: "last", unit: "mg/l" },
+  lab_ferritin: { metric: "lab_ferritin", agg: "last", unit: "μg/l" },
+  lab_vitamin_b12: { metric: "lab_vitamin_b12", agg: "last", unit: "pmol/l" },
+  lab_tsh: { metric: "lab_tsh", agg: "last", unit: "mU/l" },
+  ekg_resting_hr: { metric: "ekg_resting_hr", agg: "avg", unit: "bpm" },
 };
 
 /** Map a provider metric identifier onto a canonical metric (or null). */
@@ -87,6 +106,9 @@ export function canonicalMetricFor(metricType: string): CanonicalMetric | null {
     return "exercise_minutes";
   if (has("workout")) return "workouts_count";
 
+  // EKG-derived resting HR must be checked BEFORE the generic resting_hr pattern
+  // so that "ekg_resting_hr" / "ecg_resting" route to the correct canonical key.
+  if (has("ekg_resting_hr", "ekg_hr", "ecg_resting", "ecg_hr")) return "ekg_resting_hr";
   if (has("resting_hr", "restinghr", "resting_heart", "restingheart"))
     return "resting_hr";
   if (has("hrv", "heart_rate_variability", "heartratevariability", "sdnn", "rmssd"))
@@ -102,7 +124,33 @@ export function canonicalMetricFor(metricType: string): CanonicalMetric | null {
   if (has("recovery")) return "recovery_index";
   if (has("stress")) return "stress_index";
 
+  // Clinical / CGM / lab metrics (checked after general ones to avoid false positives).
+  // blood_glucose: covers CGM readings (Dexcom EGV, Abbott LibreLink glucose)
+  // as well as manual fasting-glucose entries.
+  // CGM glucose: "egv" must be matched precisely (it is a substring of "ecg_voltage"!).
+  if (
+    has("blood_glucose", "bloodglucose", "glucose", "cgm", "libre", "bgm") ||
+    k === "egv" || k.startsWith("egv_") || k.endsWith("_egv")
+  )
+    return "blood_glucose";
+  if (has("vitamin_d", "vitamind", "25oh", "25-oh")) return "lab_vitamin_d";
+  if (has("ldl", "ldl_cholesterol", "ldlcholesterol")) return "lab_ldl";
+  if (has("hba1c", "glycated", "hemoglobin_a1c")) return "lab_hba1c";
+  if (has("crp", "c_reactive", "creactive", "hs-crp", "hscrp")) return "lab_crp";
+  if (has("ferritin")) return "lab_ferritin";
+  if (has("vitamin_b12", "vitaminb12", "cobalamin", "b12")) return "lab_vitamin_b12";
+  if (has("tsh", "thyroid")) return "lab_tsh";
+  // Note: ekg_resting_hr / ecg_resting_hr patterns are also handled above (before resting_hr).
+
   return null;
+}
+
+/**
+ * Convert a CGM value from mmol/L to mg/dl.
+ * 1 mmol/L = 18.0182 mg/dl (exact glucose molecular weight factor).
+ */
+export function mmolToMgDl(mmol: number): number {
+  return mmol * 18.0182;
 }
 
 /** Resolve the canonical unit a metric is stored in. */
@@ -131,6 +179,16 @@ function toCanonicalValue(
   if (metric === "active_energy") {
     // kJ -> kcal
     if (u === "kj") return value / 4.184;
+    return value;
+  }
+  if (metric === "blood_glucose") {
+    // CGM sensors (Abbott LibreLink, some Dexcom G6/G7 API responses) report
+    // in mmol/L. Heuristic: values <= 35 are almost certainly mmol/L given
+    // that normal fasting glucose in mg/dl is 70–130 and pathological highs
+    // rarely exceed 600 mg/dl, while mmol/L values sit in the 2–33 range.
+    if (u === "mmol/l" || u === "mmol" || (!u && value > 0 && value <= 35)) {
+      return value * 18.0182;
+    }
     return value;
   }
   return value;
@@ -282,5 +340,15 @@ export function aggregateDay(
     recoveryIndex: round(val("recovery_index"), 1),
     stressIndex: round(val("stress_index"), 1),
     dataQualityScore: Math.round(dataQuality * 100) / 100,
+    // Clinical / CGM columns (null when absent — never default to 0)
+    bloodGlucose: round(val("blood_glucose"), 1),
+    labVitaminD: round(val("lab_vitamin_d"), 1),
+    labLdl: round(val("lab_ldl"), 1),
+    labHba1c: round(val("lab_hba1c"), 1),
+    labCrp: round(val("lab_crp"), 1),
+    labFerritin: round(val("lab_ferritin"), 1),
+    labVitaminB12: round(val("lab_vitamin_b12"), 1),
+    labTsh: round(val("lab_tsh"), 2),
+    ekgRestingHr: round(val("ekg_resting_hr"), 1),
   };
 }

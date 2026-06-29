@@ -19,7 +19,7 @@ import { and, eq } from "drizzle-orm";
 import { db, healthConnectionsTable, rawHealthDataTable, healthMetricsTable, dailyHealthSummaryTable } from "@workspace/db";
 import { GetWearableOAuthUrlResponse, SyncWearableDataBody, SyncWearableDataResponse } from "@workspace/api-zod";
 import { requireAuth } from "../lib/auth";
-import { requireConsent } from "../lib/consent";
+import { hasConsent, requireConsent } from "../lib/consent";
 import { writeAudit } from "../lib/audit";
 import { logger } from "../lib/logger";
 import { normalizeSamples, aggregateDay as aggregateDayFn } from "../lib/health/normalize";
@@ -59,6 +59,15 @@ import {
   isFitbitConfigured,
   FITBIT_GRANTED_PERMISSIONS,
 } from "../lib/health/wearable/fitbit";
+import {
+  buildDexcomAuthUrl,
+  exchangeDexcomCode,
+  refreshDexcomToken,
+  fetchDexcomSamples,
+  isDexcomConfigured,
+  DEXCOM_GRANTED_PERMISSIONS,
+  generateCgmDemoSamples,
+} from "../lib/health/wearable/cgm";
 import { WearableAuthError, ConnectionExpiredError } from "../lib/health/wearable/errors";
 import type { HealthConnection } from "@workspace/db";
 import type { RawSample } from "../lib/health/normalize";
@@ -314,9 +323,9 @@ async function upsertDemoConnection(
  * intentionally excluded — it has no live integration yet and always falls back
  * to demo data.
  */
-type LiveProvider = "oura" | "whoop" | "garmin" | "fitbit";
+type LiveProvider = "oura" | "whoop" | "garmin" | "fitbit" | "dexcom";
 
-const LIVE_PROVIDERS: readonly LiveProvider[] = ["oura", "whoop", "garmin", "fitbit"];
+const LIVE_PROVIDERS: readonly LiveProvider[] = ["oura", "whoop", "garmin", "fitbit", "dexcom"];
 
 function isLiveProvider(provider: string): provider is LiveProvider {
   return (LIVE_PROVIDERS as readonly string[]).includes(provider);
@@ -346,6 +355,8 @@ async function refreshProviderTokens(
       return refreshGarminToken(decryptToken(conn.refreshTokenEncrypted!));
     case "fitbit":
       return refreshFitbitToken(decryptToken(conn.refreshTokenEncrypted!));
+    case "dexcom":
+      return refreshDexcomToken(decryptToken(conn.refreshTokenEncrypted!));
   }
 }
 
@@ -408,6 +419,8 @@ async function fetchLiveProviderSamples(
         return fetchGarminSamples(token, since);
       case "fitbit":
         return fetchFitbitSamples(token, since);
+      case "dexcom":
+        return fetchDexcomSamples(token, since);
     }
   };
 
@@ -479,6 +492,20 @@ router.get("/oauth/url", requireAuth, async (req, res) => {
   }
 
   const userId = req.dbUser!.id;
+
+  // CGM providers (dexcom/abbott) require explicit clinical_data consent before
+  // we issue an OAuth URL or store any glucose time-series on the server.
+  if (provider === "dexcom" || provider === "abbott") {
+    const clinicalOk = await hasConsent(userId, "clinical_data");
+    if (!clinicalOk) {
+      res.status(403).json({
+        error: "consent_required",
+        consentType: "clinical_data",
+        message: "Klinische Daten-Einwilligung (Block M) erforderlich, um CGM-Gerät zu verknüpfen.",
+      });
+      return;
+    }
+  }
   const origin = serverOrigin(req);
   const callbackUrl = `${origin}/api/health/oauth/callback`;
 
@@ -522,6 +549,20 @@ router.get("/oauth/url", requireAuth, async (req, res) => {
       const demoState = signState({ userId, provider, ts: Date.now(), demo: true });
       authUrl = `${origin}/api/health/oauth/demo-connect?state=${encodeURIComponent(demoState)}`;
     }
+  } else if (provider === "dexcom") {
+    if (isDexcomConfigured()) {
+      authUrl = buildDexcomAuthUrl(callbackUrl, state);
+    } else {
+      demoMode = true;
+      const demoState = signState({ userId, provider, ts: Date.now(), demo: true });
+      authUrl = `${origin}/api/health/oauth/demo-connect?state=${encodeURIComponent(demoState)}`;
+    }
+  } else if (provider === "abbott") {
+    // Abbott LibreLink does not use standard OAuth 2.0; their LibreLinkUp partner
+    // integration requires credential approval. Until approved, always demo mode.
+    demoMode = true;
+    const demoState = signState({ userId, provider, ts: Date.now(), demo: true });
+    authUrl = `${origin}/api/health/oauth/demo-connect?state=${encodeURIComponent(demoState)}`;
   } else {
     // strava — demo mode only (fitness-tracking platform, not a health API)
     demoMode = true;
@@ -591,6 +632,11 @@ router.get("/oauth/callback", async (req, res) => {
       samples = await fetchFitbitSamples(tokens.accessToken, since);
       grantedPermissions = FITBIT_GRANTED_PERMISSIONS;
       await upsertConnection(userId, provider, tokens.accessToken, tokens.refreshToken, tokens.expiresAt, grantedPermissions);
+    } else if (provider === "dexcom") {
+      const tokens = await exchangeDexcomCode(code, callbackUrl);
+      samples = await fetchDexcomSamples(tokens.accessToken, since);
+      grantedPermissions = DEXCOM_GRANTED_PERMISSIONS;
+      await upsertConnection(userId, provider, tokens.accessToken, tokens.refreshToken, tokens.expiresAt, grantedPermissions);
     } else {
       res.status(400).send(errorPage("Unbekannter Anbieter."));
       return;
@@ -646,7 +692,7 @@ router.get("/oauth/demo-connect", async (req, res) => {
   try {
     const grantedPermissions = demoPermissionsFor(provider);
     await upsertDemoConnection(userId, provider, grantedPermissions);
-    const samples = generateDemoSamples(userId, provider);
+    const samples = generateDemoSamplesForProvider(userId, provider);
     await runImportPipeline(userId, provider, samples);
     await writeAudit(userId, "health_source_connected", `${provider}:demo`);
     res.send(successPage(provider));
@@ -668,9 +714,19 @@ function demoPermissionsFor(provider: string): string[] {
       return FITBIT_GRANTED_PERMISSIONS;
     case "strava":
       return ["exercise_minutes", "active_energy", "workouts_count", "training_load", "vo2max"];
+    case "dexcom":
+    case "abbott":
+      return DEXCOM_GRANTED_PERMISSIONS;
     default:
       return [];
   }
+}
+
+function generateDemoSamplesForProvider(userId: string, provider: string): RawSample[] {
+  if (provider === "dexcom" || provider === "abbott") {
+    return generateCgmDemoSamples(userId);
+  }
+  return generateDemoSamples(userId, provider);
 }
 
 /**
@@ -701,8 +757,9 @@ router.post("/wearable-sync", requireAuth, requireConsent("wearable_sync"), asyn
     let samples: RawSample[] = [];
 
     if (!conn.accessTokenEncrypted) {
-      // Demo connection (no real token) — import a fresh window of synthetic data
-      samples = generateDemoSamples(userId + Date.now(), provider);
+      // Demo connection (no real token) — use provider-aware generator so CGM
+      // providers (dexcom/abbott) get glucose time-series, not empty results.
+      samples = generateDemoSamplesForProvider(userId + Date.now(), provider);
     } else if (isLiveProvider(provider)) {
       // Live connection (oura/whoop/garmin/fitbit) — fetch with transparent
       // token refresh (proactive + reactive 401 retry) and expired handling.

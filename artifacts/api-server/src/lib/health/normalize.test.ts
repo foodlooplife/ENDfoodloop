@@ -74,10 +74,14 @@ describe("canonicalMetricFor", () => {
   });
 
   it("returns null for unknown keys", () => {
-    expect(canonicalMetricFor("glucose")).toBeNull();
-    expect(canonicalMetricFor("ecg")).toBeNull();
     expect(canonicalMetricFor("")).toBeNull();
     expect(canonicalMetricFor("unknown_type_xyz")).toBeNull();
+  });
+
+  it("now maps glucose and ecg aliases (clinical data addition)", () => {
+    // These were previously unmapped — they now route to clinical canonical keys.
+    expect(canonicalMetricFor("glucose")).toBe("blood_glucose");
+    expect(canonicalMetricFor("ecg_hr")).toBe("ekg_resting_hr");
   });
 
   it("is case-insensitive", () => {
@@ -136,12 +140,22 @@ describe("normalizeSamples", () => {
   });
 
   it("drops unknown metric types", () => {
+    // blood_glucose is now a known canonical metric (CGM / clinical data).
+    // ecg_voltage is still unknown (only ekg_resting_hr / ecg_resting_hr are canonical).
     const { metrics, dates } = normalizeSamples("user-1", "apple_health", [
-      makeSample({ metricType: "blood_glucose", value: 5.5 }),
       makeSample({ metricType: "ecg_voltage", value: 1.0 }),
     ]);
     expect(metrics.length).toBe(0);
     expect(dates.size).toBe(0);
+  });
+
+  it("normalizes blood_glucose as a known canonical metric", () => {
+    const { metrics } = normalizeSamples("user-1", "dexcom", [
+      makeSample({ metricType: "blood_glucose", value: 95, unit: "mg/dl" }),
+    ]);
+    expect(metrics.length).toBe(1);
+    expect(metrics[0].metricType).toBe("blood_glucose");
+    expect(metrics[0].value).toBe(95);
   });
 
   it("drops NaN values", () => {
@@ -491,5 +505,156 @@ describe("full pipeline", () => {
     expect(summary.steps).toBe(8000); // summed across both providers
     expect(summary.avgHrv).toBe(60);
     expect(summary.restingHr).toBe(58);
+  });
+});
+
+// ──────────────────────────────────────────────────────────────────────────────
+// Clinical data: CGM, lab values, EKG
+// ──────────────────────────────────────────────────────────────────────────────
+
+describe("canonicalMetricFor – CGM aliases", () => {
+  it("maps 'blood_glucose' to blood_glucose", () => {
+    expect(canonicalMetricFor("blood_glucose")).toBe("blood_glucose");
+  });
+  it("maps 'glucose' to blood_glucose", () => {
+    expect(canonicalMetricFor("glucose")).toBe("blood_glucose");
+  });
+  it("maps 'cgm' to blood_glucose", () => {
+    expect(canonicalMetricFor("cgm")).toBe("blood_glucose");
+  });
+  it("maps 'egv' (Dexcom estimated glucose value) to blood_glucose", () => {
+    expect(canonicalMetricFor("egv")).toBe("blood_glucose");
+  });
+  it("maps 'libre' (Abbott) to blood_glucose", () => {
+    expect(canonicalMetricFor("libre_glucose")).toBe("blood_glucose");
+  });
+});
+
+describe("canonicalMetricFor – lab value aliases", () => {
+  it("maps 'lab_vitamin_d' correctly", () => {
+    expect(canonicalMetricFor("lab_vitamin_d")).toBe("lab_vitamin_d");
+  });
+  it("maps '25oh' (vitamin D) correctly", () => {
+    expect(canonicalMetricFor("25oh_vitamin_d")).toBe("lab_vitamin_d");
+  });
+  it("maps 'lab_ldl' correctly", () => {
+    expect(canonicalMetricFor("lab_ldl")).toBe("lab_ldl");
+  });
+  it("maps 'ldl_cholesterol' correctly", () => {
+    expect(canonicalMetricFor("ldl_cholesterol")).toBe("lab_ldl");
+  });
+  it("maps 'lab_hba1c' correctly", () => {
+    expect(canonicalMetricFor("lab_hba1c")).toBe("lab_hba1c");
+  });
+  it("maps 'hba1c' alias correctly", () => {
+    expect(canonicalMetricFor("hba1c")).toBe("lab_hba1c");
+  });
+  it("maps 'lab_crp' / 'hscrp' correctly", () => {
+    expect(canonicalMetricFor("lab_crp")).toBe("lab_crp");
+    expect(canonicalMetricFor("hs-crp")).toBe("lab_crp");
+    expect(canonicalMetricFor("hscrp")).toBe("lab_crp");
+  });
+  it("maps 'ferritin' correctly", () => {
+    expect(canonicalMetricFor("ferritin")).toBe("lab_ferritin");
+  });
+  it("maps 'lab_vitamin_b12' / 'b12' correctly", () => {
+    expect(canonicalMetricFor("lab_vitamin_b12")).toBe("lab_vitamin_b12");
+    expect(canonicalMetricFor("b12")).toBe("lab_vitamin_b12");
+  });
+  it("maps 'lab_tsh' / 'thyroid' correctly", () => {
+    expect(canonicalMetricFor("lab_tsh")).toBe("lab_tsh");
+    expect(canonicalMetricFor("thyroid_stimulating")).toBe("lab_tsh");
+  });
+  it("maps 'ekg_resting_hr' correctly", () => {
+    expect(canonicalMetricFor("ekg_resting_hr")).toBe("ekg_resting_hr");
+    expect(canonicalMetricFor("ecg_hr")).toBe("ekg_resting_hr");
+  });
+  it("returns null for completely unknown metric", () => {
+    expect(canonicalMetricFor("unknown_biomarker_xyz")).toBeNull();
+  });
+});
+
+describe("normalizeSamples – CGM / Dexcom EGV samples (mg/dL native)", () => {
+  const userId = "user-cgm-test";
+  const date = "2026-06-01";
+  const ts = `${date}T08:00:00Z`;
+
+  it("maps dexcom EGV metric to blood_glucose", () => {
+    const samples: RawSample[] = [
+      { metricType: "egv", value: 98, unit: "mg/dl", startTime: ts, endTime: ts },
+    ];
+    const { metrics } = normalizeSamples(userId, "dexcom", samples);
+    expect(metrics.length).toBeGreaterThan(0);
+    const row = metrics.find((m) => m.metricType === "blood_glucose");
+    expect(row).toBeDefined();
+    expect(row!.value).toBe(98);
+  });
+
+  it("converts mmol/L Abbott samples to mg/dL", () => {
+    const samples: RawSample[] = [
+      { metricType: "glucose", value: 5.4, unit: "mmol/l", startTime: ts, endTime: ts },
+    ];
+    const { metrics } = normalizeSamples(userId, "abbott", samples);
+    const row = metrics.find((m) => m.metricType === "blood_glucose");
+    expect(row).toBeDefined();
+    // 5.4 × 18.0182 ≈ 97.3
+    expect(row!.value).toBeGreaterThan(96);
+    expect(row!.value).toBeLessThan(99);
+  });
+});
+
+describe("aggregateDay – clinical columns populated from normalized samples", () => {
+  const userId = "user-agg-clinical";
+  const date = "2026-06-15";
+  const ts = `${date}T07:30:00Z`;
+
+  it("populates bloodGlucose from blood_glucose metric", () => {
+    const rows = [{ metricType: "blood_glucose", value: 92 }];
+    const summary = aggregateDay(userId, date, rows as any);
+    expect(summary.bloodGlucose).toBe(92);
+  });
+
+  it("populates labVitaminD", () => {
+    const rows = [{ metricType: "lab_vitamin_d", value: 38 }];
+    const summary = aggregateDay(userId, date, rows as any);
+    expect(summary.labVitaminD).toBe(38);
+  });
+
+  it("populates labLdl", () => {
+    const rows = [{ metricType: "lab_ldl", value: 105 }];
+    const summary = aggregateDay(userId, date, rows as any);
+    expect(summary.labLdl).toBe(105);
+  });
+
+  it("populates labHba1c", () => {
+    const rows = [{ metricType: "lab_hba1c", value: 37.5 }];
+    const summary = aggregateDay(userId, date, rows as any);
+    expect(summary.labHba1c).toBe(37.5);
+  });
+
+  it("populates labTsh with 2 decimal precision", () => {
+    const rows = [{ metricType: "lab_tsh", value: 2.456 }];
+    const summary = aggregateDay(userId, date, rows as any);
+    expect(summary.labTsh).toBe(2.46);
+  });
+
+  it("populates ekgRestingHr", () => {
+    const rows = [{ metricType: "ekg_resting_hr", value: 62 }];
+    const summary = aggregateDay(userId, date, rows as any);
+    expect(summary.ekgRestingHr).toBe(62);
+  });
+
+  it("leaves clinical columns null when absent", () => {
+    const rows = [{ metricType: "steps", value: 8000 }];
+    const summary = aggregateDay(userId, date, rows as any);
+    expect(summary.bloodGlucose).toBeNull();
+    expect(summary.labVitaminD).toBeNull();
+    expect(summary.labLdl).toBeNull();
+    expect(summary.labHba1c).toBeNull();
+    expect(summary.labCrp).toBeNull();
+    expect(summary.labFerritin).toBeNull();
+    expect(summary.labVitaminB12).toBeNull();
+    expect(summary.labTsh).toBeNull();
+    expect(summary.ekgRestingHr).toBeNull();
   });
 });

@@ -687,6 +687,7 @@ export const defaultConsents: ConsentBlock[] = [
   { id: "J", title: "KI-Verarbeitung", purpose: "Coach-Antworten von einer KI generieren (pseudonymisiert)", enabled: true },
   { id: "K", title: "Shop-Personalisierung", purpose: "Gesundheitsdaten für personalisierte Produktempfehlungen nutzen", enabled: false },
   { id: "L", title: "Digitaler Zwilling", purpose: "Körpermodell, pillarübergreifende Muster & Szenarien — nur auf deinem Gerät verarbeitet", enabled: true },
+  { id: "M", title: "Klinische Daten", purpose: "CGM-Glukose, Laborwerte & EKG — nur für dich sichtbar, nie geteilt", enabled: false },
 ];
 
 // ---------- data sources ----------

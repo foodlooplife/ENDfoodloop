@@ -1294,11 +1294,17 @@ export interface LabEntry {
   id: string;
   /** Matches a known lab metric key or any custom name. */
   key: string;
+  /** Server-side canonical metric key, e.g. "lab_vitamin_d", "blood_glucose". */
+  metricKey?: string;
   label: string;
   unit: string;
   value: number;
   /** ISO date YYYY-MM-DD */
   date: string;
+  /** How the value was captured. "manual" = typed in; others indicate device/file import. */
+  source?: "manual" | "pdf_upload" | "ekg_device" | "cgm_dexcom" | "cgm_abbott";
+  /** Server-assigned UUID after a successful POST /health/lab/entries. */
+  serverId?: string;
 }
 
 /**

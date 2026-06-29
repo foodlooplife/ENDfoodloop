@@ -1105,7 +1105,7 @@ export const ExportPrivacyDataResponse = zod.object({
   "connections": zod.array(zod.object({
   "id": zod.string().uuid(),
   "userId": zod.string().uuid(),
-  "provider": zod.enum(['apple_health', 'google_health_connect', 'whoop', 'garmin', 'fitbit', 'oura', 'strava', 'manual']).describe('Health data source provider'),
+  "provider": zod.enum(['apple_health', 'google_health_connect', 'whoop', 'garmin', 'fitbit', 'oura', 'strava', 'manual', 'dexcom', 'abbott']).describe('Health data source provider'),
   "status": zod.enum(['connected', 'disconnected', 'expired', 'error']),
   "grantedPermissions": zod.array(zod.string()).optional(),
   "expiresAt": zod.coerce.date().nullish(),
@@ -1203,7 +1203,7 @@ export const DeletePrivacyAccountResponse = zod.void()
 export const ListHealthConnectionsResponseItem = zod.object({
   "id": zod.string().uuid(),
   "userId": zod.string().uuid(),
-  "provider": zod.enum(['apple_health', 'google_health_connect', 'whoop', 'garmin', 'fitbit', 'oura', 'strava', 'manual']).describe('Health data source provider'),
+  "provider": zod.enum(['apple_health', 'google_health_connect', 'whoop', 'garmin', 'fitbit', 'oura', 'strava', 'manual', 'dexcom', 'abbott']).describe('Health data source provider'),
   "status": zod.enum(['connected', 'disconnected', 'expired', 'error']),
   "grantedPermissions": zod.array(zod.string()).optional(),
   "expiresAt": zod.coerce.date().nullish(),
@@ -1218,14 +1218,14 @@ export const ListHealthConnectionsResponse = zod.array(ListHealthConnectionsResp
  * @summary Connect (or update) a health data source
  */
 export const ConnectHealthSourceBody = zod.object({
-  "provider": zod.enum(['apple_health', 'google_health_connect', 'whoop', 'garmin', 'fitbit', 'oura', 'strava', 'manual']).describe('Health data source provider'),
+  "provider": zod.enum(['apple_health', 'google_health_connect', 'whoop', 'garmin', 'fitbit', 'oura', 'strava', 'manual', 'dexcom', 'abbott']).describe('Health data source provider'),
   "grantedPermissions": zod.array(zod.string()).optional()
 })
 
 export const ConnectHealthSourceResponse = zod.object({
   "id": zod.string().uuid(),
   "userId": zod.string().uuid(),
-  "provider": zod.enum(['apple_health', 'google_health_connect', 'whoop', 'garmin', 'fitbit', 'oura', 'strava', 'manual']).describe('Health data source provider'),
+  "provider": zod.enum(['apple_health', 'google_health_connect', 'whoop', 'garmin', 'fitbit', 'oura', 'strava', 'manual', 'dexcom', 'abbott']).describe('Health data source provider'),
   "status": zod.enum(['connected', 'disconnected', 'expired', 'error']),
   "grantedPermissions": zod.array(zod.string()).optional(),
   "expiresAt": zod.coerce.date().nullish(),
@@ -1239,13 +1239,13 @@ export const ConnectHealthSourceResponse = zod.object({
  * @summary Disconnect a health data source
  */
 export const DisconnectHealthSourceBody = zod.object({
-  "provider": zod.enum(['apple_health', 'google_health_connect', 'whoop', 'garmin', 'fitbit', 'oura', 'strava', 'manual']).describe('Health data source provider')
+  "provider": zod.enum(['apple_health', 'google_health_connect', 'whoop', 'garmin', 'fitbit', 'oura', 'strava', 'manual', 'dexcom', 'abbott']).describe('Health data source provider')
 })
 
 export const DisconnectHealthSourceResponse = zod.object({
   "id": zod.string().uuid(),
   "userId": zod.string().uuid(),
-  "provider": zod.enum(['apple_health', 'google_health_connect', 'whoop', 'garmin', 'fitbit', 'oura', 'strava', 'manual']).describe('Health data source provider'),
+  "provider": zod.enum(['apple_health', 'google_health_connect', 'whoop', 'garmin', 'fitbit', 'oura', 'strava', 'manual', 'dexcom', 'abbott']).describe('Health data source provider'),
   "status": zod.enum(['connected', 'disconnected', 'expired', 'error']),
   "grantedPermissions": zod.array(zod.string()).optional(),
   "expiresAt": zod.coerce.date().nullish(),
@@ -1260,7 +1260,7 @@ export const DisconnectHealthSourceResponse = zod.object({
  * @summary Import raw health samples (stored, normalized, aggregated)
  */
 export const ImportHealthDataBody = zod.object({
-  "provider": zod.enum(['apple_health', 'google_health_connect', 'whoop', 'garmin', 'fitbit', 'oura', 'strava', 'manual']).describe('Health data source provider'),
+  "provider": zod.enum(['apple_health', 'google_health_connect', 'whoop', 'garmin', 'fitbit', 'oura', 'strava', 'manual', 'dexcom', 'abbott']).describe('Health data source provider'),
   "samples": zod.array(zod.object({
   "metricType": zod.string(),
   "value": zod.number(),
@@ -1287,7 +1287,7 @@ export const ImportHealthDataResponse = zod.object({
  * @summary Re-aggregate stored metrics into daily summaries and recompute scores
  */
 export const SyncHealthDataBody = zod.object({
-  "provider": zod.enum(['apple_health', 'google_health_connect', 'whoop', 'garmin', 'fitbit', 'oura', 'strava', 'manual']).optional().describe('Health data source provider')
+  "provider": zod.enum(['apple_health', 'google_health_connect', 'whoop', 'garmin', 'fitbit', 'oura', 'strava', 'manual', 'dexcom', 'abbott']).optional().describe('Health data source provider')
 })
 
 export const SyncHealthDataResponse = zod.object({
@@ -1303,7 +1303,7 @@ export const SyncHealthDataResponse = zod.object({
  * @summary Delete all imported health data for a provider
  */
 export const DeleteHealthDataBody = zod.object({
-  "provider": zod.enum(['apple_health', 'google_health_connect', 'whoop', 'garmin', 'fitbit', 'oura', 'strava', 'manual']).describe('Health data source provider')
+  "provider": zod.enum(['apple_health', 'google_health_connect', 'whoop', 'garmin', 'fitbit', 'oura', 'strava', 'manual', 'dexcom', 'abbott']).describe('Health data source provider')
 })
 
 export const DeleteHealthDataResponse = zod.object({
@@ -1321,7 +1321,7 @@ export const DeleteHealthDataResponse = zod.object({
  * @summary Per-provider summary of imported health metrics
  */
 export const GetHealthImportSummaryResponseItem = zod.object({
-  "provider": zod.enum(['apple_health', 'google_health_connect', 'whoop', 'garmin', 'fitbit', 'oura', 'strava', 'manual']).describe('Health data source provider'),
+  "provider": zod.enum(['apple_health', 'google_health_connect', 'whoop', 'garmin', 'fitbit', 'oura', 'strava', 'manual', 'dexcom', 'abbott']).describe('Health data source provider'),
   "sampleCount": zod.number(),
   "firstSampleAt": zod.coerce.date().nullish(),
   "lastSampleAt": zod.coerce.date().nullish(),
@@ -1342,14 +1342,14 @@ export const GetHealthImportSummaryResponse = zod.array(GetHealthImportSummaryRe
 export const ListHealthMetricsQueryParams = zod.object({
   "date": zod.date().optional(),
   "metricType": zod.coerce.string().optional(),
-  "provider": zod.enum(['apple_health', 'google_health_connect', 'whoop', 'garmin', 'fitbit', 'oura', 'strava', 'manual']).optional(),
+  "provider": zod.enum(['apple_health', 'google_health_connect', 'whoop', 'garmin', 'fitbit', 'oura', 'strava', 'manual', 'dexcom', 'abbott']).optional(),
   "limit": zod.coerce.number().optional()
 })
 
 export const ListHealthMetricsResponseItem = zod.object({
   "id": zod.string().uuid(),
   "userId": zod.string().uuid(),
-  "provider": zod.enum(['apple_health', 'google_health_connect', 'whoop', 'garmin', 'fitbit', 'oura', 'strava', 'manual']).optional().describe('Health data source provider'),
+  "provider": zod.enum(['apple_health', 'google_health_connect', 'whoop', 'garmin', 'fitbit', 'oura', 'strava', 'manual', 'dexcom', 'abbott']).optional().describe('Health data source provider'),
   "metricType": zod.string(),
   "value": zod.number().nullish(),
   "unit": zod.string().nullish(),
@@ -1429,11 +1429,11 @@ export const GetHealthSummaryByDateResponse = zod.object({
  * @summary Get the OAuth authorization URL for a third-party wearable provider
  */
 export const GetWearableOAuthUrlQueryParams = zod.object({
-  "provider": zod.enum(['oura', 'whoop', 'garmin', 'fitbit', 'strava'])
+  "provider": zod.enum(['oura', 'whoop', 'garmin', 'fitbit', 'strava', 'dexcom', 'abbott'])
 })
 
 export const GetWearableOAuthUrlResponse = zod.object({
-  "provider": zod.enum(['oura', 'whoop', 'garmin', 'fitbit', 'strava']).describe('Third-party wearable providers supported by the OAuth flow. Does not include native health platforms (apple_health \/ google_health_connect) or manual entries.'),
+  "provider": zod.enum(['oura', 'whoop', 'garmin', 'fitbit', 'strava', 'dexcom', 'abbott']).describe('Third-party wearable providers supported by the OAuth flow. Does not include native health platforms (apple_health \/ google_health_connect) or manual entries.'),
   "authUrl": zod.string(),
   "demoMode": zod.boolean()
 })
@@ -1444,7 +1444,7 @@ export const GetWearableOAuthUrlResponse = zod.object({
  * @summary Pull fresh data from a connected wearable using stored OAuth token
  */
 export const SyncWearableDataBody = zod.object({
-  "provider": zod.enum(['oura', 'whoop', 'garmin', 'fitbit', 'strava']).describe('Third-party wearable providers supported by the OAuth flow. Does not include native health platforms (apple_health \/ google_health_connect) or manual entries.')
+  "provider": zod.enum(['oura', 'whoop', 'garmin', 'fitbit', 'strava', 'dexcom', 'abbott']).describe('Third-party wearable providers supported by the OAuth flow. Does not include native health platforms (apple_health \/ google_health_connect) or manual entries.')
 })
 
 export const SyncWearableDataResponse = zod.object({

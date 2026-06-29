@@ -468,6 +468,8 @@ export const HealthProvider = {
   oura: 'oura',
   strava: 'strava',
   manual: 'manual',
+  dexcom: 'dexcom',
+  abbott: 'abbott',
 } as const;
 
 export type HealthConnectionStatus = typeof HealthConnectionStatus[keyof typeof HealthConnectionStatus];
@@ -929,6 +931,8 @@ export const WearableProvider = {
   garmin: 'garmin',
   fitbit: 'fitbit',
   strava: 'strava',
+  dexcom: 'dexcom',
+  abbott: 'abbott',
 } as const;
 
 export interface WearableOAuthUrl {

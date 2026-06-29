@@ -142,6 +142,43 @@ const MIGRATIONS: Array<{ id: string; sql: string }> = [
       );
     `,
   },
+  {
+    id: "0015_clinical_data",
+    sql: `
+      -- CGM blood glucose daily average
+      ALTER TABLE "daily_health_summary"
+        ADD COLUMN IF NOT EXISTS "blood_glucose"   DOUBLE PRECISION,
+        ADD COLUMN IF NOT EXISTS "lab_vitamin_d"   DOUBLE PRECISION,
+        ADD COLUMN IF NOT EXISTS "lab_ldl"         DOUBLE PRECISION,
+        ADD COLUMN IF NOT EXISTS "lab_hba1c"       DOUBLE PRECISION,
+        ADD COLUMN IF NOT EXISTS "lab_crp"         DOUBLE PRECISION,
+        ADD COLUMN IF NOT EXISTS "lab_ferritin"    DOUBLE PRECISION,
+        ADD COLUMN IF NOT EXISTS "lab_vitamin_b12" DOUBLE PRECISION,
+        ADD COLUMN IF NOT EXISTS "lab_tsh"         DOUBLE PRECISION,
+        ADD COLUMN IF NOT EXISTS "ekg_resting_hr"  DOUBLE PRECISION;
+
+      -- Persisted lab entries — the "real" side of the Lab Timeline.
+      -- These are the server-side counterpart of the app's local labEntries.
+      -- provider is always "manual_lab" or "cgm_dexcom" / "cgm_abbott" so they
+      -- can be identified separately from wearable metrics in queries.
+      CREATE TABLE IF NOT EXISTS "clinical_lab_entries" (
+        "id"          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        "user_id"     UUID NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "metric_key"  TEXT NOT NULL,
+        "label"       TEXT NOT NULL,
+        "unit"        TEXT NOT NULL,
+        "value"       DOUBLE PRECISION NOT NULL,
+        "date"        DATE NOT NULL,
+        "source"      TEXT NOT NULL DEFAULT 'manual',
+        "file_path"   TEXT,
+        "notes"       TEXT,
+        "created_at"  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+
+      CREATE INDEX IF NOT EXISTS "clinical_lab_entries_user_date_idx"
+        ON "clinical_lab_entries" ("user_id", "date" DESC);
+    `,
+  },
 ];
 
 const BOOTSTRAP_SQL = `

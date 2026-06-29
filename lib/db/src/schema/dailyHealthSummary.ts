@@ -36,6 +36,17 @@ export const dailyHealthSummaryTable = pgTable(
     recoveryIndex: doublePrecision("recovery_index"),
     stressIndex: doublePrecision("stress_index"),
     dataQualityScore: doublePrecision("data_quality_score"),
+    // Clinical / CGM metrics (nullable — only populated when the user has
+    // the relevant data source connected or has entered values manually).
+    bloodGlucose: doublePrecision("blood_glucose"),
+    labVitaminD: doublePrecision("lab_vitamin_d"),
+    labLdl: doublePrecision("lab_ldl"),
+    labHba1c: doublePrecision("lab_hba1c"),
+    labCrp: doublePrecision("lab_crp"),
+    labFerritin: doublePrecision("lab_ferritin"),
+    labVitaminB12: doublePrecision("lab_vitamin_b12"),
+    labTsh: doublePrecision("lab_tsh"),
+    ekgRestingHr: doublePrecision("ekg_resting_hr"),
   },
   (table) => [unique("daily_health_summary_user_date_unique").on(table.userId, table.date)],
 );

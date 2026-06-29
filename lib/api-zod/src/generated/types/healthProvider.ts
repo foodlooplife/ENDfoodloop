@@ -21,4 +21,6 @@ export const HealthProvider = {
   oura: 'oura',
   strava: 'strava',
   manual: 'manual',
+  dexcom: 'dexcom',
+  abbott: 'abbott',
 } as const;

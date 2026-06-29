@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
+import { z } from "zod";
 import {
   db,
   rawHealthDataTable,
@@ -500,6 +501,140 @@ router.get("/summary/:date", requireConsent("health_metrics"), async (req, res) 
     return;
   }
   res.json(GetHealthSummaryByDateResponse.parse(row));
+});
+
+// ---------------------------------------------------------------------------
+// Clinical Lab Entries — manual lab values, EKG point measurements, CGM import
+// ---------------------------------------------------------------------------
+
+// Inline Zod schemas (not generated through OpenAPI codegen — lab entry is a
+// simple CRUD layer that lives outside the wearable import pipeline).
+const AddLabEntryBody = z.object({
+  metricKey: z.string().min(1).max(80),
+  label: z.string().min(1).max(120),
+  unit: z.string().min(1).max(40),
+  value: z.number().finite(),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  source: z.enum(["manual", "pdf_upload", "ekg_device", "cgm_dexcom", "cgm_abbott"]).default("manual"),
+  filePath: z.string().optional(),
+  notes: z.string().max(500).optional(),
+});
+
+const LabEntryRow = z.object({
+  id: z.string().uuid(),
+  metricKey: z.string(),
+  label: z.string(),
+  unit: z.string(),
+  value: z.number(),
+  date: z.string(),
+  source: z.string(),
+  filePath: z.string().nullable(),
+  notes: z.string().nullable(),
+  createdAt: z.date(),
+});
+
+/**
+ * POST /health/lab/entries
+ * Store a manually entered (or assistant-confirmed) lab value.
+ * Consent-gated on `health_metrics` (block B) — same gate as all health data.
+ */
+router.post("/lab/entries", requireConsent("clinical_data"), async (req, res) => {
+  const userId = req.dbUser!.id;
+  const body = AddLabEntryBody.parse(req.body);
+
+  const insertResult = await db.execute(
+    sql`
+      INSERT INTO "clinical_lab_entries"
+        ("user_id", "metric_key", "label", "unit", "value", "date", "source", "file_path", "notes")
+      VALUES
+        (${userId}::uuid, ${body.metricKey}, ${body.label}, ${body.unit},
+         ${body.value}, ${body.date}::date, ${body.source},
+         ${body.filePath ?? null}, ${body.notes ?? null})
+      RETURNING
+        "id", "metric_key" as "metricKey", "label", "unit", "value",
+        "date"::text, "source", "file_path" as "filePath", "notes",
+        "created_at" as "createdAt"
+    `,
+  );
+  const row =
+    (insertResult as unknown as { rows: Record<string, unknown>[] }).rows?.[0]
+    ?? null;
+
+  // Also push through the canonical health pipeline so the value appears in
+  // daily_health_summary and feeds into score recomputation.
+  const rawSample = {
+    metricType: body.metricKey,
+    value: body.value,
+    unit: body.unit,
+    startTime: `${body.date}T12:00:00.000Z`,
+  };
+  const { metrics } = normalizeSamples(userId, body.source ?? "manual", [rawSample]);
+  if (metrics.length) {
+    await db.insert(healthMetricsTable).values(metrics);
+  }
+  await aggregateDate(userId, body.date);
+  await recomputeScoresForUser(userId, [body.date]).catch(() => {});
+
+  await writeAudit(userId, "lab_entry_added", body.metricKey, {
+    value: body.value,
+    unit: body.unit,
+    date: body.date,
+    source: body.source,
+  });
+
+  res.status(201).json(row ?? { id: null });
+
+});
+
+/**
+ * GET /health/lab/entries
+ * List all stored lab entries for the authenticated user, newest first.
+ */
+router.get("/lab/entries", requireConsent("clinical_data"), async (req, res) => {
+  const userId = req.dbUser!.id;
+  const metricKey = typeof req.query.metricKey === "string" ? req.query.metricKey : undefined;
+  const since = typeof req.query.since === "string" ? req.query.since : undefined;
+
+  let query = sql`
+    SELECT
+      "id", "metric_key" as "metricKey", "label", "unit", "value",
+      "date"::text, "source", "file_path" as "filePath", "notes",
+      "created_at" as "createdAt"
+    FROM "clinical_lab_entries"
+    WHERE "user_id" = ${userId}::uuid
+  `;
+
+  if (metricKey) query = sql`${query} AND "metric_key" = ${metricKey}`;
+  if (since) query = sql`${query} AND "date" >= ${since}::date`;
+  query = sql`${query} ORDER BY "date" DESC, "created_at" DESC LIMIT 500`;
+
+  const result = await db.execute(query) as unknown as { rows: Record<string, unknown>[] };
+  res.json(result.rows ?? []);
+});
+
+/**
+ * DELETE /health/lab/entries/:id
+ * Delete a single lab entry. Only the owner can delete their own entries.
+ */
+router.delete("/lab/entries/:id", requireConsent("clinical_data"), async (req, res) => {
+  const userId = req.dbUser!.id;
+  const entryId = String(req.params.id);
+
+  const result = await db.execute(
+    sql`
+      DELETE FROM "clinical_lab_entries"
+      WHERE "id" = ${entryId}::uuid AND "user_id" = ${userId}::uuid
+      RETURNING "id", "metric_key" as "metricKey"
+    `,
+  ) as unknown as { rows: { id: string; metricKey: string }[] };
+
+  const deleted = result.rows?.[0];
+  if (!deleted) {
+    res.status(404).json({ error: "not_found", message: "Lab entry not found" });
+    return;
+  }
+  await writeAudit(userId, "lab_entry_deleted", deleted.metricKey);
+  res.json({ id: deleted.id, deleted: true });
 });
 
 export default router;
