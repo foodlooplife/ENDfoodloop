@@ -780,8 +780,13 @@ function rehabExplanationReply(rehab: RehabCoachContext, score: ScoreResult): Co
 /**
  * Derive compact data-source labels from the question intent and active score.
  * These are shown as a transparency line under each Coach reply.
+ * For questions with no health/fitness signal the sources list is empty so the
+ * transparency line is omitted (the answer doesn't derive from health data).
  */
 function deriveDataSources(q: string, score: ScoreResult, hasRehab: boolean): string[] {
+  // Off-topic questions carry no health context → no data-source label.
+  if (!isHealthQuestion(q.toLowerCase())) return [];
+
   const sources = new Set<string>(["Biological Score"]);
   const ql = q.toLowerCase();
 
@@ -921,14 +926,16 @@ function buildOffTopicResponse(q: string): CoachResponse {
     };
   }
 
-  // Default general response
+  // Default general response — try to be genuinely helpful rather than just
+  // explaining limitations. The offline Coach has broad training knowledge;
+  // it just can't access live internet data.
   return {
     text: [
-      "Ich bin dein FoodLoop AI Coach und helfe bei allgemeinen Fragen gerne weiter.",
+      "Gerne — ich helfe auch bei allgemeinen Fragen.",
       "",
-      "Im Offline-Modus habe ich keinen Zugriff auf aktuelle Informationen aus dem Internet. Für Gesundheits-, Fitness- und Ernährungsfragen stehe ich mit deinem vollständigen Score-Kontext zur Verfügung.",
+      "Stelle deine Frage gerne konkret: Ich beantworte sie so gut ich kann. Wenn ich für die Antwort aktuelle Daten aus dem Internet bräuchte (z. B. Live-Kurse, Echtzeit-Nachrichten), weise ich kurz darauf hin — ansonsten antworte ich direkt.",
       "",
-      "Stelle deine Frage gerne konkreter — ich versuche zu helfen, so gut ich kann.",
+      "Hast du dabei auch eine Gesundheits- oder Fitness-Frage? Dann kann ich deinen Score-Kontext mit einbeziehen.",
     ].join("\n"),
     chips: [CHIP.why, CHIP.toPlan],
   };

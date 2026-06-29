@@ -33,7 +33,7 @@ export type CoachTask = "message" | "daily-plan" | "check-in" | "weekly-review";
 
 const TASK_INSTRUCTION: Record<CoachTask, string> = {
   message:
-    "Beantworte die Frage des Nutzers. Erkläre seinen Biological Score und gib konkrete, umsetzbare Lifestyle-Empfehlungen.",
+    "Beantworte die Frage des Nutzers vollständig und hilfreich. Bei Gesundheits-, Score- oder Fitness-Themen nutze den gegebenen Health-Kontext und gib konkrete, umsetzbare Empfehlungen. Bei allgemeinen Fragen (Kochen, Alltag, Reise, Technik, Wissen usw.) antworte wie ein kompetenter Assistent — auch wenn du keinen Live-Internetzugang hast, erkläre das kurz und hilf so weit du kannst.",
   "daily-plan":
     "Formuliere einen kurzen Tagesplan: Was sollte der Nutzer heute tun, um seinen schwächsten Pillar zu stärken? Nenne 2–4 konkrete Schritte.",
   "check-in":
