@@ -31,7 +31,7 @@ import Animated, { FadeIn } from "react-native-reanimated";
 import Svg, { Line, Path, Polyline } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { DigitalTwinFigure } from "@/components/DigitalTwinFigure";
+import { DigitalTwin3D } from "@/components/DigitalTwin3D";
 import { tapFeedback, withAlpha } from "@/components/ui";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
@@ -241,6 +241,38 @@ function HomeTab() {
     [score],
   );
 
+  const limitingPillar = useMemo<PillarKey>(() => {
+    return (["recover", "move", "fuel", "mind"] as PillarKey[]).reduce((a, b) =>
+      pillarScores[a] <= pillarScores[b] ? a : b,
+    );
+  }, [pillarScores]);
+
+  const zoneState = (v: number): string =>
+    v >= 75 ? "Stark" : v >= 60 ? "Stabil" : v >= 45 ? "Beobachten" : "Belastet";
+
+  const twinZones = useMemo(() => {
+    const byPillar = new Map(recs.map((r) => [r.pillar, r] as const));
+    const build = (pk: PillarKey) => {
+      const rec = byPillar.get(pk);
+      const v = pillarScores[pk];
+      return {
+        pillar: pk,
+        label: PILLAR_LABEL[pk],
+        score: v,
+        state: zoneState(v),
+        influence: rec ? rec.reason : `${PILLAR_LABEL[pk]} bei ${Math.round(v)}/100 — im grünen Bereich.`,
+        action: rec ? rec.label : `${PILLAR_LABEL[pk]}-Routine halten`,
+        route: rec ? rec.route : `/pillar/${pk}`,
+      };
+    };
+    return {
+      recover: build("recover"),
+      move: build("move"),
+      fuel: build("fuel"),
+      mind: build("mind"),
+    };
+  }, [recs, pillarScores]);
+
   return (
     <ScrollView
       showsVerticalScrollIndicator={false}
@@ -262,10 +294,12 @@ function HomeTab() {
           elevation: 2,
         }}
       >
-        <DigitalTwinFigure
+        <DigitalTwin3D
           score={score.total}
           pillarScores={pillarScores}
-          compact={false}
+          limitingPillar={limitingPillar}
+          warning={status.key === "Overloaded"}
+          zones={twinZones}
         />
         <View
           style={{
