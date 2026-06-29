@@ -24,7 +24,8 @@
         "NSMicrophoneUsageDescription": "FoodLoop nutzt das Mikrofon, damit du dem KI-Coach deine Fragen einsprechen kannst, statt sie zu tippen.",
         "NSCalendarsUsageDescription": "FoodLoop fügt deine gebuchten Sessions und Tagesablauf-Fenster auf deine ausdrückliche Aktion hin zu deinem Kalender hinzu.",
         "NSCalendarsWriteOnlyAccessUsageDescription": "FoodLoop fügt deine gebuchten Sessions und Tagesablauf-Fenster auf deine ausdrückliche Aktion hin zu deinem Kalender hinzu.",
-        "NSFaceIDUsageDescription": "FoodLoop nutzt Face ID, damit du dich bei Folgebesuchen schnell und sicher anmelden kannst, ohne dein Passwort erneut einzugeben."
+        "NSFaceIDUsageDescription": "FoodLoop nutzt Face ID, damit du dich bei Folgebesuchen schnell und sicher anmelden kannst, ohne dein Passwort erneut einzugeben.",
+        "ITSAppUsesNonExemptEncryption": false
       },
       "entitlements": {
         "com.apple.developer.healthkit": true

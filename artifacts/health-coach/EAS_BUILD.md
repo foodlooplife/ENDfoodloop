@@ -1,121 +1,220 @@
-# EAS Build & device testing — FoodLoop
+# EAS Build, TestFlight & App Store — FoodLoop
 
-This app builds native binaries with **EAS Build** so the native health sync
-(Apple HealthKit / Android Health Connect) can be tested on a real device. The
-build config (`eas.json`, `app.json`) and the CI pipeline
-(`.github/workflows/eas-preview-build.yml`) are already in place.
+This document covers the full lifecycle: **local dev → preview build → TestFlight → App Store submission**.
 
-The steps below require **external accounts that must be created by a human** —
-they cannot be automated. Once they are done, every merge to `main` produces a
-testable preview build automatically.
+For Privacy Labels, Store Metadata, Screenshot Plan and the Pre-Submission Checklist see
+**[APP_STORE_LAUNCH.md](./APP_STORE_LAUNCH.md)**.
+
+---
 
 ## What is already automated
 
-- `eas.json` — `development` / `preview` / `production` profiles, with the right
-  `bundleIdentifier` (`life.foodloop.app`) and `android.package`.
-- `app.json` — HealthKit entitlement + Health Connect permissions + usage strings.
-- GitHub Actions workflow that runs `eas build --profile preview --platform all`
-  on every merge to `main` (path-filtered to the mobile app), plus a manual
-  "Run workflow" trigger where you can choose the platform/profile.
-- `pnpm` scripts in `package.json`: `eas:init`, `build:dev`, `build:preview`,
-  `build:production`.
+- `eas.json` — `development` / `preview` / `production` build profiles, with the right
+  `bundleIdentifier` (`life.foodloop.app`), `android.package`, and the iOS submit block.
+- `app.json` — HealthKit entitlement, Health Connect permissions, usage strings, encryption
+  exemption (`ITSAppUsesNonExemptEncryption: false`).
+- GitHub Actions workflow (`.github/workflows/eas-preview-build.yml`) — builds a preview
+  on every merge to `main`; manual trigger lets you choose platform/profile.
+- `pnpm` scripts: `eas:init`, `build:dev`, `build:preview`, `build:production`.
+
+---
 
 ## One-time manual setup (requires accounts)
 
-Run these from `artifacts/health-coach`.
+Run all `eas` commands from `artifacts/health-coach`.
 
 ### 1. Expo account + link the project
 
 ```bash
-npm i -g eas-cli         # if not installed
+npm i -g eas-cli         # install EAS CLI globally if not present
 eas login                # sign in to your Expo account
-pnpm run eas:init        # creates the EAS project and writes extra.eas.projectId into app.json
+pnpm run eas:init        # links the Replit project to EAS; writes extra.eas.projectId into app.json
 ```
 
-`eas init` is what fills in the `extra.eas.projectId` (and `owner`) fields in
-`app.json`. Until that is done, `eas build` has no project to build against.
+`eas init` fills in `extra.eas.projectId` (and `owner`) in `app.json`. Until this is done,
+`eas build` has no project to upload against.
 
 ### 2. CI token for GitHub Actions
 
-1. Create an access token at <https://expo.dev/settings/access-tokens>.
-2. In GitHub: **Settings → Secrets and variables → Actions → New repository secret**.
+1. Create a token at <https://expo.dev/settings/access-tokens>.
+2. GitHub: **Settings → Secrets and variables → Actions → New repository secret**.
 3. Name it `EXPO_TOKEN`, paste the value.
 
-The workflow fails fast with a clear error if this secret is missing.
+The workflow fails fast with a clear error if the secret is missing.
 
 ### 3. iOS credentials (Apple Developer Program, paid)
 
 ```bash
-eas credentials -p ios          # let EAS create/manage the distribution cert + provisioning profile
+eas credentials -p ios          # EAS creates/manages the distribution cert + provisioning profile
 ```
 
-EAS can generate and store these for you after you sign in with an Apple
-Developer account. For internal device installs, register the test devices:
+To install on real test devices before TestFlight:
 
 ```bash
-eas device:create               # register a device UDID for ad-hoc/internal distribution
+eas device:create               # register a device UDID for ad-hoc / internal distribution
+eas build -p ios --profile preview  # builds a signed .ipa for those devices
 ```
 
-Fill in the `submit.production.ios` placeholders in `eas.json`
-(`appleId`, `ascAppId`, `appleTeamId`) only when you are ready to submit to the
-App Store.
-
-### 4. Android credentials (Google Play, paid — optional, iOS-first)
+### 4. Android credentials (optional, iOS-first)
 
 ```bash
 eas credentials -p android      # EAS generates/stores the upload keystore
 ```
 
-For Play submission, add a Play service-account JSON at
-`./google-service-account.json` (referenced by `eas.json`).
+Add a Play service-account JSON at `./google-service-account.json` (referenced by `eas.json`)
+when you are ready for Google Play.
+
+---
 
 ## Build & install on a device
 
 ```bash
-pnpm run build:dev        # development client (needs `expo-dev-client`) for live native debugging
-pnpm run build:preview    # standalone internal build (iOS .ipa / Android .apk)
+pnpm run build:dev        # dev client (expo-dev-client) for live native debugging
+pnpm run build:preview    # standalone .ipa/.apk for ad-hoc device testing
 ```
 
-EAS returns a QR code / install URL. Open it on the device to install. iOS
-devices must be registered (step 3) for internal distribution to install.
+EAS prints a QR code / install URL. iOS devices must be registered (step 3) for ad-hoc
+distribution to work.
 
-## Notes
+---
 
-- Builds run on EAS cloud builders, so CI only needs `EXPO_TOKEN` — no macOS
-  runner or Xcode is required in GitHub Actions.
-- `appVersionSource` is `local`, so `ios.buildNumber` / `android.versionCode`
-  in `app.json` drive the build numbers — bump them per release.
-- The preview/development profiles point `EXPO_PUBLIC_API_URL` at the production
-  API (`https://foodloop.life/api`); change it in `eas.json` if you want device
-  builds to hit a different backend.
+## TestFlight upload (production build → internal testers)
+
+### Step 1 — Fill in the submit credentials in `eas.json`
+
+Open `eas.json` and replace the three placeholder values in `submit.production.ios`:
+
+| Placeholder | Where to find it |
+|---|---|
+| `REPLACE_WITH_APPLE_ID_EMAIL` | The Apple ID e-mail you use to sign in to App Store Connect |
+| `REPLACE_WITH_APP_STORE_CONNECT_APP_ID` | App Store Connect → App Information → General → **Apple ID** (a plain number, e.g. `1234567890`) |
+| `REPLACE_WITH_APPLE_TEAM_ID` | <https://developer.apple.com/account> → Membership details → **Team ID** (10 chars, e.g. `ABCD123456`) |
+
+These values stay in `eas.json` **only after** you are ready to submit — do not commit real
+credentials; keep them local or use EAS environment variables.
+
+### Step 2 — Bump the build number
+
+Every binary uploaded to App Store Connect must have a unique `buildNumber`. Edit `app.json`:
+
+```json
+"ios": {
+  "buildNumber": "2"   // increment by 1 for each upload
+}
+```
+
+### Step 3 — Build the production binary
+
+```bash
+eas build -p ios --profile production
+```
+
+EAS builds on a cloud macOS runner. The command exits once the build is queued; monitor
+progress at <https://expo.dev> or add `--wait` to block until it finishes.
+
+### Step 4 — Submit to TestFlight
+
+```bash
+eas submit -p ios --profile production
+```
+
+EAS picks up the latest successful production build and uploads it to App Store Connect via
+the Apple Transporter API. After a few minutes the build appears in App Store Connect →
+TestFlight with status **"Processing"**, then **"Ready to submit"**.
+
+### Step 5 — Add internal testers
+
+App Store Connect → TestFlight → **Internal Testing** → Add testers (must be App Store
+Connect users on your team, no review required). They receive an e-mail with a TestFlight
+install link.
+
+### Step 6 — External TestFlight (optional, up to 10,000 testers)
+
+App Store Connect → TestFlight → **External Groups → Add Group**.
+External builds require a brief Beta App Review (~24 h) before testers can install.
+Provide the same Demo account details you will use for App Review (see APP_STORE_LAUNCH.md §4f).
+
+---
+
+## App Store submission (full review)
+
+### Step 1 — Prepare the version in App Store Connect
+
+1. App Store Connect → **My Apps → FoodLoop → + Version or Platform → iOS**.
+2. Fill metadata using the drafts in **APP_STORE_LAUNCH.md §2** (Name, Subtitle, Description,
+   Keywords, URLs, Age Rating, Copyright).
+3. Upload screenshots for iPhone 6.9″ and 5.5″ per the plan in **APP_STORE_LAUNCH.md §3**.
+4. Add App Privacy answers per the matrix in **APP_STORE_LAUNCH.md §1**.
+
+### Step 2 — Select the build
+
+On the version page, click **+ Build** and select the production build uploaded in the
+TestFlight step above (it must show "Ready to submit").
+
+### Step 3 — Fill App Review Information
+
+- **Demo account**: `demo@foodloop.life` / _(stable password)_
+- **Review notes**: copy the text from APP_STORE_LAUNCH.md §4f.
+- **Attachment**: optional — a short screen-recording (.mov) of the onboarding flow helps reviewers.
+
+### Step 4 — Export Compliance
+
+Select **"Yes, our app uses encryption"** → **"Yes, exempt"** (standard HTTPS/TLS).
+`ITSAppUsesNonExemptEncryption: false` in `app.json` pre-answers this automatically for
+programmatic uploads — confirm the value is present before submitting.
+
+### Step 5 — Submit for Review
+
+Click **"Submit for Review"**. Apple's standard review SLA is 24–48 hours. Watch for
+e-mail notifications or check App Store Connect → Activity.
+
+---
+
+## Release notes checklist before each submission
+
+Run through **APP_STORE_LAUNCH.md §4** before every submit. Quick summary:
+
+- [ ] `buildNumber` bumped in `app.json`
+- [ ] `eas submit` credentials filled in `eas.json` (or passed via env vars)
+- [ ] Privacy Policy URL live: `https://foodloop.life/api/legal/privacy`
+- [ ] Account deletion path tested (Profile → Privacy Center → Konto löschen)
+- [ ] Demo account credentials stable and entered in App Review Information
+- [ ] No placeholder text in screenshots or live app
+
+---
+
+## General notes
+
+- Builds run on EAS cloud builders — no macOS runner or Xcode needed in CI.
+- `appVersionSource` is `local`, so `ios.buildNumber` / `android.versionCode` in `app.json`
+  drive build numbers — bump them manually per release.
+- Preview/development profiles set `EXPO_PUBLIC_API_URL` to `https://foodloop.life/api`;
+  change it in `eas.json` if you want device builds pointing at a different backend.
+- If reviewers reject for HealthKit without explicit use: cite the `NSHealthShareUsageDescription`
+  in `app.json` and the justification text in APP_STORE_LAUNCH.md §1d.
+
+---
 
 ## Database migrations in production
 
 Schema migrations run **automatically on every server startup** via
-`runAppMigrations()` in `artifacts/api-server/src/index.ts`. No manual SQL
-step is required after deploying.
+`runAppMigrations()` in `artifacts/api-server/src/index.ts`. No manual SQL step required.
 
 ### How it works
 
-- `lib/db/src/runMigrations.ts` contains every migration as inline idempotent
-  SQL (all statements use `CREATE … IF NOT EXISTS` / `ADD COLUMN IF NOT EXISTS`).
-- A lightweight `_migrations` tracking table is created on first boot; already-
-  applied migrations are skipped on subsequent starts.
-- Failures are **non-fatal** — the server logs an error and starts anyway,
-  because the production database likely already has the schema in place from a
-  prior deploy.
+- `lib/db/src/runMigrations.ts` — every migration as inline idempotent SQL
+  (`CREATE … IF NOT EXISTS` / `ADD COLUMN IF NOT EXISTS`).
+- A `_migrations` tracking table is created on first boot; already-applied migrations skip.
+- Failures are **non-fatal** — server logs an error and starts anyway.
 
 ### Adding a new migration
 
-1. Write the new SQL using `IF NOT EXISTS` / `ADD COLUMN IF NOT EXISTS` guards.
-2. Append a new entry to the `MIGRATIONS` array in
-   `lib/db/src/runMigrations.ts` with a unique `id` (e.g. `0013_my_feature`).
+1. Write SQL using `IF NOT EXISTS` guards.
+2. Append to `MIGRATIONS` in `lib/db/src/runMigrations.ts` with a unique `id`.
 3. Add the corresponding file under `lib/db/migrations/` for reference.
-4. The next deploy will pick it up and apply it automatically.
+4. Next deploy picks it up automatically.
 
 ### Development database
 
-The dev database is kept in sync by `scripts/post-merge.sh`, which runs
-`pnpm --filter db push-force` (drizzle-kit push) after every task merge.
-The startup migration runner also executes in dev, but since push-force
-already applied the changes it will simply skip all entries.
+`scripts/post-merge.sh` runs `pnpm --filter db push-force` after every task merge.
+The startup runner also runs in dev but skips already-applied entries.
