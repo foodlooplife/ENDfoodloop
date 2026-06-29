@@ -1,0 +1,996 @@
+Hier ist der **copy-paste-fertige Replit Prompt** für das **Onboarding mit Abo-Auswahl**, inklusive vollständiger Leistungsübersicht pro Abo und vorübergehendem Preis **0 € für alle Tiers**, damit ihr alles ausgiebig testen könnt.
+
+---
+
+# Replit Prompt: Add Subscription Selection to FoodLoop Onboarding
+
+Baue in das FoodLoop Onboarding einen professionellen Schritt ein, bei dem der Nutzer am Anfang auswählen kann, welches Abonnement er nutzen möchte.
+
+Wichtig: **Alle Abos sollen vorübergehend 0 € kosten**, damit FoodLoop intern, mit Testnutzern, Investoren und Partnern ausgiebig getestet werden kann.
+
+Das Onboarding soll weiterhin einfach, hochwertig und übersichtlich bleiben. Die Abo-Auswahl darf nicht verwirrend wirken. Sie soll dem Nutzer klar zeigen:
+
+```txt
+Welche Version gibt es?
+Was ist enthalten?
+Was passt zu meinem Ziel?
+Was kann ich testen?
+```
+
+---
+
+# 1. Ziel
+
+Der Nutzer soll beim Onboarding nach den ersten Basisfragen eine Abo-Auswahl sehen.
+
+Abo-Auswahl:
+
+```txt
+Free
+Athlete
+Longevity
+Demo
+```
+
+Für normale Nutzer sichtbar:
+
+```txt
+Free
+Athlete
+Longevity
+```
+
+Der Demo Account bleibt für interne Tests / Investoren sichtbar über:
+
+```txt
+View Demo Account
+```
+
+oder nur über spezielle Demo-Login-Logik.
+
+---
+
+# 2. Temporäre Testpreis-Regel
+
+Setze in der App vorübergehend alle Preise auf:
+
+```txt
+€0 / month
+```
+
+Für alle Tiers:
+
+```txt
+Free: €0 / month
+Athlete: €0 / month
+Longevity: €0 / month
+```
+
+Zeige aber optional den späteren Preis klein und dezent als Hinweis:
+
+```txt
+Test phase: €0 / month
+Later: €11.99 / month
+```
+
+und bei Longevity:
+
+```txt
+Test phase: €0 / month
+Later: €99 / month
+```
+
+Wichtig: Während der Testphase darf **kein echter Checkout**, keine echte Zahlung und kein echtes Abo ausgelöst werden.
+
+Stattdessen:
+
+```txt
+Selecting a plan activates the selected tier for testing.
+```
+
+---
+
+# 3. Onboarding Flow
+
+Baue den Onboarding Flow so:
+
+```txt
+1. Welcome
+2. Main Goal
+3. Health Data Consent
+4. Connect Apple Health / Google Health Connect
+5. Choose Your Plan
+6. Basic Preferences
+7. Start FoodLoop
+```
+
+Oder, falls kürzer:
+
+```txt
+1. Welcome
+2. Goal
+3. Connect Health
+4. Choose Plan
+5. Start
+```
+
+Wichtig: Die Abo-Auswahl soll **vor dem Start des Home Screens** kommen, damit die App direkt weiß, welche Features freigeschaltet werden.
+
+---
+
+# 4. Choose Your Plan Screen
+
+Erstelle einen Screen:
+
+```txt
+Choose your FoodLoop plan
+```
+
+Subheadline:
+
+```txt
+Start testing FoodLoop for free. You can explore every plan during the test phase.
+```
+
+Optional:
+
+```txt
+All plans are currently free while FoodLoop is in testing.
+```
+
+Darunter drei große moderne Karten:
+
+```txt
+Free
+Athlete
+Longevity
+```
+
+Design:
+
+```txt
+Apple-style
+black and white
+premium
+clean
+mobile-first
+clear comparison
+smooth animations
+rounded cards
+subtle glassmorphism
+```
+
+---
+
+# 5. Plan Cards
+
+## Free Card
+
+Titel:
+
+```txt
+Free
+```
+
+Preis:
+
+```txt
+€0 / month
+```
+
+Badge:
+
+```txt
+Start simple
+```
+
+Beschreibung:
+
+```txt
+For getting started with your health loop.
+```
+
+Included:
+
+```txt
+Photo food logging
+Barcode food logging
+Basic macro tracking
+Basic activity log
+Basic sleep tracking
+Daily 15-second check-in
+Basic Apple Health / Health Connect sync
+AI recommendations 3× per week
+Basic breathing exercises
+Simple meal history
+```
+
+Nicht enthalten / Upgrade Preview:
+
+```txt
+Daily Biological Score
+Adaptive AI training plan
+HRV deep analysis
+Sleep architecture
+Unlimited AI Coach
+Biological Age
+Deep Health Report
+Biomarker nutrition
+CGM insights
+```
+
+Button:
+
+```txt
+Start with Free
+```
+
+---
+
+## Athlete Card
+
+Titel:
+
+```txt
+Athlete
+```
+
+Preis:
+
+```txt
+€0 / month
+```
+
+Kleiner Hinweis:
+
+```txt
+Test phase price
+Later: €11.99 / month
+```
+
+Badge:
+
+```txt
+Recommended
+```
+
+Beschreibung:
+
+```txt
+For daily adaptive training, recovery and nutrition optimization.
+```
+
+Included:
+
+```txt
+Everything in Free
+Daily Biological Score 0–100
+Adaptive AI training plan
+HR zone analysis Z1–Z5
+VO2max tracking
+HRV monitoring
+Sleep architecture
+Recovery and readiness insights
+Injury prevention AI
+Chronobiology and meal timing
+Micronutrient analysis
+Supplement protocol
+Training-based nutrition
+Daily AI recommendations
+Unlimited AI Coach
+Full wearable integration
+HL7 FHIR export
+Premium challenges
+Run clubs and gym communities
+```
+
+Nicht enthalten / Upgrade Preview:
+
+```txt
+Biological Age
+FoodLoop SmartScale included
+KardiaMobile 6L included
+4 blood tests per year
+Deep Health Report
+Digital Twin Preview
+Biomarker-based nutrition
+Longevity Circles
+```
+
+Button:
+
+```txt
+Choose Athlete
+```
+
+---
+
+## Longevity Card
+
+Titel:
+
+```txt
+Longevity
+```
+
+Preis:
+
+```txt
+€0 / month
+```
+
+Kleiner Hinweis:
+
+```txt
+Test phase price
+Later: €99 / month
+```
+
+Badge:
+
+```txt
+Most advanced
+```
+
+Beschreibung:
+
+```txt
+For deep prevention, biomarkers and long-term health optimization.
+```
+
+Included:
+
+```txt
+Everything in Athlete
+Biological Age quarterly
+Longevity Score
+Digital Twin Preview
+Deep Health Report
+FoodLoop SmartScale included
+KardiaMobile 6L included
+4 blood tests per year included
+Biomarker-based nutrition
+Blood test integration
+CGM integration optional
+Advanced supplement analysis
+Body composition tracking
+6-lead ECG demo/report integration
+Inflammation and metabolic insights
+Quarterly health report
+Longevity nutrition plan
+Prevention-focused recommendations
+Premium partner benefits
+Longevity Circles
+Expert sessions
+Premium partner events
+Private report sharing with experts
+```
+
+Button:
+
+```txt
+Choose Longevity
+```
+
+---
+
+# 6. Feature Comparison Modal
+
+Auf dem Plan Screen soll es einen Button geben:
+
+```txt
+Compare all features
+```
+
+Beim Klick öffnet sich eine übersichtliche Vergleichstabelle.
+
+## Vergleichskategorien
+
+```txt
+Fuel
+Move
+Recover
+Mind
+Biological Intelligence
+AI Coach
+Connect
+Shop
+Reports
+Hardware & Diagnostics
+Data & Privacy
+```
+
+## Beispiel Feature Matrix
+
+```txt
+Fuel
+- Photo food logging: Free, Athlete, Longevity
+- Barcode logging: Free, Athlete, Longevity
+- Macro tracking: Free, Athlete, Longevity
+- Chronobiology: Athlete, Longevity
+- Micronutrients: Athlete, Longevity
+- Supplement protocol: Athlete, Longevity
+- Biomarker nutrition: Longevity
+- CGM insights: Longevity / Add-on
+
+Move
+- Basic activity log: Free, Athlete, Longevity
+- Adaptive training plan: Athlete, Longevity
+- HR zones: Athlete, Longevity
+- VO2max: Athlete, Longevity
+- Injury prevention AI: Athlete, Longevity
+
+Recover
+- Basic sleep tracking: Free, Athlete, Longevity
+- Sleep architecture: Athlete, Longevity
+- HRV monitoring: Athlete, Longevity
+- Predictive illness detection: Athlete if device available, Longevity full
+- KardiaMobile 6L: Longevity
+
+Mind
+- Daily check-in: Free, Athlete, Longevity
+- Breathing exercises: Free, Athlete, Longevity
+- HRV stress indicator: Athlete, Longevity
+- Burnout prevention: Athlete, Longevity
+- Mental performance protocols: Athlete, Longevity
+- Cortisol tracking: Longevity / optional
+
+Biological Intelligence
+- Biological Score: Athlete, Longevity
+- Biological Age: Longevity
+- Digital Twin Preview: Longevity
+- Deep Health Report: Longevity
+
+AI Coach
+- Limited AI Coach: Free
+- Unlimited AI Coach: Athlete, Longevity
+- Biomarker-based coaching: Longevity
+- CGM-based coaching: Longevity
+
+Connect
+- Basic feed: Free
+- Basic challenges: Free
+- Run clubs: Athlete, Longevity
+- Premium challenges: Athlete, Longevity
+- Longevity circles: Longevity
+
+Shop
+- General recommendations: Free
+- Personalized recommendations: Athlete
+- Biomarker-based recommendations: Longevity
+
+Reports
+- Basic insights: Free
+- Daily adaptive insights: Athlete
+- Deep Health Report: Longevity
+- Quarterly health report: Longevity
+
+Hardware & Diagnostics
+- SmartScale: Longevity
+- KardiaMobile 6L: Longevity
+- 4 blood tests per year: Longevity
+- Biomarker upload: Longevity
+```
+
+---
+
+# 7. Selection Behavior
+
+Wenn ein Nutzer einen Plan auswählt:
+
+```txt
+Set user.tier = selectedPlan
+Set subscriptionStatus = "test_active"
+Set isTestPlan = true
+Set priceDuringTest = 0
+Unlock features based on selected plan
+Continue onboarding
+```
+
+Datenstruktur:
+
+```ts
+type SubscriptionTier = "free" | "athlete" | "longevity" | "demo";
+
+type SubscriptionStatus =
+  | "free"
+  | "test_active"
+  | "active"
+  | "trialing"
+  | "cancelled"
+  | "past_due"
+  | "demo";
+```
+
+User Model erweitern:
+
+```ts
+type User = {
+  id: string;
+  email: string;
+  tier: SubscriptionTier;
+  subscriptionStatus: SubscriptionStatus;
+  isTestPlan: boolean;
+  selectedPlanAt?: Date;
+  testPlanStartedAt?: Date;
+  testPlanEndsAt?: Date;
+  futurePriceCents?: number;
+};
+```
+
+---
+
+# 8. Confirmation Screen
+
+Nach Auswahl zeige eine kurze Bestätigung.
+
+## Wenn Free gewählt wurde:
+
+```txt
+Free selected
+
+You can start with the basics and upgrade anytime during testing.
+```
+
+Button:
+
+```txt
+Continue
+```
+
+## Wenn Athlete gewählt wurde:
+
+```txt
+Athlete selected
+
+You now have access to daily Biological Score, adaptive training, HRV insights and unlimited AI Coach during the test phase.
+```
+
+Button:
+
+```txt
+Continue
+```
+
+## Wenn Longevity gewählt wurde:
+
+```txt
+Longevity selected
+
+You now have access to the full FoodLoop experience during the test phase, including Biological Age, Deep Health Reports and biomarker-based insights.
+```
+
+Button:
+
+```txt
+Continue
+```
+
+---
+
+# 9. No Real Payment During Test Phase
+
+Wichtig:
+
+```txt
+Do not open Stripe.
+Do not open RevenueCat.
+Do not open App Store purchase.
+Do not collect payment.
+Do not create real subscription.
+Do not charge the user.
+```
+
+Stattdessen:
+
+```txt
+Activate selected tier in test mode.
+```
+
+Falls schon Payment-Code vorbereitet ist, Feature Flag verwenden:
+
+```ts
+const TEST_PHASE_FREE_PLANS = true;
+```
+
+Wenn true:
+
+```ts
+skipCheckout = true;
+activateTierForTesting(userId, selectedTier);
+```
+
+---
+
+# 10. Pricing Labels During Test Phase
+
+Zeige Preise klar, aber vermeide Verwirrung.
+
+Beispiel auf Card:
+
+```txt
+€0 / month
+Test phase
+
+Later €11.99 / month
+```
+
+Für Free:
+
+```txt
+€0 / month
+Always free
+```
+
+Für Longevity:
+
+```txt
+€0 / month
+Test phase
+
+Later €99 / month
+```
+
+Optional Hinweis unten:
+
+```txt
+During the FoodLoop test phase, all plans are free. No payment is required.
+```
+
+---
+
+# 11. Upselling trotz 0 € Testphase
+
+Auch wenn alle Pläne 0 € kosten, soll die App trotzdem die spätere Produktlogik zeigen.
+
+Wenn ein Free User ein Athlete Feature anklickt:
+
+```txt
+This is an Athlete feature.
+
+During the test phase, you can switch to Athlete for €0 and try it now.
+```
+
+Button:
+
+```txt
+Try Athlete for €0
+```
+
+Wenn ein Athlete User ein Longevity Feature anklickt:
+
+```txt
+This is a Longevity feature.
+
+During the test phase, you can switch to Longevity for €0 and explore the full experience.
+```
+
+Button:
+
+```txt
+Try Longevity for €0
+```
+
+So kann FoodLoop die Conversion-Logik testen, ohne Geld zu verlangen.
+
+---
+
+# 12. Plan Switching During Test Phase
+
+Baue in Profile / Settings eine Seite:
+
+```txt
+Your Plan
+```
+
+Dort kann der Nutzer während der Testphase wechseln:
+
+```txt
+Free
+Athlete
+Longevity
+```
+
+Button:
+
+```txt
+Switch plan
+```
+
+Hinweis:
+
+```txt
+All plans are currently free during testing. You can switch anytime.
+```
+
+Bei Wechsel:
+
+```txt
+Update user.tier
+Keep subscriptionStatus = "test_active"
+Show success message
+```
+
+---
+
+# 13. Demo Account
+
+Demo Account bleibt separat.
+
+Demo Eigenschaften:
+
+```txt
+tier = demo
+subscriptionStatus = demo
+all features unlocked
+all dummy data enabled
+no payment
+no real orders
+no real lab actions
+no real partner bookings
+```
+
+Der Demo Account soll nicht mit normalen Testplänen verwechselt werden.
+
+Hinweis im UI:
+
+```txt
+Demo Mode active — sample data and all features are unlocked.
+```
+
+---
+
+# 14. Design des Plan Screens
+
+Der Choose Plan Screen muss sehr modern sein.
+
+## Design Regeln
+
+```txt
+Apple-style
+black and white
+premium
+clear hierarchy
+large plan cards
+simple text
+checkmarks
+smooth horizontal swipe optional
+no clutter
+no tiny text
+no aggressive sales design
+```
+
+## Mobile Layout
+
+Auf iPhone:
+
+```txt
+Plan cards vertical stacked
+Athlete card highlighted
+Longevity card premium but not overwhelming
+Compare features button below
+Continue disabled until a plan is selected
+```
+
+Optional:
+
+```txt
+Swipe cards horizontally
+```
+
+Aber nur, wenn es übersichtlich bleibt.
+
+---
+
+# 15. Recommended Plan Logic
+
+Optional: Empfehlung basierend auf Onboarding-Ziel.
+
+Wenn Ziel:
+
+```txt
+fat_loss
+muscle_gain
+performance
+```
+
+Empfehle:
+
+```txt
+Athlete
+```
+
+Wenn Ziel:
+
+```txt
+longevity
+metabolic_health
+prevention
+```
+
+Empfehle:
+
+```txt
+Longevity
+```
+
+Wenn Ziel:
+
+```txt
+just_starting
+```
+
+Empfehle:
+
+```txt
+Free
+```
+
+Zeige Badge:
+
+```txt
+Recommended for your goal
+```
+
+Beispiel:
+
+```txt
+Recommended for performance
+```
+
+---
+
+# 16. Copywriting
+
+Nutze einfache, hochwertige Texte.
+
+Gute Texte:
+
+```txt
+Start simple.
+Train smarter.
+Understand your long-term health.
+Explore FoodLoop for free during testing.
+Choose how deep you want FoodLoop to go.
+```
+
+Nicht nutzen:
+
+```txt
+Buy now
+Limited offer
+Only today
+Unlock insane gains
+Hack your body
+```
+
+---
+
+# 17. Feature-Gating Verbindung
+
+Die Auswahl im Onboarding muss direkt mit dem bestehenden Feature-Gating verbunden sein:
+
+```ts
+canAccessFeature(userTier, featureKey)
+```
+
+Für Testphase gilt:
+
+```txt
+Preis ist 0 €, aber Feature-Zugriff bleibt abhängig vom gewählten Plan.
+```
+
+Also:
+
+```txt
+Free sieht Free Features
+Athlete sieht Free + Athlete Features
+Longevity sieht alles aus Free + Athlete + Longevity
+Demo sieht alles
+```
+
+Nicht alle Nutzer automatisch auf alles setzen, außer sie wählen Longevity oder Demo.
+
+---
+
+# 18. Admin / Testing
+
+Admin soll sehen können:
+
+```txt
+Welchen Plan hat der Nutzer gewählt?
+Wann wurde er gewählt?
+Ist es ein Testplan?
+Welche Features nutzt er?
+Hat er später gewechselt?
+```
+
+Admin Dashboard KPI:
+
+```txt
+Test Users by Plan
+Free Test Users
+Athlete Test Users
+Longevity Test Users
+Plan Switches
+Most tested Premium Features
+Upgrade Clicks
+```
+
+---
+
+# 19. Analytics
+
+Tracke Events:
+
+```txt
+onboarding_plan_screen_viewed
+onboarding_plan_selected_free
+onboarding_plan_selected_athlete
+onboarding_plan_selected_longevity
+compare_features_opened
+test_plan_activated
+test_plan_switched
+premium_feature_clicked
+try_athlete_clicked
+try_longevity_clicked
+```
+
+Diese Daten helfen später beim Pricing und Conversion Design.
+
+---
+
+# 20. Rechtlicher Hinweis / Klarheit
+
+Da die Preise später geändert werden, muss klar sein:
+
+```txt
+During the FoodLoop test phase, selected plans are free and do not create a paid subscription.
+```
+
+Optional:
+
+```txt
+You will be notified before any paid subscription is introduced.
+```
+
+Keine versteckten Kosten. Keine spätere automatische Abbuchung.
+
+---
+
+# 21. Wichtigste Regeln
+
+```txt
+Plan selection must happen during onboarding.
+All plans cost €0 during test phase.
+No real checkout.
+No real payment.
+No automatic paid subscription.
+Show clearly what each plan includes.
+Keep feature-gating active.
+Allow plan switching during test phase.
+Demo account unlocks everything with sample data.
+```
+
+---
+
+# 22. Ergebnis
+
+Baue die Abo-Auswahl so, dass FoodLoop professionell, transparent und investorenfähig wirkt.
+
+Der Nutzer soll verstehen:
+
+```txt
+Free = start simple
+Athlete = daily adaptive optimization
+Longevity = full deep health experience
+```
+
+Während der Testphase:
+
+```txt
+Everything is free to test.
+But the product structure is already visible.
+```
+
+Das Ergebnis muss sauber, modern, verständlich, testbar und direkt mit dem Feature-Gating von FoodLoop verbunden sein.
