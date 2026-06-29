@@ -8,6 +8,7 @@ import {
   CoachChip,
   CoachContextKind,
   CoachRoleId,
+  ConsentBlock,
   LifeScoreResult,
   PartnerLocation,
   PillarKey,
@@ -24,11 +25,16 @@ import {
   classifyCoachSafety,
   RED_FLAG_RESPONSE,
   MEDICAL_RESPONSE,
+  RED_FLAGS,
+  MEDICAL_FLAGS,
 } from "@workspace/coach-core";
+import type { TravelPlan } from "./pillarEngines";
 
 // Re-exported so existing imports from "./coach" keep working; the canonical
 // definitions live in @workspace/coach-core (shared with the api-server LLM Coach).
-export { RED_FLAG_RESPONSE, MEDICAL_RESPONSE };
+// RED_FLAGS / MEDICAL_FLAGS are single-sourced here so tests never maintain
+// a separate mirrored copy that could diverge silently (#145).
+export { RED_FLAG_RESPONSE, MEDICAL_RESPONSE, RED_FLAGS, MEDICAL_FLAGS };
 
 export interface CoachResponse {
   text: string;
@@ -125,6 +131,14 @@ export interface RehabCoachContext {
   latestMobility: number | null;
   /** Latest self-reported symmetry (%), null if no entry */
   latestSymmetry: number | null;
+  /** Whether the user is time-eligible for a higher phase but held back by criteria. */
+  gated?: boolean;
+  /** Specific reason the user is gated (human-readable, from engine). Null when not gated. */
+  gateReason?: string | null;
+  /** Whether the phase advanced since the last-seen checkpoint (requires external tracking). */
+  phaseChanged?: boolean;
+  /** Previous phase label when a transition occurred; null if no change. */
+  prevPhaseLabel?: string | null;
 }
 
 // ---------- coach roles (deterministic personas) ----------
@@ -300,6 +314,17 @@ export interface CoachContext {
   // Active rehab case (read-only snapshot). The Coach explains the engine's
   // daily recommendation; it never re-derives it or contradicts it.
   rehab?: RehabCoachContext;
+  // Compact travel plan summary when a trip is active. The Coach cites the
+  // destination, direction, and key adjustments in jetlag / travel answers.
+  trip?: {
+    destination: string;
+    direction: string;
+    directionLabel: string;
+    adjustDays: number;
+    bedtimeShifted: string;
+    caffeineCutoffShifted: string;
+    summary: string;
+  } | null;
 }
 
 export function buildCoachContext(
@@ -307,6 +332,7 @@ export function buildCoachContext(
   profile: UserProfile,
   life?: LifeScoreResult | null,
   rehabSnap?: RehabCoachContext | null,
+  travelPlan?: TravelPlan | null,
 ): CoachContext {
   const recoverLow = score.pillars.recover.score < 60;
   return {
@@ -340,6 +366,17 @@ export function buildCoachContext(
     restrictions: recoverLow ? ["Kein HIIT", "Kein spätes Koffein"] : [],
     lifeScore: life ? lifeScoreContext(life) : undefined,
     rehab: rehabSnap ?? undefined,
+    trip: travelPlan
+      ? {
+          destination: travelPlan.destination,
+          direction: travelPlan.direction,
+          directionLabel: travelPlan.directionLabel,
+          adjustDays: travelPlan.adjustDays,
+          bedtimeShifted: travelPlan.bedtimeShifted,
+          caffeineCutoffShifted: travelPlan.caffeineCutoffShifted,
+          summary: travelPlan.summary,
+        }
+      : undefined,
   };
 }
 
@@ -358,6 +395,12 @@ export function buildRehabCoachContext(
   weeks: number,
   phaseLabel: string,
   phaseFocus: string,
+  opts: {
+    gated?: boolean;
+    gateReason?: string | null;
+    phaseChanged?: boolean;
+    prevPhaseLabel?: string | null;
+  } = {},
 ): RehabCoachContext {
   return {
     caseLabel: rehabCase.label,
@@ -374,6 +417,10 @@ export function buildRehabCoachContext(
     latestPain: entry?.pain ?? null,
     latestMobility: entry?.mobility ?? null,
     latestSymmetry: entry?.symmetry ?? null,
+    gated: opts.gated ?? false,
+    gateReason: opts.gateReason ?? null,
+    phaseChanged: opts.phaseChanged ?? false,
+    prevPhaseLabel: opts.prevPhaseLabel ?? null,
   };
 }
 
@@ -413,8 +460,17 @@ export function checkSafety(
 
 // ---------- daily summary (structured) ----------
 /**
+ * True when all three supplementary sub-scores are ≥ 70 — the threshold for a
+ * "Life Score celebration" note. Exported so tests can assert the boundary.
+ */
+export function allSubsStrong(life: LifeScoreResult): boolean {
+  return subScoresOf(life).every((s) => s.score >= 70);
+}
+
+/**
  * One-sentence overview of today's Biological Score, optionally enriched with
- * a nudge about the weakest supplementary sub-score when it is below 60.
+ * a nudge about the weakest supplementary sub-score when it is below 60, or a
+ * one-line celebration when ALL sub-scores are ≥ 70 (#99).
  */
 export function dailySummary(score: ScoreResult, life?: LifeScoreResult | null): string {
   const cat = categoryLabelDE(score.category).toLowerCase();
@@ -424,8 +480,13 @@ export function dailySummary(score: ScoreResult, life?: LifeScoreResult | null):
     (limiting ? ` Der limitierende Faktor ist ${pillarName(limiting.pillar)}: ${limiting.explanation}` : "");
 
   if (life) {
-    const nudge = weakSubScoreNudge(life);
-    if (nudge) text += ` — ${nudge}`;
+    if (allSubsStrong(life)) {
+      text +=
+        " — Alle drei Life-Score-Säulen stark (≥ 70): Consistency, Social und Lifestyle auf einem guten Niveau. Weiter so.";
+    } else {
+      const nudge = weakSubScoreNudge(life);
+      if (nudge) text += ` — ${nudge}`;
+    }
   }
 
   return text;
@@ -607,12 +668,36 @@ export function generateCoachReply(
  * Pass `partners` so that coaching products (FoodLoop Coaches) can surface a
  * direct "Jetzt buchen" chip instead of only the profile link.
  */
+/**
+ * True when the user has granted consent block F (partner data / product
+ * recommendations). When no consent list is passed the guard is skipped so
+ * callers that don't track consents keep working as before.
+ */
+function hasConsentF(consents?: ConsentBlock[]): boolean {
+  if (!consents) return true;
+  const block = consents.find((c) => c.id === "F");
+  return block ? block.enabled : true;
+}
+
 export function explainProductRecommendation(
   rec: ProductRecommendation,
   score: ScoreResult,
   partners?: PartnerLocation[],
+  consents?: ConsentBlock[],
 ): CoachResponse {
   const product = rec.product;
+
+  // Consent guard (#36): if the product requires consent F and it is not
+  // granted, refuse to explain it — even when the caller didn't pre-filter.
+  if (product.requiresConsent && !hasConsentF(consents)) {
+    return {
+      text: "Dieses Produkt ist aktuell nicht verfügbar — es erfordert eine Datenfreigabe, die du noch nicht aktiviert hast. Du kannst das unter Datenschutz in deinem Profil ändern.",
+      chips: [
+        { id: "to-privacy", label: "Datenschutz", icon: "shield", kind: "route", value: "/profile" } as CoachChip,
+        CHIP.toScore,
+      ],
+    };
+  }
 
   // Even though the text is system-generated, guard against medical wording in
   // the product copy so the Coach never relays an unsafe claim.
@@ -746,6 +831,23 @@ function rehabExplanationReply(rehab: RehabCoachContext, score: ScoreResult): Co
     `Maximale Trainingsbelastung heute: ${rehab.loadCap} % der Normallast.`,
   );
 
+  // Gate-reason (#115): tell the user exactly why the engine is holding them
+  // back below the next phase even though the time window would allow it.
+  if (rehab.gated && rehab.gateReason) {
+    lines.push(
+      "",
+      `Nächste Phase noch nicht freigeschaltet: ${rehab.gateReason} Sobald diese Kriterien erfüllt sind, empfiehlt FoodLoop automatisch den nächsten Schritt.`,
+    );
+  }
+
+  // Phase-change (#113): celebrate the transition and summarise what changes.
+  if (rehab.phaseChanged && rehab.prevPhaseLabel) {
+    lines.push(
+      "",
+      `Phasenwechsel: Du hast die Phase "${rehab.prevPhaseLabel}" abgeschlossen und bist jetzt in "${rehab.phaseLabel}". Der Fokus wechselt von der vorherigen Schutzarbeit zu: ${rehab.phaseFocus}`,
+    );
+  }
+
   if (cautious) {
     lines.push(
       "",
@@ -826,12 +928,20 @@ export function generateCoachResponse(
   life?: LifeScoreResult | null,
   rehabCtx?: RehabCoachContext | null,
   profile?: UserProfile | null,
+  consents?: ConsentBlock[],
+  trip?: CoachContext["trip"] | null,
 ): CoachResponse {
   const safety = checkSafety(question, roleId);
   if (safety === "red") return { text: RED_FLAG_RESPONSE, chips: [] };
   if (safety === "medical") return { text: MEDICAL_RESPONSE, chips: [] };
+
+  // Consent guard: strip products that require F-consent when F is not granted.
+  const filteredRecs = hasConsentF(consents)
+    ? shopRecs
+    : shopRecs.filter((r) => !r.product.requiresConsent);
+
   const base = decorateWithRole(
-    buildBaseResponse(question, score, partners, shopRecs, roleId, life, rehabCtx, profile),
+    buildBaseResponse(question, score, partners, filteredRecs, roleId, life, rehabCtx, profile, trip),
     roleId,
   );
   return {
@@ -862,6 +972,8 @@ function isHealthQuestion(q: string): boolean {
     "gesundheit", "fitnes", "bmi", "verletz", "muskel", "gelenk", "rücken",
     // app features (unambiguous)
     "protokoll", "check-in", "checkin", "reha", "biological",
+    // score / action lever concepts
+    "hebel", "lever",
     // stress / mind (health framing)
     "stress", "burnout", "meditation", "atem",
   ];
@@ -954,6 +1066,7 @@ function buildBaseResponse(
   life?: LifeScoreResult | null,
   rehabCtx?: RehabCoachContext | null,
   profile?: UserProfile | null,
+  trip?: CoachContext["trip"] | null,
 ): CoachResponse {
   const q = question.toLowerCase();
   const recover = score.pillars.recover.score;
@@ -967,6 +1080,30 @@ function buildBaseResponse(
   // from the engine's already-made recommendation; it never re-derives it.
   if (rehabCtx && isRehabIntent(q)) {
     return rehabExplanationReply(rehabCtx, score);
+  }
+
+  // Intent: jetlag / travel (#86) — when a TravelPlan is active the Coach
+  // can explain the plan-specific adjustments concretely. This fires even
+  // without a health keyword so the user doesn't land on the off-topic path.
+  const isTravelQuestion =
+    q.includes("jetlag") ||
+    q.includes("zeitzone") ||
+    q.includes("zeitversatz") ||
+    q.includes("reiseplan") ||
+    (q.includes("reise") && (q.includes("schlaf") || q.includes("trainier") || q.includes("erholung") || q.includes("plan")));
+  if (trip && isTravelQuestion) {
+    const lines: string[] = [
+      `Du bist gerade auf Reise: ${trip.destination} (${trip.directionLabel}).`,
+      "",
+      `Anpassungszeitraum: ~${trip.adjustDays} Tag${trip.adjustDays !== 1 ? "e" : ""}.`,
+      `Schlafenszeit (lokal): ${trip.bedtimeShifted} · Koffein-Stopp: ${trip.caffeineCutoffShifted}`,
+      "",
+      trip.summary,
+    ];
+    return {
+      text: lines.join("\n"),
+      chips: [CHIP.toCheckin, CHIP.toPlan],
+    };
   }
 
   // Intent: a supplementary Life Score sub-score (Consistency / Social /
@@ -1163,7 +1300,10 @@ function buildBaseResponse(
     })
     .slice(0, 3)
     .map(({ d }, i) => `${i + 1}. ${d.recommendedAction}`);
-  const nudge = life ? weakSubScoreNudge(life) : null;
+  const nudge = life && !allSubsStrong(life) ? weakSubScoreNudge(life) : null;
+  const celebration = life && allSubsStrong(life)
+    ? "Alle drei Life-Score-Säulen stark (≥ 70) — Consistency, Social und Lifestyle auf einem guten Niveau. Weiter so."
+    : null;
   const goalLine = profile?.primaryGoal
     ? `Ziel: ${profile.primaryGoal}.`
     : null;
@@ -1177,6 +1317,7 @@ function buildBaseResponse(
       "",
       recoverLow ? "Heute vermeiden: maximale Intensität und spätes schweres Essen." : "Heute vermeiden: unnötige Volumensteigerung.",
       ...(nudge ? ["", nudge] : []),
+      ...(celebration ? ["", celebration] : []),
     ].join("\n"),
     chips: [CHIP.adjust, CHIP.toScore],
   };

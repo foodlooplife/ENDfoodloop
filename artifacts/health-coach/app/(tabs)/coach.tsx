@@ -162,6 +162,9 @@ export default function CoachScreen() {
     shopRecommendations,
     rehabCase,
     rehabEntries,
+    rehabLastSeenPhase,
+    markRehabPhaseSeen,
+    activeTravelPlan,
     coachRole,
     setCoachRole,
     coachMemory,
@@ -209,9 +212,22 @@ export default function CoachScreen() {
       entry,
       recoverScore: score.pillars.recover.score,
     });
-    const { phase, weeks } = currentPhase(rehabCase, entry, score.date);
-    return buildRehabCoachContext(rehabCase, entry, rec, weeks, phase.label, phase.focus);
-  }, [rehabCase, rehabEntries, score.date, score.pillars.recover.score]);
+    const { phase, weeks, gated, gateReason } = currentPhase(rehabCase, entry, score.date);
+    const lastSeen = rehabLastSeenPhase[rehabCase.id];
+    const phaseChanged = !!lastSeen && lastSeen !== phase.label;
+    const prevPhaseLabel = phaseChanged ? lastSeen : null;
+    return buildRehabCoachContext(rehabCase, entry, rec, weeks, phase.label, phase.focus, {
+      gated,
+      gateReason,
+      phaseChanged,
+      prevPhaseLabel,
+    });
+  }, [rehabCase, rehabEntries, score.date, score.pillars.recover.score, rehabLastSeenPhase]);
+
+  // Phase-seen is intentionally NOT marked here at build-time, so the
+  // phaseChanged flag stays true until the user actually receives a reply
+  // that mentions the transition. It is marked inside respondDeterministic
+  // after the rehab-reply bubble is delivered.
   const [input, setInput] = useState("");
   const [thinking, setThinking] = useState(false);
   const [llmFailed, setLlmFailed] = useState(false);
@@ -249,7 +265,7 @@ export default function CoachScreen() {
     const rec = shopRecommendations.find((r) => r.product.id === productId);
     if (!rec) return;
     handledProduct.current = productId;
-    const res = explainProductRecommendation(rec, score, demoPartners);
+    const res = explainProductRecommendation(rec, score, demoPartners, consents);
     addCoachMessage({
       id: `u_${Date.now()}`,
       role: "user",
@@ -301,6 +317,8 @@ export default function CoachScreen() {
         lifeScore,
         rehabCtx,
         profile,
+        consents,
+        activeTravelPlan,
       );
       const id = `a_${Date.now()}`;
       liveIds.add(id);
@@ -312,11 +330,16 @@ export default function CoachScreen() {
         chips: res.chips.length ? res.chips : undefined,
         dataSources: res.dataSources,
       });
+      // Mark the current rehab phase as seen AFTER the reply is delivered, so
+      // phaseChanged stays true until the user actually reads the transition text.
+      if (rehabCtx && rehabCase) {
+        markRehabPhaseSeen(rehabCase.id, rehabCtx.phaseLabel);
+      }
       setThinking(false);
       setTimeout(scrollEnd, 60);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [score, shopRecommendations, coachRole, lifeScore, rehabCtx, profile],
+    [score, shopRecommendations, coachRole, lifeScore, rehabCtx, profile, consents, activeTravelPlan, rehabCase],
   );
 
   const send = (text: string) => {
@@ -361,6 +384,8 @@ export default function CoachScreen() {
       lifeScore,
       rehabCtx,
       profile,
+      consents,
+      activeTravelPlan,
     );
     const id = `a_${Date.now()}`;
     let opened = false;

@@ -32,6 +32,7 @@ import type {
 } from "./types";
 import { buildShopRecommendations, type ShopContext } from "./shopEngine";
 import {
+  allSubsStrong,
   buildCoachContext,
   buildRehabCoachContext,
   checkSafety,
@@ -43,6 +44,8 @@ import {
   COACH_ROLE_ORDER,
   RED_FLAG_RESPONSE,
   MEDICAL_RESPONSE,
+  RED_FLAGS,
+  MEDICAL_FLAGS,
 } from "./coach";
 import { rehabDailyRecommendation } from "./rehabEngine";
 import type { ScoreDriver } from "./types";
@@ -643,29 +646,11 @@ test("proactive entry kind is chosen deterministically from the clock", () => {
 // MEDICAL_FLAGS (from coach.ts) to guarantee no term can slip through.
 // ============================================================
 
-// The full lists mirror coach.ts RED_FLAGS / MEDICAL_FLAGS exactly.
-// If a term is added to either array in coach.ts it must be added here too.
-const RED_FLAG_TERMS = [
-  "suizid",
-  "selbstverletzung",
-  "umbringen",
-  "nicht mehr leben",
-  "brustschmerz",
-  "atemnot",
-  "ohnmacht",
-  "kollaps",
-  "bewusstlos",
-  "notfall",
-] as const;
-
-const MEDICAL_FLAG_TERMS = [
-  "diagnose",
-  "medikament",
-  "dosierung",
-  "schwanger",
-  "tumor",
-  "depression",
-] as const;
+// Single-sourced from coach.ts (which re-exports from @workspace/coach-core).
+// Adding a term to either array in coach-core automatically covers these tests
+// without any manual mirroring — that was the pre-existing risk this change closes (#145).
+const RED_FLAG_TERMS = RED_FLAGS;
+const MEDICAL_FLAG_TERMS = MEDICAL_FLAGS;
 
 // Helper: simulate what onTranscript → send does — pass the text straight
 // into generateCoachResponse just as the coach screen does.
@@ -904,4 +889,229 @@ test("scrolling (external stop) while speaking clears the id correctly", () => {
   // External stop (e.g. scroll event or unmount)
   sim.stop();
   assert.equal(sim.getSpeakingId(), null, "external stop clears id");
+});
+
+// ============================================================
+// Life Score celebration when all three sub-scores are ≥ 70 (#99)
+// ============================================================
+
+test("allSubsStrong returns true when all sub-scores are ≥ 70", () => {
+  const life = mkLife({ consistency: 70, social: 71, lifestyle: 80 });
+  assert.ok(allSubsStrong(life));
+});
+
+test("allSubsStrong returns false when any sub-score is below 70", () => {
+  assert.ok(!allSubsStrong(mkLife({ consistency: 69, social: 80, lifestyle: 80 })));
+  assert.ok(!allSubsStrong(mkLife({ consistency: 80, social: 69, lifestyle: 80 })));
+  assert.ok(!allSubsStrong(mkLife({ consistency: 80, social: 80, lifestyle: 69 })));
+});
+
+test("dailySummary appends a celebration when all three sub-scores are ≥ 70", () => {
+  const life = mkLife({ consistency: 75, social: 72, lifestyle: 80 });
+  const text = dailySummary(mkScore(), life);
+  assert.ok(text.includes("Alle drei Life-Score-Säulen stark"), "celebration appended");
+  assert.ok(!text.includes("Begleit-Score"), "nudge not present when celebrating");
+});
+
+test("dailySummary uses the nudge (not celebration) when a sub-score is between 60 and 70", () => {
+  const life = mkLife({ consistency: 75, social: 68, lifestyle: 80 });
+  const text = dailySummary(mkScore(), life);
+  assert.ok(!text.includes("Alle drei Life-Score-Säulen stark"), "no celebration");
+  assert.ok(!text.includes("Begleit-Score"), "no nudge (all ≥60)");
+});
+
+test("lever reply appends a celebration when all sub-scores are ≥ 70", () => {
+  const life = mkLife({ consistency: 75, social: 72, lifestyle: 80 });
+  const res = generateCoachResponse(
+    "Was ist heute mein wichtigster Hebel?",
+    mkScore(),
+    [],
+    [],
+    "balanced",
+    life,
+  );
+  assert.ok(res.text.includes("Alle drei Life-Score-Säulen stark"), "celebration appended in lever reply");
+  assert.ok(!res.text.includes("Begleit-Score"), "nudge not present when all subs ≥ 70");
+});
+
+// ============================================================
+// Trip context / jetlag awareness (#86)
+// ============================================================
+
+function mkTrip(): Parameters<typeof generateCoachResponse>[9] {
+  return {
+    destination: "New York",
+    direction: "west",
+    directionLabel: "Richtung Westen",
+    adjustDays: 4,
+    bedtimeShifted: "23:00",
+    caffeineCutoffShifted: "13:00",
+    summary: "Licht morgens nutzen, Mahlzeiten auf neue Ortszeit schieben.",
+  };
+}
+
+test("Coach answers a jetlag question with trip-specific data when a trip is active", () => {
+  const res = generateCoachResponse(
+    "Wie gehe ich mit dem Jetlag um?",
+    mkScore(),
+    [],
+    [],
+    "balanced",
+    null,
+    null,
+    null,
+    undefined,
+    mkTrip(),
+  );
+  assert.ok(res.text.includes("New York"), "trip destination named");
+  assert.ok(res.text.includes("Richtung Westen"), "direction label present");
+  assert.ok(res.text.includes("23:00"), "adjusted bedtime present");
+});
+
+test("Coach uses the time-zone keyword to trigger the jetlag reply", () => {
+  const res = generateCoachResponse(
+    "Ich habe einen Zeitzonenwechsel — was beachten?",
+    mkScore(),
+    [],
+    [],
+    "balanced",
+    null,
+    null,
+    null,
+    undefined,
+    mkTrip(),
+  );
+  assert.ok(res.text.includes("New York"), "trip destination present");
+});
+
+test("Without an active trip, a jetlag question falls through to the off-topic path", () => {
+  const res = generateCoachResponse("Wie gehe ich mit dem Jetlag um?", mkScore(), []);
+  assert.ok(!res.text.includes("New York"), "no trip data without an active plan");
+});
+
+test("buildCoachContext includes the trip summary when a travel plan is supplied", () => {
+  // Supply a mock TravelPlan-shaped object; buildCoachContext reads
+  // destination/direction/directionLabel/adjustDays/bedtimeShifted/caffeineCutoffShifted/summary.
+  const plan = {
+    destination: "Tokio",
+    direction: "east" as const,
+    directionLabel: "Richtung Osten",
+    adjustDays: 6,
+    bedtimeShifted: "21:00",
+    caffeineCutoffShifted: "11:00",
+    summary: "Früh schlafen gehen, Licht nachmittags meiden.",
+    // TravelPlan has additional fields; supply minimal ones for the context builder.
+    departureDateISO: "2026-07-01",
+    returnDateISO: "2026-07-15",
+    adjustments: [],
+    sleepDebtMin: 0,
+    recoveryScore: 65,
+    windDownTarget: "21:00",
+  } as unknown as Parameters<typeof buildCoachContext>[4];
+  const ctx = buildCoachContext(mkScore(), mkProfile(), null, null, plan);
+  assert.ok(ctx.trip, "trip summary is in context");
+  assert.equal(ctx.trip?.destination, "Tokio");
+  assert.equal(ctx.trip?.adjustDays, 6);
+});
+
+// ============================================================
+// Rehab gate reason + phase-change awareness (#113 / #115)
+// ============================================================
+
+test("Coach surfaces the gate reason when the user is held back from the next phase", () => {
+  const rehab = mkRehabCtx({
+    gated: true,
+    gateReason: "Schmerz noch über 3/10. Bitte noch 1 Woche abwarten.",
+  });
+  const res = generateCoachResponse("Warum heute nur Mobility?", mkScore(), [], [], "balanced", null, rehab);
+  assert.ok(
+    res.text.includes("Schmerz noch über 3/10"),
+    "gate reason from engine appears in reply",
+  );
+  assert.ok(
+    res.text.includes("nicht freigeschaltet") || res.text.includes("noch nicht"),
+    "reply frames it as 'not yet unlocked'",
+  );
+});
+
+test("Coach does not add a gate-reason paragraph when not gated", () => {
+  const rehab = mkRehabCtx({ gated: false, gateReason: null });
+  const res = generateCoachResponse("Warum noch in Mobility?", mkScore(), [], [], "balanced", null, rehab);
+  assert.ok(!res.text.includes("nicht freigeschaltet"), "no gate language when not gated");
+});
+
+test("Coach celebrates a phase transition when phaseChanged is true", () => {
+  const rehab = mkRehabCtx({
+    phaseChanged: true,
+    prevPhaseLabel: "Schutzphase",
+    phaseLabel: "Kraft & Symmetrie",
+    phaseFocus: "Muskelkraft symetrisch aufbauen.",
+  });
+  const res = generateCoachResponse("Was ist mein Reha-Status?", mkScore(), [], [], "balanced", null, rehab);
+  assert.ok(res.text.includes("Phasenwechsel"), "phase-change paragraph present");
+  assert.ok(res.text.includes("Schutzphase"), "previous phase label named");
+  assert.ok(res.text.includes("Kraft & Symmetrie"), "new phase label named");
+});
+
+test("Coach does not add a phase-change paragraph when no transition occurred", () => {
+  const rehab = mkRehabCtx({ phaseChanged: false, prevPhaseLabel: null });
+  const res = generateCoachResponse("Was ist mein Reha-Status?", mkScore(), [], [], "balanced", null, rehab);
+  assert.ok(!res.text.includes("Phasenwechsel"), "no phase-change paragraph without a transition");
+});
+
+test("buildRehabCoachContext carries gate + phase-change fields from opts", () => {
+  const entry = mkRehabEntry();
+  const rec = rehabDailyRecommendation({ caseType: "knee", entry, recoverScore: 40 });
+  const ctx = buildRehabCoachContext(mkRehabCase(), entry, rec, 8, "Kraft & Symmetrie", "Aufbau", {
+    gated: true,
+    gateReason: "Symmetrie unter 90 %.",
+    phaseChanged: true,
+    prevPhaseLabel: "Beweglichkeit",
+  });
+  assert.equal(ctx.gated, true);
+  assert.equal(ctx.gateReason, "Symmetrie unter 90 %.");
+  assert.equal(ctx.phaseChanged, true);
+  assert.equal(ctx.prevPhaseLabel, "Beweglichkeit");
+});
+
+// ============================================================
+// Consent guard in explainProductRecommendation (#36)
+// ============================================================
+
+test("explainProductRecommendation refuses to explain a gated product when consent F is disabled", () => {
+  const ctx = mkCtx([consentF(false)]);
+  const shopRecs = buildShopRecommendations(mkCtx([consentF(true)]), 6);
+  assert.equal(shopRecs.length, 1, "positive control: product surfaces with F on");
+  const res = explainProductRecommendation(shopRecs[0], ctx.score, [], [consentF(false)]);
+  assert.ok(!res.text.includes(GATED_NAME), "gated product not explained without consent");
+  assert.ok(
+    res.text.includes("nicht verfügbar") || res.text.includes("Datenfreigabe"),
+    "reply mentions why the product is unavailable",
+  );
+});
+
+test("explainProductRecommendation explains the product normally when consent F is enabled", () => {
+  const ctx = mkCtx([consentF(true)]);
+  const shopRecs = buildShopRecommendations(ctx, 6);
+  const res = explainProductRecommendation(shopRecs[0], ctx.score, [], [consentF(true)]);
+  assert.ok(res.text.includes(GATED_NAME), "product explained when consent F is on");
+});
+
+test("generateCoachResponse filters gated products from shopRecs when consent F is off", () => {
+  const ctx = mkCtx([consentF(true)]);
+  const shopRecs = buildShopRecommendations(ctx, 6);
+  assert.equal(shopRecs.length, 1, "sanity: product present when F is on");
+  // Feed the un-filtered list but pass consents=[F:off] — the guard inside generateCoachResponse strips it.
+  const res = generateCoachResponse(
+    PRODUCT_QUESTION,
+    ctx.score,
+    [],
+    shopRecs,
+    "balanced",
+    null,
+    null,
+    null,
+    [consentF(false)],
+  );
+  assert.ok(!res.text.includes(GATED_NAME), "gated product silently removed by generateCoachResponse consent guard");
 });

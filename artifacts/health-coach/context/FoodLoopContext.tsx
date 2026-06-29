@@ -388,6 +388,10 @@ interface FoodLoopState {
   setTrip: (t: Omit<Trip, "id" | "createdAt">) => void;
   clearTrip: () => void;
   toggleTravelActive: (active: boolean) => void;
+  /** Last-seen rehab phase label per case id — used to detect phase transitions. */
+  rehabLastSeenPhase: Record<string, string>;
+  /** Call when the Coach has shown the user their current rehab phase. */
+  markRehabPhaseSeen: (caseId: string, phaseLabel: string) => void;
   reseed: () => void;
   demoMode: boolean;
   setDemoMode: (on: boolean) => void;
@@ -423,6 +427,7 @@ interface FoodLoopState {
 const FoodLoopContext = createContext<FoodLoopState | null>(null);
 
 const BUDDY_STORAGE_KEY = "foodloop_buddy_v1";
+const REHAB_PHASE_KEY = "foodloop_rehab_phase_v1";
 
 interface BuddyPersisted {
   myInviteCode: string;
@@ -521,6 +526,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const [travelActive, setTravelActive] = useState(false);
   const [rehabCase, setRehabCase] = useState<RehabCase | null>(null);
   const [rehabEntries, setRehabEntries] = useState<RehabEntry[]>([]);
+  const [rehabLastSeenPhase, setRehabLastSeenPhaseState] = useState<Record<string, string>>({});
   const [recoveryConfig, setRecoveryConfig] = useState<RecoveryConfig>(
     DEFAULT_RECOVERY_CONFIG,
   );
@@ -1010,6 +1016,11 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           if (typeof p.travelActive === "boolean") setTravelActive(p.travelActive);
           if (p.rehabCase) setRehabCase(p.rehabCase);
           if (p.rehabEntries?.length) setRehabEntries(p.rehabEntries);
+          AsyncStorage.getItem(REHAB_PHASE_KEY).then((raw) => {
+            if (raw) {
+              try { setRehabLastSeenPhaseState(JSON.parse(raw)); } catch { /* ignore */ }
+            }
+          }).catch(() => {});
           // Merge persisted recovery config over the defaults so future config
           // fields always get a sensible value for returning users.
           if (p.recoveryConfig)
@@ -1525,6 +1536,15 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     setRehabEntries([]);
     persist({ rehabCase: null, rehabEntries: [] });
   }, [persist]);
+
+  const markRehabPhaseSeen = useCallback((caseId: string, phaseLabel: string) => {
+    setRehabLastSeenPhaseState((prev) => {
+      if (prev[caseId] === phaseLabel) return prev;
+      const next = { ...prev, [caseId]: phaseLabel };
+      AsyncStorage.setItem(REHAB_PHASE_KEY, JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+  }, []);
 
   const addRehabEntry = useCallback(
     (e: Omit<RehabEntry, "id" | "at" | "date">) => {
@@ -2866,6 +2886,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     setTrip,
     clearTrip,
     toggleTravelActive,
+    rehabLastSeenPhase,
+    markRehabPhaseSeen,
     reseed,
     demoMode,
     setDemoMode,
