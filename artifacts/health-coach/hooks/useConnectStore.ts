@@ -1,17 +1,15 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ConnectComment, ConnectPost } from "@/lib/types";
+import {
+  deserializeInto,
+  makeDefaultState,
+  serializeState,
+  type ConnectStoreState,
+} from "./useConnectStoreUtils";
 
-export interface ConnectStoreState {
-  likedPosts: Set<string>;
-  savedPosts: Set<string>;
-  followedUsers: Set<string>;
-  hiddenPosts: Set<string>;
-  comments: Record<string, ConnectComment[]>;
-  joinedClubs: Set<string>;
-  joinedEvents: Set<string>;
-  userPosts: ConnectPost[];
-}
+export type { ConnectStoreState, Persisted } from "./useConnectStoreUtils";
+export { DEFAULT_CLUBS, DEFAULT_EVENTS, DEFAULT_FOLLOWING } from "./useConnectStoreUtils";
 
 export interface ConnectStoreActions {
   toggleLike: (postId: string) => void;
@@ -35,73 +33,50 @@ export type ConnectStore = ConnectStoreState & ConnectStoreActions;
 
 const STORAGE_KEY = "foodloop_connect_v1";
 
-// demo default follows and joined clubs
-const DEFAULT_FOLLOWING = ["cp-lena", "cp-tobias", "cp-mira"];
-const DEFAULT_CLUBS = ["club-runclub-munich", "club-mindful"];
-const DEFAULT_EVENTS = ["ev-yoga-workshop"];
-
-interface Persisted {
-  likedPosts: string[];
-  savedPosts: string[];
-  followedUsers: string[];
-  hiddenPosts: string[];
-  comments: Record<string, ConnectComment[]>;
-  joinedClubs: string[];
-  joinedEvents: string[];
-  userPosts: ConnectPost[];
-}
-
 export function useConnectStore(): ConnectStore {
-  const [likedPosts, setLikedPosts] = useState<Set<string>>(new Set());
-  const [savedPosts, setSavedPosts] = useState<Set<string>>(new Set());
-  const [followedUsers, setFollowedUsers] = useState<Set<string>>(new Set(DEFAULT_FOLLOWING));
-  const [hiddenPosts, setHiddenPosts] = useState<Set<string>>(new Set());
-  const [comments, setComments] = useState<Record<string, ConnectComment[]>>({});
-  const [joinedClubs, setJoinedClubs] = useState<Set<string>>(new Set(DEFAULT_CLUBS));
-  const [joinedEvents, setJoinedEvents] = useState<Set<string>>(new Set(DEFAULT_EVENTS));
-  const [userPosts, setUserPosts] = useState<ConnectPost[]>([]);
+  const defaults = makeDefaultState();
+  const [likedPosts, setLikedPosts] = useState<Set<string>>(defaults.likedPosts);
+  const [savedPosts, setSavedPosts] = useState<Set<string>>(defaults.savedPosts);
+  const [followedUsers, setFollowedUsers] = useState<Set<string>>(defaults.followedUsers);
+  const [hiddenPosts, setHiddenPosts] = useState<Set<string>>(defaults.hiddenPosts);
+  const [comments, setComments] = useState<Record<string, ConnectComment[]>>(defaults.comments);
+  const [joinedClubs, setJoinedClubs] = useState<Set<string>>(defaults.joinedClubs);
+  const [joinedEvents, setJoinedEvents] = useState<Set<string>>(defaults.joinedEvents);
+  const [userPosts, setUserPosts] = useState<ConnectPost[]>(defaults.userPosts);
 
-  // track whether the initial hydration has run so we don't overwrite
-  // loaded state with stale defaults on the first persist flush
   const hydrated = useRef(false);
 
-  // hydrate from AsyncStorage on mount
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY)
       .then((raw) => {
         if (!raw) return;
-        try {
-          const p: Persisted = JSON.parse(raw);
-          if (p.likedPosts) setLikedPosts(new Set(p.likedPosts));
-          if (p.savedPosts) setSavedPosts(new Set(p.savedPosts));
-          if (p.followedUsers) setFollowedUsers(new Set(p.followedUsers));
-          if (p.hiddenPosts) setHiddenPosts(new Set(p.hiddenPosts));
-          if (p.comments) setComments(p.comments);
-          if (p.joinedClubs) setJoinedClubs(new Set(p.joinedClubs));
-          if (p.joinedEvents) setJoinedEvents(new Set(p.joinedEvents));
-          if (p.userPosts) setUserPosts(p.userPosts);
-        } catch {
-          // ignore corrupt cache — keep defaults
-        }
+        const state = deserializeInto(raw, makeDefaultState());
+        setLikedPosts(state.likedPosts);
+        setSavedPosts(state.savedPosts);
+        setFollowedUsers(state.followedUsers);
+        setHiddenPosts(state.hiddenPosts);
+        setComments(state.comments);
+        setJoinedClubs(state.joinedClubs);
+        setJoinedEvents(state.joinedEvents);
+        setUserPosts(state.userPosts);
       })
       .finally(() => {
         hydrated.current = true;
       });
   }, []);
 
-  // persist whenever state changes (skip the very first render before hydration)
   useEffect(() => {
     if (!hydrated.current) return;
-    const data: Persisted = {
-      likedPosts: Array.from(likedPosts),
-      savedPosts: Array.from(savedPosts),
-      followedUsers: Array.from(followedUsers),
-      hiddenPosts: Array.from(hiddenPosts),
+    const data = serializeState({
+      likedPosts,
+      savedPosts,
+      followedUsers,
+      hiddenPosts,
       comments,
-      joinedClubs: Array.from(joinedClubs),
-      joinedEvents: Array.from(joinedEvents),
+      joinedClubs,
+      joinedEvents,
       userPosts,
-    };
+    });
     AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(() => {});
   }, [likedPosts, savedPosts, followedUsers, hiddenPosts, comments, joinedClubs, joinedEvents, userPosts]);
 
