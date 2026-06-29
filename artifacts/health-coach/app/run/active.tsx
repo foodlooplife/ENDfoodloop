@@ -42,7 +42,7 @@ import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Location from "expo-location";
 import { useKeepAwake } from "expo-keep-awake";
-import MapView, { Polyline, PROVIDER_DEFAULT } from "react-native-maps";
+import { RunMapView } from "@/components/RunMapView";
 
 import { useColors } from "@/hooks/useColors";
 import { useFoodLoop } from "@/context/FoodLoopContext";
@@ -663,23 +663,11 @@ function LiveScreen({
         mapRegion ? (
           <Pressable onPress={() => setShowMap((v) => !v)} style={ss.mapToggleArea}>
             {showMap ? (
-              <MapView
+              <RunMapView
                 style={ss.mapView}
-                provider={PROVIDER_DEFAULT}
                 region={mapRegion}
-                scrollEnabled={false}
-                zoomEnabled={false}
-                pitchEnabled={false}
-                rotateEnabled={false}
-              >
-                {polylineCoords.length > 1 && (
-                  <Polyline
-                    coordinates={polylineCoords}
-                    strokeColor="#FFFFFF"
-                    strokeWidth={3}
-                  />
-                )}
-              </MapView>
+                polylineCoords={polylineCoords}
+              />
             ) : (
               <View style={[ss.mapCollapsed, { backgroundColor: "rgba(255,255,255,0.06)" }]}>
                 <Feather name="map" size={14} color="rgba(255,255,255,0.4)" />
