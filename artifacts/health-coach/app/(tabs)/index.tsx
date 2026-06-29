@@ -179,20 +179,6 @@ export default function HomeScreen() {
     });
   }, [rehabCase, rehabEntries, score.date, score.pillars.recover.score]);
 
-  const bodyStatusLine = useMemo(() => {
-    if (limitingPillar) {
-      const STATUS_PHRASE: Record<string, string> = {
-        Overloaded: "Dein Körper zeigt Hinweise auf Belastung",
-        Recovering: "Dein Körper ist in Erholung",
-        Building: "Dein Körper ist bereit für mehr",
-        Balanced: "Dein Körper ist in Balance",
-      };
-      const phrase = STATUS_PHRASE[twinStatus.key] ?? "Dein Körper im Blick";
-      return `${phrase} — ${PILLAR_META[limitingPillar].label} braucht heute etwas Aufmerksamkeit.`;
-    }
-    return twinStatus.description;
-  }, [limitingPillar, twinStatus]);
-
   const navigate = useCallback(
     (route: string) => {
       router.push(route as any);
@@ -245,11 +231,8 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        {/* ── Greeting + body status ── */}
-        <View style={{ marginTop: 18, marginBottom: 10 }}>
-          <Text style={[s.greeting, { color: c.ink }]}>{greetingLabel(displayName)}</Text>
-          <Text style={[s.greetingSub, { color: c.secondary }]}>{bodyStatusLine}</Text>
-        </View>
+        {/* ── Greeting (compact, single line — twin sits right below) ── */}
+        <Text style={[s.greeting, { color: c.ink }]}>{greetingLabel(displayName)}</Text>
 
         {/* ── Digital Twin Hero (full-bleed centerpiece) ── */}
         <View style={{ marginHorizontal: -20 }}>
@@ -266,34 +249,7 @@ export default function HomeScreen() {
           />
         </View>
 
-        {/* ── Was hat sich geändert ── */}
-        <Pressable
-          onPress={() => navigate("/digital-twin")}
-          onPressIn={tapFeedback}
-          style={({ pressed }) => [
-            s.card,
-            { backgroundColor: c.surface, borderColor: c.border },
-            pressed && { opacity: 0.85 },
-          ]}
-        >
-          <View style={s.cardHeader}>
-            <Text style={[s.cardEyebrow, { color: c.tertiary }]}>WAS HAT SICH GEÄNDERT</Text>
-            {whatChanged ? (
-              <View style={[s.confChip, { backgroundColor: c.surfaceSunken }]}>
-                <Text style={[s.confChipText, { color: c.secondary }]}>
-                  Konfidenz {whatChanged.confidence}
-                </Text>
-              </View>
-            ) : null}
-          </View>
-          <Text style={[s.cardBody, { color: c.ink }]}>
-            {whatChanged
-              ? whatChanged.headline
-              : "Heute keine auffälligen Veränderungen — schöne Konstanz. Bleib bei deiner Routine."}
-          </Text>
-        </Pressable>
-
-        {/* ── Beste Aktion heute ── */}
+        {/* ── Beste Aktion heute (most actionable — first) ── */}
         {bestAction ? (
           <Pressable
             onPress={() => navigate(bestAction.route)}
@@ -323,6 +279,33 @@ export default function HomeScreen() {
             </View>
           </Pressable>
         ) : null}
+
+        {/* ── Was hat sich geändert ── */}
+        <Pressable
+          onPress={() => navigate("/digital-twin")}
+          onPressIn={tapFeedback}
+          style={({ pressed }) => [
+            s.card,
+            { backgroundColor: c.surface, borderColor: c.border },
+            pressed && { opacity: 0.85 },
+          ]}
+        >
+          <View style={s.cardHeader}>
+            <Text style={[s.cardEyebrow, { color: c.tertiary }]}>WAS HAT SICH GEÄNDERT</Text>
+            {whatChanged ? (
+              <View style={[s.confChip, { backgroundColor: c.surfaceSunken }]}>
+                <Text style={[s.confChipText, { color: c.secondary }]}>
+                  Konfidenz {whatChanged.confidence}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+          <Text style={[s.cardBody, { color: c.ink }]}>
+            {whatChanged
+              ? whatChanged.headline
+              : "Heute keine auffälligen Veränderungen — schöne Konstanz. Bleib bei deiner Routine."}
+          </Text>
+        </Pressable>
 
         {/* ── Quick Actions ── */}
         <ScrollView
@@ -493,14 +476,10 @@ const s = StyleSheet.create({
 
   greeting: {
     fontFamily: "Inter_700Bold",
-    fontSize: 26,
+    fontSize: 24,
     letterSpacing: -0.5,
-  },
-  greetingSub: {
-    fontFamily: "Inter_400Regular",
-    fontSize: 15,
-    lineHeight: 22,
-    marginTop: 6,
+    marginTop: 16,
+    marginBottom: 12,
   },
 
   card: {

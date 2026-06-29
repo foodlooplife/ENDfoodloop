@@ -36,8 +36,8 @@ a living body model, not a dark "chamber".
 rotatable, not a hand-drawn SVG silhouette and not a single static image.**
 `DigitalTwinHero` renders `assets/images/twin/body-front.png` and `body-back.png`
 (transparent-bg faceless bodies, 9:16, 768×1408, `resizeMode="contain"`, full body
-head-to-feet) over the light stage. Overlays (score in the chest core, four pillar
-readout chips with data-streams converging on the core, scan-line, breathing) are
+head-to-feet) over the light stage. Overlays (chest-core glow with data-streams
+converging on it, scan-line, breathing) are
 positioned as fractions of a fixed figure box matching the asset aspect. **Why:**
 hand-drawn SVG silhouettes read as a generic "avatar" (rejected); a faceless scan
 body reads as "a model of MY body". **How to apply:** keep the same paths + aspect
@@ -54,35 +54,24 @@ gesture is discovered by touch. `body-back.png` is active and used.
 **Decision — Twin-accuracy "nextStep" line REMOVED:** the footer no longer renders
 `{accuracy.nextStep}, um deinen Zwilling genauer zu machen` (the "WHOOP verbinden …"
 hint). Twin-Genauigkeit bar + label stay; the hint sentence is gone.
-**Decision — score PULLED OUT of the body into its own header (user-approved).**
-The Biological Score is no longer rendered inside the chest core. It is a centered
-header block ABOVE the stage (eyebrow "BIOLOGICAL SCORE" + big count-up number +
-status row), and that header is the `onCorePress` (→ /score-detail) target. The chest
-core is now just a small glowing NODE (halo + thin ring + solid dot) where the four
-data-streams converge — no number, no Pressable. The floating rotate-time score pill
-was removed too (score is always visible up top now). **Why:** the user wanted the
-body ~50 % smaller and fully visible head-to-toe; a readable score can't live inside a
-tiny chest, so it moved up. **How to apply:** keep score in the header, keep the core
-as a decorative convergence node only.
-**Figure sizing (current):** FIG_H=132, FIG_W≈72, STAGE_H=260 (FIG_H+128).
-Core node: halo r=26, ring r=14, solid dot r=4.5. chip dot 30×30 unchanged, chipWrap
-offset left: n.x-25, top: n.y-16. All HUD/core/chip/scan/aura anchors are FIG_W/FIG_H
-fractions — change only FIG_H to resize everything in lockstep.
-**CRITICAL "cut off" lesson:** body asset is 768×1408 (aspect 0.546) and figureBox is
-FIG_W×FIG_H (aspect ~0.545) → resizeMode is irrelevant, the body ALWAYS fills the box.
-So "halber Körper abgeschnitten" / "nur den Kopf" is NOT internal image clipping — it is
-the **total hero height** (score header ~109px + STAGE_H + footer) pushing the body's
-lower half below the iPhone viewport fold. **Fix by reducing total hero height (smaller
-FIG_H/STAGE_H), NOT by enlarging the body.** The score lineHeight:64 fontSize:60 header
-is a big fixed contributor. Keep STAGE_H roomy relative to FIG_H for breathing room, but
-keep the whole hero short enough that the feet clear the fold.
-**Sizing lesson — keep the figure noticeably SMALLER than the stage.** The body asset
-fills its 768×1408 frame edge-to-edge (head at top, feet at bottom). With `contain`,
-if `STAGE_H ≈ FIG_H` the body touches the panel edges and reads as "cut off". The user
-wants the whole body to breathe, so `STAGE_H` must exceed `FIG_H` by a generous margin
-(currently `STAGE_H = FIG_H + 184`, ~90px clear above the head and below the feet) and
-the figure kept compact. All HUD/core/pillar/scan/aura anchors are FIG_W/FIG_H
-fractions, so changing FIG_H alone rescales everything in lockstep — safe to retune.
+**Decision — HORIZONTAL hero layout (current, replaces the vertical stack).** After
+repeated "abgeschnitten" complaints the hero was rebuilt: body stands on the LEFT in a
+`heroRow` (flexDirection row), the BIOLOGICAL SCORE + four tappable pillar readout bars
+sit in a flex:1 `infoCol` on the RIGHT, accuracy + Hauptfaktor footer below. **Why:** a
+vertical stack (score header ~109px ABOVE body + footer) made the hero too tall and the
+body's lower half fell below the iPhone fold. Side-by-side makes the body height the
+limiting dimension, so the whole hero stays short and the full silhouette is always
+visible. The body can be BIGGER now (FIG_H=224) since it no longer stacks under the score.
+**How to apply:** keep body left / score+pillars right; don't reintroduce a tall vertical
+stack. The on-body anatomical pillar CHIPS were removed (pillars are the right-column
+bars now); the chest CORE stays as a decorative glow where 4 STREAM_ANCHORS converge.
+**CRITICAL "cut off" root cause (keep):** body asset is 768×1408 (aspect 0.546) and
+figureBox is FIG_W×FIG_H (aspect ~0.545) → resizeMode is irrelevant, the body ALWAYS
+fills the box. "abgeschnitten" is NEVER internal image clipping — it is total hero height
+pushing the body below the fold. Fix by shortening the hero, never by enlarging the body.
+**Geometry:** FIG_H=224, FIG_W≈122; CORE at (0.5,0.3)·FIG; STREAM_ANCHORS are 4 fixed
+FIG fractions. All HUD/core/scan/aura anchors are FIG_W/FIG_H fractions — change only
+FIG_H to rescale the body+HUD in lockstep (the right column is independent flex).
 
 **Decision — dropped from Today (do not re-add as redundant):** ScoreHeroCard,
 "Fokus heute", "Nächste Schritte", "Deine Supplemente heute", the Shop spotlight

@@ -2,24 +2,29 @@
 //
 // A premium, anonymized "Digital Twin": a realistic, faceless human-body
 // hologram (a generated, faceless medical body-scan image) standing on a light
-// Apple-style scan stage. The deterministic Biological Score lives inside the
-// body core (chest); four tappable pillar "readout" chips have data-streams
-// that converge on the core; a soft scan line sweeps the body; the figure
-// breathes; and a Twin-Genauigkeit (data-completeness) footer + a one-line
-// explainer frame it. Tapping the body opens the Twin detail screen.
+// Apple-style scan stage. The figure stands on the LEFT; the deterministic
+// Biological Score and the four pillar readouts sit in a column on the RIGHT.
+// A glowing chest core collects animated data-streams, a soft scan line sweeps
+// the body, the figure breathes, and a Twin-Genauigkeit footer frames it.
+// Tapping the body opens the Twin detail screen; the score opens score-detail;
+// each pillar readout opens its pillar.
+//
+// HORIZONTAL LAYOUT: the body and the score/readouts sit side-by-side instead
+// of stacked, so the whole hero stays short (the body height is the limiting
+// dimension) and the full silhouette always clears the iPhone viewport fold.
 //
 // ROTATION: drag the body horizontally to turn it a full 360° — no visible
 // hint is shown, the gesture is discovered by touch. Only two frames are ever
 // rendered — a faceless FRONT and a faceless BACK (a true side profile reliably
 // renders a face, which violates the no-face rule). The two frames crossfade at
 // the edge-on moment (~90°/270°) so no face is ever visible. The front-anchored
-// HUD fades out while rotating and a compact score pill takes over.
+// HUD (streams + core) fades out while rotating.
 //
 // SCOPED COLOR OVERRIDE: the rest of FoodLoop is strictly monochrome. The user
 // approved a blue medical-hologram look for THIS Home hero only — but ONLY the
-// BODY (and its own faint aura / scan HUD lines) carries blue; the stage and
-// chrome stay light/monochrome. The accent tokens live locally in this file —
-// they are NOT added to constants/colors.ts and must never leak elsewhere.
+// BODY (and its own faint aura / scan HUD lines / pillar bars) carries blue;
+// the stage and chrome stay light/monochrome. The accent tokens live locally in
+// this file — they are NOT added to constants/colors.ts and must never leak.
 //
 // Motion is Reanimated + react-native-svg + gradient only (no Skia/Three.js).
 // Reduced-motion: ambient animations snap static.
@@ -48,7 +53,6 @@ import Animated, {
 import Svg, {
   Circle,
   Defs,
-  Line,
   Path,
   RadialGradient,
   Stop,
@@ -67,7 +71,7 @@ const BACK_IMG = require("../assets/images/twin/body-back.png");
 
 // ──────────────────────────────────────────────────────────────────────────
 // Home-only color tokens (approved scoped override — keep out of colors.ts).
-// Only the body + its own aura/HUD lines are blue; the stage stays light.
+// Only the body + its own aura/HUD lines + pillar bars are blue; stage stays light.
 // ──────────────────────────────────────────────────────────────────────────
 const TWIN = {
   stageTop: "#FFFFFF",
@@ -86,30 +90,28 @@ const TWIN = {
 };
 
 // ──────────────────────────────────────────────────────────────────────────
-// Geometry — the figure box matches the body asset aspect (768×1408).
+// Geometry — horizontal hero: the faceless body stands on the LEFT; the
+// Biological Score + four pillar readouts sit in a column on the RIGHT. This
+// keeps the whole hero short (the body height is the limiting dimension, not a
+// stack of score-above-body) so the full silhouette always clears the fold.
+// The figure box matches the body asset aspect (768×1408). FIG_H drives all
+// HUD proportions — change only this value to resize the body.
 // ──────────────────────────────────────────────────────────────────────────
-// The Biological Score lives in its own header above the stage; the body no
-// longer has to contain a readable score so it stays compact.
-// FIG_H drives all HUD proportions — change only this value to resize.
-// STAGE_H gives the (small) body very generous top/bottom clearance so the
-// whole silhouette floats fully head-to-toe inside the panel — and the shorter
-// overall hero keeps the feet above the iPhone viewport fold.
-const FIG_H = 132;
-const FIG_W = Math.round((FIG_H * 768) / 1408); // ≈ 72
-const STAGE_H = FIG_H + 128; // 260 px total — roomy clearance around the body
+const FIG_H = 224;
+const FIG_W = Math.round((FIG_H * 768) / 1408); // ≈ 122
 
 // Anatomical core (chest / sternum) — a glowing node where the data streams
-// converge (the score itself now lives in the header above the stage).
+// converge (the score itself lives in the right-hand column).
 const CORE = { x: FIG_W * 0.5, y: FIG_H * 0.3 };
 
-// Pillar readout chips at anatomical heights (two left, two right); their
-// streams converge on the core.
-const CHIPS: Record<PillarKey, { x: number; y: number }> = {
-  mind: { x: FIG_W * 0.14, y: FIG_H * 0.12 }, // head / left-top
-  recover: { x: FIG_W * 0.14, y: FIG_H * 0.37 }, // chest / left
-  fuel: { x: FIG_W * 0.86, y: FIG_H * 0.4 }, // abdomen / right
-  move: { x: FIG_W * 0.86, y: FIG_H * 0.66 }, // legs / right-lower
-};
+// Fixed stream source points around the body (no interactive chips now — the
+// pillar readouts moved to the right column). Streams flow from these to core.
+const STREAM_ANCHORS: { x: number; y: number }[] = [
+  { x: FIG_W * 0.16, y: FIG_H * 0.12 },
+  { x: FIG_W * 0.16, y: FIG_H * 0.46 },
+  { x: FIG_W * 0.84, y: FIG_H * 0.4 },
+  { x: FIG_W * 0.84, y: FIG_H * 0.64 },
+];
 
 const PILLAR_LABEL: Record<PillarKey, string> = {
   recover: "Recover",
@@ -118,21 +120,21 @@ const PILLAR_LABEL: Record<PillarKey, string> = {
   mind: "Mind",
 };
 
-const ORDERED: PillarKey[] = ["mind", "recover", "fuel", "move"];
+const ORDERED: PillarKey[] = ["recover", "move", "fuel", "mind"];
 
-function streamPath(chip: { x: number; y: number }): string {
-  return `M ${chip.x} ${chip.y} L ${CORE.x} ${CORE.y}`;
+function streamPath(anchor: { x: number; y: number }): string {
+  return `M ${anchor.x} ${anchor.y} L ${CORE.x} ${CORE.y}`;
 }
 
 // ──────────────────────────────────────────────────────────────────────────
-// Animated stream line (data points flowing from a chip to the core)
+// Animated stream line (data points flowing from an anchor to the core)
 // ──────────────────────────────────────────────────────────────────────────
 function StreamLine({
-  chip,
+  anchor,
   flow,
   phaseOffset = 0,
 }: {
-  chip: { x: number; y: number };
+  anchor: { x: number; y: number };
   flow: SharedValue<number>;
   phaseOffset?: number;
 }) {
@@ -144,7 +146,7 @@ function StreamLine({
   }));
   return (
     <AnimatedPath
-      d={streamPath(chip)}
+      d={streamPath(anchor)}
       stroke={TWIN.stream}
       strokeWidth={1.4}
       strokeLinecap="round"
@@ -385,252 +387,233 @@ export function DigitalTwinHero({
         </View>
       </View>
 
-      {/* Biological Score — pulled out of the body into its own header */}
-      <Pressable
-        style={styles.scoreHeader}
-        accessibilityRole="button"
-        accessibilityLabel={`Biological Score ${target}, Details öffnen`}
-        onPress={() => {
-          tapFeedback();
-          onCorePress();
-        }}
-      >
-        <Text style={[styles.scoreEyebrow, { color: c.tertiary }]}>
-          BIOLOGICAL SCORE
-        </Text>
-        <Text style={[styles.scoreNumber, { color: c.ink }]}>{shown}</Text>
-        <View style={styles.scoreStatusRow}>
-          <Feather
-            name={STATUS_ICON[status.key] ?? "activity"}
-            size={14}
-            color={c.secondary}
-          />
-          <Text style={[styles.scoreStatusText, { color: c.secondary }]}>
-            {status.label}
-          </Text>
-        </View>
-      </Pressable>
-
-      {/* Stage — drag to rotate */}
-      <GestureDetector gesture={pan}>
-        <View style={styles.stage}>
-          <View style={styles.figureFrame}>
-            {/* Aura + ground shadow (behind the body) */}
-            <Svg
-              width={FIG_W + 120}
-              height={FIG_H + 60}
-              viewBox={`0 0 ${FIG_W + 120} ${FIG_H + 60}`}
-              style={styles.auraSvg}
-              pointerEvents="none"
-            >
-              <Defs>
-                <RadialGradient id={auraId} cx="50%" cy="42%" r="64%">
-                  <Stop offset="0%" stopColor={TWIN.aura} stopOpacity={1} />
-                  <Stop offset="68%" stopColor={TWIN.aura} stopOpacity={0.34} />
-                  <Stop offset="100%" stopColor={TWIN.aura} stopOpacity={0} />
-                </RadialGradient>
-              </Defs>
-              <Circle
-                cx={(FIG_W + 120) / 2}
-                cy={(FIG_H + 60) * 0.42}
-                r={(FIG_W + 120) / 2}
-                fill={`url(#${auraId})`}
-              />
-              {/* soft ground contact shadow */}
-              <Circle
-                cx={(FIG_W + 120) / 2}
-                cy={FIG_H + 28}
-                r={70}
-                fill="rgba(20,40,70,0.10)"
-                scale="1 0.16"
-                originX={(FIG_W + 120) / 2}
-                originY={FIG_H + 28}
-              />
-            </Svg>
-
-            {/* Rotating body (two faceless frames crossfaded at the edges) */}
-            <Animated.View style={[styles.figureBox, figureStyle]}>
-              <Pressable
-                style={StyleSheet.absoluteFill}
-                accessibilityRole="button"
-                accessibilityLabel="Digital Twin öffnen"
-                onPress={() => {
-                  tapFeedback();
-                  onBodyPress();
-                }}
-              >
-                <Animated.Image
-                  source={BACK_IMG}
-                  style={[StyleSheet.absoluteFill, backImgStyle]}
-                  resizeMode="contain"
-                  accessibilityIgnoresInvertColors
-                />
-                <Animated.Image
-                  source={FRONT_IMG}
-                  style={[StyleSheet.absoluteFill, frontImgStyle]}
-                  resizeMode="contain"
-                  accessibilityIgnoresInvertColors
-                />
-              </Pressable>
-            </Animated.View>
-
-            {/* Scan line sweep (over the body, not rotated) */}
-            <Animated.View pointerEvents="none" style={[styles.scanWrap, scanStyle]}>
-              <LinearGradient
-                colors={["transparent", TWIN.scan, "transparent"]}
-                start={{ x: 0, y: 0.5 }}
-                end={{ x: 1, y: 0.5 }}
-                style={styles.scanLine}
-              />
-            </Animated.View>
-
-            {/* Front-anchored HUD: streams + core + chips (fades out on rotate) */}
-            <Animated.View
-              style={[styles.figureBox, styles.hudLayer, hudStyle]}
-              pointerEvents={frontActive ? "box-none" : "none"}
-            >
+      {/* Hero row: body LEFT · score + pillar readouts RIGHT */}
+      <View style={styles.heroRow}>
+        {/* LEFT — rotating body stage (drag to turn) */}
+        <GestureDetector gesture={pan}>
+          <View style={styles.stage}>
+            <View style={styles.figureFrame}>
+              {/* Aura (behind the body) */}
               <Svg
-                width={FIG_W}
-                height={FIG_H}
-                viewBox={`0 0 ${FIG_W} ${FIG_H}`}
-                style={StyleSheet.absoluteFill}
+                width={FIG_W + 120}
+                height={FIG_H + 60}
+                viewBox={`0 0 ${FIG_W + 120} ${FIG_H + 60}`}
+                style={styles.auraSvg}
                 pointerEvents="none"
               >
                 <Defs>
-                  <RadialGradient id={glowId} cx="50%" cy="50%" r="50%">
-                    <Stop offset="0%" stopColor={TWIN.blue} stopOpacity={0.6} />
-                    <Stop offset="60%" stopColor={TWIN.blue} stopOpacity={0.16} />
-                    <Stop offset="100%" stopColor={TWIN.blue} stopOpacity={0} />
+                  <RadialGradient id={auraId} cx="50%" cy="42%" r="64%">
+                    <Stop offset="0%" stopColor={TWIN.aura} stopOpacity={1} />
+                    <Stop offset="68%" stopColor={TWIN.aura} stopOpacity={0.34} />
+                    <Stop offset="100%" stopColor={TWIN.aura} stopOpacity={0} />
                   </RadialGradient>
                 </Defs>
-
-                {/* Core halo */}
-                <AnimatedCircle
-                  cx={CORE.x}
-                  cy={CORE.y}
-                  r={26}
-                  fill={`url(#${glowId})`}
-                  animatedProps={glowProps}
-                />
-
-                {/* Static base lines (chip → core) */}
-                {ORDERED.map((pk) => (
-                  <Path
-                    key={`base-${pk}`}
-                    d={streamPath(CHIPS[pk])}
-                    stroke={TWIN.streamSoft}
-                    strokeWidth={1}
-                    fill="none"
-                  />
-                ))}
-
-                {/* Animated data streams to core */}
-                {ORDERED.map((pk, i) => (
-                  <StreamLine
-                    key={`stream-${pk}`}
-                    chip={CHIPS[pk]}
-                    flow={flow}
-                    phaseOffset={i * 0.25}
-                  />
-                ))}
-
-                {/* Core ring + solid node */}
                 <Circle
-                  cx={CORE.x}
-                  cy={CORE.y}
-                  r={14}
-                  fill="none"
-                  stroke={TWIN.blueRingSoft}
-                  strokeWidth={1}
-                />
-                <Circle
-                  cx={CORE.x}
-                  cy={CORE.y}
-                  r={4.5}
-                  fill={TWIN.blue}
-                  opacity={0.85}
+                  cx={(FIG_W + 120) / 2}
+                  cy={(FIG_H + 60) * 0.42}
+                  r={(FIG_W + 120) / 2}
+                  fill={`url(#${auraId})`}
                 />
               </Svg>
 
-              {/* Pillar readout chips */}
-              {ORDERED.map((pk) => {
-                const n = CHIPS[pk];
-                const isLimiting = limitingPillar === pk;
-                const val = Math.round(pillarScores[pk] ?? 0);
-                return (
-                  <Pressable
-                    key={`chip-${pk}`}
-                    style={[styles.chipWrap, { left: n.x - 25, top: n.y - 16 }]}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${PILLAR_LABEL[pk]} ${val}, öffnen`}
-                    onPress={() => {
-                      tapFeedback();
-                      onPillarPress(pk);
-                    }}
+              {/* Rotating body (two faceless frames crossfaded at the edges) */}
+              <Animated.View style={[styles.figureBox, figureStyle]}>
+                <Pressable
+                  style={StyleSheet.absoluteFill}
+                  accessibilityRole="button"
+                  accessibilityLabel="Digital Twin öffnen"
+                  onPress={() => {
+                    tapFeedback();
+                    onBodyPress();
+                  }}
+                >
+                  <Animated.Image
+                    source={BACK_IMG}
+                    style={[StyleSheet.absoluteFill, backImgStyle]}
+                    resizeMode="contain"
+                    accessibilityIgnoresInvertColors
+                  />
+                  <Animated.Image
+                    source={FRONT_IMG}
+                    style={[StyleSheet.absoluteFill, frontImgStyle]}
+                    resizeMode="contain"
+                    accessibilityIgnoresInvertColors
+                  />
+                </Pressable>
+              </Animated.View>
+
+              {/* Scan line sweep (over the body, not rotated) */}
+              <Animated.View pointerEvents="none" style={[styles.scanWrap, scanStyle]}>
+                <LinearGradient
+                  colors={["transparent", TWIN.scan, "transparent"]}
+                  start={{ x: 0, y: 0.5 }}
+                  end={{ x: 1, y: 0.5 }}
+                  style={styles.scanLine}
+                />
+              </Animated.View>
+
+              {/* Front-anchored HUD: streams + core (fades out on rotate) */}
+              <Animated.View
+                style={[styles.figureBox, styles.hudLayer, hudStyle]}
+                pointerEvents={frontActive ? "box-none" : "none"}
+              >
+                <Svg
+                  width={FIG_W}
+                  height={FIG_H}
+                  viewBox={`0 0 ${FIG_W} ${FIG_H}`}
+                  style={StyleSheet.absoluteFill}
+                  pointerEvents="none"
+                >
+                  <Defs>
+                    <RadialGradient id={glowId} cx="50%" cy="50%" r="50%">
+                      <Stop offset="0%" stopColor={TWIN.blue} stopOpacity={0.6} />
+                      <Stop offset="60%" stopColor={TWIN.blue} stopOpacity={0.16} />
+                      <Stop offset="100%" stopColor={TWIN.blue} stopOpacity={0} />
+                    </RadialGradient>
+                  </Defs>
+
+                  {/* Core halo */}
+                  <AnimatedCircle
+                    cx={CORE.x}
+                    cy={CORE.y}
+                    r={26}
+                    fill={`url(#${glowId})`}
+                    animatedProps={glowProps}
+                  />
+
+                  {/* Static base lines (anchor → core) */}
+                  {STREAM_ANCHORS.map((a, i) => (
+                    <Path
+                      key={`base-${i}`}
+                      d={streamPath(a)}
+                      stroke={TWIN.streamSoft}
+                      strokeWidth={1}
+                      fill="none"
+                    />
+                  ))}
+
+                  {/* Animated data streams to core */}
+                  {STREAM_ANCHORS.map((a, i) => (
+                    <StreamLine
+                      key={`stream-${i}`}
+                      anchor={a}
+                      flow={flow}
+                      phaseOffset={i * 0.25}
+                    />
+                  ))}
+
+                  {/* Core ring + solid node */}
+                  <Circle
+                    cx={CORE.x}
+                    cy={CORE.y}
+                    r={14}
+                    fill="none"
+                    stroke={TWIN.blueRingSoft}
+                    strokeWidth={1}
+                  />
+                  <Circle
+                    cx={CORE.x}
+                    cy={CORE.y}
+                    r={4.5}
+                    fill={TWIN.blue}
+                    opacity={0.85}
+                  />
+                </Svg>
+              </Animated.View>
+            </View>
+          </View>
+        </GestureDetector>
+
+        {/* RIGHT — Biological Score + tappable pillar readouts */}
+        <View style={styles.infoCol}>
+          <Pressable
+            style={styles.scoreBlock}
+            accessibilityRole="button"
+            accessibilityLabel={`Biological Score ${target}, Details öffnen`}
+            onPress={() => {
+              tapFeedback();
+              onCorePress();
+            }}
+          >
+            <Text style={[styles.scoreEyebrow, { color: c.tertiary }]}>
+              BIOLOGICAL SCORE
+            </Text>
+            <View style={styles.scoreNumRow}>
+              <Text style={[styles.scoreNumber, { color: c.ink }]}>{shown}</Text>
+              <Text style={[styles.scoreMax, { color: c.tertiary }]}>/100</Text>
+            </View>
+            <View style={styles.scoreStatusRow}>
+              <Feather
+                name={STATUS_ICON[status.key] ?? "activity"}
+                size={13}
+                color={c.secondary}
+              />
+              <Text style={[styles.scoreStatusText, { color: c.secondary }]}>
+                {status.label}
+              </Text>
+            </View>
+          </Pressable>
+
+          <View style={styles.pillarList}>
+            {ORDERED.map((pk) => {
+              const val = Math.round(pillarScores[pk] ?? 0);
+              const isLimiting = limitingPillar === pk;
+              return (
+                <Pressable
+                  key={pk}
+                  style={({ pressed }) => [styles.pillarRow, pressed && { opacity: 0.6 }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${PILLAR_LABEL[pk]} ${val}, öffnen`}
+                  onPress={() => {
+                    tapFeedback();
+                    onPillarPress(pk);
+                  }}
+                >
+                  <Text
+                    style={[
+                      styles.pillarLabel,
+                      { color: c.secondary },
+                      isLimiting && { color: TWIN.orange },
+                    ]}
                   >
+                    {PILLAR_LABEL[pk]}
+                  </Text>
+                  <View style={[styles.pillarTrack, { backgroundColor: c.surfaceSunken }]}>
                     <View
                       style={[
-                        styles.chipDot,
-                        { backgroundColor: c.surface, borderColor: TWIN.blueRing },
-                        isLimiting && {
-                          borderColor: TWIN.orangeRing,
-                          backgroundColor: TWIN.orangeSoft,
+                        styles.pillarFill,
+                        {
+                          width: `${val}%`,
+                          backgroundColor: isLimiting ? TWIN.orange : TWIN.blue,
                         },
                       ]}
-                    >
-                      <Text style={[styles.chipVal, { color: c.ink }]}>{val}</Text>
-                    </View>
-                    <Text
-                      style={[
-                        styles.chipLabel,
-                        { color: c.secondary },
-                        isLimiting && { color: TWIN.orange },
-                      ]}
-                    >
-                      {PILLAR_LABEL[pk]}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </Animated.View>
+                    />
+                  </View>
+                  <Text style={[styles.pillarVal, { color: c.ink }]}>{val}</Text>
+                </Pressable>
+              );
+            })}
           </View>
         </View>
-      </GestureDetector>
+      </View>
 
-      {/* Footer: status + main driver + twin accuracy + model explainer */}
+      {/* Footer: twin accuracy + main driver */}
       <View style={styles.footer}>
-        <View style={styles.statusRow}>
-          <Feather
-            name={STATUS_ICON[status.key] ?? "activity"}
-            size={14}
-            color={c.ink}
-          />
-          <Text style={[styles.statusLabel, { color: c.ink }]}>{status.label}</Text>
-          <View style={[styles.dotSep, { backgroundColor: c.tertiary }]} />
-          <Text style={[styles.driverText, { color: c.secondary }]} numberOfLines={1}>
-            Hauptfaktor heute: {mainDriverLabel}
+        <View style={styles.accHeader}>
+          <Text style={[styles.accLabel, { color: c.tertiary }]}>
+            Twin-Genauigkeit
+          </Text>
+          <Text style={[styles.accValue, { color: c.secondary }]}>
+            {accuracyPct}% · {accuracy.label}
           </Text>
         </View>
-
-        <View style={styles.accWrap}>
-          <View style={styles.accHeader}>
-            <Text style={[styles.accLabel, { color: c.tertiary }]}>
-              Twin-Genauigkeit
-            </Text>
-            <Text style={[styles.accValue, { color: c.secondary }]}>
-              {accuracyPct}% · {accuracy.label}
-            </Text>
-          </View>
-          <View style={[styles.accTrack, { backgroundColor: c.surfaceSunken }]}>
-            <View
-              style={[styles.accFill, { width: `${accuracyPct}%`, backgroundColor: c.ink }]}
-            />
-          </View>
+        <View style={[styles.accTrack, { backgroundColor: c.surfaceSunken }]}>
+          <View
+            style={[styles.accFill, { width: `${accuracyPct}%`, backgroundColor: c.ink }]}
+          />
         </View>
-
-        <Text style={[styles.explainer, { color: c.tertiary }]} numberOfLines={2}>
-          Dein lebendiges Körpermodell — aufgebaut aus deinen Recovery-, Move-,
-          Fuel- & Mind-Daten.
+        <Text style={[styles.driverLine, { color: c.tertiary }]} numberOfLines={1}>
+          Hauptfaktor heute: {mainDriverLabel}
         </Text>
       </View>
     </View>
@@ -674,9 +657,15 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
   },
 
+  heroRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 10,
+  },
+
   stage: {
-    height: STAGE_H,
-    marginTop: 8,
+    width: FIG_W + 8,
+    height: FIG_H + 16,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -689,7 +678,7 @@ const styles = StyleSheet.create({
   },
   auraSvg: {
     position: "absolute",
-    top: -10,
+    top: -6,
     left: -60,
   },
   figureBox: {
@@ -713,81 +702,77 @@ const styles = StyleSheet.create({
     width: "100%",
   },
 
-  scoreHeader: {
-    alignItems: "center",
-    marginTop: 12,
+  infoCol: {
+    flex: 1,
+    paddingLeft: 18,
+  },
+  scoreBlock: {
+    marginBottom: 16,
   },
   scoreEyebrow: {
     fontFamily: "Inter_600SemiBold",
-    fontSize: 11,
-    letterSpacing: 2,
+    fontSize: 10.5,
+    letterSpacing: 1.6,
+  },
+  scoreNumRow: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    marginTop: 2,
   },
   scoreNumber: {
     fontFamily: "Inter_700Bold",
-    fontSize: 60,
-    lineHeight: 64,
-    marginTop: 2,
+    fontSize: 52,
+    lineHeight: 56,
+    letterSpacing: -1.5,
+  },
+  scoreMax: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 15,
+    marginBottom: 9,
+    marginLeft: 2,
   },
   scoreStatusRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    marginTop: 2,
+    marginTop: 3,
   },
   scoreStatusText: {
     fontFamily: "Inter_600SemiBold",
     fontSize: 13,
   },
 
-  chipWrap: {
-    position: "absolute",
-    width: 50,
-    alignItems: "center",
+  pillarList: {
+    gap: 11,
   },
-  chipDot: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1.2,
-    shadowColor: "#0A1A33",
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
-  },
-  chipVal: {
-    fontFamily: "Inter_700Bold",
-    fontSize: 11,
-  },
-  chipLabel: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 9,
-    marginTop: 2,
-  },
-
-  footer: { marginTop: 8 },
-  statusRow: {
+  pillarRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 7,
+    gap: 10,
   },
-  statusLabel: {
-    fontFamily: "Inter_700Bold",
-    fontSize: 14,
+  pillarLabel: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 12,
+    width: 58,
   },
-  dotSep: {
-    width: 3,
-    height: 3,
-    borderRadius: 2,
-  },
-  driverText: {
+  pillarTrack: {
     flex: 1,
-    fontFamily: "Inter_500Medium",
-    fontSize: 12.5,
+    height: 6,
+    borderRadius: 3,
+    overflow: "hidden",
   },
-  accWrap: { marginTop: 14 },
+  pillarFill: {
+    height: 6,
+    borderRadius: 3,
+  },
+  pillarVal: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 13,
+    width: 24,
+    textAlign: "right",
+  },
+
+  footer: { marginTop: 16 },
   accHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -812,10 +797,9 @@ const styles = StyleSheet.create({
     height: 5,
     borderRadius: 3,
   },
-  explainer: {
+  driverLine: {
     fontFamily: "Inter_500Medium",
-    fontSize: 11,
-    lineHeight: 15,
-    marginTop: 12,
+    fontSize: 11.5,
+    marginTop: 10,
   },
 });
