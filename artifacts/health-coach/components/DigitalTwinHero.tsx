@@ -8,9 +8,12 @@
 // breathes; and a Twin-Genauigkeit (data-completeness) footer + a one-line
 // explainer frame it. Tapping the body opens the Twin detail screen.
 //
-// The figure shows a single faceless FRONT frame (a true side profile reliably
-// renders a face, which violates the no-face rule, so no side/back pose is
-// shown).
+// ROTATION: drag the body horizontally to turn it a full 360° — no visible
+// hint is shown, the gesture is discovered by touch. Only two frames are ever
+// rendered — a faceless FRONT and a faceless BACK (a true side profile reliably
+// renders a face, which violates the no-face rule). The two frames crossfade at
+// the edge-on moment (~90°/270°) so no face is ever visible. The front-anchored
+// HUD fades out while rotating and a compact score pill takes over.
 //
 // SCOPED COLOR OVERRIDE: the rest of FoodLoop is strictly monochrome. The user
 // approved a blue medical-hologram look for THIS Home hero only — but ONLY the
@@ -27,10 +30,13 @@ import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import React, { useEffect, useId, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   cancelAnimation,
   Easing,
+  Extrapolation,
   interpolate,
+  runOnJS,
   useAnimatedProps,
   useAnimatedStyle,
   useReducedMotion,
@@ -57,6 +63,7 @@ const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 const FRONT_IMG = require("../assets/images/twin/body-front.png");
+const BACK_IMG = require("../assets/images/twin/body-back.png");
 
 // ──────────────────────────────────────────────────────────────────────────
 // Home-only color tokens (approved scoped override — keep out of colors.ts).
@@ -81,11 +88,11 @@ const TWIN = {
 // ──────────────────────────────────────────────────────────────────────────
 // Geometry — the figure box matches the body asset aspect (768×1408).
 // ──────────────────────────────────────────────────────────────────────────
-// Smaller figure inside a much taller stage → generous head/feet margin so the
-// whole body always reads, and the "window" feels bigger and airier.
-const FIG_H = 404;
-const FIG_W = Math.round((FIG_H * 768) / 1408); // ≈ 220
-const STAGE_H = FIG_H + 184;
+// ~30 % smaller figure than the previous iteration; STAGE_H gives 60 px clear
+// above the head and below the feet so the whole body always reads on-device.
+const FIG_H = 280;
+const FIG_W = Math.round((FIG_H * 768) / 1408); // ≈ 153
+const STAGE_H = FIG_H + 120; // 400 px total
 
 // Anatomical core (chest / sternum) where the Biological Score lives.
 const CORE = { x: FIG_W * 0.5, y: FIG_H * 0.3 };
@@ -207,6 +214,35 @@ export function DigitalTwinHero({
     return () => cancelAnimationFrame(raf);
   }, [target, reduce]);
 
+  // ── Rotation (drag to turn — no visible hint, gesture is discovered) ────────
+  const yaw = useSharedValue(0);
+  const startYaw = useSharedValue(0);
+  const [frontActive, setFrontActive] = useState(true);
+
+  const pan = Gesture.Pan()
+    .activeOffsetX([-10, 10])
+    .failOffsetY([-14, 14])
+    .onStart(() => {
+      "worklet";
+      startYaw.value = yaw.value;
+      runOnJS(setFrontActive)(false);
+    })
+    .onUpdate((e) => {
+      "worklet";
+      yaw.value = startYaw.value + e.translationX * 0.7;
+    })
+    .onEnd((e) => {
+      "worklet";
+      const projected = yaw.value + e.velocityX * 0.04;
+      const snapped = Math.round(projected / 180) * 180;
+      yaw.value = withTiming(snapped, {
+        duration: 360,
+        easing: Easing.out(Easing.cubic),
+      });
+      const isFront = (((snapped % 360) + 360) % 360) === 0;
+      runOnJS(setFrontActive)(isFront);
+    });
+
   // Data streams.
   const flow = useSharedValue(0);
   useEffect(() => {
@@ -301,9 +337,35 @@ export function DigitalTwinHero({
 
   const figureStyle = useAnimatedStyle(() => ({
     transform: [
+      { perspective: 900 },
+      { rotateY: `${yaw.value}deg` },
       { scale: reduce ? 1 : interpolate(breathe.value, [0, 1], [1, 1.012]) },
     ],
   }));
+  const frontImgStyle = useAnimatedStyle(() => {
+    const a = ((yaw.value % 360) + 360) % 360;
+    return {
+      opacity: interpolate(a, [0, 70, 110, 250, 290, 360], [1, 1, 0, 0, 1, 1], Extrapolation.CLAMP),
+    };
+  });
+  const backImgStyle = useAnimatedStyle(() => {
+    const a = ((yaw.value % 360) + 360) % 360;
+    return {
+      opacity: interpolate(a, [0, 70, 110, 250, 290, 360], [0, 0, 1, 1, 0, 0], Extrapolation.CLAMP),
+    };
+  });
+  const hudStyle = useAnimatedStyle(() => {
+    const a = ((yaw.value % 360) + 360) % 360;
+    return {
+      opacity: interpolate(a, [0, 20, 340, 360], [1, 0, 0, 1], Extrapolation.CLAMP),
+    };
+  });
+  const pillStyle = useAnimatedStyle(() => {
+    const a = ((yaw.value % 360) + 360) % 360;
+    return {
+      opacity: interpolate(a, [0, 24, 336, 360], [0, 1, 1, 0], Extrapolation.CLAMP),
+    };
+  });
 
   const accuracyPct = Math.round(Math.max(0, Math.min(100, accuracy.score)));
 
@@ -325,9 +387,22 @@ export function DigitalTwinHero({
         </View>
       </View>
 
-      {/* Stage */}
-      <View style={styles.stage}>
-        <View style={styles.figureFrame}>
+      {/* Stage — drag to rotate */}
+      <GestureDetector gesture={pan}>
+        <View style={styles.stage}>
+          {/* Floating score pill — visible while body is rotated */}
+          <Animated.View
+            pointerEvents="none"
+            style={[styles.pill, { backgroundColor: c.surface, borderColor: c.border }, pillStyle]}
+          >
+            <Text style={[styles.pillScore, { color: c.ink }]}>{target}</Text>
+            <View>
+              <Text style={[styles.pillEyebrow, { color: c.tertiary }]}>SCORE</Text>
+              <Text style={[styles.pillStatus, { color: c.secondary }]}>{status.label}</Text>
+            </View>
+          </Animated.View>
+
+          <View style={styles.figureFrame}>
             {/* Aura + ground shadow (behind the body) */}
             <Svg
               width={FIG_W + 120}
@@ -372,9 +447,15 @@ export function DigitalTwinHero({
                   onBodyPress();
                 }}
               >
-                <Image
+                <Animated.Image
+                  source={BACK_IMG}
+                  style={[StyleSheet.absoluteFill, backImgStyle]}
+                  resizeMode="contain"
+                  accessibilityIgnoresInvertColors
+                />
+                <Animated.Image
                   source={FRONT_IMG}
-                  style={StyleSheet.absoluteFill}
+                  style={[StyleSheet.absoluteFill, frontImgStyle]}
                   resizeMode="contain"
                   accessibilityIgnoresInvertColors
                 />
@@ -393,8 +474,8 @@ export function DigitalTwinHero({
 
             {/* Front-anchored HUD: streams + core + chips (fades out on rotate) */}
             <Animated.View
-              style={[styles.figureBox, styles.hudLayer]}
-              pointerEvents="box-none"
+              style={[styles.figureBox, styles.hudLayer, hudStyle]}
+              pointerEvents={frontActive ? "box-none" : "none"}
             >
               <Svg
                 width={FIG_W}
@@ -415,7 +496,7 @@ export function DigitalTwinHero({
                 <AnimatedCircle
                   cx={CORE.x}
                   cy={CORE.y}
-                  r={66}
+                  r={46}
                   fill={`url(#${glowId})`}
                   animatedProps={glowProps}
                 />
@@ -445,7 +526,7 @@ export function DigitalTwinHero({
                 <Circle
                   cx={CORE.x}
                   cy={CORE.y}
-                  r={46}
+                  r={32}
                   fill="none"
                   stroke={TWIN.blueRingSoft}
                   strokeWidth={1}
@@ -454,7 +535,7 @@ export function DigitalTwinHero({
 
               {/* Core overlay (score) */}
               <Pressable
-                style={[styles.coreOverlay, { left: CORE.x - 47, top: CORE.y - 47 }]}
+                style={[styles.coreOverlay, { left: CORE.x - 38, top: CORE.y - 38 }]}
                 accessibilityRole="button"
                 accessibilityLabel={`Biological Score ${target}, Details öffnen`}
                 onPress={() => {
@@ -481,7 +562,7 @@ export function DigitalTwinHero({
                 return (
                   <Pressable
                     key={`chip-${pk}`}
-                    style={[styles.chipWrap, { left: n.x - 31, top: n.y - 21 }]}
+                    style={[styles.chipWrap, { left: n.x - 25, top: n.y - 16 }]}
                     accessibilityRole="button"
                     accessibilityLabel={`${PILLAR_LABEL[pk]} ${val}, öffnen`}
                     onPress={() => {
@@ -516,6 +597,7 @@ export function DigitalTwinHero({
             </Animated.View>
           </View>
         </View>
+      </GestureDetector>
 
       {/* Footer: status + main driver + twin accuracy + model explainer */}
       <View style={styles.footer}>
@@ -635,15 +717,15 @@ const styles = StyleSheet.create({
 
   coreOverlay: {
     position: "absolute",
-    width: 94,
-    height: 94,
+    width: 76,
+    height: 76,
     alignItems: "center",
     justifyContent: "center",
   },
   coreDisc: {
-    width: 94,
-    height: 94,
-    borderRadius: 47,
+    width: 76,
+    height: 76,
+    borderRadius: 38,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "rgba(255,255,255,0.9)",
@@ -652,47 +734,78 @@ const styles = StyleSheet.create({
   },
   coreEyebrow: {
     fontFamily: "Inter_600SemiBold",
-    fontSize: 7.5,
+    fontSize: 6,
     letterSpacing: 1.2,
-    marginBottom: -2,
+    marginBottom: -1,
   },
   coreScore: {
     fontFamily: "Inter_700Bold",
-    fontSize: 40,
-    lineHeight: 44,
+    fontSize: 30,
+    lineHeight: 33,
   },
   coreStatus: {
     fontFamily: "Inter_600SemiBold",
-    fontSize: 11,
+    fontSize: 9,
     marginTop: -1,
   },
 
   chipWrap: {
     position: "absolute",
-    width: 62,
+    width: 50,
     alignItems: "center",
   },
   chipDot: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 1.4,
+    borderWidth: 1.2,
     shadowColor: "#0A1A33",
     shadowOpacity: 0.1,
-    shadowRadius: 6,
+    shadowRadius: 4,
     shadowOffset: { width: 0, height: 2 },
     elevation: 2,
   },
   chipVal: {
     fontFamily: "Inter_700Bold",
-    fontSize: 14,
+    fontSize: 11,
   },
   chipLabel: {
     fontFamily: "Inter_600SemiBold",
-    fontSize: 10,
-    marginTop: 3,
+    fontSize: 9,
+    marginTop: 2,
+  },
+
+  pill: {
+    position: "absolute",
+    top: 4,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+    zIndex: 5,
+    shadowColor: "#0A1A33",
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
+  },
+  pillScore: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 26,
+  },
+  pillEyebrow: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 8,
+    letterSpacing: 1,
+  },
+  pillStatus: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 12,
   },
 
   footer: { marginTop: 8 },

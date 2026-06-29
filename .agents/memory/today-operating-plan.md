@@ -47,14 +47,18 @@ POSITIVE prompting (negatives alone still produced a face).
 **Critical faceless lesson:** a pure SIDE/profile pose RELIABLY renders a face no
 matter the prompt — so there is NO side frame. Only a faceless FRONT and BACK frame
 exist; a face is never synthesizable.
-**Decision — drag-to-rotate REMOVED (do not re-add):** the user explicitly asked to
-remove the turntable/"Ziehen zum Drehen" interaction. The hero now shows a single
-STATIC front frame (no Gesture.Pan, no yaw, no front/back crossfade, no floating
-score pill, no rotate hint). `body-back.png` still exists on disk but is unused.
-Tapping the body still opens the Twin detail. Don't reintroduce rotation.
+**Decision — rotation KEPT, hint text REMOVED:** the "Ziehen zum Drehen" label and
+the `hintRow` style are permanently gone (user removed them). The Gesture.Pan turntable
+stays — user confirmed they still want to be able to rotate. No hint is shown; the
+gesture is discovered by touch. `body-back.png` is active and used.
 **Decision — Twin-accuracy "nextStep" line REMOVED:** the footer no longer renders
-the `{accuracy.nextStep}, um deinen Zwilling genauer zu machen` sentence (the "WHOOP
-verbinden …" hint). The Twin-Genauigkeit bar + label stay; just the hint is gone.
+`{accuracy.nextStep}, um deinen Zwilling genauer zu machen` (the "WHOOP verbinden …"
+hint). Twin-Genauigkeit bar + label stay; the hint sentence is gone.
+**Figure sizing (current):** FIG_H=280 (≈30 % smaller than the 404 iteration),
+FIG_W≈153, STAGE_H=400 (FIG_H+120, 60 px margin top+bottom). Proportional overlay
+scaling: coreDisc 76×76, coreScore font 30, chip dot 30×30, halo r=46, ring r=32.
+chipWrap offset left: n.x-25, top: n.y-16. Body is centered in the stage and shows
+head-to-feet without clipping on the Home screen.
 **Sizing lesson — keep the figure noticeably SMALLER than the stage.** The body asset
 fills its 768×1408 frame edge-to-edge (head at top, feet at bottom). With `contain`,
 if `STAGE_H ≈ FIG_H` the body touches the panel edges and reads as "cut off". The user
