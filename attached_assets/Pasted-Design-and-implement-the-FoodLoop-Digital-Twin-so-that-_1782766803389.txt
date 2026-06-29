@@ -1,0 +1,350 @@
+Design and implement the FoodLoop Digital Twin so that it dynamically changes its visual appearance, motion, highlighted body zones, and micro-animations based on the user’s Biological Score, pillar scores, and live health signals.
+
+The Digital Twin must represent the body of a real human being — not a cartoon avatar, not a game character. It should look like a realistic, premium, elegant, semi-transparent 3D human body in a black-and-white Apple-style interface. The body should feel alive, intelligent, biological, and data-driven.
+
+The Digital Twin is the central visual intelligence layer of FoodLoop. It must visually communicate the user’s current biological condition immediately.
+
+--------------------------------------------------
+1. CORE PRINCIPLE
+--------------------------------------------------
+
+The Digital Twin should visually adapt based on:
+
+- Biological Score (0–100)
+- Fuel Score
+- Move Score
+- Recover Score
+- Mind Score
+- HRV
+- Sleep quality
+- Stress level
+- Recovery level
+- Training load / strain
+- Muscle fatigue
+- Hydration
+- Nutrition quality
+- Illness risk signals
+- Readiness / energy level
+
+The twin must never feel static. It should always subtly react to the user’s biological condition in real time.
+
+--------------------------------------------------
+2. BIOLOGICAL SCORE VISUAL STATES
+--------------------------------------------------
+
+Create different visual states depending on the overall Biological Score.
+
+A) Biological Score 90–100
+State: Peak / Optimized / Highly balanced
+Visual behavior:
+- Body appears very stable, upright, and powerful
+- Soft balanced white glow around the full body
+- Smooth, slow, calm breathing animation
+- Subtle premium pulsing light through the body
+- Strong symmetry and visual harmony
+- Minimal friction or warning signals
+- Energy lines flow smoothly through the entire body
+Meaning:
+The user is in an excellent overall biological state
+
+B) Biological Score 75–89
+State: Good / Strong / Slightly stressed or slightly fatigued
+Visual behavior:
+- Body remains bright and stable
+- Glow is present but slightly less intense
+- Minor highlights appear in body areas under pressure
+- Breathing remains smooth with slightly more tension
+- Micro-signals can indicate small imbalances
+Meaning:
+Overall strong condition, but one or two areas need optimization
+
+C) Biological Score 60–74
+State: Moderate / Imbalanced / Needs adjustment
+Visual behavior:
+- Body glow becomes more selective and less uniform
+- Slight asymmetry or reduced flow in affected body areas
+- Tension indicators increase in high-stress or overloaded zones
+- Body posture remains stable but visually less “open”
+- Local warning highlights become more visible
+Meaning:
+User is functioning, but the body is no longer in an ideal state
+
+D) Biological Score 40–59
+State: Strained / Under-recovered / Elevated stress
+Visual behavior:
+- Full-body glow is noticeably reduced
+- Affected areas show dimmer tones or tension waves
+- Recovery and nervous system zones show stress signals
+- Breathing animation becomes shallower or slightly tighter
+- The twin should look more biologically burdened, but still premium
+Meaning:
+The user should reduce load and prioritize recovery
+
+E) Biological Score 0–39
+State: Critical / Very low readiness / Strong imbalance
+Visual behavior:
+- Twin appears darker and more depleted
+- Minimal glow, only isolated areas still active
+- Stress and fatigue markers are more visible
+- Nervous system, chest, head, and muscle zones may show overload indicators
+- Motion is reduced and more fragile
+Meaning:
+The body is clearly under strain and needs immediate recovery focus
+
+Important:
+These states should feel elegant and premium, never frightening or overly medical.
+
+--------------------------------------------------
+3. PILLAR-BASED CHANGES
+--------------------------------------------------
+
+The twin must visually react not only to the total Biological Score, but also to each pillar independently.
+
+A) FUEL
+Represents:
+- Nutrition quality
+- Macronutrient balance
+- Meal timing
+- Hydration
+- Glucose stability
+- Micronutrient support
+
+Visual mapping:
+- Abdomen / metabolic center / digestive area
+- Lower torso and internal energy core
+
+If Fuel is strong:
+- Smooth inner glow in the abdominal/metabolic area
+- Stable energy pulse through torso
+- Balanced and warm-looking energy distribution
+
+If Fuel is poor:
+- Reduced glow in the metabolic center
+- Slower energy flow through the torso
+- Subtle signal around stomach/core area
+- Visual hint of depletion, low fuel, or hydration gap
+
+B) MOVE
+Represents:
+- Training load
+- Daily movement
+- Performance readiness
+- VO2max trend
+- Strain
+- Muscle fatigue
+
+Visual mapping:
+- Muscles, legs, arms, shoulders, cardiovascular activation
+
+If Move is strong:
+- Muscular areas appear activated and well-supplied
+- Body posture looks athletic and responsive
+- Subtle kinetic energy lines in limbs
+
+If Move is overloaded:
+- Specific muscle groups are highlighted to show fatigue
+- Example: legs after a long run, chest/shoulders after upper body training
+- High strain should show local muscular tension, not full-body stress
+
+If Move is too low:
+- Less activation in limbs
+- Body looks less dynamically energized
+- Slightly flatter kinetic response
+
+C) RECOVER
+Represents:
+- Sleep quality
+- HRV
+- Restorative status
+- Illness risk
+- Recovery depth
+- Nervous system regeneration
+
+Visual mapping:
+- Chest, heart zone, lungs, sleep/recovery halo, entire system baseline
+
+If Recover is strong:
+- Calm, slow breathing animation
+- Balanced pulse rhythm
+- Restored full-body glow
+- System looks deeply regulated and calm
+
+If Recover is poor:
+- Reduced brightness across the body
+- Tightened breathing animation
+- Slight dimming in chest and full-body regulation system
+- Subtle recovery-warning signals appear
+
+If illness risk is elevated:
+- Use a gentle, careful visual warning
+- Slightly disturbed glow pattern
+- Slight instability in overall energy balance
+- No dramatic red alarm, keep it subtle and premium
+
+D) MIND
+Represents:
+- Stress
+- Mental load
+- Focus
+- Nervous system stress
+- Emotional pressure
+- Cognitive readiness
+
+Visual mapping:
+- Head, neck, upper chest, central nervous system line
+
+If Mind is strong:
+- Head and upper body look clear, calm, stable
+- Gentle focus halo around head
+- Clean and composed posture
+
+If Mind is stressed:
+- Tension indicators in head, neck, upper chest
+- Slightly denser or sharper visual activity
+- Reduced calmness in breathing rhythm
+- Subtle nervous system overload visualization
+
+If focus is high:
+- Elegant sharpness around head region
+- Clear, precise micro-light activity
+- Feels mentally present and switched on
+
+--------------------------------------------------
+4. BODY ZONE INTELLIGENCE
+--------------------------------------------------
+
+Make different body regions react independently to data.
+
+Body zones:
+- Head / brain / cognitive load
+- Neck / upper tension area
+- Chest / heart / breathing / regulation
+- Abdomen / metabolism / nutrition / gut-related balance
+- Arms / upper-body muscular strain
+- Legs / lower-body strain / movement readiness
+- Full nervous system line / systemic regulation
+
+Examples:
+- Low sleep + high stress = darker overall body + tension in head/chest
+- Strong training day = legs or trained muscles highlighted
+- Dehydration = reduced fluidity in torso and full-body energy flow
+- High readiness = full-body integrated glow
+- High HRV = calm, stable pulse and breathing
+- Low HRV = unstable or constrained regulation signals
+
+--------------------------------------------------
+5. ANIMATION RULES
+--------------------------------------------------
+
+The twin must always have subtle micro-animation, even at rest.
+
+Base animations:
+- Calm breathing
+- Soft pulse rhythm
+- Slow living-body movement
+- Gentle energy circulation
+
+Dynamic changes:
+- Better state = smoother, more fluid, more open motion
+- Worse state = tighter, more reduced, more constrained motion
+- Muscle fatigue = localized muscular activity/tension
+- Stress = slightly sharper or denser micro-motions in head/chest
+- Recovery = breathing depth and pulse stability adapt visibly
+
+Do not over-animate.
+Everything should feel luxurious, calm, Apple-like, and medically inspired.
+
+--------------------------------------------------
+6. COLOR / LIGHT LOGIC
+--------------------------------------------------
+
+The interface must remain black, white, and ultra-minimal.
+
+Main visual language:
+- White / soft silver / transparent grayscale / subtle glow
+- Optional minimal use of very soft neutral accents
+- Avoid colorful gaming aesthetics
+- Avoid childish highlights
+- Avoid aggressive red warning systems
+
+Good state:
+- Brighter, cleaner, balanced glow
+
+Weak state:
+- Dimmer, narrower, more localized visual energy
+
+Stress state:
+- Slightly sharper visual density in affected area
+
+Recovery state:
+- Softer and calmer wave behavior
+
+--------------------------------------------------
+7. DAILY INTERPRETATION LAYER
+--------------------------------------------------
+
+Below or near the twin, always provide a one-line interpretation that matches the body visualization.
+
+Examples:
+- “Your body is highly recovered and ready for performance today.”
+- “Your system is stable, but mental stress is elevated.”
+- “Recovery is reduced. Prioritize sleep and low intensity today.”
+- “Your training load is high. Lower-body fatigue is elevated.”
+- “Nutrition and hydration are below baseline.”
+- “Your nervous system may need a calmer day.”
+
+The text must always match the visual twin state.
+
+--------------------------------------------------
+8. INTERACTION LOGIC
+--------------------------------------------------
+
+When the user taps on the Digital Twin:
+- Open a detailed Digital Twin view
+- Allow rotation of the body
+- Allow tapping on body zones
+- Show which biological systems are currently strongest or weakest
+- Explain what is influencing the current visual signals
+- Show the recommended next action for that body zone
+
+Example:
+Tap on legs →
+“Lower body fatigue elevated due to yesterday’s high running load.”
+
+Tap on head/chest →
+“Stress markers elevated. Consider recovery breathing and reduced intensity.”
+
+Tap on abdomen →
+“Nutrition quality and hydration are below your normal baseline.”
+
+--------------------------------------------------
+9. IMPORTANT PRODUCT RULES
+--------------------------------------------------
+
+- This is not a medical diagnosis screen
+- Never make the twin scary or disease-focused
+- Use phrases like:
+  “signal”
+  “trend”
+  “readiness”
+  “recovery state”
+  “based on your recent data”
+  “may indicate”
+- The Digital Twin must feel intelligent, premium, human, and useful
+- The user should feel:
+  “FoodLoop understands what is happening in my body”
+
+--------------------------------------------------
+10. GOAL
+--------------------------------------------------
+
+The goal is to build the most premium digital health visualization possible:
+A living 3D digital twin of a real human body that changes dynamically based on the user’s Biological Score and all relevant FoodLoop health data.
+
+It should immediately show:
+- how balanced the user currently is
+- where the body is strong
+- where the body is under pressure
+- what needs attention today
+
+The Digital Twin should become the visual heart of the FoodLoop experience.
