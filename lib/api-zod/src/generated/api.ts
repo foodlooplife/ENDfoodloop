@@ -332,6 +332,269 @@ export const TriggerRewardResponse = zod.object({
 
 
 /**
+ * Public endpoint (no auth required). Rate-limited to 5 submissions per IP per 24 hours. Creates a partner application in pending_review status and sends a confirmation email to the applicant.
+ * @summary Submit a new partner application (public)
+ */
+export const submitPartnerApplicationBodyCompanyNameMin = 2;
+export const submitPartnerApplicationBodyCompanyNameMax = 200;
+
+export const submitPartnerApplicationBodyContactPersonMin = 2;
+export const submitPartnerApplicationBodyContactPersonMax = 200;
+
+export const submitPartnerApplicationBodyCountryMin = 2;
+export const submitPartnerApplicationBodyCountryMax = 100;
+
+export const submitPartnerApplicationBodyCityMin = 2;
+export const submitPartnerApplicationBodyCityMax = 100;
+
+export const submitPartnerApplicationBodyOfferDescriptionMin = 20;
+export const submitPartnerApplicationBodyOfferDescriptionMax = 2000;
+
+
+
+
+export const SubmitPartnerApplicationBody = zod.object({
+  "partnerType": zod.enum(['gym', 'run_club', 'coach', 'nutrition_expert', 'physiotherapist', 'recovery_studio', 'supplement_brand', 'health_brand', 'lab', 'corporate', 'insurance', 'medical_practice', 'other']),
+  "companyName": zod.string().min(submitPartnerApplicationBodyCompanyNameMin).max(submitPartnerApplicationBodyCompanyNameMax),
+  "legalEntityName": zod.string().nullish(),
+  "contactPerson": zod.string().min(submitPartnerApplicationBodyContactPersonMin).max(submitPartnerApplicationBodyContactPersonMax),
+  "email": zod.string().email(),
+  "phone": zod.string().nullish(),
+  "website": zod.string().nullish(),
+  "instagram": zod.string().nullish(),
+  "country": zod.string().min(submitPartnerApplicationBodyCountryMin).max(submitPartnerApplicationBodyCountryMax),
+  "city": zod.string().min(submitPartnerApplicationBodyCityMin).max(submitPartnerApplicationBodyCityMax),
+  "address": zod.string().nullish(),
+  "offerDescription": zod.string().min(submitPartnerApplicationBodyOfferDescriptionMin).max(submitPartnerApplicationBodyOfferDescriptionMax),
+  "targetAudience": zod.string().nullish(),
+  "supportedPillars": zod.array(zod.enum(['fuel', 'move', 'recover', 'mind', 'longevity', 'connect', 'shop', 'corporate'])).min(1),
+  "documents": zod.array(zod.object({
+  "name": zod.string(),
+  "url": zod.string()
+})).optional(),
+  "complianceAccepted": zod.literal(true),
+  "termsAccepted": zod.literal(true)
+})
+
+export const SubmitPartnerApplicationResponse = zod.object({
+  "id": zod.string().uuid(),
+  "partnerType": zod.string(),
+  "status": zod.string(),
+  "companyName": zod.string(),
+  "contactPerson": zod.string(),
+  "email": zod.string(),
+  "city": zod.string(),
+  "country": zod.string(),
+  "submittedAt": zod.coerce.date().nullish(),
+  "reviewedAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * Returns the most recent application for the authenticated user.
+ * @summary Get the current user's partner application status
+ */
+export const GetMyPartnerApplicationResponse = zod.object({
+  "id": zod.string().uuid(),
+  "partnerType": zod.string(),
+  "status": zod.string(),
+  "companyName": zod.string(),
+  "legalEntityName": zod.string().nullish(),
+  "contactPerson": zod.string(),
+  "email": zod.string(),
+  "phone": zod.string().nullish(),
+  "website": zod.string().nullish(),
+  "instagram": zod.string().nullish(),
+  "country": zod.string(),
+  "city": zod.string(),
+  "address": zod.string().nullish(),
+  "offerDescription": zod.string(),
+  "targetAudience": zod.string().nullish(),
+  "supportedPillars": zod.array(zod.string()),
+  "documents": zod.array(zod.object({
+  "name": zod.string(),
+  "url": zod.string()
+})),
+  "complianceAccepted": zod.boolean(),
+  "termsAccepted": zod.boolean(),
+  "submittedAt": zod.coerce.date().nullish(),
+  "reviewedAt": zod.coerce.date().nullish(),
+  "approvedAt": zod.coerce.date().nullish(),
+  "rejectionReason": zod.string().nullish(),
+  "rejectionNote": zod.string().nullish(),
+  "needsInfoReasons": zod.array(zod.string()),
+  "needsInfoNote": zod.string().nullish(),
+  "notes": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "applicationId": zod.string().uuid(),
+  "authorId": zod.string().uuid().nullish(),
+  "body": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary List all partner applications (admin only)
+ */
+export const ListPartnerApplicationsQueryParams = zod.object({
+  "status": zod.enum(['draft', 'pending_review', 'needs_more_info', 'approved', 'rejected', 'suspended']).optional(),
+  "partnerType": zod.coerce.string().optional(),
+  "q": zod.coerce.string().optional().describe('Search by company name, contact person, email or city')
+})
+
+export const ListPartnerApplicationsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "partnerType": zod.string(),
+  "status": zod.string(),
+  "companyName": zod.string(),
+  "contactPerson": zod.string(),
+  "email": zod.string(),
+  "city": zod.string(),
+  "country": zod.string(),
+  "submittedAt": zod.coerce.date().nullish(),
+  "reviewedAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date()
+})
+export const ListPartnerApplicationsResponse = zod.array(ListPartnerApplicationsResponseItem)
+
+
+/**
+ * @summary Get full detail of a partner application (admin only)
+ */
+export const GetPartnerApplicationParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const GetPartnerApplicationResponse = zod.object({
+  "id": zod.string().uuid(),
+  "partnerType": zod.string(),
+  "status": zod.string(),
+  "companyName": zod.string(),
+  "legalEntityName": zod.string().nullish(),
+  "contactPerson": zod.string(),
+  "email": zod.string(),
+  "phone": zod.string().nullish(),
+  "website": zod.string().nullish(),
+  "instagram": zod.string().nullish(),
+  "country": zod.string(),
+  "city": zod.string(),
+  "address": zod.string().nullish(),
+  "offerDescription": zod.string(),
+  "targetAudience": zod.string().nullish(),
+  "supportedPillars": zod.array(zod.string()),
+  "documents": zod.array(zod.object({
+  "name": zod.string(),
+  "url": zod.string()
+})),
+  "complianceAccepted": zod.boolean(),
+  "termsAccepted": zod.boolean(),
+  "submittedAt": zod.coerce.date().nullish(),
+  "reviewedAt": zod.coerce.date().nullish(),
+  "approvedAt": zod.coerce.date().nullish(),
+  "rejectionReason": zod.string().nullish(),
+  "rejectionNote": zod.string().nullish(),
+  "needsInfoReasons": zod.array(zod.string()),
+  "needsInfoNote": zod.string().nullish(),
+  "notes": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "applicationId": zod.string().uuid(),
+  "authorId": zod.string().uuid().nullish(),
+  "body": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Approve a partner application (admin only)
+ */
+export const ApprovePartnerApplicationParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const ApprovePartnerApplicationBody = zod.object({
+  "note": zod.string().nullish()
+})
+
+export const ApprovePartnerApplicationResponse = zod.object({
+  "id": zod.string().uuid(),
+  "status": zod.string(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Reject a partner application (admin only)
+ */
+export const RejectPartnerApplicationParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const RejectPartnerApplicationBody = zod.object({
+  "reason": zod.enum(['incomplete_information', 'documents_missing', 'does_not_fit_positioning', 'compliance_risk', 'misleading_claims', 'not_enough_verification', 'other']),
+  "note": zod.string().nullish(),
+  "externalMessage": zod.string().nullish()
+})
+
+export const RejectPartnerApplicationResponse = zod.object({
+  "id": zod.string().uuid(),
+  "status": zod.string(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Request more information from applicant (admin only)
+ */
+export const RequestPartnerApplicationInfoParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+
+
+
+export const RequestPartnerApplicationInfoBody = zod.object({
+  "reasons": zod.array(zod.enum(['missing_business_registration', 'missing_certification', 'missing_product_documents', 'missing_profile_information', 'unclear_offer_description', 'compliance_confirmation_missing', 'other'])).min(1),
+  "note": zod.string().nullish(),
+  "externalMessage": zod.string().nullish()
+})
+
+export const RequestPartnerApplicationInfoResponse = zod.object({
+  "id": zod.string().uuid(),
+  "status": zod.string(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Add an internal note to a partner application (admin only)
+ */
+export const AddPartnerApplicationNoteParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const addPartnerApplicationNoteBodyBodyMax = 2000;
+
+
+
+export const AddPartnerApplicationNoteBody = zod.object({
+  "body": zod.string().min(1).max(addPartnerApplicationNoteBodyBodyMax)
+})
+
+export const AddPartnerApplicationNoteResponse = zod.object({
+  "id": zod.string().uuid(),
+  "applicationId": zod.string().uuid(),
+  "authorId": zod.string().uuid().nullish(),
+  "body": zod.string(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
  * (Re)sends the transactional welcome email to the authenticated user's own verified address. The welcome email is normally sent automatically on first sign-in; this endpoint is a manual re-send.
  * @summary Send the welcome email to the current user
  */

@@ -20,7 +20,10 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AddPartnerNoteInput,
   AdminOverviewResponse,
+  AdminPartnerNoteResponse,
+  ApprovePartnerInput,
   AuditLogEntry,
   BillingPlansResponse,
   BillingSubscriptionResponse,
@@ -52,11 +55,15 @@ import type {
   HealthSyncResult,
   ListContentReportsParams,
   ListHealthMetricsParams,
+  ListPartnerApplicationsParams,
   ListPrivacyRequestsParams,
   ListRecommendationsTodayParams,
   ListScoreHistoryParams,
   MailSendResult,
   NotificationSendResult,
+  PartnerApplicationActionResponse,
+  PartnerApplicationDetail,
+  PartnerApplicationSummary,
   PartnerRecommendation,
   PillarProtocolResponse,
   PortalRequest,
@@ -69,7 +76,9 @@ import type {
   PushTokenRef,
   Recommendation,
   RecommendationGenerateInput,
+  RejectPartnerInput,
   ReminderInput,
+  RequestPartnerInfoInput,
   ResolveContentReportRequest,
   RewardTrigger,
   Score,
@@ -77,6 +86,7 @@ import type {
   ScorePoint,
   ScoreRecomputeInput,
   SetFeatureFlagRequest,
+  SubmitPartnerInput,
   TriggerRewardRequest,
   UpdatePrivacyRequestRequest,
   UpdateUserRequest,
@@ -1248,6 +1258,600 @@ export const useTriggerReward = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getTriggerRewardMutationOptions(options));
+    }
+
+export const getSubmitPartnerApplicationUrl = () => {
+
+
+
+
+  return `/api/partner/apply`
+}
+
+/**
+ * Public endpoint (no auth required). Rate-limited to 5 submissions per IP per 24 hours. Creates a partner application in pending_review status and sends a confirmation email to the applicant.
+ * @summary Submit a new partner application (public)
+ */
+export const submitPartnerApplication = async (submitPartnerInput: SubmitPartnerInput, options?: RequestInit): Promise<PartnerApplicationSummary> => {
+
+  return customFetch<PartnerApplicationSummary>(getSubmitPartnerApplicationUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(submitPartnerInput)
+  }
+);}
+
+
+
+
+export const getSubmitPartnerApplicationMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitPartnerApplication>>, TError,{data: BodyType<SubmitPartnerInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof submitPartnerApplication>>, TError,{data: BodyType<SubmitPartnerInput>}, TContext> => {
+
+const mutationKey = ['submitPartnerApplication'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof submitPartnerApplication>>, {data: BodyType<SubmitPartnerInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  submitPartnerApplication(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SubmitPartnerApplicationMutationResult = NonNullable<Awaited<ReturnType<typeof submitPartnerApplication>>>
+    export type SubmitPartnerApplicationMutationBody = BodyType<SubmitPartnerInput>
+    export type SubmitPartnerApplicationMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Submit a new partner application (public)
+ */
+export const useSubmitPartnerApplication = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitPartnerApplication>>, TError,{data: BodyType<SubmitPartnerInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof submitPartnerApplication>>,
+        TError,
+        {data: BodyType<SubmitPartnerInput>},
+        TContext
+      > => {
+      return useMutation(getSubmitPartnerApplicationMutationOptions(options));
+    }
+
+export const getGetMyPartnerApplicationUrl = () => {
+
+
+
+
+  return `/api/partner/my-application`
+}
+
+/**
+ * Returns the most recent application for the authenticated user.
+ * @summary Get the current user's partner application status
+ */
+export const getMyPartnerApplication = async ( options?: RequestInit): Promise<PartnerApplicationDetail> => {
+
+  return customFetch<PartnerApplicationDetail>(getGetMyPartnerApplicationUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMyPartnerApplicationQueryKey = () => {
+    return [
+    `/api/partner/my-application`
+    ] as const;
+    }
+
+
+export const getGetMyPartnerApplicationQueryOptions = <TData = Awaited<ReturnType<typeof getMyPartnerApplication>>, TError = ErrorType<ErrorResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMyPartnerApplication>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMyPartnerApplicationQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyPartnerApplication>>> = ({ signal }) => getMyPartnerApplication({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMyPartnerApplication>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetMyPartnerApplicationQueryResult = NonNullable<Awaited<ReturnType<typeof getMyPartnerApplication>>>
+export type GetMyPartnerApplicationQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Get the current user's partner application status
+ */
+
+export function useGetMyPartnerApplication<TData = Awaited<ReturnType<typeof getMyPartnerApplication>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMyPartnerApplication>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetMyPartnerApplicationQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListPartnerApplicationsUrl = (params?: ListPartnerApplicationsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/partner-applications?${stringifiedParams}` : `/api/admin/partner-applications`
+}
+
+/**
+ * @summary List all partner applications (admin only)
+ */
+export const listPartnerApplications = async (params?: ListPartnerApplicationsParams, options?: RequestInit): Promise<PartnerApplicationSummary[]> => {
+
+  return customFetch<PartnerApplicationSummary[]>(getListPartnerApplicationsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPartnerApplicationsQueryKey = (params?: ListPartnerApplicationsParams,) => {
+    return [
+    `/api/admin/partner-applications`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListPartnerApplicationsQueryOptions = <TData = Awaited<ReturnType<typeof listPartnerApplications>>, TError = ErrorType<ErrorResponse>>(params?: ListPartnerApplicationsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPartnerApplications>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPartnerApplicationsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPartnerApplications>>> = ({ signal }) => listPartnerApplications(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPartnerApplications>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListPartnerApplicationsQueryResult = NonNullable<Awaited<ReturnType<typeof listPartnerApplications>>>
+export type ListPartnerApplicationsQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary List all partner applications (admin only)
+ */
+
+export function useListPartnerApplications<TData = Awaited<ReturnType<typeof listPartnerApplications>>, TError = ErrorType<ErrorResponse>>(
+ params?: ListPartnerApplicationsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPartnerApplications>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListPartnerApplicationsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetPartnerApplicationUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/partner-applications/${id}`
+}
+
+/**
+ * @summary Get full detail of a partner application (admin only)
+ */
+export const getPartnerApplication = async (id: string, options?: RequestInit): Promise<PartnerApplicationDetail> => {
+
+  return customFetch<PartnerApplicationDetail>(getGetPartnerApplicationUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPartnerApplicationQueryKey = (id: string,) => {
+    return [
+    `/api/admin/partner-applications/${id}`
+    ] as const;
+    }
+
+
+export const getGetPartnerApplicationQueryOptions = <TData = Awaited<ReturnType<typeof getPartnerApplication>>, TError = ErrorType<ErrorResponse>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPartnerApplication>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPartnerApplicationQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPartnerApplication>>> = ({ signal }) => getPartnerApplication(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPartnerApplication>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPartnerApplicationQueryResult = NonNullable<Awaited<ReturnType<typeof getPartnerApplication>>>
+export type GetPartnerApplicationQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Get full detail of a partner application (admin only)
+ */
+
+export function useGetPartnerApplication<TData = Awaited<ReturnType<typeof getPartnerApplication>>, TError = ErrorType<ErrorResponse>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPartnerApplication>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPartnerApplicationQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getApprovePartnerApplicationUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/partner-applications/${id}/approve`
+}
+
+/**
+ * @summary Approve a partner application (admin only)
+ */
+export const approvePartnerApplication = async (id: string,
+    approvePartnerInput?: ApprovePartnerInput, options?: RequestInit): Promise<PartnerApplicationActionResponse> => {
+
+  return customFetch<PartnerApplicationActionResponse>(getApprovePartnerApplicationUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(approvePartnerInput)
+  }
+);}
+
+
+
+
+export const getApprovePartnerApplicationMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approvePartnerApplication>>, TError,{id: string;data?: BodyType<ApprovePartnerInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof approvePartnerApplication>>, TError,{id: string;data?: BodyType<ApprovePartnerInput>}, TContext> => {
+
+const mutationKey = ['approvePartnerApplication'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approvePartnerApplication>>, {id: string;data?: BodyType<ApprovePartnerInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  approvePartnerApplication(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApprovePartnerApplicationMutationResult = NonNullable<Awaited<ReturnType<typeof approvePartnerApplication>>>
+    export type ApprovePartnerApplicationMutationBody = BodyType<ApprovePartnerInput> | undefined
+    export type ApprovePartnerApplicationMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Approve a partner application (admin only)
+ */
+export const useApprovePartnerApplication = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approvePartnerApplication>>, TError,{id: string;data?: BodyType<ApprovePartnerInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof approvePartnerApplication>>,
+        TError,
+        {id: string;data?: BodyType<ApprovePartnerInput>},
+        TContext
+      > => {
+      return useMutation(getApprovePartnerApplicationMutationOptions(options));
+    }
+
+export const getRejectPartnerApplicationUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/partner-applications/${id}/reject`
+}
+
+/**
+ * @summary Reject a partner application (admin only)
+ */
+export const rejectPartnerApplication = async (id: string,
+    rejectPartnerInput: RejectPartnerInput, options?: RequestInit): Promise<PartnerApplicationActionResponse> => {
+
+  return customFetch<PartnerApplicationActionResponse>(getRejectPartnerApplicationUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(rejectPartnerInput)
+  }
+);}
+
+
+
+
+export const getRejectPartnerApplicationMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectPartnerApplication>>, TError,{id: string;data: BodyType<RejectPartnerInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof rejectPartnerApplication>>, TError,{id: string;data: BodyType<RejectPartnerInput>}, TContext> => {
+
+const mutationKey = ['rejectPartnerApplication'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof rejectPartnerApplication>>, {id: string;data: BodyType<RejectPartnerInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  rejectPartnerApplication(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RejectPartnerApplicationMutationResult = NonNullable<Awaited<ReturnType<typeof rejectPartnerApplication>>>
+    export type RejectPartnerApplicationMutationBody = BodyType<RejectPartnerInput>
+    export type RejectPartnerApplicationMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Reject a partner application (admin only)
+ */
+export const useRejectPartnerApplication = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectPartnerApplication>>, TError,{id: string;data: BodyType<RejectPartnerInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof rejectPartnerApplication>>,
+        TError,
+        {id: string;data: BodyType<RejectPartnerInput>},
+        TContext
+      > => {
+      return useMutation(getRejectPartnerApplicationMutationOptions(options));
+    }
+
+export const getRequestPartnerApplicationInfoUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/partner-applications/${id}/request-info`
+}
+
+/**
+ * @summary Request more information from applicant (admin only)
+ */
+export const requestPartnerApplicationInfo = async (id: string,
+    requestPartnerInfoInput: RequestPartnerInfoInput, options?: RequestInit): Promise<PartnerApplicationActionResponse> => {
+
+  return customFetch<PartnerApplicationActionResponse>(getRequestPartnerApplicationInfoUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(requestPartnerInfoInput)
+  }
+);}
+
+
+
+
+export const getRequestPartnerApplicationInfoMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestPartnerApplicationInfo>>, TError,{id: string;data: BodyType<RequestPartnerInfoInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof requestPartnerApplicationInfo>>, TError,{id: string;data: BodyType<RequestPartnerInfoInput>}, TContext> => {
+
+const mutationKey = ['requestPartnerApplicationInfo'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestPartnerApplicationInfo>>, {id: string;data: BodyType<RequestPartnerInfoInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  requestPartnerApplicationInfo(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RequestPartnerApplicationInfoMutationResult = NonNullable<Awaited<ReturnType<typeof requestPartnerApplicationInfo>>>
+    export type RequestPartnerApplicationInfoMutationBody = BodyType<RequestPartnerInfoInput>
+    export type RequestPartnerApplicationInfoMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Request more information from applicant (admin only)
+ */
+export const useRequestPartnerApplicationInfo = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestPartnerApplicationInfo>>, TError,{id: string;data: BodyType<RequestPartnerInfoInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof requestPartnerApplicationInfo>>,
+        TError,
+        {id: string;data: BodyType<RequestPartnerInfoInput>},
+        TContext
+      > => {
+      return useMutation(getRequestPartnerApplicationInfoMutationOptions(options));
+    }
+
+export const getAddPartnerApplicationNoteUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/partner-applications/${id}/notes`
+}
+
+/**
+ * @summary Add an internal note to a partner application (admin only)
+ */
+export const addPartnerApplicationNote = async (id: string,
+    addPartnerNoteInput: AddPartnerNoteInput, options?: RequestInit): Promise<AdminPartnerNoteResponse> => {
+
+  return customFetch<AdminPartnerNoteResponse>(getAddPartnerApplicationNoteUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(addPartnerNoteInput)
+  }
+);}
+
+
+
+
+export const getAddPartnerApplicationNoteMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addPartnerApplicationNote>>, TError,{id: string;data: BodyType<AddPartnerNoteInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addPartnerApplicationNote>>, TError,{id: string;data: BodyType<AddPartnerNoteInput>}, TContext> => {
+
+const mutationKey = ['addPartnerApplicationNote'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addPartnerApplicationNote>>, {id: string;data: BodyType<AddPartnerNoteInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  addPartnerApplicationNote(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddPartnerApplicationNoteMutationResult = NonNullable<Awaited<ReturnType<typeof addPartnerApplicationNote>>>
+    export type AddPartnerApplicationNoteMutationBody = BodyType<AddPartnerNoteInput>
+    export type AddPartnerApplicationNoteMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Add an internal note to a partner application (admin only)
+ */
+export const useAddPartnerApplicationNote = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addPartnerApplicationNote>>, TError,{id: string;data: BodyType<AddPartnerNoteInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof addPartnerApplicationNote>>,
+        TError,
+        {id: string;data: BodyType<AddPartnerNoteInput>},
+        TContext
+      > => {
+      return useMutation(getAddPartnerApplicationNoteMutationOptions(options));
     }
 
 export const getSendWelcomeMailUrl = () => {

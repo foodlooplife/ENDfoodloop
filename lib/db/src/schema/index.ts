@@ -15,3 +15,5 @@ export * from "./contentReports";
 export * from "./privacyRequests";
 export * from "./partnerRecommendations";
 export * from "./rewardTriggers";
+export * from "./partnerApplications";
+export * from "./adminPartnerNotes";

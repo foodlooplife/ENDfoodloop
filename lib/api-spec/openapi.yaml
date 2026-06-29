@@ -488,6 +488,339 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  # ── Partner Applications ──────────────────────────────────────────────────
+  /partner/apply:
+    post:
+      operationId: submitPartnerApplication
+      tags: [partner]
+      summary: Submit a new partner application (public)
+      description: >-
+        Public endpoint (no auth required). Rate-limited to 5 submissions per
+        IP per 24 hours. Creates a partner application in pending_review status
+        and sends a confirmation email to the applicant.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmitPartnerInput"
+      responses:
+        "201":
+          description: Application submitted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerApplicationSummary"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /partner/my-application:
+    get:
+      operationId: getMyPartnerApplication
+      tags: [partner]
+      summary: Get the current user's partner application status
+      description: Returns the most recent application for the authenticated user.
+      responses:
+        "200":
+          description: Application found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerApplicationDetail"
+        "404":
+          description: No application found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/partner-applications:
+    get:
+      operationId: listPartnerApplications
+      tags: [admin]
+      summary: List all partner applications (admin only)
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - draft
+              - pending_review
+              - needs_more_info
+              - approved
+              - rejected
+              - suspended
+        - name: partnerType
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: q
+          in: query
+          required: false
+          description: Search by company name, contact person, email or city
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of applications
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PartnerApplicationSummary"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/partner-applications/{id}:
+    get:
+      operationId: getPartnerApplication
+      tags: [admin]
+      summary: Get full detail of a partner application (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Application detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerApplicationDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/partner-applications/{id}/approve:
+    post:
+      operationId: approvePartnerApplication
+      tags: [admin]
+      summary: Approve a partner application (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApprovePartnerInput"
+      responses:
+        "200":
+          description: Application approved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerApplicationActionResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/partner-applications/{id}/reject:
+    post:
+      operationId: rejectPartnerApplication
+      tags: [admin]
+      summary: Reject a partner application (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RejectPartnerInput"
+      responses:
+        "200":
+          description: Application rejected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerApplicationActionResponse"
+        "400":
+          description: Reason required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/partner-applications/{id}/request-info:
+    post:
+      operationId: requestPartnerApplicationInfo
+      tags: [admin]
+      summary: Request more information from applicant (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RequestPartnerInfoInput"
+      responses:
+        "200":
+          description: Status set to needs_more_info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerApplicationActionResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/partner-applications/{id}/notes:
+    post:
+      operationId: addPartnerApplicationNote
+      tags: [admin]
+      summary: Add an internal note to a partner application (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddPartnerNoteInput"
+      responses:
+        "201":
+          description: Note created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminPartnerNoteResponse"
+        "404":
+          description: Application not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /mail/welcome:
     post:
       operationId: sendWelcomeMail
@@ -3387,3 +3720,364 @@ components:
           type: string
           format: date
           nullable: true
+
+    # ----- Partner Applications -----
+    PartnerApplicationSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        partnerType:
+          type: string
+        status:
+          type: string
+        companyName:
+          type: string
+        contactPerson:
+          type: string
+        email:
+          type: string
+        city:
+          type: string
+        country:
+          type: string
+        submittedAt:
+          type: string
+          format: date-time
+          nullable: true
+        reviewedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - partnerType
+        - status
+        - companyName
+        - contactPerson
+        - email
+        - city
+        - country
+        - createdAt
+
+    PartnerApplicationDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        partnerType:
+          type: string
+        status:
+          type: string
+        companyName:
+          type: string
+        legalEntityName:
+          type: string
+          nullable: true
+        contactPerson:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+          nullable: true
+        website:
+          type: string
+          nullable: true
+        instagram:
+          type: string
+          nullable: true
+        country:
+          type: string
+        city:
+          type: string
+        address:
+          type: string
+          nullable: true
+        offerDescription:
+          type: string
+        targetAudience:
+          type: string
+          nullable: true
+        supportedPillars:
+          type: array
+          items:
+            type: string
+        documents:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              url:
+                type: string
+            required:
+              - name
+              - url
+        complianceAccepted:
+          type: boolean
+        termsAccepted:
+          type: boolean
+        submittedAt:
+          type: string
+          format: date-time
+          nullable: true
+        reviewedAt:
+          type: string
+          format: date-time
+          nullable: true
+        approvedAt:
+          type: string
+          format: date-time
+          nullable: true
+        rejectionReason:
+          type: string
+          nullable: true
+        rejectionNote:
+          type: string
+          nullable: true
+        needsInfoReasons:
+          type: array
+          items:
+            type: string
+        needsInfoNote:
+          type: string
+          nullable: true
+        notes:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminPartnerNoteResponse"
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - partnerType
+        - status
+        - companyName
+        - contactPerson
+        - email
+        - city
+        - country
+        - offerDescription
+        - supportedPillars
+        - documents
+        - complianceAccepted
+        - termsAccepted
+        - needsInfoReasons
+        - notes
+        - createdAt
+
+    SubmitPartnerInput:
+      type: object
+      properties:
+        partnerType:
+          type: string
+          enum:
+            - gym
+            - run_club
+            - coach
+            - nutrition_expert
+            - physiotherapist
+            - recovery_studio
+            - supplement_brand
+            - health_brand
+            - lab
+            - corporate
+            - insurance
+            - medical_practice
+            - other
+        companyName:
+          type: string
+          minLength: 2
+          maxLength: 200
+        legalEntityName:
+          type: string
+          nullable: true
+        contactPerson:
+          type: string
+          minLength: 2
+          maxLength: 200
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+          nullable: true
+        website:
+          type: string
+          nullable: true
+        instagram:
+          type: string
+          nullable: true
+        country:
+          type: string
+          minLength: 2
+          maxLength: 100
+        city:
+          type: string
+          minLength: 2
+          maxLength: 100
+        address:
+          type: string
+          nullable: true
+        offerDescription:
+          type: string
+          minLength: 20
+          maxLength: 2000
+        targetAudience:
+          type: string
+          nullable: true
+        supportedPillars:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            enum:
+              - fuel
+              - move
+              - recover
+              - mind
+              - longevity
+              - connect
+              - shop
+              - corporate
+        documents:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              url:
+                type: string
+            required:
+              - name
+              - url
+        complianceAccepted:
+          type: boolean
+          enum: [true]
+        termsAccepted:
+          type: boolean
+          enum: [true]
+      required:
+        - partnerType
+        - companyName
+        - contactPerson
+        - email
+        - country
+        - city
+        - offerDescription
+        - supportedPillars
+        - complianceAccepted
+        - termsAccepted
+
+    ApprovePartnerInput:
+      type: object
+      properties:
+        note:
+          type: string
+          nullable: true
+
+    RejectPartnerInput:
+      type: object
+      properties:
+        reason:
+          type: string
+          enum:
+            - incomplete_information
+            - documents_missing
+            - does_not_fit_positioning
+            - compliance_risk
+            - misleading_claims
+            - not_enough_verification
+            - other
+        note:
+          type: string
+          nullable: true
+        externalMessage:
+          type: string
+          nullable: true
+      required:
+        - reason
+
+    RequestPartnerInfoInput:
+      type: object
+      properties:
+        reasons:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            enum:
+              - missing_business_registration
+              - missing_certification
+              - missing_product_documents
+              - missing_profile_information
+              - unclear_offer_description
+              - compliance_confirmation_missing
+              - other
+        note:
+          type: string
+          nullable: true
+        externalMessage:
+          type: string
+          nullable: true
+      required:
+        - reasons
+
+    AddPartnerNoteInput:
+      type: object
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 2000
+      required:
+        - body
+
+    AdminPartnerNoteResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        applicationId:
+          type: string
+          format: uuid
+        authorId:
+          type: string
+          format: uuid
+          nullable: true
+        body:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - applicationId
+        - body
+        - createdAt
+
+    PartnerApplicationActionResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - status
+        - updatedAt

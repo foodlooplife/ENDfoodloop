@@ -1,0 +1,1365 @@
+Hier ist der **copy-paste-fertige Replit Prompt** für den Ausbau des **FoodLoop Admin Dashboards** inklusive **Partner-Registrierung, Partner-Prüfung und Freigabeprozess**.
+
+---
+
+# Replit Prompt: Build FoodLoop Admin Dashboard & Partner Registration System
+
+Baue in FoodLoop ein professionelles **Admin Dashboard** und ein vollständiges **Partner Registration & Approval System**.
+
+FoodLoop soll nicht nur eine App für Nutzer sein, sondern ein skalierbares Ökosystem mit Partnern wie:
+
+```txt
+Fitnessstudios
+Run Clubs
+Coaches
+Physiotherapeuten
+Ernährungsberater
+Supplement Brands
+Health Brands
+Labore
+Corporate Health Partner
+Versicherungen
+Ärzte / Praxen
+Recovery Studios
+Longevity Anbieter
+```
+
+Wichtig: **Partner dürfen sich selbst registrieren, aber sie dürfen nicht automatisch live gehen. Jeder Partner muss zuerst durch FoodLoop intern geprüft und freigegeben werden.**
+
+---
+
+# 1. Ziel des Systems
+
+Das Admin Dashboard soll FoodLoop intern ermöglichen:
+
+```txt
+Partner zu prüfen
+Partner freizuschalten
+Partner abzulehnen
+Partnerprofile zu bearbeiten
+User zu verwalten
+Subscriptions zu sehen
+Connect Inhalte zu moderieren
+Shop Produkte zu verwalten
+Events zu prüfen
+Challenges zu verwalten
+Umsätze und KPIs zu sehen
+Demo Accounts zu steuern
+App Inhalte zu kontrollieren
+```
+
+Das Partner-System soll extern ermöglichen:
+
+```txt
+Partner registrieren sich
+Partner legen ihr Profil an
+Partner laden Dokumente hoch
+Partner beschreiben ihr Angebot
+Partner wählen Partner-Typ
+Partner warten auf Freigabe
+FoodLoop prüft intern
+FoodLoop bestätigt oder lehnt ab
+Nach Freigabe bekommen Partner Zugang zum Partner Dashboard
+```
+
+---
+
+# 2. Rollen & Rechte
+
+Baue ein sauberes Role-Based Access Control System.
+
+## Rollen
+
+```ts
+type UserRole =
+  | "user"
+  | "demo"
+  | "partner_pending"
+  | "partner_approved"
+  | "partner_rejected"
+  | "partner_suspended"
+  | "admin"
+  | "super_admin";
+```
+
+## Rechte
+
+### User
+
+Normale App-Nutzer.
+
+### Demo
+
+Hat alle Features freigeschaltet, aber keine echten Zahlungen, Bestellungen oder Partneraktionen.
+
+### Partner Pending
+
+Partner hat sich registriert, ist aber noch nicht freigegeben.
+
+Darf sehen:
+
+```txt
+Partner application status
+Submitted profile
+Missing documents
+Support contact
+```
+
+Darf noch nicht:
+
+```txt
+Events veröffentlichen
+Produkte einstellen
+Challenges erstellen
+Posts als Partner veröffentlichen
+User kontaktieren
+Buchungen erhalten
+Shop-Angebote live schalten
+```
+
+### Partner Approved
+
+Freigegebener Partner mit Zugriff auf Partner Dashboard.
+
+Darf:
+
+```txt
+Partnerprofil verwalten
+Events erstellen
+Challenges vorschlagen
+Posts veröffentlichen
+Produkte / Angebote einreichen
+Buchungen sehen
+Leads sehen
+Performance sehen
+```
+
+### Partner Rejected
+
+Abgelehnter Partner.
+
+Darf:
+
+```txt
+Ablehnungsgrund sehen
+Unterlagen überarbeiten
+Erneut einreichen
+Support kontaktieren
+```
+
+### Partner Suspended
+
+Temporär gesperrter Partner.
+
+Darf nichts veröffentlichen, sieht aber Status und Support-Hinweis.
+
+### Admin
+
+FoodLoop Team.
+
+Darf:
+
+```txt
+Partner prüfen
+Partner freigeben
+Partner ablehnen
+Inhalte moderieren
+User einsehen
+Events freigeben
+Challenges freigeben
+Produkte prüfen
+KPIs sehen
+```
+
+### Super Admin
+
+Voller Zugriff.
+
+Darf zusätzlich:
+
+```txt
+Admin Rollen vergeben
+Partner löschen
+Systemeinstellungen ändern
+Zahlungsdaten prüfen
+Feature Flags setzen
+Demo Account steuern
+```
+
+---
+
+# 3. Partner Registration Flow
+
+Baue eine eigene Seite:
+
+```txt
+/partner/apply
+```
+
+Name im UI:
+
+```txt
+Become a FoodLoop Partner
+```
+
+## Partner Onboarding Schritte
+
+Der Partner-Registrierungsprozess soll mehrstufig sein.
+
+### Step 1: Partner Type
+
+Partner wählt einen Typ:
+
+```txt
+Gym / Fitness Studio
+Run Club
+Coach
+Nutrition Expert
+Physiotherapist
+Recovery Studio
+Supplement Brand
+Health Brand
+Lab / Diagnostics Partner
+Corporate Health Partner
+Insurance Partner
+Medical Practice
+Other
+```
+
+### Step 2: Basic Information
+
+Abfragen:
+
+```txt
+Company / Partner Name
+Legal Entity Name
+Contact Person
+Email
+Phone
+Website
+Instagram / Social Link
+Country
+City
+Address
+```
+
+### Step 3: Offer & Category
+
+Partner beschreibt:
+
+```txt
+What do you want to offer on FoodLoop?
+Who is your target audience?
+Which FoodLoop pillar do you support?
+```
+
+Pillar Auswahl:
+
+```txt
+Fuel
+Move
+Recover
+Mind
+Longevity
+Connect
+Shop
+Corporate Health
+```
+
+### Step 4: Documents
+
+Partner lädt Dokumente hoch.
+
+Je nach Partner-Typ:
+
+#### Gym / Fitness Studio
+
+```txt
+Business registration
+Proof of address
+Insurance proof optional
+Studio photos optional
+Trainer certifications optional
+```
+
+#### Coach
+
+```txt
+Certification
+Business registration optional
+References optional
+Profile photo
+```
+
+#### Physiotherapist / Medical Partner
+
+```txt
+Professional license
+Practice details
+Insurance proof
+Data protection confirmation
+```
+
+#### Supplement / Health Brand
+
+```txt
+Business registration
+Product list
+Product certificates
+Lab analysis optional
+Food safety documents if required
+```
+
+#### Corporate / Insurance
+
+```txt
+Company verification
+Contact person verification
+Partnership proposal
+```
+
+### Step 5: Compliance Confirmation
+
+Partner muss bestätigen:
+
+```txt
+I confirm that all submitted information is correct.
+I understand that FoodLoop must approve my application before anything goes live.
+I agree to FoodLoop partner terms.
+I agree to data protection requirements.
+I will not make unauthorized medical claims.
+I will not publish misleading health claims.
+```
+
+### Step 6: Submit Application
+
+Nach Absenden:
+
+Status setzen:
+
+```ts
+partnerStatus: "pending_review"
+role: "partner_pending"
+```
+
+UI Nachricht:
+
+```txt
+Thank you for applying.
+
+Your FoodLoop Partner application has been submitted.
+Our team will review your information and contact you if anything is missing.
+You will be notified once your application is approved.
+```
+
+---
+
+# 4. Partner Status System
+
+Jeder Partner hat einen Status.
+
+```ts
+type PartnerStatus =
+  | "draft"
+  | "pending_review"
+  | "needs_more_info"
+  | "approved"
+  | "rejected"
+  | "suspended";
+```
+
+## Status Bedeutung
+
+### draft
+
+Partner hat Registrierung begonnen, aber noch nicht abgeschickt.
+
+### pending_review
+
+Partner wartet auf FoodLoop Prüfung.
+
+### needs_more_info
+
+FoodLoop braucht weitere Unterlagen oder Änderungen.
+
+### approved
+
+Partner ist freigegeben und kann Partner Dashboard nutzen.
+
+### rejected
+
+Partner wurde abgelehnt.
+
+### suspended
+
+Partner wurde nachträglich gesperrt.
+
+---
+
+# 5. Admin Dashboard Hauptnavigation
+
+Baue ein internes Admin Dashboard unter:
+
+```txt
+/admin
+```
+
+Nur zugänglich für:
+
+```txt
+admin
+super_admin
+```
+
+## Admin Navigation
+
+```txt
+Overview
+Users
+Partners
+Partner Applications
+Events
+Challenges
+Connect Moderation
+Shop
+Products
+Orders
+Subscriptions
+Revenue
+Reports
+Demo Accounts
+Feature Flags
+Settings
+Audit Log
+```
+
+---
+
+# 6. Admin Overview
+
+Die Admin Startseite soll eine professionelle KPI Übersicht haben.
+
+## KPI Cards
+
+```txt
+Total Users
+Active Users
+Free Users
+Athlete Users
+Longevity Users
+Demo Users
+Pending Partners
+Approved Partners
+Rejected Partners
+Monthly Recurring Revenue
+Shop Revenue
+Event Bookings
+Active Challenges
+Reported Posts
+Open Support Cases
+```
+
+## Charts
+
+```txt
+User Growth
+Subscription Conversion
+Partner Applications Over Time
+Revenue by Tier
+Connect Activity
+Shop Performance
+Challenge Participation
+```
+
+Design:
+
+```txt
+Apple-style admin dashboard
+black and white
+clean
+premium
+fast
+clear data cards
+minimal charts
+```
+
+---
+
+# 7. Partner Applications Admin
+
+Baue eine eigene Seite:
+
+```txt
+/admin/partner-applications
+```
+
+Hier sieht FoodLoop alle neuen Partnerbewerbungen.
+
+## Liste enthält:
+
+```txt
+Partner Name
+Partner Type
+City
+Country
+Contact Person
+Submitted At
+Status
+Risk Flag
+Missing Documents
+Action Buttons
+```
+
+## Filter
+
+```txt
+All
+Pending Review
+Needs More Info
+Approved
+Rejected
+Suspended
+By Partner Type
+By Country
+By City
+Missing Documents
+High Priority
+```
+
+## Suchfunktion
+
+Suche nach:
+
+```txt
+Partner name
+Contact person
+Email
+City
+Partner type
+```
+
+---
+
+# 8. Partner Application Detail Page
+
+Wenn Admin auf eine Bewerbung klickt, öffnet sich Detailseite.
+
+## Detailseite enthält:
+
+```txt
+Partner profile
+Legal information
+Contact information
+Offer description
+Selected FoodLoop pillars
+Uploaded documents
+Internal notes
+Risk checklist
+Approval checklist
+Communication history
+Decision buttons
+```
+
+## Admin Actions
+
+Buttons:
+
+```txt
+Approve Partner
+Reject Partner
+Request More Information
+Suspend Partner
+Edit Partner Data
+Add Internal Note
+Send Message
+Download Documents
+```
+
+---
+
+# 9. Partner Approval Checklist
+
+Vor Freigabe muss Admin eine Checkliste sehen.
+
+## Allgemeine Checkliste
+
+```txt
+Company identity verified
+Contact person verified
+Website / social presence checked
+Offer fits FoodLoop positioning
+No misleading medical claims
+Documents reviewed
+Data protection requirements accepted
+Partner terms accepted
+Risk level acceptable
+```
+
+## Für Supplement Brands zusätzlich
+
+```txt
+Product claims checked
+Certificates uploaded
+No forbidden health claims
+Ingredients reviewed
+Compliance risk acceptable
+```
+
+## Für Coaches zusätzlich
+
+```txt
+Certification reviewed
+Profile quality acceptable
+No unrealistic promises
+Service fits FoodLoop pillars
+```
+
+## Für Medical / Physio Partner zusätzlich
+
+```txt
+Professional license reviewed
+Medical disclaimer requirements accepted
+No diagnosis claims inside FoodLoop
+GDPR requirements accepted
+```
+
+---
+
+# 10. Approve Partner Flow
+
+Wenn Admin auf **Approve Partner** klickt:
+
+System soll:
+
+```txt
+Partner status auf approved setzen
+User role auf partner_approved setzen
+Partner Dashboard freischalten
+Approval timestamp speichern
+Admin ID speichern
+Partner per E-Mail / In-App Notification informieren
+```
+
+Notification Text:
+
+```txt
+Your FoodLoop Partner application has been approved.
+
+You can now access your Partner Dashboard, complete your public profile, create events, submit challenges and connect with the FoodLoop community.
+```
+
+---
+
+# 11. Reject Partner Flow
+
+Wenn Admin auf **Reject Partner** klickt:
+
+Admin muss Grund auswählen:
+
+```txt
+Incomplete information
+Documents missing
+Does not fit FoodLoop positioning
+Compliance risk
+Misleading health claims
+Not enough verification
+Other
+```
+
+Optional interne Notiz und externe Nachricht.
+
+System soll:
+
+```txt
+Partner status auf rejected setzen
+User role auf partner_rejected setzen
+Ablehnungsgrund speichern
+Admin ID speichern
+Partner informieren
+```
+
+Notification Text:
+
+```txt
+Your FoodLoop Partner application was not approved at this time.
+
+Reason: [selected reason]
+
+You may update your information and submit your application again.
+```
+
+---
+
+# 12. Request More Information Flow
+
+Wenn Unterlagen fehlen:
+
+Admin klickt:
+
+```txt
+Request More Information
+```
+
+Admin wählt fehlende Punkte:
+
+```txt
+Missing business registration
+Missing certification
+Missing product documents
+Missing profile information
+Unclear offer description
+Compliance confirmation missing
+Other
+```
+
+System setzt:
+
+```ts
+partnerStatus: "needs_more_info"
+```
+
+Partner sieht im Dashboard:
+
+```txt
+Your application needs more information.
+
+Please upload the missing documents or update your profile.
+```
+
+Nach erneutem Absenden:
+
+```ts
+partnerStatus: "pending_review"
+```
+
+---
+
+# 13. Partner Dashboard
+
+Nach Freigabe bekommt Partner Zugriff auf:
+
+```txt
+/partner/dashboard
+```
+
+## Partner Dashboard Navigation
+
+```txt
+Overview
+Profile
+Posts
+Events
+Challenges
+Offers
+Products
+Bookings
+Leads
+Messages
+Analytics
+Settings
+Support
+```
+
+---
+
+# 14. Partner Dashboard Overview
+
+Zeige Partnern:
+
+```txt
+Profile completion
+Approval status
+Upcoming events
+Active challenges
+Post performance
+New leads
+Bookings
+Revenue if applicable
+Community engagement
+```
+
+## KPI Cards
+
+```txt
+Profile Views
+Followers
+Event Participants
+Challenge Participants
+Bookings
+Leads
+Shop Clicks
+Conversion Rate
+```
+
+---
+
+# 15. Partner Profile Management
+
+Partner können ihr öffentliches Profil bearbeiten.
+
+## Partnerprofil enthält:
+
+```txt
+Name
+Logo
+Cover image
+Description
+Category
+Location
+Opening hours
+Website
+Social links
+Contact email
+Services
+Pillars supported
+Photos
+Certifications
+Partner badges
+```
+
+## Partner Badges
+
+FoodLoop kann Partnern Badges geben:
+
+```txt
+Verified Partner
+Premium Partner
+Medical Partner
+Run Club Partner
+Corporate Partner
+Longevity Partner
+Top Rated
+New Partner
+```
+
+Nur Admin darf Badges vergeben.
+
+---
+
+# 16. Partner Posts
+
+Partner können Beiträge erstellen, aber je nach Risiko mit Moderation.
+
+## Partner Post Types
+
+```txt
+Educational post
+Workout tip
+Nutrition tip
+Recovery tip
+Mind tip
+Event announcement
+Challenge announcement
+Product education
+Community update
+```
+
+## Moderation
+
+Für bestimmte Partner-Typen oder sensible Inhalte sollen Posts erst geprüft werden:
+
+```txt
+supplement claims
+medical claims
+before/after claims
+extreme diet claims
+injury rehab claims
+```
+
+Status:
+
+```ts
+postStatus: "draft" | "pending_review" | "published" | "rejected";
+```
+
+---
+
+# 17. Partner Events
+
+Partner können Events erstellen.
+
+## Event Status
+
+```ts
+eventStatus: "draft" | "pending_review" | "approved" | "rejected" | "published";
+```
+
+Events müssen optional von FoodLoop freigegeben werden, bevor sie öffentlich sichtbar sind.
+
+## Event Felder
+
+```txt
+Event title
+Event type
+Date
+Time
+Location
+Online link
+Capacity
+Price
+Description
+Required level
+Host
+Cover image
+FoodLoop pillar
+```
+
+## Event Types
+
+```txt
+Run Club Event
+Gym Class
+Nutrition Workshop
+Recovery Workshop
+Mindfulness Session
+Corporate Health Event
+Longevity Talk
+Rehab Session
+Product Education
+Live Q&A
+```
+
+---
+
+# 18. Partner Challenges
+
+Partner können Challenges vorschlagen.
+
+Challenges gehen nicht automatisch live.
+
+## Flow
+
+```txt
+Partner creates challenge
+Status pending_review
+Admin reviews
+Admin approves or rejects
+After approval challenge becomes visible
+```
+
+## Challenge Felder
+
+```txt
+Title
+Description
+Duration
+Goal
+Rules
+Reward
+Target group
+FoodLoop pillar
+Tracking source
+Safety notes
+```
+
+---
+
+# 19. Partner Products / Shop
+
+Wenn Partner Produkte anbieten dürfen:
+
+## Product Submission Flow
+
+```txt
+Partner creates product
+Uploads product data
+Uploads images
+Uploads certificates if needed
+Submits for review
+Admin checks
+Admin approves
+Product goes live
+```
+
+## Product Status
+
+```ts
+productStatus: "draft" | "pending_review" | "approved" | "rejected" | "archived";
+```
+
+## Product Fields
+
+```txt
+Product name
+Brand
+Category
+Description
+Ingredients
+Claims
+Price
+Images
+Certificates
+Shipping info
+Return policy
+Pillar relevance
+```
+
+Admin muss Produktclaims prüfen, bevor Produkte live gehen.
+
+---
+
+# 20. Leads & Bookings
+
+Partner sollen Leads und Buchungen sehen können.
+
+## Leads
+
+```txt
+User requested info
+User clicked website
+User saved partner
+User followed partner
+User joined partner event
+User joined partner challenge
+User booked session
+```
+
+## Datenschutz
+
+Partner dürfen keine sensiblen Gesundheitsdaten sehen, außer der Nutzer gibt sie aktiv frei.
+
+Grundregel:
+
+```txt
+No health data sharing without explicit consent.
+```
+
+---
+
+# 21. Messaging
+
+Partner können mit Nutzern kommunizieren, aber kontrolliert.
+
+## Messaging Regeln
+
+```txt
+User must initiate conversation first
+Or user must opt-in
+Partner cannot mass-message users
+Partner cannot see private health data
+User can block/report partner
+Admin can review reports
+```
+
+---
+
+# 22. Admin Partner Management
+
+Admin kann jeden Partner verwalten.
+
+## Admin Funktionen
+
+```txt
+Edit partner profile
+Change status
+Approve / reject content
+Assign badges
+Set commission rate
+Set visibility
+Feature partner
+Suspend partner
+Delete partner
+View analytics
+View audit log
+```
+
+---
+
+# 23. Partner Analytics
+
+Partner sehen nur eigene Daten.
+
+## Analytics
+
+```txt
+Profile views
+Followers
+Post reach
+Post engagement
+Event participants
+Challenge participants
+Shop clicks
+Bookings
+Lead conversion
+Revenue if applicable
+```
+
+Admin sieht globale Partner Analytics.
+
+---
+
+# 24. Audit Log
+
+Baue ein Audit Log für alle kritischen Aktionen.
+
+## Logge:
+
+```txt
+Partner submitted application
+Admin approved partner
+Admin rejected partner
+Admin requested more info
+Partner updated documents
+Partner created event
+Admin approved event
+Partner submitted product
+Admin approved product
+Partner was suspended
+Partner role changed
+```
+
+Audit Log enthält:
+
+```ts
+{
+  id: string;
+  actorId: string;
+  actorRole: string;
+  action: string;
+  targetType: string;
+  targetId: string;
+  timestamp: Date;
+  metadata: object;
+}
+```
+
+---
+
+# 25. Datenmodell
+
+Erstelle saubere Datenbanktabellen / Collections.
+
+```txt
+users
+partner_applications
+partners
+partner_documents
+partner_profiles
+partner_events
+partner_challenges
+partner_products
+partner_posts
+partner_leads
+partner_bookings
+partner_messages
+partner_analytics
+admin_notes
+audit_logs
+```
+
+## PartnerApplication Type
+
+```ts
+type PartnerApplication = {
+  id: string;
+  userId: string;
+  partnerType:
+    | "gym"
+    | "run_club"
+    | "coach"
+    | "nutrition_expert"
+    | "physiotherapist"
+    | "recovery_studio"
+    | "supplement_brand"
+    | "health_brand"
+    | "lab"
+    | "corporate"
+    | "insurance"
+    | "medical_practice"
+    | "other";
+  status:
+    | "draft"
+    | "pending_review"
+    | "needs_more_info"
+    | "approved"
+    | "rejected"
+    | "suspended";
+  companyName: string;
+  legalEntityName?: string;
+  contactPerson: string;
+  email: string;
+  phone?: string;
+  website?: string;
+  instagram?: string;
+  country: string;
+  city: string;
+  address?: string;
+  offerDescription: string;
+  targetAudience?: string;
+  supportedPillars: Array<
+    "fuel" | "move" | "recover" | "mind" | "longevity" | "connect" | "shop" | "corporate"
+  >;
+  documents: PartnerDocument[];
+  complianceAccepted: boolean;
+  termsAccepted: boolean;
+  submittedAt?: Date;
+  reviewedAt?: Date;
+  reviewedBy?: string;
+  rejectionReason?: string;
+  internalNotes?: string[];
+};
+```
+
+---
+
+# 26. Security
+
+Das Admin Dashboard muss sicher sein.
+
+## Anforderungen
+
+```txt
+Admin routes protected
+Partner routes protected
+Role-based access checks
+Server-side permission checks
+No frontend-only security
+Secure file uploads
+Document access only for admins and owning partner
+Audit log for critical actions
+Input validation
+Rate limiting for applications
+GDPR-friendly data handling
+```
+
+Wichtig: Zugriffsschutz darf nicht nur im Frontend passieren. Jede kritische Aktion muss serverseitig geprüft werden.
+
+---
+
+# 27. Notifications & Emails
+
+Baue In-App Notifications und E-Mail Templates.
+
+## Templates
+
+```txt
+Partner application submitted
+Partner application approved
+Partner application rejected
+More information requested
+Partner event approved
+Partner event rejected
+Partner product approved
+Partner product rejected
+Partner suspended
+```
+
+---
+
+# 28. Demo Mode
+
+Der Demo Account soll auch das Admin- und Partner-System zeigen können, aber ohne echte Änderungen.
+
+## Demo Admin
+
+Erstelle Demo-Daten:
+
+```txt
+12 pending partner applications
+38 approved partners
+4 rejected partners
+7 events pending review
+9 products pending review
+16 reported posts
+```
+
+## Demo Partner Applications
+
+Beispiele:
+
+```txt
+Prime Fitness Munich — Gym — Pending Review
+FoodLoop Run Club Berlin — Run Club — Approved
+More Nutrition Demo — Supplement Brand — Needs More Info
+Longevity Lab Hamburg — Lab Partner — Pending Review
+Recovery Studio Munich — Recovery Studio — Approved
+ACL Rehab Center Passau — Physiotherapy — Pending Review
+```
+
+Alle Demo-Aktionen sollen visuell funktionieren, aber keine echten Daten zerstören.
+
+---
+
+# 29. UI Design
+
+Das Admin Dashboard und Partner Dashboard müssen professionell aussehen.
+
+## Stil
+
+```txt
+Apple-style
+black and white
+clean
+premium
+minimal
+enterprise-ready
+fast
+clear
+trustworthy
+```
+
+## Komponenten
+
+```txt
+Sidebar navigation
+Top bar
+KPI cards
+Tables
+Filters
+Search
+Detail pages
+Status badges
+Approval checklist
+Document preview
+Action modals
+Confirmation dialogs
+Audit timeline
+Charts
+Empty states
+Loading states
+Error states
+```
+
+## Status Farben
+
+Auch wenn FoodLoop primär schwarz-weiß ist, dürfen dezente Statusfarben verwendet werden:
+
+```txt
+Pending = subtle amber
+Approved = subtle green
+Rejected = subtle red
+Needs More Info = subtle blue
+Suspended = muted gray/red
+```
+
+Aber alles muss weiterhin hochwertig und nicht bunt wirken.
+
+---
+
+# 30. Wichtigste Regeln
+
+```txt
+No partner goes live without FoodLoop approval.
+No product goes live without review.
+No event goes live without optional approval.
+No sensitive health data is shared with partners without explicit user consent.
+No medical claims without compliance review.
+Admin actions must be logged.
+Partner access must be role-based.
+Demo mode must show everything, but not trigger real actions.
+```
+
+---
+
+# 31. Ergebnis
+
+Baue das System so, dass FoodLoop wie eine echte skalierbare Plattform wirkt:
+
+```txt
+Users use FoodLoop.
+Partners build the ecosystem.
+Admins control quality.
+FoodLoop owns the trust layer.
+```
+
+Das Ergebnis muss technisch sauber, modern, datenschutzfreundlich, investorenfähig und skalierbar sein.

@@ -13,6 +13,9 @@ import connectRouter from "./connect";
 import shopRouter from "./shop";
 import communityRouter from "./community";
 import partnerRouter from "./partner";
+import partnerApplicationsRouter, {
+  partnerApplicationsAdminRouter,
+} from "./partnerApplications";
 import mailRouter from "./mail";
 import notificationsRouter from "./notifications";
 import mapsRouter from "./maps";
@@ -47,6 +50,15 @@ router.use("/nutrition", nutritionRouter);
 // Weather proxy (Open-Meteo, keyless). Intentionally public — relays only
 // anonymous location-based weather data, no user records touched.
 router.use("/weather", weatherRouter);
+
+// Partner application: /partner/apply is public; /partner/my-application uses
+// inline requireAuth. Mount before the auth-gated partner router so the public
+// POST /apply is reachable without a Bearer token.
+router.use("/partner", partnerApplicationsRouter);
+
+// Admin partner-applications sub-tree (self-guarded with requireRole("admin")).
+// Mount BEFORE the general admin router so the more-specific path wins first.
+router.use("/admin/partner-applications", partnerApplicationsAdminRouter);
 
 // Authenticated account + role surface.
 router.use("/me", meRouter);

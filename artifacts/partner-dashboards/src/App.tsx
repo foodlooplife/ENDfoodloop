@@ -26,6 +26,8 @@ import CorporateDashboardPage from "@/pages/corporate";
 import InsuranceDashboardPage from "@/pages/insurance";
 import PhysioDashboardPage from "@/pages/physio";
 import AdminPage from "@/pages/admin";
+import PartnerApplyPage from "@/pages/partner-apply";
+import PartnerStatusPage from "@/pages/partner-status";
 import { Layout } from "@/components/layout";
 
 const clerkPubKey = publishableKeyFromHost(
@@ -207,6 +209,9 @@ function ClerkProviderWithRoutes() {
                 <AdminPage />
               </Layout>
             </Route>
+
+            <Route path="/partner/apply" component={PartnerApplyPage} />
+            <Route path="/partner/status" component={PartnerStatusPage} />
 
             <Route component={NotFound} />
           </Switch>

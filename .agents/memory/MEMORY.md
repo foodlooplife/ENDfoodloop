@@ -34,3 +34,4 @@
 - [Wearable token refresh contract](wearable-token-refresh.md) — Oura/WHOOP /wearable-sync auto-refreshes (proactive + 401 reactive retry); refresh failure ⇒ status="expired" + 409 connection_expired; app maps 409→reconnect.
 - [Testing modules that import react-native](calendar-pure-helper-split.md) — tsx/esbuild can't transform RN imports; split pure logic into a *Utils.ts (no RN import) so node --test can run it.
 - [Community RPI & social layer](community-rpi-design.md) — RPI scores relative improvement vs your own baseline (fair, recovery-aware); leaderboard opt-in & relative-only; challenge progress from day-stamped check-ins; all deterministic, score untouched.
+- [Partner application orval naming collision](partner-app-orval-naming.md) — OpenAPI component schema names ending in `Body` collide with orval's auto-generated `{operationId}Body` Zod names; rename schemas to `*Input` to avoid TS2308 duplicate export errors.

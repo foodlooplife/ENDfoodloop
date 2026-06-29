@@ -46,6 +46,17 @@ export default function Landing() {
             );
           })}
         </div>
+
+        <div className="mt-10 pt-8 border-t border-border text-center">
+          <p className="text-sm text-muted-foreground mb-3">
+            Noch kein FoodLoop-Partner? Bewirb dich jetzt.
+          </p>
+          <Link href="/partner/apply">
+            <button className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-foreground text-background text-sm font-semibold hover:opacity-90 transition-opacity">
+              Partner werden →
+            </button>
+          </Link>
+        </div>
       </div>
     </div>
   );

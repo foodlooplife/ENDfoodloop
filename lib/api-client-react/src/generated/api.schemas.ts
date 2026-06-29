@@ -878,6 +878,200 @@ export interface RecommendationGenerateInput {
   date?: string | null;
 }
 
+export interface PartnerApplicationSummary {
+  id: string;
+  partnerType: string;
+  status: string;
+  companyName: string;
+  contactPerson: string;
+  email: string;
+  city: string;
+  country: string;
+  submittedAt?: string | null;
+  reviewedAt?: string | null;
+  createdAt: string;
+}
+
+export type PartnerApplicationDetailDocumentsItem = {
+  name: string;
+  url: string;
+};
+
+export interface AdminPartnerNoteResponse {
+  id: string;
+  applicationId: string;
+  authorId?: string | null;
+  body: string;
+  createdAt: string;
+}
+
+export interface PartnerApplicationDetail {
+  id: string;
+  partnerType: string;
+  status: string;
+  companyName: string;
+  legalEntityName?: string | null;
+  contactPerson: string;
+  email: string;
+  phone?: string | null;
+  website?: string | null;
+  instagram?: string | null;
+  country: string;
+  city: string;
+  address?: string | null;
+  offerDescription: string;
+  targetAudience?: string | null;
+  supportedPillars: string[];
+  documents: PartnerApplicationDetailDocumentsItem[];
+  complianceAccepted: boolean;
+  termsAccepted: boolean;
+  submittedAt?: string | null;
+  reviewedAt?: string | null;
+  approvedAt?: string | null;
+  rejectionReason?: string | null;
+  rejectionNote?: string | null;
+  needsInfoReasons: string[];
+  needsInfoNote?: string | null;
+  notes: AdminPartnerNoteResponse[];
+  createdAt: string;
+}
+
+export type SubmitPartnerInputPartnerType = typeof SubmitPartnerInputPartnerType[keyof typeof SubmitPartnerInputPartnerType];
+
+
+export const SubmitPartnerInputPartnerType = {
+  gym: 'gym',
+  run_club: 'run_club',
+  coach: 'coach',
+  nutrition_expert: 'nutrition_expert',
+  physiotherapist: 'physiotherapist',
+  recovery_studio: 'recovery_studio',
+  supplement_brand: 'supplement_brand',
+  health_brand: 'health_brand',
+  lab: 'lab',
+  corporate: 'corporate',
+  insurance: 'insurance',
+  medical_practice: 'medical_practice',
+  other: 'other',
+} as const;
+
+export type SubmitPartnerInputSupportedPillarsItem = typeof SubmitPartnerInputSupportedPillarsItem[keyof typeof SubmitPartnerInputSupportedPillarsItem];
+
+
+export const SubmitPartnerInputSupportedPillarsItem = {
+  fuel: 'fuel',
+  move: 'move',
+  recover: 'recover',
+  mind: 'mind',
+  longevity: 'longevity',
+  connect: 'connect',
+  shop: 'shop',
+  corporate: 'corporate',
+} as const;
+
+export type SubmitPartnerInputDocumentsItem = {
+  name: string;
+  url: string;
+};
+
+export interface SubmitPartnerInput {
+  partnerType: SubmitPartnerInputPartnerType;
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  companyName: string;
+  legalEntityName?: string | null;
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  contactPerson: string;
+  email: string;
+  phone?: string | null;
+  website?: string | null;
+  instagram?: string | null;
+  /**
+     * @minLength 2
+     * @maxLength 100
+     */
+  country: string;
+  /**
+     * @minLength 2
+     * @maxLength 100
+     */
+  city: string;
+  address?: string | null;
+  /**
+     * @minLength 20
+     * @maxLength 2000
+     */
+  offerDescription: string;
+  targetAudience?: string | null;
+  /** @minItems 1 */
+  supportedPillars: SubmitPartnerInputSupportedPillarsItem[];
+  documents?: SubmitPartnerInputDocumentsItem[];
+  complianceAccepted: true;
+  termsAccepted: true;
+}
+
+export interface ApprovePartnerInput {
+  note?: string | null;
+}
+
+export type RejectPartnerInputReason = typeof RejectPartnerInputReason[keyof typeof RejectPartnerInputReason];
+
+
+export const RejectPartnerInputReason = {
+  incomplete_information: 'incomplete_information',
+  documents_missing: 'documents_missing',
+  does_not_fit_positioning: 'does_not_fit_positioning',
+  compliance_risk: 'compliance_risk',
+  misleading_claims: 'misleading_claims',
+  not_enough_verification: 'not_enough_verification',
+  other: 'other',
+} as const;
+
+export interface RejectPartnerInput {
+  reason: RejectPartnerInputReason;
+  note?: string | null;
+  externalMessage?: string | null;
+}
+
+export type RequestPartnerInfoInputReasonsItem = typeof RequestPartnerInfoInputReasonsItem[keyof typeof RequestPartnerInfoInputReasonsItem];
+
+
+export const RequestPartnerInfoInputReasonsItem = {
+  missing_business_registration: 'missing_business_registration',
+  missing_certification: 'missing_certification',
+  missing_product_documents: 'missing_product_documents',
+  missing_profile_information: 'missing_profile_information',
+  unclear_offer_description: 'unclear_offer_description',
+  compliance_confirmation_missing: 'compliance_confirmation_missing',
+  other: 'other',
+} as const;
+
+export interface RequestPartnerInfoInput {
+  /** @minItems 1 */
+  reasons: RequestPartnerInfoInputReasonsItem[];
+  note?: string | null;
+  externalMessage?: string | null;
+}
+
+export interface AddPartnerNoteInput {
+  /**
+     * @minLength 1
+     * @maxLength 2000
+     */
+  body: string;
+}
+
+export interface PartnerApplicationActionResponse {
+  id: string;
+  status: string;
+  updatedAt: string;
+}
+
 export type ListContentReportsParams = {
 status?: ListContentReportsStatus;
 };
@@ -902,6 +1096,27 @@ export const ListPrivacyRequestsStatus = {
   open: 'open',
   in_progress: 'in_progress',
   completed: 'completed',
+} as const;
+
+export type ListPartnerApplicationsParams = {
+status?: ListPartnerApplicationsStatus;
+partnerType?: string;
+/**
+ * Search by company name, contact person, email or city
+ */
+q?: string;
+};
+
+export type ListPartnerApplicationsStatus = typeof ListPartnerApplicationsStatus[keyof typeof ListPartnerApplicationsStatus];
+
+
+export const ListPartnerApplicationsStatus = {
+  draft: 'draft',
+  pending_review: 'pending_review',
+  needs_more_info: 'needs_more_info',
+  approved: 'approved',
+  rejected: 'rejected',
+  suspended: 'suspended',
 } as const;
 
 export type ListHealthMetricsParams = {
