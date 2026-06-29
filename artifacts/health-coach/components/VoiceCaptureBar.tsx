@@ -22,22 +22,17 @@ import Animated, {
 
 import { useColors } from "@/hooks/useColors";
 import { useVoiceRecorder } from "@/hooks/useVoiceRecorder";
+import {
+  buildTranscribeUrl,
+  resolveVoiceCapture,
+  transcribeAudio,
+} from "@/lib/voiceTranscribe";
 
 const DISCLAIMER_KEY = "foodloop_voice_disclaimer_shown";
 const NUM_BARS = 5;
 const BAR_HEIGHTS = [18, 28, 36, 26, 20];
 
-/** Minimum word count for a transcript to be forwarded to the Coach. */
-const MIN_WORD_COUNT = 2;
-/** Minimum character count (secondary guard). */
-const MIN_CHAR_COUNT = 6;
-
 const domain = process.env.EXPO_PUBLIC_DOMAIN ?? "";
-
-function buildTranscribeUrl(): string {
-  if (domain) return `https://${domain}/api/coach/transcribe`;
-  return "/api/coach/transcribe";
-}
 
 interface Props {
   onTranscript: (text: string) => void;
@@ -107,30 +102,34 @@ export function VoiceCaptureBar({ onTranscript, autoStart = false }: Props) {
     await startRecording();
   }, [startRecording]);
 
-  const handleCancel = useCallback(async () => {
-    await cancelRecording();
-    // No transcript forwarded — discard silently.
-  }, [cancelRecording]);
-
-  const handleStop = useCallback(async () => {
-    const result = await stopRecording();
-    if (!result) return;
-
+  const transcribe = useCallback(async (uri: string) => {
     setProcessing(true);
     try {
       const formData = new FormData();
       formData.append("file", {
-        uri: result.uri,
+        uri,
         name: "voice.m4a",
         type: "audio/m4a",
       } as unknown as Blob);
 
-      const res = await fetch(buildTranscribeUrl(), {
-        method: "POST",
-        body: formData,
+      return await transcribeAudio(fetch, buildTranscribeUrl(domain), formData);
+    } finally {
+      setProcessing(false);
+    }
+  }, []);
+
+  const runCapture = useCallback(
+    async (action: "stop" | "cancel") => {
+      const outcome = await resolveVoiceCapture({
+        action,
+        stopRecording,
+        cancelRecording,
+        transcribe,
       });
 
-      if (res.status === 503) {
+      if (!outcome) return; // cancelled or no audio — discard silently.
+
+      if (outcome.kind === "unavailable") {
         setUnavailable(true);
         setTimeout(() => {
           setUnavailable(false);
@@ -139,32 +138,19 @@ export function VoiceCaptureBar({ onTranscript, autoStart = false }: Props) {
         return;
       }
 
-      if (!res.ok) {
-        showError("Aufnahme konnte nicht verarbeitet werden");
+      if (outcome.kind === "error") {
+        showError(outcome.message);
         return;
       }
 
-      const data = (await res.json()) as { transcript?: string };
-      if (!data.transcript) {
-        showError("Kein Text erkannt — bitte wiederholen");
-        return;
-      }
+      onTranscript(outcome.text);
+    },
+    [stopRecording, cancelRecording, transcribe, onTranscript, showError],
+  );
 
-      const trimmed = data.transcript.trim();
-      const wordCount = trimmed.split(/\s+/).filter(Boolean).length;
+  const handleCancel = useCallback(() => runCapture("cancel"), [runCapture]);
 
-      if (trimmed.length < MIN_CHAR_COUNT || wordCount < MIN_WORD_COUNT) {
-        showError("Zu kurz — bitte deutlicher sprechen");
-        return;
-      }
-
-      onTranscript(trimmed);
-    } catch {
-      showError("Aufnahme konnte nicht verarbeitet werden");
-    } finally {
-      setProcessing(false);
-    }
-  }, [stopRecording, onTranscript, showError]);
+  const handleStop = useCallback(() => runCapture("stop"), [runCapture]);
 
   const handleToggle = useCallback(() => {
     if (isRecording) {
