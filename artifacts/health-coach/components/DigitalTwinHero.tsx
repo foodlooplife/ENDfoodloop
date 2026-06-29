@@ -88,13 +88,13 @@ const TWIN = {
 // ──────────────────────────────────────────────────────────────────────────
 // Geometry — the figure box matches the body asset aspect (768×1408).
 // ──────────────────────────────────────────────────────────────────────────
-// Compact figure (~half the previous size): the Biological Score is pulled out
-// into its own header ABOVE the stage, so the body no longer has to hold a
-// readable score in its chest and can be small + fully visible head-to-toe.
-// STAGE_H gives generous clearance above the head and below the feet.
-const FIG_H = 160;
-const FIG_W = Math.round((FIG_H * 768) / 1408); // ≈ 87
-const STAGE_H = FIG_H + 90; // 250 px total
+// The Biological Score lives in its own header above the stage; the body no
+// longer has to contain a readable score so it stays compact.
+// FIG_H drives all HUD proportions — change only this value to resize.
+// STAGE_H adds generous top/bottom clearance so the whole silhouette breathes.
+const FIG_H = 220;
+const FIG_W = Math.round((FIG_H * 768) / 1408); // ≈ 120
+const STAGE_H = FIG_H + 100; // 320 px total — head-to-toe clearance
 
 // Anatomical core (chest / sternum) — a glowing node where the data streams
 // converge (the score itself now lives in the header above the stage).

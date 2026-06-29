@@ -64,11 +64,14 @@ was removed too (score is always visible up top now). **Why:** the user wanted t
 body ~50 % smaller and fully visible head-to-toe; a readable score can't live inside a
 tiny chest, so it moved up. **How to apply:** keep score in the header, keep the core
 as a decorative convergence node only.
-**Figure sizing (current):** FIG_H=160 (~half the 280 iteration), FIG_W≈87,
-STAGE_H=250 (FIG_H+90). Core node: halo r=26, ring r=14, solid dot r=4.5. chip dot
-30×30 unchanged, chipWrap offset left: n.x-25, top: n.y-16. All HUD/core/chip/scan/
-aura anchors are FIG_W/FIG_H fractions, so changing FIG_H alone rescales everything in
-lockstep. Body is centered in the stage and shows head-to-feet without clipping.
+**Figure sizing (current):** FIG_H=220, FIG_W≈120, STAGE_H=320 (FIG_H+100).
+Core node: halo r=26, ring r=14, solid dot r=4.5. chip dot 30×30 unchanged, chipWrap
+offset left: n.x-25, top: n.y-16. All HUD/core/chip/scan/aura anchors are FIG_W/FIG_H
+fractions — change only FIG_H to resize everything in lockstep.
+**CRITICAL sizing lesson:** FIG_H=160 → FIG_W=87 logical px on screen = only 22% of
+a 390px-wide iPhone. The transparent body silhouette blends into the white stage
+background making only the head visible. **Minimum visible FIG_W is ~120px (FIG_H=220)
+to ensure the full body silhouette reads clearly on native iOS.**
 **Sizing lesson — keep the figure noticeably SMALLER than the stage.** The body asset
 fills its 768×1408 frame edge-to-edge (head at top, feet at bottom). With `contain`,
 if `STAGE_H ≈ FIG_H` the body touches the panel edges and reads as "cut off". The user
