@@ -2,13 +2,17 @@ import { Feather } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
 import { router } from "expo-router";
 import React from "react";
-import { Platform, Pressable, StyleSheet, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { tapFeedback, withAlpha } from "@/components/ui";
+import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { useEntitlement } from "@/hooks/useEntitlement";
+import { track } from "@/lib/analytics";
 import {
   canAccessFeature,
+  FEATURE_MATRIX,
+  TEST_PHASE_FREE_PLANS,
   type EntitlementTier,
   type FeatureKey,
 } from "@/lib/featureAccess";
@@ -37,6 +41,7 @@ export function LockedFeatureCard({
 }: LockedFeatureCardProps) {
   const c = useColors();
   const { status, isPremium } = useEntitlement();
+  const { isTestPlan } = useFoodLoop();
 
   const tier = (status === "loading" ? "free" : status) as EntitlementTier;
   const hasAccess = canAccessFeature(tier, featureKey) || isPremium;
@@ -55,7 +60,8 @@ export function LockedFeatureCard({
         <Pressable
           onPress={() => {
             tapFeedback();
-            router.push("/pricing" as any);
+            track("premium_feature_clicked", { feature: featureKey });
+            router.push("/membership");
           }}
           style={StyleSheet.absoluteFill}
         >
@@ -66,8 +72,15 @@ export function LockedFeatureCard({
               style={[StyleSheet.absoluteFill, styles.blurOverlay]}
             >
               <View style={[styles.lockCircle, { backgroundColor: c.ink }]}>
-                <Feather name="lock" size={18} color="#fff" />
+                <Feather name={isTestPlan && TEST_PHASE_FREE_PLANS ? "gift" : "lock"} size={18} color="#fff" />
               </View>
+              {isTestPlan && TEST_PHASE_FREE_PLANS ? (
+                <Text style={[styles.hintText, { color: c.ink }]}>
+                  {FEATURE_MATRIX[featureKey]?.requiredTier === "longevity"
+                    ? "Im Longevity-Abo · kostenlos wechseln"
+                    : "Im Athlete-Abo · kostenlos wechseln"}
+                </Text>
+              ) : null}
             </BlurView>
           ) : (
             <View
@@ -78,8 +91,15 @@ export function LockedFeatureCard({
               ]}
             >
               <View style={[styles.lockCircle, { backgroundColor: c.ink }]}>
-                <Feather name="lock" size={18} color="#fff" />
+                <Feather name={isTestPlan && TEST_PHASE_FREE_PLANS ? "gift" : "lock"} size={18} color="#fff" />
               </View>
+              {isTestPlan && TEST_PHASE_FREE_PLANS ? (
+                <Text style={[styles.hintText, { color: c.ink }]}>
+                  {FEATURE_MATRIX[featureKey]?.requiredTier === "longevity"
+                    ? "Im Longevity-Abo · kostenlos wechseln"
+                    : "Im Athlete-Abo · kostenlos wechseln"}
+                </Text>
+              ) : null}
             </View>
           )}
         </Pressable>
@@ -109,5 +129,13 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     alignItems: "center",
     justifyContent: "center",
+  },
+  hintText: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 12,
+    marginTop: 8,
+    letterSpacing: 0.1,
+    textAlign: "center",
+    paddingHorizontal: 16,
   },
 });

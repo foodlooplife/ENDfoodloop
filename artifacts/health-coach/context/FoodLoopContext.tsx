@@ -44,6 +44,11 @@ import {
   type RehabDailyRec,
 } from "@/lib/rehabEngine";
 import {
+  TEST_PHASE_FREE_PLANS,
+  type EntitlementTier,
+  type SubscriptionStatus,
+} from "@/lib/featureAccess";
+import {
   annaProfile,
   defaultAudit,
   defaultConsents,
@@ -360,6 +365,11 @@ interface FoodLoopState {
   demoMode: boolean;
   setDemoMode: (on: boolean) => void;
   enableAllConsents: () => void;
+
+  selectedTier: EntitlementTier;
+  subscriptionStatus: SubscriptionStatus;
+  isTestPlan: boolean;
+  setSelectedTier: (tier: EntitlementTier) => void;
 }
 
 const FoodLoopContext = createContext<FoodLoopState | null>(null);
@@ -420,6 +430,9 @@ interface Persisted {
   autopilotEnabled: boolean;
   autopilotDecisions: AutopilotDecision[];
   demoMode: boolean;
+  selectedTier: EntitlementTier;
+  subscriptionStatus: SubscriptionStatus;
+  isTestPlan: boolean;
 }
 
 export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
@@ -445,6 +458,13 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const [recoveryLogs, setRecoveryLogs] = useState<RecoveryWindowLog[]>([]);
   const [demoMode, setDemoModeState] = useState(false);
   const [autopilotEnabled, setAutopilotEnabledState] = useState(false);
+  const [selectedTier, setSelectedTierState] = useState<EntitlementTier>(
+    TEST_PHASE_FREE_PLANS ? "athlete" : "free",
+  );
+  const [subscriptionStatus, setSubscriptionStatusState] = useState<SubscriptionStatus>(
+    TEST_PHASE_FREE_PLANS ? "test_active" : "none",
+  );
+  const [isTestPlan, setIsTestPlanState] = useState(TEST_PHASE_FREE_PLANS);
   const [autopilotDecisions, setAutopilotDecisions] = useState<
     AutopilotDecision[]
   >([]);
@@ -910,6 +930,9 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
             setAutopilotEnabledState(p.autopilotEnabled);
           if (p.autopilotDecisions?.length)
             setAutopilotDecisions(p.autopilotDecisions);
+          if (p.selectedTier) setSelectedTierState(p.selectedTier);
+          if (p.subscriptionStatus) setSubscriptionStatusState(p.subscriptionStatus);
+          if (typeof p.isTestPlan === "boolean") setIsTestPlanState(p.isTestPlan);
           if (p.completedPlan?.length) {
             setPlan((prev) =>
               prev.map((a) => ({ ...a, done: p.completedPlan.includes(a.id) })),
@@ -1031,11 +1054,14 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         demoMode,
         autopilotEnabled,
         autopilotDecisions,
+        selectedTier,
+        subscriptionStatus,
+        isTestPlan,
         ...patch,
       };
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(() => {});
     },
-    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealFavorites, fuelIntakes, weightLogs, workoutSessions, runSessions, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, demoMode, autopilotEnabled, autopilotDecisions],
+    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealFavorites, fuelIntakes, weightLogs, workoutSessions, runSessions, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, demoMode, autopilotEnabled, autopilotDecisions, selectedTier, subscriptionStatus, isTestPlan],
   );
 
   const submitCheckin = useCallback(
@@ -2093,6 +2119,16 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     [persist],
   );
 
+  const setSelectedTier = useCallback(
+    (tier: EntitlementTier) => {
+      setSelectedTierState(tier);
+      setSubscriptionStatusState("test_active");
+      setIsTestPlanState(true);
+      persist({ selectedTier: tier, subscriptionStatus: "test_active", isTestPlan: true });
+    },
+    [persist],
+  );
+
   const enableAllConsents = useCallback(() => {
     setConsents((prev) => {
       const next = prev.map((c) => ({ ...c, enabled: true }));
@@ -2496,6 +2532,10 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     demoMode,
     setDemoMode,
     enableAllConsents,
+    selectedTier,
+    subscriptionStatus,
+    isTestPlan,
+    setSelectedTier,
   };
 
   return (

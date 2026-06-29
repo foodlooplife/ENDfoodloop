@@ -302,3 +302,35 @@ export function upgradeFeatures(
     (f) => f.tiers.includes(to) && !f.tiers.includes(from) && !f.comingSoon,
   );
 }
+
+/**
+ * Global flag: during the Testphase all plans are €0 — no real Stripe checkout.
+ * The chosen tier sets feature-gating locally via AsyncStorage.
+ * Flip to false when real billing goes live.
+ */
+export const TEST_PHASE_FREE_PLANS = true;
+
+export type SubscriptionStatus =
+  | "none"
+  | "test_active"
+  | "active"
+  | "past_due"
+  | "cancelled";
+
+/** Future list price per tier (cents) shown as "Später: €X" in onboarding. */
+export const FUTURE_PRICE_CENTS: Record<"athlete" | "longevity", number> = {
+  athlete: 1199,
+  longevity: 9900,
+};
+
+/**
+ * Derive the recommended onboarding plan from the user's top goal id.
+ * - "longevity" → Longevity
+ * - Any performance/body-composition goal → Athlete
+ * - Fallback → Free (e.g. "just starting")
+ */
+export function suggestTierForGoal(goalId: string): EntitlementTier {
+  if (goalId === "longevity") return "longevity";
+  if (["fatloss", "muscle", "energy", "recovery", "sleep", "mind"].includes(goalId)) return "athlete";
+  return "free";
+}

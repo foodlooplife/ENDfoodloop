@@ -22,6 +22,14 @@
 export interface AnalyticsEventMap {
   onboarding_started: Record<string, never>;
   onboarding_completed: { goal?: string; trainingLevel?: string };
+  onboarding_plan_screen_viewed: Record<string, never>;
+  onboarding_plan_selected_free: Record<string, never>;
+  onboarding_plan_selected_athlete: Record<string, never>;
+  onboarding_plan_selected_longevity: Record<string, never>;
+  compare_features_opened: Record<string, never>;
+  test_plan_activated: { tier?: string };
+  test_plan_switched: { tier?: string };
+  premium_feature_clicked: { feature?: string };
   health_source_connected: { source?: string };
   daily_plan_viewed: Record<string, never>;
   score_viewed: Record<string, never>;

@@ -36,11 +36,14 @@ import {
   Stepper,
   ToggleRow,
 } from "@/components/onboarding/parts";
+import { FeatureCompareModal } from "@/components/onboarding/FeatureCompareModal";
+import { PlanCard } from "@/components/onboarding/PlanCard";
 import { EntryView, PrimaryButton, shadow, withAlpha } from "@/components/ui";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { track } from "@/lib/analytics";
 import { goalOptions, trainingLevels } from "@/lib/demoData";
+import { type EntitlementTier, suggestTierForGoal } from "@/lib/featureAccess";
 import {
   activityLevelOptions,
   alcoholOptions,
@@ -82,6 +85,7 @@ const STEP_TITLES = [
   "Willkommen",
   "Basisdaten",
   "Ziele",
+  "Plan wählen",
   "Körper",
   "Aktivität",
   "Ernährung",
@@ -126,11 +130,8 @@ export default function OnboardingScreen() {
     completeOnboarding,
     hydrated,
     onboarded,
+    setSelectedTier,
   } = useFoodLoop();
-
-  useEffect(() => {
-    track("onboarding_started");
-  }, []);
 
   const [phase, setPhase] = useState<Phase>("intro");
   const [step, setStep] = useState(0);
@@ -141,6 +142,24 @@ export default function OnboardingScreen() {
   const [draft, setDraft] = useState<HealthProfile>(() =>
     makeDefaultHealthProfile(),
   );
+  const [comparePlanOpen, setComparePlanOpen] = useState(false);
+
+  const suggestedTier = useMemo<EntitlementTier>(
+    () => suggestTierForGoal(selectedGoals[0] ?? ""),
+    [selectedGoals],
+  );
+  const [selectedPlan, setSelectedPlan] = useState<EntitlementTier>(suggestedTier);
+
+  useEffect(() => {
+    track("onboarding_started");
+  }, []);
+
+  useEffect(() => {
+    if (step === 3) {
+      track("onboarding_plan_screen_viewed");
+      setSelectedPlan(suggestedTier);
+    }
+  }, [step, suggestedTier]);
 
   const topPad = Platform.OS === "web" ? 24 : insets.top;
   const bottomPad = (Platform.OS === "web" ? 24 : insets.bottom) + 16;
@@ -212,6 +231,8 @@ export default function OnboardingScreen() {
       completedAt: new Date().toISOString().slice(0, 10),
       goalPriorities: selectedGoals.map((id, i) => ({ goalId: id, rank: i + 1 })),
     };
+    setSelectedTier(selectedPlan);
+    track("test_plan_activated", { tier: selectedPlan });
     completeOnboarding(
       {
         displayName: name.trim(),
@@ -415,6 +436,45 @@ export default function OnboardingScreen() {
 
           {step === 3 && (
             <StepShell
+              title="Wähle deinen Plan"
+              subtitle="Während der Testphase sind alle Pläne kostenlos. Du kannst jederzeit wechseln."
+            >
+              <View style={{ gap: 12 }}>
+                {(["free", "athlete", "longevity"] as const).map((t) => (
+                  <PlanCard
+                    key={t}
+                    tier={t}
+                    selected={selectedPlan === t}
+                    recommended={suggestedTier === t}
+                    onPress={() => {
+                      setSelectedPlan(t);
+                      track(
+                        t === "free"
+                          ? "onboarding_plan_selected_free"
+                          : t === "athlete"
+                          ? "onboarding_plan_selected_athlete"
+                          : "onboarding_plan_selected_longevity",
+                      );
+                    }}
+                  />
+                ))}
+              </View>
+              <Pressable
+                onPress={() => {
+                  setComparePlanOpen(true);
+                  track("compare_features_opened");
+                }}
+                style={{ alignSelf: "center", paddingVertical: 14, paddingHorizontal: 20 }}
+              >
+                <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.secondary }}>
+                  Alle Features vergleichen ↓
+                </Text>
+              </Pressable>
+            </StepShell>
+          )}
+
+          {step === 4 && (
+            <StepShell
               title="Deine Körperdaten"
               subtitle="Verfeinert Kalorien-, Makro- und Trainingsempfehlungen."
               sensitive
@@ -518,7 +578,7 @@ export default function OnboardingScreen() {
             </StepShell>
           )}
 
-          {step === 4 && (
+          {step === 5 && (
             <StepShell
               title="Wie aktiv bist du?"
               subtitle="Dein Alltag bestimmt den Energiebedarf und die Trainingslast."
@@ -559,7 +619,7 @@ export default function OnboardingScreen() {
             </StepShell>
           )}
 
-          {step === 5 && (
+          {step === 6 && (
             <StepShell
               title="Deine Ernährung"
               subtitle="Damit Fuel-Empfehlungen zu deinem Alltag passen."
@@ -668,7 +728,7 @@ export default function OnboardingScreen() {
             </StepShell>
           )}
 
-          {step === 6 && (
+          {step === 7 && (
             <StepShell
               title="Dein Training"
               subtitle="Move-Empfehlungen richten sich nach Sportarten, Equipment und Häufigkeit."
@@ -752,7 +812,7 @@ export default function OnboardingScreen() {
             </StepShell>
           )}
 
-          {step === 7 && (
+          {step === 8 && (
             <StepShell
               title="Schlaf & Erholung"
               subtitle="Recovery ist die Basis deines Biological Scores."
@@ -817,7 +877,7 @@ export default function OnboardingScreen() {
             </StepShell>
           )}
 
-          {step === 8 && (
+          {step === 9 && (
             <StepShell
               title="Kopf & Stimmung"
               subtitle="Damit der Coach im richtigen Ton mit dir spricht."
@@ -886,7 +946,7 @@ export default function OnboardingScreen() {
             </StepShell>
           )}
 
-          {step === 9 && (
+          {step === 10 && (
             <StepShell
               title="Dein Tagesrhythmus"
               subtitle="So legt der Coach Trainings-, Essens- und Fokusfenster passend an."
@@ -940,7 +1000,7 @@ export default function OnboardingScreen() {
             </StepShell>
           )}
 
-          {step === 10 && (
+          {step === 11 && (
             <StepShell
               title="Verbinde deine Daten"
               subtitle="Je mehr Quellen, desto höher die Konfidenz deines Scores. Du kannst alles später ändern."
@@ -996,7 +1056,7 @@ export default function OnboardingScreen() {
             </StepShell>
           )}
 
-          {step === 11 && (
+          {step === 12 && (
             <StepShell
               title="Du besitzt deine Daten"
               subtitle="Granulare Einwilligung pro Zweck. Standardmäßig teilen wir nichts mit Partnern."
@@ -1025,6 +1085,11 @@ export default function OnboardingScreen() {
           color={canProceed ? c.ink : c.tertiary}
         />
       </View>
+
+      <FeatureCompareModal
+        visible={comparePlanOpen}
+        onClose={() => setComparePlanOpen(false)}
+      />
     </View>
   );
 }

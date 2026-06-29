@@ -4,6 +4,9 @@ import {
   getGetCoachSummaryQueryKey,
 } from "@workspace/api-client-react";
 
+import { useFoodLoop } from "@/context/FoodLoopContext";
+import { TEST_PHASE_FREE_PLANS } from "@/lib/featureAccess";
+
 export type EntitlementStatus =
   | "loading"
   | "demo"
@@ -20,6 +23,9 @@ export type EntitlementStatus =
  * - "athlete"  — signed in, premium Athlete tier
  * - "longevity"— signed in, premium Longevity tier
  * - "loading"  — request in flight
+ *
+ * During the Testphase (TEST_PHASE_FREE_PLANS=true), unauthenticated users
+ * see the tier they chose in onboarding instead of the generic "demo" tier.
  */
 export function useEntitlement(): {
   status: EntitlementStatus;
@@ -27,6 +33,7 @@ export function useEntitlement(): {
   isDemo: boolean;
 } {
   const { isSignedIn } = useAuth();
+  const { selectedTier, isTestPlan } = useFoodLoop();
 
   const q = useGetCoachSummary({
     query: {
@@ -39,6 +46,13 @@ export function useEntitlement(): {
   });
 
   if (!isSignedIn) {
+    if (TEST_PHASE_FREE_PLANS && isTestPlan) {
+      return {
+        status: selectedTier as EntitlementStatus,
+        isPremium: selectedTier !== "free",
+        isDemo: false,
+      };
+    }
     return { status: "demo", isPremium: true, isDemo: true };
   }
 
@@ -48,10 +62,21 @@ export function useEntitlement(): {
 
   if (q.isError) {
     const err = q.error as { status?: number } | null;
+    // During test phase the server has no real entitlements yet, so any
+    // server-side failure (including 402) should resolve to the locally-stored
+    // selectedTier rather than hard-gating the user at "free".
+    if (TEST_PHASE_FREE_PLANS && isTestPlan) {
+      return {
+        status: selectedTier as EntitlementStatus,
+        isPremium: selectedTier !== "free",
+        isDemo: false,
+      };
+    }
     if (err?.status === 402) {
       return { status: "free", isPremium: false, isDemo: false };
     }
-    // Network / server error → optimistically allow content through.
+    // Non-402, non-test-phase error: grant demo-level access so offline users
+    // are not hard-blocked.
     return { status: "demo", isPremium: true, isDemo: false };
   }
 

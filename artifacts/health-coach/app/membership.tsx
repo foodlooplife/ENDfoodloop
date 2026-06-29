@@ -35,12 +35,18 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Badge, Card, tapFeedback, withAlpha } from "@/components/ui";
+import { showToast } from "@/components/StatusToast";
+import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import {
   billingActionForResult,
   shouldArmUnlockAfterCheckout,
   shouldSurfaceSyncFailure,
 } from "@/lib/billingSync";
+import {
+  TEST_PHASE_FREE_PLANS,
+  FUTURE_PRICE_CENTS,
+} from "@/lib/featureAccess";
 import {
   UNLOCK_DISMISS_MS,
   parseSuccessParam,
@@ -52,6 +58,7 @@ import {
   isRevenueCatConfigured,
   REVENUECAT_ENTITLEMENT_IDENTIFIER,
 } from "@/lib/revenuecat";
+import { track } from "@/lib/analytics";
 
 const TIER_META: Record<
   EntitlementTier,
@@ -337,6 +344,12 @@ export default function MembershipScreen() {
 
   // RevenueCat native IAP hook (no-op when RC not configured).
   const rcSubscription = useSubscription();
+
+  const {
+    selectedTier: testSelectedTier,
+    isTestPlan,
+    setSelectedTier,
+  } = useFoodLoop();
 
   const [busyTier, setBusyTier] = useState<EntitlementTier | null>(null);
   const [syncing, setSyncing] = useState(false);
@@ -848,8 +861,35 @@ export default function MembershipScreen() {
             lineHeight: 20,
           }}
         >
-          Wähle den Plan, der zu deinen Zielen passt. Jederzeit kündbar.
+          {isTestPlan && TEST_PHASE_FREE_PLANS
+            ? "Alle Pläne sind während der Testphase kostenlos — wechsle jederzeit."
+            : "Wähle den Plan, der zu deinen Zielen passt. Jederzeit kündbar."}
         </Text>
+
+        {isTestPlan && TEST_PHASE_FREE_PLANS ? (
+          <Card style={{ marginTop: 16, flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <View
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 11,
+                backgroundColor: c.ink,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Feather name="gift" size={18} color="#fff" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: c.ink }}>
+                Testphase · €0 / Monat
+              </Text>
+              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.secondary, marginTop: 2, lineHeight: 17 }}>
+                Alle Pläne sind gratis — Preise gelten nach der Testphase.
+              </Text>
+            </View>
+          </Card>
+        ) : null}
 
         {/* Post-upgrade unlock confirmation card */}
         {shouldRenderUnlockCard(showUnlock, currentTier) ? (
@@ -879,8 +919,11 @@ export default function MembershipScreen() {
               marginTop: 4,
             }}
           >
-            {plans.find((p) => p.tier === currentTier)?.name ??
-              (currentTier === "free" ? "Free" : currentTier)}
+            {isTestPlan && TEST_PHASE_FREE_PLANS
+              ? (plans.find((p) => p.tier === testSelectedTier)?.name ??
+                  (testSelectedTier === "free" ? "Free" : testSelectedTier === "athlete" ? "Athlete" : "Longevity"))
+              : (plans.find((p) => p.tier === currentTier)?.name ??
+                  (currentTier === "free" ? "Free" : currentTier))}
           </Text>
           {subscription?.currentPeriodEnd ? (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 8 }}>
@@ -1085,7 +1128,9 @@ export default function MembershipScreen() {
             {plans.map((plan) => {
               const meta = TIER_META[plan.tier];
               const price = pickPrice(plan);
-              const isCurrent = plan.tier === currentTier;
+              const isCurrent = isTestPlan && TEST_PHASE_FREE_PLANS
+                ? plan.tier === testSelectedTier
+                : plan.tier === currentTier;
               const isFree = plan.tier === "free";
               const busy = busyTier === plan.tier;
               const resumeSession = price ? resumable[price.id] : undefined;
@@ -1159,7 +1204,7 @@ export default function MembershipScreen() {
                         Dein aktueller Plan
                       </Text>
                     </View>
-                  ) : isFree ? null : resumeSession && price ? (
+                  ) : isFree && !(isTestPlan && TEST_PHASE_FREE_PLANS) ? null : resumeSession && price && !(isTestPlan && TEST_PHASE_FREE_PLANS) ? (
                     <View style={{ gap: 10 }}>
                       <View
                         style={{
@@ -1216,6 +1261,32 @@ export default function MembershipScreen() {
                         </Text>
                       </Pressable>
                     </View>
+                  ) : isTestPlan && TEST_PHASE_FREE_PLANS ? (
+                    <Pressable
+                      onPress={() => {
+                        tapFeedback();
+                        setSelectedTier(plan.tier as "free" | "athlete" | "longevity");
+                        track("test_plan_switched", { tier: plan.tier });
+                        const futureCents = plan.tier !== "free"
+                          ? FUTURE_PRICE_CENTS[plan.tier as "athlete" | "longevity"]
+                          : null;
+                        showToast({
+                          message: futureCents
+                            ? `${plan.name} aktiviert · €0 Testphase (später €${(futureCents / 100).toFixed(2).replace(".", ",")})`
+                            : `${plan.name} aktiviert`,
+                          icon: "check-circle",
+                        });
+                      }}
+                      style={({ pressed }) => [
+                        styles.subscribeBtn,
+                        { backgroundColor: c.ink },
+                        pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] },
+                      ]}
+                    >
+                      <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: "#fff" }}>
+                        Kostenlos wechseln
+                      </Text>
+                    </Pressable>
                   ) : (
                     <Pressable
                       onPress={() => void onSubscribe(plan)}
