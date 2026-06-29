@@ -1,0 +1,197 @@
+import pg from "pg";
+
+/**
+ * Minimal logger interface so the caller can inject pino (or any compatible
+ * logger) without `lib/db` taking a hard dependency on pino.
+ */
+export interface MigrationLogger {
+  info(obj: Record<string, unknown>, msg: string): void;
+  debug(obj: Record<string, unknown>, msg: string): void;
+  warn(obj: Record<string, unknown>, msg: string): void;
+  error(obj: Record<string, unknown>, msg: string): void;
+}
+
+const noopLogger: MigrationLogger = {
+  info: () => {},
+  debug: () => {},
+  warn: () => {},
+  error: (obj, msg) => console.error(msg, obj),
+};
+
+/**
+ * Idempotent SQL migrations — embedded inline so this module has no dependency
+ * on the file system layout at runtime (safe for any deployment context).
+ *
+ * Every statement uses IF NOT EXISTS / ADD COLUMN IF NOT EXISTS so re-running
+ * on an already-migrated database is a harmless no-op. New migrations must be
+ * appended to the end of this array and given a unique `id`.
+ *
+ * Execution is tracked in a `_migrations` table so each migration runs exactly
+ * once, but the underlying SQL is idempotent as a second safety net.
+ */
+const MIGRATIONS: Array<{ id: string; sql: string }> = [
+  {
+    id: "0010_articles",
+    sql: `
+      CREATE TYPE IF NOT EXISTS "article_status" AS ENUM ('draft', 'published', 'rejected');
+
+      CREATE TABLE IF NOT EXISTS "articles" (
+        "id"                    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        "date"                  DATE NOT NULL UNIQUE,
+        "title"                 TEXT NOT NULL,
+        "subtitle"              TEXT,
+        "category"              TEXT NOT NULL,
+        "tags"                  JSONB NOT NULL DEFAULT '[]',
+        "reading_time_min"      INTEGER NOT NULL DEFAULT 4,
+        "teaser"                TEXT NOT NULL,
+        "intro"                 TEXT NOT NULL,
+        "body"                  TEXT NOT NULL,
+        "foodloop_relevance"    TEXT NOT NULL,
+        "daily_action"          TEXT NOT NULL,
+        "summary_takeaways"     JSONB NOT NULL DEFAULT '[]',
+        "quiz_question"         TEXT,
+        "quiz_answers"          JSONB DEFAULT '[]',
+        "correct_answer_index"  INTEGER,
+        "personalization_reason" TEXT,
+        "created_by_ai"         BOOLEAN NOT NULL DEFAULT TRUE,
+        "safety_passed"         BOOLEAN NOT NULL DEFAULT FALSE,
+        "safety_violations"     JSONB DEFAULT '[]',
+        "status"                "article_status" NOT NULL DEFAULT 'draft',
+        "published_at"          TIMESTAMPTZ,
+        "created_at"            TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        "updated_at"            TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+
+      CREATE TABLE IF NOT EXISTS "article_reads" (
+        "id"                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        "user_id"           UUID NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "article_id"        UUID NOT NULL REFERENCES "articles"("id") ON DELETE CASCADE,
+        "read_at"           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        "completed"         BOOLEAN NOT NULL DEFAULT FALSE,
+        "completed_at"      TIMESTAMPTZ,
+        "quiz_answered"     BOOLEAN NOT NULL DEFAULT FALSE,
+        "quiz_correct"      BOOLEAN,
+        "quiz_answered_at"  TIMESTAMPTZ,
+        "knowledge_points"  INTEGER NOT NULL DEFAULT 0,
+        UNIQUE ("user_id", "article_id")
+      );
+
+      CREATE TABLE IF NOT EXISTS "article_saves" (
+        "id"          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        "user_id"     UUID NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "article_id"  UUID NOT NULL REFERENCES "articles"("id") ON DELETE CASCADE,
+        "saved_at"    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        UNIQUE ("user_id", "article_id")
+      );
+
+      CREATE TABLE IF NOT EXISTS "article_settings" (
+        "id"                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        "prioritized_topics"  JSONB NOT NULL DEFAULT '[]',
+        "excluded_topics"     JSONB NOT NULL DEFAULT '[]',
+        "updated_by"          UUID REFERENCES "users"("id") ON DELETE SET NULL,
+        "updated_at"          TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+    `,
+  },
+  {
+    id: "0011_users_entitlement_columns",
+    sql: `
+      ALTER TABLE "users"
+        ADD COLUMN IF NOT EXISTS "is_demo_account"              BOOLEAN     NOT NULL DEFAULT false,
+        ADD COLUMN IF NOT EXISTS "trial_tier"                   TEXT,
+        ADD COLUMN IF NOT EXISTS "trial_ends_at"                TIMESTAMPTZ,
+        ADD COLUMN IF NOT EXISTS "store_entitlement"            TEXT,
+        ADD COLUMN IF NOT EXISTS "store_entitlement_expires_at" TIMESTAMPTZ;
+    `,
+  },
+  {
+    id: "0012_llm_usage_log",
+    sql: `
+      CREATE TABLE IF NOT EXISTS "llm_usage_log" (
+        "id"          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        "user_id"     uuid REFERENCES "users"("id") ON DELETE SET NULL,
+        "call_type"   text NOT NULL,
+        "tokens_in"   integer NOT NULL DEFAULT 0,
+        "tokens_out"  integer NOT NULL DEFAULT 0,
+        "cost_eur"    real NOT NULL DEFAULT 0,
+        "created_at"  timestamptz NOT NULL DEFAULT now()
+      );
+
+      CREATE INDEX IF NOT EXISTS "llm_usage_log_created_at_idx"
+        ON "llm_usage_log" ("created_at" DESC);
+
+      CREATE INDEX IF NOT EXISTS "llm_usage_log_user_id_idx"
+        ON "llm_usage_log" ("user_id");
+    `,
+  },
+];
+
+const BOOTSTRAP_SQL = `
+  CREATE TABLE IF NOT EXISTS "_migrations" (
+    "id"         TEXT PRIMARY KEY,
+    "applied_at" TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
+`;
+
+/**
+ * Runs all pending schema migrations against the given pg.Pool.
+ *
+ * Safe to call on every server startup — already-applied migrations are
+ * skipped via the `_migrations` tracking table, and every migration's SQL
+ * is idempotent regardless (IF NOT EXISTS / ADD COLUMN IF NOT EXISTS).
+ *
+ * Non-fatal: a failure logs an error and resolves rather than crashing the
+ * server, because the production database may already have the schema in
+ * place from a prior deployment.
+ *
+ * @param dbPool  The pg.Pool to run migrations against.
+ * @param log     Optional pino-compatible logger; defaults to console.error on errors.
+ */
+export async function runAppMigrations(
+  dbPool: pg.Pool,
+  log: MigrationLogger = noopLogger,
+): Promise<void> {
+  const client = await dbPool.connect();
+  try {
+    await client.query(BOOTSTRAP_SQL);
+
+    const { rows } = await client.query<{ id: string }>(
+      'SELECT id FROM "_migrations"',
+    );
+    const applied = new Set(rows.map((r) => r.id));
+
+    for (const migration of MIGRATIONS) {
+      if (applied.has(migration.id)) {
+        log.debug({ migrationId: migration.id }, "Migration already applied — skipping");
+        continue;
+      }
+
+      log.info({ migrationId: migration.id }, "Applying migration");
+      await client.query("BEGIN");
+      try {
+        await client.query(migration.sql);
+        await client.query(
+          'INSERT INTO "_migrations" (id) VALUES ($1) ON CONFLICT DO NOTHING',
+          [migration.id],
+        );
+        await client.query("COMMIT");
+        log.info({ migrationId: migration.id }, "Migration applied successfully");
+      } catch (err) {
+        await client.query("ROLLBACK");
+        throw err;
+      }
+    }
+
+    log.info(
+      { total: MIGRATIONS.length, pending: MIGRATIONS.length - applied.size },
+      "Schema migration check complete",
+    );
+  } catch (err) {
+    log.error(
+      { err },
+      "Schema migration failed — server will continue but some features may be unavailable",
+    );
+  } finally {
+    client.release();
+  }
+}

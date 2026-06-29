@@ -1,6 +1,7 @@
 // Sentry must initialise before any other application module loads.
 import "./instrument";
 import { runMigrations } from "stripe-replit-sync";
+import { pool, runAppMigrations } from "@workspace/db";
 import app from "./app";
 import { logger } from "./lib/logger";
 import { getStripeSync, isStripeConfigured } from "./lib/stripeClient";
@@ -68,6 +69,11 @@ const port = Number(rawPort);
 if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
+
+// Apply any pending schema migrations before accepting traffic. This is
+// idempotent and non-fatal so a re-deploy against an already-migrated
+// production database is always safe.
+await runAppMigrations(pool, logger);
 
 await initStripe();
 

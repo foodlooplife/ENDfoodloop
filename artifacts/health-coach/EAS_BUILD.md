@@ -88,3 +88,34 @@ devices must be registered (step 3) for internal distribution to install.
 - The preview/development profiles point `EXPO_PUBLIC_API_URL` at the production
   API (`https://foodloop.life/api`); change it in `eas.json` if you want device
   builds to hit a different backend.
+
+## Database migrations in production
+
+Schema migrations run **automatically on every server startup** via
+`runAppMigrations()` in `artifacts/api-server/src/index.ts`. No manual SQL
+step is required after deploying.
+
+### How it works
+
+- `lib/db/src/runMigrations.ts` contains every migration as inline idempotent
+  SQL (all statements use `CREATE … IF NOT EXISTS` / `ADD COLUMN IF NOT EXISTS`).
+- A lightweight `_migrations` tracking table is created on first boot; already-
+  applied migrations are skipped on subsequent starts.
+- Failures are **non-fatal** — the server logs an error and starts anyway,
+  because the production database likely already has the schema in place from a
+  prior deploy.
+
+### Adding a new migration
+
+1. Write the new SQL using `IF NOT EXISTS` / `ADD COLUMN IF NOT EXISTS` guards.
+2. Append a new entry to the `MIGRATIONS` array in
+   `lib/db/src/runMigrations.ts` with a unique `id` (e.g. `0013_my_feature`).
+3. Add the corresponding file under `lib/db/migrations/` for reference.
+4. The next deploy will pick it up and apply it automatically.
+
+### Development database
+
+The dev database is kept in sync by `scripts/post-merge.sh`, which runs
+`pnpm --filter db push-force` (drizzle-kit push) after every task merge.
+The startup migration runner also executes in dev, but since push-force
+already applied the changes it will simply skip all entries.
