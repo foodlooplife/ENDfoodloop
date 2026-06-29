@@ -1621,6 +1621,193 @@ export interface ConnectProfile {
   isDemo?: boolean;
 }
 
+// ============================================================
+// Running Feature — Datenmodell
+// ============================================================
+
+/** Running goal type — drives plan length, weekly volume and target pace. */
+export type RunningGoalType =
+  | "5k"
+  | "10k"
+  | "halbmarathon"
+  | "marathon"
+  | "ausdauer"
+  | "fettverbrennung";
+
+/** The user's current running goal. */
+export interface RunningGoal {
+  id: string;
+  type: RunningGoalType;
+  label: string;
+  targetDistanceKm?: number;
+  targetPaceSecPerKm?: number;
+  targetDate?: string; // YYYY-MM-DD
+  currentPaceSecPerKm?: number; // baseline pace at goal creation
+  planId?: string;
+  createdAt: number;
+}
+
+/** HR zones computed from age + resting HR (Karvonen formula). */
+export interface HeartRateZone {
+  zone: 1 | 2 | 3 | 4 | 5;
+  label: string;
+  lowBpm: number;
+  highBpm: number;
+  purpose: string;
+}
+
+export interface HeartRateZones {
+  maxHr: number;
+  restingHr: number;
+  zones: HeartRateZone[];
+  note: string;
+}
+
+/** One km split inside a RunActivity. */
+export interface RunSplit {
+  km: number;
+  paceSecPerKm: number;
+  elapsedSec: number;
+  heartRateBpm?: number;
+}
+
+/** Distribution of time across HR zones during a run. */
+export interface RunHRZoneDistribution {
+  zone: 1 | 2 | 3 | 4 | 5;
+  pct: number; // 0–100
+  durationSec: number;
+}
+
+/**
+ * A richer run record capturing per-km splits, HR zone distribution and
+ * optional analysis links. Used by the new Running feature; the lighter
+ * RunSession type still feeds the Biological Score feedback loop.
+ */
+export interface RunActivity {
+  id: string;
+  date: string; // YYYY-MM-DD
+  kind: RunKind;
+  distanceKm: number;
+  durationSec: number;
+  avgPaceSecPerKm: number;
+  bestKmPaceSecPerKm?: number;
+  avgHeartRateBpm?: number;
+  maxHeartRateBpm?: number;
+  hrZoneDistribution?: RunHRZoneDistribution[];
+  elevationGainM?: number;
+  calories?: number;
+  load: number; // TSS-like training load unit
+  splits?: RunSplit[];
+  rpe?: number; // 1–10
+  feeling?: number; // 1–5 (higher = better)
+  note?: string;
+  planId?: string;
+  workoutId?: string;
+  at: number;
+}
+
+/** One interval repeat inside a structured workout. */
+export interface RunInterval {
+  reps: number;
+  distanceM?: number;
+  durationSec?: number;
+  targetPaceSecPerKm: number;
+  recoveryDurationSec: number;
+  recoveryPaceSecPerKm?: number;
+}
+
+/** A planned run session that is part of a RunningPlan. */
+export interface RunningWorkout {
+  id: string;
+  week: number; // 1-indexed week in the plan
+  day: number; // day of week 1–7 (1 = Monday)
+  kind: RunKind;
+  title: string;
+  description: string;
+  distanceKm: number;
+  targetPaceSecPerKm?: number;
+  targetHRZone?: 1 | 2 | 3 | 4 | 5;
+  durationMin?: number;
+  warmupMin?: number;
+  cooldownMin?: number;
+  intervals?: RunInterval[];
+  completedActivityId?: string; // set when this workout was completed
+  status: "planned" | "completed" | "skipped" | "adapted";
+  rationale: string;
+}
+
+/** A multi-week running plan tailored to a RunningGoal. */
+export interface RunningPlan {
+  id: string;
+  goalType: RunningGoalType;
+  title: string;
+  subtitle: string;
+  totalWeeks: number;
+  currentWeek: number;
+  runsPerWeek: number;
+  startDate: string; // YYYY-MM-DD
+  targetDate?: string;
+  workouts: RunningWorkout[];
+  adaptedForRecovery: boolean;
+  rationale: string;
+}
+
+/** Tracked running shoe (mileage alert when maxKm is approached). */
+export interface RunningShoe {
+  id: string;
+  name: string;
+  brand: string;
+  totalKm: number;
+  maxKm: number; // recommended retirement threshold
+  purchaseDate: string;
+  active: boolean;
+  note?: string;
+}
+
+/** One explainable insight in a post-run analysis. */
+export interface RunAnalysisInsight {
+  key: string;
+  label: string;
+  value: string;
+  sentiment: "positive" | "neutral" | "warning";
+  detail: string;
+}
+
+/** Structured post-run analysis returned by analyzeRun(). */
+export interface RunAnalysis {
+  activityId: string;
+  date: string;
+  headline: string;
+  summary: string;
+  loadImpact: "low" | "moderate" | "high";
+  hrZoneAccuracy: number; // 0–100: proximity to target zones
+  paceStability: number; // 0–100: consistency across splits
+  insights: RunAnalysisInsight[];
+  tomorrowRec: string; // German recommendation
+  scoreDelta: number; // estimated Move pillar impact (signed)
+}
+
+/** All-up running stats for the dashboard view. */
+export interface RunPBRecord {
+  label: string; // "5 km" | "10 km" | "Halbmarathon"
+  paceSecPerKm: number;
+  date: string;
+}
+
+export interface RunDashboardData {
+  weekKm: number;
+  monthKm: number;
+  totalKm: number;
+  currentStreakDays: number;
+  longestStreakDays: number;
+  avgPaceSecPerKm: number; // 4-week rolling average
+  avgWeeklyKm: number; // 4-week rolling average
+  pbs: RunPBRecord[];
+  weeklyLoad: number;
+  nextWorkout: RunningWorkout | null;
+  recentActivities: RunActivity[];
+}
+
 /** Where "now" sits relative to the configured window (wrap-around safe). */
 export interface RecoveryWindowState {
   phase: "before" | "inside" | "after";

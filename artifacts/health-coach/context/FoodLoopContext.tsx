@@ -62,6 +62,9 @@ import {
   demoPartners,
   demoPreventionOffers,
   demoProducts,
+  demoRunActivities,
+  demoRunningGoal,
+  demoRunningPlan,
   demoWallet,
   generateHistory,
 } from "@/lib/demoData";
@@ -141,6 +144,9 @@ import {
   RewardRedemption,
   RehabCase,
   RehabEntry,
+  RunActivity,
+  RunningGoal,
+  RunningPlan,
   RunSession,
   ScoreResult,
   SessionRating,
@@ -237,6 +243,14 @@ interface FoodLoopState {
   weightLogs: WeightLog[];
   workoutSessions: WorkoutSession[];
   runSessions: RunSession[];
+  // ---- Running Feature --------------------------------------------------------
+  runActivities: RunActivity[];
+  runningPlan: RunningPlan | null;
+  runningGoal: RunningGoal | null;
+  addRunActivity: (a: RunActivity) => void;
+  setRunningPlan: (p: RunningPlan | null) => void;
+  setRunningGoal: (g: RunningGoal | null) => void;
+  // ---------------------------------------------------------------------------
   protocolCompletions: PillarProtocolCompletion[];
   rehabCase: RehabCase | null;
   rehabEntries: RehabEntry[];
@@ -424,6 +438,9 @@ interface Persisted {
   fuelIntakes: FuelIntake[];
   workoutSessions: WorkoutSession[];
   runSessions: RunSession[];
+  runActivities: RunActivity[];
+  runningPlan: RunningPlan | null;
+  runningGoal: RunningGoal | null;
   protocolCompletions: PillarProtocolCompletion[];
   weightLogs: WeightLog[];
   trip: Trip | null;
@@ -453,6 +470,9 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const [weightLogs, setWeightLogs] = useState<WeightLog[]>([]);
   const [workoutSessions, setWorkoutSessions] = useState<WorkoutSession[]>([]);
   const [runSessions, setRunSessions] = useState<RunSession[]>([]);
+  const [runActivities, setRunActivitiesState] = useState<RunActivity[]>(demoRunActivities);
+  const [runningPlan, setRunningPlanState] = useState<RunningPlan | null>(demoRunningPlan);
+  const [runningGoal, setRunningGoalState] = useState<RunningGoal | null>(demoRunningGoal);
   const [protocolCompletions, setProtocolCompletions] = useState<
     PillarProtocolCompletion[]
   >([]);
@@ -926,6 +946,9 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           if (p.weightLogs?.length) setWeightLogs(p.weightLogs);
           if (p.workoutSessions?.length) setWorkoutSessions(p.workoutSessions);
           if (p.runSessions?.length) setRunSessions(p.runSessions);
+          if (p.runActivities?.length) setRunActivitiesState(p.runActivities);
+          if (p.runningPlan) setRunningPlanState(p.runningPlan);
+          if (p.runningGoal) setRunningGoalState(p.runningGoal);
           if (p.protocolCompletions?.length)
             setProtocolCompletions(p.protocolCompletions);
           if (p.trip) setTripState(p.trip);
@@ -1058,6 +1081,9 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         weightLogs,
         workoutSessions,
         runSessions,
+        runActivities,
+        runningPlan,
+        runningGoal,
         protocolCompletions,
         trip,
         travelActive,
@@ -1078,7 +1104,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       };
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(() => {});
     },
-    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealFavorites, fuelIntakes, weightLogs, workoutSessions, runSessions, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, selectedTier, subscriptionStatus, isTestPlan],
+    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealFavorites, fuelIntakes, weightLogs, workoutSessions, runSessions, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, selectedTier, subscriptionStatus, isTestPlan],
   );
 
   const submitCheckin = useCallback(
@@ -1355,6 +1381,33 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         persist({ runSessions: next });
         return next;
       });
+    },
+    [persist],
+  );
+
+  const addRunActivity = useCallback(
+    (a: RunActivity) => {
+      setRunActivitiesState((prev) => {
+        const next = [...prev, a];
+        persist({ runActivities: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  const setRunningPlan = useCallback(
+    (p: RunningPlan | null) => {
+      setRunningPlanState(p);
+      persist({ runningPlan: p });
+    },
+    [persist],
+  );
+
+  const setRunningGoal = useCallback(
+    (g: RunningGoal | null) => {
+      setRunningGoalState(g);
+      persist({ runningGoal: g });
     },
     [persist],
   );
@@ -2482,6 +2535,12 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     weightLogs,
     workoutSessions,
     runSessions,
+    runActivities,
+    runningPlan,
+    runningGoal,
+    addRunActivity,
+    setRunningPlan,
+    setRunningGoal,
     protocolCompletions,
     rehabCase,
     rehabEntries,
