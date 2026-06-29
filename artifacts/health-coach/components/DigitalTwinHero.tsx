@@ -88,13 +88,16 @@ const TWIN = {
 // ──────────────────────────────────────────────────────────────────────────
 // Geometry — the figure box matches the body asset aspect (768×1408).
 // ──────────────────────────────────────────────────────────────────────────
-// ~30 % smaller figure than the previous iteration; STAGE_H gives 60 px clear
-// above the head and below the feet so the whole body always reads on-device.
-const FIG_H = 280;
-const FIG_W = Math.round((FIG_H * 768) / 1408); // ≈ 153
-const STAGE_H = FIG_H + 120; // 400 px total
+// Compact figure (~half the previous size): the Biological Score is pulled out
+// into its own header ABOVE the stage, so the body no longer has to hold a
+// readable score in its chest and can be small + fully visible head-to-toe.
+// STAGE_H gives generous clearance above the head and below the feet.
+const FIG_H = 160;
+const FIG_W = Math.round((FIG_H * 768) / 1408); // ≈ 87
+const STAGE_H = FIG_H + 90; // 250 px total
 
-// Anatomical core (chest / sternum) where the Biological Score lives.
+// Anatomical core (chest / sternum) — a glowing node where the data streams
+// converge (the score itself now lives in the header above the stage).
 const CORE = { x: FIG_W * 0.5, y: FIG_H * 0.3 };
 
 // Pillar readout chips at anatomical heights (two left, two right); their
@@ -360,13 +363,6 @@ export function DigitalTwinHero({
       opacity: interpolate(a, [0, 20, 340, 360], [1, 0, 0, 1], Extrapolation.CLAMP),
     };
   });
-  const pillStyle = useAnimatedStyle(() => {
-    const a = ((yaw.value % 360) + 360) % 360;
-    return {
-      opacity: interpolate(a, [0, 24, 336, 360], [0, 1, 1, 0], Extrapolation.CLAMP),
-    };
-  });
-
   const accuracyPct = Math.round(Math.max(0, Math.min(100, accuracy.score)));
 
   return (
@@ -387,21 +383,35 @@ export function DigitalTwinHero({
         </View>
       </View>
 
+      {/* Biological Score — pulled out of the body into its own header */}
+      <Pressable
+        style={styles.scoreHeader}
+        accessibilityRole="button"
+        accessibilityLabel={`Biological Score ${target}, Details öffnen`}
+        onPress={() => {
+          tapFeedback();
+          onCorePress();
+        }}
+      >
+        <Text style={[styles.scoreEyebrow, { color: c.tertiary }]}>
+          BIOLOGICAL SCORE
+        </Text>
+        <Text style={[styles.scoreNumber, { color: c.ink }]}>{shown}</Text>
+        <View style={styles.scoreStatusRow}>
+          <Feather
+            name={STATUS_ICON[status.key] ?? "activity"}
+            size={14}
+            color={c.secondary}
+          />
+          <Text style={[styles.scoreStatusText, { color: c.secondary }]}>
+            {status.label}
+          </Text>
+        </View>
+      </Pressable>
+
       {/* Stage — drag to rotate */}
       <GestureDetector gesture={pan}>
         <View style={styles.stage}>
-          {/* Floating score pill — visible while body is rotated */}
-          <Animated.View
-            pointerEvents="none"
-            style={[styles.pill, { backgroundColor: c.surface, borderColor: c.border }, pillStyle]}
-          >
-            <Text style={[styles.pillScore, { color: c.ink }]}>{target}</Text>
-            <View>
-              <Text style={[styles.pillEyebrow, { color: c.tertiary }]}>SCORE</Text>
-              <Text style={[styles.pillStatus, { color: c.secondary }]}>{status.label}</Text>
-            </View>
-          </Animated.View>
-
           <View style={styles.figureFrame}>
             {/* Aura + ground shadow (behind the body) */}
             <Svg
@@ -496,7 +506,7 @@ export function DigitalTwinHero({
                 <AnimatedCircle
                   cx={CORE.x}
                   cy={CORE.y}
-                  r={46}
+                  r={26}
                   fill={`url(#${glowId})`}
                   animatedProps={glowProps}
                 />
@@ -522,37 +532,23 @@ export function DigitalTwinHero({
                   />
                 ))}
 
-                {/* Core ring */}
+                {/* Core ring + solid node */}
                 <Circle
                   cx={CORE.x}
                   cy={CORE.y}
-                  r={32}
+                  r={14}
                   fill="none"
                   stroke={TWIN.blueRingSoft}
                   strokeWidth={1}
                 />
+                <Circle
+                  cx={CORE.x}
+                  cy={CORE.y}
+                  r={4.5}
+                  fill={TWIN.blue}
+                  opacity={0.85}
+                />
               </Svg>
-
-              {/* Core overlay (score) */}
-              <Pressable
-                style={[styles.coreOverlay, { left: CORE.x - 38, top: CORE.y - 38 }]}
-                accessibilityRole="button"
-                accessibilityLabel={`Biological Score ${target}, Details öffnen`}
-                onPress={() => {
-                  tapFeedback();
-                  onCorePress();
-                }}
-              >
-                <View style={styles.coreDisc}>
-                  <Text style={[styles.coreEyebrow, { color: c.secondary }]}>
-                    BIOLOGICAL
-                  </Text>
-                  <Text style={[styles.coreScore, { color: c.ink }]}>{shown}</Text>
-                  <Text style={[styles.coreStatus, { color: c.secondary }]}>
-                    {status.label}
-                  </Text>
-                </View>
-              </Pressable>
 
               {/* Pillar readout chips */}
               {ORDERED.map((pk) => {
@@ -715,38 +711,30 @@ const styles = StyleSheet.create({
     width: "100%",
   },
 
-  coreOverlay: {
-    position: "absolute",
-    width: 76,
-    height: 76,
+  scoreHeader: {
     alignItems: "center",
-    justifyContent: "center",
+    marginTop: 12,
   },
-  coreDisc: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(255,255,255,0.9)",
-    borderWidth: 1,
-    borderColor: TWIN.blueRing,
-  },
-  coreEyebrow: {
+  scoreEyebrow: {
     fontFamily: "Inter_600SemiBold",
-    fontSize: 6,
-    letterSpacing: 1.2,
-    marginBottom: -1,
+    fontSize: 11,
+    letterSpacing: 2,
   },
-  coreScore: {
+  scoreNumber: {
     fontFamily: "Inter_700Bold",
-    fontSize: 30,
-    lineHeight: 33,
+    fontSize: 60,
+    lineHeight: 64,
+    marginTop: 2,
   },
-  coreStatus: {
+  scoreStatusRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 2,
+  },
+  scoreStatusText: {
     fontFamily: "Inter_600SemiBold",
-    fontSize: 9,
-    marginTop: -1,
+    fontSize: 13,
   },
 
   chipWrap: {
@@ -775,37 +763,6 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_600SemiBold",
     fontSize: 9,
     marginTop: 2,
-  },
-
-  pill: {
-    position: "absolute",
-    top: 4,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: 18,
-    borderWidth: StyleSheet.hairlineWidth,
-    zIndex: 5,
-    shadowColor: "#0A1A33",
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
-  },
-  pillScore: {
-    fontFamily: "Inter_700Bold",
-    fontSize: 26,
-  },
-  pillEyebrow: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 8,
-    letterSpacing: 1,
-  },
-  pillStatus: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 12,
   },
 
   footer: { marginTop: 8 },

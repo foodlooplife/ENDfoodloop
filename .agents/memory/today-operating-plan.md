@@ -1,6 +1,6 @@
 ---
 name: Today / Home screen design
-description: Today is centered on the Digital Twin hero; the operating-plan cards and earlier recommendation cards were intentionally dropped. Score is only visualized, never recomputed here.
+description: Today is centered on the Digital Twin hero; the operating-plan cards and earlier recommendation cards were intentionally dropped. Score is only visualized, never recomputed here. Score now lives in a header ABOVE the (smaller) body, not inside the chest core.
 ---
 
 The FoodLoop Today/Home screen (`app/(tabs)/index.tsx`) is built around a
@@ -54,11 +54,21 @@ gesture is discovered by touch. `body-back.png` is active and used.
 **Decision — Twin-accuracy "nextStep" line REMOVED:** the footer no longer renders
 `{accuracy.nextStep}, um deinen Zwilling genauer zu machen` (the "WHOOP verbinden …"
 hint). Twin-Genauigkeit bar + label stay; the hint sentence is gone.
-**Figure sizing (current):** FIG_H=280 (≈30 % smaller than the 404 iteration),
-FIG_W≈153, STAGE_H=400 (FIG_H+120, 60 px margin top+bottom). Proportional overlay
-scaling: coreDisc 76×76, coreScore font 30, chip dot 30×30, halo r=46, ring r=32.
-chipWrap offset left: n.x-25, top: n.y-16. Body is centered in the stage and shows
-head-to-feet without clipping on the Home screen.
+**Decision — score PULLED OUT of the body into its own header (user-approved).**
+The Biological Score is no longer rendered inside the chest core. It is a centered
+header block ABOVE the stage (eyebrow "BIOLOGICAL SCORE" + big count-up number +
+status row), and that header is the `onCorePress` (→ /score-detail) target. The chest
+core is now just a small glowing NODE (halo + thin ring + solid dot) where the four
+data-streams converge — no number, no Pressable. The floating rotate-time score pill
+was removed too (score is always visible up top now). **Why:** the user wanted the
+body ~50 % smaller and fully visible head-to-toe; a readable score can't live inside a
+tiny chest, so it moved up. **How to apply:** keep score in the header, keep the core
+as a decorative convergence node only.
+**Figure sizing (current):** FIG_H=160 (~half the 280 iteration), FIG_W≈87,
+STAGE_H=250 (FIG_H+90). Core node: halo r=26, ring r=14, solid dot r=4.5. chip dot
+30×30 unchanged, chipWrap offset left: n.x-25, top: n.y-16. All HUD/core/chip/scan/
+aura anchors are FIG_W/FIG_H fractions, so changing FIG_H alone rescales everything in
+lockstep. Body is centered in the stage and shows head-to-feet without clipping.
 **Sizing lesson — keep the figure noticeably SMALLER than the stage.** The body asset
 fills its 768×1408 frame edge-to-edge (head at top, feet at bottom). With `contain`,
 if `STAGE_H ≈ FIG_H` the body touches the panel edges and reads as "cut off". The user
