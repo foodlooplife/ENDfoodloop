@@ -401,6 +401,55 @@ export function renderPartnerProfileReminder(data: PartnerProfileReminderData): 
 }
 
 // ---------------------------------------------------------------------------
+// Partner profile completed (first time all 4 sections are filled)
+// ---------------------------------------------------------------------------
+
+export interface PartnerProfileCompletedData {
+  name: string;
+  companyName: string;
+  dashboardUrl: string;
+}
+
+export function renderPartnerProfileCompleted(
+  data: PartnerProfileCompletedData,
+): RenderedEmail {
+  const hi = greeting(data.name);
+  const subject = "Dein FoodLoop-Partnerprofil ist jetzt live";
+  const preheader = "Dein Profil ist vollständig – Nutzerinnen und Nutzer können dich jetzt in FoodLoop Connect finden.";
+  const bodyHtml = `
+    <p style="margin:0 0 16px;">${escapeHtml(hi)}, herzlichen Glückwunsch!</p>
+    <p style="margin:0 0 16px;"><strong>${escapeHtml(data.companyName)}</strong> ist ab sofort vollständig eingerichtet und für Nutzerinnen und Nutzer in <strong>FoodLoop Connect</strong> sichtbar.</p>
+    <p style="margin:0 0 16px;">Das bedeutet:</p>
+    <ul style="margin:0 0 16px;padding-left:20px;">
+      <li style="margin-bottom:8px;">Dein Profil erscheint in den personalisierten Empfehlungen der App.</li>
+      <li style="margin-bottom:8px;">Nutzerinnen und Nutzer können dich direkt buchen und bewerten.</li>
+      <li style="margin-bottom:8px;">Das FoodLoop Loop-Match-System empfiehlt dich passend zum Gesundheitsziel jedes Nutzers.</li>
+    </ul>
+    ${button("Zum Partner-Dashboard \u2192", data.dashboardUrl)}
+    <p style="margin:0;color:#6a6a6a;font-size:14px;">Fragen oder Änderungswünsche? Wir sind unter <a href="mailto:partner@foodloop.life" style="color:#0a0a0a;">partner@foodloop.life</a> erreichbar.</p>`;
+  const text = [
+    `${hi}, herzlichen Glückwunsch!`,
+    "",
+    `${data.companyName} ist ab sofort vollständig eingerichtet und in FoodLoop Connect sichtbar.`,
+    "",
+    "Das bedeutet:",
+    "- Dein Profil erscheint in den personalisierten Empfehlungen der App.",
+    "- Nutzerinnen und Nutzer können dich direkt buchen und bewerten.",
+    "- Das FoodLoop Loop-Match-System empfiehlt dich passend zum Gesundheitsziel jedes Nutzers.",
+    "",
+    "Zum Partner-Dashboard:",
+    data.dashboardUrl,
+    "",
+    "Fragen oder Änderungswünsche? partner@foodloop.life",
+  ].join("\n");
+  return {
+    subject,
+    html: layout({ preheader, heading: "Dein Profil ist jetzt live", bodyHtml }),
+    text,
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Invoice
 // ---------------------------------------------------------------------------
 

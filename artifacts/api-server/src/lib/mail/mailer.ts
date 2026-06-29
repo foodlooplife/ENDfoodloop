@@ -4,6 +4,7 @@ import {
   renderInvoice,
   renderMagicLink,
   renderPartnerApproved,
+  renderPartnerProfileCompleted,
   renderPartnerProfileReminder,
   renderPaymentFailed,
   renderReport,
@@ -12,6 +13,7 @@ import {
   type InvoiceData,
   type MagicLinkData,
   type PartnerApprovedData,
+  type PartnerProfileCompletedData,
   type PartnerProfileReminderData,
   type PaymentFailedData,
   type RenderedEmail,
@@ -162,5 +164,16 @@ export function sendPartnerProfileReminderEmail(
     to,
     template: "partner_profile_reminder",
     email: renderPartnerProfileReminder(data),
+  });
+}
+
+export function sendPartnerProfileCompletedEmail(
+  to: string,
+  data: PartnerProfileCompletedData,
+): Promise<MailSendResult> {
+  return sendEmail({
+    to,
+    template: "partner_profile_completed",
+    email: renderPartnerProfileCompleted(data),
   });
 }

@@ -9,6 +9,7 @@ import {
 import { requireAuth } from "../lib/auth";
 import { writeAudit } from "../lib/audit";
 import { logger } from "../lib/logger";
+import { sendPartnerProfileCompletedEmail } from "../lib/mail/mailer";
 
 const router: IRouter = Router();
 
@@ -192,6 +193,18 @@ router.put("/profile", async (req, res) => {
       { applicationId: app.id, companyName: app.companyName },
       "Partner profile completed",
     );
+
+    const baseUrl =
+      process.env.REPLIT_DOMAINS?.split(",")[0]?.trim() ?? "foodloop.life";
+    const dashboardUrl = `https://${baseUrl}/partners/`;
+
+    void sendPartnerProfileCompletedEmail(user.email, {
+      name: user.name ?? user.email,
+      companyName: app.companyName,
+      dashboardUrl,
+    }).catch((err) => {
+      logger.warn({ err, applicationId: app.id }, "partner_profile_completed email failed");
+    });
   }
 
   const profile = toProfileResponse(updated);
