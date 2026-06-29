@@ -18,12 +18,14 @@ import {
   articleSavesTable,
   articleSettingsTable,
   llmUsageLogTable,
+  dailyHealthSummaryTable,
   type UserRole,
 } from "@workspace/db";
 import {
   ListUsersResponse,
   GetAdminOverviewResponse,
   GetAdminCostsResponse,
+  GetAdminRunningAnalyticsResponse,
   ListFeatureFlagsResponse,
   SetFeatureFlagBody,
   SetFeatureFlagResponse,
@@ -1236,6 +1238,255 @@ router.get("/costs", async (req, res) => {
   };
 
   res.json(GetAdminCostsResponse.parse(payload));
+});
+
+// ---------------------------------------------------------------------------
+// GET /api/admin/running-analytics
+// Aggregated running/workout stats — real DB data when ≥10 active runners,
+// deterministic demo seeds otherwise (DSGVO n≥10 rule).
+// ---------------------------------------------------------------------------
+
+/** Deterministic seeded RNG (mulberry32) — mirrors demoData.ts seed contract. */
+function mulberry32(seed: number): () => number {
+  let s = seed;
+  return function () {
+    s |= 0;
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Build deterministic demo running week rows (12 weeks). */
+function buildDemoRunWeeks(thisMonday: Date) {
+  const rng = mulberry32(0xf00d1234);
+  const BASE_RUNNERS = 214;
+  const weeks = [];
+  for (let i = 11; i >= 0; i--) {
+    const start = new Date(thisMonday.getTime() - i * 7 * 24 * 60 * 60 * 1000);
+    const d = new Date(start);
+    const dayNum = d.getUTCDay() || 7;
+    const tmp = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 4 - dayNum));
+    const yearStart = new Date(Date.UTC(tmp.getUTCFullYear(), 0, 1));
+    const weekNo = Math.ceil(((tmp.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+
+    const growthFactor = 1 + (11 - i) * 0.01;
+    const activeRunners = Math.round(BASE_RUNNERS * (0.55 + rng() * 0.2) * growthFactor);
+    const runsPerRunner = 1.5 + rng() * 1.2;
+    const totalRuns = Math.round(activeRunners * runsPerRunner);
+    const avgKmPerRun = 6.8 + rng() * 4.2;
+    const totalKm = parseFloat((totalRuns * avgKmPerRun).toFixed(1));
+    const avgPaceSec = Math.round(330 + rng() * 75);
+    const highFrac = 0.04 + rng() * 0.08;
+    const medFrac = 0.12 + rng() * 0.12;
+    const lowFrac = 1 - highFrac - medFrac;
+    weeks.push({
+      label: `KW\u202f${weekNo}`,
+      isoWeekStart: start.toISOString().slice(0, 10),
+      totalRuns,
+      totalKm,
+      avgPaceSec,
+      injury: {
+        low: parseFloat(lowFrac.toFixed(3)),
+        medium: parseFloat(medFrac.toFixed(3)),
+        high: parseFloat(highFrac.toFixed(3)),
+      },
+    });
+  }
+  return weeks;
+}
+
+/** Build deterministic demo goal distribution. */
+function buildDemoGoals(): { label: string; count: number }[] {
+  const goalRng = mulberry32(0x90a14200);
+  const BASE_RUNNERS = 214;
+  const goalDefs = [
+    { label: "5 km", base: 0.18 },
+    { label: "10 km", base: 0.28 },
+    { label: "Halbmarathon", base: 0.22 },
+    { label: "Marathon", base: 0.14 },
+    { label: "Abnehmen/Fitness", base: 0.10 },
+    { label: "Gesundheit allg.", base: 0.08 },
+  ];
+  return goalDefs.map((g) => ({
+    label: g.label,
+    count: Math.round(BASE_RUNNERS * (g.base + (goalRng() - 0.5) * 0.06)),
+  }));
+}
+
+router.get("/running-analytics", async (req, res) => {
+  const now = new Date();
+  // Build 12 ISO week buckets (Mon-based)
+  const thisMonday = weekMonday(now);
+  const since12w = new Date(thisMonday.getTime() - 11 * 7 * 24 * 60 * 60 * 1000);
+
+  // Query all daily_health_summary rows for the last 12 weeks
+  let summaryRows: {
+    userId: string;
+    date: string;
+    workoutsCount: number | null;
+    exerciseMinutes: number | null;
+    trainingLoad: number | null;
+    recoveryIndex: number | null;
+  }[] = [];
+  try {
+    const since12wDate = since12w.toISOString().slice(0, 10);
+    summaryRows = await db
+      .select({
+        userId: dailyHealthSummaryTable.userId,
+        date: dailyHealthSummaryTable.date,
+        workoutsCount: dailyHealthSummaryTable.workoutsCount,
+        exerciseMinutes: dailyHealthSummaryTable.exerciseMinutes,
+        trainingLoad: dailyHealthSummaryTable.trainingLoad,
+        recoveryIndex: dailyHealthSummaryTable.recoveryIndex,
+      })
+      .from(dailyHealthSummaryTable)
+      .where(gte(dailyHealthSummaryTable.date, since12wDate));
+  } catch (err) {
+    req.log?.warn({ err }, "daily_health_summary query failed");
+  }
+
+  // Count distinct active runners (users with workoutsCount > 0 in window)
+  const activeRunnerIds = new Set<string>();
+  for (const row of summaryRows) {
+    if ((row.workoutsCount ?? 0) > 0) activeRunnerIds.add(row.userId);
+  }
+  const activeRunnersCount = activeRunnerIds.size;
+
+  // DSGVO n≥10: fall back to demo data when fewer than 10 active runners
+  if (activeRunnersCount < MIN_COHORT_N) {
+    const demoWeeks = buildDemoRunWeeks(thisMonday);
+    const demoGoals = buildDemoGoals();
+    const lastWeek = demoWeeks[demoWeeks.length - 1];
+    const last4 = demoWeeks.slice(-4);
+    const usersThisWeek = lastWeek.totalRuns;
+    const withPlan = Math.round(0.63 * usersThisWeek);
+    const planAdoptionPct = usersThisWeek > 0 ? parseFloat(((withPlan / usersThisWeek) * 100).toFixed(1)) : 63;
+    void last4;
+    const payload = {
+      usesDemo: true,
+      generatedAt: now,
+      activeRunnersCount,
+      weeks: demoWeeks,
+      goals: demoGoals,
+      planAdoptionPct: 63,
+    };
+    res.json(GetAdminRunningAnalyticsResponse.parse(payload));
+    return;
+  }
+
+  // Build per-week aggregates from real data
+  const weekBuckets: {
+    label: string;
+    isoWeekStart: string;
+    start: Date;
+    end: Date;
+    totalRuns: number;
+    totalExerciseMin: number;
+    userSet: Set<string>;
+    highRiskUsers: number;
+    medRiskUsers: number;
+    lowRiskUsers: number;
+    usersWithTrainingLoad: number;
+  }[] = [];
+
+  for (let i = 11; i >= 0; i--) {
+    const start = new Date(thisMonday.getTime() - i * 7 * 24 * 60 * 60 * 1000);
+    const end = new Date(start.getTime() + 7 * 24 * 60 * 60 * 1000);
+    weekBuckets.push({
+      label: isoWeekLabel(start),
+      isoWeekStart: start.toISOString().slice(0, 10),
+      start,
+      end,
+      totalRuns: 0,
+      totalExerciseMin: 0,
+      userSet: new Set(),
+      highRiskUsers: 0,
+      medRiskUsers: 0,
+      lowRiskUsers: 0,
+      usersWithTrainingLoad: 0,
+    });
+  }
+
+  for (const row of summaryRows) {
+    const rowDate = new Date(row.date + "T00:00:00Z");
+    const bucket = weekBuckets.find(
+      (b) => rowDate >= b.start && rowDate < b.end
+    );
+    if (!bucket) continue;
+    const workouts = row.workoutsCount ?? 0;
+    if (workouts > 0) {
+      bucket.totalRuns += workouts;
+      bucket.totalExerciseMin += row.exerciseMinutes ?? 0;
+      bucket.userSet.add(row.userId);
+    }
+    // Injury risk from ACWR proxy (trainingLoad) and recoveryIndex
+    if (row.trainingLoad != null) {
+      bucket.usersWithTrainingLoad += 1;
+      const load = row.trainingLoad;
+      const rec = row.recoveryIndex ?? 60;
+      if (load > 1.3 || rec < 40) bucket.highRiskUsers += 1;
+      else if (load > 1.0 || rec < 60) bucket.medRiskUsers += 1;
+      else bucket.lowRiskUsers += 1;
+    }
+  }
+
+  // Plan adoption: % of active runners who had workouts in ≥3 of last 4 weeks
+  const last4Buckets = weekBuckets.slice(-4);
+  const last12ActiveIds = [...activeRunnerIds];
+  let consistentCount = 0;
+  for (const uid of last12ActiveIds) {
+    const weeksActive = last4Buckets.filter((b) => b.userSet.has(uid)).length;
+    if (weeksActive >= 3) consistentCount += 1;
+  }
+  const planAdoptionPct =
+    activeRunnersCount > 0
+      ? parseFloat(((consistentCount / activeRunnersCount) * 100).toFixed(1))
+      : 0;
+
+  const weeks = weekBuckets.map((b) => {
+    const activeCount = b.userSet.size;
+    // Estimate km: assume avg 10 min/km pace → km = exerciseMin / 10
+    const totalKm =
+      b.totalExerciseMin > 0
+        ? parseFloat((b.totalExerciseMin / 10).toFixed(1))
+        : null;
+    // Injury fractions: if no trainingLoad data available, fall back to null-safe defaults
+    const riskTotal = b.usersWithTrainingLoad > 0 ? b.usersWithTrainingLoad : null;
+    const injury =
+      riskTotal != null
+        ? {
+            low: parseFloat((b.lowRiskUsers / riskTotal).toFixed(3)),
+            medium: parseFloat((b.medRiskUsers / riskTotal).toFixed(3)),
+            high: parseFloat((b.highRiskUsers / riskTotal).toFixed(3)),
+          }
+        : {
+            // No trainingLoad rows: assume low risk for all active users
+            low: activeCount > 0 ? 1 : 0,
+            medium: 0,
+            high: 0,
+          };
+    return {
+      label: b.label,
+      isoWeekStart: b.isoWeekStart,
+      totalRuns: b.totalRuns,
+      totalKm,
+      avgPaceSec: null as number | null,
+      injury,
+    };
+  });
+
+  const payload = {
+    usesDemo: false,
+    generatedAt: now,
+    activeRunnersCount,
+    weeks,
+    goals: buildDemoGoals(),
+    planAdoptionPct,
+  };
+
+  res.json(GetAdminRunningAnalyticsResponse.parse(payload));
 });
 
 export default router;

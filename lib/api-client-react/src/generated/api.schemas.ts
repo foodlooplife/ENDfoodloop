@@ -68,6 +68,51 @@ export interface AdminCohortRow {
   suppressed: boolean;
 }
 
+/**
+ * Fraction of active users in each ACWR-derived injury risk bucket
+ */
+export type AdminRunWeekRowInjury = {
+  low: number;
+  medium: number;
+  high: number;
+};
+
+export interface AdminRunWeekRow {
+  /** Calendar week label, e.g. KW 24 */
+  label: string;
+  /** ISO date of the Monday that starts this calendar week */
+  isoWeekStart: string;
+  /** Total workout / run count across all active users this week */
+  totalRuns: number;
+  /** Estimated total distance in km (null when not derivable from DB) */
+  totalKm?: number | null;
+  /** Weighted average pace in seconds per km (null when not in DB) */
+  avgPaceSec?: number | null;
+  /** Fraction of active users in each ACWR-derived injury risk bucket */
+  injury: AdminRunWeekRowInjury;
+}
+
+export interface AdminRunGoalBucket {
+  label: string;
+  count: number;
+}
+
+/**
+ * Aggregated platform running/workout statistics for the last 12 calendar weeks. `usesDemo` is true when fewer than 10 active runners exist in the database (DSGVO n≥10 rule) — in that case all numbers are deterministic demo seeds.
+ */
+export interface AdminRunningAnalyticsResponse {
+  /** True when the DB has fewer than 10 active runners and demo seeds are returned instead */
+  usesDemo: boolean;
+  generatedAt: string;
+  /** Distinct users with at least one workout in the last 12 weeks */
+  activeRunnersCount: number;
+  weeks: AdminRunWeekRow[];
+  /** Goal distribution — always deterministic demo seeds (no goal data in DB) */
+  goals: AdminRunGoalBucket[];
+  /** % of active runners who exercised in ≥3 of the last 4 weeks (real) or demo baseline */
+  planAdoptionPct: number;
+}
+
 export interface AdminOverviewResponse {
   generatedAt: string;
   usersTotal: number;

@@ -961,6 +961,37 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /admin/running-analytics:
+    get:
+      operationId: getAdminRunningAnalytics
+      tags: [admin]
+      summary: Running analytics aggregated from real user data (admin only)
+      description: >-
+        Returns aggregated running / workout statistics for the last 12 calendar
+        weeks. All numbers are platform-level aggregates — no individual records
+        are included. Falls back to deterministic demo seeds when fewer than 10
+        active runners are present in the database (DSGVO n≥10 rule); in that
+        case `usesDemo` is `true`.
+      responses:
+        "200":
+          description: Running analytics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminRunningAnalyticsResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /mail/welcome:
     post:
       operationId: sendWelcomeMail
@@ -2507,6 +2538,83 @@ components:
         - label
         - members
         - suppressed
+    AdminRunWeekRow:
+      type: object
+      properties:
+        label:
+          type: string
+          description: "Calendar week label, e.g. KW 24"
+        isoWeekStart:
+          type: string
+          format: date
+          description: "ISO date of the Monday that starts this calendar week"
+        totalRuns:
+          type: integer
+          description: "Total workout / run count across all active users this week"
+        totalKm:
+          type: number
+          nullable: true
+          description: "Estimated total distance in km (null when not derivable from DB)"
+        avgPaceSec:
+          type: integer
+          nullable: true
+          description: "Weighted average pace in seconds per km (null when not in DB)"
+        injury:
+          type: object
+          description: "Fraction of active users in each ACWR-derived injury risk bucket"
+          properties:
+            low:
+              type: number
+            medium:
+              type: number
+            high:
+              type: number
+          required: [low, medium, high]
+      required: [label, isoWeekStart, totalRuns, injury]
+    AdminRunGoalBucket:
+      type: object
+      properties:
+        label:
+          type: string
+        count:
+          type: integer
+      required: [label, count]
+    AdminRunningAnalyticsResponse:
+      type: object
+      description: >-
+        Aggregated platform running/workout statistics for the last 12 calendar
+        weeks. `usesDemo` is true when fewer than 10 active runners exist in the
+        database (DSGVO n≥10 rule) — in that case all numbers are deterministic
+        demo seeds.
+      properties:
+        usesDemo:
+          type: boolean
+          description: "True when the DB has fewer than 10 active runners and demo seeds are returned instead"
+        generatedAt:
+          type: string
+          format: date-time
+        activeRunnersCount:
+          type: integer
+          description: "Distinct users with at least one workout in the last 12 weeks"
+        weeks:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminRunWeekRow"
+        goals:
+          type: array
+          description: "Goal distribution — always deterministic demo seeds (no goal data in DB)"
+          items:
+            $ref: "#/components/schemas/AdminRunGoalBucket"
+        planAdoptionPct:
+          type: number
+          description: "% of active runners who exercised in ≥3 of the last 4 weeks (real) or demo baseline"
+      required:
+        - usesDemo
+        - generatedAt
+        - activeRunnersCount
+        - weeks
+        - goals
+        - planAdoptionPct
     AdminOverviewResponse:
       type: object
       properties:

@@ -26,6 +26,7 @@ import type {
   AdminListArticlesParams,
   AdminOverviewResponse,
   AdminPartnerNoteResponse,
+  AdminRunningAnalyticsResponse,
   AdminUpdateArticleBody,
   ApprovePartnerInput,
   ArticleFull,
@@ -2166,6 +2167,84 @@ export const useAddPartnerApplicationNote = <TError = ErrorType<ErrorResponse>,
       > => {
       return useMutation(getAddPartnerApplicationNoteMutationOptions(options));
     }
+
+export const getGetAdminRunningAnalyticsUrl = () => {
+
+
+
+
+  return `/api/admin/running-analytics`
+}
+
+/**
+ * Returns aggregated running / workout statistics for the last 12 calendar weeks. All numbers are platform-level aggregates — no individual records are included. Falls back to deterministic demo seeds when fewer than 10 active runners are present in the database (DSGVO n≥10 rule); in that case `usesDemo` is `true`.
+ * @summary Running analytics aggregated from real user data (admin only)
+ */
+export const getAdminRunningAnalytics = async ( options?: RequestInit): Promise<AdminRunningAnalyticsResponse> => {
+
+  return customFetch<AdminRunningAnalyticsResponse>(getGetAdminRunningAnalyticsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminRunningAnalyticsQueryKey = () => {
+    return [
+    `/api/admin/running-analytics`
+    ] as const;
+    }
+
+
+export const getGetAdminRunningAnalyticsQueryOptions = <TData = Awaited<ReturnType<typeof getAdminRunningAnalytics>>, TError = ErrorType<ErrorResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminRunningAnalytics>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminRunningAnalyticsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminRunningAnalytics>>> = ({ signal }) => getAdminRunningAnalytics({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminRunningAnalytics>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAdminRunningAnalyticsQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminRunningAnalytics>>>
+export type GetAdminRunningAnalyticsQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Running analytics aggregated from real user data (admin only)
+ */
+
+export function useGetAdminRunningAnalytics<TData = Awaited<ReturnType<typeof getAdminRunningAnalytics>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminRunningAnalytics>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAdminRunningAnalyticsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getSendWelcomeMailUrl = () => {
 

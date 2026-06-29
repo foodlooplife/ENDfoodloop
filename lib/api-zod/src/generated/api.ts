@@ -738,6 +738,34 @@ export const AddPartnerApplicationNoteResponse = zod.object({
 
 
 /**
+ * Returns aggregated running / workout statistics for the last 12 calendar weeks. All numbers are platform-level aggregates — no individual records are included. Falls back to deterministic demo seeds when fewer than 10 active runners are present in the database (DSGVO n≥10 rule); in that case `usesDemo` is `true`.
+ * @summary Running analytics aggregated from real user data (admin only)
+ */
+export const GetAdminRunningAnalyticsResponse = zod.object({
+  "usesDemo": zod.boolean().describe('True when the DB has fewer than 10 active runners and demo seeds are returned instead'),
+  "generatedAt": zod.coerce.date(),
+  "activeRunnersCount": zod.number().describe('Distinct users with at least one workout in the last 12 weeks'),
+  "weeks": zod.array(zod.object({
+  "label": zod.string().describe('Calendar week label, e.g. KW 24'),
+  "isoWeekStart": zod.coerce.date().describe('ISO date of the Monday that starts this calendar week'),
+  "totalRuns": zod.number().describe('Total workout \/ run count across all active users this week'),
+  "totalKm": zod.number().nullish().describe('Estimated total distance in km (null when not derivable from DB)'),
+  "avgPaceSec": zod.number().nullish().describe('Weighted average pace in seconds per km (null when not in DB)'),
+  "injury": zod.object({
+  "low": zod.number(),
+  "medium": zod.number(),
+  "high": zod.number()
+}).describe('Fraction of active users in each ACWR-derived injury risk bucket')
+})),
+  "goals": zod.array(zod.object({
+  "label": zod.string(),
+  "count": zod.number()
+})).describe('Goal distribution — always deterministic demo seeds (no goal data in DB)'),
+  "planAdoptionPct": zod.number().describe('% of active runners who exercised in ≥3 of the last 4 weeks (real) or demo baseline')
+}).describe('Aggregated platform running\/workout statistics for the last 12 calendar weeks. `usesDemo` is true when fewer than 10 active runners exist in the database (DSGVO n≥10 rule) — in that case all numbers are deterministic demo seeds.')
+
+
+/**
  * (Re)sends the transactional welcome email to the authenticated user's own verified address. The welcome email is normally sent automatically on first sign-in; this endpoint is a manual re-send.
  * @summary Send the welcome email to the current user
  */
