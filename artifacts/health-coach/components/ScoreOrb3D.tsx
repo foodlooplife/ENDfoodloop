@@ -30,7 +30,6 @@ import { ScoreCategory } from "@/lib/types";
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
-const AnimatedEllipse = Animated.createAnimatedComponent(Ellipse);
 
 export type OrbPillar = { color: string; value: number };
 
@@ -62,6 +61,11 @@ function liquidForCategory(cat: ScoreCategory, c: ReturnType<typeof useColors>) 
  * 12. Category label (same two-tone)
  *
  * Public API is identical to ScoreRing so all other screens remain unchanged.
+ *
+ * iOS note: all RadialGradient definitions use gradientUnits="userSpaceOnUse"
+ * with computed absolute pixel coordinates. Percentage-based objectBoundingBox
+ * coordinates are unreliable on the iOS native SVG renderer (react-native-svg
+ * 15.x) and can produce invisible or mis-sized gradients on device.
  */
 export function ScoreOrb3D({
   value,
@@ -88,9 +92,9 @@ export function ScoreOrb3D({
     ambientGlow: `3dGlow_${uid}`,
     sphereBody: `3dBody_${uid}`,
     aoBand: `3dAO_${uid}`,
-    glassTop: `3dTop_${uid}`,
     liquidGrad: `3dLiq_${uid}`,
     depthShadow: `3dDepth_${uid}`,
+    shadowEllipse: `3dShadow_${uid}`,
     clip: `3dClip_${uid}`,
     above: `3dAbove_${uid}`,
     below: `3dBelow_${uid}`,
@@ -102,6 +106,42 @@ export function ScoreOrb3D({
   const surfaceY = cy + R - f * 2 * R;
   const amp  = Math.min(8, R * 0.08);
   const amp2 = amp * 0.45;
+
+  // Absolute gradient coordinates (userSpaceOnUse) — reliable on iOS native renderer.
+  // Derived from the SVG objectBoundingBox percentage equivalents:
+  //   objectBoundingBox bbox for Circle(cx, cy, R) = [cx-R, cy-R, 2R, 2R]
+  //   abs_coord = bbox_origin + fraction * bbox_size
+  const grad = {
+    // sphereBody: light source at ~1/3 from top-left; covers most of sphere.
+    // Original: cx="34%" cy="30%" r="78%" on Circle(cx,cy,R)
+    bodyX:  cx - R + 0.34 * 2 * R,      // = cx + (0.34 - 0.5) * 2R = cx - 0.32R
+    bodyY:  cy - R + 0.30 * 2 * R,      // = cy - 0.40R
+    bodyR:  0.78 * 2 * R,               // = 1.56R  (covers past the sphere edge → soft 3D)
+
+    // aoBand: centered radial darkening ring at the rim.
+    // Original: cx="50%" cy="50%" r="50%"
+    aoX: cx,
+    aoY: cy,
+    aoR: R,                             // 0.50 * 2R
+
+    // depthShadow: inner shadow at base.
+    // Original: cx="50%" cy="94%" r="62%"
+    depthX: cx,
+    depthY: cy - R + 0.94 * 2 * R,     // = cy + 0.88R
+    depthR: 0.62 * 2 * R,              // = 1.24R
+
+    // ambientGlow: in a (size*1.3) × (size*1.3) SVG, Circle at (size*0.65, size*0.65, size*0.65).
+    // Original: cx="50%" cy="50%" r="50%"
+    glowX: size * 0.65,
+    glowY: size * 0.65,
+    glowR: size * 0.65,
+
+    // shadowEllipse: in a size × (size*0.18) SVG, Ellipse centred at (size/2, size*0.06).
+    // Original: cx="50%" cy="0%" r="50%" — keep gradient centred above the ellipse centre.
+    shadowX: size / 2,
+    shadowY: 0,
+    shadowR: size * 0.5,
+  };
 
   const numSize   = size * 0.30;
   const numBaseY  = cy + numSize * 0.35;
@@ -206,7 +246,7 @@ export function ScoreOrb3D({
   const [shown, setShown] = React.useState(reduce ? v : 0);
   useEffect(() => {
     if (reduce) { setShown(v); return; }
-    let raf: number;
+    let raf: ReturnType<typeof requestAnimationFrame>;
     const start = Date.now();
     const tick = () => {
       const t    = Math.min(1, (Date.now() - start) / 1600);
@@ -234,7 +274,18 @@ export function ScoreOrb3D({
       >
         <Svg width={size * 1.3} height={size * 1.3}>
           <Defs>
-            <RadialGradient id={id.ambientGlow} cx="50%" cy="50%" r="50%">
+            {/*
+              gradientUnits="userSpaceOnUse" + absolute pixel coordinates.
+              Percentage-based objectBoundingBox gradients are unreliable on
+              the iOS native SVG renderer and can produce invisible fills.
+            */}
+            <RadialGradient
+              id={id.ambientGlow}
+              gradientUnits="userSpaceOnUse"
+              cx={grad.glowX}
+              cy={grad.glowY}
+              r={grad.glowR}
+            >
               <Stop offset="0"    stopColor={c.ink} stopOpacity={0.30} />
               <Stop offset="0.5"  stopColor={c.ink} stopOpacity={0.10} />
               <Stop offset="1"    stopColor={c.ink} stopOpacity={0} />
@@ -252,7 +303,13 @@ export function ScoreOrb3D({
         pointerEvents="none"
       >
         <Defs>
-          <RadialGradient id={`shadow_${uid}`} cx="50%" cy="0%" r="50%">
+          <RadialGradient
+            id={id.shadowEllipse}
+            gradientUnits="userSpaceOnUse"
+            cx={grad.shadowX}
+            cy={grad.shadowY}
+            r={grad.shadowR}
+          >
             <Stop offset="0"   stopColor="#000" stopOpacity={0.18} />
             <Stop offset="1"   stopColor="#000" stopOpacity={0} />
           </RadialGradient>
@@ -262,7 +319,7 @@ export function ScoreOrb3D({
           cy={size * 0.06}
           rx={R * 0.82}
           ry={size * 0.05}
-          fill={`url(#shadow_${uid})`}
+          fill={`url(#${id.shadowEllipse})`}
         />
       </Svg>
 
@@ -280,8 +337,19 @@ export function ScoreOrb3D({
               <Rect x={0} y={surfaceY} width={size} height={size - surfaceY} />
             </ClipPath>
 
-            {/* 3D sphere body: dark top-left corner → light bottom-right — mimics a point light source */}
-            <RadialGradient id={id.sphereBody} cx="34%" cy="30%" r="78%">
+            {/*
+              3D sphere body: radial gradient with light source at top-left.
+              userSpaceOnUse coords computed from objectBoundingBox equivalents:
+                bbox = [cx-R, cy-R, 2R, 2R]
+                abs  = bbox_origin + fraction * bbox_size
+            */}
+            <RadialGradient
+              id={id.sphereBody}
+              gradientUnits="userSpaceOnUse"
+              cx={grad.bodyX}
+              cy={grad.bodyY}
+              r={grad.bodyR}
+            >
               <Stop offset="0"    stopColor="#FFFFFF" stopOpacity={1} />
               <Stop offset="0.45" stopColor="#F0F0F2" stopOpacity={1} />
               <Stop offset="0.78" stopColor="#DEDEDE" stopOpacity={1} />
@@ -289,7 +357,13 @@ export function ScoreOrb3D({
             </RadialGradient>
 
             {/* Ambient occlusion dark band at the equator rim */}
-            <RadialGradient id={id.aoBand} cx="50%" cy="50%" r="50%">
+            <RadialGradient
+              id={id.aoBand}
+              gradientUnits="userSpaceOnUse"
+              cx={grad.aoX}
+              cy={grad.aoY}
+              r={grad.aoR}
+            >
               <Stop offset="0.72" stopColor="#000000" stopOpacity={0} />
               <Stop offset="1"    stopColor="#000000" stopOpacity={0.20} />
             </RadialGradient>
@@ -302,7 +376,13 @@ export function ScoreOrb3D({
             </LinearGradient>
 
             {/* Inner base shadow for spherical depth */}
-            <RadialGradient id={id.depthShadow} cx="50%" cy="94%" r="62%">
+            <RadialGradient
+              id={id.depthShadow}
+              gradientUnits="userSpaceOnUse"
+              cx={grad.depthX}
+              cy={grad.depthY}
+              r={grad.depthR}
+            >
               <Stop offset="0"   stopColor="#000000" stopOpacity={0.26} />
               <Stop offset="1"   stopColor="#000000" stopOpacity={0} />
             </RadialGradient>
@@ -324,8 +404,8 @@ export function ScoreOrb3D({
           <Circle cx={cx} cy={cy} r={R} fill={`url(#${id.depthShadow})`} clipPath={`url(#${id.clip})`} />
 
           {/* Sphere rim: hairline border + inner bright highlight */}
-          <Circle cx={cx} cy={cy} r={R}     stroke={c.borderStrong} strokeWidth={1}   fill="none" />
-          <Circle cx={cx} cy={cy} r={R - 1.5} stroke="#FFFFFF"      strokeOpacity={0.65} strokeWidth={1} fill="none" />
+          <Circle cx={cx} cy={cy} r={R}       stroke={c.borderStrong} strokeWidth={1}   fill="none" />
+          <Circle cx={cx} cy={cy} r={R - 1.5} stroke="#FFFFFF"        strokeOpacity={0.65} strokeWidth={1} fill="none" />
 
           {/* Primary specular highlight: large rotated ellipse top-left — the "glass lens" */}
           <Ellipse
