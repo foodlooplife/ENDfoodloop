@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import { router } from "expo-router";
 import React, { useState } from "react";
 import {
   FlatList,
@@ -52,6 +53,11 @@ export function StoriesRow({ stories, onSeenStory }: StoriesRowProps) {
 
   const closeStory = () => setActiveStory(null);
 
+  const navigateToProfile = (story: ConnectStory) => {
+    tapFeedback();
+    router.push(`/connect-profile/${story.authorId}` as never);
+  };
+
   return (
     <>
       <FlatList
@@ -63,7 +69,12 @@ export function StoriesRow({ stories, onSeenStory }: StoriesRowProps) {
         renderItem={({ item }) => {
           const seen = seenIds.has(item.id) || item.seen;
           return (
-            <Pressable onPress={() => openStory(item)} style={styles.storyItem}>
+            <Pressable
+              onPress={() => seen ? navigateToProfile(item) : openStory(item)}
+              onLongPress={() => openStory(item)}
+              delayLongPress={300}
+              style={styles.storyItem}
+            >
               <View
                 style={[
                   styles.ring,
@@ -98,7 +109,7 @@ export function StoriesRow({ stories, onSeenStory }: StoriesRowProps) {
   );
 }
 
-function StoryViewer({ story, onClose }: { story: ConnectStory; onClose: () => void }) {
+function StoryViewer({ story, onClose }: { story: ConnectStory; onClose: () => void; }) {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
@@ -153,13 +164,23 @@ function StoryViewer({ story, onClose }: { story: ConnectStory; onClose: () => v
 
         {/* Author row */}
         <View style={styles.viewerAuthorRow}>
-          <View style={styles.viewerAvatar}>
-            <Text style={styles.viewerAvatarTxt}>{story.initial}</Text>
-          </View>
-          <View>
-            <Text style={styles.viewerAuthorName}>{story.authorName}</Text>
-            <Text style={styles.viewerStoryType}>{story.typeLabel}</Text>
-          </View>
+          <Pressable
+            onPress={() => {
+              tapFeedback();
+              onClose();
+              router.push(`/connect-profile/${story.authorId}` as never);
+            }}
+            style={styles.viewerAuthorTap}
+            hitSlop={4}
+          >
+            <View style={styles.viewerAvatar}>
+              <Text style={styles.viewerAvatarTxt}>{story.initial}</Text>
+            </View>
+            <View>
+              <Text style={styles.viewerAuthorName}>{story.authorName}</Text>
+              <Text style={styles.viewerStoryType}>{story.typeLabel} · Profil anzeigen</Text>
+            </View>
+          </Pressable>
           <Pressable onPress={onClose} hitSlop={12} style={{ marginLeft: "auto" }}>
             <Feather name="x" size={22} color="#fff" />
           </Pressable>
@@ -210,6 +231,7 @@ const styles = StyleSheet.create({
   progressTrack: { flex: 1, height: 3, borderRadius: 1.5, overflow: "hidden" },
   progressFill: { height: "100%", borderRadius: 1.5 },
   viewerAuthorRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16 },
+  viewerAuthorTap: { flexDirection: "row", alignItems: "center", gap: 10, flex: 1 },
   viewerAvatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: "rgba(255,255,255,0.2)", alignItems: "center", justifyContent: "center" },
   viewerAvatarTxt: { fontFamily: "Inter_700Bold", fontSize: 14, color: "#fff" },
   viewerAuthorName: { fontFamily: "Inter_600SemiBold", fontSize: 14, color: "#fff" },

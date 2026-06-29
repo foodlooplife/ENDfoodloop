@@ -44,6 +44,10 @@ export default function ConnectProfileScreen() {
 
   const userPosts = demoConnectPosts.filter((p) => p.authorId === id);
 
+  if (id === "foodloop-coach") {
+    return <CoachProfileCard topPad={topPad} />;
+  }
+
   if (!profile) {
     return (
       <View style={[styles.container, { backgroundColor: c.background, paddingTop: topPad }]}>
@@ -214,6 +218,111 @@ export default function ConnectProfileScreen() {
             <Feather name="lock" size={13} color={c.tertiary} />
             <Text style={[styles.privacyNoteTxt, { color: c.tertiary }]}>
               Nur geteilte Gesundheitsdaten sichtbar. Detaillierte Metriken sind privat.
+            </Text>
+          </View>
+        </View>
+      </ScrollView>
+    </View>
+  );
+}
+
+function CoachProfileCard({ topPad }: { topPad: number }) {
+  const c = useColors();
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.container, { backgroundColor: c.background }]}>
+      <View
+        style={[
+          styles.navBar,
+          { paddingTop: topPad + 8, backgroundColor: c.surface, borderBottomColor: c.border },
+        ]}
+      >
+        <Pressable onPress={() => router.back()} hitSlop={8}>
+          <Feather name="chevron-left" size={22} color={c.ink} />
+        </Pressable>
+        <Text style={[styles.navTitle, { color: c.ink }]}>@foodloop.coach</Text>
+        <View style={{ width: 22 }} />
+      </View>
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Hero */}
+        <View style={[styles.hero, { backgroundColor: c.ink }]}>
+          <View style={styles.avatarLarge}>
+            <Feather name="message-circle" size={34} color="#fff" />
+          </View>
+          <Text style={styles.heroName}>FoodLoop Coach</Text>
+          <Text style={styles.heroUsername}>@foodloop.coach</Text>
+          <Text style={styles.heroBio}>
+            Dein persönlicher KI-Gesundheitscoach — erklärt deinen Biological Score, liefert tägliche Empfehlungen und beantwortet deine Fragen zu Recover, Move, Fuel und Mind.
+          </Text>
+          <View style={styles.pillarBadge}>
+            <Feather name="cpu" size={12} color="rgba(255,255,255,0.9)" />
+            <Text style={styles.pillarBadgeTxt}>KI-gestützt · Deterministisch</Text>
+          </View>
+          <View style={styles.statsRow}>
+            <StatItem value="∞" label="Tipps" />
+            <View style={styles.statDivider} />
+            <StatItem value="4" label="Pillar" />
+            <View style={styles.statDivider} />
+            <StatItem value="100%" label="Privat" />
+          </View>
+          <Pressable
+            onPress={() => { tapFeedback(); router.push("/coach" as never); }}
+            style={[styles.followBtn, { backgroundColor: "#fff", marginTop: 18, width: "100%" }]}
+          >
+            <Text style={[styles.followBtnTxt, { color: "#000" }]}>Coach öffnen</Text>
+          </Pressable>
+        </View>
+
+        {/* Info cards */}
+        <View style={{ padding: 20, gap: 14 }}>
+          <Text style={[styles.sectionLabel, { color: c.tertiary }]}>WAS IST DER FOODLOOP COACH?</Text>
+
+          {[
+            {
+              icon: "cpu" as const,
+              title: "KI-Gesundheitscoach",
+              body: "Der FoodLoop Coach ist ein KI-System, das deinen deterministischen Biological Score aus echten Messdaten erklärt — er erfindet keine Metriken und verändert keinen Score.",
+            },
+            {
+              icon: "shield" as const,
+              title: "Medizinisch sicher",
+              body: "Der Coach gibt keine medizinischen Diagnosen und empfiehlt keine Behandlungen. Für Beschwerden wende dich an einen Arzt oder eine Ärztin.",
+            },
+            {
+              icon: "lock" as const,
+              title: "Datenschutz zuerst",
+              body: "KI-Verarbeitung findet nur mit deiner ausdrücklichen Zustimmung statt (Einwilligung J). Alle Inhalte werden pseudonymisiert — Name und E-Mail erreichen das Modell nie.",
+            },
+            {
+              icon: "zap" as const,
+              title: "Offline-sicher",
+              body: "Ohne KI-Verarbeitung oder ohne Internetverbindung liefert der Coach deterministische Antworten direkt auf dem Gerät — keine Abhängigkeit von der Cloud.",
+            },
+          ].map((item) => (
+            <View
+              key={item.title}
+              style={[
+                styles.metaCard,
+                { backgroundColor: c.surface, borderColor: c.border, alignItems: "flex-start", gap: 6 },
+              ]}
+            >
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <Feather name={item.icon} size={15} color={c.ink} />
+                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: c.ink }}>{item.title}</Text>
+              </View>
+              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary, lineHeight: 19 }}>
+                {item.body}
+              </Text>
+            </View>
+          ))}
+
+          <View style={[styles.privacyNote, { backgroundColor: c.surfaceSunken, borderRadius: c.radiusSm }]}>
+            <Feather name="info" size={13} color={c.tertiary} />
+            <Text style={[styles.privacyNoteTxt, { color: c.tertiary }]}>
+              Beiträge des FoodLoop Coach sind KI-generierte Gesundheitstipps — kein menschlicher Nutzer, keine persönliche Meinung.
             </Text>
           </View>
         </View>

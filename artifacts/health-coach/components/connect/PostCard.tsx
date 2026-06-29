@@ -132,7 +132,12 @@ export function PostCard({ post, store, displayName, showToast }: PostCardProps)
       <View style={styles.header}>
         <Pressable
           onPress={() => {
-            if (post.authorId !== "foodloop-coach" && post.authorId !== "me") {
+            if (post.authorId === "me") return;
+            if (post.authorId === "foodloop-coach") {
+              router.push("/connect-profile/foodloop-coach" as never);
+            } else if (isPartnerPost && post.partnerId) {
+              router.push(`/partner/${post.partnerId}` as never);
+            } else {
               router.push(`/connect-profile/${post.authorId}` as never);
             }
           }}
