@@ -2096,6 +2096,265 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /articles/today:
+    get:
+      operationId: getArticleToday
+      summary: Get today's published article
+      tags: [Articles]
+      responses:
+        "200":
+          description: Today's article (seed fallback if no AI article exists)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArticleFull"
+
+  /articles:
+    get:
+      operationId: listArticles
+      summary: Archive — paginated, filterable article list
+      tags: [Articles]
+      parameters:
+        - name: category
+          in: query
+          schema: { type: string }
+        - name: saved
+          in: query
+          description: "Filter to saved/bookmarked articles for the authenticated user (value: 1)"
+          schema: { type: string }
+        - name: page
+          in: query
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Paginated article list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  articles:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ArticleSummary"
+                  page: { type: integer }
+                  limit: { type: integer }
+                required: [articles, page, limit]
+
+  /articles/{id}:
+    get:
+      operationId: getArticle
+      summary: Single article by id
+      tags: [Articles]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Article detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArticleFull"
+        "404":
+          description: Not found
+
+  /articles/{id}/read:
+    post:
+      operationId: markArticleRead
+      summary: Mark article started/completed, submit quiz answer
+      tags: [Articles]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                completed: { type: boolean }
+                quizAnswered: { type: boolean }
+                quizCorrect: { type: boolean }
+      responses:
+        "200":
+          description: Updated streak and points
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  streak: { type: integer }
+                  knowledgePoints: { type: integer }
+                  pointsEarned: { type: integer }
+                required: [ok, streak, knowledgePoints, pointsEarned]
+
+  /articles/{id}/save:
+    post:
+      operationId: saveArticle
+      summary: Bookmark article
+      tags: [Articles]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Saved
+    delete:
+      operationId: unsaveArticle
+      summary: Remove bookmark
+      tags: [Articles]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Unsaved
+
+  /articles/generate-today:
+    post:
+      operationId: generateArticleToday
+      summary: Trigger daily AI article generation (API-key guarded cron)
+      tags: [Articles]
+      parameters:
+        - name: x-api-key
+          in: header
+          required: true
+          schema: { type: string }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                date: { type: string, format: date }
+                scoreContext:
+                  type: object
+      responses:
+        "200":
+          description: Generation result
+        "403":
+          description: Forbidden
+
+  /admin/articles:
+    get:
+      operationId: adminListArticles
+      summary: Admin — paginated article list with read/save stats
+      tags: [Admin, Articles]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Enriched article list
+
+  /admin/articles/{id}:
+    patch:
+      operationId: adminUpdateArticle
+      summary: Admin — update article title/body/status
+      tags: [Admin, Articles]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string }
+                body: { type: string }
+                status:
+                  type: string
+                  enum: [published, rejected, draft]
+      responses:
+        "200":
+          description: Updated article
+
+  /admin/article-settings:
+    get:
+      operationId: getAdminArticleSettings
+      summary: Admin — get topic priority/exclusion config
+      tags: [Admin, Articles]
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Settings
+    post:
+      operationId: updateAdminArticleSettings
+      summary: Admin — update topic priority/exclusion config
+      tags: [Admin, Articles]
+      security:
+        - BearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                prioritizedTopics:
+                  type: array
+                  items: { type: string }
+                excludedTopics:
+                  type: array
+                  items: { type: string }
+      responses:
+        "200":
+          description: Updated settings
+
+
+
+  /admin/generate-article:
+    post:
+      operationId: adminGenerateArticle
+      summary: Admin — trigger daily AI article generation (admin-auth protected)
+      tags: [Admin, Articles]
+      security:
+        - BearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                date: { type: string, format: date }
+                scoreContext: { type: object }
+      responses:
+        "200":
+          description: Generation result
+        "403":
+          description: Forbidden (admin only)
+
 components:
   schemas:
     HealthStatus:
@@ -4416,3 +4675,36 @@ components:
       required:
         - uploadURL
         - objectPath
+
+    ArticleSummary:
+      type: object
+      properties:
+        id: { type: string }
+        date: { type: string, format: date }
+        title: { type: string }
+        subtitle: { type: string }
+        category: { type: string }
+        tags: { type: array, items: { type: string } }
+        readingTimeMin: { type: integer }
+        teaser: { type: string }
+        status: { type: string, enum: [draft, published, rejected] }
+        publishedAt: { type: string, format: date-time }
+        read: { type: boolean }
+        saved: { type: boolean }
+      required: [id, date, title, category, readingTimeMin, teaser, status]
+
+    ArticleFull:
+      allOf:
+        - $ref: "#/components/schemas/ArticleSummary"
+        - type: object
+          properties:
+            intro: { type: string }
+            body: { type: string }
+            foodloopRelevance: { type: string }
+            dailyAction: { type: string }
+            summaryTakeaways: { type: array, items: { type: string } }
+            quizQuestion: { type: string }
+            quizAnswers: { type: array, items: { type: string } }
+            correctAnswerIndex: { type: integer }
+            disclaimer: { type: string }
+          required: [intro, body, foodloopRelevance, dailyAction, summaryTakeaways]

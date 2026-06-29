@@ -27,6 +27,7 @@ import telemetryRouter from "./telemetry";
 import nutritionRouter from "./nutrition";
 import weatherRouter from "./weather";
 import wearableOAuthRouter from "./wearableOAuth";
+import articlesRouter from "./articles";
 import { requireAuth } from "../lib/auth";
 
 const router: IRouter = Router();
@@ -110,5 +111,9 @@ router.use("/billing", billingRouter);
 // The handler validates the optional HMAC signature internally.
 // Register this URL in the RC dashboard: Project Settings → Integrations → Webhooks.
 router.use("/revenuecat/webhook", revenueCatWebhookRouter);
+
+// Articles — daily AI-generated health education.
+// Public read (today/archive/single) + authed user interaction + internal cron.
+router.use("/articles", articlesRouter);
 
 export default router;

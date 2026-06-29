@@ -24,6 +24,8 @@ export interface CoachContext {
   }>;
   lifeScoreSummary?: string | null;
   rehabSummary?: string | null;
+  /** Knowledge points earned from reading daily health articles (Mind engagement signal). */
+  mindKnowledgePoints?: number | null;
   note?: string | null;
 }
 
@@ -95,6 +97,9 @@ export function buildContextMessage(ctx: CoachContext): string {
   }
   if (ctx.lifeScoreSummary) lines.push(`Begleit-Scores: ${ctx.lifeScoreSummary}`);
   if (ctx.rehabSummary) lines.push(`Reha-Status: ${ctx.rehabSummary}`);
+  if (ctx.mindKnowledgePoints != null && ctx.mindKnowledgePoints > 0) {
+    lines.push(`Mind-Wissen: ${ctx.mindKnowledgePoints} Wissenspunkte aus Gesundheitsartikeln erworben.`);
+  }
   if (ctx.note) lines.push(`Zusatzinfo: ${ctx.note}`);
   return lines.join("\n");
 }

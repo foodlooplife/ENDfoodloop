@@ -1,5 +1,7 @@
 import { Router, type IRouter } from "express";
-import { and, desc, eq, gte } from "drizzle-orm";
+import { and, desc, eq, gte, sql } from "drizzle-orm";
+import { generateArticle, type ArticleScoreContext } from "../lib/article/generator";
+import { SEED_ARTICLES_JSON } from "../lib/article/seedArticles";
 import {
   db,
   usersTable,
@@ -11,6 +13,10 @@ import {
   partnerRecommendationsTable,
   rewardTriggersTable,
   coachConfigTable,
+  articlesTable,
+  articleReadsTable,
+  articleSavesTable,
+  articleSettingsTable,
   type UserRole,
 } from "@workspace/db";
 import {
@@ -769,5 +775,249 @@ router.put("/coach-config", async (req, res) => {
  * GET /api/admin/users (enhanced — includes entitlement tier listing)
  * Already defined above; the set-tier endpoint adds write capability.
  */
+
+// ── Admin: Article management ─────────────────────────────────────────────────
+// Mounted at /api/admin (router already has requireAuth + requireRole("admin"))
+
+/**
+ * POST /api/admin/generate-article — trigger daily AI article generation.
+ * Admin-auth protected; also accepts optional x-api-key for cron fallback.
+ */
+router.post("/generate-article", async (req, res) => {
+  const dateStr =
+    (req.body as { date?: string }).date ?? new Date().toISOString().split("T")[0]!;
+  const scoreCtx: ArticleScoreContext | null =
+    (req.body as { scoreContext?: ArticleScoreContext }).scoreContext ?? null;
+
+  // Already published today?
+  const existing = await db
+    .select({ id: articlesTable.id, status: articlesTable.status })
+    .from(articlesTable)
+    .where(eq(articlesTable.date, dateStr))
+    .limit(1);
+  if (existing.length > 0 && existing[0]!.status === "published") {
+    res.json({ message: "already_exists", articleId: existing[0]!.id });
+    return;
+  }
+
+  function getSeed(d: string) {
+    const dayOfYear = Math.floor(
+      (new Date(d).getTime() - new Date(new Date(d).getFullYear(), 0, 0).getTime()) / 86400000,
+    );
+    const seed = SEED_ARTICLES_JSON[dayOfYear % SEED_ARTICLES_JSON.length]!;
+    return { ...seed, date: d, id: `seed-${dayOfYear}` };
+  }
+
+  // Load topic settings
+  const settingsRows = await db.select().from(articleSettingsTable).limit(1);
+  const excludedTopics = (settingsRows[0]?.excludedTopics as string[]) ?? [];
+  const prioritizedTopics = (settingsRows[0]?.prioritizedTopics as string[]) ?? [];
+
+  try {
+    const result = await generateArticle(dateStr, scoreCtx, excludedTopics, prioritizedTopics);
+
+    if (!result) {
+      const seed = getSeed(dateStr);
+      const seedData = {
+        date: dateStr, title: seed.title, subtitle: seed.subtitle, category: seed.category,
+        tags: [], readingTimeMin: seed.readingTimeMin, teaser: seed.teaser, intro: seed.intro,
+        body: seed.body, foodloopRelevance: seed.foodloopRelevance, dailyAction: seed.dailyAction,
+        summaryTakeaways: seed.summaryTakeaways, quizQuestion: seed.quizQuestion,
+        quizAnswers: seed.quizAnswers, correctAnswerIndex: seed.correctAnswerIndex,
+        personalizationReason: seed.personalizationReason, createdByAi: false,
+        safetyPassed: true, status: "published" as const, publishedAt: new Date(),
+      };
+      const [inserted] = await db.insert(articlesTable).values(seedData)
+        .onConflictDoUpdate({
+          target: articlesTable.date,
+          set: { ...seedData, updatedAt: new Date() },
+        })
+        .returning({ id: articlesTable.id });
+      res.json({ message: "seed_used", articleId: inserted?.id });
+      return;
+    }
+
+    const { data, topicCategory, safetyPassed, safetyViolations } = result;
+    const articleData = {
+      date: dateStr, title: data.title, subtitle: data.subtitle, category: topicCategory,
+      tags: [], readingTimeMin: data.readingTimeMin, teaser: data.teaser, intro: data.intro,
+      body: data.body, foodloopRelevance: data.foodloopRelevance, dailyAction: data.dailyAction,
+      summaryTakeaways: data.summaryTakeaways, quizQuestion: data.quizQuestion,
+      quizAnswers: data.quizAnswers, correctAnswerIndex: data.correctAnswerIndex,
+      personalizationReason: data.personalizationReason, createdByAi: true,
+      safetyPassed, safetyViolations,
+      status: safetyPassed ? ("published" as const) : ("draft" as const),
+      publishedAt: safetyPassed ? new Date() : undefined,
+    };
+    const [inserted] = await db.insert(articlesTable).values(articleData)
+      .onConflictDoUpdate({
+        target: articlesTable.date,
+        set: { ...articleData, updatedAt: new Date() },
+      })
+      .returning({ id: articlesTable.id });
+    res.json({ message: "generated", articleId: inserted?.id, safetyPassed });
+  } catch (err) {
+    req.log?.error({ err }, "Admin article generation failed");
+    res.status(500).json({ error: "generation_failed" });
+  }
+});
+
+/**
+ * GET /api/admin/articles — paginated article list with read/save stats.
+ */
+router.get("/articles", async (req, res) => {
+  const { page = "1", limit = "30" } = req.query as Record<string, string>;
+  const pageNum = Math.max(1, parseInt(page, 10));
+  const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10)));
+  const offset = (pageNum - 1) * limitNum;
+
+  const articles = await db
+    .select()
+    .from(articlesTable)
+    .orderBy(desc(articlesTable.date))
+    .limit(limitNum)
+    .offset(offset);
+
+  const stats = await db
+    .select({
+      articleId: articleReadsTable.articleId,
+      readCount: sql<number>`count(*)`,
+      completedCount: sql<number>`sum(case when ${articleReadsTable.completed} then 1 else 0 end)`,
+      quizCount: sql<number>`sum(case when ${articleReadsTable.quizAnswered} then 1 else 0 end)`,
+    })
+    .from(articleReadsTable)
+    .groupBy(articleReadsTable.articleId);
+
+  const saveStats = await db
+    .select({
+      articleId: articleSavesTable.articleId,
+      saveCount: sql<number>`count(*)`,
+    })
+    .from(articleSavesTable)
+    .groupBy(articleSavesTable.articleId);
+
+  const statsMap = new Map(stats.map((s) => [s.articleId, s]));
+  const saveMap = new Map(saveStats.map((s) => [s.articleId, s.saveCount]));
+
+  const enriched = articles.map((a) => {
+    const s = statsMap.get(a.id);
+    return {
+      ...a,
+      stats: {
+        reads: Number(s?.readCount ?? 0),
+        completed: Number(s?.completedCount ?? 0),
+        quizAnswered: Number(s?.quizCount ?? 0),
+        saved: Number(saveMap.get(a.id) ?? 0),
+      },
+    };
+  });
+
+  res.json({ articles: enriched, page: pageNum, limit: limitNum });
+});
+
+/**
+ * PATCH /api/admin/articles/:id — update title/body/status.
+ * When status is set to "rejected", asynchronously triggers re-generation
+ * for the same date so a replacement article is available.
+ */
+router.patch("/articles/:id", async (req, res) => {
+  const { id } = req.params as { id: string };
+  const { title, body, status } = req.body as {
+    title?: string;
+    body?: string;
+    status?: "published" | "rejected" | "draft";
+  };
+
+  const existing = await db
+    .select()
+    .from(articlesTable)
+    .where(eq(articlesTable.id, id))
+    .limit(1);
+
+  if (existing.length === 0) {
+    res.status(404).json({ error: "not_found" });
+    return;
+  }
+
+  const updates: Record<string, unknown> = { updatedAt: new Date() };
+  if (title !== undefined) updates.title = title;
+  if (body !== undefined) updates.body = body;
+  if (status !== undefined) {
+    updates.status = status;
+    if (status === "published" && !existing[0]!.publishedAt) {
+      updates.publishedAt = new Date();
+    }
+  }
+
+  const [updated] = await db
+    .update(articlesTable)
+    .set(updates)
+    .where(eq(articlesTable.id, id))
+    .returning();
+
+  // When an article is set to rejected, trigger async regeneration.
+  // The row is preserved (status='rejected') so article_reads/saves FKs are intact
+  // and the admin audit trail is maintained. The regeneration upserts new content
+  // onto the same date, effectively replacing the rejected article in-place.
+  if (status === "rejected" && existing[0]!.date) {
+    const rejectedDate = existing[0]!.date;
+
+    // Fire-and-forget regeneration (don't block the HTTP response).
+    setImmediate(() => {
+      const { runDailyArticleGeneration } = require("../lib/articleGenerationScheduler") as {
+        runDailyArticleGeneration: (date?: string) => Promise<void>;
+      };
+      runDailyArticleGeneration(rejectedDate).catch((err: unknown) =>
+        req.log?.error({ err, rejectedDate }, "Re-generation after reject failed"),
+      );
+    });
+
+    res.json({ ...updated, regenTriggered: true });
+    return;
+  }
+
+  res.json(updated);
+});
+
+/**
+ * GET /api/admin/article-settings — topic priority/exclusion config.
+ */
+router.get("/article-settings", async (_req, res) => {
+  const rows = await db.select().from(articleSettingsTable).limit(1);
+  if (rows.length > 0) {
+    res.json({
+      prioritizedTopics: (rows[0]!.prioritizedTopics as string[]) ?? [],
+      excludedTopics: (rows[0]!.excludedTopics as string[]) ?? [],
+    });
+    return;
+  }
+  res.json({ prioritizedTopics: [], excludedTopics: [] });
+});
+
+/**
+ * POST /api/admin/article-settings — update topic priority/exclusion config.
+ */
+router.post("/article-settings", async (req, res) => {
+  const { prioritizedTopics = [], excludedTopics = [] } = req.body as {
+    prioritizedTopics?: string[];
+    excludedTopics?: string[];
+  };
+  const userId = req.dbUser!.id;
+
+  const existing = await db.select().from(articleSettingsTable).limit(1);
+  if (existing.length === 0) {
+    await db.insert(articleSettingsTable).values({
+      prioritizedTopics,
+      excludedTopics,
+      updatedBy: userId,
+    });
+  } else {
+    await db
+      .update(articleSettingsTable)
+      .set({ prioritizedTopics, excludedTopics, updatedBy: userId, updatedAt: new Date() });
+  }
+
+  res.json({ ok: true, prioritizedTopics, excludedTopics });
+});
 
 export default router;

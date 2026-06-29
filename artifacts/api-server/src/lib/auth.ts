@@ -146,3 +146,35 @@ export function requireRole(...roles: UserRole[]): RequestHandler {
     next();
   };
 }
+
+/**
+ * tryAuth is an optional-auth middleware for public routes that benefit from
+ * knowing the authenticated user (e.g. to annotate read/save state).
+ * Unlike requireAuth it never rejects the request — it simply populates
+ * req.dbUser when a valid Clerk token is present and calls next() regardless.
+ */
+export const tryAuth: RequestHandler = async (
+  req: Request,
+  _res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const auth = getAuth(req);
+    const clerkUserId = auth?.userId;
+    if (!clerkUserId) {
+      next();
+      return;
+    }
+    const existing = await db
+      .select()
+      .from(usersTable)
+      .where(eq(usersTable.clerkUserId, clerkUserId))
+      .limit(1);
+    if (existing[0]) {
+      req.dbUser = existing[0];
+    }
+  } catch {
+    // Optional auth — silently skip on error
+  }
+  next();
+};

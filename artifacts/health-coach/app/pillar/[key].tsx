@@ -113,6 +113,7 @@ import {
   buildRunPlan,
 } from "@/lib/runningEngine";
 import { pillarProtocol } from "@/lib/protocols";
+import { DailyArticleCard } from "@/components/DailyArticleCard";
 import { PILLAR_META } from "@/lib/scoreEngine";
 import {
   DayMetrics,
@@ -312,6 +313,12 @@ export default function PillarDetailScreen() {
                 {pk === "move" && <MoveFeatures view="plan" today={today} history={history} recoverScore={score.pillars.recover.score} />}
                 {pk === "fuel" && <FuelFeatures view="plan" today={today} history={history} score={score} />}
                 {pk === "mind" && <MindFeatures view="plan" today={today} history={history} recoverScore={score.pillars.recover.score} />}
+                {pk === "mind" && (
+                  <View>
+                    <SectionTitle text="Tagesartikel" />
+                    <DailyArticleCard />
+                  </View>
+                )}
                 <SectionTitle text="Protokoll heute" />
                 <ProtocolCard pk={pk} score={score} today={today} />
               </View>

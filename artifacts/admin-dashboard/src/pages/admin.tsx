@@ -15,6 +15,7 @@ import RewardsPage from "@/pages/rewards";
 import CoachConfigPage from "@/pages/coach";
 import ShopAdminPage from "@/pages/shop";
 import CostsPage from "@/pages/costs";
+import ArticlesPage from "@/pages/articles";
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -79,6 +80,7 @@ function AdminRouter() {
         <Route path="/coach" component={CoachConfigPage} />
         <Route path="/shop" component={ShopAdminPage} />
         <Route path="/costs" component={CostsPage} />
+        <Route path="/articles" component={ArticlesPage} />
       </Switch>
     </AdminLayout>
   );

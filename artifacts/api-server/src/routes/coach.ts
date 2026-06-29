@@ -12,8 +12,8 @@ import {
   GetCoachCheckInBody,
   GetCoachWeeklyReviewBody,
 } from "@workspace/api-zod";
-import { db, coachConfigTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { db, coachConfigTable, articleReadsTable } from "@workspace/db";
+import { eq, sql } from "drizzle-orm";
 import { logger } from "../lib/logger";
 import { requireAuth } from "../lib/auth";
 import { requireEntitlement } from "../lib/billing";
@@ -28,6 +28,22 @@ import {
 } from "../lib/coach/llm";
 
 const router: IRouter = Router();
+
+/**
+ * Fetches the total knowledge points a user has earned by reading articles.
+ * Best-effort: returns 0 on error so it never blocks the coach response.
+ */
+async function fetchUserKnowledgePoints(userId: string): Promise<number> {
+  try {
+    const [row] = await db
+      .select({ total: sql<number>`coalesce(sum(${articleReadsTable.knowledgePoints}), 0)` })
+      .from(articleReadsTable)
+      .where(eq(articleReadsTable.userId, userId));
+    return Number(row?.total ?? 0);
+  } catch {
+    return 0;
+  }
+}
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -167,7 +183,10 @@ router.post("/message", requireConsent("ai_processing"), async (req, res) => {
       model: COACH_MODEL,
       max_completion_tokens: 8192,
       stream: true,
-      messages: buildMessages("message", body.context as CoachContext, body.question, systemPromptOverride),
+      messages: buildMessages("message", {
+        ...(body.context as CoachContext),
+        mindKnowledgePoints: await fetchUserKnowledgePoints(req.dbUser!.id),
+      }, body.question, systemPromptOverride),
     });
 
     let full = "";
@@ -207,9 +226,15 @@ function jsonCoachRoute(
       return;
     }
     try {
+      const mindKnowledgePoints = req.dbUser
+        ? await fetchUserKnowledgePoints(req.dbUser.id)
+        : 0;
       const result = await runCoachCompletion({
         task,
-        ctx: parsed.data.context as CoachContext,
+        ctx: {
+          ...(parsed.data.context as CoachContext),
+          mindKnowledgePoints,
+        },
         extraMedicalFlags: parsed.data.extraMedicalFlags,
       });
       res.json({ text: result.text, fallback: false });
