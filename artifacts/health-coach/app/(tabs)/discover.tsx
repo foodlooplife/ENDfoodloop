@@ -251,7 +251,27 @@ export default function ConnectScreen() {
             posts={demoConnectPosts}
             clubs={demoClubs}
             events={demoConnectEvents}
-            onSelectCategory={(catId) => toast.show(`Kategorie: ${catId}`)}
+            onSelectCategory={(catId) => {
+              switch (catId) {
+                case "run-clubs":
+                  handleTabPress("clubs"); break;
+                case "challenges":
+                case "events-nearby":
+                  handleTabPress("events"); break;
+                case "mind-sessions":
+                  router.push("/breathwork" as any); break;
+                case "coach-tips":
+                  router.push("/(tabs)/coach" as any); break;
+                case "healthy-meals":
+                  router.push("/pillar/fuel" as any); break;
+                case "recovery-tips":
+                  router.push("/pillar/recover" as any); break;
+                case "partner-offers":
+                  router.push("/pillar/move" as any); break;
+                default:
+                  handleTabPress("foryou"); break;
+              }
+            }}
             onNavigateReels={() => setShowReels(true)}
           />
         </ScrollView>

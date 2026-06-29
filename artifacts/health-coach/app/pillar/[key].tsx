@@ -3064,9 +3064,12 @@ function MindFeatures({
         />
         <ToolRow
           icon="circle"
-          title="Meditation (Audio)"
-          detail="Geführte Audio-Sessions — in Kürze."
-          disabled
+          title="Geführte Meditation"
+          detail="Box-Atemübung — Stille und Fokus in Minuten."
+          onPress={() => {
+            tapFeedback();
+            router.push("/breathwork?pattern=box");
+          }}
         />
       </FeatureSection>
 
