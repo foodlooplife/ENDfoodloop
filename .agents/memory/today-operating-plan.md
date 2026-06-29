@@ -48,6 +48,13 @@ POSITIVE prompting (negatives alone still produced a face).
 matter the prompt — so there is NO side frame. The turntable uses only front + back
 and crossfades the two by opacity at the edge-on yaw moments (~70–110° and ~250–290°),
 so a face is never synthesizable; worst case is a mirrored front/back plane.
+**Sizing lesson — keep the figure noticeably SMALLER than the stage.** The body asset
+fills its 768×1408 frame edge-to-edge (head at top, feet at bottom). With `contain`,
+if `STAGE_H ≈ FIG_H` the body touches the panel edges and reads as "cut off". The user
+wants the whole body to breathe, so `STAGE_H` must exceed `FIG_H` by a generous margin
+(currently `STAGE_H = FIG_H + 184`, ~90px clear above the head and below the feet) and
+the figure kept compact. All HUD/core/pillar/scan/aura anchors are FIG_W/FIG_H
+fractions, so changing FIG_H alone rescales everything in lockstep — safe to retune.
 
 **Decision — dropped from Today (do not re-add as redundant):** ScoreHeroCard,
 "Fokus heute", "Nächste Schritte", "Deine Supplemente heute", the Shop spotlight

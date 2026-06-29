@@ -74,7 +74,7 @@ const BACK_IMG = require("../assets/images/twin/body-back.png");
 const TWIN = {
   stageTop: "#FFFFFF",
   stageBottom: "#E9EEF5",
-  aura: "rgba(64,150,240,0.16)",
+  aura: "rgba(64,150,240,0.20)",
   blue: "#2E78C8",
   blueRing: "rgba(46,120,200,0.55)",
   blueRingSoft: "rgba(46,120,200,0.22)",
@@ -90,9 +90,11 @@ const TWIN = {
 // ──────────────────────────────────────────────────────────────────────────
 // Geometry — the figure box matches the body asset aspect (768×1408).
 // ──────────────────────────────────────────────────────────────────────────
-const FIG_H = 460;
-const FIG_W = Math.round((FIG_H * 768) / 1408); // ≈ 251
-const STAGE_H = FIG_H + 24;
+// Smaller figure inside a much taller stage → generous head/feet margin so the
+// whole body always reads, and the "window" feels bigger and airier.
+const FIG_H = 404;
+const FIG_W = Math.round((FIG_H * 768) / 1408); // ≈ 220
+const STAGE_H = FIG_H + 184;
 
 // Anatomical core (chest / sternum) where the Biological Score lives.
 const CORE = { x: FIG_W * 0.5, y: FIG_H * 0.3 };
@@ -440,9 +442,9 @@ export function DigitalTwinHero({
               pointerEvents="none"
             >
               <Defs>
-                <RadialGradient id={auraId} cx="50%" cy="42%" r="55%">
+                <RadialGradient id={auraId} cx="50%" cy="42%" r="64%">
                   <Stop offset="0%" stopColor={TWIN.aura} stopOpacity={1} />
-                  <Stop offset="70%" stopColor={TWIN.aura} stopOpacity={0.25} />
+                  <Stop offset="68%" stopColor={TWIN.aura} stopOpacity={0.34} />
                   <Stop offset="100%" stopColor={TWIN.aura} stopOpacity={0} />
                 </RadialGradient>
               </Defs>
@@ -682,16 +684,16 @@ export function DigitalTwinHero({
 
 const styles = StyleSheet.create({
   panel: {
-    borderRadius: 30,
+    borderRadius: 34,
     overflow: "hidden",
     paddingTop: 16,
     paddingHorizontal: 18,
     paddingBottom: 18,
     borderWidth: StyleSheet.hairlineWidth,
     shadowColor: "#0A1A33",
-    shadowOpacity: 0.08,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.06,
+    shadowRadius: 30,
+    shadowOffset: { width: 0, height: 16 },
     elevation: 3,
   },
   topRow: {
