@@ -66,6 +66,21 @@ function partnerChip(partner: PartnerLocation): CoachChip {
 }
 
 /**
+ * Build a "Jetzt buchen" chip that deep-links directly to the booking screen
+ * for a specific session. Use this whenever the Coach names a concrete session
+ * (e.g. "Yin & Restore um 18:45") so the user can confirm without leaving chat.
+ */
+function bookChip(partner: PartnerLocation, session: { id: string; title: string }): CoachChip {
+  return {
+    id: `book-${partner.id}-${session.id}`,
+    label: "Jetzt buchen",
+    icon: "calendar",
+    kind: "route",
+    value: `/book?partnerId=${partner.id}&sessionId=${session.id}`,
+  };
+}
+
+/**
  * Compact, read-only rehab snapshot for the Coach. The Coach explains the
  * deterministic daily recommendation; it never re-derives it or contradicts it.
  */
@@ -574,10 +589,14 @@ export function generateCoachReply(
  * Ties the product back to its triggering pillar/driver, always leads with the
  * free alternative, surfaces what to observe, and never makes a medical claim.
  * Routes any medical wording through the existing safety layer.
+ *
+ * Pass `partners` so that coaching products (FoodLoop Coaches) can surface a
+ * direct "Jetzt buchen" chip instead of only the profile link.
  */
 export function explainProductRecommendation(
   rec: ProductRecommendation,
   score: ScoreResult,
+  partners?: PartnerLocation[],
 ): CoachResponse {
   const product = rec.product;
 
@@ -614,11 +633,17 @@ export function explainProductRecommendation(
     { id: "to-product", label: "Produkt ansehen", icon: "shopping-bag", kind: "route", value: `/product/${product.id}` },
     CHIP.toScore,
   ];
-  // For coaching products (1:1 sessions with a FoodLoop Coach) also offer a
-  // direct link to the FoodLoop Coaches partner profile so the user can browse
-  // available sessions and book without leaving the Connect flow.
+  // For coaching products (1:1 sessions with a FoodLoop Coach) offer a
+  // direct "Jetzt buchen" chip that goes straight to the booking screen for
+  // the next available session, plus the profile link as a secondary action.
   if (product.partner === "FoodLoop Coaches") {
-    chips.splice(1, 0, CHIP.toFoodLoopCoach);
+    const coachPartner = partners?.find((p) => p.id === "foodloop-coaches");
+    const nextSession = coachPartner?.sessions[0];
+    if (coachPartner && nextSession) {
+      chips.splice(1, 0, bookChip(coachPartner, nextSession), CHIP.toFoodLoopCoach);
+    } else {
+      chips.splice(1, 0, CHIP.toFoodLoopCoach);
+    }
   }
 
   return { text: lines.filter((l, i, a) => !(l === "" && a[i - 1] === "")).join("\n"), chips };
@@ -823,6 +848,7 @@ function buildBaseResponse(
 
   // Intent: feeling worse (non-medical, conservative)
   if (q.includes("schlechter") || q.includes("schlimmer") || (q.includes("fühle") && q.includes("schlecht"))) {
+    const matchSession = match?.sessions[0];
     return {
       text: [
         "Danke, dass du das teilst. Wenn du dich schlechter fühlst, fahren wir heute bewusst zurück:",
@@ -832,8 +858,11 @@ function buildBaseResponse(
         "3. Abends ein Atemprotokoll und früher schlafen.",
         "",
         "Wenn Beschwerden stark sind oder anhalten, sprich bitte mit einer Fachperson.",
-      ].join("\n"),
-      chips: [CHIP.toCheckin, match ? partnerChip(match) : CHIP.toDiscover],
+        match && matchSession ? `\nPassende Option: „${matchSession.title}" bei ${match.name} um ${matchSession.time}.` : "",
+      ].filter(Boolean).join("\n"),
+      chips: match && matchSession
+        ? [bookChip(match, matchSession), partnerChip(match), CHIP.toCheckin]
+        : [CHIP.toCheckin, match ? partnerChip(match) : CHIP.toDiscover],
     };
   }
 
@@ -848,7 +877,7 @@ function buildBaseResponse(
     if (shopRecs.length) {
       // Try to match a named product first, else explain the top recommendation.
       const named = shopRecs.find((r) => q.includes(r.product.name.toLowerCase()));
-      return explainProductRecommendation(named ?? shopRecs[0], score);
+      return explainProductRecommendation(named ?? shopRecs[0], score, partners);
     }
     return {
       text: [
@@ -877,7 +906,11 @@ function buildBaseResponse(
         ]
           .filter(Boolean)
           .join("\n"),
-        chips: match ? [partnerChip(match), CHIP.adjust] : [CHIP.toDiscover, CHIP.adjust],
+        chips: match && match.sessions[0]
+          ? [bookChip(match, match.sessions[0]), partnerChip(match), CHIP.adjust]
+          : match
+            ? [partnerChip(match), CHIP.adjust]
+            : [CHIP.toDiscover, CHIP.adjust],
       };
     }
     return {

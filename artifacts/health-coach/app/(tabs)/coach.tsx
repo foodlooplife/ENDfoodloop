@@ -235,7 +235,7 @@ export default function CoachScreen() {
     const rec = shopRecommendations.find((r) => r.product.id === productId);
     if (!rec) return;
     handledProduct.current = productId;
-    const res = explainProductRecommendation(rec, score);
+    const res = explainProductRecommendation(rec, score, demoPartners);
     addCoachMessage({
       id: `u_${Date.now()}`,
       role: "user",
