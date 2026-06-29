@@ -13,6 +13,7 @@ import {
   ShoppingBag,
   DollarSign,
   BookOpen,
+  Activity,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
@@ -30,6 +31,7 @@ const NAV_ITEMS = [
   { href: "/shop", label: "Shop", icon: ShoppingBag },
   { href: "/costs", label: "Betriebskosten", icon: DollarSign },
   { href: "/articles", label: "Artikel", icon: BookOpen },
+  { href: "/running", label: "Lauf-Analytics", icon: Activity },
 ];
 
 export function AdminLayout({
