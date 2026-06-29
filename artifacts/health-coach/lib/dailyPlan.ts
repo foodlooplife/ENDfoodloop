@@ -31,6 +31,16 @@ import {
 import { macroTargets } from "./fuelPlanner";
 import { DayMetrics, PillarKey, ScoreResult, WeatherContext } from "./types";
 
+/** Minimal info from a purchased product needed to inject a schedule row. */
+export interface PurchasedScheduleItem {
+  id: string;
+  name: string;
+  dosageLabel?: string;
+  takingTime?: string;
+  usageInstructions: string;
+  pillar: PillarKey;
+}
+
 // ---------------------------------------------------------------- helpers
 function mean(xs: number[]): number {
   if (xs.length === 0) return 0;
@@ -146,6 +156,7 @@ export function buildDailyOperatingPlan(
   score: ScoreResult,
   goal: string,
   weather?: WeatherContext,
+  purchasedSupplements?: PurchasedScheduleItem[],
 ): DailyOperatingPlan {
   const recoverScore = score.pillars.recover.score;
 
@@ -474,6 +485,24 @@ export function buildDailyOperatingPlan(
       route: "/pillar/recover",
     },
   ];
+
+  // --- purchased supplement rows (injected after schedule if product has takingTime) ---
+  if (purchasedSupplements && purchasedSupplements.length > 0) {
+    for (const p of purchasedSupplements) {
+      if (p.takingTime) {
+        scheduleRows.push({
+          id: `sch-purchased-${p.id}`,
+          kind: "schedule",
+          icon: "package",
+          label: `${p.name}${p.dosageLabel ? ` · ${p.dosageLabel}` : ""}`,
+          reason: p.usageInstructions,
+          time: p.takingTime,
+          pillar: p.pillar,
+          route: `/product/${p.id}`,
+        });
+      }
+    }
+  }
 
   // --- warnings (only when a marker is actually elevated) ---
   const warnings: DailyPlanRow[] = [];

@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import { router, useRouter } from "expo-router";
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import {
   Platform,
   Pressable,
@@ -9,16 +9,28 @@ import {
   Text,
   View,
 } from "react-native";
-import Animated, { FadeIn } from "react-native-reanimated";
+import Animated, {
+  FadeIn,
+  useReducedMotion,
+  useSharedValue,
+  withDelay,
+  withSequence,
+  withTiming,
+  useAnimatedStyle,
+  Easing,
+  runOnJS,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CartSheet } from "@/components/shop/CartSheet";
 import { LoopViz } from "@/components/shop/LoopViz";
+import { ProductDetailSheet } from "@/components/shop/ProductDetailSheet";
 import {
   ProductRow,
   RecommendationCard,
   formatEuro,
 } from "@/components/shop/parts";
+import { showToast } from "@/components/StatusToast";
 import { SectionHeader, withAlpha } from "@/components/ui";
 import {
   demoProducts,
@@ -28,12 +40,87 @@ import {
 import { useColors } from "@/hooks/useColors";
 import { shopPersonalizationConsentGranted } from "@/lib/consentGates";
 import { getActiveRefillReminders } from "@/lib/refillEngine";
+import { PILLAR_META } from "@/lib/scoreEngine";
 import {
   PillarKey,
+  Product,
   PRODUCT_CATEGORIES,
   ProductCategory,
   ProductTierAccess,
 } from "@/lib/types";
+
+// ─── Monochrome konfetti (falling squares, Reanimated) ──────────────────────
+const KONFETTI_COLORS = ["#000000", "#555555", "#888888", "#cccccc"];
+const N_PIECES = 18;
+
+interface KonfettiPiece {
+  x: number;
+  color: string;
+  size: number;
+  delay: number;
+}
+
+function KonfettiOverlay({ active, onDone }: { active: boolean; onDone: () => void }) {
+  const reduce = useReducedMotion();
+  const pieces = useMemo<KonfettiPiece[]>(
+    () =>
+      Array.from({ length: N_PIECES }, (_, i) => ({
+        x: (i / (N_PIECES - 1)) * 100,
+        color: KONFETTI_COLORS[i % KONFETTI_COLORS.length],
+        size: 6 + (i % 4) * 2,
+        delay: (i % 6) * 80,
+      })),
+    [],
+  );
+  if (reduce || !active) return null;
+  return (
+    <View
+      pointerEvents="none"
+      style={StyleSheet.absoluteFillObject}
+    >
+      {pieces.map((p, i) => (
+        <FallingPiece key={i} piece={p} onDone={i === 0 ? onDone : undefined} />
+      ))}
+    </View>
+  );
+}
+
+function FallingPiece({ piece, onDone }: { piece: KonfettiPiece; onDone?: () => void }) {
+  const ty = useSharedValue(-20);
+  const op = useSharedValue(0);
+
+  React.useEffect(() => {
+    op.value = withDelay(piece.delay, withSequence(
+      withTiming(1, { duration: 120 }),
+      withDelay(700, withTiming(0, { duration: 300, easing: Easing.in(Easing.quad) }, (done) => {
+        if (done && onDone) runOnJS(onDone)();
+      })),
+    ));
+    ty.value = withDelay(piece.delay, withTiming(320, { duration: 900, easing: Easing.in(Easing.quad) }));
+  }, []);
+
+  const style = useAnimatedStyle(() => ({
+    opacity: op.value,
+    transform: [{ translateY: ty.value }],
+  }));
+
+  return (
+    <Animated.View
+      style={[
+        {
+          position: "absolute",
+          top: 0,
+          left: `${piece.x}%`,
+          width: piece.size,
+          height: piece.size,
+          borderRadius: 2,
+          backgroundColor: piece.color,
+        },
+        style,
+      ]}
+    />
+  );
+}
 
 const CATEGORY_LABEL: Record<ProductCategory, string> = {
   fuel: "Fuel",
@@ -76,10 +163,13 @@ export default function ShopScreen() {
     purchases,
     consents,
     today,
+    checkout,
   } = useFoodLoop();
   const [cartOpen, setCartOpen] = useState(false);
   const [activeCat, setActiveCat] = useState<ProductCategory | "all">("all");
   const [activeTab, setActiveTab] = useState<"recs" | "bundles" | "catalog">("recs");
+  const [detailProduct, setDetailProduct] = useState<Product | null>(null);
+  const [konfettiActive, setKonfettiActive] = useState(false);
 
   const cartCount = useMemo(
     () => cart.reduce((s, l) => s + l.qty, 0),
@@ -118,8 +208,50 @@ export default function ShopScreen() {
   const topPad = Platform.OS === "web" ? 20 : insets.top;
   const bottomPad = Platform.OS === "web" ? 34 : 0;
 
+  const isPurchased = useCallback(
+    (id: string) => purchases.some((p) => p.productId === id),
+    [purchases],
+  );
+
+  const quickActivate = useCallback(
+    (product: Product) => {
+      addToCart(product.id);
+      const newPurchases = checkout(false);
+      setDetailProduct(null);
+      if (newPurchases.length > 0) {
+        setKonfettiActive(true);
+        showToast({
+          message: `${product.name} aktiviert`,
+          detail: product.takingTime ? `Dein Plan: ${product.takingTime}` : "Im Tagesablauf hinterlegt",
+          icon: "check-circle",
+        });
+      }
+    },
+    [addToCart, checkout],
+  );
+
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
+      <KonfettiOverlay active={konfettiActive} onDone={() => setKonfettiActive(false)} />
+      <ProductDetailSheet
+        product={detailProduct}
+        visible={detailProduct !== null}
+        inCart={detailProduct ? inCart(detailProduct.id) : false}
+        isPurchased={detailProduct ? isPurchased(detailProduct.id) : false}
+        onClose={() => setDetailProduct(null)}
+        onAddToCart={() => {
+          if (detailProduct) {
+            addToCart(detailProduct.id);
+            setDetailProduct(null);
+          }
+        }}
+        onActivate={() => {
+          if (detailProduct) quickActivate(detailProduct);
+        }}
+        pillarScoreBefore={
+          detailProduct ? Math.round(score.pillars[detailProduct.pillar].score) : 62
+        }
+      />
       <ScrollView
         contentContainerStyle={{
           paddingTop: topPad + 8,
@@ -246,9 +378,12 @@ export default function ShopScreen() {
                     <RecommendationCard
                       rec={rec}
                       inCart={inCart(rec.product.id)}
-                      onAdd={() => addToCart(rec.product.id)}
+                      onAdd={() => {
+                        addToCart(rec.product.id);
+                        setDetailProduct(rec.product);
+                      }}
                       onDismiss={() => dismissProduct(rec.product.id)}
-                      onOpen={() => router.push(`/product/${rec.product.id}`)}
+                      onOpen={() => setDetailProduct(rec.product)}
                       onFreeAlt={
                         rec.product.freeAlternative.route
                           ? () =>
@@ -302,6 +437,7 @@ export default function ShopScreen() {
               const savings = b.originalPriceCents - b.bundlePriceCents;
               const savingsPct = Math.round((savings / b.originalPriceCents) * 100);
               const locked = b.tierAccess !== "free";
+              const allPillars: PillarKey[] = ["recover", "move", "fuel", "mind"];
               return (
                 <Pressable
                   key={b.id}
@@ -345,22 +481,56 @@ export default function ShopScreen() {
                     {b.description}
                   </Text>
 
+                  {/* Pillar visualization bars */}
+                  <View style={[styles.pillarBarsWrap, { borderColor: c.border }]}>
+                    {allPillars.map((pk) => {
+                      const active = b.pillars.includes(pk);
+                      const pillarScore = Math.round(score.pillars[pk].score);
+                      const meta = PILLAR_META[pk];
+                      return (
+                        <View key={pk} style={styles.pillarBarRow}>
+                          <Feather
+                            name={meta.icon as any}
+                            size={11}
+                            color={active ? c.ink : c.g5}
+                          />
+                          <Text style={[styles.pillarBarLabel, { color: active ? c.secondary : c.g5 }]}>
+                            {meta.label.slice(0, 4)}
+                          </Text>
+                          <View style={[styles.pillarBarTrack, { backgroundColor: c.surfaceSunken }]}>
+                            <View
+                              style={[
+                                styles.pillarBarFill,
+                                {
+                                  width: `${pillarScore}%`,
+                                  backgroundColor: active ? c.ink : c.g5,
+                                },
+                              ]}
+                            />
+                            {active ? (
+                              <View
+                                style={[
+                                  styles.pillarBarBoost,
+                                  {
+                                    left: `${pillarScore}%`,
+                                    backgroundColor: withAlpha(c.ink, 0.3),
+                                    width: `${Math.min(10, 100 - pillarScore)}%`,
+                                  },
+                                ]}
+                              />
+                            ) : null}
+                          </View>
+                          <Text style={[styles.pillarBarScore, { color: active ? c.secondary : c.g5 }]}>
+                            {pillarScore}
+                          </Text>
+                        </View>
+                      );
+                    })}
+                  </View>
+
                   <View style={styles.bundlePillars}>
-                    {b.pillars.map((pk) => (
-                      <View
-                        key={pk}
-                        style={[
-                          styles.pillarPill,
-                          { borderColor: c.border, backgroundColor: c.surfaceSunken },
-                        ]}
-                      >
-                        <Text style={[styles.pillarPillTxt, { color: c.secondary }]}>
-                          {pk.charAt(0).toUpperCase() + pk.slice(1)}
-                        </Text>
-                      </View>
-                    ))}
                     <Text style={[styles.bundleCount, { color: c.tertiary }]}>
-                      {b.productIds.length} Produkte
+                      {b.productIds.length} Produkte · {b.pillars.length} Pillars
                     </Text>
                   </View>
 
@@ -463,7 +633,7 @@ export default function ShopScreen() {
                     product={p}
                     weakScore={weakScore}
                     inCart={inCart(p.id)}
-                    onOpen={() => router.push(`/product/${p.id}`)}
+                    onOpen={() => setDetailProduct(p)}
                     onAdd={() => addToCart(p.id)}
                   />
                 </View>
@@ -636,6 +806,48 @@ const styles = StyleSheet.create({
   },
   pillarPillTxt: { fontFamily: "Inter_500Medium", fontSize: 11 },
   bundleCount: { fontFamily: "Inter_400Regular", fontSize: 12, marginLeft: 2 },
+  pillarBarsWrap: {
+    marginTop: 10,
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 6,
+  },
+  pillarBarRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  pillarBarLabel: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 10,
+    width: 28,
+  },
+  pillarBarTrack: {
+    flex: 1,
+    height: 4,
+    borderRadius: 3,
+    overflow: "hidden",
+    position: "relative",
+  },
+  pillarBarFill: {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    height: "100%",
+    borderRadius: 3,
+  },
+  pillarBarBoost: {
+    position: "absolute",
+    top: 0,
+    height: "100%",
+    borderRadius: 3,
+  },
+  pillarBarScore: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 10,
+    width: 24,
+    textAlign: "right",
+  },
   bundlePriceRow: {
     flexDirection: "row",
     alignItems: "center",

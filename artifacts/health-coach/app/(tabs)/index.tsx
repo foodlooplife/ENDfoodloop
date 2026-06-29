@@ -14,11 +14,11 @@ import { LogoMark } from "@/components/Logo";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { ScoreHeroCard } from "@/components/ScoreHeroCard";
 import { tapFeedback, withAlpha } from "@/components/ui";
-import { useFoodLoop } from "@/context/FoodLoopContext";
+import { demoProducts, useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { useServerScore } from "@/hooks/useServerScore";
 import { serverScoreToScoreResult } from "@/lib/serverScoreAdapter";
-import { buildDailyOperatingPlan } from "@/lib/dailyPlan";
+import { buildDailyOperatingPlan, PurchasedScheduleItem } from "@/lib/dailyPlan";
 import { PILLAR_META } from "@/lib/scoreEngine";
 import { buildGreetingSubline } from "@/lib/todayCenter";
 import { PillarKey, WeatherContext } from "@/lib/types";
@@ -55,6 +55,8 @@ export default function HomeScreen() {
     healthProfile,
     checkin,
     weather: weatherState,
+    purchases,
+    shopRecommendations,
   } = useFoodLoop();
 
   const serverScoreRaw = useServerScore();
@@ -77,10 +79,41 @@ export default function HomeScreen() {
     [weatherState.status, weatherState.data],
   );
 
+  const purchasedSupplements = useMemo<PurchasedScheduleItem[]>(() => {
+    const purchasedIds = new Set(purchases.map((p) => p.productId));
+    return demoProducts
+      .filter(
+        (p) =>
+          purchasedIds.has(p.id) &&
+          p.active &&
+          !p.placeholder &&
+          p.category !== "hardware" &&
+          p.takingTime,
+      )
+      .map((p) => ({
+        id: p.id,
+        name: p.name,
+        dosageLabel: p.dosageLabel,
+        takingTime: p.takingTime,
+        usageInstructions: p.usageInstructions,
+        pillar: p.pillar,
+      }));
+  }, [purchases]);
+
   const plan = useMemo(
-    () => buildDailyOperatingPlan(today, history, score, profile.primaryGoal ?? "balanced", weatherCtx),
-    [today, history, score, profile.primaryGoal, weatherCtx],
+    () =>
+      buildDailyOperatingPlan(
+        today,
+        history,
+        score,
+        profile.primaryGoal ?? "balanced",
+        weatherCtx,
+        purchasedSupplements,
+      ),
+    [today, history, score, profile.primaryGoal, weatherCtx, purchasedSupplements],
   );
+
+  const topShopRec = useMemo(() => shopRecommendations[0] ?? null, [shopRecommendations]);
 
   const now = useMemo(() => new Date(), []);
 
@@ -221,6 +254,33 @@ export default function HomeScreen() {
               </Text>
             </View>
             <Feather name="chevron-right" size={16} color={c.tertiary} />
+          </Pressable>
+        ) : null}
+
+        {/* ── Shop Spotlight Banner ── */}
+        {topShopRec ? (
+          <Pressable
+            onPress={() => navigate("/(tabs)/shop")}
+            onPressIn={tapFeedback}
+            style={({ pressed }) => [
+              s.spotlightCard,
+              { backgroundColor: c.ink },
+              pressed && { opacity: 0.88 },
+            ]}
+          >
+            <View style={s.spotlightLeft}>
+              <Text style={s.spotlightEyebrow}>EMPFEHLUNG</Text>
+              <Text style={s.spotlightName} numberOfLines={1}>
+                {topShopRec.product.name}
+              </Text>
+              <Text style={s.spotlightReason} numberOfLines={2}>
+                {topShopRec.reason}
+              </Text>
+            </View>
+            <View style={[s.spotlightBtn, { borderColor: "rgba(255,255,255,0.25)" }]}>
+              <Text style={s.spotlightBtnTxt}>Shop</Text>
+              <Feather name="arrow-right" size={13} color="#fff" />
+            </View>
           </Pressable>
         ) : null}
 
@@ -447,6 +507,49 @@ const s = StyleSheet.create({
     marginTop: 2,
   },
 
+  spotlightCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: 20,
+    paddingVertical: 16,
+    paddingHorizontal: 18,
+    gap: 12,
+    marginTop: 14,
+    marginBottom: 4,
+  },
+  spotlightLeft: { flex: 1, gap: 3 },
+  spotlightEyebrow: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 10,
+    letterSpacing: 1.0,
+    color: "rgba(255,255,255,0.55)",
+  },
+  spotlightName: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 15,
+    letterSpacing: -0.2,
+    color: "#fff",
+  },
+  spotlightReason: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 12,
+    lineHeight: 16,
+    color: "rgba(255,255,255,0.65)",
+  },
+  spotlightBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingVertical: 8,
+    paddingHorizontal: 13,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  spotlightBtnTxt: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 13,
+    color: "#fff",
+  },
   coachCard: {
     flexDirection: "row",
     alignItems: "center",

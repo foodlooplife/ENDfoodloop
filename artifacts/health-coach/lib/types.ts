@@ -335,6 +335,11 @@ export interface Product {
   qualityScore?: number; // 0-100 internal curation score
   demoRating?: number; // 1-5 display star rating
   subscriptionAvailable?: boolean;
+  // Conversion-overhaul fields (Apple/Whoop-Stil)
+  dosageLabel?: string; // e.g. "400 mg"
+  takingTime?: string; // e.g. "20:00 Uhr" — used in Today schedule rows
+  mechanism?: string[]; // 1–3 sentences: how it works (claim-free)
+  faqItems?: { question: string; answer: string }[]; // product detail FAQ
 }
 
 /** A curated product bundle sold at a discount vs individual prices. */
