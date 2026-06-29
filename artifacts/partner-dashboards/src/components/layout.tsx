@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   Lock,
   LogOut,
+  UserCircle,
 } from "lucide-react";
 
 const ICONS: Record<string, React.ElementType> = {
@@ -88,6 +89,19 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 </Link>
               );
             })}
+            <Show when="signed-in">
+              <Link
+                href="/partner/profile"
+                className={`flex items-center gap-2 text-sm font-medium transition-colors ${
+                  location === "/partner/profile"
+                    ? "text-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <UserCircle className="w-4 h-4" />
+                Mein Profil
+              </Link>
+            </Show>
             <Show when="signed-in">
               <Link
                 href="/admin"

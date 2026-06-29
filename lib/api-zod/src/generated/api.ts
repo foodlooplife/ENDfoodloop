@@ -392,6 +392,105 @@ export const SubmitPartnerApplicationResponse = zod.object({
 
 
 /**
+ * Returns the public profile for the authenticated user's approved partner application. Returns 403 if the application is not in approved status.
+ * @summary Get the authenticated partner's public profile
+ */
+export const getPartnerProfileResponseAvailabilityItemDayOfWeekMin = 0;
+export const getPartnerProfileResponseAvailabilityItemDayOfWeekMax = 6;
+
+
+
+export const GetPartnerProfileResponse = zod.object({
+  "id": zod.string().uuid(),
+  "partnerType": zod.string(),
+  "companyName": zod.string(),
+  "city": zod.string(),
+  "country": zod.string(),
+  "website": zod.string().nullish(),
+  "instagram": zod.string().nullish(),
+  "supportedPillars": zod.array(zod.string()),
+  "logoUrl": zod.string().nullish().describe('URL of the partner\'s logo \/ avatar photo'),
+  "photoUrls": zod.array(zod.string()).describe('Up to 8 gallery photos'),
+  "publicBio": zod.string().nullish().describe('Public description shown on the partner card and profile page'),
+  "services": zod.array(zod.object({
+  "id": zod.string().describe('Client-assigned stable id (e.g. UUID or slug)'),
+  "name": zod.string().describe('Display name of the service (e.g. \"Personal Training 60 min\")'),
+  "description": zod.string().nullish().describe('Short description shown on the partner card'),
+  "durationMin": zod.number().nullish().describe('Session duration in minutes'),
+  "priceEur": zod.number().nullish().describe('Price in EUR (null = on request)')
+})).describe('List of offered services with optional pricing'),
+  "availability": zod.array(zod.object({
+  "dayOfWeek": zod.number().min(getPartnerProfileResponseAvailabilityItemDayOfWeekMin).max(getPartnerProfileResponseAvailabilityItemDayOfWeekMax).describe('ISO day of week (0 = Monday … 6 = Sunday)'),
+  "openTime": zod.string().describe('Opening time in HH:MM format (e.g. 07:00)'),
+  "closeTime": zod.string().describe('Closing time in HH:MM format (e.g. 21:00)')
+})).describe('Weekly availability windows'),
+  "profileCompletedAt": zod.coerce.date().nullish().describe('Timestamp when the partner marked their profile as complete'),
+  "approvedAt": zod.coerce.date().nullish()
+}).describe('Public-facing profile for an approved FoodLoop partner. Contains only the fields that are visible to users in the Connect tab.')
+
+
+/**
+ * Saves profile fields (logo, photos, bio, services, availability) for the authenticated user's approved partner application. Only approved partners may call this endpoint.
+ * @summary Update the authenticated partner's public profile
+ */
+export const updatePartnerProfileBodyAvailabilityItemDayOfWeekMin = 0;
+export const updatePartnerProfileBodyAvailabilityItemDayOfWeekMax = 6;
+
+
+
+export const UpdatePartnerProfileBody = zod.object({
+  "logoUrl": zod.string().nullish(),
+  "photoUrls": zod.array(zod.string()).optional(),
+  "publicBio": zod.string().nullish(),
+  "services": zod.array(zod.object({
+  "id": zod.string().describe('Client-assigned stable id (e.g. UUID or slug)'),
+  "name": zod.string().describe('Display name of the service (e.g. \"Personal Training 60 min\")'),
+  "description": zod.string().nullish().describe('Short description shown on the partner card'),
+  "durationMin": zod.number().nullish().describe('Session duration in minutes'),
+  "priceEur": zod.number().nullish().describe('Price in EUR (null = on request)')
+})).optional(),
+  "availability": zod.array(zod.object({
+  "dayOfWeek": zod.number().min(updatePartnerProfileBodyAvailabilityItemDayOfWeekMin).max(updatePartnerProfileBodyAvailabilityItemDayOfWeekMax).describe('ISO day of week (0 = Monday … 6 = Sunday)'),
+  "openTime": zod.string().describe('Opening time in HH:MM format (e.g. 07:00)'),
+  "closeTime": zod.string().describe('Closing time in HH:MM format (e.g. 21:00)')
+})).optional()
+}).describe('Fields an approved partner can update on their public profile.')
+
+export const updatePartnerProfileResponseAvailabilityItemDayOfWeekMin = 0;
+export const updatePartnerProfileResponseAvailabilityItemDayOfWeekMax = 6;
+
+
+
+export const UpdatePartnerProfileResponse = zod.object({
+  "id": zod.string().uuid(),
+  "partnerType": zod.string(),
+  "companyName": zod.string(),
+  "city": zod.string(),
+  "country": zod.string(),
+  "website": zod.string().nullish(),
+  "instagram": zod.string().nullish(),
+  "supportedPillars": zod.array(zod.string()),
+  "logoUrl": zod.string().nullish().describe('URL of the partner\'s logo \/ avatar photo'),
+  "photoUrls": zod.array(zod.string()).describe('Up to 8 gallery photos'),
+  "publicBio": zod.string().nullish().describe('Public description shown on the partner card and profile page'),
+  "services": zod.array(zod.object({
+  "id": zod.string().describe('Client-assigned stable id (e.g. UUID or slug)'),
+  "name": zod.string().describe('Display name of the service (e.g. \"Personal Training 60 min\")'),
+  "description": zod.string().nullish().describe('Short description shown on the partner card'),
+  "durationMin": zod.number().nullish().describe('Session duration in minutes'),
+  "priceEur": zod.number().nullish().describe('Price in EUR (null = on request)')
+})).describe('List of offered services with optional pricing'),
+  "availability": zod.array(zod.object({
+  "dayOfWeek": zod.number().min(updatePartnerProfileResponseAvailabilityItemDayOfWeekMin).max(updatePartnerProfileResponseAvailabilityItemDayOfWeekMax).describe('ISO day of week (0 = Monday … 6 = Sunday)'),
+  "openTime": zod.string().describe('Opening time in HH:MM format (e.g. 07:00)'),
+  "closeTime": zod.string().describe('Closing time in HH:MM format (e.g. 21:00)')
+})).describe('Weekly availability windows'),
+  "profileCompletedAt": zod.coerce.date().nullish().describe('Timestamp when the partner marked their profile as complete'),
+  "approvedAt": zod.coerce.date().nullish()
+}).describe('Public-facing profile for an approved FoodLoop partner. Contains only the fields that are visible to users in the Connect tab.')
+
+
+/**
  * Returns the most recent application for the authenticated user.
  * @summary Get the current user's partner application status
  */

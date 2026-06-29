@@ -524,6 +524,85 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /partner/profile:
+    get:
+      operationId: getPartnerProfile
+      tags: [partner]
+      summary: Get the authenticated partner's public profile
+      description: >-
+        Returns the public profile for the authenticated user's approved partner
+        application. Returns 403 if the application is not in approved status.
+      responses:
+        "200":
+          description: Partner profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerProfile"
+        "403":
+          description: Partner application not approved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No partner application found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    put:
+      operationId: updatePartnerProfile
+      tags: [partner]
+      summary: Update the authenticated partner's public profile
+      description: >-
+        Saves profile fields (logo, photos, bio, services, availability) for the
+        authenticated user's approved partner application. Only approved partners
+        may call this endpoint.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePartnerProfileInput"
+      responses:
+        "200":
+          description: Updated partner profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerProfile"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Partner application not approved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No partner application found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /partner/my-application:
     get:
       operationId: getMyPartnerApplication
@@ -4081,3 +4160,140 @@ components:
         - id
         - status
         - updatedAt
+
+    PartnerService:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Client-assigned stable id (e.g. UUID or slug)
+        name:
+          type: string
+          description: Display name of the service (e.g. "Personal Training 60 min")
+        description:
+          type: string
+          nullable: true
+          description: Short description shown on the partner card
+        durationMin:
+          type: integer
+          nullable: true
+          description: Session duration in minutes
+        priceEur:
+          type: number
+          nullable: true
+          description: Price in EUR (null = on request)
+      required:
+        - id
+        - name
+
+    PartnerAvailabilityWindow:
+      type: object
+      properties:
+        dayOfWeek:
+          type: integer
+          minimum: 0
+          maximum: 6
+          description: ISO day of week (0 = Monday … 6 = Sunday)
+        openTime:
+          type: string
+          description: "Opening time in HH:MM format (e.g. 07:00)"
+        closeTime:
+          type: string
+          description: "Closing time in HH:MM format (e.g. 21:00)"
+      required:
+        - dayOfWeek
+        - openTime
+        - closeTime
+
+    PartnerProfile:
+      type: object
+      description: >-
+        Public-facing profile for an approved FoodLoop partner. Contains only
+        the fields that are visible to users in the Connect tab.
+      properties:
+        id:
+          type: string
+          format: uuid
+        partnerType:
+          type: string
+        companyName:
+          type: string
+        city:
+          type: string
+        country:
+          type: string
+        website:
+          type: string
+          nullable: true
+        instagram:
+          type: string
+          nullable: true
+        supportedPillars:
+          type: array
+          items:
+            type: string
+        logoUrl:
+          type: string
+          nullable: true
+          description: URL of the partner's logo / avatar photo
+        photoUrls:
+          type: array
+          items:
+            type: string
+          description: Up to 8 gallery photos
+        publicBio:
+          type: string
+          nullable: true
+          description: Public description shown on the partner card and profile page
+        services:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartnerService"
+          description: List of offered services with optional pricing
+        availability:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartnerAvailabilityWindow"
+          description: Weekly availability windows
+        profileCompletedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Timestamp when the partner marked their profile as complete
+        approvedAt:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+        - id
+        - partnerType
+        - companyName
+        - city
+        - country
+        - supportedPillars
+        - photoUrls
+        - services
+        - availability
+
+    UpdatePartnerProfileInput:
+      type: object
+      description: Fields an approved partner can update on their public profile.
+      properties:
+        logoUrl:
+          type: string
+          nullable: true
+        photoUrls:
+          type: array
+          items:
+            type: string
+        publicBio:
+          type: string
+          nullable: true
+        services:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartnerService"
+        availability:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartnerAvailabilityWindow"

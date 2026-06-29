@@ -115,6 +115,14 @@ export const partnerApplicationsTable = pgTable("partner_applications", {
   complianceAccepted: boolean("compliance_accepted").notNull().default(false),
   termsAccepted: boolean("terms_accepted").notNull().default(false),
 
+  // Profile fields (filled in by approved partners via the dashboard)
+  profileLogoUrl: text("profile_logo_url"),
+  profilePhotoUrls: text("profile_photo_urls").notNull().default("[]"),
+  profilePublicBio: text("profile_public_bio"),
+  profileServices: text("profile_services").notNull().default("[]"),
+  profileAvailability: text("profile_availability").notNull().default("[]"),
+  profileCompletedAt: timestamp("profile_completed_at", { withTimezone: true }),
+
   // Review metadata
   submittedAt: timestamp("submitted_at", { withTimezone: true }),
   reviewedAt: timestamp("reviewed_at", { withTimezone: true }),

@@ -1,7 +1,203 @@
 import { Router, type IRouter } from "express";
+import { desc, eq } from "drizzle-orm";
+import { db, partnerApplicationsTable } from "@workspace/db";
+import {
+  UpdatePartnerProfileBody,
+  GetPartnerProfileResponse,
+  UpdatePartnerProfileResponse,
+} from "@workspace/api-zod";
+import { requireAuth } from "../lib/auth";
+import { writeAudit } from "../lib/audit";
+import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
 
-// Endpoints for the partner area are added in their dedicated follow-up tasks.
+// All partner routes require auth
+router.use(requireAuth);
+
+// ─── Helpers ────────────────────────────────────────────────────────────────
+
+type PartnerApp = typeof partnerApplicationsTable.$inferSelect;
+
+function parseJsonArray<T>(raw: string | null | undefined): T[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as T[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function toProfileResponse(app: PartnerApp) {
+  const pillars = parseJsonArray<string>(app.supportedPillars);
+  const photoUrls = parseJsonArray<string>(app.profilePhotoUrls);
+  const services = parseJsonArray<object>(app.profileServices);
+  const availability = parseJsonArray<object>(app.profileAvailability);
+
+  return {
+    id: app.id,
+    partnerType: app.partnerType,
+    companyName: app.companyName,
+    city: app.city,
+    country: app.country,
+    website: app.website ?? null,
+    instagram: app.instagram ?? null,
+    supportedPillars: pillars,
+    logoUrl: app.profileLogoUrl ?? null,
+    photoUrls,
+    publicBio: app.profilePublicBio ?? null,
+    services,
+    availability,
+    profileCompletedAt: app.profileCompletedAt?.toISOString() ?? null,
+    approvedAt: app.approvedAt?.toISOString() ?? null,
+  };
+}
+
+/** Derive completeness: how many of the 5 key profile sections are filled. */
+function computeCompleteness(app: PartnerApp): {
+  score: number;
+  total: number;
+  missing: string[];
+} {
+  const photoUrls = parseJsonArray<string>(app.profilePhotoUrls);
+  const services = parseJsonArray<object>(app.profileServices);
+  const availability = parseJsonArray<object>(app.profileAvailability);
+
+  const checks: Array<{ label: string; ok: boolean }> = [
+    { label: "Logo", ok: !!app.profileLogoUrl },
+    { label: "Öffentliche Beschreibung", ok: !!app.profilePublicBio?.trim() },
+    { label: "Fotos", ok: photoUrls.length > 0 },
+    { label: "Angebote", ok: services.length > 0 },
+    { label: "Verfügbarkeit", ok: availability.length > 0 },
+  ];
+
+  const done = checks.filter((c) => c.ok);
+  return {
+    score: done.length,
+    total: checks.length,
+    missing: checks.filter((c) => !c.ok).map((c) => c.label),
+  };
+}
+
+// ─── GET /api/partner/profile ────────────────────────────────────────────────
+
+router.get("/profile", async (req, res) => {
+  const user = req.dbUser!;
+
+  const apps = await db
+    .select()
+    .from(partnerApplicationsTable)
+    .where(eq(partnerApplicationsTable.userId, user.id))
+    .orderBy(desc(partnerApplicationsTable.createdAt))
+    .limit(1);
+
+  if (!apps.length) {
+    res.status(404).json({ error: "No partner application found" });
+    return;
+  }
+
+  const app = apps[0];
+
+  if (app.status !== "approved") {
+    res.status(403).json({ error: "Partner application not approved" });
+    return;
+  }
+
+  const profile = toProfileResponse(app);
+  const completeness = computeCompleteness(app);
+
+  res.json({ ...profile, completeness });
+});
+
+// ─── PUT /api/partner/profile ─────────────────────────────────────────────────
+
+router.put("/profile", async (req, res) => {
+  const user = req.dbUser!;
+
+  const apps = await db
+    .select()
+    .from(partnerApplicationsTable)
+    .where(eq(partnerApplicationsTable.userId, user.id))
+    .orderBy(desc(partnerApplicationsTable.createdAt))
+    .limit(1);
+
+  if (!apps.length) {
+    res.status(404).json({ error: "No partner application found" });
+    return;
+  }
+
+  const app = apps[0];
+
+  if (app.status !== "approved") {
+    res.status(403).json({ error: "Partner application not approved" });
+    return;
+  }
+
+  const parsed = UpdatePartnerProfileBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const body = parsed.data;
+  const now = new Date();
+
+  // Determine if this update completes the profile for the first time
+  const wasComplete = !!app.profileCompletedAt;
+  const willBeComplete = !!(
+    (body.logoUrl ?? app.profileLogoUrl) &&
+    (body.publicBio ?? app.profilePublicBio)?.trim() &&
+    ((body.photoUrls ?? parseJsonArray(app.profilePhotoUrls)).length > 0) &&
+    ((body.services ?? parseJsonArray(app.profileServices)).length > 0) &&
+    ((body.availability ?? parseJsonArray(app.profileAvailability)).length > 0)
+  );
+
+  const updateValues: Partial<PartnerApp> & { updatedAt: Date } = {
+    updatedAt: now,
+  };
+
+  if (body.logoUrl !== undefined) {
+    updateValues.profileLogoUrl = body.logoUrl ?? null;
+  }
+  if (body.photoUrls !== undefined) {
+    updateValues.profilePhotoUrls = JSON.stringify(body.photoUrls.slice(0, 8));
+  }
+  if (body.publicBio !== undefined) {
+    updateValues.profilePublicBio = body.publicBio ?? null;
+  }
+  if (body.services !== undefined) {
+    updateValues.profileServices = JSON.stringify(body.services);
+  }
+  if (body.availability !== undefined) {
+    updateValues.profileAvailability = JSON.stringify(body.availability);
+  }
+  if (!wasComplete && willBeComplete) {
+    updateValues.profileCompletedAt = now;
+  }
+
+  const [updated] = await db
+    .update(partnerApplicationsTable)
+    .set(updateValues)
+    .where(eq(partnerApplicationsTable.id, app.id))
+    .returning();
+
+  void writeAudit(user.id, "partner_profile_updated", app.id, {
+    companyName: app.companyName,
+    profileCompleted: !wasComplete && willBeComplete,
+  });
+
+  if (!wasComplete && willBeComplete) {
+    logger.info(
+      { applicationId: app.id, companyName: app.companyName },
+      "Partner profile completed",
+    );
+  }
+
+  const profile = toProfileResponse(updated);
+  const completeness = computeCompleteness(updated);
+
+  res.json({ ...profile, completeness });
+});
 
 export default router;

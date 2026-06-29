@@ -1072,6 +1072,70 @@ export interface PartnerApplicationActionResponse {
   updatedAt: string;
 }
 
+export interface PartnerService {
+  /** Client-assigned stable id (e.g. UUID or slug) */
+  id: string;
+  /** Display name of the service (e.g. "Personal Training 60 min") */
+  name: string;
+  /** Short description shown on the partner card */
+  description?: string | null;
+  /** Session duration in minutes */
+  durationMin?: number | null;
+  /** Price in EUR (null = on request) */
+  priceEur?: number | null;
+}
+
+export interface PartnerAvailabilityWindow {
+  /**
+     * ISO day of week (0 = Monday … 6 = Sunday)
+     * @minimum 0
+     * @maximum 6
+     */
+  dayOfWeek: number;
+  /** Opening time in HH:MM format (e.g. 07:00) */
+  openTime: string;
+  /** Closing time in HH:MM format (e.g. 21:00) */
+  closeTime: string;
+}
+
+/**
+ * Public-facing profile for an approved FoodLoop partner. Contains only the fields that are visible to users in the Connect tab.
+ */
+export interface PartnerProfile {
+  id: string;
+  partnerType: string;
+  companyName: string;
+  city: string;
+  country: string;
+  website?: string | null;
+  instagram?: string | null;
+  supportedPillars: string[];
+  /** URL of the partner's logo / avatar photo */
+  logoUrl?: string | null;
+  /** Up to 8 gallery photos */
+  photoUrls: string[];
+  /** Public description shown on the partner card and profile page */
+  publicBio?: string | null;
+  /** List of offered services with optional pricing */
+  services: PartnerService[];
+  /** Weekly availability windows */
+  availability: PartnerAvailabilityWindow[];
+  /** Timestamp when the partner marked their profile as complete */
+  profileCompletedAt?: string | null;
+  approvedAt?: string | null;
+}
+
+/**
+ * Fields an approved partner can update on their public profile.
+ */
+export interface UpdatePartnerProfileInput {
+  logoUrl?: string | null;
+  photoUrls?: string[];
+  publicBio?: string | null;
+  services?: PartnerService[];
+  availability?: PartnerAvailabilityWindow[];
+}
+
 export type ListContentReportsParams = {
 status?: ListContentReportsStatus;
 };

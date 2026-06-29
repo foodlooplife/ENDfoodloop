@@ -28,6 +28,7 @@ import PhysioDashboardPage from "@/pages/physio";
 import AdminPage from "@/pages/admin";
 import PartnerApplyPage from "@/pages/partner-apply";
 import PartnerStatusPage from "@/pages/partner-status";
+import PartnerProfilePage from "@/pages/partner-profile";
 import { Layout } from "@/components/layout";
 
 const clerkPubKey = publishableKeyFromHost(
@@ -212,6 +213,11 @@ function ClerkProviderWithRoutes() {
 
             <Route path="/partner/apply" component={PartnerApplyPage} />
             <Route path="/partner/status" component={PartnerStatusPage} />
+            <Route path="/partner/profile">
+              <Layout>
+                <PartnerProfilePage />
+              </Layout>
+            </Route>
 
             <Route component={NotFound} />
           </Switch>

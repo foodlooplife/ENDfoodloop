@@ -64,6 +64,7 @@ import type {
   PartnerApplicationActionResponse,
   PartnerApplicationDetail,
   PartnerApplicationSummary,
+  PartnerProfile,
   PartnerRecommendation,
   PillarProtocolResponse,
   PortalRequest,
@@ -88,6 +89,7 @@ import type {
   SetFeatureFlagRequest,
   SubmitPartnerInput,
   TriggerRewardRequest,
+  UpdatePartnerProfileInput,
   UpdatePrivacyRequestRequest,
   UpdateUserRequest,
   UpgradeRequiredResponse,
@@ -1329,6 +1331,155 @@ export const useSubmitPartnerApplication = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getSubmitPartnerApplicationMutationOptions(options));
+    }
+
+export const getGetPartnerProfileUrl = () => {
+
+
+
+
+  return `/api/partner/profile`
+}
+
+/**
+ * Returns the public profile for the authenticated user's approved partner application. Returns 403 if the application is not in approved status.
+ * @summary Get the authenticated partner's public profile
+ */
+export const getPartnerProfile = async ( options?: RequestInit): Promise<PartnerProfile> => {
+
+  return customFetch<PartnerProfile>(getGetPartnerProfileUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPartnerProfileQueryKey = () => {
+    return [
+    `/api/partner/profile`
+    ] as const;
+    }
+
+
+export const getGetPartnerProfileQueryOptions = <TData = Awaited<ReturnType<typeof getPartnerProfile>>, TError = ErrorType<ErrorResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPartnerProfile>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPartnerProfileQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPartnerProfile>>> = ({ signal }) => getPartnerProfile({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPartnerProfile>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPartnerProfileQueryResult = NonNullable<Awaited<ReturnType<typeof getPartnerProfile>>>
+export type GetPartnerProfileQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Get the authenticated partner's public profile
+ */
+
+export function useGetPartnerProfile<TData = Awaited<ReturnType<typeof getPartnerProfile>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPartnerProfile>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPartnerProfileQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdatePartnerProfileUrl = () => {
+
+
+
+
+  return `/api/partner/profile`
+}
+
+/**
+ * Saves profile fields (logo, photos, bio, services, availability) for the authenticated user's approved partner application. Only approved partners may call this endpoint.
+ * @summary Update the authenticated partner's public profile
+ */
+export const updatePartnerProfile = async (updatePartnerProfileInput: UpdatePartnerProfileInput, options?: RequestInit): Promise<PartnerProfile> => {
+
+  return customFetch<PartnerProfile>(getUpdatePartnerProfileUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(updatePartnerProfileInput)
+  }
+);}
+
+
+
+
+export const getUpdatePartnerProfileMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePartnerProfile>>, TError,{data: BodyType<UpdatePartnerProfileInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updatePartnerProfile>>, TError,{data: BodyType<UpdatePartnerProfileInput>}, TContext> => {
+
+const mutationKey = ['updatePartnerProfile'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updatePartnerProfile>>, {data: BodyType<UpdatePartnerProfileInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  updatePartnerProfile(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdatePartnerProfileMutationResult = NonNullable<Awaited<ReturnType<typeof updatePartnerProfile>>>
+    export type UpdatePartnerProfileMutationBody = BodyType<UpdatePartnerProfileInput>
+    export type UpdatePartnerProfileMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Update the authenticated partner's public profile
+ */
+export const useUpdatePartnerProfile = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePartnerProfile>>, TError,{data: BodyType<UpdatePartnerProfileInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updatePartnerProfile>>,
+        TError,
+        {data: BodyType<UpdatePartnerProfileInput>},
+        TContext
+      > => {
+      return useMutation(getUpdatePartnerProfileMutationOptions(options));
     }
 
 export const getGetMyPartnerApplicationUrl = () => {

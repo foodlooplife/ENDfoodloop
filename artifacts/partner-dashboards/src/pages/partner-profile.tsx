@@ -1,0 +1,704 @@
+import { useState, useCallback } from "react";
+import { useLocation } from "wouter";
+import { useUser } from "@clerk/react";
+import {
+  useGetPartnerProfile,
+  useUpdatePartnerProfile,
+  getGetPartnerProfileQueryKey,
+  type PartnerProfile,
+  type PartnerService,
+  type PartnerAvailabilityWindow,
+} from "@workspace/api-client-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { useToast } from "@/hooks/use-toast";
+import {
+  CheckCircle,
+  Circle,
+  Plus,
+  Trash2,
+  ImageIcon,
+  Clock,
+  Euro,
+  ChevronRight,
+  ArrowLeft,
+} from "lucide-react";
+
+// ─── Types ───────────────────────────────────────────────────────────────────
+
+type ProfileWithCompleteness = PartnerProfile & {
+  completeness: { score: number; total: number; missing: string[] };
+};
+
+// ─── Constants ───────────────────────────────────────────────────────────────
+
+const DAY_LABELS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+const DAY_LABELS_LONG = [
+  "Montag",
+  "Dienstag",
+  "Mittwoch",
+  "Donnerstag",
+  "Freitag",
+  "Samstag",
+  "Sonntag",
+];
+
+// ─── Sub-components ──────────────────────────────────────────────────────────
+
+function CompletenessBar({
+  score,
+  total,
+  missing,
+}: {
+  score: number;
+  total: number;
+  missing: string[];
+}) {
+  const pct = Math.round((score / total) * 100);
+  const isComplete = score === total;
+
+  return (
+    <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+      <div className="flex items-center justify-between mb-3">
+        <h3 className="text-sm font-semibold text-gray-700">
+          Profil-Vollständigkeit
+        </h3>
+        <span
+          className={`text-sm font-bold ${isComplete ? "text-black" : "text-gray-500"}`}
+        >
+          {pct} %
+        </span>
+      </div>
+
+      <div className="h-2 w-full rounded-full bg-gray-100 overflow-hidden mb-4">
+        <div
+          className="h-2 rounded-full bg-black transition-all duration-500"
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+
+      {isComplete ? (
+        <div className="flex items-center gap-2 text-sm text-black font-medium">
+          <CheckCircle className="h-4 w-4" />
+          Profil vollständig — sichtbar im FoodLoop Connect
+        </div>
+      ) : (
+        <div className="space-y-1.5">
+          {missing.map((m) => (
+            <div
+              key={m}
+              className="flex items-center gap-2 text-sm text-gray-500"
+            >
+              <Circle className="h-3.5 w-3.5 shrink-0" />
+              {m} fehlt noch
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SectionCard({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm space-y-4">
+      <h3 className="text-sm font-semibold text-gray-700">{title}</h3>
+      {children}
+    </div>
+  );
+}
+
+function ServiceRow({
+  service,
+  onChange,
+  onRemove,
+}: {
+  service: PartnerService;
+  onChange: (s: PartnerService) => void;
+  onRemove: () => void;
+}) {
+  return (
+    <div className="rounded-xl border border-gray-100 bg-gray-50 p-3 space-y-2">
+      <div className="flex items-start gap-2">
+        <Input
+          placeholder="Name des Angebots"
+          value={service.name}
+          onChange={(e) => onChange({ ...service, name: e.target.value })}
+          className="flex-1 h-8 text-sm"
+        />
+        <button
+          type="button"
+          onClick={onRemove}
+          className="text-gray-400 hover:text-gray-700 mt-1 shrink-0"
+        >
+          <Trash2 className="h-4 w-4" />
+        </button>
+      </div>
+      <Input
+        placeholder="Kurze Beschreibung (optional)"
+        value={service.description ?? ""}
+        onChange={(e) =>
+          onChange({ ...service, description: e.target.value || null })
+        }
+        className="h-8 text-sm"
+      />
+      <div className="flex gap-2">
+        <div className="relative flex-1">
+          <Clock className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
+          <Input
+            type="number"
+            placeholder="Dauer (Min.)"
+            value={service.durationMin ?? ""}
+            onChange={(e) =>
+              onChange({
+                ...service,
+                durationMin: e.target.value
+                  ? parseInt(e.target.value, 10)
+                  : null,
+              })
+            }
+            className="h-8 text-sm pl-7"
+            min={0}
+          />
+        </div>
+        <div className="relative flex-1">
+          <Euro className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
+          <Input
+            type="number"
+            placeholder="Preis (€, leer = auf Anfrage)"
+            value={service.priceEur ?? ""}
+            onChange={(e) =>
+              onChange({
+                ...service,
+                priceEur: e.target.value
+                  ? parseFloat(e.target.value)
+                  : null,
+              })
+            }
+            className="h-8 text-sm pl-7"
+            min={0}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AvailabilityEditor({
+  value,
+  onChange,
+}: {
+  value: PartnerAvailabilityWindow[];
+  onChange: (v: PartnerAvailabilityWindow[]) => void;
+}) {
+  const toggleDay = (day: number) => {
+    const exists = value.find((w) => w.dayOfWeek === day);
+    if (exists) {
+      onChange(value.filter((w) => w.dayOfWeek !== day));
+    } else {
+      const sorted = [...value, { dayOfWeek: day, openTime: "08:00", closeTime: "18:00" }].sort(
+        (a, b) => a.dayOfWeek - b.dayOfWeek,
+      );
+      onChange(sorted);
+    }
+  };
+
+  const updateWindow = (
+    day: number,
+    field: "openTime" | "closeTime",
+    val: string,
+  ) => {
+    onChange(
+      value.map((w) => (w.dayOfWeek === day ? { ...w, [field]: val } : w)),
+    );
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="flex gap-1.5">
+        {DAY_LABELS.map((label, idx) => {
+          const active = value.some((w) => w.dayOfWeek === idx);
+          return (
+            <button
+              key={idx}
+              type="button"
+              onClick={() => toggleDay(idx)}
+              className={`w-9 h-9 rounded-lg text-xs font-semibold border transition-colors ${
+                active
+                  ? "bg-black text-white border-black"
+                  : "bg-white text-gray-500 border-gray-200 hover:border-gray-400"
+              }`}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
+
+      {value.length > 0 && (
+        <div className="space-y-2">
+          {value.map((w) => (
+            <div
+              key={w.dayOfWeek}
+              className="flex items-center gap-2 text-sm"
+            >
+              <span className="w-20 text-gray-600 font-medium shrink-0">
+                {DAY_LABELS_LONG[w.dayOfWeek]}
+              </span>
+              <Input
+                type="time"
+                value={w.openTime}
+                onChange={(e) =>
+                  updateWindow(w.dayOfWeek, "openTime", e.target.value)
+                }
+                className="h-7 w-28 text-xs"
+              />
+              <span className="text-gray-400">–</span>
+              <Input
+                type="time"
+                value={w.closeTime}
+                onChange={(e) =>
+                  updateWindow(w.dayOfWeek, "closeTime", e.target.value)
+                }
+                className="h-7 w-28 text-xs"
+              />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {value.length === 0 && (
+        <p className="text-xs text-gray-400">
+          Wähle die Wochentage aus, an denen du verfügbar bist.
+        </p>
+      )}
+    </div>
+  );
+}
+
+// ─── Main page ───────────────────────────────────────────────────────────────
+
+export default function PartnerProfilePage() {
+  const { isSignedIn, isLoaded } = useUser();
+  const [, navigate] = useLocation();
+  const { toast } = useToast();
+
+  const {
+    data: profile,
+    isLoading,
+    error,
+    refetch,
+  } = useGetPartnerProfile({
+    query: {
+      queryKey: getGetPartnerProfileQueryKey(),
+      enabled: isLoaded && isSignedIn === true,
+      retry: false,
+    },
+  }) as {
+    data: ProfileWithCompleteness | undefined;
+    isLoading: boolean;
+    error: { status?: number } | null;
+    refetch: () => void;
+  };
+
+  const { mutate: saveProfile, isPending: isSaving } =
+    useUpdatePartnerProfile();
+
+  const [logoUrl, setLogoUrl] = useState<string>("");
+  const [photoInput, setPhotoInput] = useState("");
+  const [photoUrls, setPhotoUrls] = useState<string[]>([]);
+  const [publicBio, setPublicBio] = useState("");
+  const [services, setServices] = useState<PartnerService[]>([]);
+  const [availability, setAvailability] = useState<PartnerAvailabilityWindow[]>(
+    [],
+  );
+  const [initialized, setInitialized] = useState(false);
+
+  // Seed local state once from server data
+  if (profile && !initialized) {
+    setLogoUrl(profile.logoUrl ?? "");
+    setPhotoUrls(profile.photoUrls ?? []);
+    setPublicBio(profile.publicBio ?? "");
+    setServices(profile.services ?? []);
+    setAvailability(profile.availability ?? []);
+    setInitialized(true);
+  }
+
+  const addService = useCallback(() => {
+    setServices((prev) => [
+      ...prev,
+      { id: crypto.randomUUID(), name: "", description: null, durationMin: null, priceEur: null },
+    ]);
+  }, []);
+
+  const updateService = useCallback((idx: number, s: PartnerService) => {
+    setServices((prev) => prev.map((item, i) => (i === idx ? s : item)));
+  }, []);
+
+  const removeService = useCallback((idx: number) => {
+    setServices((prev) => prev.filter((_, i) => i !== idx));
+  }, []);
+
+  const addPhoto = () => {
+    const url = photoInput.trim();
+    if (!url) return;
+    setPhotoUrls((prev) => [...prev.slice(0, 7), url]);
+    setPhotoInput("");
+  };
+
+  const removePhoto = (idx: number) => {
+    setPhotoUrls((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  const handleSave = () => {
+    const validServices = services.filter((s) => s.name.trim());
+    saveProfile(
+      {
+        data: {
+          logoUrl: logoUrl.trim() || null,
+          photoUrls,
+          publicBio: publicBio.trim() || null,
+          services: validServices,
+          availability,
+        },
+      },
+      {
+        onSuccess: () => {
+          void refetch();
+          toast({
+            title: "Profil gespeichert",
+            description: "Deine Änderungen wurden übernommen.",
+          });
+        },
+        onError: () => {
+          toast({
+            title: "Fehler beim Speichern",
+            description: "Bitte versuche es erneut.",
+            variant: "destructive",
+          });
+        },
+      },
+    );
+  };
+
+  // ── Auth / loading guards ──────────────────────────────────────────────────
+
+  if (!isLoaded) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <div className="h-6 w-6 rounded-full border-2 border-black border-t-transparent animate-spin" />
+      </div>
+    );
+  }
+
+  if (!isSignedIn) {
+    return (
+      <div className="max-w-lg mx-auto py-20 text-center">
+        <p className="text-gray-500 mb-4">
+          Bitte melde dich an, um dein Profil zu bearbeiten.
+        </p>
+        <Button
+          onClick={() => navigate("/sign-in")}
+          className="bg-black text-white hover:bg-gray-800"
+        >
+          Anmelden
+        </Button>
+      </div>
+    );
+  }
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <div className="h-6 w-6 rounded-full border-2 border-black border-t-transparent animate-spin" />
+      </div>
+    );
+  }
+
+  if (error) {
+    const status = (error as { status?: number }).status;
+    if (status === 403) {
+      return (
+        <div className="max-w-lg mx-auto py-20 text-center">
+          <div className="w-14 h-14 rounded-full border-2 border-gray-200 flex items-center justify-center text-2xl mx-auto mb-5">
+            ⏳
+          </div>
+          <h1 className="text-xl font-bold mb-2">Profil noch nicht freigeschaltet</h1>
+          <p className="text-gray-500 text-sm mb-6">
+            Das Profil-Dashboard ist erst nach Genehmigung deiner Bewerbung
+            zugänglich. Du wirst per E-Mail benachrichtigt.
+          </p>
+          <Button
+            variant="outline"
+            className="border-black"
+            onClick={() => navigate("/")}
+          >
+            Zur Startseite
+          </Button>
+        </div>
+      );
+    }
+    if (status === 404) {
+      return (
+        <div className="max-w-lg mx-auto py-20 text-center">
+          <h1 className="text-xl font-bold mb-2">Keine Bewerbung gefunden</h1>
+          <p className="text-gray-500 text-sm mb-6">
+            Du hast noch keine Partner-Bewerbung eingereicht.
+          </p>
+          <Button
+            onClick={() => navigate("/partner/apply")}
+            className="bg-black text-white hover:bg-gray-800"
+          >
+            Jetzt bewerben
+          </Button>
+        </div>
+      );
+    }
+
+    return (
+      <div className="max-w-lg mx-auto py-20 text-center">
+        <p className="text-gray-500">Fehler beim Laden. Bitte neu laden.</p>
+      </div>
+    );
+  }
+
+  if (!profile) return null;
+
+  const completeness = profile.completeness ?? {
+    score: 0,
+    total: 5,
+    missing: [],
+  };
+
+  return (
+    <div className="max-w-2xl mx-auto py-8 space-y-6">
+      {/* Header */}
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <button
+            type="button"
+            onClick={() => navigate("/")}
+            className="flex items-center gap-1.5 text-sm text-gray-400 hover:text-gray-700 mb-3 transition-colors"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Dashboard
+          </button>
+          <h1 className="text-2xl font-bold tracking-tight">
+            Profil einrichten
+          </h1>
+          <p className="text-sm text-gray-500 mt-1">
+            {profile.companyName} · {profile.city}
+          </p>
+        </div>
+        <div className="flex flex-col items-end gap-2 shrink-0">
+          <Badge className="bg-black text-white border-0 text-xs">
+            Genehmigt
+          </Badge>
+          {profile.approvedAt && (
+            <span className="text-xs text-gray-400">
+              seit{" "}
+              {new Date(profile.approvedAt).toLocaleDateString("de-DE", {
+                day: "numeric",
+                month: "long",
+                year: "numeric",
+              })}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Completeness */}
+      <CompletenessBar
+        score={completeness.score}
+        total={completeness.total}
+        missing={completeness.missing}
+      />
+
+      {/* Logo */}
+      <SectionCard title="Logo / Avatar">
+        <div>
+          <Label className="text-xs text-gray-500 mb-1.5 block">
+            Logo-URL (öffentlich zugänglich)
+          </Label>
+          <Input
+            placeholder="https://example.com/logo.png"
+            value={logoUrl}
+            onChange={(e) => setLogoUrl(e.target.value)}
+          />
+          {logoUrl && (
+            <div className="mt-3 flex items-center gap-3">
+              <img
+                src={logoUrl}
+                alt="Logo-Vorschau"
+                className="h-14 w-14 rounded-xl object-cover border border-gray-100"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).style.display = "none";
+                }}
+              />
+              <span className="text-xs text-gray-400">Vorschau</span>
+            </div>
+          )}
+        </div>
+      </SectionCard>
+
+      {/* Photos */}
+      <SectionCard title="Fotos (max. 8)">
+        <div className="flex gap-2">
+          <Input
+            placeholder="Foto-URL hinzufügen"
+            value={photoInput}
+            onChange={(e) => setPhotoInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                addPhoto();
+              }
+            }}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            onClick={addPhoto}
+            disabled={!photoInput.trim() || photoUrls.length >= 8}
+            className="shrink-0"
+          >
+            <Plus className="h-4 w-4" />
+          </Button>
+        </div>
+
+        {photoUrls.length > 0 ? (
+          <div className="grid grid-cols-4 gap-2 mt-1">
+            {photoUrls.map((url, idx) => (
+              <div key={idx} className="relative group">
+                <img
+                  src={url}
+                  alt={`Foto ${idx + 1}`}
+                  className="h-20 w-full rounded-xl object-cover border border-gray-100"
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).parentElement!.style.display =
+                      "none";
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => removePhoto(idx)}
+                  className="absolute top-1 right-1 h-5 w-5 rounded-full bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="flex flex-col items-center justify-center h-20 rounded-xl border border-dashed border-gray-200 text-gray-400">
+            <ImageIcon className="h-5 w-5 mb-1" />
+            <span className="text-xs">Noch keine Fotos</span>
+          </div>
+        )}
+      </SectionCard>
+
+      {/* Public bio */}
+      <SectionCard title="Öffentliche Beschreibung">
+        <div>
+          <Label className="text-xs text-gray-500 mb-1.5 block">
+            Diese Beschreibung erscheint auf deiner Partner-Karte in der
+            FoodLoop App.
+          </Label>
+          <Textarea
+            placeholder="Beschreibe dein Angebot und was FoodLoop-Nutzer bei dir erwartet …"
+            value={publicBio}
+            onChange={(e) => setPublicBio(e.target.value)}
+            rows={4}
+            maxLength={600}
+            className="resize-none"
+          />
+          <div className="text-right text-xs text-gray-400 mt-1">
+            {publicBio.length} / 600
+          </div>
+        </div>
+      </SectionCard>
+
+      {/* Services */}
+      <SectionCard title="Angebote & Leistungen">
+        <div className="space-y-2">
+          {services.map((s, idx) => (
+            <ServiceRow
+              key={s.id}
+              service={s}
+              onChange={(updated) => updateService(idx, updated)}
+              onRemove={() => removeService(idx)}
+            />
+          ))}
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={addService}
+          className="mt-1 border-gray-300"
+        >
+          <Plus className="h-4 w-4 mr-1.5" />
+          Angebot hinzufügen
+        </Button>
+      </SectionCard>
+
+      {/* Availability */}
+      <SectionCard title="Öffnungszeiten / Verfügbarkeit">
+        <AvailabilityEditor value={availability} onChange={setAvailability} />
+      </SectionCard>
+
+      {/* Pillar badges (read-only from application) */}
+      <SectionCard title="Gesundheitssäulen">
+        <div className="flex flex-wrap gap-2">
+          {profile.supportedPillars.map((p: string) => (
+            <Badge
+              key={p}
+              variant="outline"
+              className="text-xs border-gray-300 text-gray-700 capitalize"
+            >
+              {p}
+            </Badge>
+          ))}
+        </div>
+        <p className="text-xs text-gray-400 mt-1">
+          Diese Zuordnung wurde bei deiner Bewerbung festgelegt und kann nur
+          durch das FoodLoop-Team geändert werden.
+        </p>
+      </SectionCard>
+
+      {/* Save CTA */}
+      <div className="flex items-center justify-between pt-2 pb-8">
+        <p className="text-xs text-gray-400">
+          Änderungen werden sofort im Connect-Bereich der FoodLoop App
+          übernommen.
+        </p>
+        <Button
+          onClick={handleSave}
+          disabled={isSaving}
+          className="bg-black text-white hover:bg-gray-800 min-w-28"
+        >
+          {isSaving ? (
+            <span className="flex items-center gap-2">
+              <span className="h-3.5 w-3.5 rounded-full border-2 border-white/40 border-t-white animate-spin" />
+              Speichern …
+            </span>
+          ) : (
+            <span className="flex items-center gap-1.5">
+              Speichern
+              <ChevronRight className="h-4 w-4" />
+            </span>
+          )}
+        </Button>
+      </div>
+    </div>
+  );
+}
