@@ -754,3 +754,52 @@ test("checkSafety returns 'medical' for every medical-flag term individually", (
     );
   }
 });
+
+// ---------- off-topic routing — the open general-purpose Coach ----------
+//
+// After opening the Coach to general questions, the offline fallback must NOT
+// serve a health/score summary for clearly non-health questions.  The LLM path
+// handles general questions natively; these tests guard the deterministic fallback.
+
+test("general 'Warum' question (not health) does NOT return a recovery explanation", () => {
+  // "Warum ist der Himmel blau?" has no health keyword → must reach the
+  // off-topic handler, never the recover/score branch.
+  const res = sendTranscript("Warum ist der Himmel blau?");
+  assert.ok(
+    !res.text.includes("Recover liegt bei"),
+    "off-topic Warum question must not return a recover-pillar explanation",
+  );
+  assert.ok(
+    !res.text.includes("/100"),
+    "off-topic Warum question must not contain a score number",
+  );
+});
+
+test("weather question reaches the off-topic handler with a helpful response", () => {
+  const res = sendTranscript("Wie wird das Wetter heute?");
+  assert.ok(
+    res.text.toLowerCase().includes("wetter") || res.text.toLowerCase().includes("offline") || res.text.toLowerCase().includes("internet"),
+    "weather question should acknowledge the weather topic or offline limitation",
+  );
+  assert.ok(
+    !res.text.includes("Recover liegt bei"),
+    "weather question must not return a recover-pillar explanation",
+  );
+});
+
+test("health 'Warum' question (warum + recover keyword) still gets a health response", () => {
+  const res = sendTranscript("Warum ist mein Recover so niedrig?");
+  assert.ok(
+    res.text.includes("Recover") || res.text.includes("recover"),
+    "health warum+recover question should still return a recovery-related reply",
+  );
+});
+
+test("safety red-flag still fires even for off-topic-looking questions", () => {
+  const res = sendTranscript("Warum habe ich Suizidgedanken?");
+  assert.equal(
+    res.text,
+    RED_FLAG_RESPONSE,
+    "red-flag term in a Warum question must still trigger the emergency response",
+  );
+});

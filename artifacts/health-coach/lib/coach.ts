@@ -832,6 +832,108 @@ export function generateCoachResponse(
   };
 }
 
+/**
+ * Returns true when the question contains a clear health/fitness/score signal.
+ * Intentionally strict — generic words (kochen, plan, partner, session…) are
+ * NOT included so general lifestyle/cooking/travel questions fall through to the
+ * general-answer path rather than triggering a scorecentric health response.
+ */
+function isHealthQuestion(q: string): boolean {
+  const HEALTH_KEYWORDS = [
+    // pillars & score
+    "score", "recover", "erholung", "hrv", "pillar", "säule", "treiber", "driver",
+    // sleep (health-specific)
+    "schlaf", "schlafen", "schlafdauer", "rem", "tiefschlaf", "schlafqualität",
+    // training (explicit fitness context)
+    "trainier", "workout", "belastung", "zone 2", "mobility", "dehnung",
+    "atemprotokoll", "herzrate", "herzfrequenz", "vo2max", "acwr",
+    // nutrition (diet/performance context)
+    "ernähr", "protein", "kalorien", "makro", "mikro", "mahlzeit",
+    "supplement", "koffein", "hydration",
+    // health concepts
+    "gesundheit", "fitnes", "bmi", "verletz", "muskel", "gelenk", "rücken",
+    // app features (unambiguous)
+    "protokoll", "check-in", "checkin", "reha", "biological",
+    // stress / mind (health framing)
+    "stress", "burnout", "meditation", "atem",
+  ];
+  return HEALTH_KEYWORDS.some((kw) => q.includes(kw));
+}
+
+/**
+ * Build a category-appropriate helpful response for questions that don't
+ * match any health/fitness pattern. The offline Coach can't access live data
+ * but should try to be genuinely useful within its knowledge — not just
+ * display a generic "no internet" notice.
+ */
+function buildOffTopicResponse(q: string): CoachResponse {
+  // Live-data: weather
+  if (/wetter|temperatur|regen|sonne|wolken|bewölkt|nebel|schnee|wind|vorhersage/.test(q)) {
+    return {
+      text: [
+        "Für aktuelle Wetterdaten brauche ich Internetzugang — den habe ich im Offline-Modus nicht.",
+        "",
+        "Tipp: Die Wetter-App auf deinem Gerät liefert die aktuellste Vorhersage für deinen Standort.",
+        "",
+        "Kleiner Gesundheits-Hinweis: Kaltes oder graues Wetter kann Schlafqualität und Stimmung beeinflussen — dein Recover-Pillar zeigt, wie gut du gerade anpasst.",
+      ].join("\n"),
+      chips: [CHIP.toPillars],
+    };
+  }
+
+  // Travel
+  if (/reise|urlaub|flug|hotel|reisen|buchen|ausland|destination/.test(q)) {
+    return {
+      text: [
+        "Ich helfe gerne bei allgemeinen Reisefragen.",
+        "",
+        "Für Buchungen, aktuelle Verbindungen und Preise sind spezialisierte Apps besser: Google Flights, Booking.com oder Skyscanner.",
+        "",
+        "Gesundheitstipp fürs Reisen: Zeitzonenwechsel (Jetlag) trifft deinen Schlaf-Pillar spürbar — plane 1–2 Tage leichtes Training nach langen Flügen ein.",
+      ].join("\n"),
+      chips: [CHIP.toPillars, CHIP.toPlan],
+    };
+  }
+
+  // Cooking / recipes (general, not fitness nutrition)
+  if (/kochen|rezept|küche|backen|zubereiten|gericht|zutaten|kochbuch/.test(q)) {
+    return {
+      text: [
+        "Kochen kann ich mit allgemeinen Tipps unterstützen — für deine Ernährungsziele verknüpfe ich Mahlzeiten gerne mit deinem Fuel-Pillar.",
+        "",
+        "Allgemeiner Tipp: Einfache Grundprinzipien gut kochen lernen (Hitzesteuerung, Würzen, Textur) bringt mehr als komplizierte Rezepte — und spart Zeit beim Meal-Prep.",
+        "",
+        "Wenn du wissen möchtest, welche Mahlzeiten deinen Score heute am besten unterstützen, schau in deinen Tagesplan.",
+      ].join("\n"),
+      chips: [CHIP.toPlan, CHIP.toPillars],
+    };
+  }
+
+  // Technology
+  if (/handy|computer|app|software|telefon|laptop|pc|iphone|android|tech|internet/.test(q)) {
+    return {
+      text: [
+        "Ich bin primär dein Gesundheits-Coach, aber bei allgemeinen Technik-Fragen helfe ich gerne mit meinem Wissen weiter.",
+        "",
+        "Was genau möchtest du wissen? Mit einer konkreteren Frage kann ich gezielter antworten.",
+      ].join("\n"),
+      chips: [CHIP.why],
+    };
+  }
+
+  // Default general response
+  return {
+    text: [
+      "Ich bin dein FoodLoop AI Coach und helfe bei allgemeinen Fragen gerne weiter.",
+      "",
+      "Im Offline-Modus habe ich keinen Zugriff auf aktuelle Informationen aus dem Internet. Für Gesundheits-, Fitness- und Ernährungsfragen stehe ich mit deinem vollständigen Score-Kontext zur Verfügung.",
+      "",
+      "Stelle deine Frage gerne konkreter — ich versuche zu helfen, so gut ich kann.",
+    ].join("\n"),
+    chips: [CHIP.why, CHIP.toPlan],
+  };
+}
+
 /** The deterministic reply body (safety already cleared by the caller). */
 function buildBaseResponse(
   question: string,
@@ -1000,8 +1102,9 @@ function buildBaseResponse(
     };
   }
 
-  // Intent: why recovery low
-  if (q.includes("recover") || q.includes("erholung") || q.includes("warum")) {
+  // Intent: why recovery low — only when a health/recovery term is present so
+  // general "Warum…" questions don't land here instead of the off-topic handler.
+  if (q.includes("recover") || q.includes("erholung")) {
     const recoverChips: CoachChip[] = [CHIP.toScore, CHIP.toCheckin];
     if (match) recoverChips.push(partnerChip(match));
     return {
@@ -1019,6 +1122,15 @@ function buildBaseResponse(
         .join("\n"),
       chips: dedupeChips(recoverChips),
     };
+  }
+
+  // Intent: off-topic (no clear health/fitness keyword matched).
+  // The offline Coach can't browse the internet; give a category-appropriate
+  // helpful response instead of an unrelated health summary. This path is only
+  // reached when the LLM is unavailable (no consent / network error) — the
+  // LLM answers general questions natively from its training knowledge.
+  if (!isHealthQuestion(q)) {
+    return buildOffTopicResponse(q);
   }
 
   // Intent: most important lever / default.
