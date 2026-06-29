@@ -96,10 +96,17 @@ export function applyActionsToDay(
   }
   // FUEL — hydration & supplement intakes move their score inputs directly;
   // caffeine is tracked for the Recover link only (no direct score metric).
+  // fermented/prebiotic foods each contribute fiber (gut health fold-in path):
+  //   fermented: 2 g fiber per serving (moderate, typical of fermented veg / dairy)
+  //   prebiotic:  5 g fiber per serving (higher, e.g. inulin / psyllium dose)
+  // Both fold through the existing `fiber` metric so the Biological Score reacts
+  // live — the score formula in scoreEngine.ts is never modified.
   for (const i of onDay(actions.fuelIntakes)) {
     if (i.kind === "hydration") d.hydration += i.amount;
     else if (i.kind === "supplement")
       d.supplementAdherence = clamp01(d.supplementAdherence + i.amount);
+    else if (i.kind === "fermented") d.fiber += 2 * i.amount;
+    else if (i.kind === "prebiotic") d.fiber += 5 * i.amount;
   }
 
   // MOVE — completed sessions add load / minutes / steps.

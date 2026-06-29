@@ -7,7 +7,7 @@
 // The Biological Score in scoreEngine.ts remains the single source of truth;
 // these engines never change it, they interpret it.
 
-import { DayMetrics, Protocol, Trip } from "./types";
+import { DayMetrics, FuelIntake, Protocol, Trip } from "./types";
 
 // ---------- math + deterministic helpers ----------
 export function clamp(v: number, min = 0, max = 100) {
@@ -1948,5 +1948,253 @@ export function buildTravelPlan(
     summary,
     safetyNote:
       "FoodLoop ist ein Wellness-Produkt und ersetzt keine medizinische Beratung. Bei zeitgebundener Medikamenteneinnahme kläre Reise-Anpassungen ärztlich ab.",
+  };
+}
+
+// ============================================================
+// Gut Health — Darmgesundheits-Protokoll (Gut-Brain-Achse)
+// ============================================================
+//
+// Tracks fiber coverage (from DayMetrics), fermented-food servings, and
+// prebiotic servings (both from FuelIntakes). Logged fermented and prebiotic
+// entries fold into `today.fiber` via the feedback loop (2 g / 5 g per
+// serving), so the Biological Score already reacts live. These engines produce
+// INFORMATIONAL coverage / correlation reports — the score formula never
+// changes. Gut score is a purely local indicator (never fed to scoreEngine).
+//
+// Gut-brain correlation uses a simplified Pearson-like coefficient over the
+// fiber vs mood/focus series from history, requiring ≥ 14 days.
+
+/** Food-library goal tags considered gut-relevant. */
+export const GUT_RELEVANT_TAGS = ["fermentiert", "probiotika", "ballaststoffe", "verdauung"];
+
+/** Quick-add entries for the GutHealthTracker. */
+export const FERMENTED_SOURCES: { label: string; kind: "fermented" | "prebiotic" }[] = [
+  { label: "Kefir (1 Glas)", kind: "fermented" },
+  { label: "Naturjoghurt (1 Portion)", kind: "fermented" },
+  { label: "Sauerkraut (2 EL)", kind: "fermented" },
+  { label: "Tempeh (1 Portion)", kind: "fermented" },
+  { label: "Kombucha (1 Flasche)", kind: "fermented" },
+];
+
+export const PREBIOTIC_SOURCES: { label: string; kind: "fermented" | "prebiotic" }[] = [
+  { label: "Flohsamenschalen (5 g)", kind: "prebiotic" },
+  { label: "Inulin-Pulver (5 g)", kind: "prebiotic" },
+  { label: "Chicorée / Artischocke", kind: "prebiotic" },
+];
+
+export interface GutHealthStatus {
+  fiberG: number;           // today's fiber from DayMetrics (already includes fold-in)
+  fiberPct: number;         // % of 30 g target (capped at 120)
+  fiberStatus: "niedrig" | "ok" | "gut";
+  fermentedCount: number;   // today's logged fermented servings
+  prebioticCount: number;   // today's logged prebiotic servings
+  fermentedStatus: "keine" | "ein" | "aktiv";
+  /** 0-100 informational composite (not a score-engine input). */
+  gutScore: number;
+  gutBand: "niedrig" | "aufbauend" | "aktiv" | "optimal";
+  summary: string;
+  tip: string;
+}
+
+/**
+ * Compute today's gut-health coverage from DayMetrics + today's FuelIntakes.
+ * The `fuelIntakesToday` slice should be pre-filtered to today's date.
+ * Purely informational — the score formula is never modified.
+ */
+export function gutHealthDeepDive(
+  day: DayMetrics,
+  fuelIntakesToday: FuelIntake[],
+): GutHealthStatus {
+  const fiberG = Math.max(0, day.fiber);
+  const fiberPct = clamp(Math.round((fiberG / 30) * 100), 0, 120);
+  const fiberStatus: GutHealthStatus["fiberStatus"] =
+    fiberPct < 60 ? "niedrig" : fiberPct < 90 ? "ok" : "gut";
+
+  const fermentedCount = fuelIntakesToday
+    .filter((i) => i.kind === "fermented")
+    .reduce((s, i) => s + i.amount, 0);
+  const prebioticCount = fuelIntakesToday
+    .filter((i) => i.kind === "prebiotic")
+    .reduce((s, i) => s + i.amount, 0);
+
+  const fermentedStatus: GutHealthStatus["fermentedStatus"] =
+    fermentedCount === 0 ? "keine" : fermentedCount === 1 ? "ein" : "aktiv";
+
+  // Gut score: 50 % fiber coverage + 30 % fermented diversity + 20 % prebiotic
+  const fermentedNorm = clamp(fermentedCount * 35, 0, 100);
+  const prebioticNorm = clamp(prebioticCount * 50, 0, 100);
+  const gutScore = Math.round(fiberPct * 0.5 + fermentedNorm * 0.3 + prebioticNorm * 0.2);
+
+  const gutBand: GutHealthStatus["gutBand"] =
+    gutScore < 30
+      ? "niedrig"
+      : gutScore < 55
+        ? "aufbauend"
+        : gutScore < 80
+          ? "aktiv"
+          : "optimal";
+
+  const summary =
+    gutBand === "optimal"
+      ? `Ballaststoffe, fermentierte Lebensmittel und Präbiotika gut abgedeckt.`
+      : gutBand === "aktiv"
+        ? `Solide Basis — noch Potenzial bei ${fermentedCount < 1 ? "fermentierten Lebensmitteln" : "Ballaststoffen"}.`
+        : gutBand === "aufbauend"
+          ? `Aufbauphase — füge täglich 1–2 fermentierte Quellen hinzu.`
+          : `Darmgesundheit ausbaufähig — Ballaststoffe & fermentierte Lebensmittel erhöhen.`;
+
+  const tip =
+    fiberStatus === "niedrig"
+      ? `Ziel: 30 g Ballaststoffe/Tag — Hülsenfrüchte, Vollkorn & Gemüse bringen dich schnell dorthin.`
+      : fermentedCount < 1
+        ? `Ein Glas Kefir oder eine Portion Joghurt reicht für die tägliche fermentierte Quelle.`
+        : prebioticCount < 1
+          ? `Präbiotika (Chicorée, Artischocke, Flohsamen) füttern die Darmbakterien — täglich sinnvoll.`
+          : `Super — Darm-Trias aus Ballaststoffen, fermentierten Lebensmitteln und Präbiotika heute erfüllt.`;
+
+  return {
+    fiberG: Math.round(fiberG),
+    fiberPct,
+    fiberStatus,
+    fermentedCount,
+    prebioticCount,
+    fermentedStatus,
+    gutScore,
+    gutBand,
+    summary,
+    tip,
+  };
+}
+
+export interface GutBrainInsight {
+  status: "insufficient" | "ok";
+  daysAnalyzed: number;
+  highFiberDays: number;        // days with fiber ≥ 25 g
+  lowFiberDays: number;         // days with fiber < 15 g
+  /** Average mood (1-5) on high-fiber vs low-fiber days. */
+  moodHighFiber: number;
+  moodLowFiber: number;
+  /** Average focus (1-5) on high-fiber vs low-fiber days. */
+  focusHighFiber: number;
+  focusLowFiber: number;
+  /** Signed Pearson-like correlation of fiber vs mood (-1 to 1). */
+  correlationMood: number;
+  /** Signed Pearson-like correlation of fiber vs focus (-1 to 1). */
+  correlationFocus: number;
+  /** Human-readable insight derived from the correlation. */
+  insight: string;
+  confidence: "gering" | "mittel" | "hoch";
+  mindLink: string;
+}
+
+/** Pearson correlation between two equal-length arrays. Returns 0 on constant input. */
+function pearson(xs: number[], ys: number[]): number {
+  const n = xs.length;
+  if (n < 3) return 0;
+  const mx = mean(xs);
+  const my = mean(ys);
+  let num = 0;
+  let dx2 = 0;
+  let dy2 = 0;
+  for (let i = 0; i < n; i++) {
+    const dx = xs[i] - mx;
+    const dy = ys[i] - my;
+    num += dx * dy;
+    dx2 += dx * dx;
+    dy2 += dy * dy;
+  }
+  const den = Math.sqrt(dx2 * dy2);
+  return den ? round(num / den, 2) : 0;
+}
+
+/**
+ * Compute the Gut-Brain insight from history (INCLUDES today as last element).
+ * Requires ≥ 14 days for a meaningful correlation; returns `status: "insufficient"` otherwise.
+ */
+export function gutBrainInsight(hist: DayMetrics[]): GutBrainInsight {
+  const MIN_DAYS = 14;
+  const daysAnalyzed = hist.length;
+
+  if (daysAnalyzed < MIN_DAYS) {
+    return {
+      status: "insufficient",
+      daysAnalyzed,
+      highFiberDays: 0,
+      lowFiberDays: 0,
+      moodHighFiber: 0,
+      moodLowFiber: 0,
+      focusHighFiber: 0,
+      focusLowFiber: 0,
+      correlationMood: 0,
+      correlationFocus: 0,
+      insight: `Mindestens ${MIN_DAYS} Tage Verlaufsdaten benötigt (bisher ${daysAnalyzed}) — noch ${MIN_DAYS - daysAnalyzed} Tage bis zur ersten Gut-Brain-Analyse.`,
+      confidence: "gering",
+      mindLink: "Mit mehr Daten wird die Gut-Brain-Achse sichtbar.",
+    };
+  }
+
+  const window = hist.slice(-56); // max 56 days, history ends with today
+  const fibers = window.map((d) => d.fiber);
+  const moods = window.map((d) => d.mood);
+  const focuses = window.map((d) => d.focus);
+
+  const HIGH_FIBER = 25;
+  const LOW_FIBER = 15;
+
+  const highFiberDays = window.filter((d) => d.fiber >= HIGH_FIBER).length;
+  const lowFiberDays = window.filter((d) => d.fiber < LOW_FIBER).length;
+
+  const highGroup = window.filter((d) => d.fiber >= HIGH_FIBER);
+  const lowGroup = window.filter((d) => d.fiber < LOW_FIBER);
+
+  const moodHighFiber = highGroup.length ? round(mean(highGroup.map((d) => d.mood)), 1) : 0;
+  const moodLowFiber = lowGroup.length ? round(mean(lowGroup.map((d) => d.mood)), 1) : 0;
+  const focusHighFiber = highGroup.length ? round(mean(highGroup.map((d) => d.focus)), 1) : 0;
+  const focusLowFiber = lowGroup.length ? round(mean(lowGroup.map((d) => d.focus)), 1) : 0;
+
+  const correlationMood = pearson(fibers, moods);
+  const correlationFocus = pearson(fibers, focuses);
+
+  const confidence: GutBrainInsight["confidence"] =
+    window.length >= 56 ? "hoch" : window.length >= 28 ? "mittel" : "gering";
+
+  // Build insight from the stronger correlation
+  const moodDelta = highGroup.length && lowGroup.length ? round(moodHighFiber - moodLowFiber, 1) : 0;
+  const focusDelta = highGroup.length && lowGroup.length ? round(focusHighFiber - focusLowFiber, 1) : 0;
+
+  let insight: string;
+  if (highFiberDays < 3 || lowFiberDays < 3) {
+    insight = "Zu wenig Kontrast in den Ballaststoff-Tagen — logge mehr Abwechslung für eine aussagekräftige Analyse.";
+  } else if (Math.abs(correlationMood) >= 0.3 || Math.abs(correlationFocus) >= 0.3) {
+    const moodDir = moodDelta > 0 ? "besser" : "schlechter";
+    const focusDir = focusDelta > 0 ? "schärfer" : "trüber";
+    insight = `An deinen ${highFiberDays} Hochballaststoff-Tagen (≥ ${HIGH_FIBER} g) war deine Stimmung im Schnitt ${moodDelta > 0 ? "+" : ""}${moodDelta.toString().replace(".", ",")} Punkte ${moodDir} und dein Fokus ${focusDelta > 0 ? "+" : ""}${focusDelta.toString().replace(".", ",")} Punkte ${focusDir} als an Tagen mit wenig Ballaststoffen.`;
+  } else {
+    insight = `Bisher kein klarer Gut-Brain-Zusammenhang sichtbar — die Darmachse braucht oft Wochen, um sich in Stimmung & Fokus zu zeigen. Weiter konsistent tracken.`;
+  }
+
+  const mindLinkVerb =
+    correlationFocus >= 0.25
+      ? "stärkt deinen Fokus"
+      : correlationMood >= 0.25
+        ? "hebt deine Stimmung"
+        : "hat langfristigen Einfluss auf Stimmung & Fokus";
+  const mindLink = `Mehr Ballaststoffe ${mindLinkVerb} laut deinen eigenen Daten → Fuel & Mind verbunden.`;
+
+  return {
+    status: "ok",
+    daysAnalyzed: window.length,
+    highFiberDays,
+    lowFiberDays,
+    moodHighFiber,
+    moodLowFiber,
+    focusHighFiber,
+    focusLowFiber,
+    correlationMood,
+    correlationFocus,
+    insight,
+    confidence,
+    mindLink,
   };
 }

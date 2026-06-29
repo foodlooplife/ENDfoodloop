@@ -46,8 +46,13 @@ import {
   protocolEffectEstimate,
   buildTravelPlan,
   metabolismFingerprint,
+  gutHealthDeepDive,
+  gutBrainInsight,
+  GUT_RELEVANT_TAGS,
+  FERMENTED_SOURCES,
+  PREBIOTIC_SOURCES,
 } from "./pillarEngines";
-import type { Protocol, Trip } from "./types";
+import type { FuelIntake, Protocol, Trip } from "./types";
 import type { ScoreResult, PillarResult } from "@workspace/score-engine";
 import { generateCoachResponse } from "./coach";
 import { demoPartners } from "./demoData";
@@ -632,5 +637,163 @@ test("feeling-worse bookChip resolves to a real partner and session when a match
       bookChips.length >= 1,
       `Expected a bookChip for feeling-worse when a matched recover partner has sessions, got chips: ${JSON.stringify(res.chips)}`,
     );
+  }
+});
+
+// ============================================================
+// Gut Health — gutHealthDeepDive + gutBrainInsight
+// ============================================================
+
+/** Build a minimal FuelIntake for testing. */
+function mkIntake(
+  kind: FuelIntake["kind"],
+  amount = 1,
+  date = "2026-06-28",
+): FuelIntake {
+  return { id: `i-${kind}-${amount}`, date, kind, label: kind, amount, at: 0 };
+}
+
+test("gutHealthDeepDive — no intakes, low fiber", () => {
+  const day = mkDay({ fiber: 10 });
+  const gut = gutHealthDeepDive(day, []);
+
+  assert.strictEqual(gut.fiberG, 10);
+  assert.ok(gut.fiberPct < 50, "fiberPct should be < 50 % at 10 g");
+  assert.strictEqual(gut.fiberStatus, "niedrig");
+  assert.strictEqual(gut.fermentedCount, 0);
+  assert.strictEqual(gut.prebioticCount, 0);
+  assert.strictEqual(gut.fermentedStatus, "keine");
+  assert.ok(gut.gutScore < 50, "gutScore should be below 50 without coverage");
+  assert.ok(["niedrig", "aufbauend"].includes(gut.gutBand));
+  assert.ok(gut.summary.length > 0, "summary must be non-empty");
+  assert.ok(gut.tip.length > 0, "tip must be non-empty");
+  assertAllFinite(gut);
+});
+
+test("gutHealthDeepDive — good fiber + fermented servings", () => {
+  const day = mkDay({ fiber: 28 });
+  const intakes = [
+    mkIntake("fermented", 1),
+    mkIntake("fermented", 1),
+    mkIntake("prebiotic", 1),
+  ];
+  const gut = gutHealthDeepDive(day, intakes);
+
+  assert.ok(gut.fiberPct >= 90, `Expected fiberPct ≥ 90 at 28 g, got ${gut.fiberPct}`);
+  assert.strictEqual(gut.fiberStatus, "gut");
+  assert.strictEqual(gut.fermentedCount, 2);
+  assert.strictEqual(gut.prebioticCount, 1);
+  assert.strictEqual(gut.fermentedStatus, "aktiv");
+  assert.ok(gut.gutScore >= 55, `Expected gutScore ≥ 55, got ${gut.gutScore}`);
+  assert.ok(["aktiv", "optimal"].includes(gut.gutBand));
+  assertAllFinite(gut);
+});
+
+test("gutHealthDeepDive — fiber capped at 120 % (≤ 36 g overflow)", () => {
+  const day = mkDay({ fiber: 40 });
+  const gut = gutHealthDeepDive(day, []);
+  assert.strictEqual(gut.fiberPct, 120, "fiberPct cap at 120 % for excess fiber");
+  assertAllFinite(gut);
+});
+
+test("gutHealthDeepDive — deterministic (same input → same output)", () => {
+  const day = mkDay({ fiber: 22 });
+  const intakes = [mkIntake("fermented"), mkIntake("prebiotic")];
+  const r1 = gutHealthDeepDive(day, intakes);
+  const r2 = gutHealthDeepDive(day, intakes);
+  assert.deepStrictEqual(r1, r2, "gutHealthDeepDive must be deterministic");
+});
+
+test("gutHealthDeepDive — filters intakes to fermented/prebiotic only", () => {
+  const day = mkDay({ fiber: 15 });
+  const intakes = [
+    mkIntake("hydration", 2),
+    mkIntake("caffeine", 80),
+    mkIntake("supplement", 1),
+    mkIntake("fermented", 1),
+  ];
+  const gut = gutHealthDeepDive(day, intakes);
+  // Only the fermented entry should count
+  assert.strictEqual(gut.fermentedCount, 1);
+  assert.strictEqual(gut.prebioticCount, 0);
+  assertAllFinite(gut);
+});
+
+test("gutBrainInsight — insufficient data (< 14 days)", () => {
+  const hist = Array.from({ length: 10 }, (_, i) =>
+    mkDay({ date: `2026-06-${String(i + 1).padStart(2, "0")}` }),
+  );
+  const insight = gutBrainInsight(hist);
+  assert.strictEqual(insight.status, "insufficient");
+  assert.strictEqual(insight.daysAnalyzed, 10);
+  assert.ok(insight.insight.includes("14"), "Should mention 14 days in message");
+  assertAllFinite(insight);
+});
+
+test("gutBrainInsight — sufficient data returns ok status", () => {
+  // Build 28 days of history ending with today. Alternate high/low fiber days.
+  const hist = Array.from({ length: 28 }, (_, i) =>
+    mkDay({
+      date: `2026-05-${String(i + 1).padStart(2, "0")}`,
+      fiber: i % 2 === 0 ? 28 : 12,
+      mood: i % 2 === 0 ? 4.0 : 3.0,
+      focus: i % 2 === 0 ? 4.0 : 3.0,
+    }),
+  );
+  const insight = gutBrainInsight(hist);
+  assert.strictEqual(insight.status, "ok");
+  assert.ok(insight.daysAnalyzed >= 14, "Should analyze ≥ 14 days");
+  assert.ok(insight.highFiberDays > 0, "Should detect high-fiber days");
+  assert.ok(insight.lowFiberDays > 0, "Should detect low-fiber days");
+  assert.ok(insight.insight.length > 0, "Insight text must be non-empty");
+  assert.ok(insight.mindLink.length > 0, "mindLink must be non-empty");
+  assert.ok(Math.abs(insight.correlationMood) <= 1, "correlationMood must be in [-1, 1]");
+  assert.ok(Math.abs(insight.correlationFocus) <= 1, "correlationFocus must be in [-1, 1]");
+  assertAllFinite(insight);
+});
+
+test("gutBrainInsight — deterministic (same history → same output)", () => {
+  const hist = Array.from({ length: 20 }, (_, i) =>
+    mkDay({ date: `2026-06-${String(i + 1).padStart(2, "0")}`, fiber: 18 + (i % 5) }),
+  );
+  const r1 = gutBrainInsight(hist);
+  const r2 = gutBrainInsight(hist);
+  assert.deepStrictEqual(r1, r2, "gutBrainInsight must be deterministic");
+});
+
+test("gutBrainInsight — no NaN on constant fiber (zero variance)", () => {
+  // All days have the same fiber → Pearson denominator is 0
+  const hist = Array.from({ length: 20 }, (_, i) =>
+    mkDay({ date: `2026-06-${String(i + 1).padStart(2, "0")}`, fiber: 20, mood: 3.5, focus: 3.0 }),
+  );
+  const insight = gutBrainInsight(hist);
+  assert.strictEqual(insight.correlationMood, 0, "Pearson on constant input must be 0, not NaN");
+  assert.strictEqual(insight.correlationFocus, 0, "Pearson on constant input must be 0, not NaN");
+  assertAllFinite(insight);
+});
+
+test("gutBrainInsight — caps window at 56 days", () => {
+  // Build 90-day history
+  const hist = Array.from({ length: 90 }, (_, i) =>
+    mkDay({ date: `2026-03-${String(i + 1).padStart(2, "0")}`, fiber: 20 }),
+  );
+  const insight = gutBrainInsight(hist);
+  // Should only analyze last 56 days
+  assert.ok(insight.daysAnalyzed <= 56, `Expected ≤ 56 days analyzed, got ${insight.daysAnalyzed}`);
+  assertAllFinite(insight);
+});
+
+test("GUT_RELEVANT_TAGS, FERMENTED_SOURCES, PREBIOTIC_SOURCES exports are well-formed", () => {
+  assert.ok(GUT_RELEVANT_TAGS.length > 0, "GUT_RELEVANT_TAGS must be non-empty");
+  assert.ok(FERMENTED_SOURCES.length > 0, "FERMENTED_SOURCES must be non-empty");
+  assert.ok(PREBIOTIC_SOURCES.length > 0, "PREBIOTIC_SOURCES must be non-empty");
+
+  for (const s of FERMENTED_SOURCES) {
+    assert.strictEqual(s.kind, "fermented", `FERMENTED_SOURCES entry "${s.label}" must have kind="fermented"`);
+    assert.ok(s.label.length > 0);
+  }
+  for (const s of PREBIOTIC_SOURCES) {
+    assert.strictEqual(s.kind, "prebiotic", `PREBIOTIC_SOURCES entry "${s.label}" must have kind="prebiotic"`);
+    assert.ok(s.label.length > 0);
   }
 });

@@ -1241,9 +1241,16 @@ export interface MealFavorite {
 export interface FuelIntake {
   id: string;
   date: string; // YYYY-MM-DD
-  kind: "hydration" | "caffeine" | "supplement";
+  kind: "hydration" | "caffeine" | "supplement" | "fermented" | "prebiotic";
   label: string;
-  amount: number; // hydration: liters · caffeine: mg · supplement: adherence fraction
+  /**
+   * hydration: liters
+   * caffeine: mg
+   * supplement: adherence fraction (0-1 per item)
+   * fermented: count of servings (1 per log)
+   * prebiotic: count of servings (1 per log)
+   */
+  amount: number;
   at: number;
 }
 
