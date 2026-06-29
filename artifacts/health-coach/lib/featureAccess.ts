@@ -40,6 +40,8 @@ export type FeatureKey =
   | "mind_burnout_risk"
   | "mind_cognitive_forecast"
   | "mind_dopamine_state"
+  | "mind_mood_correlation"
+  | "mind_resilience_program"
   | "connect_loop_match"
   | "shop_supplements"
   | "rewards_program"
@@ -262,6 +264,18 @@ export const FEATURE_MATRIX: Record<FeatureKey, FeatureDefinition> = {
     requiredTier: "longevity",
     tiers: ["longevity", "demo"],
     addOn: true,
+  },
+  mind_mood_correlation: {
+    label: "Stimmungs-Biomarker-Korrelation",
+    description: "Pearson-Korrelation zwischen Stimmung und deinen Gesundheitsmetriken.",
+    requiredTier: "athlete",
+    tiers: ["athlete", "longevity", "demo"],
+  },
+  mind_resilience_program: {
+    label: "Resilienz-Aufbauprogramm",
+    description: "12-Wochen progressives Hormese-Programm mit HRV-Tracking.",
+    requiredTier: "athlete",
+    tiers: ["athlete", "longevity", "demo"],
   },
 };
 

@@ -51,8 +51,12 @@ import {
   GUT_RELEVANT_TAGS,
   FERMENTED_SOURCES,
   PREBIOTIC_SOURCES,
+  interventionsMatcher,
+  moodCorrelation,
+  buildResilienzProgram,
 } from "./pillarEngines";
 import type { FuelIntake, Protocol, Trip } from "./types";
+import { PROTOCOL_LIBRARY } from "./data/protocols";
 import type { ScoreResult, PillarResult } from "@workspace/score-engine";
 import { generateCoachResponse } from "./coach";
 import { demoPartners } from "./demoData";
@@ -796,4 +800,241 @@ test("GUT_RELEVANT_TAGS, FERMENTED_SOURCES, PREBIOTIC_SOURCES exports are well-f
     assert.strictEqual(s.kind, "prebiotic", `PREBIOTIC_SOURCES entry "${s.label}" must have kind="prebiotic"`);
     assert.ok(s.label.length > 0);
   }
+});
+
+// ============================================================
+// INTERVENTIONS-MATCHER
+// ============================================================
+
+test("interventionsMatcher: deterministic — same input yields same output", () => {
+  const day = mkDay({ stress: 3.8, mood: 2.4, focus: 2.6 });
+  const hist = histWithLoads(Array.from({ length: 30 }, () => 80));
+  const a = interventionsMatcher(day, hist, 48, PROTOCOL_LIBRARY);
+  const b = interventionsMatcher(day, hist, 48, PROTOCOL_LIBRARY);
+  assert.deepStrictEqual(a, b, "interventionsMatcher must be deterministic");
+});
+
+test("interventionsMatcher: returns topN results ranked 1..N", () => {
+  const day = mkDay({ stress: 4.0, mood: 2.0, focus: 2.0 });
+  const hist = histWithLoads(Array.from({ length: 20 }, () => 70));
+  const results = interventionsMatcher(day, hist, 45, PROTOCOL_LIBRARY, 5);
+  assert.equal(results.length, 5, "should return exactly topN results");
+  results.forEach((r, i) => {
+    assert.equal(r.rank, i + 1, `rank at index ${i} must be ${i + 1}`);
+  });
+  assert.ok(results[0].isTopMatch, "first result must be isTopMatch");
+  results.slice(1).forEach((r) => assert.ok(!r.isTopMatch, "only first is isTopMatch"));
+});
+
+test("interventionsMatcher: results are sorted by matchScore desc", () => {
+  const day = mkDay({ stress: 4.2, mood: 2.0, focus: 2.0 });
+  const hist = histWithLoads(Array.from({ length: 28 }, () => 80));
+  const results = interventionsMatcher(day, hist, 40, PROTOCOL_LIBRARY);
+  for (let i = 1; i < results.length; i++) {
+    assert.ok(
+      results[i - 1].matchScore >= results[i].matchScore,
+      `results[${i - 1}].matchScore (${results[i - 1].matchScore}) must be >= results[${i}].matchScore (${results[i].matchScore})`,
+    );
+  }
+});
+
+test("interventionsMatcher: high-stress state favours breathwork protocols", () => {
+  const day = mkDay({ stress: 5.0, mood: 2.0, focus: 2.0 });
+  const hist = histWithLoads(Array.from({ length: 28 }, () => 80));
+  const results = interventionsMatcher(day, hist, 40, PROTOCOL_LIBRARY, 5);
+  const top3Ids = results.slice(0, 3).map((r) => r.protocol.id);
+  const breathworkIds = ["pr-box-breathing", "pr-coherence", "pr-nsdr-mind", "pr-body-scan", "pr-micro-meditation", "pr-progressive-relaxation", "pr-nsdr-reset"];
+  const hasBreathwork = top3Ids.some((id) => breathworkIds.includes(id));
+  assert.ok(hasBreathwork, `High-stress state should have at least one breathwork protocol in top 3, got: ${top3Ids.join(", ")}`);
+});
+
+test("interventionsMatcher: all reason strings are non-empty", () => {
+  const day = mkDay({ stress: 3.0, mood: 3.0, focus: 3.0 });
+  const hist = histWithLoads(Array.from({ length: 20 }, () => 60));
+  const results = interventionsMatcher(day, hist, 65, PROTOCOL_LIBRARY, 5);
+  results.forEach((r, i) => {
+    assert.ok(r.reason.length > 5, `result[${i}].reason is too short or empty`);
+  });
+});
+
+test("interventionsMatcher: scores are 0-100 with no NaN", () => {
+  const day = mkDay({ stress: 4.5 });
+  const hist = histWithLoads(Array.from({ length: 28 }, () => 85));
+  const results = interventionsMatcher(day, hist, 55, PROTOCOL_LIBRARY);
+  assertAllFinite(results);
+  results.forEach((r, i) => {
+    assert.ok(r.matchScore >= 0 && r.matchScore <= 100, `matchScore out of range at index ${i}: ${r.matchScore}`);
+  });
+});
+
+test("interventionsMatcher: empty history does not throw", () => {
+  const day = mkDay();
+  const results = interventionsMatcher(day, [day], 60, PROTOCOL_LIBRARY, 3);
+  assert.ok(results.length <= 3);
+  assertAllFinite(results);
+});
+
+// ============================================================
+// MOOD-KORRELATION
+// ============================================================
+
+test("moodCorrelation: insufficient when < 14 days", () => {
+  const hist = histWithLoads(Array.from({ length: 10 }, () => 70));
+  const result = moodCorrelation(hist);
+  assert.equal(result.status, "insufficient");
+  assert.equal(result.daysAnalyzed, 10);
+  assert.equal(result.minDaysRequired, 14);
+  assert.equal(result.factors.length, 0);
+  assert.equal(result.topFactor, null);
+});
+
+test("moodCorrelation: ok status with >= 14 days", () => {
+  const hist = histWithLoads(Array.from({ length: 30 }, () => 75));
+  const result = moodCorrelation(hist);
+  assert.equal(result.status, "ok");
+  assert.equal(result.daysAnalyzed, 30);
+  assertAllFinite(result);
+});
+
+test("moodCorrelation: deterministic for same history", () => {
+  const hist = histWithLoads(Array.from({ length: 30 }, () => 80));
+  const a = moodCorrelation(hist);
+  const b = moodCorrelation(hist);
+  assert.deepStrictEqual(a, b);
+});
+
+test("moodCorrelation: factors sorted by strength desc", () => {
+  const hist = histWithLoads(Array.from({ length: 30 }, () => 75));
+  const result = moodCorrelation(hist);
+  for (let i = 1; i < result.factors.length; i++) {
+    assert.ok(
+      result.factors[i - 1].strength >= result.factors[i].strength,
+      `factors not sorted: [${i - 1}].strength=${result.factors[i - 1].strength} < [${i}].strength=${result.factors[i].strength}`,
+    );
+  }
+});
+
+test("moodCorrelation: all factors have strength in 0-1", () => {
+  const hist = histWithLoads(Array.from({ length: 40 }, () => 80));
+  const result = moodCorrelation(hist);
+  result.factors.forEach((f, i) => {
+    assert.ok(f.strength >= 0 && f.strength <= 1, `factor[${i}].strength out of range: ${f.strength}`);
+  });
+});
+
+test("moodCorrelation: topFactor matches first factor when factors exist", () => {
+  const hist = histWithLoads(Array.from({ length: 30 }, () => 75));
+  const result = moodCorrelation(hist);
+  if (result.factors.length > 0) {
+    assert.deepStrictEqual(result.topFactor, result.factors[0]);
+  } else {
+    assert.equal(result.topFactor, null);
+  }
+});
+
+test("moodCorrelation: no NaN on minimal valid history", () => {
+  const hist = histWithLoads(Array.from({ length: 14 }, () => 60));
+  const result = moodCorrelation(hist);
+  assertAllFinite(result);
+});
+
+// ============================================================
+// RESILIENZ-AUFBAUPROGRAMM
+// ============================================================
+
+test("buildResilienzProgram: deterministic — same inputs yield same output", () => {
+  const hist = histWithLoads(Array.from({ length: 60 }, () => 80));
+  const a = buildResilienzProgram("2026-05-01", hist);
+  const b = buildResilienzProgram("2026-05-01", hist);
+  assert.deepStrictEqual(a, b);
+});
+
+test("buildResilienzProgram: week 1, day 1 when start = today", () => {
+  const today = mkDay({ date: "2026-06-28" });
+  const result = buildResilienzProgram("2026-06-28", [today]);
+  assert.equal(result.currentDay, 1);
+  assert.equal(result.currentWeek, 1);
+  assert.equal(result.phase, "foundation");
+  assert.equal(result.phaseWeek, 1);
+  assert.ok(!result.programComplete);
+});
+
+test("buildResilienzProgram: correct phase mapping for all weeks", () => {
+  const phasesByWeek: Record<number, string> = {
+    1: "foundation", 2: "foundation", 3: "foundation",
+    4: "adaptation", 5: "adaptation", 6: "adaptation",
+    7: "peak", 8: "peak", 9: "peak",
+    10: "integration", 11: "integration", 12: "integration",
+  };
+  for (const [weekStr, expectedPhase] of Object.entries(phasesByWeek)) {
+    const week = Number(weekStr);
+    // Construct a history that puts us in this week
+    const daysElapsed = (week - 1) * 7;
+    const startDate = "2026-01-01";
+    // Build a fake history spanning from startDate + daysElapsed days
+    const nDays = daysElapsed + 1;
+    const hist = Array.from({ length: nDays }, (_, i) => {
+      const d = new Date(Date.UTC(2026, 0, 1 + i));
+      return mkDay({ date: d.toISOString().slice(0, 10) });
+    });
+    const result = buildResilienzProgram(startDate, hist);
+    assert.equal(result.phase, expectedPhase, `Week ${week} should be phase "${expectedPhase}", got "${result.phase}"`);
+    assert.equal(result.currentWeek, week, `Expected currentWeek ${week}, got ${result.currentWeek}`);
+  }
+});
+
+test("buildResilienzProgram: programComplete after 84 days", () => {
+  const startDate = "2026-01-01";
+  const hist = Array.from({ length: 85 }, (_, i) => {
+    const d = new Date(Date.UTC(2026, 0, 1 + i));
+    return mkDay({ date: d.toISOString().slice(0, 10) });
+  });
+  const result = buildResilienzProgram(startDate, hist);
+  assert.ok(result.programComplete, "Program should be complete after 84+ days");
+  assert.equal(result.progressPct, 100);
+});
+
+test("buildResilienzProgram: progressPct is 0-100", () => {
+  const hist = histWithLoads(Array.from({ length: 40 }, () => 75));
+  const result = buildResilienzProgram("2026-05-20", hist);
+  assert.ok(result.progressPct >= 0 && result.progressPct <= 100, `progressPct out of range: ${result.progressPct}`);
+});
+
+test("buildResilienzProgram: no NaN in any field", () => {
+  const hist = histWithLoads(Array.from({ length: 30 }, () => 80));
+  const result = buildResilienzProgram("2026-05-28", hist);
+  assertAllFinite(result);
+});
+
+test("buildResilienzProgram: streak counts consecutive breathworkDone days", () => {
+  const startDate = "2026-06-20";
+  // Last 3 days have breathworkDone = true, one before that = false
+  const hist = [
+    mkDay({ date: "2026-06-20", breathworkDone: false }),
+    mkDay({ date: "2026-06-21", breathworkDone: true }),
+    mkDay({ date: "2026-06-22", breathworkDone: true }),
+    mkDay({ date: "2026-06-23", breathworkDone: false }),
+    mkDay({ date: "2026-06-24", breathworkDone: true }),
+    mkDay({ date: "2026-06-25", breathworkDone: true }),
+    mkDay({ date: "2026-06-26", breathworkDone: true }),
+  ];
+  const result = buildResilienzProgram(startDate, hist);
+  assert.equal(result.streak, 3, `Expected streak 3, got ${result.streak}`);
+});
+
+test("buildResilienzProgram: HRV adaptation delta is numeric", () => {
+  const hist = Array.from({ length: 30 }, (_, i) => {
+    const d = new Date(Date.UTC(2026, 4, 1 + i));
+    return mkDay({ date: d.toISOString().slice(0, 10), hrv: 55 + i * 0.5 });
+  });
+  const result = buildResilienzProgram("2026-05-15", hist);
+  assert.ok(typeof result.adaptation.delta === "number" && Number.isFinite(result.adaptation.delta));
+});
+
+test("buildResilienzProgram: score is unaffected (does not call computeScore)", () => {
+  // Guard: buildResilienzProgram is a pure function of dates + HRV — never touches score.
+  // We just assert that the return type has no `score` key.
+  const hist = histWithLoads(Array.from({ length: 20 }, () => 80));
+  const result = buildResilienzProgram("2026-06-08", hist) as unknown as Record<string, unknown>;
+  assert.ok(!("score" in result), "buildResilienzProgram must not return a score field");
 });

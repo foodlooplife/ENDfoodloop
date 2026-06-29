@@ -73,6 +73,9 @@ import {
   MentalAction,
   mentalNextAction,
   mentalTracking,
+  interventionsMatcher,
+  moodCorrelation,
+  buildResilienzProgram,
   micronutrients,
   mobilityRoutine,
   periWorkout,
@@ -119,6 +122,7 @@ import {
   buildRunPlan,
 } from "@/lib/runningEngine";
 import { pillarProtocol } from "@/lib/protocols";
+import { PROTOCOL_LIBRARY } from "@/lib/data/protocols";
 import { DailyArticleCard } from "@/components/DailyArticleCard";
 import { PILLAR_META } from "@/lib/scoreEngine";
 import {
@@ -3206,11 +3210,22 @@ function MindFeatures({
   const dop = dopamineState(today);
   const mt = mentalTracking(today, history);
   const next = mentalNextAction(today, history, recoverScore);
+  const interventions = React.useMemo(
+    () => interventionsMatcher(today, history, recoverScore, PROTOCOL_LIBRARY, 5),
+    [today, history, recoverScore],
+  );
+  const moodCorr = React.useMemo(() => moodCorrelation(history), [history]);
+  const { resilienzStartDate, startResilienzProgram, resetResilienzProgram } = useFoodLoop();
+  const resilienz = React.useMemo(
+    () => (resilienzStartDate ? buildResilienzProgram(resilienzStartDate, history) : null),
+    [resilienzStartDate, history],
+  );
   const track = view === "track";
   const plan = view === "plan";
 
   return (
     <>
+      {/* ── TRACK ── */}
       {track && (
       <>
       <FeatureSection
@@ -3283,18 +3298,125 @@ function MindFeatures({
           {burn.drivers.length ? <BulletList items={burn.drivers} /> : null}
         </LockedFeatureCard>
       </FeatureSection>
+
+      {/* Mood-Biomarker-Korrelation — Track tab */}
+      <FeatureSection
+        icon="bar-chart-2"
+        title="Stimmungs-Biomarker-Korrelation"
+        summary={moodCorr.status === "ok" ? moodCorr.summary : `Noch ${moodCorr.minDaysRequired - moodCorr.daysAnalyzed} Tage bis zur Auswertung`}
+        featureKey="mind_mood_correlation"
+      >
+        <LockedFeatureCard featureKey="mind_mood_correlation" minHeight={120}>
+          {moodCorr.status === "insufficient" ? (
+            <>
+              <Callout
+                icon="info"
+                text={`${moodCorr.daysAnalyzed}/${moodCorr.minDaysRequired} Tage Check-in-Daten vorhanden. Führe täglich deinen Check-in durch — ab ${moodCorr.minDaysRequired} Tagen erkennt FoodLoop automatisch, welche Biomarker deine Stimmung am stärksten beeinflussen.`}
+              />
+              <ProgressBar
+                value={Math.round((moodCorr.daysAnalyzed / moodCorr.minDaysRequired) * 100)}
+                color={c.ink}
+              />
+            </>
+          ) : (
+            <>
+              <Text style={[styles.captionText, { color: c.secondary, marginBottom: 10 }]}>{moodCorr.summary}</Text>
+              {moodCorr.factors.slice(0, 4).map((f) => (
+                <View key={f.key} style={[styles.correlRow, { borderBottomColor: c.border }]}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.correlLabel, { color: c.ink }]}>{f.label}</Text>
+                    <Text style={[styles.correlInsight, { color: c.secondary }]} numberOfLines={2}>{f.insight}</Text>
+                  </View>
+                  <View style={{ alignItems: "flex-end", gap: 4 }}>
+                    <Text style={[styles.correlR, { color: c.ink }]}>
+                      {f.direction === "positive" ? "↑" : "↓"} {(f.strength * 100).toFixed(0)}%
+                    </Text>
+                    <StatusPill
+                      label={f.confidence}
+                      tone={f.confidence === "hoch" ? "good" : f.confidence === "mittel" ? "neutral" : "neutral"}
+                    />
+                  </View>
+                </View>
+              ))}
+              {moodCorr.factors.length === 0 && (
+                <Callout icon="info" text={`${moodCorr.daysAnalyzed} Tage analysiert — noch kein eindeutiger Zusammenhang. Mehr Daten erhöhen die Aussagekraft.`} />
+              )}
+            </>
+          )}
+        </LockedFeatureCard>
+      </FeatureSection>
       </>
       )}
 
+      {/* ── PLAN ── */}
       {plan && (
       <>
       <MindNextActionCard action={next} />
+
+      {/* Interventions-Matcher */}
+      <FeatureSection
+        icon="list"
+        title="Interventions-Matcher"
+        summary={`Top-Match: ${interventions[0]?.protocol.title ?? "—"}`}
+        defaultOpen
+      >
+        {interventions.map((m, i) => (
+          <InterventionRow key={m.protocol.id} match={m} isFirst={i === 0} />
+        ))}
+        <Callout
+          icon="info"
+          text="Ranking basiert auf deinem heutigen Stress, Stimmung, Fokus und Erholungsstand — aktualisiert sich täglich."
+        />
+      </FeatureSection>
+
+      {/* Resilienz-Aufbauprogramm */}
+      <FeatureSection
+        icon="shield"
+        title="Resilienz-Aufbauprogramm"
+        summary={resilienz ? `Woche ${resilienz.currentWeek} · ${resilienz.phaseLabel}` : "12-Wochen Hormese-Programm"}
+        featureKey="mind_resilience_program"
+      >
+        <LockedFeatureCard featureKey="mind_resilience_program" minHeight={140}>
+          {resilienz ? (
+            <ResilienzProgramCard program={resilienz} onReset={resetResilienzProgram} />
+          ) : (
+            <ResilienzStartCard onStart={startResilienzProgram} />
+          )}
+        </LockedFeatureCard>
+      </FeatureSection>
+
+      {/* Mood-Biomarker-Korrelation — Plan tab summary */}
+      <FeatureSection
+        icon="bar-chart-2"
+        title="Stimmungs-Korrelation"
+        summary={moodCorr.status === "ok" && moodCorr.topFactor ? `Stärkster Einfluss: ${moodCorr.topFactor.label}` : "Biomarker-Analyse"}
+        featureKey="mind_mood_correlation"
+      >
+        <LockedFeatureCard featureKey="mind_mood_correlation" minHeight={80}>
+          {moodCorr.status === "insufficient" ? (
+            <>
+              <Callout icon="clock" text={`Noch ${moodCorr.minDaysRequired - moodCorr.daysAnalyzed} Tage Check-in nötig für die Stimmungs-Biomarker-Analyse.`} />
+              <ProgressBar value={Math.round((moodCorr.daysAnalyzed / moodCorr.minDaysRequired) * 100)} color={c.ink} />
+            </>
+          ) : moodCorr.topFactor ? (
+            <>
+              <Callout icon="trending-up" text={moodCorr.topFactor.insight} />
+              {moodCorr.factors.slice(1, 3).map((f) => (
+                <Text key={f.key} style={[styles.correlInsight, { color: c.secondary, marginTop: 4 }]}>
+                  {f.direction === "positive" ? "↑" : "↓"} {f.label}: {f.insight.split("—")[0].trim()}
+                </Text>
+              ))}
+            </>
+          ) : (
+            <Callout icon="info" text={moodCorr.summary} />
+          )}
+        </LockedFeatureCard>
+      </FeatureSection>
 
       <FeatureSection
         icon="wind"
         title="Atem-Player"
         summary="Geführte Atemübungen mit Live-Animation."
-        defaultOpen
       >
         <ToolRow
           icon="square"
@@ -3344,29 +3466,9 @@ function MindFeatures({
             router.push("/breathwork?pattern=478");
           }}
         />
-        <ToolRow
-          icon="circle"
-          title="Geführte Meditation"
-          detail="Box-Atemübung — Stille und Fokus in Minuten."
-          onPress={() => {
-            tapFeedback();
-            router.push("/breathwork?pattern=box");
-          }}
-        />
       </FeatureSection>
 
       <JournalPrompt today={today} />
-
-      <FeatureSection icon="feather" title="Meditations-Empfehlung" summary={`${med.type} · ${med.durationMin} Min`}>
-        <Callout emphasis icon="target" text={med.reason} />
-        <StatGrid
-          items={[
-            { label: "Dauer", value: `${med.durationMin} Min` },
-            { label: "Erw. HRV", value: `+${med.expectedHrvDelta} ms` },
-            { label: "Erw. Stress", value: `−${med.expectedStressDrop}` },
-          ]}
-        />
-      </FeatureSection>
 
       <FeatureSection icon="battery" title="Dopamin-Balance" summary={`Zustand: ${dop.level}`} featureKey="mind_dopamine_state">
         <LockedFeatureCard featureKey="mind_dopamine_state" minHeight={140}>
@@ -3387,6 +3489,171 @@ function MindFeatures({
 }
 
 // ---------- Mind plan helpers ----------
+
+function InterventionRow({ match, isFirst }: { match: import("@/lib/pillarEngines").InterventionMatch; isFirst: boolean }) {
+  const c = useColors();
+  const proto = match.protocol;
+  return (
+    <Pressable
+      onPress={() => {
+        tapFeedback();
+        router.push(`/protocol/${proto.id}` as any);
+      }}
+      style={({ pressed }) => [
+        styles.interventionRow,
+        { borderColor: isFirst ? c.ink : c.border, opacity: pressed ? 0.8 : 1 },
+      ]}
+    >
+      <View style={styles.interventionRank}>
+        <Text style={[styles.interventionRankText, { color: isFirst ? c.surface : c.secondary }]}>
+          {match.rank}
+        </Text>
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <Text style={[styles.interventionTitle, { color: c.ink }]}>{proto.title}</Text>
+          {isFirst && (
+            <View style={[styles.topMatchBadge, { backgroundColor: c.ink }]}>
+              <Text style={[styles.topMatchText, { color: c.surface }]}>TOP</Text>
+            </View>
+          )}
+        </View>
+        <Text style={[styles.interventionReason, { color: c.secondary }]} numberOfLines={2}>
+          {match.reason}
+        </Text>
+        <Text style={[styles.interventionMeta, { color: c.tertiary }]}>
+          {proto.durationMin} Min · {proto.goalTags.slice(0, 2).join(", ")}
+        </Text>
+      </View>
+      <Feather name="play-circle" size={20} color={isFirst ? c.ink : c.tertiary} />
+    </Pressable>
+  );
+}
+
+function ResilienzStartCard({ onStart }: { onStart: () => void }) {
+  const c = useColors();
+  return (
+    <View style={{ gap: 14 }}>
+      <Text style={[styles.miniHeadline, { color: c.ink }]}>12 Wochen Resilienz-Aufbau</Text>
+      <Text style={[styles.miniBody, { color: c.secondary }]}>
+        Progressives Hormese-Programm: wöchentlich steigende Kälte-, Wärme- und Atemreize trainieren dein Nervensystem für echte Stresstoleranz — messbar über deine HRV-Adaptation.
+      </Text>
+      <BulletList
+        items={[
+          "Phase 1 (Wo 1–3): Grundlage — sanfte Kältereize + Box-Breathing",
+          "Phase 2 (Wo 4–6): Adaptation — Dosierung steigern, Wim-Hof einführen",
+          "Phase 3 (Wo 7–9): Intensivierung — Sauna, Kaltbad, maximale Atemarbeit",
+          "Phase 4 (Wo 10–12): Integration — Routine festigen, Adaptation messen",
+        ]}
+      />
+      <Pressable
+        onPress={() => { tapFeedback(); onStart(); }}
+        style={({ pressed }) => [styles.nextAction, { backgroundColor: c.ink, opacity: pressed ? 0.85 : 1 }]}
+      >
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.nextLabel, { color: withAlpha("#ffffff", 0.6) }]}>12 Wochen · täglich ~10 Min</Text>
+          <Text style={[styles.nextText, { color: "#fff" }]}>Programm starten</Text>
+        </View>
+        <Feather name="arrow-right" size={18} color="#fff" />
+      </Pressable>
+    </View>
+  );
+}
+
+function ResilienzProgramCard({
+  program,
+  onReset,
+}: {
+  program: import("@/lib/pillarEngines").ResilienzProgramState;
+  onReset: () => void;
+}) {
+  const c = useColors();
+  const { weekAssignment: wa, adaptation: ad } = program;
+  return (
+    <View style={{ gap: 14 }}>
+      {/* Progress header */}
+      <View style={styles.rowBetween}>
+        <View>
+          <Text style={[styles.miniLabel, { color: c.tertiary }]}>
+            Phase {Math.ceil(program.currentWeek / 3)} · {program.phaseLabel}
+          </Text>
+          <Text style={[styles.miniHeadline, { color: c.ink }]}>
+            Woche {program.currentWeek} / 12
+          </Text>
+        </View>
+        <StatusPill
+          label={program.programComplete ? "Abgeschlossen" : `${program.progressPct}%`}
+          tone={program.programComplete ? "good" : "neutral"}
+        />
+      </View>
+      <ProgressBar value={program.progressPct} color={c.ink} />
+
+      {/* Week assignment */}
+      <View style={[styles.resilienzBlock, { backgroundColor: c.surfaceSunken }]}>
+        <Text style={[styles.miniLabel, { color: c.tertiary }]}>Wochenaufgabe</Text>
+        <StatGrid
+          items={[
+            { label: "Stressor", value: `${wa.stressor} · ${wa.stressorDuration}` },
+            { label: "Atemarbeit", value: wa.breathwork },
+            { label: "Mental", value: wa.mindPractice },
+          ]}
+        />
+        <Text style={[styles.captionText, { color: c.secondary, marginTop: 6 }]}>Ziel: {wa.goal}</Text>
+      </View>
+
+      {/* HRV Adaptation */}
+      <View>
+        <Text style={[styles.miniLabel, { color: c.tertiary, marginBottom: 6 }]}>HRV-Adaptation</Text>
+        <StatGrid
+          items={[
+            { label: "Baseline", value: `${ad.hrvBaseline} ms` },
+            { label: "Aktuell", value: `${ad.hrvNow} ms` },
+            { label: "Delta", value: `${ad.delta >= 0 ? "+" : ""}${ad.delta} ms` },
+            { label: "Trend", value: ad.trend },
+          ]}
+        />
+        {ad.weeklySeries.length >= 2 && (
+          <View style={{ marginTop: 8 }}>
+            <Text style={[styles.captionText, { color: c.tertiary }]}>Wöchentliche HRV-Kurve</Text>
+            <MetricCorridor
+              data={ad.weeklySeries}
+              domain={[Math.min(...ad.weeklySeries) - 5, Math.max(...ad.weeklySeries) + 5]}
+              height={70}
+            />
+          </View>
+        )}
+      </View>
+
+      {/* Milestone */}
+      {program.nextMilestone ? (
+        <Callout icon="flag" text={program.nextMilestone} />
+      ) : null}
+
+      {/* Protocol deep-link */}
+      <Pressable
+        onPress={() => {
+          tapFeedback();
+          router.push(`/protocol/${wa.protocolId}` as any);
+        }}
+        style={({ pressed }) => [styles.nextAction, { backgroundColor: c.ink, opacity: pressed ? 0.85 : 1 }]}
+      >
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.nextLabel, { color: withAlpha("#ffffff", 0.6) }]}>Heute starten</Text>
+          <Text style={[styles.nextText, { color: "#fff" }]}>{wa.stressor} · {wa.stressorDuration}</Text>
+        </View>
+        <Feather name="play-circle" size={18} color="#fff" />
+      </Pressable>
+
+      <Pressable
+        onPress={() => { tapFeedback(); onReset(); }}
+        style={{ alignSelf: "center", padding: 4 }}
+      >
+        <Text style={[styles.captionText, { color: c.tertiary }]}>Programm zurücksetzen</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 function MindNextActionCard({ action }: { action: MentalAction }) {
   const c = useColors();
   return (
@@ -4558,6 +4825,45 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
   },
   journalBtnText: { fontFamily: "Inter_600SemiBold", fontSize: 15 },
+
+  interventionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 14,
+    padding: 12,
+    marginBottom: 8,
+  },
+  interventionRank: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: "transparent",
+    borderWidth: 1,
+    borderColor: "rgba(0,0,0,0.15)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  interventionRankText: { fontFamily: "Inter_700Bold", fontSize: 13 },
+  interventionTitle: { fontFamily: "Inter_600SemiBold", fontSize: 14 },
+  interventionReason: { fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 17 },
+  interventionMeta: { fontFamily: "Inter_400Regular", fontSize: 11, marginTop: 2 },
+  topMatchBadge: { borderRadius: 4, paddingHorizontal: 5, paddingVertical: 2 },
+  topMatchText: { fontFamily: "Inter_700Bold", fontSize: 9, letterSpacing: 0.5 },
+
+  resilienzBlock: { borderRadius: 12, padding: 12 },
+
+  correlRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 12,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  correlLabel: { fontFamily: "Inter_600SemiBold", fontSize: 13 },
+  correlInsight: { fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 17, marginTop: 2 },
+  correlR: { fontFamily: "Inter_700Bold", fontSize: 14 },
 
   // Fuel u2014 macro tracker
   macroTargetLabel: { fontFamily: "Inter_600SemiBold", fontSize: 13 },

@@ -1719,6 +1719,522 @@ export function mentalNextAction(
 }
 
 // ============================================================
+// MIND — Interventions-Matcher
+// ------------------------------------------------------------
+// Scores every Protocol in the library against the current physiological state
+// and returns a weighted, deterministic ranking with a human-readable reason.
+// Replaces the single-shot mentalNextAction heuristic without removing it
+// (mentalNextAction still backs the Coach chip / quick-action card).
+// ============================================================
+
+export interface InterventionMatch {
+  protocol: Protocol;
+  matchScore: number; // 0-100
+  rank: number; // 1-based
+  reason: string;
+  isTopMatch: boolean;
+}
+
+/**
+ * Deterministic state-based matcher over the full protocol library.
+ * Returns the top N matches (default 5), sorted by matchScore desc.
+ *
+ * Scoring rules:
+ *  - Each protocol carries `triggerTags` that encode when it applies.
+ *  - We derive "active tags" from today's physiological state.
+ *  - Score = weighted overlap of active tags × per-tag severity.
+ *  - Tie-break via a date-seeded shuffle so the list rotates slightly each day.
+ */
+export function interventionsMatcher(
+  day: DayMetrics,
+  hist: DayMetrics[],
+  recoverScore: number,
+  allProtocols: Protocol[],
+  topN = 5,
+): InterventionMatch[] {
+  const priorHist = hist.length >= 2 ? hist.slice(0, -1) : hist;
+  const hrvBase = mean(priorHist.slice(-28).map((d) => d.hrv)) || day.hrv;
+  const burn = burnoutRisk(day, hist);
+  const dop = dopamineState(day);
+  const en = energyLevel(day, hist);
+  const mt = mentalTracking(day, hist);
+
+  // --- derive active trigger tags + weights ---
+  const tagWeights: Record<string, number> = {};
+
+  const addTag = (tag: string, weight: number) => {
+    tagWeights[tag] = Math.max(tagWeights[tag] ?? 0, weight);
+  };
+
+  // Stress
+  if (day.stress >= 4.0) addTag("stress-hoch", 1.0);
+  else if (day.stress >= 3.2) addTag("stress-hoch", 0.7);
+  else if (day.stress >= 2.5) addTag("stress-mittel", 0.4);
+
+  // Mood
+  if (day.mood <= 2.0) addTag("stimmung-niedrig", 1.0);
+  else if (day.mood <= 2.8) addTag("stimmung-niedrig", 0.65);
+
+  // Focus
+  if (day.focus <= 2.0) addTag("fokus-niedrig", 1.0);
+  else if (day.focus <= 3.0) addTag("fokus-niedrig", 0.55);
+
+  // Recovery & fatigue
+  if (recoverScore < 50) { addTag("recover-low", 1.0); addTag("müdigkeit", 0.8); }
+  else if (recoverScore < 60) { addTag("recover-low", 0.6); addTag("müdigkeit", 0.4); }
+  else if (recoverScore < 70) addTag("recover-mittel", 0.5);
+
+  // HRV below baseline
+  if (day.hrv < hrvBase * 0.9) addTag("hrv-niedrig", clamp((1 - day.hrv / hrvBase) * 2, 0, 1));
+
+  // Burnout risk
+  if (burn.pct >= 55) addTag("burnout-risiko", 1.0);
+  else if (burn.pct >= 35) addTag("burnout-risiko", 0.55);
+
+  // Dopamine depletion
+  if (dop.level === "erschöpft") addTag("dopamin-erschoepft", 1.0);
+  else if (dop.level === "leicht erschöpft") addTag("dopamin-erschoepft", 0.5);
+
+  // Energy level
+  if (en.value < 35) addTag("niedrig-energie", 1.0);
+  else if (en.value < 50) addTag("niedrig-energie", 0.5);
+
+  // Sleep deficit
+  if (day.sleepDuration < 360) addTag("schlaf-defizit", 1.0);
+  else if (day.sleepDuration < 420) addTag("schlaf-defizit", 0.6);
+
+  // Resilience building (always mildly active for Mind protocols)
+  addTag("resilienz-aufbau", 0.25);
+
+  // Overload → structural focus
+  if (mt.overloadToday > 60) addTag("fokus-niedrig", Math.max(tagWeights["fokus-niedrig"] ?? 0, 0.4));
+
+  // --- score each protocol ---
+  const rng = rngFrom(hashStr(day.date + "matcher"));
+
+  // Filter to Mind + relevant cross-pillar protocols
+  const candidates = allProtocols.filter(
+    (p) => p.pillar === "mind" || p.triggerTags.some((t) => tagWeights[t] !== undefined),
+  );
+
+  const scored = candidates.map((proto) => {
+    let score = 0;
+    for (const tag of proto.triggerTags) {
+      const w = tagWeights[tag];
+      if (w !== undefined) score += w * 30;
+    }
+    // Tiny deterministic noise for stable tie-breaking (rotates daily)
+    score += rng() * 3;
+    score = clamp(round(score), 0, 100);
+
+    // Build reason string from the most-weighted matched tag
+    const matchedTags = proto.triggerTags.filter((t) => tagWeights[t] !== undefined);
+    const topTag = matchedTags.sort((a, b) => (tagWeights[b] ?? 0) - (tagWeights[a] ?? 0))[0];
+    const reason = buildInterventionReason(topTag, day, recoverScore, burn.pct, dop.level, en.value);
+
+    return { proto, score, reason };
+  });
+
+  scored.sort((a, b) => b.score - a.score);
+
+  return scored.slice(0, topN).map((s, i) => ({
+    protocol: s.proto,
+    matchScore: s.score,
+    rank: i + 1,
+    reason: s.reason,
+    isTopMatch: i === 0,
+  }));
+}
+
+function buildInterventionReason(
+  tag: string | undefined,
+  day: DayMetrics,
+  recoverScore: number,
+  burnoutPct: number,
+  dopLevel: DopamineState["level"],
+  energyVal: number,
+): string {
+  switch (tag) {
+    case "stress-hoch":
+      return `Stress bei ${day.stress.toFixed(1)}/5 — schnelle parasympathische Aktivierung nötig.`;
+    case "stimmung-niedrig":
+      return `Stimmung bei ${day.mood.toFixed(1)}/5 — aktive Stimmungsregulation wirkt messbar.`;
+    case "fokus-niedrig":
+      return `Fokus bei ${day.focus.toFixed(1)}/5 — strukturierter Block nutzt dein Leistungsfenster.`;
+    case "recover-low":
+      return `Recovery bei ${Math.round(recoverScore)}/100 — Erholung vor Leistung.`;
+    case "burnout-risiko":
+      return `Burnout-Risiko bei ${burnoutPct}% — Entlastung und Sinn-Verankerung sind jetzt wirksam.`;
+    case "dopamin-erschoepft":
+      return `Dopamin-Balance: ${dopLevel} — Reizreduzierung und Bewegung helfen nachweislich.`;
+    case "niedrig-energie":
+      return `Energie bei ${energyVal}/100 — sanfte Aktivierung ohne Erschöpfung.`;
+    case "schlaf-defizit":
+      return `Schlafdefizit erkannt — Nervensystem-Beruhigung schützt die Erholung.`;
+    case "hrv-niedrig":
+      return `HRV unter Baseline — parasympathische Förderung über Atemarbeit.`;
+    case "resilienz-aufbau":
+      return `Systemische Stresstoleranz: dosierter Stressor für langfristige Adaptation.`;
+    case "müdigkeit":
+      return `Mentale Last hoch — tiefer Erholungsimpuls vor weiterer Belastung.`;
+    default:
+      return "Passend zu deinem heutigen Gesamtzustand.";
+  }
+}
+
+// ============================================================
+// MIND — Mood-Korrelations-Engine
+// ------------------------------------------------------------
+// Computes Pearson correlations between the user's self-reported mood
+// and key biomarkers / behaviour metrics derived from the demo history.
+// Requires ≥14 days of data; degrades gracefully to "insufficient" otherwise.
+// All correlations are directional observations, never causal claims.
+// ============================================================
+
+export interface MoodCorrelationFactor {
+  key: string;
+  label: string;
+  direction: "positive" | "negative";
+  strength: number; // normalised |r| 0-1
+  confidence: "niedrig" | "mittel" | "hoch";
+  insight: string; // human-readable correlation sentence
+}
+
+export interface MoodCorrelation {
+  status: "ok" | "insufficient";
+  daysAnalyzed: number;
+  minDaysRequired: number;
+  factors: MoodCorrelationFactor[]; // sorted by |r| desc, only |r|>=0.15
+  topFactor: MoodCorrelationFactor | null;
+  summary: string;
+}
+
+/** Pearson correlation coefficient — returns 0 when variance is zero. */
+function pearsonR(xs: number[], ys: number[]): number {
+  const n = xs.length;
+  if (n < 4) return 0;
+  const mx = mean(xs);
+  const my = mean(ys);
+  let num = 0, dx2 = 0, dy2 = 0;
+  for (let i = 0; i < n; i++) {
+    const dx = xs[i] - mx;
+    const dy = ys[i] - my;
+    num += dx * dy;
+    dx2 += dx * dx;
+    dy2 += dy * dy;
+  }
+  const denom = Math.sqrt(dx2 * dy2);
+  return denom === 0 ? 0 : clamp(num / denom, -1, 1);
+}
+
+/**
+ * Deterministic mood-biomarker correlation over the demo history.
+ *
+ * Biomarkers tested (all available from DayMetrics, no integrations):
+ *   • sleepEfficiency (same night) — prev-day metric
+ *   • sleepDuration (same night) — prev-day metric
+ *   • HRV (same day)
+ *   • stress (same day, expected negative)
+ *   • trainingLoad (same day, non-linear — uses lagged load)
+ *
+ * "history" must INCLUDE today as last element (FoodLoop contract).
+ */
+export function moodCorrelation(hist: DayMetrics[]): MoodCorrelation {
+  const MIN_DAYS = 14;
+
+  if (hist.length < MIN_DAYS) {
+    return {
+      status: "insufficient",
+      daysAnalyzed: hist.length,
+      minDaysRequired: MIN_DAYS,
+      factors: [],
+      topFactor: null,
+      summary: `Noch ${MIN_DAYS - hist.length} weitere Tage Check-in-Daten nötig, um Zusammenhänge sicher zu erkennen.`,
+    };
+  }
+
+  // Use up to 56 days for a stable window
+  const window = hist.slice(-56);
+  const n = window.length;
+
+  // Mood series
+  const mood = window.map((d) => d.mood);
+
+  // Biomarker series (for lagged metrics, use index 0 = no prior → skip first)
+  const hrv = window.map((d) => d.hrv);
+  const stress = window.map((d) => d.stress);
+
+  // Lagged: prior-night sleep (index i → hist[i-1], skip i=0)
+  const laggedSleepEff = window.slice(1).map((d) => d.sleepEfficiency);
+  const laggedSleepDur = window.slice(1).map((d) => d.sleepDuration);
+  const laggedMood = mood.slice(1); // align with lagged biomarkers
+
+  // Lagged training load (load yesterday → mood today)
+  const laggedLoad = window.slice(0, -1).map((d) => d.trainingLoad);
+
+  // Compute correlations
+  const rHrv = pearsonR(hrv, mood);
+  const rStress = pearsonR(stress, mood);
+  const rSleepEff = laggedMood.length >= 10 ? pearsonR(laggedSleepEff, laggedMood) : 0;
+  const rSleepDur = laggedMood.length >= 10 ? pearsonR(laggedSleepDur, laggedMood) : 0;
+  const rLoad = laggedLoad.length >= 10 ? pearsonR(laggedLoad, laggedMood) : 0;
+
+  const THRESHOLD = 0.15;
+
+  const candidates: { key: string; r: number; label: string; insightPos: string; insightNeg: string }[] = [
+    {
+      key: "hrv",
+      r: rHrv,
+      label: "HRV",
+      insightPos: `Höhere HRV-Werte gehen in deiner Historie mit besserer Stimmung einher (r = ${rHrv.toFixed(2)}).`,
+      insightNeg: `Niedrigere HRV ist mit gedrückter Stimmung assoziiert (r = ${rHrv.toFixed(2)}).`,
+    },
+    {
+      key: "stress",
+      r: rStress,
+      label: "Stress",
+      insightPos: `Stressreduktion ist in deinen Daten mit deutlich besserer Stimmung verknüpft (r = ${rStress.toFixed(2)}).`,
+      insightNeg: `Erhöhter Stress geht in deiner Historie mit sinkender Stimmung einher (r = ${Math.abs(rStress).toFixed(2)}).`,
+    },
+    {
+      key: "sleep_efficiency",
+      r: rSleepEff,
+      label: "Schlafqualität (Vorabend)",
+      insightPos: `Bessere Schlafeffizienz am Vorabend verbessert deine Stimmung am nächsten Tag messbar (r = ${rSleepEff.toFixed(2)}).`,
+      insightNeg: `Schlechte Schlafeffizienz ist mit geringerer Stimmung am Folgetag assoziiert (r = ${rSleepEff.toFixed(2)}).`,
+    },
+    {
+      key: "sleep_duration",
+      r: rSleepDur,
+      label: "Schlafdauer (Vorabend)",
+      insightPos: `Längerer Schlaf geht in deinen Daten mit besserer Stimmung am Folgetag einher (r = ${rSleepDur.toFixed(2)}).`,
+      insightNeg: `Verkürzte Schlafdauer ist mit Stimmungsdips am Folgetag assoziiert (r = ${rSleepDur.toFixed(2)}).`,
+    },
+    {
+      key: "training_load",
+      r: rLoad,
+      label: "Trainingsbelastung (Vortag)",
+      insightPos: `Moderate Trainingsbelastung geht in deiner Historie mit besserer Stimmung einher (r = ${rLoad.toFixed(2)}).`,
+      insightNeg: `Hohe Trainingsbelastung ist mit niedrigerer Stimmung am Folgetag assoziiert (r = ${Math.abs(rLoad).toFixed(2)}).`,
+    },
+  ];
+
+  const factors: MoodCorrelationFactor[] = candidates
+    .filter((c) => Math.abs(c.r) >= THRESHOLD)
+    .map((c) => {
+      const absR = Math.abs(c.r);
+      const direction: "positive" | "negative" = c.r >= 0 ? "positive" : "negative";
+      const confidence: MoodCorrelationFactor["confidence"] =
+        absR >= 0.4 ? "hoch" : absR >= 0.28 ? "mittel" : "niedrig";
+      return {
+        key: c.key,
+        label: c.label,
+        direction,
+        strength: round(absR, 2),
+        confidence,
+        insight: direction === "positive" ? c.insightPos : c.insightNeg,
+      };
+    })
+    .sort((a, b) => b.strength - a.strength);
+
+  const topFactor = factors[0] ?? null;
+
+  const summary =
+    factors.length === 0
+      ? `${n} Tage analysiert — noch kein klarer Zusammenhang erkennbar. Mehr Check-in-Daten erhöhen die Aussagekraft.`
+      : topFactor
+        ? `Stärkster Einfluss auf deine Stimmung in ${n} Tagen: ${topFactor.label} (${topFactor.confidence}e Konfidenz).`
+        : "";
+
+  return {
+    status: "ok",
+    daysAnalyzed: n,
+    minDaysRequired: MIN_DAYS,
+    factors,
+    topFactor,
+    summary,
+  };
+}
+
+// ============================================================
+// MIND — Resilienz-Aufbauprogramm (12-Wochen-Hormese)
+// ------------------------------------------------------------
+// A deterministic 12-week progressive hormesis programme derived purely from
+// the program start date and the existing demo history.  The adaptation
+// measurement uses HRV trend (the most reliable proxy available from DayMetrics).
+// No new metrics, no integrations.
+// ============================================================
+
+export type ResilienzPhase = "foundation" | "adaptation" | "peak" | "integration";
+
+export interface ResilienzWeekAssignment {
+  stressor: string; // main physical stressor
+  stressorDuration: string; // e.g. "30 Sek", "2 Runden"
+  breathwork: string; // breathwork component
+  mindPractice: string; // mindfulness/reflection component
+  goal: string; // one-line week goal
+  protocolId: string; // links to PROTOCOL_LIBRARY for the stressor
+}
+
+export interface ResilienzAdaptation {
+  hrvBaseline: number; // average HRV in the 14 days before the programme
+  hrvNow: number; // average HRV over the last 7 days
+  delta: number; // signed improvement (positive = adapted)
+  trend: "steigend" | "stabil" | "sinkend";
+  adaptationPct: number; // 0-100 adaptation index
+  weeklySeries: number[]; // weekly HRV averages since start (for the sparkline)
+}
+
+export interface ResilienzProgramState {
+  startDate: string; // ISO date when the programme started
+  currentWeek: number; // 1-12 (12 = programme complete week)
+  currentDay: number; // 1-84
+  phase: ResilienzPhase;
+  phaseLabel: string;
+  phaseWeek: number; // week within the current phase (1-3)
+  weekAssignment: ResilienzWeekAssignment;
+  adaptation: ResilienzAdaptation;
+  streak: number; // consecutive days with breathworkDone since start
+  completedDays: number; // days since start with breathworkDone
+  progressPct: number; // 0-100
+  nextMilestone: string;
+  programComplete: boolean;
+}
+
+// Week-level programme table (12 entries, one per week)
+const RESILIENZ_WEEKS: ResilienzWeekAssignment[] = [
+  // Phase 1: Foundation (weeks 1-3)
+  { stressor: "Kältereiz", stressorDuration: "30 Sek", breathwork: "Box-Breathing 4 Min", mindPractice: "Dankbarkeits-Reflexion", goal: "Grundroutine etablieren", protocolId: "pr-cold-shower-mind" },
+  { stressor: "Kältereiz", stressorDuration: "45 Sek", breathwork: "Box-Breathing 6 Min", mindPractice: "Bodyscan", goal: "Nervensystem kennenlernen", protocolId: "pr-cold-shower-mind" },
+  { stressor: "Wim-Hof-Atmung", stressorDuration: "1 Runde", breathwork: "Wim-Hof + Atemanhalten", mindPractice: "Morgen-Journaling", goal: "CO₂-Toleranz aufbauen", protocolId: "pr-wim-hof" },
+  // Phase 2: Adaptation (weeks 4-6)
+  { stressor: "Kältereiz", stressorDuration: "60 Sek", breathwork: "Kohärenz-Atmung 10 Min", mindPractice: "Visualisierung", goal: "Anpassungsreaktion verstärken", protocolId: "pr-cold-shower-mind" },
+  { stressor: "Wim-Hof-Atmung", stressorDuration: "2 Runden", breathwork: "Wim-Hof + Kältereiz", mindPractice: "Fokus-Sprint 50 Min", goal: "Mentale Stresstoleranz steigern", protocolId: "pr-wim-hof" },
+  { stressor: "Kältereiz", stressorDuration: "90 Sek", breathwork: "Kohärenz-Atmung 10 Min", mindPractice: "Abend-Reflexion", goal: "Stressanpassung messen", protocolId: "pr-cold-shower-mind" },
+  // Phase 3: Peak (weeks 7-9)
+  { stressor: "Wim-Hof-Atmung", stressorDuration: "3 Runden", breathwork: "Wim-Hof + Box-Breathing", mindPractice: "Mentale Visualisierung", goal: "Maximale Adaptation", protocolId: "pr-wim-hof" },
+  { stressor: "Sauna / Wärme", stressorDuration: "15–20 Min", breathwork: "Box-Breathing 8 Min", mindPractice: "Werte-Klärung", goal: "Hitze-Hormese integrieren", protocolId: "pr-heat-exposure" },
+  { stressor: "Kaltes Bad", stressorDuration: "2–3 Min", breathwork: "Wim-Hof 3 Runden", mindPractice: "Handy-freier Morgen", goal: "Maximale Stresstoleranz", protocolId: "pr-cold-plunge" },
+  // Phase 4: Integration (weeks 10-12)
+  { stressor: "Kältereiz", stressorDuration: "90 Sek", breathwork: "Kohärenz-Atmung", mindPractice: "Naturspaziergang", goal: "Konsolidierung & Nachhaltig keit", protocolId: "pr-cold-shower-mind" },
+  { stressor: "Wim-Hof-Atmung", stressorDuration: "2 Runden", breathwork: "Box-Breathing", mindPractice: "Soziale Verbindung", goal: "Routine in den Alltag integrieren", protocolId: "pr-wim-hof" },
+  { stressor: "Eigene Wahl", stressorDuration: "nach Gefühl", breathwork: "Eigene Wahl", mindPractice: "Programm-Reflexion", goal: "Langzeit-Routine festigen", protocolId: "pr-cold-shower-mind" },
+];
+
+const RESILIENZ_MILESTONES: Record<number, string> = {
+  3: "Phase 2 — Adaptation beginnt in Woche 4",
+  6: "Phase 3 — Peak-Intensität ab Woche 7",
+  9: "Phase 4 — Integration & Konsolidierung ab Woche 10",
+  12: "Programm abgeschlossen — du hast 12 Wochen Hormese aufgebaut!",
+};
+
+function isoToMs(iso: string): number {
+  const [y, m, d] = iso.split("-").map(Number);
+  return Date.UTC(y, (m || 1) - 1, d || 1);
+}
+
+/** Whole-day difference between two YYYY-MM-DD strings. */
+function daysBetween(fromISO: string, toISO: string): number {
+  return Math.round((isoToMs(toISO) - isoToMs(fromISO)) / 86_400_000);
+}
+
+/**
+ * Derive the full Resilienz-Programme state from a start date + history.
+ * Pure function — no side effects.
+ *
+ * `hist` follows the FoodLoop contract: last element is today.
+ */
+export function buildResilienzProgram(
+  startDate: string,
+  hist: DayMetrics[],
+): ResilienzProgramState {
+  const today = hist.length > 0 ? hist[hist.length - 1].date : startDate;
+  const daysSinceStart = Math.max(0, daysBetween(startDate, today));
+  const TOTAL_DAYS = 84; // 12 weeks × 7 days
+
+  const programComplete = daysSinceStart >= TOTAL_DAYS;
+  const currentDay = Math.min(daysSinceStart + 1, TOTAL_DAYS);
+  const currentWeek = Math.min(Math.ceil(currentDay / 7), 12);
+  const phaseIdx = Math.floor((currentWeek - 1) / 3); // 0=foundation,1=adaptation,2=peak,3=integration
+  const phaseMap: ResilienzPhase[] = ["foundation", "adaptation", "peak", "integration"];
+  const phaseLabelMap: Record<ResilienzPhase, string> = {
+    foundation: "Grundlage",
+    adaptation: "Anpassung",
+    peak: "Intensivierung",
+    integration: "Integration",
+  };
+  const phase = phaseMap[clamp(phaseIdx, 0, 3)] as ResilienzPhase;
+  const phaseLabel = phaseLabelMap[phase];
+  const phaseWeek = ((currentWeek - 1) % 3) + 1;
+  const weekAssignment = RESILIENZ_WEEKS[Math.max(0, currentWeek - 1)] ?? RESILIENZ_WEEKS[11];
+
+  // Progress
+  const progressPct = clamp(round((daysSinceStart / TOTAL_DAYS) * 100));
+
+  // Milestone
+  const nextMilestoneWeek = [3, 6, 9, 12].find((w) => w >= currentWeek) ?? 12;
+  const nextMilestone = RESILIENZ_MILESTONES[nextMilestoneWeek] ?? "";
+
+  // --- HRV Adaptation ---
+  const startMs = isoToMs(startDate);
+  const beforeProgram = hist.filter((d) => isoToMs(d.date) < startMs);
+  const duringProgram = hist.filter((d) => isoToMs(d.date) >= startMs);
+
+  const hrvBaseline = mean(
+    (beforeProgram.length >= 7 ? beforeProgram : hist).slice(-14).map((d) => d.hrv),
+  ) || (hist[0]?.hrv ?? 60);
+
+  const hrvNow = mean(
+    (duringProgram.length >= 7 ? duringProgram : hist).slice(-7).map((d) => d.hrv),
+  ) || hrvBaseline;
+
+  const delta = round(hrvNow - hrvBaseline, 1);
+  const trend: ResilienzAdaptation["trend"] =
+    delta > 2 ? "steigend" : delta < -2 ? "sinkend" : "stabil";
+
+  // adaptationPct: map delta into 0-100 (baseline → +20ms = 100%)
+  const adaptationPct = clamp(round(50 + (delta / 20) * 50));
+
+  // Weekly HRV series since start: one point per 7-day bucket
+  const weeklySeries: number[] = [];
+  for (let w = 0; w < currentWeek; w++) {
+    const weekStart = new Date(startMs + w * 7 * 86_400_000).toISOString().slice(0, 10);
+    const weekEnd = new Date(startMs + (w + 1) * 7 * 86_400_000).toISOString().slice(0, 10);
+    const weekHist = hist.filter((d) => d.date >= weekStart && d.date < weekEnd);
+    if (weekHist.length > 0) {
+      weeklySeries.push(round(mean(weekHist.map((d) => d.hrv)), 1));
+    }
+  }
+
+  // Streak: consecutive days from today backwards where breathworkDone = true
+  // (within programme window)
+  const programmeDays = hist.filter((d) => d.date >= startDate);
+  let streak = 0;
+  for (let i = programmeDays.length - 1; i >= 0; i--) {
+    if (programmeDays[i].breathworkDone) streak++;
+    else break;
+  }
+
+  const completedDays = programmeDays.filter((d) => d.breathworkDone).length;
+
+  return {
+    startDate,
+    currentWeek,
+    currentDay,
+    phase,
+    phaseLabel,
+    phaseWeek,
+    weekAssignment,
+    adaptation: { hrvBaseline: round(hrvBaseline, 1), hrvNow: round(hrvNow, 1), delta, trend, adaptationPct, weeklySeries },
+    streak,
+    completedDays,
+    progressPct,
+    nextMilestone,
+    programComplete,
+  };
+}
+
+// ============================================================
 // TRAVEL MODE
 // ------------------------------------------------------------
 // Deterministically adapts the daily plan for a trip. Everything is derived

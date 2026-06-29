@@ -400,6 +400,9 @@ interface FoodLoopState {
   demoMode: boolean;
   setDemoMode: (on: boolean) => void;
   enableAllConsents: () => void;
+  resilienzStartDate: string | null;
+  startResilienzProgram: () => void;
+  resetResilienzProgram: () => void;
 
   selectedTier: EntitlementTier;
   subscriptionStatus: SubscriptionStatus;
@@ -495,6 +498,7 @@ interface Persisted {
   subscriptionStatus: SubscriptionStatus;
   isTestPlan: boolean;
   labEntries?: LabEntry[];
+  resilienzStartDate: string | null;
 }
 
 // München city centre — fallback used for the Connect map, partner data, and
@@ -554,6 +558,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const [autopilotDecisions, setAutopilotDecisions] = useState<
     AutopilotDecision[]
   >([]);
+  const [resilienzStartDate, setResilienzStartDate] = useState<string | null>(null);
 
   // Real tandem buddies — stored under a separate key so they survive demo resets.
   const [myInviteCode, setMyInviteCode] = useState<string>(() => generateInviteCode());
@@ -1178,6 +1183,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         selectedTier,
         subscriptionStatus,
         isTestPlan,
+        resilienzStartDate,
         ...patch,
       };
       const now = Date.now();
@@ -1187,7 +1193,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ ...data, _localUpdatedAt: now })).catch(() => {});
       setLastPersistAt(now);
     },
-    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealFavorites, fuelIntakes, weightLogs, workoutSessions, runSessions, labEntries, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, selectedTier, subscriptionStatus, isTestPlan],
+    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealFavorites, fuelIntakes, weightLogs, workoutSessions, runSessions, labEntries, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, selectedTier, subscriptionStatus, isTestPlan, resilienzStartDate],
   );
 
   const submitCheckin = useCallback(
@@ -2505,6 +2511,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       selectedTier: EntitlementTier;
       subscriptionStatus: SubscriptionStatus;
       isTestPlan: boolean;
+      resilienzStartDate: string | null;
     }>;
 
     // Helper: checks key presence rather than truthiness so that falsey values
@@ -2590,6 +2597,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       if (has("subscriptionStatus") && parsed.subscriptionStatus)
         setSubscriptionStatusState(parsed.subscriptionStatus);
       if (has("isTestPlan")) setIsTestPlanState(Boolean(parsed.isTestPlan));
+      if (has("resilienzStartDate")) setResilienzStartDate(parsed.resilienzStartDate ?? null);
       if (has("completedPlan")) {
         const ids = parsed.completedPlan ?? [];
         setPlan((prev) => prev.map((a) => ({ ...a, done: ids.includes(a.id) })));
@@ -2727,6 +2735,17 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const clearAutopilotDecisions = useCallback(() => {
     setAutopilotDecisions([]);
     persist({ autopilotDecisions: [] });
+  }, [persist]);
+
+  const startResilienzProgram = useCallback(() => {
+    const date = baseHistory[baseHistory.length - 1].date;
+    setResilienzStartDate(date);
+    persist({ resilienzStartDate: date });
+  }, [persist, baseHistory]);
+
+  const resetResilienzProgram = useCallback(() => {
+    setResilienzStartDate(null);
+    persist({ resilienzStartDate: null });
   }, [persist]);
 
   // ---- Widget Board actions ---------------------------------------------------
@@ -2927,6 +2946,9 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     demoMode,
     setDemoMode,
     enableAllConsents,
+    resilienzStartDate,
+    startResilienzProgram,
+    resetResilienzProgram,
     selectedTier,
     subscriptionStatus,
     isTestPlan,
