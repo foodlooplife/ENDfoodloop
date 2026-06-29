@@ -1,38 +1,15 @@
 import { BlurView } from "expo-blur";
 import { isLiquidGlassAvailable } from "expo-glass-effect";
 import { Redirect, Tabs } from "expo-router";
-import { Icon, Label, NativeTabs } from "expo-router/unstable-native-tabs";
+import { Badge, Icon, Label, NativeTabs } from "expo-router/unstable-native-tabs";
 import { SymbolView } from "expo-symbols";
 import { Feather } from "@expo/vector-icons";
 import React, { useMemo } from "react";
-import { Platform, StyleSheet, Text, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 import { useColors } from "@/hooks/useColors";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { QuickAddFAB } from "@/components/QuickAddFAB";
 
-function CartBadge({ count }: { count: number }) {
-  if (count === 0) return null;
-  return (
-    <View
-      style={{
-        position: "absolute",
-        top: -4,
-        right: -6,
-        minWidth: 16,
-        height: 16,
-        borderRadius: 8,
-        backgroundColor: "#000",
-        alignItems: "center",
-        justifyContent: "center",
-        paddingHorizontal: 3,
-      }}
-    >
-      <Text style={{ color: "#fff", fontSize: 10, fontFamily: "Inter_600SemiBold", lineHeight: 14 }}>
-        {count > 99 ? "99+" : count}
-      </Text>
-    </View>
-  );
-}
 
 function NativeTabLayout() {
   const { cart } = useFoodLoop();
@@ -60,10 +37,8 @@ function NativeTabLayout() {
         <Label>Coach</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="shop">
-        <View style={{ position: "relative" }}>
-          <Icon sf={{ default: "bag", selected: "bag.fill" }} />
-          <CartBadge count={cartCount} />
-        </View>
+        <Icon sf={{ default: "bag", selected: "bag.fill" }} />
+        <Badge hidden={cartCount === 0}>{cartCount > 99 ? "99+" : String(cartCount)}</Badge>
         <Label>Shop</Label>
       </NativeTabs.Trigger>
     </NativeTabs>
