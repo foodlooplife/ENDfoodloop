@@ -11,6 +11,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { LogoMark } from "@/components/Logo";
+import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { ScoreHeroCard } from "@/components/ScoreHeroCard";
 import { tapFeedback, withAlpha } from "@/components/ui";
 import { useFoodLoop } from "@/context/FoodLoopContext";
@@ -133,13 +134,14 @@ export default function HomeScreen() {
           <Pressable
             onPress={() => navigate("/profile")}
             onPressIn={tapFeedback}
-            style={[s.avatar, { backgroundColor: c.surfaceSunken, borderColor: c.border }]}
             accessibilityRole="button"
             accessibilityLabel="Profil öffnen"
           >
-            <Text style={[s.avatarText, { color: c.ink }]}>
-              {initialsFrom(displayName)}
-            </Text>
+            <ProfileAvatar
+              imageUri={healthProfile?.imageUri}
+              initials={initialsFrom(displayName)}
+              size={36}
+            />
           </Pressable>
         </View>
 

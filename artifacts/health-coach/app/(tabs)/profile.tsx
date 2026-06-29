@@ -2,6 +2,7 @@ import { Feather } from "@expo/vector-icons";
 import { useGetBillingSubscription } from "@workspace/api-client-react";
 import { useRouter } from "expo-router";
 import { useClerk } from "@clerk/expo";
+import * as ImagePicker from "expo-image-picker";
 import React from "react";
 import {
   Alert,
@@ -18,6 +19,7 @@ import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { LogoMark } from "@/components/Logo";
+import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { tapFeedback, withAlpha } from "@/components/ui";
 import { LEGAL_URLS, openLegalUrl } from "@/constants/legal";
 import { useFoodLoop } from "@/context/FoodLoopContext";
@@ -126,6 +128,8 @@ export default function ProfileScreen() {
   const {
     account,
     profile,
+    healthProfile,
+    updateHealthProfile,
     reseed,
     resetOnboarding,
   } = useFoodLoop();
@@ -138,6 +142,73 @@ export default function ProfileScreen() {
     deleteAccount,
   } = usePrivacyCenter();
   const connectedCount = sources.filter((s) => s.connected).length;
+
+  const initials = profile.displayName
+    .trim()
+    .split(/\s+/)
+    .map((w) => w[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+
+  const pickFromGallery = React.useCallback(async () => {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (perm.status !== "granted") {
+      Alert.alert(
+        "Zugriff verweigert",
+        "Bitte erlaube FoodLoop den Zugriff auf deine Fotos in den Einstellungen.",
+      );
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: "images",
+      allowsEditing: false,
+      quality: 0.85,
+    });
+    if (!result.canceled && result.assets[0]) {
+      updateHealthProfile({ ...healthProfile, imageUri: result.assets[0].uri });
+    }
+  }, [healthProfile, updateHealthProfile]);
+
+  const takePhoto = React.useCallback(async () => {
+    const perm = await ImagePicker.requestCameraPermissionsAsync();
+    if (perm.status !== "granted") {
+      Alert.alert(
+        "Kamerazugriff verweigert",
+        "Bitte erlaube FoodLoop den Kamerazugriff in den Einstellungen.",
+      );
+      return;
+    }
+    const result = await ImagePicker.launchCameraAsync({
+      allowsEditing: false,
+      quality: 0.85,
+    });
+    if (!result.canceled && result.assets[0]) {
+      updateHealthProfile({ ...healthProfile, imageUri: result.assets[0].uri });
+    }
+  }, [healthProfile, updateHealthProfile]);
+
+  const onAvatarPress = React.useCallback(() => {
+    tapFeedback();
+    if (Platform.OS === "web") {
+      void pickFromGallery();
+      return;
+    }
+    const options: { text: string; onPress?: () => void; style?: "destructive" | "cancel" }[] = [
+      { text: "Foto aufnehmen", onPress: () => void takePhoto() },
+      { text: "Aus Galerie wählen", onPress: () => void pickFromGallery() },
+    ];
+    if (healthProfile.imageUri) {
+      options.push({
+        text: "Foto entfernen",
+        style: "destructive",
+        onPress: () =>
+          updateHealthProfile({ ...healthProfile, imageUri: undefined }),
+      });
+    }
+    options.push({ text: "Abbrechen", style: "cancel" });
+    Alert.alert("Profilfoto", "Wähle eine Option", options);
+  }, [healthProfile, pickFromGallery, takePhoto, updateHealthProfile]);
 
   const onExport = React.useCallback(async () => {
     try {
@@ -211,11 +282,21 @@ export default function ProfileScreen() {
 
         {/* Profile header */}
         <View style={styles.profileHead}>
-          <View style={[styles.avatar, { backgroundColor: c.ink }]}>
-            <Text style={{ fontFamily: "Inter_700Bold", fontSize: 26, color: "#fff" }}>
-              {profile.displayName.charAt(0)}
-            </Text>
-          </View>
+          <Pressable
+            onPress={onAvatarPress}
+            accessibilityRole="button"
+            accessibilityLabel="Profilfoto ändern"
+            style={({ pressed }) => [styles.avatarWrap, { opacity: pressed ? 0.8 : 1 }]}
+          >
+            <ProfileAvatar
+              imageUri={healthProfile.imageUri}
+              initials={initials}
+              size={76}
+            />
+            <View style={[styles.avatarEditBadge, { backgroundColor: c.ink }]}>
+              <Feather name="camera" size={11} color="#fff" />
+            </View>
+          </Pressable>
           <Text style={{ fontFamily: "Inter_700Bold", fontSize: 24, color: c.ink, marginTop: 14 }}>
             {profile.displayName}
           </Text>
@@ -555,12 +636,29 @@ function ControlRow({
 
 const styles = StyleSheet.create({
   profileHead: { alignItems: "center", marginTop: 8, marginBottom: 18 },
+  avatarWrap: {
+    position: "relative",
+    width: 76,
+    height: 76,
+  },
   avatar: {
     width: 76,
     height: 76,
     borderRadius: 26,
     alignItems: "center",
     justifyContent: "center",
+  },
+  avatarEditBadge: {
+    position: "absolute",
+    bottom: 0,
+    right: 0,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 2,
+    borderColor: "#F5F5F7",
   },
   roleBadge: {
     flexDirection: "row",

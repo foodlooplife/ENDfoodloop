@@ -253,6 +253,7 @@ export interface HealthProfile {
   recovery: RecoveryProfile;
   mind: MindProfile;
   work: WorkSchedule;
+  imageUri?: string; // local URI of the user's profile photo
 }
 
 export interface ConsentBlock {

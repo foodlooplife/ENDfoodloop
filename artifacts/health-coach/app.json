@@ -88,7 +88,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "FoodLoop greift auf deine Fotos zu, damit du optional ein Bild zu deinem Connect-Beitrag hinzufügen kannst."
+          "photosPermission": "FoodLoop greift auf deine Fotos zu, damit du ein Profilfoto auswählen oder einen Bild-Beitrag erstellen kannst.",
+          "cameraPermission": "FoodLoop nutzt die Kamera, damit du ein Profilfoto aufnehmen kannst."
         }
       ],
       [
