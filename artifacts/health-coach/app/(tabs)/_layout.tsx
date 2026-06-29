@@ -9,14 +9,12 @@ import { Platform, StyleSheet, View } from "react-native";
 import { useColors } from "@/hooks/useColors";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { QuickAddFAB } from "@/components/QuickAddFAB";
+import { cartItemCount, classicCartBadge, nativeCartBadge } from "@/lib/cartBadge";
 
 
 function NativeTabLayout() {
   const { cart } = useFoodLoop();
-  const cartCount = useMemo(
-    () => cart.reduce((sum, line) => sum + line.qty, 0),
-    [cart],
-  );
+  const cartBadge = useMemo(() => nativeCartBadge(cartItemCount(cart)), [cart]);
 
   return (
     <NativeTabs>
@@ -38,7 +36,7 @@ function NativeTabLayout() {
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="shop">
         <Icon sf={{ default: "bag", selected: "bag.fill" }} />
-        <Badge hidden={cartCount === 0}>{cartCount > 99 ? "99+" : String(cartCount)}</Badge>
+        <Badge hidden={cartBadge.hidden}>{cartBadge.label}</Badge>
         <Label>Shop</Label>
       </NativeTabs.Trigger>
     </NativeTabs>
@@ -50,10 +48,7 @@ function ClassicTabLayout() {
   const isIOS = Platform.OS === "ios";
   const isWeb = Platform.OS === "web";
   const { cart } = useFoodLoop();
-  const cartCount = useMemo(
-    () => cart.reduce((sum, line) => sum + line.qty, 0),
-    [cart],
-  );
+  const cartBadge = useMemo(() => classicCartBadge(cartItemCount(cart)), [cart]);
 
   const icon = (
     sf: string,
@@ -122,7 +117,7 @@ function ClassicTabLayout() {
         options={{
           title: "Shop",
           tabBarIcon: ({ color }) => icon("bag", "shopping-bag", color),
-          tabBarBadge: cartCount > 0 ? cartCount : undefined,
+          tabBarBadge: cartBadge,
           tabBarBadgeStyle: {
             backgroundColor: colors.ink,
             color: colors.surface,
