@@ -1,499 +1,718 @@
 import { Feather } from "@expo/vector-icons";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router, useLocalSearchParams } from "expo-router";
-import React, { useEffect, useMemo, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
+  FlatList,
   Modal,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
+import Animated, { FadeIn, useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Gebucht } from "@/components/connect/Gebucht";
 import { Empfehlen } from "@/components/connect/Empfehlen";
-import { Feed } from "@/components/connect/Feed";
+import { Gebucht } from "@/components/connect/Gebucht";
 import { PartnerMap } from "@/components/connect/PartnerMap";
+import { LoopMatchHero, PartnerCard } from "@/components/connect/parts";
+import { ClubCard } from "@/components/connect/ClubCard";
+import { CreatePostSheet } from "@/components/connect/CreatePostSheet";
+import { EventCard } from "@/components/connect/EventCard";
+import { ExploreGrid } from "@/components/connect/ExploreGrid";
+import { PostCard } from "@/components/connect/PostCard";
+import { StoriesRow } from "@/components/connect/StoriesRow";
+import { EmptyState, tapFeedback } from "@/components/ui";
+import { demoPartners, useFoodLoop } from "@/context/FoodLoopContext";
 import {
-  LoopMatchHero,
-  PartnerCard,
-} from "@/components/connect/parts";
-import { EmptyState, Skeleton, tapFeedback } from "@/components/ui";
-import {
-  demoPartners,
-  useFoodLoop,
-} from "@/context/FoodLoopContext";
-import type { PartnerLocation } from "@/lib/types";
+  demoClubs,
+  demoConnectEvents,
+  demoConnectPosts,
+  demoConnectStories,
+} from "@/lib/demoData";
 import { useColors } from "@/hooks/useColors";
-import {
-  loopFactors,
-  rankPartners,
-  topLoopMatch,
-} from "@/lib/loopMatch";
+import { useConnectStore } from "@/hooks/useConnectStore";
+import { loopFactors, rankPartners, topLoopMatch } from "@/lib/loopMatch";
 import {
   PARTNER_CATEGORIES,
+  type Club,
+  type ConnectEvent,
+  type ConnectPost,
   type PartnerCategory,
   type ScoreResult,
 } from "@/lib/types";
 
-type SubTab = "feed" | "entdecken" | "gebucht" | "empfehlen";
+// ─── Types ─────────────────────────────────────────────────────────────────
+type MainTab = "foryou" | "following" | "clubs" | "events" | "explore";
+type PartnerSubTab = "entdecken" | "gebucht" | "empfehlen";
 type SortMode = "match" | "distance" | "price";
-type PriceFilter = "all" | "free" | "max10" | "max20";
 
-const CATEGORIES = ["Alle", ...PARTNER_CATEGORIES] as const;
-const CITIES = ["München", "Berlin", "Hamburg", "Köln", "Frankfurt"] as const;
-const CITY_KEY = "@connect_city";
-
-const SUBS: [SubTab, string][] = [
-  ["feed", "Feed"],
-  ["entdecken", "Entdecken"],
-  ["gebucht", "Gebucht"],
-  ["empfehlen", "Empfehlen"],
+const MAIN_TABS: { id: MainTab; label: string }[] = [
+  { id: "foryou",    label: "Für dich"  },
+  { id: "following", label: "Following" },
+  { id: "clubs",     label: "Clubs"     },
+  { id: "events",    label: "Events"    },
+  { id: "explore",   label: "Erkunden"  },
 ];
 
-function normalizeSub(raw?: string): SubTab {
-  switch (raw) {
-    case "feed": return "feed";
-    case "gebucht": return "gebucht";
-    case "empfehlen": return "empfehlen";
-    default: return "entdecken";
-  }
+const CATEGORIES = ["Alle", ...PARTNER_CATEGORIES] as const;
+
+function normalizeSub(raw?: string): MainTab {
+  if (raw === "foryou" || raw === "following" || raw === "clubs" || raw === "events" || raw === "explore") return raw;
+  return "foryou";
 }
 
+// ─── Toast ──────────────────────────────────────────────────────────────────
+function useToast() {
+  const [msg, setMsg] = useState<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const show = useCallback((m: string) => {
+    setMsg(m);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setMsg(null), 2200);
+  }, []);
+  return { msg, show };
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
 export default function ConnectScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const { score, bookings } = useFoodLoop();
-  const params = useLocalSearchParams<{ sub?: string }>();
-  const [sub, setSub] = useState<SubTab>(normalizeSub(params.sub));
+  const reducedMotion = useReducedMotion();
+  const params = useLocalSearchParams<{ sub?: string; partnerTab?: string }>();
+  const { score, history, bookings, profile } = useFoodLoop();
+  const store = useConnectStore();
+  const toast = useToast();
+
+  const [mainTab, setMainTab] = useState<MainTab>(normalizeSub(params.sub));
+  const [partnerSubTab, setPartnerSubTab] = useState<PartnerSubTab>(
+    (params.partnerTab as PartnerSubTab) ?? "entdecken",
+  );
+  const [showPartnerPanel, setShowPartnerPanel] = useState(false);
+  const [showCreatePost, setShowCreatePost] = useState(false);
+  const [showReels, setShowReels] = useState(false);
+
+  // Partner discovery state
+  const [category, setCategory] = useState<PartnerCategory | "Alle">("Alle");
+  const [sortMode, setSortMode] = useState<SortMode>("match");
+  const [showMap, setShowMap] = useState(false);
+  const [heroExpanded, setHeroExpanded] = useState(false);
 
   useEffect(() => {
-    if (params.sub) setSub(normalizeSub(params.sub));
-  }, [params.sub]);
+    if (params.sub) setMainTab(normalizeSub(params.sub));
+    if (params.partnerTab === "gebucht") { setShowPartnerPanel(true); setPartnerSubTab("gebucht"); }
+    if (params.partnerTab === "empfehlen") { setShowPartnerPanel(true); setPartnerSubTab("empfehlen"); }
+  }, [params.sub, params.partnerTab]);
 
-  const navigateToSub = (key: SubTab) => {
-    setSub(key);
-    router.setParams({ sub: key });
-  };
-
-  const topPad = Platform.OS === "web" ? 67 : insets.top;
   const bottomPad = Platform.OS === "web" ? 34 : 0;
 
-  const upcomingCount = useMemo(
+  const upcomingBookings = useMemo(
     () => bookings.filter((b) => new Date(`${b.dateISO}T${b.time}:00`).getTime() >= Date.now()).length,
     [bookings],
   );
 
+  // loopFactors only needs the ScoreResult
+  const factors = useMemo(() => (score ? loopFactors(score) : null), [score]);
+
+  // rankPartners: (partners, score, tuning?) — no city arg
+  const ranked = useMemo(
+    () => (score ? rankPartners(demoPartners, score) : demoPartners),
+    [score],
+  );
+
+  const filtered = useMemo(() => {
+    let list = ranked;
+    if (category !== "Alle") list = list.filter((p) => p.category === category);
+    if (sortMode === "distance") list = [...list].sort((a, b) => a.distanceKm - b.distanceKm);
+    if (sortMode === "price") list = [...list].sort((a, b) => (a.priceEuro ?? 0) - (b.priceEuro ?? 0));
+    return list;
+  }, [ranked, category, sortMode]);
+
+  // topLoopMatch returns PartnerLocation | undefined (never null)
+  const matchedPartner = useMemo(
+    () => (score ? topLoopMatch(demoPartners, score) : undefined),
+    [score],
+  );
+
+  const displayName = profile?.displayName ?? "Anna";
+
+  // Feed data
+  const allPosts = useMemo<ConnectPost[]>(
+    () => [...store.userPosts, ...demoConnectPosts].filter((p) => !store.isHidden(p.id)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [store.userPosts, store.hiddenPosts],
+  );
+
+  const forYouPosts = allPosts;
+  const followingPosts = allPosts.filter(
+    (p) => p.authorId === "me" || store.isFollowing(p.authorId) || p.isFollowing,
+  );
+
+  // Typed club + event arrays
+  const clubs = useMemo<Club[]>(
+    () => demoClubs.map((cl) => ({ ...cl, joined: store.isClubJoined(cl.id) })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [store.joinedClubs],
+  );
+
+  const events = useMemo<ConnectEvent[]>(
+    () => demoConnectEvents.map((ev) => ({ ...ev, joined: store.isEventJoined(ev.id) })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [store.joinedEvents],
+  );
+
+  const handleTabPress = (tab: MainTab) => { tapFeedback(); setMainTab(tab); };
+
+  // ═══════════════════════════════════════════════════════════════════════
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
-      <ScrollView
-        contentContainerStyle={{
-          paddingTop: topPad + 12,
-          paddingBottom: bottomPad + 120,
-          paddingHorizontal: 20,
-        }}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
-        <Text style={[styles.pageTitle, { color: c.ink }]}>Connect</Text>
-        <Text style={[styles.pageSub, { color: c.tertiary }]}>
-          Dein Health-Score führt dich zu den richtigen Studios.
-        </Text>
 
-        {/* Sub-tab bar */}
-        <View style={[styles.subBar, { borderBottomColor: c.border }]}>
-          {SUBS.map(([key, label]) => {
-            const on = sub === key;
-            const badge = key === "gebucht" && upcomingCount > 0 ? upcomingCount : null;
+      {/* ── Top bar ───────────────────────────────────────────────────── */}
+      <View style={[styles.topBar, { paddingTop: (Platform.OS === "web" ? 67 : insets.top) + 10, backgroundColor: c.surface, borderBottomColor: c.border }]}>
+        <Text style={[styles.topBarTitle, { color: c.ink }]}>Connect</Text>
+        <View style={styles.topBarActions}>
+          {upcomingBookings > 0 && (
+            <Pressable
+              onPress={() => { tapFeedback(); setShowPartnerPanel(true); setPartnerSubTab("gebucht"); }}
+              style={[styles.topBarIconBtn, { backgroundColor: c.surfaceSunken }]}
+            >
+              <Feather name="calendar" size={18} color={c.ink} />
+              <View style={[styles.notifBadge, { backgroundColor: c.ink }]}>
+                <Text style={styles.notifTxt}>{upcomingBookings}</Text>
+              </View>
+            </Pressable>
+          )}
+          <Pressable
+            onPress={() => { tapFeedback(); setShowReels(true); }}
+            style={[styles.topBarIconBtn, { backgroundColor: c.surfaceSunken }]}
+          >
+            <Feather name="play-circle" size={18} color={c.ink} />
+          </Pressable>
+          <Pressable
+            onPress={() => { tapFeedback(); setShowPartnerPanel(true); setPartnerSubTab("entdecken"); }}
+            style={[styles.topBarIconBtn, { backgroundColor: c.surfaceSunken }]}
+          >
+            <Feather name="map-pin" size={18} color={c.ink} />
+          </Pressable>
+        </View>
+      </View>
+
+      {/* ── Tab strip ─────────────────────────────────────────────────── */}
+      <View style={[styles.tabStrip, { backgroundColor: c.surface, borderBottomColor: c.border }]}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabScrollContent}>
+          {MAIN_TABS.map((tab) => {
+            const active = mainTab === tab.id;
             return (
-              <Pressable key={key} onPress={() => { tapFeedback(); navigateToSub(key); }} style={styles.subTab}>
-                <View style={styles.subTabInner}>
-                  <Text style={{ fontFamily: on ? "Inter_700Bold" : "Inter_500Medium", fontSize: 15, color: on ? c.ink : c.tertiary }}>
-                    {label}
-                  </Text>
-                  {badge ? (
-                    <View style={[styles.badge, { backgroundColor: c.ink }]}>
-                      <Text style={styles.badgeTxt}>{badge}</Text>
-                    </View>
-                  ) : null}
-                </View>
-                <View style={[styles.subUnderline, { backgroundColor: on ? c.ink : "transparent" }]} />
+              <Pressable key={tab.id} onPress={() => handleTabPress(tab.id)} style={styles.tabItem}>
+                <Text style={[styles.tabLabel, { color: active ? c.ink : c.tertiary, fontFamily: active ? "Inter_600SemiBold" : "Inter_400Regular" }]}>
+                  {tab.label}
+                </Text>
+                {active && <View style={[styles.tabIndicator, { backgroundColor: c.ink }]} />}
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </View>
+
+      {/* ── Content ───────────────────────────────────────────────────── */}
+      {(mainTab === "foryou" || mainTab === "following") ? (
+        <FeedTab
+          posts={mainTab === "foryou" ? forYouPosts : followingPosts}
+          tab={mainTab}
+          store={store}
+          displayName={displayName}
+          showToast={toast.show}
+          bottomPad={bottomPad}
+        />
+      ) : mainTab === "clubs" ? (
+        <ClubsTab clubs={clubs} store={store} displayName={displayName} allPosts={allPosts} showToast={toast.show} bottomPad={bottomPad} />
+      ) : mainTab === "events" ? (
+        <EventsTab events={events} store={store} showToast={toast.show} bottomPad={bottomPad} />
+      ) : (
+        <ScrollView
+          contentContainerStyle={[styles.tabContent, { paddingBottom: bottomPad + 120 }]}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          <ExploreGrid
+            posts={demoConnectPosts}
+            clubs={demoClubs}
+            events={demoConnectEvents}
+            onSelectCategory={(catId) => toast.show(`Kategorie: ${catId}`)}
+            onNavigateReels={() => setShowReels(true)}
+          />
+        </ScrollView>
+      )}
+
+      {/* ── FAB ───────────────────────────────────────────────────────── */}
+      {(mainTab === "foryou" || mainTab === "following") && (
+        <Pressable
+          onPress={() => { tapFeedback(); setShowCreatePost(true); }}
+          style={[styles.fab, { backgroundColor: c.ink }]}
+        >
+          <Feather name="edit-3" size={20} color="#fff" />
+        </Pressable>
+      )}
+
+      {/* ── Toast ─────────────────────────────────────────────────────── */}
+      {toast.msg ? (
+        <Animated.View
+          entering={reducedMotion ? undefined : FadeIn.duration(160)}
+          style={[styles.toast, { backgroundColor: c.ink, bottom: bottomPad + 110 }]}
+        >
+          <Text style={styles.toastTxt}>{toast.msg}</Text>
+        </Animated.View>
+      ) : null}
+
+      {/* ── Partner Panel ─────────────────────────────────────────────── */}
+      <PartnerPanelModal
+        visible={showPartnerPanel}
+        onClose={() => setShowPartnerPanel(false)}
+        partnerSubTab={partnerSubTab}
+        setPartnerSubTab={setPartnerSubTab}
+        matchedPartner={matchedPartner}
+        factors={factors}
+        heroExpanded={heroExpanded}
+        onHeroToggle={() => setHeroExpanded((v) => !v)}
+        filtered={filtered}
+        category={category}
+        setCategory={(v) => setCategory(v as PartnerCategory | "Alle")}
+        sortMode={sortMode}
+        setSortMode={setSortMode}
+        showMap={showMap}
+        setShowMap={setShowMap}
+        score={score ?? null}
+        insets={insets}
+        showToast={toast.show}
+      />
+
+      {/* ── Reels modal ───────────────────────────────────────────────── */}
+      {showReels && (
+        <Modal visible animationType="slide" onRequestClose={() => setShowReels(false)}>
+          <ReelsPlaceholder insets={insets} onClose={() => setShowReels(false)} />
+        </Modal>
+      )}
+
+      {/* ── Create post sheet ─────────────────────────────────────────── */}
+      <CreatePostSheet
+        visible={showCreatePost}
+        onClose={() => setShowCreatePost(false)}
+        onCreatePost={store.addUserPost}
+        displayName={displayName}
+        showToast={toast.show}
+      />
+    </View>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// Feed Tab
+// ══════════════════════════════════════════════════════════════════════════
+interface FeedTabProps {
+  posts: ConnectPost[];
+  tab: "foryou" | "following";
+  store: ReturnType<typeof useConnectStore>;
+  displayName: string;
+  showToast: (msg: string) => void;
+  bottomPad: number;
+}
+
+function FeedTab({ posts, tab, store, displayName, showToast, bottomPad }: FeedTabProps) {
+  const c = useColors();
+  return (
+    <FlatList
+      data={posts}
+      keyExtractor={(p) => p.id}
+      showsVerticalScrollIndicator={false}
+      contentContainerStyle={{ paddingBottom: bottomPad + 120, gap: 12 }}
+      ListHeaderComponent={
+        <View>
+          <View style={{ paddingVertical: 16 }}>
+            <StoriesRow stories={demoConnectStories} />
+          </View>
+          {tab === "following" && posts.length === 0 && (
+            <View style={{ padding: 20 }}>
+              <EmptyState icon="user-plus" title="Niemanden gefolgt" message="Folge Nutzern im Entdecken-Tab, um ihren Feed zu sehen." />
+            </View>
+          )}
+        </View>
+      }
+      renderItem={({ item }) => (
+        <View style={{ paddingHorizontal: 14 }}>
+          <PostCard post={item} store={store} displayName={displayName} showToast={showToast} />
+        </View>
+      )}
+    />
+  );
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// Clubs Tab
+// ══════════════════════════════════════════════════════════════════════════
+const CLUB_CATS = ["Alle", "Laufen", "Fitness", "Recovery", "Yoga", "Mind", "Nutrition"] as const;
+
+interface ClubsTabProps {
+  clubs: Club[];
+  store: ReturnType<typeof useConnectStore>;
+  displayName: string;
+  allPosts: ConnectPost[];
+  showToast: (msg: string) => void;
+  bottomPad: number;
+}
+
+function ClubsTab({ clubs, store, displayName, allPosts, showToast, bottomPad }: ClubsTabProps) {
+  const c = useColors();
+  const [categoryFilter, setCategoryFilter] = useState<string>("Alle");
+
+  const filteredClubs = categoryFilter === "Alle" ? clubs : clubs.filter((cl) => cl.category === categoryFilter);
+
+  return (
+    <ScrollView contentContainerStyle={[styles.tabContent, { paddingBottom: bottomPad + 120 }]} showsVerticalScrollIndicator={false}>
+      <View style={{ gap: 4 }}>
+        <Text style={{ fontFamily: "Inter_700Bold", fontSize: 22, color: c.ink, letterSpacing: -0.3 }}>Clubs</Text>
+        <Text style={{ fontFamily: "Inter_400Regular", fontSize: 14, color: c.secondary }}>
+          Tritt Gruppen bei, die zu deinen Gesundheitszielen passen.
+        </Text>
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
+        {CLUB_CATS.map((cat) => {
+          const active = categoryFilter === cat;
+          return (
+            <Pressable key={cat} onPress={() => { tapFeedback(); setCategoryFilter(cat); }} style={[styles.chipPill, { backgroundColor: active ? c.ink : c.surfaceSunken }]}>
+              <Text style={[styles.chipPillTxt, { color: active ? "#fff" : c.secondary }]}>{cat}</Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+      {filteredClubs.map((cl) => (
+        <ClubCard
+          key={cl.id}
+          club={cl}
+          joined={store.isClubJoined(cl.id)}
+          onToggleJoin={() => {
+            const wasJoined = store.isClubJoined(cl.id);
+            store.toggleClub(cl.id);
+            showToast(wasJoined ? `${cl.name} verlassen.` : `${cl.name} beigetreten!`);
+          }}
+          allPosts={allPosts}
+          store={store}
+          displayName={displayName}
+          showToast={showToast}
+        />
+      ))}
+      {filteredClubs.length === 0 && (
+        <EmptyState icon="users" title="Keine Clubs" message="Keine Clubs in dieser Kategorie." />
+      )}
+    </ScrollView>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// Events Tab
+// ══════════════════════════════════════════════════════════════════════════
+const EVENT_CATS = ["Alle", "Laufen", "Yoga", "Fitness", "Recovery", "Mind", "Nutrition"] as const;
+
+interface EventsTabProps {
+  events: ConnectEvent[];
+  store: ReturnType<typeof useConnectStore>;
+  showToast: (msg: string) => void;
+  bottomPad: number;
+}
+
+function EventsTab({ events, store, showToast, bottomPad }: EventsTabProps) {
+  const c = useColors();
+  const [catFilter, setCatFilter] = useState<string>("Alle");
+
+  const today = new Date().toISOString().slice(0, 10);
+  const filtered = catFilter === "Alle" ? events : events.filter((e) => e.category === catFilter);
+  const upcoming = filtered.filter((e) => e.dateISO >= today);
+  const past = filtered.filter((e) => e.dateISO < today);
+
+  return (
+    <ScrollView contentContainerStyle={[styles.tabContent, { paddingBottom: bottomPad + 120 }]} showsVerticalScrollIndicator={false}>
+      <View style={{ gap: 4 }}>
+        <Text style={{ fontFamily: "Inter_700Bold", fontSize: 22, color: c.ink, letterSpacing: -0.3 }}>Events</Text>
+        <Text style={{ fontFamily: "Inter_400Regular", fontSize: 14, color: c.secondary }}>
+          Bevorstehende Sessions & Workshops in deiner Nähe.
+        </Text>
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
+        {EVENT_CATS.map((cat) => {
+          const active = catFilter === cat;
+          return (
+            <Pressable key={cat} onPress={() => { tapFeedback(); setCatFilter(cat); }} style={[styles.chipPill, { backgroundColor: active ? c.ink : c.surfaceSunken }]}>
+              <Text style={[styles.chipPillTxt, { color: active ? "#fff" : c.secondary }]}>{cat}</Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+      {upcoming.length > 0 && (
+        <>
+          <Text style={[styles.sectionLabel, { color: c.tertiary }]}>BEVORSTEHEND</Text>
+          {upcoming.map((ev) => (
+            <EventCard
+              key={ev.id}
+              event={ev}
+              joined={store.isEventJoined(ev.id)}
+              onToggleJoin={() => {
+                const wasJoined = store.isEventJoined(ev.id);
+                store.toggleEvent(ev.id);
+                showToast(wasJoined ? "Abgemeldet." : "Angemeldet! Event gespeichert.");
+              }}
+              showToast={showToast}
+            />
+          ))}
+        </>
+      )}
+      {past.length > 0 && (
+        <>
+          <Text style={[styles.sectionLabel, { color: c.tertiary, marginTop: 8 }]}>VERGANGEN</Text>
+          {past.map((ev) => (
+            <EventCard
+              key={ev.id}
+              event={ev}
+              joined={store.isEventJoined(ev.id)}
+              onToggleJoin={() => store.toggleEvent(ev.id)}
+              showToast={showToast}
+            />
+          ))}
+        </>
+      )}
+      {filtered.length === 0 && (
+        <EmptyState icon="calendar" title="Keine Events" message="Keine Events in dieser Kategorie." />
+      )}
+    </ScrollView>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// Partner Panel Modal  (preserves Loop-Match / Gebucht / Empfehlen)
+// ══════════════════════════════════════════════════════════════════════════
+const PARTNER_SUBS: { id: PartnerSubTab; label: string }[] = [
+  { id: "entdecken", label: "Entdecken" },
+  { id: "gebucht",   label: "Gebucht"   },
+  { id: "empfehlen", label: "Empfehlen" },
+];
+
+interface PartnerPanelModalProps {
+  visible: boolean;
+  onClose: () => void;
+  partnerSubTab: PartnerSubTab;
+  setPartnerSubTab: (v: PartnerSubTab) => void;
+  matchedPartner: ReturnType<typeof topLoopMatch>;
+  factors: ReturnType<typeof loopFactors> | null;
+  heroExpanded: boolean;
+  onHeroToggle: () => void;
+  filtered: typeof demoPartners;
+  category: PartnerCategory | "Alle";
+  setCategory: (v: string) => void;
+  sortMode: SortMode;
+  setSortMode: (v: SortMode) => void;
+  showMap: boolean;
+  setShowMap: (v: boolean) => void;
+  score: ScoreResult | null;
+  insets: { top: number; bottom: number };
+  showToast: (msg: string) => void;
+}
+
+function PartnerPanelModal({
+  visible, onClose,
+  partnerSubTab, setPartnerSubTab,
+  matchedPartner, factors, heroExpanded, onHeroToggle,
+  filtered, category, setCategory,
+  sortMode, setSortMode,
+  showMap, setShowMap,
+  score, insets,
+}: PartnerPanelModalProps) {
+  const c = useColors();
+
+  return (
+    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+      <View style={[styles.modalContainer, { backgroundColor: c.background }]}>
+        {/* Header */}
+        <View style={[styles.modalHeader, { paddingTop: (Platform.OS === "ios" ? insets.top : 0) + 14, backgroundColor: c.surface, borderBottomColor: c.border }]}>
+          <Pressable onPress={onClose} hitSlop={8}>
+            <Feather name="x" size={22} color={c.ink} />
+          </Pressable>
+          <Text style={[styles.modalTitle, { color: c.ink }]}>Partner</Text>
+          <Pressable onPress={() => { tapFeedback(); setShowMap(!showMap); }} style={[styles.mapToggle, { backgroundColor: c.surfaceSunken }]}>
+            <Feather name={showMap ? "list" : "map"} size={16} color={c.ink} />
+          </Pressable>
+        </View>
+
+        {/* Sub-tabs */}
+        <View style={[styles.partnerSubTabs, { backgroundColor: c.surface, borderBottomColor: c.border }]}>
+          {PARTNER_SUBS.map((s) => {
+            const active = partnerSubTab === s.id;
+            return (
+              <Pressable key={s.id} onPress={() => { tapFeedback(); setPartnerSubTab(s.id); }} style={styles.partnerSubTab}>
+                <Text style={[styles.partnerSubTabTxt, { color: active ? c.ink : c.tertiary, fontFamily: active ? "Inter_600SemiBold" : "Inter_400Regular" }]}>
+                  {s.label}
+                </Text>
+                {active && <View style={[styles.tabIndicator, { backgroundColor: c.ink }]} />}
               </Pressable>
             );
           })}
         </View>
 
-        {sub === "feed" ? (
-          <Feed score={score} />
-        ) : sub === "entdecken" ? (
-          <Entdecken score={score} onGoEmpfehlen={() => navigateToSub("empfehlen")} />
-        ) : sub === "gebucht" ? (
-          <Gebucht />
-        ) : (
-          <Empfehlen />
-        )}
-      </ScrollView>
-    </View>
-  );
-}
-
-const PARTNER_API_TIMEOUT_MS = 5000;
-const EXPO_DOMAIN = process.env.EXPO_PUBLIC_DOMAIN ?? "";
-
-async function fetchLivePartners(): Promise<PartnerLocation[]> {
-  const base = EXPO_DOMAIN ? `https://${EXPO_DOMAIN}` : "";
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), PARTNER_API_TIMEOUT_MS);
-  try {
-    const res = await fetch(`${base}/api/connect/partners`, {
-      signal: controller.signal,
-    });
-    if (!res.ok) return [];
-    const json = (await res.json()) as { partners?: unknown[] };
-    if (!Array.isArray(json.partners)) return [];
-    return json.partners as PartnerLocation[];
-  } catch {
-    return [];
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-/* =====================================================================
-   ENTDECKEN
-   ===================================================================== */
-function Entdecken({ score, onGoEmpfehlen }: { score: ScoreResult; onGoEmpfehlen: () => void }) {
-  const c = useColors();
-  const { matchFeedback, sessionRatings } = useFoodLoop();
-  const tuning = useMemo(() => ({ feedback: matchFeedback, ratings: sessionRatings }), [matchFeedback, sessionRatings]);
-
-  const [query, setQuery] = useState("");
-  const [cat, setCat] = useState<(typeof CATEGORIES)[number]>("Alle");
-  const [recommended, setRecommended] = useState(true);
-  const [sort, setSort] = useState<SortMode>("match");
-  const [priceFilter, setPriceFilter] = useState<PriceFilter>("all");
-  const [showFilter, setShowFilter] = useState(false);
-  const [warumOpen, setWarumOpen] = useState(false);
-
-  // ── City (fixed list, AsyncStorage persisted) ───────────────────────
-  const [city, setCity] = useState<string>("München");
-  const [cityPickerOpen, setCityPickerOpen] = useState(false);
-  const [cityLoaded, setCityLoaded] = useState(false);
-
-  useEffect(() => {
-    AsyncStorage.getItem(CITY_KEY)
-      .then((v) => { if (v) setCity(v); })
-      .catch(() => {})
-      .finally(() => setCityLoaded(true));
-  }, []);
-
-  const selectCity = (c: string) => {
-    setCity(c);
-    AsyncStorage.setItem(CITY_KEY, c).catch(() => {});
-    setCityPickerOpen(false);
-    tapFeedback();
-  };
-
-  // ── Live partner fetch (falls back to demo data on any error) ────────
-  const [livePartners, setLivePartners] = useState<PartnerLocation[]>([]);
-
-  useEffect(() => {
-    fetchLivePartners()
-      .then((partners) => {
-        if (partners.length > 0) setLivePartners(partners);
-      })
-      .catch(() => {});
-  }, []);
-
-  // Merge live (real DB) partners with demo partners. Live partners appear
-  // first so they are discoverable; demo partners backfill the list so the
-  // Connect tab always has meaningful content even without a DB connection.
-  const allPartners = useMemo(
-    () => [...livePartners, ...demoPartners],
-    [livePartners],
-  );
-
-  // ── Derived partner list ────────────────────────────────────────────
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    let list = allPartners.filter((p) => {
-      if (cat !== "Alle" && p.category !== (cat as PartnerCategory)) return false;
-      if (priceFilter === "free" && p.priceEuro !== 0) return false;
-      if (priceFilter === "max10" && p.priceEuro > 10) return false;
-      if (priceFilter === "max20" && p.priceEuro > 20) return false;
-      if (!q) return true;
-      return (
-        p.name.toLowerCase().includes(q) ||
-        p.category.toLowerCase().includes(q) ||
-        p.city.toLowerCase().includes(q)
-      );
-    });
-    if (recommended && sort === "match") list = rankPartners(list, score, tuning);
-    else if (sort === "distance") list = [...list].sort((a, b) => a.distanceKm - b.distanceKm);
-    else if (sort === "price") list = [...list].sort((a, b) => a.priceEuro - b.priceEuro);
-    return list;
-  }, [query, cat, recommended, sort, priceFilter, score, tuning, allPartners]);
-
-  const hero = useMemo(
-    () => (recommended ? topLoopMatch(filtered, score, tuning) : undefined),
-    [filtered, score, tuning, recommended],
-  );
-  const factors = useMemo(() => loopFactors(score), [score]);
-
-  const restPartners = useMemo(() => {
-    if (!hero || !recommended) return filtered;
-    return filtered.filter((p) => p.id !== hero.id);
-  }, [filtered, hero, recommended]);
-
-  return (
-    <View style={{ marginTop: 18 }}>
-      {/* Row 1: City picker + search + filter */}
-      <View style={styles.searchRow}>
-        <Pressable
-          onPress={() => { tapFeedback(); setCityPickerOpen(true); setShowFilter(false); }}
-          style={[styles.locBtn, { backgroundColor: c.ink, borderColor: c.ink }]}
-        >
-          <Feather name="map-pin" size={13} color="#fff" />
-          <Text style={[styles.locTxt, { color: "#fff" }]} numberOfLines={1}>{city}</Text>
-        </Pressable>
-
-        <View style={[styles.searchBox, { backgroundColor: c.surface, borderColor: c.border }]}>
-          <Feather name="search" size={15} color={c.tertiary} />
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Studio, Sportart oder Ort suchen"
-            placeholderTextColor={c.tertiary}
-            style={[styles.searchInput, { color: c.ink }]}
-            returnKeyType="search"
-          />
-          {query.length > 0 ? (
-            <Pressable onPress={() => setQuery("")} hitSlop={8} accessibilityRole="button" accessibilityLabel="Suche löschen">
-              <Feather name="x" size={14} color={c.tertiary} />
-            </Pressable>
-          ) : null}
-        </View>
-
-        <Pressable
-          onPress={() => { tapFeedback(); setShowFilter((v) => !v); setCityPickerOpen(false); }}
-          style={[styles.filterBtn, { backgroundColor: showFilter ? c.ink : c.surface, borderColor: showFilter ? c.ink : c.border }]}
-          accessibilityRole="button"
-          accessibilityLabel={showFilter ? "Filter ausblenden" : "Filter anzeigen"}
-        >
-          <Feather name="sliders" size={15} color={showFilter ? "#fff" : c.ink} />
-        </Pressable>
-      </View>
-
-      {/* City picker modal */}
-      <Modal visible={cityPickerOpen} transparent animationType="fade">
-        <Pressable style={styles.modalBackdrop} onPress={() => setCityPickerOpen(false)}>
-          <View style={[styles.citySheet, { backgroundColor: c.surface, borderColor: c.border }]}>
-            <Text style={[styles.citySheetTitle, { color: c.tertiary }]}>STADT WÄHLEN</Text>
-            {CITIES.map((ci) => {
-              const on = city === ci;
-              return (
-                <Pressable key={ci} onPress={() => selectCity(ci)} style={[styles.cityRow, { borderBottomColor: c.border }]}>
-                  <Text style={{ fontFamily: on ? "Inter_700Bold" : "Inter_500Medium", fontSize: 17, color: c.ink }}>{ci}</Text>
-                  {on ? <Feather name="check" size={17} color={c.ink} /> : null}
-                </Pressable>
-              );
-            })}
-          </View>
-        </Pressable>
-      </Modal>
-
-      {/* Filter panel */}
-      {showFilter ? (
-        <View style={[styles.panel, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radius }]}>
-          <Text style={[styles.panelLabel, { color: c.tertiary }]}>SORTIEREN</Text>
-          <View style={styles.sortRow}>
-            {([["match", "Bester Match"], ["distance", "Entfernung"], ["price", "Preis"]] as [SortMode, string][]).map(([key, label]) => {
-              const on = sort === key;
-              return (
-                <Pressable key={key} onPress={() => setSort(key)} style={[styles.sortChip, { backgroundColor: on ? c.ink : c.surface, borderColor: on ? c.ink : c.border }]}>
-                  <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12.5, color: on ? "#fff" : c.secondary }}>{label}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          <Text style={[styles.panelLabel, { color: c.tertiary, marginTop: 12 }]}>PREIS</Text>
-          <View style={styles.sortRow}>
-            {([["all", "Alle Preise"], ["free", "Gratis"], ["max10", "Bis €10"], ["max20", "Bis €20"]] as [PriceFilter, string][]).map(([key, label]) => {
-              const on = priceFilter === key;
-              return (
-                <Pressable key={key} onPress={() => setPriceFilter(key)} style={[styles.sortChip, { backgroundColor: on ? c.ink : c.surface, borderColor: on ? c.ink : c.border }]}>
-                  <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12.5, color: on ? "#fff" : c.secondary }}>{label}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-      ) : null}
-
-      {/* Category chips */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.catRow} style={{ marginHorizontal: -20, marginTop: 14 }}>
-        {CATEGORIES.map((cc) => {
-          const on = cat === cc;
-          return (
-            <Pressable key={cc} onPress={() => { tapFeedback(); setCat(cc); }} style={[styles.catChip, { backgroundColor: on ? c.ink : c.surface, borderColor: on ? c.ink : c.border }]}>
-              <Text style={{ fontFamily: on ? "Inter_600SemiBold" : "Inter_500Medium", fontSize: 13.5, color: on ? "#fff" : c.secondary }}>{cc}</Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-
-      {/* "Für dich empfohlen" toggle */}
-      <View style={[styles.toggleCard, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radius }]}>
-        <View style={styles.toggleRow}>
-          <Feather name="zap" size={14} color={c.ink} />
-          <Text style={[styles.toggleTitle, { color: c.ink }]}>Für dich empfohlen</Text>
-          <View style={{ flex: 1 }} />
-          <Pressable onPress={() => { tapFeedback(); setRecommended((v) => !v); }} style={[styles.switch, { backgroundColor: recommended ? c.ink : c.surfaceSunken }]}>
-            <View style={[styles.knob, { alignSelf: recommended ? "flex-end" : "flex-start" }]} />
-          </Pressable>
-        </View>
-        <Text style={[styles.toggleSub, { color: c.tertiary }]}>
-          Passende Sessions werden hervorgehoben und nach oben sortiert.
-        </Text>
-      </View>
-
-      {/* Static map card — tap a pin to open the partner profile */}
-      <View style={{ marginTop: 22 }}>
-        <View style={styles.listHead}>
-          <Text style={[styles.listHeadLabel, { color: c.tertiary }]}>IN DEINER NÄHE</Text>
-          <Text style={[styles.listHeadAction, { color: c.tertiary }]}>Tippe auf einen Pin</Text>
-        </View>
-
-        <PartnerMap partners={filtered.slice(0, 5)} userLocation={null} />
-
-        {/* Partner list */}
-        <View style={{ marginTop: 16, gap: 12 }}>
-          {!cityLoaded ? (
-            <PartnerSkeletonList />
-          ) : filtered.length === 0 ? (
-            <EmptyState
-              icon="search"
-              title="Keine Partner gefunden"
-              message={`Für „${query || cat}" gibt es keine Treffer. Versuch eine andere Suche oder Kategorie.`}
-              compact
-            />
+        {partnerSubTab === "entdecken" && (
+          showMap ? (
+            <PartnerMap partners={demoPartners} userLocation={null} />
           ) : (
-            <>
-              {hero && recommended ? (
-                <LoopMatchHero partner={hero} score={score} factors={factors} expanded={warumOpen} onToggle={() => { tapFeedback(); setWarumOpen((v) => !v); }} />
-              ) : null}
-              {restPartners.map((p) => <PartnerCard key={p.id} partner={p} score={score} />)}
-            </>
-          )}
+            <ScrollView contentContainerStyle={styles.partnerContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              {/* Category chips */}
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
+                {CATEGORIES.map((cat) => {
+                  const active = category === cat;
+                  return (
+                    <Pressable key={cat} onPress={() => { tapFeedback(); setCategory(cat); }} style={[styles.chipPill, { backgroundColor: active ? c.ink : c.surfaceSunken }]}>
+                      <Text style={[styles.chipPillTxt, { color: active ? "#fff" : c.secondary }]}>{cat}</Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+
+              {/* Sort */}
+              <View style={styles.sortRow}>
+                {(["match", "distance", "price"] as SortMode[]).map((m) => {
+                  const LABEL: Record<SortMode, string> = { match: "Loop-Match", distance: "Entfernung", price: "Preis" };
+                  const active = sortMode === m;
+                  return (
+                    <Pressable key={m} onPress={() => { tapFeedback(); setSortMode(m); }} style={[styles.sortChip, { backgroundColor: active ? c.ink : "transparent", borderColor: active ? c.ink : c.border }]}>
+                      <Text style={[styles.sortChipTxt, { color: active ? "#fff" : c.secondary }]}>{LABEL[m]}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              {/* Loop-Match hero */}
+              {matchedPartner && factors && score && (
+                <LoopMatchHero
+                  partner={matchedPartner}
+                  score={score}
+                  factors={factors}
+                  expanded={heroExpanded}
+                  onToggle={onHeroToggle}
+                />
+              )}
+
+              {/* Partner list */}
+              {filtered.map((partner) => (
+                <PartnerCard key={partner.id} partner={partner} score={score ?? { total: 0, pillarScores: {}, drivers: [], confidence: 0, category: "Low" } as unknown as ScoreResult} />
+              ))}
+
+              {filtered.length === 0 && (
+                <EmptyState icon="map-pin" title="Keine Partner" message="Keine Partner in dieser Kategorie." />
+              )}
+            </ScrollView>
+          )
+        )}
+
+        {partnerSubTab === "gebucht" && <Gebucht />}
+        {partnerSubTab === "empfehlen" && <Empfehlen />}
+      </View>
+    </Modal>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// Reels Placeholder
+// ══════════════════════════════════════════════════════════════════════════
+const DEMO_REELS = [
+  { title: "HRV verstehen in 60 Sek.", author: "FoodLoop Coach", icon: "heart", cat: "Recovery" },
+  { title: "Zone-2-Training", author: "Tobias R.", icon: "wind", cat: "Move" },
+  { title: "Meal Prep 30 Min", author: "Mira S.", icon: "coffee", cat: "Fuel" },
+  { title: "Box Breathing Live", author: "Jonas K.", icon: "cloud", cat: "Mind" },
+  { title: "Yin Yoga für Sportler", author: "Prana Yoga Haus", icon: "moon", cat: "Recovery" },
+] as const;
+
+function ReelsPlaceholder({ insets, onClose }: { insets: { top: number; bottom: number }; onClose: () => void }) {
+  const [idx, setIdx] = useState(0);
+  const item = DEMO_REELS[idx % DEMO_REELS.length];
+
+  return (
+    <View style={{ flex: 1, backgroundColor: "#1D1D1F" }}>
+      <Pressable onPress={onClose} style={[styles.reelsCloseBtn, { top: insets.top + 12 }]}>
+        <Feather name="x" size={22} color="#fff" />
+      </Pressable>
+      <Text style={[styles.reelsTitle, { top: insets.top + 15 }]}>Loop Reels</Text>
+
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 20, paddingHorizontal: 40 }}>
+        <View style={styles.reelsIconWrap}>
+          <Feather name={item.icon as never} size={44} color="#fff" />
         </View>
+        <Text style={styles.reelsItemTitle}>{item.title}</Text>
+        <Text style={styles.reelsItemAuthor}>@{item.author}</Text>
+        <View style={styles.reelsCatPill}>
+          <Text style={styles.reelsCatTxt}>{item.cat}</Text>
+        </View>
+      </View>
 
-        {/* "Dein Studio ist nicht dabei?" card */}
-        <Pressable
-          onPress={() => { tapFeedback(); onGoEmpfehlen(); }}
-          style={[styles.suggestCard, { backgroundColor: c.surfaceSunken, borderColor: c.border, borderRadius: c.radiusLg }]}
-        >
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.suggestTitle, { color: c.ink }]}>Dein Studio ist nicht dabei?</Text>
-            <Text style={[styles.suggestSub, { color: c.tertiary }]}>
-              Empfiehl uns einen Partner – wir nehmen ihn auf.
-            </Text>
-          </View>
-          <Feather name="arrow-right" size={18} color={c.ink} />
+      <View style={{ flexDirection: "row", justifyContent: "space-between", padding: 24, paddingBottom: insets.bottom + 24, alignItems: "center" }}>
+        <Pressable onPress={() => setIdx((i) => Math.max(0, i - 1))} style={{ alignItems: "center", gap: 4, opacity: idx === 0 ? 0.3 : 1 }}>
+          <Feather name="chevron-up" size={20} color="#fff" />
+          <Text style={{ color: "#fff", fontFamily: "Inter_500Medium", fontSize: 13 }}>Vorheriges</Text>
         </Pressable>
-
-        {recommended ? (
-          <Text style={[styles.matchHint, { color: c.tertiary }]}>
-            <Text style={{ color: c.ink, fontFamily: "Inter_600SemiBold" }}>•</Text>{" "}
-            markierte Partner haben heute mindestens eine Session, die zu deinem Gesundheitsprofil passt.
-          </Text>
-        ) : null}
+        <Pressable
+          onPress={() => router.push("/reels" as never)}
+          style={{ backgroundColor: "#fff", paddingHorizontal: 20, paddingVertical: 12, borderRadius: 22, flexDirection: "row", gap: 8, alignItems: "center" }}
+        >
+          <Feather name="play" size={16} color="#000" />
+          <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: "#000" }}>Alle Reels</Text>
+        </Pressable>
+        <Pressable onPress={() => setIdx((i) => (i + 1) % DEMO_REELS.length)} style={{ alignItems: "center", gap: 4 }}>
+          <Feather name="chevron-down" size={20} color="#fff" />
+          <Text style={{ color: "#fff", fontFamily: "Inter_500Medium", fontSize: 13 }}>Nächstes</Text>
+        </Pressable>
       </View>
     </View>
   );
 }
 
-function PartnerSkeletonList() {
-  const c = useColors();
-  return (
-    <View style={{ gap: 12 }}>
-      {Array.from({ length: 5 }).map((_, i) => (
-        <View
-          key={i}
-          style={{
-            backgroundColor: c.surface,
-            borderRadius: c.radiusLg,
-            borderWidth: StyleSheet.hairlineWidth,
-            borderColor: c.border,
-            padding: 16,
-            gap: 10,
-          }}
-        >
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-            <Skeleton width={44} height={44} radius={12} />
-            <View style={{ flex: 1, gap: 6 }}>
-              <Skeleton width="55%" height={14} />
-              <Skeleton width="35%" height={11} />
-            </View>
-            <Skeleton width={48} height={24} radius={12} />
-          </View>
-          <Skeleton width="80%" height={11} />
-          <Skeleton width="60%" height={11} />
-        </View>
-      ))}
-    </View>
-  );
-}
-
+// ══════════════════════════════════════════════════════════════════════════
 const styles = StyleSheet.create({
-  pageTitle: { fontFamily: "Inter_700Bold", fontSize: 32, letterSpacing: -0.6 },
-  pageSub: { fontFamily: "Inter_400Regular", fontSize: 14, marginTop: 4, lineHeight: 20 },
-
-  subBar: { flexDirection: "row", marginTop: 20, marginHorizontal: -20, borderBottomWidth: StyleSheet.hairlineWidth },
-  subTab: { flex: 1, alignItems: "center" },
-  subTabInner: { flexDirection: "row", alignItems: "center", gap: 5, paddingBottom: 12 },
-  subUnderline: { height: 2, width: "80%", borderRadius: 1 },
-  badge: { borderRadius: 999, paddingHorizontal: 6, paddingVertical: 1 },
-  badgeTxt: { fontFamily: "Inter_700Bold", fontSize: 10, color: "#fff" },
-
-  searchRow: { flexDirection: "row", gap: 8, alignItems: "center" },
-  locBtn: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth },
-  locTxt: { fontFamily: "Inter_600SemiBold", fontSize: 13, maxWidth: 72 },
-  searchBox: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth },
-  searchInput: { flex: 1, fontFamily: "Inter_400Regular", fontSize: 14, padding: 0 },
-  filterBtn: { width: 40, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center", borderWidth: StyleSheet.hairlineWidth },
-
-  modalBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end" },
-  citySheet: { borderTopLeftRadius: 22, borderTopRightRadius: 22, borderWidth: StyleSheet.hairlineWidth, paddingTop: 8, paddingBottom: 32 },
-  citySheetTitle: { fontFamily: "Inter_600SemiBold", fontSize: 11, letterSpacing: 1.2, textAlign: "center", paddingVertical: 16 },
-  cityRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 24, paddingVertical: 16, borderBottomWidth: StyleSheet.hairlineWidth },
-
-  panel: { marginTop: 10, padding: 14, gap: 8, borderWidth: StyleSheet.hairlineWidth },
-  panelLabel: { fontFamily: "Inter_600SemiBold", fontSize: 11, letterSpacing: 1 },
-  sortRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  topBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20, paddingBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+  topBarTitle: { fontFamily: "Inter_700Bold", fontSize: 22, letterSpacing: -0.3 },
+  topBarActions: { flexDirection: "row", gap: 8, alignItems: "center" },
+  topBarIconBtn: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+  notifBadge: { position: "absolute", top: -2, right: -2, width: 15, height: 15, borderRadius: 8, alignItems: "center", justifyContent: "center" },
+  notifTxt: { fontFamily: "Inter_700Bold", fontSize: 9, color: "#fff" },
+  tabStrip: { borderBottomWidth: StyleSheet.hairlineWidth },
+  tabScrollContent: { paddingHorizontal: 16 },
+  tabItem: { paddingHorizontal: 14, paddingVertical: 12, alignItems: "center" },
+  tabLabel: { fontSize: 14 },
+  tabIndicator: { position: "absolute", bottom: 0, left: 14, right: 14, height: 2, borderRadius: 1 },
+  tabContent: { padding: 20, gap: 14 },
+  fab: { position: "absolute", right: 20, bottom: 100, width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center", shadowColor: "#000", shadowOpacity: 0.18, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 8 },
+  toast: { position: "absolute", left: 24, right: 24, paddingVertical: 12, paddingHorizontal: 18, borderRadius: 14, alignItems: "center" },
+  toastTxt: { fontFamily: "Inter_500Medium", fontSize: 13.5, color: "#fff" },
+  modalContainer: { flex: 1 },
+  modalHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+  modalTitle: { fontFamily: "Inter_600SemiBold", fontSize: 16 },
+  mapToggle: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+  partnerSubTabs: { flexDirection: "row", borderBottomWidth: StyleSheet.hairlineWidth },
+  partnerSubTab: { flex: 1, paddingVertical: 12, alignItems: "center" },
+  partnerSubTabTxt: { fontSize: 14 },
+  partnerContent: { padding: 20, gap: 14, paddingBottom: 120 },
+  sortRow: { flexDirection: "row", gap: 8 },
   sortChip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth },
-
-  catRow: { gap: 8, paddingHorizontal: 20 },
-  catChip: { paddingHorizontal: 16, paddingVertical: 9, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth },
-
-  toggleCard: { marginTop: 14, padding: 14, borderWidth: StyleSheet.hairlineWidth, gap: 6 },
-  toggleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  toggleTitle: { fontFamily: "Inter_600SemiBold", fontSize: 14 },
-  toggleSub: { fontFamily: "Inter_400Regular", fontSize: 12.5, lineHeight: 18 },
-  switch: { width: 40, height: 24, borderRadius: 12, padding: 3, justifyContent: "center" },
-  knob: { width: 18, height: 18, borderRadius: 9, backgroundColor: "#fff" },
-
-  listHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 14 },
-  listHeadLabel: { fontFamily: "Inter_600SemiBold", fontSize: 11, letterSpacing: 1.2 },
-  listHeadAction: { fontFamily: "Inter_600SemiBold", fontSize: 13 },
-
-  noResults: { fontFamily: "Inter_400Regular", fontSize: 14, marginTop: 8 },
-
-  suggestCard: { flexDirection: "row", alignItems: "center", gap: 14, padding: 18, marginTop: 16, borderWidth: StyleSheet.hairlineWidth },
-  suggestTitle: { fontFamily: "Inter_600SemiBold", fontSize: 15 },
-  suggestSub: { fontFamily: "Inter_400Regular", fontSize: 12.5, marginTop: 3 },
-  matchHint: { fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 17, marginTop: 16 },
+  sortChipTxt: { fontFamily: "Inter_500Medium", fontSize: 13 },
+  chipPill: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999 },
+  chipPillTxt: { fontFamily: "Inter_500Medium", fontSize: 13 },
+  sectionLabel: { fontFamily: "Inter_600SemiBold", fontSize: 11, letterSpacing: 1.1 },
+  reelsCloseBtn: { position: "absolute", right: 16, zIndex: 10, width: 36, height: 36, borderRadius: 18, backgroundColor: "rgba(0,0,0,0.5)", alignItems: "center", justifyContent: "center" },
+  reelsTitle: { position: "absolute", left: 0, right: 0, textAlign: "center", fontFamily: "Inter_600SemiBold", fontSize: 15, color: "#fff", zIndex: 5 },
+  reelsIconWrap: { width: 100, height: 100, borderRadius: 50, backgroundColor: "rgba(255,255,255,0.12)", alignItems: "center", justifyContent: "center" },
+  reelsItemTitle: { fontFamily: "Inter_700Bold", fontSize: 24, color: "#fff", letterSpacing: -0.4, textAlign: "center" },
+  reelsItemAuthor: { fontFamily: "Inter_400Regular", fontSize: 15, color: "rgba(255,255,255,0.7)", textAlign: "center" },
+  reelsCatPill: { backgroundColor: "rgba(255,255,255,0.12)", paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999 },
+  reelsCatTxt: { fontFamily: "Inter_600SemiBold", fontSize: 12, color: "rgba(255,255,255,0.8)" },
 });

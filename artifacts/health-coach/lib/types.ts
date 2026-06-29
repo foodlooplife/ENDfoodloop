@@ -1427,6 +1427,148 @@ export interface WidgetConfig {
   hidden: WidgetId[];     // which ones are currently hidden
 }
 
+// ============================================================
+// Connect Social Health Network types
+// ============================================================
+
+/** The 14 post types in the Social Health Network feed. */
+export type ConnectPostType =
+  | "workout"
+  | "run"
+  | "gym_session"
+  | "meal"
+  | "recipe"
+  | "recovery"
+  | "sleep"
+  | "mind"
+  | "challenge"
+  | "progress"
+  | "biological_score"
+  | "event"
+  | "coach_tip"
+  | "partner_post";
+
+/** Privacy level for sharing health stats on a post. */
+export type PostPrivacyLevel =
+  | "achievement_only"
+  | "selected_stats"
+  | "full_stats"
+  | "anonymous";
+
+/** Health metric shown inside a health-stats card on a post. */
+export interface ConnectStatItem {
+  label: string;
+  value: string;
+  icon: string; // Feather icon
+}
+
+/** A comment on a Connect post (demo, locally appended). */
+export interface ConnectComment {
+  id: string;
+  authorName: string;
+  initial: string;
+  text: string;
+  timeAgo: string;
+}
+
+/** A full Instagram-style social post in the Connect feed. */
+export interface ConnectPost {
+  id: string;
+  type: ConnectPostType;
+  authorId: string; // "me" for the current user, else a profile id
+  authorName: string;
+  authorUsername: string;
+  initial: string;
+  pillar: PillarKey;
+  caption: string;
+  stats: ConnectStatItem[]; // type-specific metrics (monochrome)
+  privacy: PostPrivacyLevel;
+  likeCount: number; // base count (local liked state adds 1)
+  commentCount: number;
+  saveCount: number;
+  timeAgo: string;
+  createdAt: number;
+  partnerId?: string; // for partner_post / event posts
+  challengeId?: string; // for challenge posts
+  clubId?: string; // for club feed posts
+  isFollowing?: boolean; // whether the viewer follows this author
+  isDemo?: boolean; // seeded demo post (not user-created)
+}
+
+/** A story ring item in the horizontal stories row. */
+export interface ConnectStory {
+  id: string;
+  authorId: string;
+  authorName: string;
+  initial: string;
+  type: "score" | "workout" | "meal" | "run" | "recovery" | "mind" | "challenge" | "event" | "coach_tip";
+  typeLabel: string;
+  seen: boolean;
+  slides: ConnectStorySlide[];
+}
+
+/** A single slide inside a StoryViewer. */
+export interface ConnectStorySlide {
+  id: string;
+  headline: string;
+  subtext: string;
+  stat?: string; // e.g. "76 / 100"
+  icon: string; // Feather icon
+}
+
+/** A health-focused club (Run Club, Zone 2, etc.). */
+export interface Club {
+  id: string;
+  name: string;
+  category: string; // "Laufen" | "Fitness" | "Recovery" | "Yoga" | "Mind" | "Nutrition"
+  pillar: PillarKey;
+  memberCount: number;
+  description: string;
+  icon: string; // Feather icon
+  location: string;
+  schedule: string; // "Mo & Mi · 18:30"
+  joined: boolean; // default joined state (mutable in useConnectStore)
+  isDemo?: boolean;
+}
+
+/** A connect event (Run Club session, Gym class, Workshop, etc.). */
+export interface ConnectEvent {
+  id: string;
+  title: string;
+  category: string;
+  pillar: PillarKey;
+  icon: string;
+  dateLabel: string; // "Mo, 30. Jun · 18:30"
+  dateISO: string; // YYYY-MM-DD for calendar
+  time: string; // "18:30"
+  durationMin: number;
+  location: string;
+  participantCount: number;
+  maxParticipants?: number;
+  partnerId?: string; // optional associated partner
+  clubId?: string; // optional associated club
+  description: string;
+  joined: boolean;
+  isDemo?: boolean;
+}
+
+/** An Instagram-style user profile in Connect. */
+export interface ConnectProfile {
+  id: string;
+  displayName: string;
+  username: string;
+  bio: string;
+  initial: string;
+  followersCount: number;
+  followingCount: number;
+  postsCount: number;
+  streakDays: number;
+  primaryGoal: string;
+  badges: string[]; // e.g. ["7-Day Streak", "Recovery Pro"]
+  pillar: PillarKey; // dominant pillar
+  isDemo?: boolean;
+}
+
 /** Where "now" sits relative to the configured window (wrap-around safe). */
 export interface RecoveryWindowState {
   phase: "before" | "inside" | "after";

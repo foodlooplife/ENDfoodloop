@@ -1,0 +1,591 @@
+Hier ist der **copy-paste-fertige Replit Prompt** für einen extrem modernen, hochwertigen **FoodLoop Anmeldescreen / Login Screen** im Apple-Style:
+
+---
+
+# Replit Prompt: Build the Most Modern FoodLoop Login & Sign-Up Screen
+
+Baue für FoodLoop den modernsten, cleansten und hochwertigsten **Login-, Sign-up- und Welcome-Screen**. Der Screen soll aussehen wie eine Premium-App von Apple, Linear, Arc oder Oura — minimalistisch, schwarz-weiß, extrem elegant, schnell und vertrauenswürdig.
+
+Der Anmeldescreen ist der erste echte Kontaktpunkt mit FoodLoop. Er muss sofort vermitteln:
+
+```txt
+FoodLoop ist kein normaler Fitness-Tracker.
+FoodLoop ist dein AI Health Operating System.
+```
+
+Der Screen muss mobile-first für iPhone optimiert sein und darf nicht überladen wirken.
+
+---
+
+## 1. Zielgefühl
+
+Der Nutzer soll beim Öffnen denken:
+
+```txt
+Das fühlt sich hochwertig an.
+Das ist einfach.
+Das sieht vertrauenswürdig aus.
+Ich möchte starten.
+```
+
+Der Screen soll nicht wie ein Standard-Login-Formular aussehen, sondern wie ein Premium-Entry in ein persönliches Health-System.
+
+---
+
+## 2. Grunddesign
+
+Nutze folgenden Stil:
+
+```txt
+Apple-style
+black and white
+minimal
+premium
+calm
+futuristic
+trustworthy
+smooth
+high-end
+```
+
+## Farben
+
+```txt
+Background: #000000 oder sehr dunkles Graphit
+Primary text: #FFFFFF
+Secondary text: #A1A1A6
+Cards: rgba(255,255,255,0.06)
+Borders: rgba(255,255,255,0.12)
+Primary button: #FFFFFF mit schwarzem Text
+Secondary button: transparent mit weißem Border
+Accent: sehr dezentes Silber / Grau
+```
+
+Keine bunten Verläufe, keine billigen Fitnessfarben, keine überladenen Icons.
+
+---
+
+## 3. Layout
+
+Der Screen soll vertikal aufgebaut sein.
+
+### Oben
+
+Originales FoodLoop Logo mittig oder leicht oberhalb der Mitte.
+
+Wichtig:
+
+```txt
+Use the original FoodLoop logo exactly as provided.
+Do not redraw, distort or recreate the logo.
+```
+
+Logo-Animation:
+
+```txt
+slow fade-in
+subtle glow
+slight 3D depth
+smooth scale from 0.96 to 1.00
+```
+
+---
+
+### Mitte
+
+Hero Headline:
+
+```txt
+Your body.
+One intelligent loop.
+```
+
+Subheadline:
+
+```txt
+Connect nutrition, training, recovery and mind — and get one clear plan for today.
+```
+
+Optional kleine Pillar-Zeile darunter:
+
+```txt
+Fuel · Move · Recover · Mind
+```
+
+Die Pillar-Zeile soll sehr dezent und hochwertig erscheinen.
+
+---
+
+### Unten
+
+Login- und Sign-up-Aktionen.
+
+Primärer Button:
+
+```txt
+Continue with Apple
+```
+
+Sekundäre Buttons:
+
+```txt
+Continue with Google
+Continue with Email
+```
+
+Darunter kleiner Text:
+
+```txt
+By continuing, you agree to FoodLoop’s Terms and Privacy Policy.
+```
+
+Ganz unten:
+
+```txt
+Already have an account? Log in
+```
+
+Oder beim Login:
+
+```txt
+New to FoodLoop? Create account
+```
+
+---
+
+## 4. Hintergrund-Animation
+
+Baue eine sehr hochwertige, dezente Hintergrundanimation.
+
+Idee:
+
+Ein feiner, kreisförmiger Loop im Hintergrund, der langsam pulsiert.
+
+Animation:
+
+```txt
+thin circular loop
+soft particles
+slow breathing motion
+subtle light reflections
+barely visible data lines
+premium 3D depth
+```
+
+Der Loop soll symbolisieren:
+
+```txt
+Fuel × Move × Recover × Mind
+```
+
+Er darf nicht ablenken. Das UI muss weiterhin extrem klar bleiben.
+
+Keine übertriebene Sci-Fi-Animation. Kein bunter Neon-Look. Kein medizinischer Body-Scan.
+
+---
+
+## 5. Login Screen Varianten
+
+Baue drei Zustände:
+
+```txt
+Welcome
+Sign up
+Log in
+```
+
+## Welcome State
+
+Zeigt:
+
+```txt
+Logo
+Hero headline
+Subheadline
+Continue with Apple
+Continue with Google
+Continue with Email
+Terms text
+```
+
+## Sign-up State
+
+Nach Klick auf “Continue with Email”:
+
+Felder:
+
+```txt
+Name
+Email
+Password
+```
+
+Button:
+
+```txt
+Create FoodLoop account
+```
+
+Zusatz:
+
+```txt
+Already have an account? Log in
+```
+
+## Login State
+
+Felder:
+
+```txt
+Email
+Password
+```
+
+Button:
+
+```txt
+Log in
+```
+
+Zusatz:
+
+```txt
+Forgot password?
+New to FoodLoop? Create account
+```
+
+---
+
+## 6. Demo Account Button
+
+Baue für interne Tests und Investoren einen dezenten Demo-Zugang ein.
+
+Nicht zu prominent, aber sichtbar.
+
+Text:
+
+```txt
+View Demo Account
+```
+
+Oder:
+
+```txt
+Enter Demo Mode
+```
+
+Demo Button Design:
+
+```txt
+small
+subtle
+secondary
+not louder than main CTA
+```
+
+Beim Klick:
+
+```txt
+Log in as demo@foodloop.life
+tier = demo
+all features unlocked
+no real payments
+no real orders
+no real lab actions
+```
+
+Demo-Hinweis nach Login:
+
+```txt
+Demo Mode active — all features are unlocked with sample data.
+```
+
+---
+
+## 7. Trust Layer
+
+Füge eine sehr dezente Vertrauenszeile hinzu.
+
+Beispiel:
+
+```txt
+Private by default. Encrypted. Built for your health data.
+```
+
+Oder:
+
+```txt
+Your health data stays yours.
+```
+
+Optional mit kleinen minimalistischen Icons:
+
+```txt
+Privacy
+Encryption
+Consent
+```
+
+Nicht zu viel Text. Nur Vertrauen aufbauen.
+
+---
+
+## 8. Microcopy
+
+Nutze hochwertige, klare Texte.
+
+Gute Texte:
+
+```txt
+Start with your body.
+Close the loop.
+One daily plan. Built from your real data.
+Health made simple.
+Your AI health companion.
+```
+
+Nicht nutzen:
+
+```txt
+Get shredded fast
+Hack your body
+Become unstoppable
+Lose weight instantly
+```
+
+FoodLoop soll seriös, premium und gesund wirken.
+
+---
+
+## 9. Animationen & Interaktionen
+
+Alle Interaktionen müssen extrem smooth sein.
+
+Nutze:
+
+```txt
+Framer Motion
+spring transitions
+soft fade-ins
+button press scale 0.98
+input focus glow
+smooth bottom sheet
+keyboard-safe layout
+haptic-like microinteractions
+```
+
+Animation Timing:
+
+```txt
+Logo fade: 800ms
+Headline fade: 600ms
+Buttons stagger: 120ms
+Background loop: slow 8–12s breathing animation
+```
+
+---
+
+## 10. Form Design
+
+Input-Felder müssen hochwertig aussehen.
+
+```txt
+large rounded fields
+dark translucent background
+thin white/gray border
+clear placeholder text
+visible focus state
+password visibility toggle
+error state below field
+```
+
+Beispiel:
+
+```txt
+Email address
+Password
+```
+
+Error Texte:
+
+```txt
+Please enter a valid email.
+Password must be at least 8 characters.
+We couldn’t find an account with this email.
+```
+
+Keine technischen Fehlermeldungen anzeigen.
+
+---
+
+## 11. Loading States
+
+Nach Klick auf Login / Sign-up:
+
+```txt
+Creating your loop...
+Connecting your health system...
+Preparing FoodLoop...
+```
+
+Login:
+
+```txt
+Signing you in...
+```
+
+Demo:
+
+```txt
+Loading demo experience...
+```
+
+Nutze einen cleanen Spinner oder einen animierten Mini-Loop.
+
+---
+
+## 12. Success Transition
+
+Nach erfolgreichem Login soll nicht hart gewechselt werden.
+
+Baue eine kurze, hochwertige Transition:
+
+```txt
+Logo zieht sich in einen Loop zusammen
+Background wird heller / sauberer
+Text erscheint: Welcome back
+Dann Übergang zum Home Screen
+```
+
+Maximal 1 Sekunde, damit es schnell bleibt.
+
+---
+
+## 13. Mobile UX
+
+Der Screen muss perfekt auf iPhone funktionieren.
+
+Anforderungen:
+
+```txt
+safe area support
+keyboard does not cover inputs
+buttons always reachable
+large tap targets
+Face ID / Apple Sign-In ready
+responsive on small screens
+no horizontal scrolling
+fast load time
+```
+
+---
+
+## 14. Accessibility
+
+Achte auf:
+
+```txt
+high contrast
+large readable text
+screen reader labels
+clear focus states
+button labels
+no tiny legal text
+minimum tap target 44px
+```
+
+---
+
+## 15. Auth Architektur
+
+Bereite das System sauber vor für:
+
+```txt
+Apple Sign-In
+Google Sign-In
+Email + Password
+Demo Account
+Password Reset
+Session Persistence
+Logout
+Account Creation
+```
+
+Baue klare Funktionen:
+
+```ts
+signInWithApple()
+signInWithGoogle()
+signInWithEmail(email, password)
+signUpWithEmail(name, email, password)
+signInDemo()
+resetPassword(email)
+logout()
+getCurrentUser()
+```
+
+---
+
+## 16. Security
+
+Wichtig:
+
+```txt
+No plaintext passwords
+Use secure auth provider
+Validate inputs
+Rate limit login attempts
+Secure session handling
+Never expose demo password in frontend production
+Use environment variables
+```
+
+Demo Credentials über `.env`:
+
+```env
+DEMO_EMAIL=demo@foodloop.life
+DEMO_PASSWORD=FoodLoopDemo2026!
+```
+
+---
+
+## 17. Final Screen Copy
+
+Nutze diese finale Welcome-Version:
+
+```txt
+FoodLoop
+
+Your body.
+One intelligent loop.
+
+Connect nutrition, training, recovery and mind — and get one clear plan for today.
+
+Fuel · Move · Recover · Mind
+
+Continue with Apple
+Continue with Google
+Continue with Email
+
+Private by default. Your health data stays yours.
+
+By continuing, you agree to FoodLoop’s Terms and Privacy Policy.
+
+View Demo Account
+```
+
+---
+
+## 18. Wichtigste Regel
+
+Der Login Screen muss extrem einfach bleiben.
+
+Nicht zu viele Texte. Nicht zu viele Features erklären. Nicht überladen.
+
+Die Hauptbotschaft:
+
+```txt
+FoodLoop makes health simple.
+```
+
+Das Ergebnis muss wirken wie der Eingang in eine moderne, vertrauenswürdige, milliardenschwere Health Super App.
