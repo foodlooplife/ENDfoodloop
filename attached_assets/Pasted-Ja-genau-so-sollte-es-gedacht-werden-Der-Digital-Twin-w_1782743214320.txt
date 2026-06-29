@@ -1,0 +1,623 @@
+Ja, genau so sollte es gedacht werden: **Der Digital Twin wird der neue visuelle Mittelpunkt des Home Screens** und ersetzt den bisherigen Biological Score nicht inhaltlich, sondern **macht ihn als 3D-Körpermodell sichtbar**. Der Score bleibt also bestehen, wird aber im Digital Twin integriert.
+
+Baue den **FoodLoop Home Screen komplett neu**, sodass der **Digital Twin als zentrales 3D-Element** im Mittelpunkt steht und den bisherigen klassischen Biological Score ersetzt.
+
+Der bisherige Biological Score darf nicht verschwinden, sondern soll im Digital Twin integriert werden. Der Nutzer soll nicht mehr nur eine Zahl sehen, sondern direkt seinen eigenen Körper als digitales Gesundheitsmodell erleben.
+
+Ziel: Der Home Screen soll beim Öffnen der App sofort zeigen:
+
+**“FoodLoop versteht meinen Körper als System.”**
+
+Der Look soll extrem hochwertig, futuristisch, minimalistisch, medizinisch sauber, Apple-like und schwarz-weiß sein. Als visuelle Inspiration dient ein hochwertiger menschlicher Digital Twin: eine neutrale 3D-Körper-Silhouette mit Datenpunkten, leichten Lichtlinien, Health-Core, Vitalwerten und ruhigen Animationen. Es soll aber nicht billig nach Sci-Fi aussehen, sondern wie ein Premium Health OS von Apple.
+
+## 1. Neue Grundidee des Home Screens
+
+Der Home Screen soll nicht mehr aus vielen unübersichtlichen Karten bestehen.
+
+Stattdessen soll der erste Screen bestehen aus:
+
+1. zentralem 3D Digital Twin
+2. integriertem Biological Score
+3. Status des Körpers
+4. wichtigste Veränderung seit gestern
+5. wichtigste Empfehlung für heute
+6. Schnellzugriff auf Fuel, Move, Recover und Mind
+7. AI Coach Shortcut
+
+Der Nutzer soll innerhalb von 5 Sekunden verstehen:
+
+* Wie geht es meinem Körper heute?
+* Warum ist mein Zustand so?
+* Was sollte ich heute tun?
+* Welcher Pillar braucht Aufmerksamkeit?
+
+## 2. Zentrales 3D Digital Twin Modell
+
+Erstelle eine neutrale, hochwertige 3D-Silhouette eines menschlichen Körpers.
+
+Design:
+
+* neutraler Körper, kein Geschlecht im Vordergrund
+* clean, modern, premium
+* keine gruselige Anatomie
+* keine übertriebene Krankenhausoptik
+* keine billige Gaming-Grafik
+* halbtransparentes 3D-Modell
+* feine Lichtkonturen
+* ruhiger Health Glow
+* leichte Partikel oder Datenpunkte
+* sanfte Bewegungen
+* Atmungsanimation
+* dezente Rotation optional
+* Körper steht oder schwebt leicht im Zentrum
+* Hintergrund schwarz oder sehr dunkles Grau
+* minimalistische weiße Linien und Akzente
+* FoodLoop-Orange nur sehr sparsam als Highlight verwenden
+
+Das Modell soll aussehen wie ein moderner Health-Digital-Twin, nicht wie ein Fitness-Avatar.
+
+## 3. Biological Score Integration
+
+Der bisherige Biological Score soll direkt im Digital Twin integriert werden.
+
+Statt einer separaten großen Score-Karte wird der Score im Zentrum des Körpers angezeigt.
+
+Beispiel:
+
+Im Brust-/Core-Bereich des 3D-Modells erscheint:
+
+**Biological Score 82**
+
+Darunter:
+
+**Balanced**
+
+Oder:
+
+**Recovering**
+**Building**
+**Stressed**
+**Overloaded**
+**Optimized**
+
+Der Score soll visuell über den Zustand des Digital Twins dargestellt werden:
+
+### Score 85–100
+
+* ruhiger, klarer Glow
+* stabile Linien
+* Status: Optimized / Strong
+
+### Score 70–84
+
+* ausgewogener Glow
+* Status: Balanced
+
+### Score 55–69
+
+* leicht reduzierte Leuchtkraft
+* einzelne Pillars zeigen Aufmerksamkeit
+* Status: Needs Attention
+
+### Score unter 55
+
+* ruhiger Warnzustand
+* keine Angst erzeugen
+* dezente Hinweise
+* Status: Recovering / Overloaded
+
+Wichtig: Der Score soll niemals dramatisch oder medizinisch bedrohlich wirken.
+
+## 4. Pillar-Verbindung am Körper
+
+Die vier Pillars sollen direkt um oder am Digital Twin sichtbar sein.
+
+Darstellung:
+
+* Fuel links unten oder im Bauchbereich
+* Move rechts unten oder an Beinen/Muskeln
+* Recover oben/rechts oder um Schlaf/Herz/Erholung
+* Mind oben/links oder im Kopf-/Nervensystembereich
+
+Jeder Pillar bekommt einen kleinen Status:
+
+* Fuel 78
+* Move 84
+* Recover 61
+* Mind 72
+
+Oder noch cleaner:
+
+* Fuel: Good
+* Move: Strong
+* Recover: Low
+* Mind: Stable
+
+Wenn ein Pillar Aufmerksamkeit braucht, wird er dezent hervorgehoben.
+
+Beispiel:
+
+Recover leuchtet leicht stärker und zeigt:
+
+**Recover needs attention today**
+
+Beim Antippen eines Pillars zoomt der Home Screen leicht in diesen Bereich und öffnet die passende Pillar-Detailansicht.
+
+## 5. Home Screen Aufbau
+
+Baue den Home Screen in folgender Reihenfolge:
+
+### Bereich 1: Top Header
+
+Oben:
+
+* FoodLoop Logo links
+* aktueller Tag / Datum
+* kleine AI Coach Bubble rechts
+* Notification Icon
+* Profilbild optional
+
+Text:
+
+**Good morning, Benedict**
+oder allgemein:
+**Good morning**
+
+Darunter klein:
+
+**Your body is in Balance today**
+
+### Bereich 2: Digital Twin Hero
+
+Der größte Bereich des Screens ist der 3D Digital Twin.
+
+Inhalte:
+
+* 3D-Körpermodell
+* Biological Score im Core
+* Status Label
+* 4 Pillar-Orbits
+* sanfte Animation
+* kleine Datenpunkte
+* Live-Update-Indikator
+
+Beispiel:
+
+**Biological Score**
+**82**
+**Balanced**
+
+Darunter:
+
+**Main driver today: Recovery**
+
+### Bereich 3: What Changed Today
+
+Direkt unter dem Digital Twin kommt eine kompakte Insight-Karte:
+
+**What changed today**
+
+Beispiel:
+
+“Your recovery is slightly lower today. Sleep duration was 42 minutes below your baseline and HRV is trending down. FoodLoop recommends a lighter training day.”
+
+Diese Karte soll extrem verständlich sein und keine medizinischen Diagnosen enthalten.
+
+### Bereich 4: Today’s Best Action
+
+Eine klare Handlungsempfehlung:
+
+**Today’s best action**
+
+Beispiel:
+
+“Do a 35-minute Zone 2 run instead of intervals.”
+
+Oder:
+
+“Prioritize sleep tonight and keep your last meal lighter.”
+
+Oder:
+
+“Focus on protein after training today.”
+
+Der Nutzer soll genau wissen, was er tun soll.
+
+### Bereich 5: Quick Actions
+
+Schnelle Aktionen:
+
+* Talk to AI Coach
+* Log Food
+* Start Run
+* Start Workout
+* Check-in
+* Open Digital Twin
+* Read Mind Article
+
+Diese Quick Actions sollen als kleine runde Buttons oder horizontale Premium-Karten erscheinen.
+
+## 6. Animationen
+
+Der Home Screen muss extrem modern animiert sein.
+
+Animationen:
+
+* Digital Twin atmet ganz leicht
+* Score zählt beim Öffnen weich hoch
+* Pillar-Orbits bewegen sich sehr langsam
+* Datenpunkte fließen dezent zum Health Core
+* Wenn neue Daten synchronisiert werden, pulsiert der Körper leicht
+* Wenn ein Pillar kritisch ist, leuchtet er sanft auf
+* Beim Scrollen zoomt der Digital Twin minimal heraus
+* Beim Tippen auf den Körper öffnet sich der Digital Twin Detail Screen
+* Beim Tippen auf einen Pillar fährt eine weiche Bottom Sheet Analyse hoch
+
+Keine hektischen Animationen. Alles muss ruhig, hochwertig und premium sein.
+
+## 7. Interaktion mit dem Digital Twin
+
+Der Nutzer kann mit dem 3D-Modell interagieren.
+
+Funktionen:
+
+### Tap auf Core
+
+Öffnet Biological Score Erklärung:
+
+* Score heute
+* Veränderung zu gestern
+* wichtigste Treiber
+* Fuel Impact
+* Move Impact
+* Recover Impact
+* Mind Impact
+* Empfehlung
+
+### Tap auf Kopfbereich
+
+Öffnet Mind:
+
+* Stress
+* Fokus
+* Check-in
+* Daily Article
+* Atemübung
+* AI Coach
+
+### Tap auf Brust/Core
+
+Öffnet Recover:
+
+* HRV
+* Ruhepuls
+* Schlaf
+* Recovery Status
+* Erholungsempfehlung
+
+### Tap auf Bauchbereich
+
+Öffnet Fuel:
+
+* Ernährung
+* Makros
+* Hydration
+* Mahlzeiten-Timing
+* Supplement-Hinweise
+
+### Tap auf Beine/Muskeln
+
+Öffnet Move:
+
+* Training
+* Running
+* Gym
+* Belastung
+* Verletzungsprävention
+
+## 8. Digital Twin Detail Screen
+
+Wenn der Nutzer auf “Open Digital Twin” klickt, öffnet sich eine eigene Detailseite.
+
+Diese Seite zeigt:
+
+* großes 3D-Modell
+* Timeline 7 Tage / 30 Tage / 90 Tage
+* Biological Score Verlauf
+* wichtigste Treiber
+* Pattern Recognition
+* Simulationen
+* Deep Health Report
+* Datenqualität
+* verbundene Datenquellen
+
+Screens:
+
+1. Overview
+2. What changed
+3. Pillar Impact
+4. Simulation
+5. Deep Health Report
+6. Data Sources
+
+## 9. Designrichtung
+
+Der gesamte Home Screen soll aussehen wie:
+
+* Apple Health
+* WHOOP
+* Bevel
+* Tesla Interface
+* hochwertiger Medical Digital Twin
+* minimalistische Science-Fiction
+* schwarz-weiß mit sehr wenigen Akzenten
+
+Keine bunten Karten.
+Keine überladenen Dashboards.
+Keine generische Fitness-App.
+Keine billigen Icons.
+Keine chaotische Datenwand.
+
+Stattdessen:
+
+* viel Ruhe
+* viel Weißraum
+* klare Typografie
+* starke Hierarchie
+* große visuelle Mitte
+* wenige, aber wichtige Informationen
+* Premium Motion Design
+
+## 10. Farben
+
+Nutze primär:
+
+* Schwarz
+* Weiß
+* dunkles Grau
+* helles Grau
+* transparente Glassmorphism-Flächen
+* dezente Linien
+* FoodLoop-Orange nur für kleine Highlights
+
+Der Digital Twin kann leicht bläulich/weißlich leuchten, aber bitte sehr hochwertig und nicht kitschig.
+
+Warnungen nicht rot und aggressiv darstellen, sondern ruhig:
+
+* Attention
+* Needs Recovery
+* Lower than baseline
+* Adjust today
+
+## 11. Beispiel für Home Screen Text
+
+Oben:
+
+**Good morning, Benedict**
+
+Untertitel:
+
+**Your body is balanced, but recovery needs attention.**
+
+Im Digital Twin:
+
+**Biological Score**
+**82**
+**Balanced**
+
+Pillar Status:
+
+**Fuel 76**
+**Move 88**
+**Recover 61**
+**Mind 74**
+
+Insight:
+
+**What changed today**
+“Your sleep was shorter than usual and HRV is slightly below baseline. Today is better suited for low-intensity movement than hard intervals.”
+
+Best Action:
+
+**Today’s best action**
+“Choose a 35-minute Zone 2 run or mobility session.”
+
+Quick Actions:
+
+* Ask Coach
+* Log Food
+* Start Run
+* Check-in
+
+## 12. Biological Score Erklärung
+
+Der Biological Score soll weiterhin täglich aus den vier Pillars entstehen:
+
+* Fuel
+* Move
+* Recover
+* Mind
+
+Aber die Darstellung wird ersetzt durch den Digital Twin.
+
+Nicht mehr:
+
+“Score-Karte mit Zahl”
+
+Sondern:
+
+“Digital Twin mit Health Core und Score im Körperzentrum”
+
+Erkläre dem Nutzer:
+
+“Your Biological Score is now visualized through your Digital Twin. It combines your nutrition, movement, recovery and mind data into one daily health state.”
+
+## 13. Datenlogik
+
+Der Digital Twin auf dem Home Screen soll folgende Daten nutzen:
+
+* Schlafdauer
+* Schlafqualität
+* HRV
+* Ruhepuls
+* Training Load
+* Schritte
+* Laufdaten
+* Krafttraining
+* Ernährung
+* Protein
+* Hydration
+* Mahlzeiten-Timing
+* Stress-Check-in
+* Stimmung
+* Energielevel
+* Biological Score
+* Wearable-Daten
+* Apple Health / Google Health Connect
+* SmartScale optional
+* Blutwerte optional
+* EKG optional
+
+Wenn Daten fehlen, soll das System mit Platzhaltern arbeiten und den Nutzer motivieren, Datenquellen zu verbinden.
+
+Beispiel:
+
+“Connect Apple Health to make your Digital Twin more accurate.”
+
+## 14. Datenqualität anzeigen
+
+Füge einen kleinen Data Completeness Score hinzu.
+
+Beispiel:
+
+**Twin Accuracy: 72%**
+
+Oder:
+
+**Data completeness: Good**
+
+Dieser Wert zeigt, wie gut der Digital Twin aktuell berechnet werden kann.
+
+Je mehr Datenquellen verbunden sind, desto besser wird das Modell.
+
+Datenquellen:
+
+* Smartphone
+* Apple Health
+* Google Health Connect
+* Wearable
+* Food Logging
+* Check-ins
+* SmartScale
+* Blood Tests
+* EKG
+
+## 15. Safe Health Language
+
+Alle Texte müssen gesundheitlich sicher formuliert sein.
+
+Nicht erlaubt:
+
+* “Du bist krank”
+* “Du hast ein Risiko”
+* “FoodLoop erkennt Krankheit”
+* “Dein Körper ist gefährdet”
+* “Du musst…”
+
+Erlaubt:
+
+* “Deine Daten zeigen aktuell…”
+* “Das könnte mit … zusammenhängen”
+* “Es könnte sinnvoll sein…”
+* “Heute passt eher…”
+* “Bei Beschwerden bitte medizinischen Rat einholen”
+
+## 16. Onboarding für den neuen Digital Twin
+
+Beim ersten Öffnen soll ein kurzes Onboarding erscheinen:
+
+Screen 1:
+
+**Meet your Digital Twin**
+“FoodLoop turns your health data into one living model of your body.”
+
+Screen 2:
+
+**Your Biological Score, visualized**
+“Fuel, Move, Recover and Mind now flow into your daily health state.”
+
+Screen 3:
+
+**More data. More accuracy.**
+“Connect Apple Health, wearables and check-ins to make your twin smarter.”
+
+Screen 4:
+
+**You stay in control**
+“Your data belongs to you. You can export, delete or disconnect sources anytime.”
+
+Button:
+
+**Activate my Digital Twin**
+
+## 17. Technische Anforderungen
+
+Baue den Digital Twin modular, damit er später erweitert werden kann.
+
+Benötigte Komponenten:
+
+* DigitalTwinHero
+* BiologicalScoreCore
+* PillarOrbit
+* PillarStatusCard
+* HealthInsightCard
+* TodayActionCard
+* QuickActionBar
+* DigitalTwinDetailScreen
+* TwinDataCompleteness
+* TwinOnboarding
+* TwinAnimationController
+* PillarTapInteraction
+* AIInsightGenerator
+* HealthSafetyGuardrails
+
+## 18. Performance
+
+Der 3D Digital Twin muss flüssig laufen.
+
+Anforderungen:
+
+* mobile optimized
+* 60 FPS Ziel
+* reduzierte Animationen bei schwachen Geräten
+* fallback auf 2D/Light Version
+* battery friendly
+* keine langen Ladezeiten
+* Skeleton Loading
+* Offline Fallback mit letztem bekannten Zustand
+
+## 19. Fallback-Version
+
+Wenn 3D technisch noch nicht sauber funktioniert, baue zuerst eine hochwertige 2.5D-Version:
+
+* animierte Silhouette
+* Glow Core
+* Pillar-Orbits
+* Score im Zentrum
+* weiche Linien
+* Datenpunkte
+* Tap-Zonen
+
+Diese Version muss trotzdem premium wirken und später durch echtes 3D ersetzt werden können.
+
+## 20. Zielbild
+
+Der neue Home Screen soll der wichtigste Wow-Moment der App werden.
+
+Beim Öffnen von FoodLoop soll der Nutzer sofort denken:
+
+“Das ist nicht nur eine Fitness-App. Das ist mein persönliches Health Operating System.”
+
+Der Digital Twin soll FoodLoop klar von normalen Tracking-Apps unterscheiden.
+
+Baue den Home Screen vollständig neu mit dem Digital Twin als zentralem 3D-Modell, integriertem Biological Score, Pillar-Verbindungen, täglicher Empfehlung, AI Coach Shortcut, hochwertigen Animationen und perfektem Apple-Style Design.
