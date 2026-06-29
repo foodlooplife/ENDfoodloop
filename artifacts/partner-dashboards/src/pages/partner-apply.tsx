@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useLocation } from "wouter";
 import { useSubmitPartnerApplication } from "@workspace/api-client-react";
+import { useUpload } from "@workspace/object-storage-web";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
@@ -51,7 +51,47 @@ const STEP_LABELS = [
   "Überprüfung",
 ];
 
-// ─── Form state ─────────────────────────────────────────────────────────────
+// Required documents per partner type (matches server-side logic)
+const REQUIRED_DOCS_BY_TYPE: Record<string, { key: string; label: string }[]> = {
+  lab: [
+    { key: "certification", label: "Laborzertifizierung oder Akkreditierungsnachweis" },
+    { key: "business_registration", label: "Gewerbeanmeldung" },
+  ],
+  physiotherapist: [
+    { key: "certification", label: "Berufserlaubnis / Approbationsurkunde" },
+    { key: "business_registration", label: "Gewerbeanmeldung" },
+  ],
+  sports_medicine: [
+    { key: "certification", label: "Arztlizenz / Facharzttitel" },
+    { key: "business_registration", label: "Gewerbeanmeldung" },
+  ],
+  dietitian: [
+    { key: "certification", label: "Berufsqualifikation (staatlich anerkannte Diätassistenz o. ä.)" },
+    { key: "business_registration", label: "Gewerbeanmeldung" },
+  ],
+  supplement_brand: [
+    { key: "product_document", label: "Produktdokument (Sicherheitsdatenblatt oder Analysezertifikat)" },
+    { key: "business_registration", label: "Gewerbeanmeldung" },
+  ],
+  food_brand: [
+    { key: "product_document", label: "Produktdokument (Lebensmittelkennzeichnung oder Nährwertdeklaration)" },
+    { key: "business_registration", label: "Gewerbeanmeldung" },
+  ],
+  gym: [{ key: "business_registration", label: "Gewerbeanmeldung" }],
+  run_club: [{ key: "business_registration", label: "Vereinsregisterauszug oder Gewerbeanmeldung" }],
+  yoga_studio: [{ key: "business_registration", label: "Gewerbeanmeldung" }],
+  recovery_studio: [{ key: "business_registration", label: "Gewerbeanmeldung" }],
+  coach: [{ key: "certification", label: "Coachinglizenz oder Qualifikationsnachweis" }],
+  meditation_app: [{ key: "business_registration", label: "Gewerbeanmeldung" }],
+};
+
+// ─── Types ──────────────────────────────────────────────────────────────────
+
+interface UploadedDoc {
+  name: string;
+  url: string;
+  fileName: string;
+}
 
 interface FormData {
   partnerType: string;
@@ -68,10 +108,7 @@ interface FormData {
   offerDescription: string;
   targetAudience: string;
   supportedPillars: string[];
-  docName1: string;
-  docUrl1: string;
-  docName2: string;
-  docUrl2: string;
+  uploadedDocs: UploadedDoc[];
   complianceAccepted: boolean;
   termsAccepted: boolean;
 }
@@ -91,10 +128,7 @@ const EMPTY_FORM: FormData = {
   offerDescription: "",
   targetAudience: "",
   supportedPillars: [],
-  docName1: "",
-  docUrl1: "",
-  docName2: "",
-  docUrl2: "",
+  uploadedDocs: [],
   complianceAccepted: false,
   termsAccepted: false,
 };
@@ -345,50 +379,167 @@ function Step4({ form, setForm }: { form: FormData; setForm: (f: FormData) => vo
   );
 }
 
+// ─── Single-file upload widget ───────────────────────────────────────────────
+
+interface FileUploadSlotProps {
+  label: string;
+  hint?: string;
+  uploaded: UploadedDoc | null;
+  onUploaded: (doc: UploadedDoc) => void;
+  onRemove: () => void;
+}
+
+function FileUploadSlot({ label, hint, uploaded, onUploaded, onRemove }: FileUploadSlotProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const { uploadFile, isUploading, progress, error } = useUpload({
+    onSuccess: (res) => {
+      onUploaded({
+        name: label,
+        url: `/api/storage${res.objectPath}`,
+        fileName: res.objectPath.split("/").pop() ?? res.objectPath,
+      });
+    },
+  });
+
+  const handleChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    await uploadFile(file);
+    if (inputRef.current) inputRef.current.value = "";
+  };
+
+  return (
+    <div className="p-4 border border-gray-200 rounded-lg space-y-3">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <p className="text-sm font-medium text-gray-800">{label}</p>
+          {hint && <p className="text-xs text-gray-400 mt-0.5">{hint}</p>}
+        </div>
+        {uploaded && (
+          <button
+            type="button"
+            onClick={onRemove}
+            className="text-xs text-gray-400 hover:text-gray-700 shrink-0"
+          >
+            Entfernen
+          </button>
+        )}
+      </div>
+
+      {uploaded ? (
+        <div className="flex items-center gap-2 px-3 py-2 bg-gray-50 rounded border border-gray-200 text-sm">
+          <span className="text-gray-500">📄</span>
+          <span className="flex-1 truncate text-gray-700">{uploaded.fileName}</span>
+          <span className="text-green-700 text-xs font-medium shrink-0">Hochgeladen ✓</span>
+        </div>
+      ) : isUploading ? (
+        <div className="space-y-1.5">
+          <div className="w-full bg-gray-100 rounded-full h-1.5 overflow-hidden">
+            <div
+              className="bg-black h-1.5 rounded-full transition-all duration-300"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+          <p className="text-xs text-gray-500">Wird hochgeladen … {progress}%</p>
+        </div>
+      ) : (
+        <div>
+          <input
+            ref={inputRef}
+            type="file"
+            accept=".pdf,.jpg,.jpeg,.png,.webp"
+            onChange={handleChange}
+            className="hidden"
+            id={`upload-${label.replace(/\s+/g, "-")}`}
+          />
+          <label
+            htmlFor={`upload-${label.replace(/\s+/g, "-")}`}
+            className="flex items-center gap-2 px-3 py-2 border border-dashed border-gray-300 rounded-lg cursor-pointer hover:border-gray-500 hover:bg-gray-50 transition-colors text-sm text-gray-600"
+          >
+            <span>⬆</span>
+            <span>PDF oder Bild auswählen</span>
+          </label>
+          {error && (
+            <p className="text-xs text-red-600 mt-1">{error.message}</p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Step 5: Documents ───────────────────────────────────────────────────────
+
 function Step5({ form, setForm }: { form: FormData; setForm: (f: FormData) => void }) {
-  const f = (k: keyof FormData, v: string) => setForm({ ...form, [k]: v });
+  const required = REQUIRED_DOCS_BY_TYPE[form.partnerType] ?? [];
+
+  const upsertDoc = (key: string, label: string, doc: UploadedDoc) => {
+    const next = form.uploadedDocs.filter((d) => d.name !== label);
+    setForm({ ...form, uploadedDocs: [...next, { ...doc, name: label }] });
+  };
+
+  const removeDoc = (label: string) => {
+    setForm({
+      ...form,
+      uploadedDocs: form.uploadedDocs.filter((d) => d.name !== label),
+    });
+  };
+
+  const getUploaded = (label: string) =>
+    form.uploadedDocs.find((d) => d.name === label) ?? null;
+
+  // For types with no required docs, show 2 generic optional slots
+  const genericSlots = [
+    { key: "doc1", label: "Dokument 1", hint: "z. B. Gewerbeanmeldung, Zertifikat, Produktdokument" },
+    { key: "doc2", label: "Dokument 2", hint: "Weitere optionale Unterlage" },
+  ];
+
   return (
     <div className="space-y-6">
       <div>
         <h2 className="text-xl font-semibold mb-1">Dokumente & Nachweise</h2>
         <p className="text-sm text-gray-500">
-          Lade relevante Unterlagen hoch (Gewerbeanmeldung, Zertifikate, Produktdokumente etc.).
-          Gib Name und öffentliche URL an.
+          Lade die erforderlichen Unterlagen direkt hoch (PDF oder Bild, max. 20 MB).
+          Die Dateien werden sicher gespeichert und nur intern zur Bewerbungsprüfung genutzt.
         </p>
       </div>
 
+      {required.length > 0 && (
+        <div className="px-4 py-3 bg-gray-50 rounded-lg border border-gray-200 text-sm text-gray-700">
+          <p className="font-medium mb-1">Für diesen Partnertyp erforderlich:</p>
+          <ul className="list-disc list-inside space-y-0.5 text-gray-500">
+            {required.map((r) => (
+              <li key={r.key}>{r.label}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <div className="space-y-4">
-        {[1, 2].map((n) => {
-          const nameKey = `docName${n}` as keyof FormData;
-          const urlKey = `docUrl${n}` as keyof FormData;
-          return (
-            <div key={n} className="p-4 border border-gray-200 rounded-lg space-y-3">
-              <p className="text-sm font-medium text-gray-700">Dokument {n}</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <Label>Bezeichnung</Label>
-                  <Input
-                    value={form[nameKey] as string}
-                    onChange={(e) => f(nameKey, e.target.value)}
-                    placeholder="z. B. Gewerbeanmeldung"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label>URL</Label>
-                  <Input
-                    value={form[urlKey] as string}
-                    onChange={(e) => f(urlKey, e.target.value)}
-                    placeholder="https://drive.google.com/…"
-                  />
-                </div>
-              </div>
-            </div>
-          );
-        })}
+        {required.length > 0
+          ? required.map((r) => (
+              <FileUploadSlot
+                key={r.key}
+                label={r.label}
+                uploaded={getUploaded(r.label)}
+                onUploaded={(doc) => upsertDoc(r.key, r.label, doc)}
+                onRemove={() => removeDoc(r.label)}
+              />
+            ))
+          : genericSlots.map((s) => (
+              <FileUploadSlot
+                key={s.key}
+                label={s.label}
+                hint={s.hint}
+                uploaded={getUploaded(s.label)}
+                onUploaded={(doc) => upsertDoc(s.key, s.label, doc)}
+                onRemove={() => removeDoc(s.label)}
+              />
+            ))}
       </div>
 
       <p className="text-xs text-gray-400">
-        Dokumente werden nur intern für die Bewerbungsprüfung verwendet und nicht öffentlich angezeigt.
+        Akzeptierte Formate: PDF, JPG, PNG, WEBP. Dokumente werden nur intern verwendet.
       </p>
     </div>
   );
@@ -420,6 +571,14 @@ function Step6({ form, setForm }: { form: FormData; setForm: (f: FormData) => vo
             form.supportedPillars.length > 0
               ? form.supportedPillars.join(", ")
               : "—"
+          }
+        />
+        <Row
+          label="Dokumente"
+          value={
+            form.uploadedDocs.length > 0
+              ? `${form.uploadedDocs.length} Datei(en) hochgeladen`
+              : "Keine"
           }
         />
       </div>
@@ -488,6 +647,17 @@ function validateStep(step: number, form: FormData): string | null {
   }
   if (step === 4 && form.offerDescription.length < 20)
     return "Angebotsbeschreibung zu kurz (min. 20 Zeichen).";
+  if (step === 5) {
+    const required = REQUIRED_DOCS_BY_TYPE[form.partnerType] ?? [];
+    if (required.length > 0) {
+      const missing = required.filter(
+        (r) => !form.uploadedDocs.some((d) => d.name === r.label && d.url),
+      );
+      if (missing.length > 0) {
+        return `Bitte lade folgende Dokumente hoch: ${missing.map((m) => m.label).join(", ")}.`;
+      }
+    }
+  }
   if (step === 6) {
     if (!form.complianceAccepted) return "Bitte bestätige die Compliance-Erklärung.";
     if (!form.termsAccepted) return "Bitte akzeptiere die AGB.";
@@ -539,10 +709,6 @@ export default function PartnerApplyPage() {
     }
     setError(null);
 
-    const documents: { name: string; url: string }[] = [];
-    if (form.docName1 && form.docUrl1) documents.push({ name: form.docName1, url: form.docUrl1 });
-    if (form.docName2 && form.docUrl2) documents.push({ name: form.docName2, url: form.docUrl2 });
-
     submitMutation.mutate({
       data: {
         partnerType: form.partnerType as Parameters<typeof submitMutation.mutate>[0]["data"]["partnerType"],
@@ -559,7 +725,9 @@ export default function PartnerApplyPage() {
         offerDescription: form.offerDescription,
         targetAudience: form.targetAudience || undefined,
         supportedPillars: form.supportedPillars as Parameters<typeof submitMutation.mutate>[0]["data"]["supportedPillars"],
-        documents: documents.length > 0 ? documents : undefined,
+        documents: form.uploadedDocs.length > 0
+          ? form.uploadedDocs.map((d) => ({ name: d.name, url: d.url }))
+          : undefined,
         complianceAccepted: form.complianceAccepted as true,
         termsAccepted: form.termsAccepted as true,
       },

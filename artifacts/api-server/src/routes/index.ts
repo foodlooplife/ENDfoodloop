@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import healthRouter from "./health";
+import storageRouter from "./storage";
 import healthDataRouter from "./healthData";
 import meRouter from "./me";
 import adminRouter from "./admin";
@@ -32,6 +33,11 @@ const router: IRouter = Router();
 // Health module owns the /healthz liveness check and the future /health/* data
 // endpoints, so it is mounted at the API root. It is intentionally public.
 router.use(healthRouter);
+
+// Object storage: presigned upload URL + private object serving.
+// The presigned-URL endpoint is intentionally public so unauthenticated partner
+// applicants can upload documents during the application flow.
+router.use("/storage", storageRouter);
 
 // Google Maps proxy (static map tiles + geocoding). Intentionally public — the
 // static map is loaded via <Image> (no bearer token) and neither endpoint

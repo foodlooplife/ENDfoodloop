@@ -488,6 +488,36 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  # ── Object Storage ────────────────────────────────────────────────────────
+  /storage/uploads/request-url:
+    post:
+      operationId: requestUploadUrl
+      tags: [storage]
+      summary: Request a presigned upload URL
+      description: >
+        Returns a presigned GCS PUT URL and object path for direct browser-to-GCS
+        upload. Call this endpoint first, then PUT the file bytes to the returned
+        uploadURL. The objectPath can be stored in the database.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StorageUploadRequestInput"
+      responses:
+        "200":
+          description: Presigned upload URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StorageUploadUrlResult"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   # ── Partner Applications ──────────────────────────────────────────────────
   /partner/apply:
     post:
@@ -4297,3 +4327,27 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PartnerAvailabilityWindow"
+    StorageUploadRequestInput:
+      type: object
+      properties:
+        name:
+          type: string
+        size:
+          type: number
+        contentType:
+          type: string
+      required:
+        - name
+        - size
+        - contentType
+
+    StorageUploadUrlResult:
+      type: object
+      properties:
+        uploadURL:
+          type: string
+        objectPath:
+          type: string
+      required:
+        - uploadURL
+        - objectPath

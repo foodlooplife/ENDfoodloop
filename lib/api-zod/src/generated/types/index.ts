@@ -116,6 +116,8 @@ export * from './scorePillarBreakdown';
 export * from './scorePoint';
 export * from './scoreRecomputeInput';
 export * from './setFeatureFlagRequest';
+export * from './storageUploadRequestInput';
+export * from './storageUploadUrlResult';
 export * from './submitPartnerInput';
 export * from './submitPartnerInputDocumentsItem';
 export * from './submitPartnerInputPartnerType';

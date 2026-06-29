@@ -332,6 +332,22 @@ export const TriggerRewardResponse = zod.object({
 
 
 /**
+ * Returns a presigned GCS PUT URL and object path for direct browser-to-GCS upload. Call this endpoint first, then PUT the file bytes to the returned uploadURL. The objectPath can be stored in the database.
+ * @summary Request a presigned upload URL
+ */
+export const RequestUploadUrlBody = zod.object({
+  "name": zod.string(),
+  "size": zod.number(),
+  "contentType": zod.string()
+})
+
+export const RequestUploadUrlResponse = zod.object({
+  "uploadURL": zod.string(),
+  "objectPath": zod.string()
+})
+
+
+/**
  * Public endpoint (no auth required). Rate-limited to 5 submissions per IP per 24 hours. Creates a partner application in pending_review status and sends a confirmation email to the applicant.
  * @summary Submit a new partner application (public)
  */

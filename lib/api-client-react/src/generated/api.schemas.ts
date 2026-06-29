@@ -1134,6 +1134,15 @@ export interface UpdatePartnerProfileInput {
   publicBio?: string | null;
   services?: PartnerService[];
   availability?: PartnerAvailabilityWindow[];
+export interface StorageUploadRequestInput {
+  name: string;
+  size: number;
+  contentType: string;
+}
+
+export interface StorageUploadUrlResult {
+  uploadURL: string;
+  objectPath: string;
 }
 
 export type ListContentReportsParams = {

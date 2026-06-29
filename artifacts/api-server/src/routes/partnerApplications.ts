@@ -233,6 +233,57 @@ ${externalMessage ? `<p>${externalMessage}</p>` : ""}
   );
 }
 
+// ─── Document requirements per partner type ────────────────────────────────
+
+const REQUIRED_DOCS_BY_TYPE: Record<string, { key: string; label: string }[]> = {
+  lab: [
+    { key: "certification", label: "Laborzertifizierung oder Akkreditierungsnachweis" },
+    { key: "business_registration", label: "Gewerbeanmeldung" },
+  ],
+  physiotherapist: [
+    { key: "certification", label: "Berufserlaubnis / Approbationsurkunde" },
+    { key: "business_registration", label: "Gewerbeanmeldung" },
+  ],
+  sports_medicine: [
+    { key: "certification", label: "Arztlizenz / Facharzttitel" },
+    { key: "business_registration", label: "Gewerbeanmeldung" },
+  ],
+  dietitian: [
+    { key: "certification", label: "Berufsqualifikation (staatlich anerkannte Diätassistenz o. ä.)" },
+    { key: "business_registration", label: "Gewerbeanmeldung" },
+  ],
+  supplement_brand: [
+    { key: "product_document", label: "Produktdokument (Sicherheitsdatenblatt oder Analysezertifikat)" },
+    { key: "business_registration", label: "Gewerbeanmeldung" },
+  ],
+  food_brand: [
+    { key: "product_document", label: "Produktdokument (Lebensmittelkennzeichnung oder Nährwertdeklaration)" },
+    { key: "business_registration", label: "Gewerbeanmeldung" },
+  ],
+  gym: [{ key: "business_registration", label: "Gewerbeanmeldung" }],
+  run_club: [{ key: "business_registration", label: "Vereinsregisterauszug oder Gewerbeanmeldung" }],
+  yoga_studio: [{ key: "business_registration", label: "Gewerbeanmeldung" }],
+  recovery_studio: [{ key: "business_registration", label: "Gewerbeanmeldung" }],
+  coach: [{ key: "certification", label: "Coachinglizenz oder Qualifikationsnachweis" }],
+  meditation_app: [{ key: "business_registration", label: "Gewerbeanmeldung" }],
+};
+
+function checkRequiredDocuments(
+  partnerType: string,
+  documents: { name: string; url: string }[],
+): string | null {
+  const required = REQUIRED_DOCS_BY_TYPE[partnerType];
+  if (!required || required.length === 0) return null;
+
+  const hasAnyDoc = documents.length > 0 && documents.every((d) => d.url?.trim());
+  if (!hasAnyDoc) {
+    const labels = required.map((r) => r.label).join(", ");
+    return `Für diesen Partnertyp ist mindestens ein Dokument erforderlich: ${labels}`;
+  }
+
+  return null;
+}
+
 // ─── Public: Submit partner application ───────────────────────────────────
 
 router.post("/apply", async (req, res) => {
@@ -243,6 +294,16 @@ router.post("/apply", async (req, res) => {
   }
 
   const body = parsed.data;
+
+  // Server-side document validation: enforce required docs per partner type
+  const docError = checkRequiredDocuments(
+    body.partnerType,
+    (body.documents ?? []) as { name: string; url: string }[],
+  );
+  if (docError) {
+    res.status(422).json({ error: docError });
+    return;
+  }
 
   // Optional: associate with authenticated user
   let userId: string | undefined;
