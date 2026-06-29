@@ -1,0 +1,28 @@
+name: GitHub Sync Confirmation
+
+# This workflow runs automatically when the post-merge script pushes from
+# Replit to GitHub. It confirms the sync succeeded and logs a summary.
+# No secrets or extra credentials are needed here — the push itself is
+# authenticated by the GITHUB_PAT in the Replit post-merge script.
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  confirm:
+    name: Confirm Replit → GitHub sync
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Print sync summary
+        run: |
+          echo "✓ Replit → GitHub sync successful"
+          echo "  Branch : ${{ github.ref_name }}"
+          echo "  Commit : ${{ github.sha }}"
+          echo "  Author : ${{ github.actor }}"
+          echo "  Message: ${{ github.event.head_commit.message }}"
+          echo "  Time   : $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
