@@ -27,6 +27,7 @@ import {
   demoPartners,
   useFoodLoop,
 } from "@/context/FoodLoopContext";
+import type { PartnerLocation } from "@/lib/types";
 import { useColors } from "@/hooks/useColors";
 import {
   loopFactors,
@@ -140,6 +141,28 @@ export default function ConnectScreen() {
   );
 }
 
+const PARTNER_API_TIMEOUT_MS = 5000;
+const EXPO_DOMAIN = process.env.EXPO_PUBLIC_DOMAIN ?? "";
+
+async function fetchLivePartners(): Promise<PartnerLocation[]> {
+  const base = EXPO_DOMAIN ? `https://${EXPO_DOMAIN}` : "";
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), PARTNER_API_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${base}/api/connect/partners`, {
+      signal: controller.signal,
+    });
+    if (!res.ok) return [];
+    const json = (await res.json()) as { partners?: unknown[] };
+    if (!Array.isArray(json.partners)) return [];
+    return json.partners as PartnerLocation[];
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /* =====================================================================
    ENTDECKEN
    ===================================================================== */
@@ -175,10 +198,29 @@ function Entdecken({ score, onGoEmpfehlen }: { score: ScoreResult; onGoEmpfehlen
     tapFeedback();
   };
 
+  // ── Live partner fetch (falls back to demo data on any error) ────────
+  const [livePartners, setLivePartners] = useState<PartnerLocation[]>([]);
+
+  useEffect(() => {
+    fetchLivePartners()
+      .then((partners) => {
+        if (partners.length > 0) setLivePartners(partners);
+      })
+      .catch(() => {});
+  }, []);
+
+  // Merge live (real DB) partners with demo partners. Live partners appear
+  // first so they are discoverable; demo partners backfill the list so the
+  // Connect tab always has meaningful content even without a DB connection.
+  const allPartners = useMemo(
+    () => [...livePartners, ...demoPartners],
+    [livePartners],
+  );
+
   // ── Derived partner list ────────────────────────────────────────────
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    let list = demoPartners.filter((p) => {
+    let list = allPartners.filter((p) => {
       if (cat !== "Alle" && p.category !== (cat as PartnerCategory)) return false;
       if (priceFilter === "free" && p.priceEuro !== 0) return false;
       if (priceFilter === "max10" && p.priceEuro > 10) return false;
@@ -194,7 +236,7 @@ function Entdecken({ score, onGoEmpfehlen }: { score: ScoreResult; onGoEmpfehlen
     else if (sort === "distance") list = [...list].sort((a, b) => a.distanceKm - b.distanceKm);
     else if (sort === "price") list = [...list].sort((a, b) => a.priceEuro - b.priceEuro);
     return list;
-  }, [query, cat, recommended, sort, priceFilter, score, tuning]);
+  }, [query, cat, recommended, sort, priceFilter, score, tuning, allPartners]);
 
   const hero = useMemo(
     () => (recommended ? topLoopMatch(filtered, score, tuning) : undefined),

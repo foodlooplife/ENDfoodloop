@@ -11,6 +11,7 @@ import recommendationsRouter from "./recommendations";
 import consentRouter from "./consent";
 import privacyRouter from "./privacy";
 import connectRouter from "./connect";
+import connectPartnersRouter from "./connectPartners";
 import shopRouter from "./shop";
 import communityRouter from "./community";
 import partnerRouter from "./partner";
@@ -61,6 +62,11 @@ router.use("/weather", weatherRouter);
 // inline requireAuth. Mount before the auth-gated partner router so the public
 // POST /apply is reachable without a Bearer token.
 router.use("/partner", partnerApplicationsRouter);
+
+// Public Connect partner listing — approved & profile-complete partners surfaced
+// for the app's Connect tab. Mounted BEFORE the auth-gated connect router so it
+// is reachable without a Bearer token.
+router.use("/connect", connectPartnersRouter);
 
 // Admin partner-applications sub-tree (self-guarded with requireRole("admin")).
 // Mount BEFORE the general admin router so the more-specific path wins first.

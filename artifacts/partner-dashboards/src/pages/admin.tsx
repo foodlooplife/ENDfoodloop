@@ -200,6 +200,32 @@ function statusBadge(status: string) {
 
 // ─── Detail panel ──────────────────────────────────────────────────────────
 
+function derivePillarFromApplication(
+  supportedPillars: string[],
+  partnerType: string,
+): UpsertPartnerRecommendationRequestPillar {
+  const valid: UpsertPartnerRecommendationRequestPillar[] = ["recover", "move", "fuel", "mind"];
+  const first = supportedPillars.find((p): p is UpsertPartnerRecommendationRequestPillar =>
+    valid.includes(p as UpsertPartnerRecommendationRequestPillar),
+  );
+  if (first) return first;
+  switch (partnerType) {
+    case "yoga_studio":
+    case "recovery_studio":
+    case "physiotherapist":
+    case "lab":
+    case "sports_medicine":
+    case "meditation_app":
+      return "recover";
+    case "supplement_brand":
+    case "food_brand":
+    case "dietitian":
+      return "fuel";
+    default:
+      return "move";
+  }
+}
+
 function ApplicationDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const qc = useQueryClient();
   const { toast } = useToast();
@@ -216,6 +242,20 @@ function ApplicationDetail({ id, onClose }: { id: string; onClose: () => void })
   const [needsNote, setNeedsNote] = useState("");
   const [needsMsg, setNeedsMsg] = useState("");
   const [approveNote, setApproveNote] = useState("");
+  const [publishedToConnect, setPublishedToConnect] = useState(false);
+
+  const publishMutation = useUpsertPartnerRecommendation({
+    mutation: {
+      onSuccess: () => {
+        toast({ title: "In Connect veröffentlicht", description: "Partner erscheint jetzt im App Connect-Tab." });
+        setPublishedToConnect(true);
+        void qc.invalidateQueries();
+      },
+      onError: () => {
+        toast({ title: "Fehler", description: "Veröffentlichung fehlgeschlagen." });
+      },
+    },
+  });
 
   const invalidate = () => {
     void qc.invalidateQueries({ queryKey: getListPartnerApplicationsQueryKey() });
@@ -578,6 +618,50 @@ function ApplicationDetail({ id, onClose }: { id: string; onClose: () => void })
                   Abbrechen
                 </Button>
               </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── In Connect veröffentlichen (approved partners only) ── */}
+      {detail.status === "approved" && (
+        <div className="pt-4 border-t">
+          <p className="text-xs text-muted-foreground mb-2">CONNECT-TAB</p>
+          {publishedToConnect ? (
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black text-white text-xs font-medium">
+                ✓ In Connect veröffentlicht
+              </span>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <p className="text-xs text-muted-foreground">
+                Publiziert diesen Partner sofort im Connect-Tab der App (für alle Nutzer sichtbar).
+              </p>
+              <Button
+                size="sm"
+                className="bg-black text-white hover:bg-gray-800"
+                disabled={publishMutation.isPending}
+                onClick={() => {
+                  const pillar = derivePillarFromApplication(
+                    detail.supportedPillars ?? [],
+                    detail.partnerType,
+                  );
+                  publishMutation.mutate({
+                    data: {
+                      partnerId: id,
+                      partnerName: detail.companyName,
+                      pillar,
+                      headline: `${detail.companyName} · ${detail.city}`,
+                      blurb: detail.offerDescription ?? null,
+                      rank: 0,
+                      active: true,
+                    },
+                  });
+                }}
+              >
+                {publishMutation.isPending ? "Wird veröffentlicht …" : "In Connect veröffentlichen"}
+              </Button>
             </div>
           )}
         </div>
