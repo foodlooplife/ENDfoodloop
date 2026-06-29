@@ -88,6 +88,26 @@ export function fitBounds(
 }
 
 /**
+ * Pixel position of `point` inside a w×h viewport rendered at `view`, WITHOUT
+ * clipping. Always returns a coordinate (possibly outside the viewport), so it
+ * is safe for drawing continuous polylines whose vertices may run off-screen.
+ */
+export function latLngToPixel(
+  point: LatLng,
+  view: MapView,
+  width: number,
+  height: number,
+): { x: number; y: number } {
+  const scale = 2 ** view.zoom;
+  const c = project(view.center);
+  const p = project(point);
+  return {
+    x: width / 2 + (p.x - c.x) * scale,
+    y: height / 2 + (p.y - c.y) * scale,
+  };
+}
+
+/**
  * Pixel position of `point` inside a w×h viewport rendered at `view`.
  * Returns null when the point falls outside the viewport (so we can hide it).
  */
@@ -97,11 +117,7 @@ export function projectToPixel(
   width: number,
   height: number,
 ): { x: number; y: number } | null {
-  const scale = 2 ** view.zoom;
-  const c = project(view.center);
-  const p = project(point);
-  const x = width / 2 + (p.x - c.x) * scale;
-  const y = height / 2 + (p.y - c.y) * scale;
+  const { x, y } = latLngToPixel(point, view, width, height);
   if (x < -40 || x > width + 40 || y < -40 || y > height + 40) return null;
   return { x, y };
 }
