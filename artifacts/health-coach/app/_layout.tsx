@@ -205,6 +205,7 @@ function RootLayoutNav() {
         <Stack.Screen name="connected-apps" options={{ headerShown: false, presentation: "card" }} />
         <Stack.Screen name="imported-data/[provider]" options={{ headerShown: false, presentation: "card" }} />
         <Stack.Screen name="autopilot" options={{ headerShown: false, presentation: "card" }} />
+        <Stack.Screen name="profile-edit" options={{ headerShown: false, presentation: "modal" }} />
         <Stack.Screen name="protocol/[id]" options={{ headerShown: false, presentation: "modal" }} />
         <Stack.Screen name="shop" options={{ headerShown: false, presentation: "card" }} />
         <Stack.Screen name="product/[id]" options={{ headerShown: false, presentation: "card" }} />

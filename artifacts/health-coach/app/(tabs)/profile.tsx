@@ -297,9 +297,26 @@ export default function ProfileScreen() {
               <Feather name="camera" size={11} color="#fff" />
             </View>
           </Pressable>
-          <Text style={{ fontFamily: "Inter_700Bold", fontSize: 24, color: c.ink, marginTop: 14 }}>
-            {profile.displayName}
-          </Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 14 }}>
+            <Text style={{ fontFamily: "Inter_700Bold", fontSize: 24, color: c.ink }}>
+              {profile.displayName}
+            </Text>
+            <Pressable
+              onPress={() => {
+                tapFeedback();
+                router.push("/profile-edit" as never);
+              }}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel="Profil bearbeiten"
+              style={({ pressed }) => ({
+                opacity: pressed ? 0.6 : 1,
+                padding: 4,
+              })}
+            >
+              <Feather name="edit-2" size={16} color={c.secondary} />
+            </Pressable>
+          </View>
           <Text style={{ fontFamily: "Inter_400Regular", fontSize: 14, color: c.tertiary, marginTop: 2 }}>
             {profile.city} · {profile.trainingLevel}
           </Text>
