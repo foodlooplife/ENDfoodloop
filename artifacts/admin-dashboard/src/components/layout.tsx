@@ -11,6 +11,7 @@ import {
   AlertTriangle,
   Bot,
   ShoppingBag,
+  DollarSign,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
@@ -26,6 +27,7 @@ const NAV_ITEMS = [
   { href: "/rewards", label: "Rewards", icon: Gift },
   { href: "/coach", label: "Coach", icon: Bot },
   { href: "/shop", label: "Shop", icon: ShoppingBag },
+  { href: "/costs", label: "Betriebskosten", icon: DollarSign },
 ];
 
 export function AdminLayout({
