@@ -1909,3 +1909,156 @@ export interface RecoveryGate {
   title: string;
   body: string;
 }
+
+// ============================================================
+// MOVE PERIODIZATION ENGINE
+// ============================================================
+
+/** Sports supported by the periodization engine. */
+export type SportType = "laufen" | "radfahren" | "kraft" | "schwimmen" | "hiit";
+
+/** Training phase within a macro/meso cycle. */
+export type CyclePhase = "aufbau" | "entwicklung" | "peak" | "deload" | "taper";
+
+/** A running pace zone (Jack Daniels VDOT model). */
+export interface PaceZone {
+  zone: 1 | 2 | 3 | 4 | 5;
+  label: string;
+  description: string;
+  paceSecPerKm: number;
+  paceRangeLabel: string; // e.g. "5:30–5:50 /km"
+  purpose: string;
+}
+
+/** A cycling power zone (Coggan 7-zone model). */
+export interface PowerZone {
+  zone: 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  label: string;
+  minPctFtp: number;
+  maxPctFtp: number;
+  minWatt: number;
+  maxWatt: number;
+  purpose: string;
+}
+
+/** A strength load zone (% 1RM → rep/set recommendations). */
+export interface StrengthZone {
+  label: string;
+  pct1RM: number;
+  reps: string;
+  sets: string;
+  rpe: string;
+  purpose: string;
+}
+
+/** A swim pace zone based on CSS. */
+export interface SwimPaceZone {
+  zone: 1 | 2 | 3 | 4;
+  label: string;
+  secPer100m: number;
+  paceLabel: string;
+  purpose: string;
+}
+
+/** Running-specific sport performance model (VDOT / pace zones). */
+export interface RunningPerformanceModel {
+  sport: "laufen";
+  vdot: number;
+  thresholdPaceSecPerKm: number;
+  paceZones: PaceZone[];
+  note: string;
+}
+
+/** Cycling-specific sport performance model (FTP / power zones). */
+export interface CyclingPerformanceModel {
+  sport: "radfahren";
+  ftp: number;
+  ftpWkg: number;
+  weightKg: number;
+  powerZones: PowerZone[];
+  note: string;
+}
+
+/** Strength-specific sport performance model (% 1RM load zones). */
+export interface StrengthPerformanceModel {
+  sport: "kraft";
+  strengthZones: StrengthZone[];
+  note: string;
+}
+
+/** Swimming-specific sport performance model (CSS / SWOLF / pace zones). */
+export interface SwimmingPerformanceModel {
+  sport: "schwimmen";
+  css: number;
+  cssSecPer100m: number;
+  swolfTarget: number;
+  paceZones: SwimPaceZone[];
+  note: string;
+}
+
+/** HIIT/Functional sport performance model (RPE / work:rest / rounds). */
+export interface HiitPerformanceModel {
+  sport: "hiit";
+  workSec: number;
+  restSec: number;
+  targetHRZone: 3 | 4 | 5;
+  roundsPerSession: number;
+  note: string;
+}
+
+/** Union of all sport performance models. */
+export type SportPerformanceModel =
+  | RunningPerformanceModel
+  | CyclingPerformanceModel
+  | StrengthPerformanceModel
+  | SwimmingPerformanceModel
+  | HiitPerformanceModel;
+
+/** One scheduled session inside a periodized week. */
+export interface PeriodizedSession {
+  day: number;
+  title: string;
+  kind: string;
+  durationMin: number;
+  targetVolumePct: number;
+  intensityLabel: string;
+  note: string;
+}
+
+/** One micro-cycle (week) inside a periodized plan. */
+export interface PeriodizedWeek {
+  week: number;
+  meso: number;
+  phase: CyclePhase;
+  targetVolumePct: number;
+  sessions: PeriodizedSession[];
+  deload: boolean;
+  taper: boolean;
+}
+
+/** Full multi-week periodized training plan (macro → meso → micro). */
+export interface PeriodizedPlan {
+  id: string;
+  sport: SportType;
+  goalLabel: string;
+  startDate: string;
+  targetDate?: string;
+  totalWeeks: number;
+  peakWeek: number;
+  mesoLength: number;
+  weeks: PeriodizedWeek[];
+  performanceModel: SportPerformanceModel;
+  rationale: string;
+}
+
+/** The user's current cross-sport training goal (persisted). */
+export interface MoveGoal {
+  id: string;
+  sport: SportType;
+  goalLabel: string;
+  targetDate?: string;
+  daysPerWeek: number;
+  level: "Einsteiger" | "Fortgeschritten" | "Athlet";
+  planId?: string;
+  createdAt: number;
+}

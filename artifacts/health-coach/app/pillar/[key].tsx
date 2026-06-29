@@ -121,6 +121,22 @@ import {
   adaptDailyWorkout,
   buildRunPlan,
 } from "@/lib/runningEngine";
+import {
+  buildPeriodizedPlan,
+  currentPeriodizedWeek,
+  currentPlanWeekNumber,
+  daysToEvent,
+  macroCycleProgress,
+  phaseLabel,
+  planStatusLine,
+  sportLabel,
+  sportPerformanceModel,
+  volumeIndex,
+  weeksRemaining,
+  adaptPeriodizedSessions,
+  SPORT_GOALS,
+} from "@/lib/periodizationEngine";
+import type { MoveGoal, PeriodizedPlan, SportType, CyclePhase } from "@/lib/types";
 import { pillarProtocol } from "@/lib/protocols";
 import { PROTOCOL_LIBRARY } from "@/lib/data/protocols";
 import { DailyArticleCard } from "@/components/DailyArticleCard";
@@ -794,8 +810,12 @@ function MoveFeatures({
     runActivities,
     runningPlan,
     runningGoal,
+    moveGoal,
+    periodizedPlan,
     setRunningPlan,
     setRunningGoal,
+    setMoveGoal,
+    setPeriodizedPlan,
     logRunSession,
     addRunActivity,
     score,
@@ -815,13 +835,79 @@ function MoveFeatures({
   const track = view === "track";
   const plan = view === "plan";
 
-  // --- Goal sheet state ---
+  // --- Running goal sheet state ---
   const [showGoalSheet, setShowGoalSheet] = useState(false);
   const [selectedGoalType, setSelectedGoalType] = useState<RunningGoalType>(
     runningGoal?.type ?? "10k",
   );
   const [selectedLevel, setSelectedLevel] = useState<"Einsteiger" | "Fortgeschritten" | "Athlet">("Fortgeschritten");
   const [daysPerWeek, setDaysPerWeek] = useState(3);
+
+  // --- Move Periodization goal sheet state ---
+  const [showPeriodSheet, setPeriodSheet] = useState(false);
+  const [periodSport, setPeriodSport] = useState<SportType>(moveGoal?.sport ?? "laufen");
+  const [periodGoalId, setPeriodGoalId] = useState<string>(
+    moveGoal ? (SPORT_GOALS[moveGoal.sport][0]?.id ?? "") : "10k",
+  );
+  const [periodLevel, setPeriodLevel] = useState<MoveGoal["level"]>(moveGoal?.level ?? "Fortgeschritten");
+  const [periodDays, setPeriodDays] = useState<number>(moveGoal?.daysPerWeek ?? 3);
+  const [periodTargetDate, setPeriodTargetDate] = useState<string>(moveGoal?.targetDate ?? "");
+
+  const SPORT_LIST: SportType[] = ["laufen", "radfahren", "kraft", "schwimmen", "hiit"];
+  const SPORT_ICONS: Record<SportType, keyof typeof Feather.glyphMap> = {
+    laufen:    "navigation",
+    radfahren: "wind",
+    kraft:     "layers",
+    schwimmen: "droplet",
+    hiit:      "zap",
+  };
+
+  // When sport changes, reset goal selection to first available
+  const handlePeriodSportChange = (s: SportType) => {
+    setPeriodSport(s);
+    setPeriodGoalId(SPORT_GOALS[s][0]?.id ?? "");
+  };
+
+  const handleSavePeriodGoal = () => {
+    tapFeedback();
+    const goalDef = SPORT_GOALS[periodSport].find((g) => g.id === periodGoalId)
+      ?? SPORT_GOALS[periodSport][0];
+    const newGoal: MoveGoal = {
+      id: `mg-${Date.now()}`,
+      sport: periodSport,
+      goalLabel: goalDef?.label ?? periodGoalId,
+      targetDate: periodTargetDate || undefined,
+      daysPerWeek: periodDays,
+      level: periodLevel,
+      createdAt: Date.now(),
+    };
+    const newPlan = buildPeriodizedPlan(
+      periodSport,
+      newGoal.goalLabel,
+      today.date,
+      history,
+      { level: periodLevel, daysPerWeek: periodDays },
+      periodTargetDate || undefined,
+    );
+    newGoal.planId = newPlan.id;
+    setMoveGoal(newGoal);
+    setPeriodizedPlan(newPlan);
+    setPeriodSheet(false);
+  };
+
+  // Derived periodization data
+  const activePeriodWeek = periodizedPlan
+    ? currentPeriodizedWeek(periodizedPlan, today.date)
+    : null;
+  const periodProgress = periodizedPlan
+    ? macroCycleProgress(periodizedPlan, today.date)
+    : 0;
+  const periodWeeksLeft = periodizedPlan
+    ? weeksRemaining(periodizedPlan, today.date)
+    : 0;
+  const periodDaysToEvent = (periodizedPlan && moveGoal?.targetDate)
+    ? daysToEvent(periodizedPlan, today.date)
+    : 0;
 
   // --- Legacy quick-plan selector (kept for the "free run" chips) ---
   const [planId, setPlanId] = useState<RunPlanId>("10k");
@@ -1291,6 +1377,422 @@ function MoveFeatures({
           </Pressable>
         </View>
       </FeatureSection>
+      )}
+
+      {/* ================================================================
+          PERIODISIERUNG (new multi-sport periodization section)
+          ================================================================ */}
+
+      {plan && (
+      <FeatureSection
+        icon="repeat"
+        title="Periodisierung"
+        tag="MAKROZYKLUS"
+        summary={
+          moveGoal
+            ? `${sportLabel(moveGoal.sport)} · ${moveGoal.goalLabel} · ${periodWeeksLeft} Wo. verbleibend`
+            : "Makro- / Meso- / Mikrozyklen planen"
+        }
+        defaultOpen
+      >
+        {!moveGoal ? (
+          <>
+            <Text style={[styles.bodyText, { color: c.secondary, marginBottom: 12 }]}>
+              Plane einen strukturierten Trainingszyklus mit automatischen Deload-Wochen, Taper und sportartspezifischen Leistungsmodellen.
+            </Text>
+            <Pressable
+              onPress={() => { tapFeedback(); setPeriodSheet(true); }}
+              style={[styles.inlineCta, { backgroundColor: c.ink }]}
+            >
+              <Feather name="plus" size={15} color="#fff" />
+              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: "#fff" }}>Periodisierungsziel setzen</Text>
+            </Pressable>
+          </>
+        ) : (
+          <>
+            {/* Macro cycle progress header */}
+            <View style={{ gap: 8 }}>
+              <View style={styles.rowBetween}>
+                <Text style={{ fontFamily: "Inter_700Bold", fontSize: 14, color: c.ink }}>
+                  {sportLabel(moveGoal.sport)} — {moveGoal.goalLabel}
+                </Text>
+                <Pressable onPress={() => { tapFeedback(); setPeriodSheet(true); }}>
+                  <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.secondary }}>Ändern</Text>
+                </Pressable>
+              </View>
+
+              {/* Progress bar */}
+              <View style={{ gap: 4 }}>
+                <View style={styles.rowBetween}>
+                  <Text style={{ fontFamily: "Inter_500Medium", fontSize: 11, color: c.secondary }}>
+                    Makrozyklus-Fortschritt
+                  </Text>
+                  <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 11, color: c.ink }}>
+                    {periodProgress} %
+                  </Text>
+                </View>
+                <View style={{ height: 6, backgroundColor: c.surfaceSunken, borderRadius: 3 }}>
+                  <View style={{ width: `${periodProgress}%`, height: 6, backgroundColor: c.ink, borderRadius: 3 }} />
+                </View>
+              </View>
+
+              {/* Stats row */}
+              <StatGrid items={[
+                { label: "Wochen ges.", value: `${periodizedPlan?.totalWeeks ?? "–"} Wo.` },
+                { label: "Verbleibend", value: `${periodWeeksLeft} Wo.` },
+                { label: "Tage/Woche",  value: `${moveGoal.daysPerWeek}×` },
+                ...(moveGoal.targetDate && periodDaysToEvent > 0
+                  ? [{ label: "Event in", value: `${periodDaysToEvent} T.` }]
+                  : []),
+              ]} />
+            </View>
+
+            {/* Current meso/micro card */}
+            {activePeriodWeek ? (
+              <View style={[styles.nextRunCard, { borderColor: c.borderStrong, borderRadius: c.radius, marginTop: 4 }]}>
+                <View style={styles.rowBetween}>
+                  <View style={{ gap: 2 }}>
+                    <Text style={{ fontFamily: "Inter_700Bold", fontSize: 14, color: c.ink }}>
+                      Woche {activePeriodWeek.week}/{periodizedPlan?.totalWeeks} · {phaseLabel(activePeriodWeek.phase)}
+                    </Text>
+                    <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.secondary }}>
+                      Meso {activePeriodWeek.meso} · Volumen {activePeriodWeek.targetVolumePct} %
+                      {activePeriodWeek.deload ? "  · 🔄 Deload-Woche" : ""}
+                      {activePeriodWeek.taper ? "  · Taper" : ""}
+                    </Text>
+                  </View>
+                  <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.surfaceSunken, alignItems: "center", justifyContent: "center" }}>
+                    <Text style={{ fontFamily: "Inter_700Bold", fontSize: 13, color: c.ink }}>{activePeriodWeek.targetVolumePct}%</Text>
+                  </View>
+                </View>
+
+                {/* Volume bar visual */}
+                <View style={{ height: 4, backgroundColor: c.surfaceSunken, borderRadius: 2, marginTop: 10 }}>
+                  <View style={{ width: `${activePeriodWeek.targetVolumePct}%`, height: 4, backgroundColor: activePeriodWeek.deload ? c.tertiary : c.ink, borderRadius: 2 }} />
+                </View>
+
+                {/* This week's sessions */}
+                {activePeriodWeek.sessions.length > 0 && (() => {
+                  const capStr: "reduce" | "maintain" | "build" =
+                    cal.capLevel === 1 ? "reduce" : cal.capLevel === 3 ? "build" : "maintain";
+                  const calibratedSessions = adaptPeriodizedSessions(
+                    activePeriodWeek.sessions,
+                    capStr,
+                    recoverScore,
+                  );
+                  const hasDowngrade = calibratedSessions.some((s) => s.note.startsWith("⚠"));
+                  return (
+                  <View style={{ gap: 6, marginTop: 10 }}>
+                    <View style={styles.rowBetween}>
+                      <Text style={[styles.subLabel, { color: c.ink }]}>Einheiten diese Woche</Text>
+                      {hasDowngrade && (
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
+                          <Feather name="alert-triangle" size={11} color={c.secondary} />
+                          <Text style={{ fontFamily: "Inter_500Medium", fontSize: 10, color: c.secondary }}>Erholung reduziert Intensität</Text>
+                        </View>
+                      )}
+                    </View>
+                    {calibratedSessions.map((s, i) => {
+                      const DAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+                      const dayLabel = DAYS[(s.day - 1) % 7] ?? `T${s.day}`;
+                      return (
+                        <View key={i} style={[styles.zoneRow, { borderColor: c.border, paddingVertical: 8 }]}>
+                          <View style={[styles.weekDayBadge, { backgroundColor: c.surfaceSunken }]}>
+                            <Text style={{ fontFamily: "Inter_700Bold", fontSize: 10, color: c.secondary }}>{dayLabel}</Text>
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: c.ink }}>{s.title}</Text>
+                            <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.secondary, lineHeight: 15 }}>
+                              {s.intensityLabel} · {s.durationMin} Min
+                            </Text>
+                          </View>
+                          <Text style={{ fontFamily: "Inter_500Medium", fontSize: 10, color: c.tertiary }}>{s.targetVolumePct}%</Text>
+                        </View>
+                      );
+                    })}
+                  </View>
+                  );
+                })()}
+              </View>
+            ) : (
+              <Callout icon="check-circle" text="Makrozyklus abgeschlossen. Neues Ziel setzen um einen frischen Zyklus zu starten." />
+            )}
+
+            {/* Meso overview — all weeks in current meso */}
+            {periodizedPlan && activePeriodWeek && (() => {
+              const mesoWeeks = periodizedPlan.weeks.filter((w) => w.meso === activePeriodWeek.meso);
+              const PHASE_COLORS: Record<CyclePhase, string> = {
+                aufbau: c.g4, entwicklung: c.g3, peak: c.ink, deload: c.g6, taper: c.g5,
+              };
+              return (
+                <View style={{ gap: 4 }}>
+                  <Text style={[styles.subLabel, { color: c.ink }]}>Meso {activePeriodWeek.meso} Übersicht</Text>
+                  <View style={{ flexDirection: "row", gap: 4 }}>
+                    {mesoWeeks.map((mw) => {
+                      const isActive = mw.week === activePeriodWeek.week;
+                      const barH = Math.max(4, Math.round(mw.targetVolumePct / 100 * 32));
+                      return (
+                        <View key={mw.week} style={{ flex: 1, alignItems: "center", gap: 4 }}>
+                          <View style={{ height: 32, justifyContent: "flex-end" }}>
+                            <View style={{
+                              width: "100%",
+                              height: barH,
+                              backgroundColor: isActive ? c.ink : PHASE_COLORS[mw.phase],
+                              borderRadius: 2,
+                            }} />
+                          </View>
+                          <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 9, color: isActive ? c.ink : c.tertiary }}>W{mw.week}</Text>
+                          <Text style={{ fontFamily: "Inter_400Regular", fontSize: 8, color: c.tertiary, textAlign: "center" }}>{phaseLabel(mw.phase)}</Text>
+                        </View>
+                      );
+                    })}
+                  </View>
+                </View>
+              );
+            })()}
+          </>
+        )}
+      </FeatureSection>
+      )}
+
+      {/* ================================================================
+          SPORT-SPECIFIC PERFORMANCE MODEL
+          ================================================================ */}
+
+      {plan && moveGoal && periodizedPlan && (() => {
+        const perf = periodizedPlan.performanceModel;
+        return (
+          <FeatureSection
+            icon={SPORT_ICONS[moveGoal.sport]}
+            title="Leistungsmodell"
+            tag={sportLabel(moveGoal.sport).toUpperCase()}
+            summary={perf.note.slice(0, 80) + (perf.note.length > 80 ? "…" : "")}
+          >
+            <Callout icon="info" text={perf.note} />
+
+            {perf.sport === "laufen" && (
+              <View style={{ gap: 6 }}>
+                <StatGrid items={[
+                  { label: "VDOT", value: String(perf.vdot) },
+                  { label: "Schwellentempo", value: `${Math.floor(perf.thresholdPaceSecPerKm / 60)}:${String(perf.thresholdPaceSecPerKm % 60).padStart(2, "0")} /km` },
+                ]} />
+                <Text style={[styles.subLabel, { color: c.ink }]}>Pace-Zonen (Jack Daniels)</Text>
+                {perf.paceZones.map((z) => (
+                  <View key={z.zone} style={[styles.zoneRow, { borderColor: c.border }]}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: c.ink }}>{z.label}</Text>
+                      <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.secondary }}>{z.purpose}</Text>
+                    </View>
+                    <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: c.ink }}>{z.paceRangeLabel}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
+
+            {perf.sport === "radfahren" && (
+              <View style={{ gap: 6 }}>
+                <StatGrid items={[
+                  { label: "FTP", value: `${perf.ftp} W` },
+                  { label: "W/kg", value: `${perf.ftpWkg}` },
+                  { label: "Gewicht", value: `${perf.weightKg} kg` },
+                ]} />
+                <Text style={[styles.subLabel, { color: c.ink }]}>Power-Zonen (Coggan)</Text>
+                {perf.powerZones.slice(0, 5).map((z) => (
+                  <View key={z.zone} style={[styles.zoneRow, { borderColor: c.border }]}>
+                    <View style={{ height: 3, width: 3, borderRadius: 2, backgroundColor: c.ink, marginTop: 6, marginRight: 6 }} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: c.ink }}>{z.label}</Text>
+                      <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.secondary }}>{z.purpose}</Text>
+                    </View>
+                    <Text style={{ fontFamily: "Inter_500Medium", fontSize: 11, color: c.ink }}>{z.minWatt}–{z.maxWatt} W</Text>
+                  </View>
+                ))}
+              </View>
+            )}
+
+            {perf.sport === "kraft" && (
+              <View style={{ gap: 6 }}>
+                <Text style={[styles.subLabel, { color: c.ink }]}>Last-Intensitätszonen (% 1RM)</Text>
+                {perf.strengthZones.map((z, i) => (
+                  <View key={i} style={[styles.zoneRow, { borderColor: c.border }]}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: c.ink }}>{z.label}</Text>
+                      <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.secondary }}>{z.purpose}</Text>
+                    </View>
+                    <View style={{ alignItems: "flex-end" }}>
+                      <Text style={{ fontFamily: "Inter_700Bold", fontSize: 12, color: c.ink }}>{z.pct1RM}% 1RM</Text>
+                      <Text style={{ fontFamily: "Inter_400Regular", fontSize: 10, color: c.tertiary }}>{z.reps} Wdh · {z.sets} Sätze</Text>
+                    </View>
+                  </View>
+                ))}
+              </View>
+            )}
+
+            {perf.sport === "schwimmen" && (
+              <View style={{ gap: 6 }}>
+                <StatGrid items={[
+                  { label: "CSS", value: `${Math.floor(perf.cssSecPer100m / 60)}:${String(perf.cssSecPer100m % 60).padStart(2, "0")} /100m` },
+                  { label: "SWOLF-Ziel", value: `≤${perf.swolfTarget}` },
+                ]} />
+                <Text style={[styles.subLabel, { color: c.ink }]}>Schwimm-Pace-Zonen (CSS-Modell)</Text>
+                {perf.paceZones.map((z) => (
+                  <View key={z.zone} style={[styles.zoneRow, { borderColor: c.border }]}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: c.ink }}>{z.label}</Text>
+                      <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.secondary }}>{z.purpose}</Text>
+                    </View>
+                    <Text style={{ fontFamily: "Inter_500Medium", fontSize: 11, color: c.ink }}>{z.paceLabel}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
+
+            {perf.sport === "hiit" && (
+              <View style={{ gap: 6 }}>
+                <StatGrid items={[
+                  { label: "Arbeit", value: `${perf.workSec} s` },
+                  { label: "Pause", value: `${perf.restSec} s` },
+                  { label: "Runden", value: String(perf.roundsPerSession) },
+                  { label: "HF-Zone", value: String(perf.targetHRZone) },
+                ]} />
+                <Callout icon="zap" text={`Arbeit:Pause = ${perf.workSec}s:${perf.restSec}s · ${perf.roundsPerSession} Runden · HF-Zone ${perf.targetHRZone}. Angepasst an dein Level und heutige Erholung.`} />
+              </View>
+            )}
+          </FeatureSection>
+        );
+      })()}
+
+      {/* ---- Periodisierungs-Ziel setzen / ändern (Modal Sheet) ---- */}
+      {showPeriodSheet && (
+        <Modal visible transparent animationType="slide" onRequestClose={() => setPeriodSheet(false)}>
+          <View style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.35)" }}>
+            <View style={{ backgroundColor: "#fff", borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 24, paddingBottom: 40, gap: 20 }}>
+              <View style={styles.rowBetween}>
+                <Text style={{ fontFamily: "Inter_700Bold", fontSize: 17, color: c.ink }}>Periodisierungsziel</Text>
+                <Pressable onPress={() => { tapFeedback(); setPeriodSheet(false); }}>
+                  <Feather name="x" size={22} color={c.ink} />
+                </Pressable>
+              </View>
+
+              {/* Sport picker */}
+              <View style={{ gap: 8 }}>
+                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.ink }}>Sportart</Text>
+                <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
+                  {SPORT_LIST.map((s) => (
+                    <Pressable
+                      key={s}
+                      onPress={() => { tapFeedback(); handlePeriodSportChange(s); }}
+                      style={{
+                        flexDirection: "row", alignItems: "center", gap: 5,
+                        paddingVertical: 7, paddingHorizontal: 12,
+                        borderRadius: 20, borderWidth: 1,
+                        backgroundColor: periodSport === s ? c.ink : c.surface,
+                        borderColor: periodSport === s ? c.ink : c.border,
+                      }}
+                    >
+                      <Feather name={SPORT_ICONS[s]} size={12} color={periodSport === s ? "#fff" : c.secondary} />
+                      <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: periodSport === s ? "#fff" : c.ink }}>
+                        {sportLabel(s)}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+
+              {/* Goal picker */}
+              <View style={{ gap: 8 }}>
+                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.ink }}>Ziel</Text>
+                <View style={{ gap: 6 }}>
+                  {SPORT_GOALS[periodSport].map((g) => (
+                    <Pressable
+                      key={g.id}
+                      onPress={() => { tapFeedback(); setPeriodGoalId(g.id); }}
+                      style={{
+                        paddingVertical: 10, paddingHorizontal: 14,
+                        borderRadius: 10, borderWidth: 1,
+                        backgroundColor: periodGoalId === g.id ? c.ink : c.surface,
+                        borderColor: periodGoalId === g.id ? c.ink : c.border,
+                      }}
+                    >
+                      <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: periodGoalId === g.id ? "#fff" : c.ink }}>
+                        {g.label}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+
+              {/* Level + days/week */}
+              <View style={{ flexDirection: "row", gap: 12 }}>
+                <View style={{ flex: 1, gap: 8 }}>
+                  <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.ink }}>Level</Text>
+                  {(["Einsteiger", "Fortgeschritten", "Athlet"] as const).map((lv) => (
+                    <Pressable
+                      key={lv}
+                      onPress={() => { tapFeedback(); setPeriodLevel(lv); }}
+                      style={{
+                        paddingVertical: 8, paddingHorizontal: 12,
+                        borderRadius: 8, borderWidth: 1,
+                        backgroundColor: periodLevel === lv ? c.ink : c.surface,
+                        borderColor: periodLevel === lv ? c.ink : c.border,
+                      }}
+                    >
+                      <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: periodLevel === lv ? "#fff" : c.ink }}>
+                        {lv}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+                <View style={{ flex: 1, gap: 8 }}>
+                  <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.ink }}>Trainingstage/Woche</Text>
+                  {[2, 3, 4, 5].map((d) => (
+                    <Pressable
+                      key={d}
+                      onPress={() => { tapFeedback(); setPeriodDays(d); }}
+                      style={{
+                        paddingVertical: 8, paddingHorizontal: 12,
+                        borderRadius: 8, borderWidth: 1,
+                        backgroundColor: periodDays === d ? c.ink : c.surface,
+                        borderColor: periodDays === d ? c.ink : c.border,
+                      }}
+                    >
+                      <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: periodDays === d ? "#fff" : c.ink }}>
+                        {d}× pro Woche
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+
+              {/* Optional event date */}
+              <View style={{ gap: 8 }}>
+                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.ink }}>
+                  Event-Datum (optional) — für Taper-Planung
+                </Text>
+                <TextInput
+                  value={periodTargetDate}
+                  onChangeText={setPeriodTargetDate}
+                  placeholder="JJJJ-MM-TT (z. B. 2026-10-15)"
+                  placeholderTextColor={c.tertiary}
+                  style={{
+                    borderWidth: 1, borderColor: c.border, borderRadius: 8,
+                    paddingVertical: 10, paddingHorizontal: 14,
+                    fontFamily: "Inter_400Regular", fontSize: 13, color: c.ink,
+                  }}
+                />
+              </View>
+
+              {/* Save button */}
+              <Pressable
+                onPress={handleSavePeriodGoal}
+                style={[styles.inlineCta, { backgroundColor: c.ink, marginTop: 4 }]}
+              >
+                <Feather name="check" size={15} color="#fff" />
+                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: "#fff" }}>Plan generieren</Text>
+              </Pressable>
+            </View>
+          </View>
+        </Modal>
       )}
 
       {/* ---- Krafttraining ---- */}

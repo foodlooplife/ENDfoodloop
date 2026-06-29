@@ -152,6 +152,8 @@ import {
   RewardRedemption,
   RehabCase,
   RehabEntry,
+  MoveGoal,
+  PeriodizedPlan,
   RunActivity,
   RunningGoal,
   RunningPlan,
@@ -256,9 +258,13 @@ interface FoodLoopState {
   runActivities: RunActivity[];
   runningPlan: RunningPlan | null;
   runningGoal: RunningGoal | null;
+  moveGoal: MoveGoal | null;
+  periodizedPlan: PeriodizedPlan | null;
   addRunActivity: (a: RunActivity) => void;
   setRunningPlan: (p: RunningPlan | null) => void;
   setRunningGoal: (g: RunningGoal | null) => void;
+  setMoveGoal: (g: MoveGoal | null) => void;
+  setPeriodizedPlan: (p: PeriodizedPlan | null) => void;
   // ---------------------------------------------------------------------------
   protocolCompletions: PillarProtocolCompletion[];
   rehabCase: RehabCase | null;
@@ -481,6 +487,8 @@ interface Persisted {
   runActivities?: RunActivity[];
   runningPlan?: RunningPlan | null;
   runningGoal?: RunningGoal | null;
+  moveGoal?: MoveGoal | null;
+  periodizedPlan?: PeriodizedPlan | null;
   protocolCompletions: PillarProtocolCompletion[];
   weightLogs: WeightLog[];
   trip: Trip | null;
@@ -531,6 +539,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const [runActivities, setRunActivitiesState] = useState<RunActivity[]>(demoRunActivities);
   const [runningPlan, setRunningPlanState] = useState<RunningPlan | null>(demoRunningPlan);
   const [runningGoal, setRunningGoalState] = useState<RunningGoal | null>(demoRunningGoal);
+  const [moveGoal, setMoveGoalState] = useState<MoveGoal | null>(null);
+  const [periodizedPlan, setPeriodizedPlanState] = useState<PeriodizedPlan | null>(null);
   const [protocolCompletions, setProtocolCompletions] = useState<
     PillarProtocolCompletion[]
   >([]);
@@ -1024,6 +1034,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           if ("runActivities" in p) setRunActivitiesState(p.runActivities ?? demoRunActivities);
           if ("runningPlan"   in p) setRunningPlanState(p.runningPlan ?? null);
           if ("runningGoal"   in p) setRunningGoalState(p.runningGoal ?? null);
+          if ("moveGoal"      in p) setMoveGoalState(p.moveGoal ?? null);
+          if ("periodizedPlan" in p) setPeriodizedPlanState(p.periodizedPlan ?? null);
           if (p.protocolCompletions?.length)
             setProtocolCompletions(p.protocolCompletions);
           if (p.trip) setTripState(p.trip);
@@ -1538,6 +1550,22 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     (p: RunningPlan | null) => {
       setRunningPlanState(p);
       persist({ runningPlan: p });
+    },
+    [persist],
+  );
+
+  const setMoveGoal = useCallback(
+    (g: MoveGoal | null) => {
+      setMoveGoalState(g);
+      persist({ moveGoal: g });
+    },
+    [persist],
+  );
+
+  const setPeriodizedPlan = useCallback(
+    (p: PeriodizedPlan | null) => {
+      setPeriodizedPlanState(p);
+      persist({ periodizedPlan: p });
     },
     [persist],
   );
@@ -2522,6 +2550,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       runActivities: typeof runActivities;
       runningPlan: typeof runningPlan;
       runningGoal: typeof runningGoal;
+      moveGoal: typeof moveGoal;
+      periodizedPlan: typeof periodizedPlan;
       protocolCompletions: typeof protocolCompletions;
       trip: typeof trip;
       travelActive: boolean;
@@ -2606,6 +2636,10 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         setRunningPlanState(parsed.runningPlan ?? null);
       if (has("runningGoal"))
         setRunningGoalState(parsed.runningGoal ?? null);
+      if (has("moveGoal"))
+        setMoveGoalState(parsed.moveGoal ?? null);
+      if (has("periodizedPlan"))
+        setPeriodizedPlanState(parsed.periodizedPlan ?? null);
       if (has("protocolCompletions")) setProtocolCompletions(parsed.protocolCompletions ?? []);
       if (has("trip")) setTripState(parsed.trip ?? null);
       if (has("travelActive")) setTravelActive(Boolean(parsed.travelActive));
@@ -2861,9 +2895,13 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     runActivities,
     runningPlan,
     runningGoal,
+    moveGoal,
+    periodizedPlan,
     addRunActivity,
     setRunningPlan,
     setRunningGoal,
+    setMoveGoal,
+    setPeriodizedPlan,
     protocolCompletions,
     rehabCase,
     rehabEntries,
