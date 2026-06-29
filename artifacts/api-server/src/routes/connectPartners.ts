@@ -15,6 +15,94 @@ function parseJsonArray<T>(raw: string | null | undefined): T[] {
   }
 }
 
+interface RawService {
+  id?: string;
+  name?: string;
+  description?: string | null;
+  durationMin?: number | null;
+  priceEur?: number | null;
+}
+
+interface RawAvailabilityWindow {
+  dayOfWeek?: number;
+  openTime?: string;
+  closeTime?: string;
+}
+
+interface MappedSession {
+  id: string;
+  dayOffset: number;
+  time: string;
+  durationMin: number;
+  spotsLeft: number;
+  title: string;
+  description: string;
+  intensity: "Sanft" | "Moderat" | "Intensiv";
+}
+
+function intensityFromDuration(min: number | null | undefined): "Sanft" | "Moderat" | "Intensiv" {
+  if (!min || min <= 30) return "Sanft";
+  if (min <= 60) return "Moderat";
+  return "Intensiv";
+}
+
+/**
+ * Maps partner services × availability windows into PartnerSession objects.
+ * Availability dayOfWeek is 0=Monday … 6=Sunday (ISO convention used in the
+ * partner dashboard). dayOffset is computed relative to today so the app can
+ * display "heute", "morgen", etc.
+ * Partners with no services or no availability return an empty array — no crash.
+ */
+function buildSessions(
+  partnerId: string,
+  services: RawService[],
+  windows: RawAvailabilityWindow[],
+): MappedSession[] {
+  const validServices = services.filter((s) => s.name?.trim());
+  if (!validServices.length || !windows.length) return [];
+
+  // Today's ISO day: JS Date.getDay() is 0=Sun … 6=Sat → isoDay 0=Mon … 6=Sun
+  const todayIso = (new Date().getDay() + 6) % 7;
+
+  const sessions: MappedSession[] = [];
+
+  outer: for (const win of windows) {
+    const dow = win.dayOfWeek;
+    if (dow == null || dow < 0 || dow > 6) continue;
+    const dayOffset = (dow - todayIso + 7) % 7;
+    const openTime = win.openTime ?? "09:00";
+
+    for (const svc of validServices) {
+      if (sessions.length >= 9) break outer;
+      const dur = svc.durationMin ?? 60;
+      sessions.push({
+        id: `${partnerId}-${svc.id ?? svc.name ?? "svc"}-${dow}`,
+        dayOffset,
+        time: openTime,
+        durationMin: dur,
+        spotsLeft: 5,
+        title: svc.name!.trim(),
+        description: svc.description?.trim() || "",
+        intensity: intensityFromDuration(dur),
+      });
+    }
+  }
+
+  return sessions;
+}
+
+/**
+ * Returns the lowest price (in EUR) across all named services, or 0 if all
+ * prices are on-request (null) or there are no services.
+ */
+function derivePriceEuro(services: RawService[]): number {
+  const prices = services
+    .filter((s) => s.name?.trim())
+    .map((s) => s.priceEur)
+    .filter((p): p is number => p != null && p > 0);
+  return prices.length ? Math.min(...prices) : 0;
+}
+
 function partnerTypeToCategory(type: string): string {
   switch (type) {
     case "yoga_studio":
@@ -106,6 +194,8 @@ router.get("/partners", async (_req, res) => {
       .map((r) => {
         const pillars = parseJsonArray<string>(r.supportedPillars);
         const coords = cityCoords(r.city);
+        const services = parseJsonArray<RawService>(r.profileServices);
+        const windows = parseJsonArray<RawAvailabilityWindow>(r.profileAvailability);
         return {
           id: `live-${r.id}`,
           name: r.companyName,
@@ -118,10 +208,10 @@ router.get("/partners", async (_req, res) => {
           city: r.city,
           address: r.address ?? r.city,
           bio: r.profilePublicBio!,
-          priceEuro: 0,
+          priceEuro: derivePriceEuro(services),
           icon: partnerTypeToIcon(r.partnerType),
           matchToday: true,
-          sessions: [],
+          sessions: buildSessions(r.id, services, windows),
           logoUrl: r.profileLogoUrl ?? null,
           website: r.website ?? null,
           profileCompletedAt: r.profileCompletedAt?.toISOString() ?? null,
