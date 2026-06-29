@@ -8,25 +8,26 @@ import React from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import { useColors } from "@/hooks/useColors";
 import { useFoodLoop } from "@/context/FoodLoopContext";
+import { QuickAddFAB } from "@/components/QuickAddFAB";
 
 function NativeTabLayout() {
   return (
     <NativeTabs>
       <NativeTabs.Trigger name="index">
-        <Icon sf={{ default: "circle.hexagongrid", selected: "circle.hexagongrid.fill" }} />
-        <Label>Heute</Label>
+        <Icon sf={{ default: "house", selected: "house.fill" }} />
+        <Label>Home</Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="coach">
-        <Icon sf={{ default: "sparkles", selected: "sparkles" }} />
-        <Label>Coach</Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="pillars">
-        <Icon sf={{ default: "square.grid.2x2", selected: "square.grid.2x2.fill" }} />
-        <Label>Pillars</Label>
+      <NativeTabs.Trigger name="loop">
+        <Icon sf={{ default: "circle.grid.2x2", selected: "circle.grid.2x2.fill" }} />
+        <Label>Loop</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="discover">
         <Icon sf={{ default: "person.2", selected: "person.2.fill" }} />
         <Label>Connect</Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="coach">
+        <Icon sf={{ default: "sparkles", selected: "sparkles" }} />
+        <Label>Coach</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="profile">
         <Icon sf={{ default: "person", selected: "person.fill" }} />
@@ -55,7 +56,7 @@ function ClassicTabLayout() {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: colors.indigo,
+        tabBarActiveTintColor: colors.ink,
         tabBarInactiveTintColor: colors.tertiary,
         headerShown: false,
         tabBarLabelStyle: { fontFamily: "Inter_500Medium", fontSize: 11 },
@@ -78,22 +79,15 @@ function ClassicTabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: "Heute",
-          tabBarIcon: ({ color }) => icon("circle.hexagongrid", "grid", color),
+          title: "Home",
+          tabBarIcon: ({ color }) => icon("house", "home", color),
         }}
       />
       <Tabs.Screen
-        name="coach"
+        name="loop"
         options={{
-          title: "Coach",
-          tabBarIcon: ({ color }) => icon("sparkles", "message-circle", color),
-        }}
-      />
-      <Tabs.Screen
-        name="pillars"
-        options={{
-          title: "Pillars",
-          tabBarIcon: ({ color }) => icon("square.grid.2x2", "layers", color),
+          title: "Loop",
+          tabBarIcon: ({ color }) => icon("circle.grid.2x2", "layers", color),
         }}
       />
       <Tabs.Screen
@@ -104,12 +98,21 @@ function ClassicTabLayout() {
         }}
       />
       <Tabs.Screen
+        name="coach"
+        options={{
+          title: "Coach",
+          tabBarIcon: ({ color }) => icon("sparkles", "message-circle", color),
+        }}
+      />
+      <Tabs.Screen
         name="profile"
         options={{
           title: "Profil",
           tabBarIcon: ({ color }) => icon("person", "user", color),
         }}
       />
+      <Tabs.Screen name="pillars" options={{ href: null }} />
+      <Tabs.Screen name="community" options={{ href: null }} />
     </Tabs>
   );
 }
@@ -121,7 +124,18 @@ export default function TabLayout() {
   if (!onboarded) return <Redirect href="/onboarding" />;
 
   if (isLiquidGlassAvailable()) {
-    return <NativeTabLayout />;
+    return (
+      <View style={{ flex: 1 }}>
+        <NativeTabLayout />
+        <QuickAddFAB />
+      </View>
+    );
   }
-  return <ClassicTabLayout />;
+
+  return (
+    <View style={{ flex: 1 }}>
+      <ClassicTabLayout />
+      <QuickAddFAB />
+    </View>
+  );
 }

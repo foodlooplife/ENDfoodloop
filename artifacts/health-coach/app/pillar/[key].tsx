@@ -148,6 +148,7 @@ export default function PillarDetailScreen() {
   const initialTab = TABS.some((t) => t.key === tabParam) ? (tabParam as string) : "uebersicht";
   const { addUserPost } = useConnectStoreContext();
   const [tab, setTab] = useState(initialTab);
+  const [showAllDetails, setShowAllDetails] = useState(tabParam != null);
   const [shareOpen, setShareOpen] = useState(false);
   const [shareToastMsg, setShareToastMsg] = useState<string | null>(null);
   const shareToastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -158,6 +159,8 @@ export default function PillarDetailScreen() {
   }, []);
   const sharePayload = buildPillarSharePayload(pk, score, today);
 
+  const proto = pillarProtocol(pk, score, today);
+
   return (
     <>
       <Stack.Screen options={{ title: meta.label }} />
@@ -166,77 +169,132 @@ export default function PillarDetailScreen() {
         contentContainerStyle={{ padding: 20, paddingBottom: 60 }}
         showsVerticalScrollIndicator={false}
       >
-        <View style={[styles.hero, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
-          <View style={[styles.icon, { backgroundColor: withAlpha(color, 0.12) }]}>
-            <Feather name={meta.icon as any} size={26} color={color} />
-          </View>
-          <Text style={{ fontFamily: "Inter_700Bold", fontSize: 56, color: c.ink, letterSpacing: -1.5, marginTop: 8 }}>
-            {Math.round(pillar.score)}
-          </Text>
-          <Text style={{ fontFamily: "Inter_500Medium", fontSize: 14, color: c.tertiary }}>
-            {meta.tagline}
-          </Text>
-          <View style={{ width: "100%", marginTop: 18 }}>
-            <ProgressBar value={pillar.score} color={color} />
-          </View>
-          {/* Share button */}
-          <Pressable
-            onPress={() => { tapFeedback(); setShareOpen(true); }}
-            style={({ pressed }) => [
-              styles.shareBtn,
-              { borderColor: c.border, backgroundColor: c.surfaceSunken, marginTop: 14 },
-              pressed && { opacity: 0.7 },
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel={`${meta.label} teilen`}
-          >
-            <Feather name="share-2" size={14} color={c.secondary} />
-            <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.secondary }}>
-              {meta.label} teilen
+        {/* ── Simplified overview header (always visible) ── */}
+        <View style={[styles.overviewHero, { backgroundColor: c.ink }]}>
+          <View style={styles.overviewHead}>
+            <View style={[styles.icon, { backgroundColor: "rgba(255,255,255,0.14)" }]}>
+              <Feather name={meta.icon as any} size={22} color="#fff" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: "Inter_700Bold", fontSize: 18, color: "#fff", letterSpacing: -0.3 }}>
+                {meta.label}
+              </Text>
+              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: "rgba(255,255,255,0.55)", marginTop: 2 }}>
+                {meta.tagline}
+              </Text>
+            </View>
+            <Text style={{ fontFamily: "Inter_700Bold", fontSize: 36, color: "#fff", letterSpacing: -1 }}>
+              {Math.round(pillar.score)}
             </Text>
+          </View>
+
+          <View style={{ marginTop: 14 }}>
+            <ProgressBar value={pillar.score} color="rgba(255,255,255,0.9)" track="rgba(255,255,255,0.2)" height={4} />
+          </View>
+
+          <Text style={{ fontFamily: "Inter_500Medium", fontSize: 15, color: "rgba(255,255,255,0.82)", lineHeight: 22, marginTop: 14 }}>
+            {proto.headline}
+          </Text>
+          <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: "rgba(255,255,255,0.6)", lineHeight: 19, marginTop: 6 }}>
+            {proto.rationale}
+          </Text>
+
+          <Pressable
+            onPress={() => {
+              tapFeedback();
+              router.push(proto.cta.href as any);
+            }}
+            style={({ pressed }) => [
+              styles.primaryAction,
+              pressed && { opacity: 0.85 },
+            ]}
+          >
+            <Text style={{ fontFamily: "Inter_700Bold", fontSize: 15, color: c.ink, letterSpacing: -0.2 }}>
+              {proto.cta.label}
+            </Text>
+            <Feather name="arrow-right" size={15} color={c.ink} />
           </Pressable>
         </View>
 
-        <View style={{ marginTop: 18, marginBottom: 4 }}>
-          <SegmentedTabs tabs={TABS} active={tab} onChange={setTab} />
-        </View>
+        {/* ── Share button ── */}
+        <Pressable
+          onPress={() => { tapFeedback(); setShareOpen(true); }}
+          style={({ pressed }) => [
+            styles.shareBtn,
+            { borderColor: c.border, backgroundColor: c.surface, marginTop: 12 },
+            pressed && { opacity: 0.7 },
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel={`${meta.label} teilen`}
+        >
+          <Feather name="share-2" size={14} color={c.secondary} />
+          <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.secondary }}>
+            {meta.label} teilen
+          </Text>
+        </Pressable>
 
-        {tab === "uebersicht" && (
-          <OverviewTab pk={pk} pillar={pillar} score={score} today={today} history={history} color={color} />
-        )}
+        {/* ── Alle Details toggle ── */}
+        <Pressable
+          onPress={() => {
+            tapFeedback();
+            setShowAllDetails((v) => !v);
+          }}
+          style={({ pressed }) => [
+            styles.detailToggle,
+            { backgroundColor: c.surface, borderColor: c.border },
+            pressed && { opacity: 0.75 },
+          ]}
+        >
+          <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: c.ink }}>
+            {showAllDetails ? "Einfache Ansicht" : "Alle Details anzeigen"}
+          </Text>
+          <Feather name={showAllDetails ? "chevron-up" : "chevron-down"} size={16} color={c.secondary} />
+        </Pressable>
 
-        {tab === "plan" && (
-          <View style={{ gap: 12, marginTop: 16 }}>
-            {(pk === "recover" || pk === "mind") && <GuidedProtocols pk={pk} />}
-            {pk === "recover" && <RecoverFeatures view="plan" today={today} history={history} recoverScore={pillar.score} />}
-            {pk === "move" && <MoveFeatures view="plan" today={today} history={history} recoverScore={score.pillars.recover.score} />}
-            {pk === "fuel" && <FuelFeatures view="plan" today={today} history={history} score={score} />}
-            {pk === "mind" && <MindFeatures view="plan" today={today} history={history} recoverScore={score.pillars.recover.score} />}
-            <SectionTitle text="Protokoll heute" />
-            <ProtocolCard pk={pk} score={score} today={today} />
-          </View>
-        )}
-
-        {tab === "track" && (
-          <View style={{ gap: 12, marginTop: 16 }}>
-            {pk === "recover" && <RecoverFeatures view="track" today={today} history={history} recoverScore={pillar.score} />}
-            {pk === "move" && <MoveFeatures view="track" today={today} history={history} recoverScore={score.pillars.recover.score} />}
-            {pk === "fuel" && <FuelFeatures view="track" today={today} history={history} score={score} />}
-            {pk === "mind" && <MindFeatures view="track" today={today} history={history} recoverScore={score.pillars.recover.score} />}
-            <SectionTitle text="Metriken" />
-            <View style={{ gap: 12 }}>
-              {[...pillar.metrics]
-                .sort((a, b) => a.score - b.score)
-                .map((m) => (
-                  <MetricRow key={m.key} metric={m} color={color} />
-                ))}
+        {showAllDetails && (
+          <>
+            <View style={{ marginTop: 14, marginBottom: 4 }}>
+              <SegmentedTabs tabs={TABS} active={tab} onChange={setTab} />
             </View>
-          </View>
+
+            {tab === "uebersicht" && (
+              <OverviewTab pk={pk} pillar={pillar} score={score} today={today} history={history} color={color} />
+            )}
+
+            {tab === "plan" && (
+              <View style={{ gap: 12, marginTop: 16 }}>
+                {(pk === "recover" || pk === "mind") && <GuidedProtocols pk={pk} />}
+                {pk === "recover" && <RecoverFeatures view="plan" today={today} history={history} recoverScore={pillar.score} />}
+                {pk === "move" && <MoveFeatures view="plan" today={today} history={history} recoverScore={score.pillars.recover.score} />}
+                {pk === "fuel" && <FuelFeatures view="plan" today={today} history={history} score={score} />}
+                {pk === "mind" && <MindFeatures view="plan" today={today} history={history} recoverScore={score.pillars.recover.score} />}
+                <SectionTitle text="Protokoll heute" />
+                <ProtocolCard pk={pk} score={score} today={today} />
+              </View>
+            )}
+
+            {tab === "track" && (
+              <View style={{ gap: 12, marginTop: 16 }}>
+                {pk === "recover" && <RecoverFeatures view="track" today={today} history={history} recoverScore={pillar.score} />}
+                {pk === "move" && <MoveFeatures view="track" today={today} history={history} recoverScore={score.pillars.recover.score} />}
+                {pk === "fuel" && <FuelFeatures view="track" today={today} history={history} score={score} />}
+                {pk === "mind" && <MindFeatures view="track" today={today} history={history} recoverScore={score.pillars.recover.score} />}
+                <SectionTitle text="Metriken" />
+                <View style={{ gap: 12 }}>
+                  {[...pillar.metrics]
+                    .sort((a, b) => a.score - b.score)
+                    .map((m) => (
+                      <MetricRow key={m.key} metric={m} color={color} />
+                    ))}
+                </View>
+              </View>
+            )}
+
+            {tab === "library" && <LibraryTab pk={pk} />}
+
+            {tab === "history" && <HistoryTab pk={pk} />}
+          </>
         )}
-
-        {tab === "library" && <LibraryTab pk={pk} />}
-
-        {tab === "history" && <HistoryTab pk={pk} />}
       </ScrollView>
 
       {/* ── Share sheet ── */}
@@ -2917,6 +2975,41 @@ function sparkValue(pk: PillarKey, d: DayMetrics): number {
 }
 
 const styles = StyleSheet.create({
+  overviewHero: {
+    borderRadius: 24,
+    padding: 20,
+    shadowColor: "#000",
+    shadowOpacity: 0.16,
+    shadowRadius: 28,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 10,
+  },
+  overviewHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  primaryAction: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    marginTop: 18,
+    backgroundColor: "#fff",
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 14,
+  },
+  detailToggle: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 10,
+    borderRadius: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
   hero: {
     alignItems: "center",
     padding: 24,

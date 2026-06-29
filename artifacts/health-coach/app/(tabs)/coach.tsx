@@ -29,6 +29,8 @@ import { UpgradeGate } from "@/components/UpgradeGate";
 import { LogoMark } from "@/components/Logo";
 import { EntryView, ErrorState, tapFeedback } from "@/components/ui";
 import { demoPartners, useFoodLoop } from "@/context/FoodLoopContext";
+import { buildDailyOperatingPlan } from "@/lib/dailyPlan";
+import { PILLAR_META } from "@/lib/scoreEngine";
 import { useColors } from "@/hooks/useColors";
 import {
   buildRehabCoachContext,
@@ -52,6 +54,87 @@ import { buildScoreSeries } from "@/lib/scoreEngine";
 import { aiProcessingConsentGranted } from "@/lib/consentGates";
 import { CoachChip, CoachMessage } from "@/lib/types";
 
+function CompactRoleSelector({
+  coachRole,
+  setCoachRole,
+  role,
+}: {
+  coachRole: string;
+  setCoachRole: (id: any) => void;
+  role: ReturnType<typeof resolveRole>;
+}) {
+  const c = useColors();
+  const [expanded, setExpanded] = React.useState(false);
+
+  return (
+    <View style={{ marginBottom: 16 }}>
+      <Pressable
+        onPress={() => { tapFeedback(); setExpanded((v) => !v); }}
+        style={({ pressed }) => [
+          {
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 8,
+            alignSelf: "flex-start",
+            paddingHorizontal: 12,
+            paddingVertical: 7,
+            borderRadius: 999,
+            backgroundColor: c.surfaceSunken,
+            borderWidth: StyleSheet.hairlineWidth,
+            borderColor: c.border,
+          },
+          pressed && { opacity: 0.75 },
+        ]}
+      >
+        <Feather name={role.icon as React.ComponentProps<typeof Feather>["name"]} size={13} color={c.ink} />
+        <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.ink }}>{role.label}</Text>
+        <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary }}>
+          {expanded ? "Schließen" : "Modus ändern"}
+        </Text>
+        <Feather name={expanded ? "chevron-up" : "chevron-down"} size={13} color={c.tertiary} />
+      </Pressable>
+
+      {expanded ? (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
+          {COACH_ROLE_ORDER.map((rid) => {
+            const r = COACH_ROLES[rid];
+            const active = rid === coachRole;
+            return (
+              <Pressable
+                key={rid}
+                onPress={() => {
+                  tapFeedback();
+                  setCoachRole(rid);
+                  setExpanded(false);
+                }}
+                style={({ pressed }) => [
+                  {
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 6,
+                    paddingVertical: 7,
+                    paddingHorizontal: 12,
+                    borderRadius: 999,
+                    borderWidth: StyleSheet.hairlineWidth,
+                    backgroundColor: active ? c.ink : c.surface,
+                    borderColor: active ? c.ink : c.border,
+                  },
+                  pressed && { opacity: 0.75 },
+                ]}
+              >
+                <Feather name={r.icon as React.ComponentProps<typeof Feather>["name"]} size={13} color={active ? "#fff" : c.secondary} />
+                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: active ? "#fff" : c.ink }}>
+                  {r.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 const QUICK: { label: string; icon: React.ComponentProps<typeof Feather>["name"]; value: string }[] = [
   { label: "Erklär warum", icon: "help-circle", value: "Warum ist mein Score heute so?" },
   { label: "Plan anpassen", icon: "sliders", value: "Pass meinen Plan an" },
@@ -66,6 +149,7 @@ export default function CoachScreen() {
     score,
     lifeScore,
     history,
+    today,
     profile,
     consents,
     coachMessages,
@@ -77,6 +161,11 @@ export default function CoachScreen() {
     coachRole,
     setCoachRole,
   } = useFoodLoop();
+
+  const plan = React.useMemo(
+    () => buildDailyOperatingPlan(today, history, score, profile.primaryGoal ?? "balanced"),
+    [today, history, score, profile.primaryGoal],
+  );
   const role = resolveRole(coachRole);
   const { isSignedIn, getToken } = useAuth();
   const aiConsent = aiProcessingConsentGranted(consents);
@@ -368,47 +457,43 @@ export default function CoachScreen() {
           </View>
         </View>
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: 8, paddingVertical: 2, paddingRight: 8 }}
-          style={{ marginBottom: 18 }}
-          keyboardShouldPersistTaps="handled"
-        >
-          {COACH_ROLE_ORDER.map((rid) => {
-            const r = COACH_ROLES[rid];
-            const active = rid === coachRole;
-            return (
-              <Pressable
-                key={rid}
-                onPress={() => {
-                  if (rid === coachRole) return;
-                  tapFeedback();
-                  setCoachRole(rid);
-                }}
-                style={[
-                  styles.roleChip,
-                  {
-                    backgroundColor: active ? c.ink : c.surface,
-                    borderColor: active ? c.ink : c.border,
-                    borderRadius: c.radius,
-                  },
-                ]}
-              >
-                <Feather name={r.icon as React.ComponentProps<typeof Feather>["name"]} size={13} color={active ? "#fff" : c.secondary} />
-                <Text
-                  style={{
-                    fontFamily: "Inter_600SemiBold",
-                    fontSize: 13,
-                    color: active ? "#fff" : c.ink,
-                  }}
-                >
-                  {r.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+        {/* ── Pinned daily summary card ── */}
+        <View style={[
+          styles.dailySummaryCard,
+          { backgroundColor: c.ink, marginBottom: 16 },
+        ]}>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
+            <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 11, color: "rgba(255,255,255,0.55)", letterSpacing: 1 }}>
+              DEIN TAG
+            </Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+              <Text style={{ fontFamily: "Inter_700Bold", fontSize: 24, color: "#fff", letterSpacing: -0.6 }}>
+                {Math.round(score.total)}
+              </Text>
+              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: "rgba(255,255,255,0.55)" }}>
+                {score.category}
+              </Text>
+            </View>
+          </View>
+          <Text style={{ fontFamily: "Inter_500Medium", fontSize: 14, color: "rgba(255,255,255,0.82)", lineHeight: 20 }}>
+            {plan.goal} — {plan.goalDetail}
+          </Text>
+          {plan.limitingPillar ? (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 10 }}>
+              <Feather name={PILLAR_META[plan.limitingPillar].icon as any} size={13} color="rgba(255,255,255,0.5)" />
+              <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: "rgba(255,255,255,0.5)" }}>
+                {PILLAR_META[plan.limitingPillar].label} braucht Aufmerksamkeit
+              </Text>
+            </View>
+          ) : null}
+        </View>
+
+        {/* Compact role selector — tap to expand */}
+        <CompactRoleSelector
+          coachRole={coachRole}
+          setCoachRole={setCoachRole}
+          role={role}
+        />
 
         {empty ? (
           <>
@@ -720,6 +805,16 @@ function Dot({ delay, color }: { delay: number; color: string }) {
 const styles = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 20 },
   avatar: { width: 42, height: 42, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  dailySummaryCard: {
+    borderRadius: 20,
+    padding: 18,
+    marginBottom: 2,
+    shadowColor: "#000",
+    shadowOpacity: 0.14,
+    shadowRadius: 22,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 8,
+  },
   summaryCard: { padding: 18, borderWidth: StyleSheet.hairlineWidth },
   roleChip: {
     flexDirection: "row",

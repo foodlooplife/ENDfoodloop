@@ -161,14 +161,14 @@ export function buildDailyOperatingPlan(
   // --- pillar recommendations (exactly 4) ---
   // Recover
   let recoverReason: string;
-  if (hrvDeltaPct <= -5) recoverReason = `HRV ${hrvDeltaPct} % unter Baseline`;
-  else if (readiness.rhrDelta >= 3) recoverReason = `Ruhepuls +${readiness.rhrDelta} bpm über Baseline`;
-  else if (readiness.sleepDebtMin >= 120) recoverReason = `Schlafschuld ${fmtHM(readiness.sleepDebtMin)} über 7 Nächte`;
-  else if (hrvDeltaPct >= 5) recoverReason = `HRV ${hrvDeltaPct} % über Baseline`;
-  else recoverReason = `Erholung stabil (Recover ${Math.round(recoverScore)}/100)`;
+  if (hrvDeltaPct <= -5) recoverReason = "Herz-Rhythmus heute niedriger als gewohnt — sanft bleiben";
+  else if (readiness.rhrDelta >= 3) recoverReason = "Ruhepuls heute etwas erhöht — mehr Regeneration nötig";
+  else if (readiness.sleepDebtMin >= 120) recoverReason = "Schlaf der letzten Woche noch nicht aufgeholt";
+  else if (hrvDeltaPct >= 5) recoverReason = "Herz-Rhythmus besser als gewohnt — guter Start";
+  else recoverReason = "Erholung ist stabil — Rhythmus beibehalten";
   const recoverLabel =
     readiness.band === "niedrig"
-      ? "Recovery-Tag: NSDR + früh ins Bett"
+      ? "Erholungstag: Sanft bewegen und früh schlafen"
       : readiness.band === "mittel"
         ? "Aktive Erholung einplanen"
         : "Regeneration auf Kurs halten";
@@ -176,42 +176,48 @@ export function buildDailyOperatingPlan(
   // Move
   const moveLabel =
     calib.capLevel === 1
-      ? "Locker: Zone 2 oder Mobility"
+      ? "Locker: Spaziergang oder Mobility"
       : calib.capLevel === 2
-        ? "Moderate, saubere Einheit"
-        : "Schlüsseleinheit freigeben";
+        ? "Moderate, kontrollierte Einheit"
+        : "Anspruchsvolles Training heute möglich";
+  const moveReason =
+    calib.capLevel === 1
+      ? "Dein Körper braucht heute Pause — leichte Bewegung genügt"
+      : calib.capLevel === 2
+        ? "Gute Voraussetzungen, aber noch nicht auf dem Höchststand"
+        : "Erholung und Form stimmen — du kannst Gas geben";
 
   // Fuel
   let fuelLabel: string;
   let fuelReason: string;
   if (macros.remainingProtein > 15) {
     fuelLabel = "Protein priorisieren";
-    fuelReason = `Noch ${macros.remainingProtein} g bis zum Ziel ${macros.proteinTarget} g`;
+    fuelReason = `Noch ${macros.remainingProtein} g Protein bis zum Tagesziel`;
   } else if (day.mealTimingScore < 60) {
     fuelLabel = "Früher zu Abend essen";
-    fuelReason = `Meal-Timing ${Math.round(day.mealTimingScore)}/100 → Tiefschlaf schützen`;
+    fuelReason = "Zu spätes Essen stört den Tiefschlaf — Küche früher schließen";
   } else {
     fuelLabel = "Ausgewogen essen";
-    fuelReason = `Protein & Timing im Zielbereich (${macros.goalLabel})`;
+    fuelReason = "Ernährung und Mahlzeiten-Timing sind heute auf Kurs";
   }
 
   // Mind
   let mindReason: string;
   switch (mind.key) {
     case "breath":
-      mindReason = `Stress ${day.stress.toFixed(1)}/5 → Box-Breathing`;
+      mindReason = "Stress heute erhöht — eine kurze Pause macht den Unterschied";
       break;
     case "nsdr":
-      mindReason = "Niedrige Recovery → NSDR-Reset stützt HRV";
+      mindReason = "Erholung gering — kurze Entspannungsübung gibt neue Energie";
       break;
     case "calm":
-      mindReason = `Stimmung ${day.mood.toFixed(1)}/5 → beruhigen & reflektieren`;
+      mindReason = "Stimmung heute gedrückt — ruhige Routine hilft wieder in die Balance";
       break;
     case "focus":
-      mindReason = `Fokus ${day.focus.toFixed(1)}/5 → Deep-Work-Block`;
+      mindReason = "Fokus eingeschränkt — ein strukturierter Block bringt Klarheit";
       break;
     default:
-      mindReason = "Zustand stabil → Bewegung hält die Klarheit";
+      mindReason = "Zustand stabil — Bewegung hält die Klarheit";
   }
 
   const pillarRows: DailyPlanRow[] = [
@@ -229,7 +235,7 @@ export function buildDailyOperatingPlan(
       kind: "pillar",
       icon: PILLAR_META.move.icon,
       label: moveLabel,
-      reason: calib.reason,
+      reason: moveReason,
       pillar: "move",
       route: "/pillar/move",
     },
