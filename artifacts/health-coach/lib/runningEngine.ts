@@ -317,30 +317,35 @@ export function buildRunPlan(
 // ADAPTIVE DAILY WORKOUT
 // ============================================================
 
-/**
- * Adapt the next planned workout for today's recovery state.
- * Degrades intensity when HRV, sleep or ACWR signal overreaching:
- *   • Intervalle → Easy Run
- *   • Tempo → Zone 2
- *   • Long → Easy (shortened)
- * Easy / Zone 2 / Recovery → unchanged.
- */
-export function adaptDailyWorkout(
-  workout: RunningWorkout,
+const KIND_LABEL: Record<RunKind, string> = {
+  easy:      "Lockerer Dauerlauf",
+  zone2:     "Zone-2-Lauf",
+  tempo:     "Tempolauf",
+  intervall: "Intervalltraining",
+  long:      "Langer Lauf",
+  recovery:  "Regenerationslauf",
+};
+
+/** Compute the recovery risk signals that drive workout degradation. */
+function recoverySignals(
   today: DayMetrics,
   hist: DayMetrics[],
-  score: { total: number; pillars: { recover: { score: number } } },
-): { workout: RunningWorkout; adapted: boolean; reason: string } {
-  const recoverScore = score.pillars.recover.score;
+  recoverScore: number,
+): { shouldDegrade: boolean; reasonParts: string[] } {
   const hrv = today.hrv;
   const prior = hist.slice(-8, -1);
   const baselineHRV = prior.length ? mean(prior.map((d) => d.hrv)) : hrv;
   const hrvDrop = baselineHRV > 0 ? (baselineHRV - hrv) / baselineHRV : 0;
-
-  // Load the ACWR signal: acute (7 d) vs chronic (28 d) load ratio
-  const acute = mean(hist.slice(-7).map((d) => d.trainingLoad));
+  const acute   = mean(hist.slice(-7).map((d) => d.trainingLoad));
   const chronic = mean(hist.slice(-28).map((d) => d.trainingLoad)) || acute;
-  const acwr = chronic > 0 ? acute / chronic : 1;
+  const acwr    = chronic > 0 ? acute / chronic : 1;
+
+  const reasonParts: string[] = [];
+  if (recoverScore < 55)      reasonParts.push(`Recovery ${Math.round(recoverScore)}/100`);
+  if (hrvDrop > 0.12)         reasonParts.push(`HRV ${Math.round(hrvDrop * 100)} % unter Baseline`);
+  if (today.sleepDuration < 380) reasonParts.push(`Schlaf ${Math.round(today.sleepDuration)} min`);
+  if (today.soreness >= 3.5)  reasonParts.push(`Muskelkater ${today.soreness}/5`);
+  if (acwr > 1.35)            reasonParts.push(`ACWR ${round1(acwr)}`);
 
   const shouldDegrade =
     recoverScore < 55 ||
@@ -349,52 +354,129 @@ export function adaptDailyWorkout(
     today.soreness >= 3.5 ||
     acwr > 1.35;
 
+  return { shouldDegrade, reasonParts };
+}
+
+/** Apply degradation to a single workout object. Pure function — no side effects. */
+function degradeWorkout(workout: RunningWorkout, reasonParts: string[]): RunningWorkout {
+  const degradeMap: Partial<Record<RunKind, RunKind>> = {
+    intervall: "easy",
+    tempo:     "zone2",
+    long:      "easy",
+  };
+  const newKind: RunKind = degradeMap[workout.kind] ?? workout.kind;
+  return {
+    ...workout,
+    kind: newKind,
+    title: KIND_LABEL[newKind],
+    description: "Einheit angepasst — sanftere Variante für bessere Erholung.",
+    targetHRZone: 2,
+    intervals: undefined,
+    status: "adapted",
+    rationale: `Abgestuft von ${KIND_LABEL[workout.kind]} → ${KIND_LABEL[newKind]}: ${reasonParts.join(", ")}.`,
+  };
+}
+
+/**
+ * Plan-aware daily workout adapter.
+ *
+ * Finds the next planned workout in `plan` that is scheduled on or after
+ * `date`, then applies recovery-driven intensity degradation:
+ *   • intervall  → easy
+ *   • tempo      → zone 2
+ *   • long       → easy
+ * Easy / Zone 2 / Recovery sessions are never degraded.
+ *
+ * Returns null if no upcoming planned workout is found.
+ *
+ * hist must include today as its last element (history contract).
+ */
+export function adaptDailyWorkout(
+  plan: RunningPlan,
+  date: string, // YYYY-MM-DD today
+  today: DayMetrics,
+  hist: DayMetrics[],
+  score: { total: number; pillars: { recover: { score: number } } },
+): { workout: RunningWorkout | null; adapted: boolean; reason: string } {
+  // Find which day-of-plan `date` maps to
+  const planStartMs = Date.parse(`${plan.startDate}T00:00:00Z`);
+  const dateMs      = Date.parse(`${date}T00:00:00Z`);
+  const dayOffset   = Number.isNaN(planStartMs) || Number.isNaN(dateMs)
+    ? 0
+    : Math.round((dateMs - planStartMs) / 86_400_000);
+  const planWeek    = Math.max(1, Math.floor(dayOffset / 7) + 1);
+  const dayOfWeek   = ((dayOffset % 7) + 7) % 7 + 1; // 1–7
+
+  // Find the workout scheduled for today, or the next planned one
+  const planned = plan.workouts
+    .filter((w) => w.status === "planned")
+    .sort((a, b) => a.week !== b.week ? a.week - b.week : a.day - b.day);
+
+  const todayWorkout =
+    planned.find((w) => w.week === planWeek && w.day === dayOfWeek) ??
+    planned[0] ?? // next upcoming if nothing scheduled exactly today
+    null;
+
+  if (!todayWorkout) {
+    return { workout: null, adapted: false, reason: "Kein geplanter Lauf für heute im Plan." };
+  }
+
+  const { shouldDegrade, reasonParts } = recoverySignals(
+    today,
+    hist,
+    score.pillars.recover.score,
+  );
+
   if (!shouldDegrade) {
-    return { workout, adapted: false, reason: "Erholung gut — ursprünglicher Plan passt." };
+    return { workout: todayWorkout, adapted: false, reason: "Erholung gut — ursprünglicher Plan passt." };
   }
 
   const degradeMap: Partial<Record<RunKind, RunKind>> = {
     intervall: "easy",
-    tempo: "zone2",
-    long: "easy",
+    tempo:     "zone2",
+    long:      "easy",
   };
-
-  const newKind: RunKind = degradeMap[workout.kind] ?? workout.kind;
-  if (newKind === workout.kind) {
-    return { workout, adapted: false, reason: "Einheit ist bereits sanft genug." };
+  if (!degradeMap[todayWorkout.kind]) {
+    return { workout: todayWorkout, adapted: false, reason: "Einheit ist bereits sanft genug." };
   }
 
-  const reasonParts: string[] = [];
-  if (recoverScore < 55) reasonParts.push(`Recovery ${Math.round(recoverScore)}/100`);
-  if (hrvDrop > 0.12) reasonParts.push(`HRV ${Math.round(hrvDrop * 100)} % unter Baseline`);
-  if (today.sleepDuration < 380) reasonParts.push(`Schlaf ${Math.round(today.sleepDuration)} min`);
-  if (today.soreness >= 3.5) reasonParts.push(`Muskelkater ${today.soreness}/5`);
-  if (acwr > 1.35) reasonParts.push(`ACWR ${round1(acwr)}`);
-
-  const kindLabel: Record<RunKind, string> = {
-    easy: "Lockerer Dauerlauf",
-    zone2: "Zone-2-Lauf",
-    tempo: "Tempolauf",
-    intervall: "Intervalltraining",
-    long: "Langer Lauf",
-    recovery: "Regenerationslauf",
-  };
-
-  const adapted: RunningWorkout = {
-    ...workout,
-    kind: newKind,
-    title: kindLabel[newKind],
-    description: "Einheit angepasst — sanftere Variante für bessere Erholung.",
-    targetHRZone: newKind === "easy" ? 2 : 2,
-    intervals: undefined,
-    status: "adapted",
-    rationale: `Abgestuft von ${kindLabel[workout.kind]} → ${kindLabel[newKind]}: ${reasonParts.join(", ")}.`,
-  };
-
   return {
-    workout: adapted,
+    workout: degradeWorkout(todayWorkout, reasonParts),
     adapted: true,
-    reason: reasonParts.join(" · "),
+    reason:  reasonParts.join(" · "),
+  };
+}
+
+/**
+ * Lower-level helper: adapt a single arbitrary RunningWorkout to today's
+ * recovery state, without plan context.  Useful for one-off UI previews.
+ */
+export function adaptSingleWorkout(
+  workout: RunningWorkout,
+  today: DayMetrics,
+  hist: DayMetrics[],
+  score: { total: number; pillars: { recover: { score: number } } },
+): { workout: RunningWorkout; adapted: boolean; reason: string } {
+  const { shouldDegrade, reasonParts } = recoverySignals(
+    today,
+    hist,
+    score.pillars.recover.score,
+  );
+  if (!shouldDegrade) {
+    return { workout, adapted: false, reason: "Erholung gut — ursprünglicher Plan passt." };
+  }
+  const degradeMap: Partial<Record<RunKind, RunKind>> = {
+    intervall: "easy",
+    tempo:     "zone2",
+    long:      "easy",
+  };
+  if (!degradeMap[workout.kind]) {
+    return { workout, adapted: false, reason: "Einheit ist bereits sanft genug." };
+  }
+  return {
+    workout: degradeWorkout(workout, reasonParts),
+    adapted: true,
+    reason:  reasonParts.join(" · "),
   };
 }
 

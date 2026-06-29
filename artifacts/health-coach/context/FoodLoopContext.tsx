@@ -438,9 +438,9 @@ interface Persisted {
   fuelIntakes: FuelIntake[];
   workoutSessions: WorkoutSession[];
   runSessions: RunSession[];
-  runActivities: RunActivity[];
-  runningPlan: RunningPlan | null;
-  runningGoal: RunningGoal | null;
+  runActivities?: RunActivity[];
+  runningPlan?: RunningPlan | null;
+  runningGoal?: RunningGoal | null;
   protocolCompletions: PillarProtocolCompletion[];
   weightLogs: WeightLog[];
   trip: Trip | null;
@@ -946,9 +946,11 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           if (p.weightLogs?.length) setWeightLogs(p.weightLogs);
           if (p.workoutSessions?.length) setWorkoutSessions(p.workoutSessions);
           if (p.runSessions?.length) setRunSessions(p.runSessions);
-          if (p.runActivities?.length) setRunActivitiesState(p.runActivities);
-          if (p.runningPlan) setRunningPlanState(p.runningPlan);
-          if (p.runningGoal) setRunningGoalState(p.runningGoal);
+          // Key-presence guards: restores null/empty values explicitly set by
+          // the user (e.g. setRunningPlan(null) must survive a reload).
+          if ("runActivities" in p) setRunActivitiesState(p.runActivities ?? demoRunActivities);
+          if ("runningPlan"   in p) setRunningPlanState(p.runningPlan ?? null);
+          if ("runningGoal"   in p) setRunningGoalState(p.runningGoal ?? null);
           if (p.protocolCompletions?.length)
             setProtocolCompletions(p.protocolCompletions);
           if (p.trip) setTripState(p.trip);
