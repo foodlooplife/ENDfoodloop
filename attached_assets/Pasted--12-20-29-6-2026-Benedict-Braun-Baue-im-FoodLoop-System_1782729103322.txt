@@ -1,0 +1,856 @@
+[12:20, 29.6.2026] Benedict Braun: Baue im FoodLoop-System unter dem Pillar Mind einen neuen Bereich namens Daily Health Article bzw. Daily Mind Article ein.
+
+Ziel: Jeden Tag soll automatisch ein hochwertiger, leicht verständlicher und wissenschaftlich fundierter Artikel durch KI erstellt und veröffentlicht werden. Der Artikel soll dem Nutzer helfen, mehr über den eigenen Körper, Gesundheit, mentale Stärke, Stress, Schlaf, Sport, Ernährung, Regeneration, Gewohnheiten und langfristige Leistungsfähigkeit zu lernen.
+
+Der Bereich muss sich perfekt in das bestehende FoodLoop-Desig…
+[12:29, 29.6.2026] Benedict Braun: Hier ist der fertige Prompt für den FoodLoop Shop. Wichtig: Der Shop sollte nicht als billiger „Store“ wirken, sondern als Health Marketplace, der direkt mit Fuel, Move, Recover, Mind und dem Biological Score verbunden ist. FoodLoop ist laut Konzept ein geschlossenes KI-Gesundheitssystem mit den vier Pillars Fuel, Move, Recover und Mind sowie personalisierten Empfehlungen auf Basis von Daten und Verhalten.  
+
+Baue in FoodLoop einen vollständigen, modernen und intelligenten FoodLoop Shop ein.
+
+Der Shop soll kein normaler Online-Shop sein, sondern ein personalisiertes Health-Commerce-System, das Produkte, Services, Partnerangebote und Empfehlungen direkt mit dem Gesundheitsprofil des Nutzers verbindet.
+
+Der FoodLoop Shop soll im Apple-Style gestaltet sein: minimalistisch, schwarz-weiß, hochwertig, sehr clean, vertrauenswürdig, schnell und extrem einfach zu bedienen.
+
+1. Grundidee des FoodLoop Shops
+
+Der FoodLoop Shop ist der zentrale Marktplatz für alles, was dem Nutzer hilft, seine Gesundheit, Performance, Regeneration, Ernährung und mentale Balance zu verbessern.
+
+Der Shop soll Produkte und Services anbieten aus den Bereichen:
+
+* Supplements
+* Proteinprodukte
+* Elektrolyte
+* Sportnahrung
+* gesunde Lebensmittel
+* Wearables
+* Smart Scales
+* EKG-Geräte
+* CGM-Glukose-Sensoren optional
+* Bluttests
+* Biomarker-Tests
+* Recovery-Tools
+* Mobility-Tools
+* Sportequipment
+* Lauf- und Trainingszubehör
+* Gesundheitsprogramme
+* Coaching-Angebote
+* Partnerangebote von Studios, Physiotherapeuten, Run Clubs und Health Brands
+
+Der Shop soll nicht wie Amazon wirken, sondern wie ein kuratierter Premium-Health-Shop, der nur Produkte zeigt, die zu FoodLoop, Gesundheit und Prävention passen.
+
+2. Positionierung in der App
+
+Der FoodLoop Shop soll als eigener Hauptbereich in der unteren Navigation eingebaut werden.
+
+Die ideale App-Navigation:
+
+1. Home
+2. Fuel
+3. Move
+4. Connect
+5. Shop
+
+Recover und Mind können über Home, Score oder das Pillar-System erreichbar bleiben, falls die untere Navigation nur 5 Tabs erlaubt.
+
+Alternative, wenn alle Pillars sichtbar bleiben sollen:
+
+1. Home
+2. Pillars
+3. Coach
+4. Connect
+5. Shop
+
+Der Shop darf nicht tief versteckt sein. Er muss direkt erreichbar sein, weil er ein wichtiger Umsatzkanal ist. Trotzdem darf er nicht aufdringlich wirken.
+
+Auf dem Home Screen soll es zusätzlich eine kleine intelligente Shop-Karte geben:
+
+“Recommended for your loop”
+
+Diese Karte zeigt maximal 1–3 relevante Empfehlungen, zum Beispiel:
+
+* Elektrolyte nach einem langen Lauf
+* Protein nach Krafttraining
+* Magnesium bei schlechter Schlafqualität
+* Bluttest für Longevity-Nutzer
+* neue Laufschuhe, wenn alte Schuhe zu viele Kilometer haben
+* Recovery-Tool bei hoher Belastung
+
+Wichtig: Der Shop muss immer als Unterstützung wirken, nicht als aggressive Werbung.
+
+3. Shop-Struktur
+
+Der Shop soll in klare Kategorien aufgeteilt sein:
+
+Main Categories
+
+* Recommended for You
+* Fuel Essentials
+* Move Gear
+* Recover Tools
+* Mind & Focus
+* Supplements
+* Wearables & Devices
+* Blood Tests & Biomarkers
+* Partner Offers
+* FoodLoop Bundles
+
+4. Recommended for You
+
+Dies ist der wichtigste Bereich des Shops.
+
+FoodLoop soll anhand der Nutzerdaten personalisierte Empfehlungen ausspielen.
+
+Beispiele:
+
+Fuel
+
+Wenn der Nutzer zu wenig Protein loggt:
+
+* Proteinpulver
+* proteinreiche Snacks
+* Ernährungsplan
+* Supplement-Bundle
+
+Wenn der Nutzer häufig lange Läufe macht:
+
+* Elektrolyte
+* Kohlenhydrat-Gels
+* Recovery-Shake
+* Hydration-Produkte
+
+Move
+
+Wenn der Nutzer viel läuft:
+
+* Laufschuhe
+* Socken
+* Mobility-Band
+* Foam Roller
+* Laufplan-Upgrade
+* Run-Club-Angebote
+
+Wenn der Nutzer Krafttraining macht:
+
+* Trainingsband
+* Creatin
+* Protein
+* Grip-Zubehör
+
+Recover
+
+Wenn Schlafqualität niedrig ist:
+
+* Schlafmaske
+* Magnesium
+* Atemtraining
+* Recovery-Programm
+* Schlafanalyse
+
+Wenn HRV dauerhaft niedrig ist:
+
+* Stress-Reduction-Programm
+* Recovery-Tools
+* Atemübungsprogramm
+* ärztlich geprüfter Check-up-Hinweis ohne Diagnose
+
+Mind
+
+Wenn Stresslevel hoch ist:
+
+* Atemkurs
+* Meditation
+* Fokus-Programm
+* Mental Performance Course
+* Journaling-Tool
+
+Wichtig: Empfehlungen müssen immer vorsichtig formuliert werden:
+
+Nicht:
+“Kaufe Magnesium, weil du schlecht schläfst.”
+
+Sondern:
+“Kann deine Abendroutine unterstützen.”
+
+Oder:
+“Basierend auf deinem Recovery-Trend könnte dieses Produkt für deine Routine relevant sein.”
+
+5. Funktionsweise des Shops
+
+Der Shop funktioniert in 6 Schichten:
+
+1. Datenbasis
+
+FoodLoop nutzt vorhandene Nutzerdaten:
+
+* Ziele
+* Ernährung
+* Trainingsverhalten
+* Schlaf
+* HRV
+* Recovery Score
+* Biological Score
+* Check-ins
+* Stresslevel
+* Laufdaten
+* Trainingsplan
+* Wearable-Daten
+* gekaufte Produkte
+* gespeicherte Interessen
+* Allergien und Unverträglichkeiten
+* Ernährungsform
+* Budgetpräferenz
+* bevorzugte Marken
+
+2. Empfehlungslogik
+
+Die KI analysiert, welche Produkte oder Services sinnvoll sein könnten.
+
+Die Empfehlungslogik soll berücksichtigen:
+
+* aktuelles Ziel
+* Gesundheitszustand
+* Trainingsbelastung
+* Erholungsstatus
+* Ernährungsdefizite aus Logging
+* Nutzerpräferenzen
+* bisherige Käufe
+* Produktqualität
+* Partnerverfügbarkeit
+* wissenschaftliche Plausibilität
+* Sicherheitsregeln
+
+3. Produktkuratie
+
+FoodLoop darf nicht jedes beliebige Produkt anzeigen.
+
+Jedes Produkt braucht:
+
+* Kategorie
+* Beschreibung
+* Nutzen
+* Inhaltsstoffe
+* Qualitätslabel
+* Partner/Hersteller
+* Preis
+* Lieferzeit
+* Verfügbarkeit
+* Bewertung
+* wissenschaftliche Plausibilität
+* Zielgruppe
+* Ausschlusskriterien
+* FoodLoop-Relevanz
+* Pillar-Zuordnung
+* Score-Relevanz
+* Warnhinweise
+
+4. Checkout
+
+Der Checkout soll extrem einfach sein:
+
+* Produkt auswählen
+* Varianten wählen
+* Menge wählen
+* Adresse prüfen
+* Zahlungsmethode wählen
+* Bestellung bestätigen
+* Bestellstatus verfolgen
+
+Zahlungsmethoden:
+
+* Apple Pay
+* Google Pay
+* Kreditkarte
+* PayPal
+* SEPA optional
+* Rechnung für B2B optional
+
+5. Nachkauf-Logik
+
+FoodLoop soll erkennen, wann ein Produkt bald leer sein könnte.
+
+Beispiele:
+
+* Protein nach 30 Tagen
+* Magnesium nach 60 Tagen
+* Elektrolyte nach 20 Trainingseinheiten
+* Bluttest nach 3 Monaten
+* Laufschuhe nach 600–800 km
+
+Dann erscheint eine dezente Erinnerung:
+
+“Dein Elektrolyt-Vorrat könnte bald leer sein. Nachbestellen?”
+
+6. Feedback Loop
+
+Nach einem Kauf soll FoodLoop lernen:
+
+* Hat der Nutzer das Produkt regelmäßig genutzt?
+* Hat sich Verhalten verbessert?
+* Wurde es wieder gekauft?
+* Hat der Nutzer es positiv bewertet?
+* Wurde es ignoriert?
+* Hat der Nutzer Nebenwirkungen oder Unverträglichkeiten angegeben?
+
+Daraus verbessert sich die Empfehlung.
+
+6. Produktdetailseite
+
+Jede Produktseite soll hochwertig aufgebaut sein.
+
+Elemente:
+
+* großes Produktbild
+* Name
+* Kategorie
+* Preis
+* kurze Beschreibung
+* “Why FoodLoop recommends this”
+* Pillar-Zuordnung
+* passende Ziele
+* Inhaltsstoffe
+* Anwendung
+* Warnhinweise
+* Bewertungen
+* Lieferzeit
+* Partnerinformationen
+* Vergleichbare Produkte
+* “Add to Cart”
+* “Save for Later”
+
+Beispiel:
+
+Why FoodLoop recommends this
+
+“Dieses Produkt passt zu deinem aktuellen Move-Fokus, weil du in den letzten 14 Tagen mehrere intensive Laufeinheiten absolviert hast. Elektrolyte können deine Flüssigkeits- und Mineralstoffroutine nach längeren Einheiten unterstützen.”
+
+Wichtig: Keine Heilversprechen, keine Diagnosen.
+
+7. FoodLoop Bundles
+
+Baue intelligente Bundles ein.
+
+Beispiele:
+
+Runner Recovery Bundle
+
+* Elektrolyte
+* Protein
+* Foam Roller
+* Mobility Band
+
+Sleep Support Bundle
+
+* Schlafmaske
+* Magnesium
+* Atemprogramm
+* Abendroutine-Guide
+
+Longevity Starter Bundle
+
+* Smart Scale
+* Bluttest
+* EKG-Gerät
+* Deep Health Report
+
+Gym Performance Bundle
+
+* Creatin
+* Protein
+* Trainingsband
+* Mobility Tool
+
+Mind Reset Bundle
+
+* Atemkurs
+* Journaling-Tool
+* Fokus-Protokoll
+* Stress-Programm
+
+Bundles sollen günstiger sein als Einzelkäufe und klar erklären, für wen sie geeignet sind.
+
+8. Shop in den Pillars
+
+Der Shop soll nicht nur als eigener Tab existieren, sondern intelligent in die Pillars eingebaut werden.
+
+Fuel
+
+Im Fuel-Bereich:
+
+* Supplements
+* Protein
+* gesunde Lebensmittel
+* Ernährungspläne
+* Bluttests
+* CGM optional
+* Rezept-Zutaten optional
+
+Beispiel:
+“Deine Proteinaufnahme war diese Woche niedrig. Möchtest du passende Optionen sehen?”
+
+Move
+
+Im Move-Bereich:
+
+* Trainingszubehör
+* Laufschuhe
+* Mobility-Tools
+* Sportprogramme
+* Run-Club-Angebote
+
+Beispiel:
+“Deine Laufschuhe haben 720 km erreicht. Zeit, sie zu überprüfen.”
+
+Recover
+
+Im Recover-Bereich:
+
+* Schlafprodukte
+* Recovery-Tools
+* Mobility
+* KardiaMobile
+* Smart Scale
+* Health Reports
+
+Beispiel:
+“Dein Recovery-Trend ist niedrig. Hier sind ruhige Tools für deine Regenerationsroutine.”
+
+Mind
+
+Im Mind-Bereich:
+
+* Atemprogramme
+* Fokuskurse
+* Stressmanagement
+* Journaling
+* Meditation
+* mentale Performance-Kurse
+
+Beispiel:
+“Du hast diese Woche häufig Stress angegeben. Dieses Atemprogramm könnte dich unterstützen.”
+
+9. Partner-System
+
+Der Shop soll Partner integrieren können.
+
+Partner können sein:
+
+* Supplement-Marken
+* Health Brands
+* Fitnessstudios
+* Run Clubs
+* Physiotherapeuten
+* Labore
+* Diagnostik-Anbieter
+* Wearable-Hersteller
+* Versicherungen
+* Corporate-Health-Partner
+
+Partner müssen sich registrieren können, aber nicht automatisch live gehen.
+
+Ablauf:
+
+1. Partner bewirbt sich über Partner-Portal.
+2. FoodLoop prüft den Partner.
+3. FoodLoop bestätigt oder lehnt ab.
+4. Partner kann Produkte oder Angebote hochladen.
+5. FoodLoop prüft Produktqualität.
+6. Erst nach Freigabe wird das Produkt im Shop sichtbar.
+
+Kein Partner darf ohne Freigabe Produkte veröffentlichen.
+
+10. Admin Dashboard für Shop
+
+Baue im Admin Dashboard einen vollständigen Shop-Bereich.
+
+Funktionen:
+
+* Produkte anlegen
+* Produkte bearbeiten
+* Produkte deaktivieren
+* Kategorien verwalten
+* Partner verwalten
+* Partner freigeben
+* Partner ablehnen
+* Produktfreigaben prüfen
+* Qualitätsstatus setzen
+* Margen sehen
+* Bestellungen sehen
+* Retouren verwalten
+* Umsatz pro Kategorie
+* Umsatz pro Partner
+* Conversion Rate
+* Warenkorbabbruch
+* meistgekaufte Produkte
+* meistgespeicherte Produkte
+* Empfehlungen mit höchster Conversion
+* Produktempfehlungen manuell priorisieren
+* Produkte aus Empfehlungen ausschließen
+* Rabattcodes erstellen
+* Bundles erstellen
+* Affiliate-Links verwalten
+* Lagerbestand sehen oder über Partner-API abrufen
+
+11. Monetarisierung
+
+Der Shop soll mehrere Umsatzmodelle unterstützen:
+
+1. Direkter Produktverkauf
+
+FoodLoop verkauft Produkte selbst mit Marge.
+
+2. Partner Marketplace
+
+Partner verkaufen über FoodLoop. FoodLoop erhält Provision.
+
+3. Affiliate-Modell
+
+FoodLoop leitet Nutzer zu Partnern weiter und erhält Provision.
+
+4. Bundles
+
+FoodLoop verkauft kuratierte Bundles mit höherem Warenkorbwert.
+
+5. Subscription Commerce
+
+Produkte können als Abo gekauft werden:
+
+* monatlich
+* alle 6 Wochen
+* alle 2 Monate
+* alle 3 Monate
+
+6. B2B-Angebote
+
+Corporate-Health-Kunden können Mitarbeiter-Bundles kaufen.
+
+12. Tiers
+
+Der Shop soll je nach Abo unterschiedlich funktionieren.
+
+Free
+
+* Zugriff auf Shop
+* allgemeine Empfehlungen
+* Basis-Angebote
+* keine tiefe Personalisierung
+* gelegentliche Deals
+
+Athlete
+
+* personalisierte Empfehlungen
+* Move-, Fuel- und Recovery-basierte Produktempfehlungen
+* Running- und Training-Bundles
+* Rabattaktionen
+* Refill-Erinnerungen
+
+Longevity
+
+* tiefste Personalisierung
+* Biomarker-basierte Empfehlungen
+* Bluttests
+* EKG-Geräte
+* Smart Scale
+* Deep Health Reports
+* Longevity-Bundles
+* bevorzugter Support
+* exklusive Partnerangebote
+
+13. Warenkorb und Checkout
+
+Baue einen hochwertigen Warenkorb.
+
+Funktionen:
+
+* Produkte hinzufügen
+* Menge ändern
+* Produkte entfernen
+* Rabattcode
+* Lieferadresse
+* Rechnungsadresse
+* Zahlungsmethode
+* Versandoption
+* Bestellübersicht
+* Steuerberechnung
+* Bestellbestätigung
+* Rechnung per E-Mail
+* Sendungsverfolgung
+
+14. Datenschutz und Sicherheit
+
+Der Shop muss DSGVO-konform sein.
+
+Wichtig:
+
+* Gesundheitsdaten dürfen nicht ohne Einwilligung für Shopping-Empfehlungen genutzt werden.
+* Nutzer muss personalisierte Shop-Empfehlungen aktiv erlauben.
+* Klare Opt-in-Abfrage:
+    “Darf FoodLoop deine Gesundheitsdaten nutzen, um dir passendere Shop-Empfehlungen zu zeigen?”
+* Kein Verkauf von Gesundheitsdaten.
+* Keine Weitergabe sensibler Daten an Partner.
+* Partner sehen nur notwendige Bestellinformationen.
+* Nutzer kann Personalisierung jederzeit deaktivieren.
+* Nutzer kann Kaufhistorie exportieren und löschen.
+* Medizinische Empfehlungen müssen ausgeschlossen werden.
+* Kein Produkt darf als Heilmittel dargestellt werden.
+
+15. Rechtliche Regeln
+
+Der Shop darf keine medizinischen Heilversprechen machen.
+
+Verbotene Aussagen:
+
+* “Heilt Schlafprobleme”
+* “Senkt sicher deinen Cortisolwert”
+* “Verhindert Burnout”
+* “Behandelt Diabetes”
+* “Diagnostiziert Mangel”
+* “Garantiert bessere HRV”
+
+Erlaubte Aussagen:
+
+* “Kann deine Routine unterstützen”
+* “Kann für Sportler relevant sein”
+* “Passt zu deinem aktuellen Trainingsfokus”
+* “Unterstützt deine Regenerationsroutine”
+* “Kann Teil einer ausgewogenen Ernährung sein”
+
+Bei Supplements muss immer ein Hinweis angezeigt werden:
+
+“Nahrungsergänzungsmittel ersetzen keine ausgewogene Ernährung und keine medizinische Beratung. Bitte beachte die Anwendungshinweise und sprich bei Beschwerden, Schwangerschaft, Medikamenteneinnahme oder Vorerkrankungen mit medizinischem Fachpersonal.”
+
+16. UX Design
+
+Der Shop soll extrem modern wirken.
+
+Design-Vorgaben:
+
+* Apple-like
+* schwarz-weiß
+* minimalistisch
+* große Produktkarten
+* hochwertige Bilder
+* weiche Schatten
+* sanfte Animationen
+* klare Typografie
+* keine billigen Rabatt-Banner
+* keine überladenen Produktlisten
+* schnelle Suche
+* intelligente Filter
+* horizontale Produkt-Carousels
+* personalisierte Sections
+* Smooth Checkout
+* Microinteractions
+* Premium-Gefühl
+
+Startseite des Shops:
+
+1. Hero Card: “Your Health Marketplace”
+2. Personalized Recommendations
+3. FoodLoop Bundles
+4. Fuel Essentials
+5. Move Gear
+6. Recover Tools
+7. Mind & Focus
+8. Partner Offers
+9. Recently Viewed
+10. Saved for Later
+
+17. Suche und Filter
+
+Baue eine starke Suche ein.
+
+Filter:
+
+* Pillar
+* Ziel
+* Kategorie
+* Preis
+* Marke
+* Bewertung
+* vegan
+* glutenfrei
+* laktosefrei
+* koffeinfrei
+* ohne Zuckerzusatz
+* für Läufer
+* für Krafttraining
+* für Schlafroutine
+* für Stressroutine
+* für Longevity
+* verfügbar
+* Abo möglich
+
+18. Notifications
+
+Der Shop darf Nutzer nur dezent informieren.
+
+Erlaubte Notifications:
+
+* Warenkorb-Erinnerung
+* Produkt wieder verfügbar
+* Refill-Erinnerung
+* neues passendes Bundle
+* Partnerangebot in der Nähe
+* Bluttest-Erinnerung für Longevity
+* Laufschuh-Kilometer erreicht
+
+Keine aggressiven Push-Nachrichten.
+
+19. Connect-Integration
+
+Shop-Produkte können optional in Connect auftauchen, aber nur sauber und nicht werblich.
+
+Beispiele:
+
+* Nutzer teilt sein Runner Recovery Bundle
+* Run Club empfiehlt ein Event-Bundle
+* Partner bietet Challenge-Preis an
+* Creator empfiehlt eigene Routine
+
+Wichtig: Werbung muss klar gekennzeichnet werden.
+
+20. Technische Anforderungen
+
+Baue das System modular.
+
+Benötigte Module:
+
+* Product Service
+* Recommendation Service
+* Partner Service
+* Cart Service
+* Checkout Service
+* Payment Service
+* Order Service
+* Inventory Service
+* Subscription Commerce Service
+* Admin Approval Service
+* Notification Service
+* Analytics Service
+
+Mögliche Integrationen:
+
+* Stripe
+* Shopify optional
+* WooCommerce optional
+* Partner APIs
+* DHL / Versand API
+* Apple Pay
+* Google Pay
+* PayPal
+* Tax Calculation API
+* Inventory Sync API
+
+Das System soll zuerst mit Mock-Produkten funktionieren und später echte Partner anbinden können.
+
+21. Datenmodell
+
+Erstelle folgende Datenstrukturen:
+
+Product
+
+* product_id
+* partner_id
+* name
+* brand
+* category
+* pillar
+* description
+* price
+* currency
+* images
+* ingredients
+* usage_instructions
+* warnings
+* tags
+* target_goals
+* suitable_for
+* not_suitable_for
+* quality_score
+* stock_status
+* delivery_time
+* subscription_available
+* affiliate_url
+* margin
+* approval_status
+* created_at
+* updated_at
+
+Partner
+
+* partner_id
+* company_name
+* contact_person
+* email
+* website
+* category
+* approval_status
+* commission_rate
+* payout_details
+* created_at
+* updated_at
+
+Cart
+
+* cart_id
+* user_id
+* items
+* subtotal
+* discount
+* shipping_cost
+* total
+* created_at
+* updated_at
+
+Order
+
+* order_id
+* user_id
+* items
+* shipping_address
+* billing_address
+* payment_status
+* fulfillment_status
+* tracking_number
+* invoice_url
+* total
+* created_at
+
+Recommendation
+
+* recommendation_id
+* user_id
+* product_id
+* reason
+* pillar_context
+* confidence_score
+* shown_at
+* clicked
+* purchased
+* dismissed
+
+Product Review
+
+* review_id
+* user_id
+* product_id
+* rating
+* text
+* verified_purchase
+* created_at
+
+22. Zielbild
+
+Der FoodLoop Shop soll der wirtschaftliche Motor der App werden, aber niemals billig oder aufdringlich wirken.
+
+Der Nutzer soll nicht das Gefühl haben:
+
+“Ich bekomme Werbung.”
+
+Sondern:
+
+“FoodLoop versteht, was ich gerade brauche, und zeigt mir passende Optionen.”
+
+Der Shop muss sich wie ein natürlicher Teil des FoodLoop Health Operating Systems anfühlen.
+
+Baue den FoodLoop Shop vollständig, skalierbar, DSGVO-konform, partnerfähig, personalisiert und im modernsten Apple-Design.
