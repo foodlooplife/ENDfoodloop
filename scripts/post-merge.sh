@@ -3,9 +3,10 @@ set -euo pipefail
 
 pnpm install --frozen-lockfile
 
-# db push needs an interactive TTY for confirmation prompts — run it
-# non-fatally so CI/post-merge contexts (no stdin) don't block the sync.
-pnpm --filter db push || echo "Warning: db push skipped (no TTY for interactive prompt)"
+# Apply any schema changes to the development database using push-force, which
+# skips the interactive TTY confirmation prompt that plain "push" requires.
+# Fail loudly if the push fails so schema drift is caught immediately.
+pnpm --filter db push-force
 
 # --- GitHub Sync ---
 # Pushes the current branch to beneebraun/FOODLOOP26 on GitHub.
