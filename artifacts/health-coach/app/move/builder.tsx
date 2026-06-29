@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Card, PrimaryButton, tapFeedback } from "@/components/ui";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
+import { toWeatherContext } from "@/lib/weatherUtils";
 import {
   BuiltWorkout,
   EquipmentScope,
@@ -38,8 +39,11 @@ const MUSCLES = ["Brust", "Rücken", "Beine", "Gesäß", "Schultern", "Rumpf", "
 export default function WorkoutBuilderScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const { today, score } = useFoodLoop();
+  const { today, score, weather: weatherState } = useFoodLoop();
   const recoverScore = score.pillars.recover.score;
+
+  // Thread weather into the Move engine — only when data is confirmed ready.
+  const weatherCtx = weatherState.status === "ready" ? toWeatherContext(weatherState.data) : undefined;
 
   const [goal, setGoal] = useState<WorkoutGoal>("hypertrophie");
   const [duration, setDuration] = useState(45);
@@ -48,8 +52,8 @@ export default function WorkoutBuilderScreen() {
   const [muscleFocus, setMuscleFocus] = useState<string[]>([]);
 
   const preview: BuiltWorkout = useMemo(
-    () => buildWorkout({ goal, durationMin: duration, equipment, level, muscleFocus }, today, recoverScore),
-    [goal, duration, equipment, level, muscleFocus, today, recoverScore],
+    () => buildWorkout({ goal, durationMin: duration, equipment, level, muscleFocus }, today, recoverScore, weatherCtx),
+    [goal, duration, equipment, level, muscleFocus, today, recoverScore, weatherCtx],
   );
 
   const toggleMuscle = (m: string) =>

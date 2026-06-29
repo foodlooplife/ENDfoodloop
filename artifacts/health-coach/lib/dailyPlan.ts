@@ -29,7 +29,7 @@ import {
   trainingCalibration,
 } from "./pillarEngines";
 import { macroTargets } from "./fuelPlanner";
-import { DayMetrics, PillarKey, ScoreResult } from "./types";
+import { DayMetrics, PillarKey, ScoreResult, WeatherContext } from "./types";
 
 // ---------------------------------------------------------------- helpers
 function mean(xs: number[]): number {
@@ -61,6 +61,35 @@ function minToTime(min: number): string {
   return `${String(h).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
 }
 
+// ---------------------------------------------------------------- weather helpers
+
+/**
+ * True when conditions are severe enough to warrant an indoor alternative
+ * (storm / heavy rain / extreme heat ≥ 33 °C).
+ */
+function isIndoorCondition(w: WeatherContext): boolean {
+  return (
+    w.condition === "storm" ||
+    w.condition === "rain" ||
+    w.temperatureCelsius >= 33
+  );
+}
+
+/**
+ * True when heat warrants distance/intensity reduction but outdoor is still
+ * possible (28–32 °C).
+ */
+function isHeatReduced(w: WeatherContext): boolean {
+  return w.temperatureCelsius >= 28 && w.temperatureCelsius < 33;
+}
+
+/**
+ * True when extreme cold (≤ −5 °C) requires a modified warm-up approach.
+ */
+function isExtremeCold(w: WeatherContext): boolean {
+  return w.temperatureCelsius <= -5;
+}
+
 // ---------------------------------------------------------------- types
 export type PlanRowKind = "pillar" | "schedule" | "warning";
 
@@ -78,6 +107,13 @@ export interface DailyPlanRow {
 
 export type LoadDirective = "reduce" | "maintain" | "build";
 
+/** Weather badge attached to the Move row when a weather-driven adaptation is active. */
+export interface WeatherAdaptation {
+  active: boolean;
+  badge: string; // short chip text, e.g. "35 °C · Indoor empfohlen"
+  icon: string; // Feather icon name
+}
+
 export interface DailyOperatingPlan {
   date: string;
   goal: string; // Tagesziel headline
@@ -89,6 +125,7 @@ export interface DailyOperatingPlan {
   pillarRows: DailyPlanRow[]; // exactly 4: recover, move, fuel, mind
   scheduleRows: DailyPlanRow[]; // training, meals, caffeine, water, …
   warnings: DailyPlanRow[];
+  weatherAdaptation: WeatherAdaptation;
 }
 
 // ---------------------------------------------------------------- builder
@@ -98,12 +135,17 @@ const WATER_TARGET_L = 2.5;
  * Build the deterministic daily operating plan. `hist` INCLUDES today as its
  * last element (FoodLoop history contract); the engines below already respect
  * that, and HRV baselines here EXCLUDE today before comparing today against it.
+ *
+ * `weather` is optional — when absent the plan behaves exactly as before.
+ * When present, extreme conditions adjust the Move recommendation and the
+ * Trainingsfenster schedule row.
  */
 export function buildDailyOperatingPlan(
   day: DayMetrics,
   hist: DayMetrics[],
   score: ScoreResult,
   goal: string,
+  weather?: WeatherContext,
 ): DailyOperatingPlan {
   const recoverScore = score.pillars.recover.score;
 
@@ -173,19 +215,70 @@ export function buildDailyOperatingPlan(
         ? "Aktive Erholung einplanen"
         : "Regeneration auf Kurs halten";
 
-  // Move
-  const moveLabel =
+  // Move — base labels from calibration, then weather overlay
+  let moveLabel =
     calib.capLevel === 1
       ? "Locker: Spaziergang oder Mobility"
       : calib.capLevel === 2
         ? "Moderate, kontrollierte Einheit"
         : "Anspruchsvolles Training heute möglich";
-  const moveReason =
+  let moveReason =
     calib.capLevel === 1
       ? "Dein Körper braucht heute Pause — leichte Bewegung genügt"
       : calib.capLevel === 2
         ? "Gute Voraussetzungen, aber noch nicht auf dem Höchststand"
         : "Erholung und Form stimmen — du kannst Gas geben";
+
+  // Weather-driven Move adaptation
+  const weatherActive =
+    weather != null &&
+    (isIndoorCondition(weather) || isHeatReduced(weather) || isExtremeCold(weather));
+  const temp = weather?.temperatureCelsius ?? null;
+
+  if (weather != null && isIndoorCondition(weather)) {
+    // Extreme: full indoor switch
+    if (weather.condition === "storm") {
+      moveLabel = "Indoor-Einheit: Mobility oder Kraft";
+      moveReason = `Sturm draußen — sicher drinnen trainieren`;
+    } else if (weather.condition === "rain") {
+      moveLabel = "Indoor-Einheit empfohlen";
+      moveReason = `Starker Regen — Outdoor-Lauf auf Indoor-Einheit umstellen`;
+    } else {
+      // heat ≥ 33 °C
+      moveLabel = "Indoor-Einheit: ${temp} °C draußen".replace("${temp}", String(temp));
+      moveReason = `${temp} °C — Outdoor-Lauf heute zu heiß; Indoor oder Mobility`;
+    }
+  } else if (weather != null && isHeatReduced(weather)) {
+    // Moderate heat: reduce intensity
+    moveLabel =
+      calib.capLevel >= 2
+        ? `Verkürzte Einheit bei ${temp} °C — frühmorgens oder abends`
+        : moveLabel;
+    moveReason = `${temp} °C — Distanz und Intensität reduziert; Training vor 09:00 oder nach 19:00`;
+  } else if (weather != null && isExtremeCold(weather)) {
+    moveLabel =
+      calib.capLevel >= 2 ? `Verlängerte Aufwärmphase bei ${temp} °C` : moveLabel;
+    moveReason = `${temp} °C — Aufwärmen verlängern, winddichte Kleidung, Intensität moderat halten`;
+  }
+
+  // Build weather badge string (shown in OperatingPlan on the Move row)
+  let weatherBadge = "";
+  let weatherBadgeIcon = "thermometer";
+  if (weather != null && isIndoorCondition(weather)) {
+    if (weather.condition === "storm")
+      weatherBadge = `Sturm · Indoor empfohlen`;
+    else if (weather.condition === "rain")
+      weatherBadge = `Regen · Indoor empfohlen`;
+    else
+      weatherBadge = `${temp} °C · Indoor empfohlen`;
+    weatherBadgeIcon = weather.condition === "storm" ? "cloud-lightning" : weather.condition === "rain" ? "cloud-rain" : "thermometer";
+  } else if (weather != null && isHeatReduced(weather)) {
+    weatherBadge = `${temp} °C · Intensität reduziert`;
+    weatherBadgeIcon = "thermometer";
+  } else if (weather != null && isExtremeCold(weather)) {
+    weatherBadge = `${temp} °C · Aufwärmen verlängern`;
+    weatherBadgeIcon = "thermometer";
+  }
 
   // Fuel
   let fuelLabel: string;
@@ -260,11 +353,32 @@ export function buildDailyOperatingPlan(
   ];
 
   // --- schedule (Tagesablauf) ---
-  const trainingTime = calib.capLevel === 1 ? "Sanft, vormittags" : "16:30–18:00";
-  const trainingReason =
+  // Training window: default is based on calibration; shift for weather extremes.
+  let trainingTime = calib.capLevel === 1 ? "Sanft, vormittags" : "16:30–18:00";
+  let trainingReason =
     calib.capLevel === 1
       ? "Niedrige Bereitschaft → heute kein Leistungsfenster"
       : "Körpertemperatur & Kraftleistung am späten Nachmittag am höchsten";
+
+  if (weather != null && isIndoorCondition(weather)) {
+    if (weather.condition === "storm") {
+      trainingTime = "Indoor, flexibel";
+      trainingReason = "Sturm — kein Outdoor-Training; Indoor-Einheit zu einer beliebigen Uhrzeit";
+    } else if (weather.condition === "rain") {
+      trainingTime = "Indoor, 09:00–11:00";
+      trainingReason = "Regen — Indoor-Einheit am Vormittag, Outdoor-Fenster ggf. abends prüfen";
+    } else {
+      // extreme heat ≥ 33 °C
+      trainingTime = "06:00–08:00 oder 20:00+";
+      trainingReason = `${weather.temperatureCelsius} °C — Mittagshitze (11–19 Uhr) meiden; nur sehr früh oder spätabends outdoor`;
+    }
+  } else if (weather != null && isHeatReduced(weather)) {
+    trainingTime = "06:30–08:30 oder 19:00–20:30";
+    trainingReason = `${weather.temperatureCelsius} °C — 11–17 Uhr meiden; Training in die kühleren Randstunden verlagern`;
+  } else if (weather != null && isExtremeCold(weather)) {
+    trainingTime = calib.capLevel === 1 ? "Sanft, drinnen" : "11:00–14:00";
+    trainingReason = `${weather.temperatureCelsius} °C — Kälte: Mittagsfenster bevorzugen, Aufwärmzeit verdoppeln`;
+  }
 
   const waterRemaining = Math.max(0, Math.round((WATER_TARGET_L - day.hydration) * 10) / 10);
   const waterReason =
@@ -418,5 +532,10 @@ export function buildDailyOperatingPlan(
     pillarRows,
     scheduleRows,
     warnings,
+    weatherAdaptation: {
+      active: weatherActive,
+      badge: weatherBadge,
+      icon: weatherBadgeIcon,
+    },
   };
 }

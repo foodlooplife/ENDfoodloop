@@ -48,6 +48,7 @@ import {
   type EntitlementTier,
   type SubscriptionStatus,
 } from "@/lib/featureAccess";
+import { useWeather, type WeatherState } from "@/hooks/useWeather";
 import {
   annaProfile,
   defaultAudit,
@@ -391,6 +392,9 @@ interface FoodLoopState {
   subscriptionStatus: SubscriptionStatus;
   isTestPlan: boolean;
   setSelectedTier: (tier: EntitlementTier) => void;
+  /** Current weather state for the user's location (Munich demo coords). Status
+   *  is "idle" until the fetch resolves; consumers must check status before use. */
+  weather: WeatherState;
 }
 
 const FoodLoopContext = createContext<FoodLoopState | null>(null);
@@ -461,8 +465,17 @@ interface Persisted {
   isTestPlan: boolean;
 }
 
+// München city centre — used in the Connect map, partner data, and weather.
+// Weather is fetched once here in the provider so all screens share the same
+// result without triggering redundant network calls.
+const DEMO_WEATHER_COORDS = { lat: 48.137, lng: 11.576 };
+
 export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const baseHistory = useMemo(() => generateHistory(), []);
+
+  // Non-blocking: status stays "idle" → "loading" → "ready" | "unavailable".
+  // All consumers must guard on status === "ready" before using the data.
+  const weather = useWeather(DEMO_WEATHER_COORDS);
   const [checkin, setCheckin] = useState<DailyCheckin | null>(null);
   const [loggedMeals, setLoggedMeals] = useState<LoggedMeal[]>([]);
   const [foodLogs, setFoodLogs] = useState<FoodLog[]>([]);
@@ -2652,6 +2665,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     subscriptionStatus,
     isTestPlan,
     setSelectedTier,
+    weather,
   };
 
   return (

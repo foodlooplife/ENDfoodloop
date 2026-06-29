@@ -128,8 +128,10 @@ import {
   RunningGoalType,
   RunningWorkout,
   ScoreResult,
+  WeatherContext,
   WorkoutSession,
 } from "@/lib/types";
+import { toWeatherContext } from "@/lib/weatherUtils";
 
 const VALID: PillarKey[] = ["recover", "move", "fuel", "mind"];
 
@@ -779,7 +781,12 @@ function MoveFeatures({
     logRunSession,
     addRunActivity,
     score,
+    weather: weatherState,
   } = useFoodLoop();
+
+  // Thread weather into running/move engines — same guard as Today screen.
+  const weatherCtx: WeatherContext | undefined =
+    weatherState.status === "ready" ? toWeatherContext(weatherState.data) : undefined;
 
   const load = loadStatus(today, history);
   const cal = trainingCalibration(today, history, recoverScore);
@@ -806,7 +813,7 @@ function MoveFeatures({
 
   // --- Running Dashboard (uses richer RunActivity data) ---
   const adaptResult = runningPlan
-    ? adaptDailyWorkout(runningPlan, today, history, score)
+    ? adaptDailyWorkout(runningPlan, today, history, score, weatherCtx)
     : null;
   const adaptedWorkout: RunningWorkout | null = adaptResult?.workout ?? null;
   const dashboard = buildRunDashboard(history, runActivities, adaptedWorkout);

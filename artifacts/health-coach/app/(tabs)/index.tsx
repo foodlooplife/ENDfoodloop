@@ -20,7 +20,8 @@ import { serverScoreToScoreResult } from "@/lib/serverScoreAdapter";
 import { buildDailyOperatingPlan } from "@/lib/dailyPlan";
 import { PILLAR_META } from "@/lib/scoreEngine";
 import { buildGreetingSubline } from "@/lib/todayCenter";
-import { PillarKey } from "@/lib/types";
+import { PillarKey, WeatherContext } from "@/lib/types";
+import { toWeatherContext, wmoToCondition } from "@/lib/weatherUtils";
 
 function greetingLabel(name: string): string {
   const h = new Date().getHours();
@@ -52,6 +53,7 @@ export default function HomeScreen() {
     profile,
     healthProfile,
     checkin,
+    weather: weatherState,
   } = useFoodLoop();
 
   const serverScoreRaw = useServerScore();
@@ -66,9 +68,17 @@ export default function HomeScreen() {
     [serverScoreRaw, localScore],
   );
 
+  // Weather is fetched once in FoodLoopContext and passed through here.
+  // Only propagate a WeatherContext when data is confirmed ready — any other
+  // status (idle / loading / unavailable) must leave the plan unchanged.
+  const weatherCtx = useMemo(
+    () => (weatherState.status === "ready" ? toWeatherContext(weatherState.data) : undefined),
+    [weatherState.status, weatherState.data],
+  );
+
   const plan = useMemo(
-    () => buildDailyOperatingPlan(today, history, score, profile.primaryGoal ?? "balanced"),
-    [today, history, score, profile.primaryGoal],
+    () => buildDailyOperatingPlan(today, history, score, profile.primaryGoal ?? "balanced", weatherCtx),
+    [today, history, score, profile.primaryGoal, weatherCtx],
   );
 
   const now = useMemo(() => new Date(), []);
@@ -81,9 +91,9 @@ export default function HomeScreen() {
         hist: history,
         score,
         hp: healthProfile,
-        weather: null,
+        weather: weatherState.data,
       }),
-    [now, today, history, score, healthProfile],
+    [now, today, history, score, healthProfile, weatherState.data],
   );
 
   const limitingPillar = plan.limitingPillar;

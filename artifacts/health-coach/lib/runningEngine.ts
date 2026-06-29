@@ -23,6 +23,7 @@ import {
   RunningWorkout,
   RunPBRecord,
   RunSplit,
+  WeatherContext,
 } from "./types";
 import { fitnessEstimate, HR_ZONE_DEFS } from "./pillarEngines";
 
@@ -369,6 +370,116 @@ function degradeWorkout(workout: RunningWorkout, reasonParts: string[]): Running
   };
 }
 
+// ============================================================
+// WEATHER DEGRADATION HELPERS (running)
+// ============================================================
+
+/**
+ * True when outdoor running should be replaced by an indoor alternative.
+ * Storm / rain (any) or extreme heat ≥ 33 °C.
+ */
+function weatherForcesIndoor(w: WeatherContext): boolean {
+  return w.condition === "storm" || w.condition === "rain" || w.temperatureCelsius >= 33;
+}
+
+/**
+ * True when heat (28–32 °C) warrants distance and intensity reduction.
+ */
+function weatherReducesLoad(w: WeatherContext): boolean {
+  return w.temperatureCelsius >= 28 && w.temperatureCelsius < 33;
+}
+
+/**
+ * Apply weather-based degradation to a workout.  Indoor conditions switch any
+ * hard / long session to a short recovery / easy run; heat caps intensity one
+ * step; cold adds a rationale note.  Returns a new workout object (pure fn).
+ */
+function applyWeatherDegradation(
+  workout: RunningWorkout,
+  w: WeatherContext,
+): { workout: RunningWorkout; weatherAdapted: boolean; weatherNote: string } {
+  if (weatherForcesIndoor(w)) {
+    // Full indoor switch: cap to a short easy or recovery run.
+    const forcedKind: RunKind =
+      workout.kind === "intervall" || workout.kind === "tempo" || workout.kind === "long"
+        ? "easy"
+        : workout.kind === "zone2"
+          ? "recovery"
+          : workout.kind;
+    // Cap indoor distance to 4 km (avoid a "kurze Indoor-Einheit" that is still 20 km).
+    const cappedKm = round1(Math.min(workout.distanceKm, 4));
+    const paceSecPerKm = workout.targetPaceSecPerKm ?? 360; // fallback: 6:00 /km
+    const cappedDuration = Math.round(cappedKm * (paceSecPerKm / 60));
+    const conditionLabel =
+      w.condition === "storm"
+        ? "Sturm"
+        : w.condition === "rain"
+          ? "Starkregen"
+          : `${w.temperatureCelsius} °C`;
+    const note = `${conditionLabel} — Outdoor-Lauf auf ${cappedKm} km Indoor-${KIND_LABEL[forcedKind]} umgestellt.`;
+    return {
+      workout: {
+        ...workout,
+        kind: forcedKind,
+        title: `${KIND_LABEL[forcedKind]} (Indoor)`,
+        description: note,
+        distanceKm: cappedKm,
+        durationMin: cappedDuration,
+        targetHRZone: forcedKind === "recovery" ? 1 : 2,
+        intervals: undefined,
+        status: "adapted",
+        rationale: note,
+      },
+      weatherAdapted: true,
+      weatherNote: note,
+    };
+  }
+
+  if (weatherReducesLoad(w)) {
+    // Moderate heat: reduce intensity one step AND cap distance by ~20 %.
+    const heatMap: Partial<Record<RunKind, RunKind>> = {
+      intervall: "tempo",
+      tempo: "zone2",
+      long: "easy",
+    };
+    const reducedKind: RunKind = heatMap[workout.kind] ?? workout.kind;
+    // Reduce distance by 20 % at 28 °C, scaling up to 30 % at 32 °C.
+    const heatFactor = Math.min(1, (w.temperatureCelsius - 28) / 4) * 0.1 + 0.2;
+    const reducedKm = round1(workout.distanceKm * (1 - heatFactor));
+    const heatPaceSecPerKm = workout.targetPaceSecPerKm ?? 360; // fallback: 6:00 /km
+    const reducedDuration = Math.round(reducedKm * (heatPaceSecPerKm / 60));
+    const note = `${w.temperatureCelsius} °C — Hitze: Intensität auf ${KIND_LABEL[reducedKind]} und Distanz auf ${reducedKm} km reduziert; früh morgens oder abends laufen.`;
+    return {
+      workout: {
+        ...workout,
+        kind: reducedKind,
+        title: KIND_LABEL[reducedKind],
+        description: note,
+        distanceKm: reducedKm,
+        durationMin: reducedDuration,
+        targetHRZone: 2,
+        intervals: undefined,
+        status: "adapted",
+        rationale: note,
+      },
+      weatherAdapted: true,
+      weatherNote: note,
+    };
+  }
+
+  // Extreme cold: no kind/distance change, just annotate the rationale.
+  if (w.temperatureCelsius <= -5) {
+    const note = `${w.temperatureCelsius} °C — Kälte: Aufwärmzeit verdoppeln, winddichte Kleidung.`;
+    return {
+      workout: { ...workout, rationale: `${workout.rationale} ${note}` },
+      weatherAdapted: false,
+      weatherNote: note,
+    };
+  }
+
+  return { workout, weatherAdapted: false, weatherNote: "" };
+}
+
 /**
  * Plan-aware daily workout adapter.
  *
@@ -379,6 +490,9 @@ function degradeWorkout(workout: RunningWorkout, reasonParts: string[]): Running
  *   • long       → easy
  * Easy / Zone 2 / Recovery sessions are never degraded.
  *
+ * When `weather` is provided, weather-based degradation is applied on top of
+ * recovery degradation (most restrictive wins).
+ *
  * Returns null if no upcoming planned workout is found.
  *
  * hist must include today as its last element (history contract).
@@ -388,6 +502,7 @@ export function adaptDailyWorkout(
   today: DayMetrics,
   hist: DayMetrics[],
   score: { total: number; pillars: { recover: { score: number } } },
+  weather?: WeatherContext,
 ): { workout: RunningWorkout | null; adapted: boolean; reason: string } {
   // Find which day-of-plan `today.date` maps to
   const date        = today.date;
@@ -419,57 +534,96 @@ export function adaptDailyWorkout(
     score.pillars.recover.score,
   );
 
-  if (!shouldDegrade) {
-    return { workout: todayWorkout, adapted: false, reason: "Erholung gut — ursprünglicher Plan passt." };
+  // --- Recovery degradation ---
+  let baseWorkout = todayWorkout;
+  let adapted = false;
+  let reason = "Erholung gut — ursprünglicher Plan passt.";
+
+  if (shouldDegrade) {
+    const degradeMap: Partial<Record<RunKind, RunKind>> = {
+      intervall: "easy",
+      tempo:     "zone2",
+      long:      "easy",
+    };
+    if (degradeMap[todayWorkout.kind]) {
+      baseWorkout = degradeWorkout(todayWorkout, reasonParts);
+      adapted = true;
+      reason = reasonParts.join(" · ");
+    } else {
+      reason = "Einheit ist bereits sanft genug.";
+    }
   }
 
-  const degradeMap: Partial<Record<RunKind, RunKind>> = {
-    intervall: "easy",
-    tempo:     "zone2",
-    long:      "easy",
-  };
-  if (!degradeMap[todayWorkout.kind]) {
-    return { workout: todayWorkout, adapted: false, reason: "Einheit ist bereits sanft genug." };
+  // --- Weather degradation (applied after recovery, most restrictive wins) ---
+  if (weather) {
+    const { workout: weatherWorkout, weatherAdapted, weatherNote } = applyWeatherDegradation(baseWorkout, weather);
+    if (weatherAdapted) {
+      return {
+        workout: weatherWorkout,
+        adapted: true,
+        reason: [reason, weatherNote].filter(Boolean).join(" · "),
+      };
+    }
+    if (weatherNote) {
+      reason = [reason, weatherNote].filter(Boolean).join(" · ");
+    }
+    return { workout: weatherWorkout, adapted, reason };
   }
 
-  return {
-    workout: degradeWorkout(todayWorkout, reasonParts),
-    adapted: true,
-    reason:  reasonParts.join(" · "),
-  };
+  return { workout: baseWorkout, adapted, reason };
 }
 
 /**
  * Lower-level helper: adapt a single arbitrary RunningWorkout to today's
  * recovery state, without plan context.  Useful for one-off UI previews.
+ * Optionally also applies weather degradation.
  */
 export function adaptSingleWorkout(
   workout: RunningWorkout,
   today: DayMetrics,
   hist: DayMetrics[],
   score: { total: number; pillars: { recover: { score: number } } },
+  weather?: WeatherContext,
 ): { workout: RunningWorkout; adapted: boolean; reason: string } {
   const { shouldDegrade, reasonParts } = recoverySignals(
     today,
     hist,
     score.pillars.recover.score,
   );
-  if (!shouldDegrade) {
-    return { workout, adapted: false, reason: "Erholung gut — ursprünglicher Plan passt." };
+
+  let baseWorkout = workout;
+  let adapted = false;
+  let reason = "Erholung gut — ursprünglicher Plan passt.";
+
+  if (shouldDegrade) {
+    const degradeMap: Partial<Record<RunKind, RunKind>> = {
+      intervall: "easy",
+      tempo:     "zone2",
+      long:      "easy",
+    };
+    if (degradeMap[workout.kind]) {
+      baseWorkout = degradeWorkout(workout, reasonParts);
+      adapted = true;
+      reason = reasonParts.join(" · ");
+    } else {
+      reason = "Einheit ist bereits sanft genug.";
+    }
   }
-  const degradeMap: Partial<Record<RunKind, RunKind>> = {
-    intervall: "easy",
-    tempo:     "zone2",
-    long:      "easy",
-  };
-  if (!degradeMap[workout.kind]) {
-    return { workout, adapted: false, reason: "Einheit ist bereits sanft genug." };
+
+  if (weather) {
+    const { workout: weatherWorkout, weatherAdapted, weatherNote } = applyWeatherDegradation(baseWorkout, weather);
+    if (weatherAdapted) {
+      return {
+        workout: weatherWorkout,
+        adapted: true,
+        reason: [reason, weatherNote].filter(Boolean).join(" · "),
+      };
+    }
+    if (weatherNote) reason = [reason, weatherNote].filter(Boolean).join(" · ");
+    return { workout: weatherWorkout, adapted, reason };
   }
-  return {
-    workout: degradeWorkout(workout, reasonParts),
-    adapted: true,
-    reason:  reasonParts.join(" · "),
-  };
+
+  return { workout: baseWorkout, adapted, reason };
 }
 
 // ============================================================

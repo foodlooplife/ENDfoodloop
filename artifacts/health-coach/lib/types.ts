@@ -98,6 +98,30 @@ export interface LifeScoreResult {
   weakComponent: LifeScoreComponent | null; // biggest opportunity
 }
 
+// ============================================================
+// Weather context (slim, engine-side — no UI WeatherData needed)
+// ------------------------------------------------------------
+// Derived from the WeatherData returned by useWeather, then passed as an
+// optional parameter to the planning engines. All engines degrade gracefully
+// when this is absent (undefined/null).
+// ============================================================
+
+/** Condition bucket derived from WMO weather codes. */
+export type WeatherCondition = "clear" | "cloudy" | "rain" | "storm" | "snow";
+
+/**
+ * Slim weather snapshot used by the plan / run engines.
+ * Intentionally minimal — engines must not depend on raw WMO codes.
+ */
+export interface WeatherContext {
+  /** Ambient air temperature in °C. */
+  temperatureCelsius: number;
+  /** Simplified condition bucket. */
+  condition: WeatherCondition;
+  /** Wind speed in km/h. */
+  windspeedKph: number;
+}
+
 export interface UserProfile {
   displayName: string;
   primaryGoal: string; // Energy | Performance | Weight | Recovery | Longevity | Stress

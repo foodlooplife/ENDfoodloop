@@ -18,6 +18,7 @@ import {
   RunningPlan,
   RunningWorkout,
   RunSession,
+  WeatherContext,
   WorkoutSession,
 } from "./types";
 import { buildRunDashboard, adaptDailyWorkout } from "./runningEngine";
@@ -448,6 +449,7 @@ export function buildWorkout(
   params: WorkoutBuilderParams,
   day: DayMetrics,
   recoverScore: number,
+  weather?: WeatherContext,
 ): BuiltWorkout {
   const scheme = GOAL_SCHEME[params.goal];
   const cats = GOAL_CATEGORIES[params.goal];
@@ -474,6 +476,24 @@ export function buildWorkout(
   if (gated) {
     const soft = pool.filter((e) => e.category === "recovery" || e.category === "mobility" || e.loadPerSet <= 5);
     if (soft.length >= 3) pool = soft;
+  }
+
+  // Weather gating: extreme conditions → prefer indoor/mobility/recovery work.
+  const weatherExtreme =
+    weather != null &&
+    (weather.condition === "storm" ||
+      weather.condition === "rain" ||
+      weather.temperatureCelsius >= 33 ||
+      weather.temperatureCelsius <= -5);
+  if (weatherExtreme) {
+    const indoor = pool.filter(
+      (e) =>
+        e.category === "recovery" ||
+        e.category === "mobility" ||
+        e.equipment.length === 0 ||
+        (params.equipment !== "bodyweight" && e.equipment.every((eq) => HOME_EQUIPMENT.has(eq))),
+    );
+    if (indoor.length >= 3) pool = indoor;
   }
 
   // Deterministic shuffle, then take target count.

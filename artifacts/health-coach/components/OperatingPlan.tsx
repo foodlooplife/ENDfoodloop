@@ -4,20 +4,35 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Card, tapFeedback, withAlpha } from "@/components/ui";
 import { useColors } from "@/hooks/useColors";
-import { DailyOperatingPlan, DailyPlanRow } from "@/lib/dailyPlan";
+import { DailyOperatingPlan, DailyPlanRow, WeatherAdaptation } from "@/lib/dailyPlan";
 
 type IconName = React.ComponentProps<typeof Feather>["name"];
+
+/** Small monochrome chip shown on the Move row when a weather adaptation is active. */
+function WeatherBadge({ adaptation }: { adaptation: WeatherAdaptation }) {
+  const c = useColors();
+  if (!adaptation.active || !adaptation.badge) return null;
+  return (
+    <View style={[styles.weatherChip, { backgroundColor: withAlpha(c.ink, 0.06) }]}>
+      <Feather name={adaptation.icon as IconName} size={11} color={c.secondary} />
+      <Text style={[styles.weatherChipText, { color: c.secondary }]}>{adaptation.badge}</Text>
+    </View>
+  );
+}
 
 function PlanRow({
   row,
   onPress,
   showDivider,
+  weatherAdaptation,
 }: {
   row: DailyPlanRow;
   onPress: () => void;
   showDivider: boolean;
+  weatherAdaptation?: WeatherAdaptation;
 }) {
   const c = useColors();
+  const showWeather = row.pillar === "move" && weatherAdaptation?.active;
   return (
     <Pressable
       onPress={onPress}
@@ -34,6 +49,9 @@ function PlanRow({
       <View style={{ flex: 1 }}>
         <Text style={[styles.rowLabel, { color: c.ink }]}>{row.label}</Text>
         <Text style={[styles.rowReason, { color: c.secondary }]}>{row.reason}</Text>
+        {showWeather && weatherAdaptation ? (
+          <WeatherBadge adaptation={weatherAdaptation} />
+        ) : null}
       </View>
       {row.time ? (
         <Text style={[styles.rowTime, { color: c.ink }]}>{row.time}</Text>
@@ -74,6 +92,7 @@ export function OperatingPlan({
             row={row}
             showDivider={i > 0}
             onPress={() => onNavigate(row.route)}
+            weatherAdaptation={plan.weatherAdaptation}
           />
         ))}
       </Card>
@@ -199,5 +218,20 @@ const styles = StyleSheet.create({
   clearText: {
     fontFamily: "Inter_500Medium",
     fontSize: 13,
+  },
+  weatherChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    alignSelf: "flex-start",
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    marginTop: 5,
+  },
+  weatherChipText: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 11,
+    letterSpacing: 0.1,
   },
 });
