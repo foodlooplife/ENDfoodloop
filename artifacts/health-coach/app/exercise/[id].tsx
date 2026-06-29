@@ -1,7 +1,8 @@
 import { Feather } from "@expo/vector-icons";
+import * as WebBrowser from "expo-web-browser";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import React from "react";
-import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Card, PrimaryButton, tapFeedback } from "@/components/ui";
@@ -42,13 +43,29 @@ export default function ExerciseDetailScreen() {
         contentContainerStyle={{ padding: 20, paddingBottom: (Platform.OS === "web" ? 40 : insets.bottom) + 120 }}
         showsVerticalScrollIndicator={false}
       >
-        {/* Media placeholder (no real video integration). */}
-        <View style={[styles.media, { backgroundColor: c.surfaceSunken, borderColor: c.border, borderRadius: c.radiusLg }]}>
-          <Feather name="play-circle" size={34} color={c.tertiary} />
-          <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.tertiary, marginTop: 8 }}>
-            Technik-Video (Demo)
+        {/* Opens a YouTube technique search for this exercise. */}
+        <Pressable
+          onPress={() => {
+            tapFeedback();
+            WebBrowser.openBrowserAsync(
+              `https://www.youtube.com/results?search_query=${encodeURIComponent(ex.name + " Übung Technik")}`,
+            );
+          }}
+          style={({ pressed }) => [
+            styles.media,
+            { backgroundColor: c.surfaceSunken, borderColor: c.borderStrong, borderRadius: c.radiusLg, opacity: pressed ? 0.8 : 1 },
+          ]}
+        >
+          <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: c.ink, alignItems: "center", justifyContent: "center" }}>
+            <Feather name="play" size={22} color="#fff" />
+          </View>
+          <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: c.ink, marginTop: 12 }}>
+            Technik-Video ansehen
           </Text>
-        </View>
+          <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary, marginTop: 3 }}>
+            Öffnet YouTube · {ex.name}
+          </Text>
+        </Pressable>
 
         <Text style={{ fontFamily: "Inter_700Bold", fontSize: 26, color: c.ink, letterSpacing: -0.5, marginTop: 18 }}>
           {ex.name}

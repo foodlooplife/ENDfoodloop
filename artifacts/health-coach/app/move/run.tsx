@@ -1,7 +1,9 @@
 import { Feather } from "@expo/vector-icons";
+import * as Location from "expo-location";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import Svg, { Circle, Polyline } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Card, PrimaryButton, tapFeedback } from "@/components/ui";
@@ -18,7 +20,54 @@ import {
 } from "@/lib/moveEngine";
 import { RunKind } from "@/lib/types";
 
+interface Coord { lat: number; lng: number }
+
 const KIND_ORDER: RunKind[] = ["recovery", "easy", "zone2", "long", "tempo", "intervall"];
+const MAP_H = 140;
+const MAP_W = 340;
+const MAP_PAD = 18;
+
+function haversineKm(a: Coord, b: Coord): number {
+  const R = 6371;
+  const dLat = ((b.lat - a.lat) * Math.PI) / 180;
+  const dLng = ((b.lng - a.lng) * Math.PI) / 180;
+  const ha =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((a.lat * Math.PI) / 180) *
+      Math.cos((b.lat * Math.PI) / 180) *
+      Math.sin(dLng / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(ha), Math.sqrt(1 - ha));
+}
+
+function computeSvgPoints(pts: Coord[]): {
+  polyline: string;
+  firstX: number; firstY: number;
+  lastX: number; lastY: number;
+} | null {
+  if (pts.length < 2) return null;
+  const lats = pts.map((p) => p.lat);
+  const lngs = pts.map((p) => p.lng);
+  const minLat = Math.min(...lats), maxLat = Math.max(...lats);
+  const minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
+  const rLat = maxLat - minLat || 1e-4;
+  const rLng = maxLng - minLng || 1e-4;
+  const scale = Math.min((MAP_W - MAP_PAD * 2) / rLng, (MAP_H - MAP_PAD * 2) / rLat);
+  const usedW = rLng * scale;
+  const usedH = rLat * scale;
+  const ox = MAP_PAD + (MAP_W - MAP_PAD * 2 - usedW) / 2;
+  const oy = MAP_PAD + (MAP_H - MAP_PAD * 2 - usedH) / 2;
+  const project = (p: Coord) => ({
+    x: ox + (p.lng - minLng) * scale,
+    y: oy + usedH - (p.lat - minLat) * scale,
+  });
+  const projected = pts.map(project);
+  return {
+    polyline: projected.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" "),
+    firstX: projected[0].x, firstY: projected[0].y,
+    lastX: projected[projected.length - 1].x,
+    lastY: projected[projected.length - 1].y,
+  };
+}
 
 export default function RunPlayerScreen() {
   const c = useColors();
@@ -30,21 +79,34 @@ export default function RunPlayerScreen() {
   const initialKind: RunKind =
     params.kind && KIND_ORDER.includes(params.kind as RunKind) ? (params.kind as RunKind) : "easy";
   const [kind, setKind] = useState<RunKind>(initialKind);
-
   const paces = useMemo(() => runPaces(today, history), [today, history]);
 
   const [phase, setPhase] = useState<"ready" | "running" | "paused" | "finish">("ready");
-  const [elapsed, setElapsed] = useState(0); // seconds
-  const [distance, setDistance] = useState(0); // km
+  const [elapsed, setElapsed] = useState(0);
+  const [distance, setDistance] = useState(0);
   const [pace, setPace] = useState(paces[initialKind]);
   const [splits, setSplits] = useState<number[]>([]);
-  const lastSplitMark = useRef(0); // elapsed seconds at last completed km
+  const lastSplitMark = useRef(0);
 
   const [rpe, setRpe] = useState(6);
   const [feeling, setFeeling] = useState(3);
 
-  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [waypoints, setWaypoints] = useState<Coord[]>([]);
+  const [gpsGranted, setGpsGranted] = useState<boolean | null>(null);
+  const locSubRef = useRef<Location.LocationSubscription | null>(null);
+  const gpsDistRef = useRef(0);
+  const elapsedRef = useRef(0);
 
+  useEffect(() => {
+    if (Platform.OS === "web") { setGpsGranted(false); return; }
+    Location.requestForegroundPermissionsAsync()
+      .then(({ status }) => setGpsGranted(status === "granted"))
+      .catch(() => setGpsGranted(false));
+  }, []);
+
+  useEffect(() => { elapsedRef.current = elapsed; }, [elapsed]);
+
+  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   useEffect(() => {
     if (phase === "running") {
       timer.current = setInterval(() => {
@@ -52,25 +114,69 @@ export default function RunPlayerScreen() {
           const next = prev + 1;
           const p = simulatePace(kind, next, paces);
           setPace(p);
-          setDistance((d) => {
-            const nd = d + 1 / p; // km gained this second
-            const prevKm = Math.floor(d);
-            const newKm = Math.floor(nd);
-            if (newKm > prevKm) {
-              const splitTime = next - lastSplitMark.current;
-              lastSplitMark.current = next;
-              setSplits((s) => [...s, splitTime]);
-            }
-            return nd;
-          });
+          if (!gpsGranted) {
+            setDistance((d) => {
+              const nd = d + 1 / p;
+              const prevKm = Math.floor(d);
+              const newKm = Math.floor(nd);
+              if (newKm > prevKm) {
+                const splitTime = next - lastSplitMark.current;
+                lastSplitMark.current = next;
+                setSplits((s) => [...s, splitTime]);
+              }
+              return nd;
+            });
+          }
           return next;
         });
       }, 1000);
     }
+    return () => { if (timer.current) clearInterval(timer.current); };
+  }, [phase, kind, paces, gpsGranted]);
+
+  useEffect(() => {
+    if (phase !== "running" || !gpsGranted || Platform.OS === "web") {
+      locSubRef.current?.remove();
+      locSubRef.current = null;
+      return;
+    }
+    let cancelled = false;
+    Location.watchPositionAsync(
+      { accuracy: Location.Accuracy.BestForNavigation, distanceInterval: 5, timeInterval: 3000 },
+      (loc) => {
+        const coord: Coord = { lat: loc.coords.latitude, lng: loc.coords.longitude };
+        setWaypoints((prev) => {
+          if (prev.length > 0) {
+            const delta = haversineKm(prev[prev.length - 1], coord);
+            gpsDistRef.current += delta;
+            const prevKm = Math.floor(gpsDistRef.current - delta);
+            const newKm = Math.floor(gpsDistRef.current);
+            if (newKm > prevKm) {
+              const splitTime = elapsedRef.current - lastSplitMark.current;
+              lastSplitMark.current = elapsedRef.current;
+              setSplits((s) => [...s, splitTime]);
+            }
+            setDistance(parseFloat(gpsDistRef.current.toFixed(3)));
+          }
+          return [...prev, coord];
+        });
+      },
+    )
+      .then((sub) => { if (cancelled) sub.remove(); else locSubRef.current = sub; })
+      .catch(() => {});
     return () => {
-      if (timer.current) clearInterval(timer.current);
+      cancelled = true;
+      locSubRef.current?.remove();
+      locSubRef.current = null;
     };
-  }, [phase, kind, paces]);
+  }, [phase, gpsGranted]);
+
+  useEffect(() => {
+    if (phase === "paused") {
+      locSubRef.current?.remove();
+      locSubRef.current = null;
+    }
+  }, [phase]);
 
   const hr = paceToHr(pace, paces, today.restingHR);
   const meta = RUN_KIND_META[kind];
@@ -78,6 +184,8 @@ export default function RunPlayerScreen() {
 
   const stop = () => {
     if (timer.current) clearInterval(timer.current);
+    locSubRef.current?.remove();
+    locSubRef.current = null;
     setPhase("finish");
   };
 
@@ -102,14 +210,32 @@ export default function RunPlayerScreen() {
 
   const bottomPad = (Platform.OS === "web" ? 40 : insets.bottom) + 24;
 
-  // ---------- READY ----------
   if (phase === "ready") {
     return (
       <View style={{ flex: 1, backgroundColor: c.background }}>
         <Stack.Screen options={{ title: "Lauf" }} />
         <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: bottomPad + 80 }} showsVerticalScrollIndicator={false}>
           <Text style={[styles.title, { color: c.ink }]}>Lauf vorbereiten</Text>
-          <Text style={[styles.sub, { color: c.secondary }]}>Wähle deinen Lauftyp — Zielpace kommt aus deiner geschätzten VO₂max.</Text>
+          <Text style={[styles.sub, { color: c.secondary }]}>
+            Wähle deinen Lauftyp — Zielpace kommt aus deiner geschätzten VO₂max.
+          </Text>
+
+          {Platform.OS !== "web" && (
+            <View style={[styles.gpsHint, { borderColor: c.border, backgroundColor: c.surface }]}>
+              <Feather
+                name={gpsGranted === null ? "loader" : gpsGranted ? "map-pin" : "map"}
+                size={13}
+                color={gpsGranted ? c.ink : c.tertiary}
+              />
+              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: gpsGranted ? c.ink : c.tertiary }}>
+                {gpsGranted === null
+                  ? "GPS-Berechtigung wird angefragt…"
+                  : gpsGranted
+                  ? "GPS aktiv — Route wird aufgezeichnet"
+                  : "GPS nicht verfügbar — simulierter Modus"}
+              </Text>
+            </View>
+          )}
 
           <View style={{ gap: 10, marginTop: 18 }}>
             {KIND_ORDER.map((k) => {
@@ -118,11 +244,7 @@ export default function RunPlayerScreen() {
               return (
                 <Pressable
                   key={k}
-                  onPress={() => {
-                    tapFeedback();
-                    setKind(k);
-                    setPace(paces[k]);
-                  }}
+                  onPress={() => { tapFeedback(); setKind(k); setPace(paces[k]); }}
                   style={[styles.kindRow, { backgroundColor: active ? c.ink : c.surface, borderColor: active ? c.ink : c.border, borderRadius: c.radius }]}
                 >
                   <View style={{ flex: 1 }}>
@@ -149,24 +271,48 @@ export default function RunPlayerScreen() {
           ) : null}
 
           <View style={{ height: 20 }} />
-          <PrimaryButton label="Lauf starten" icon="play" onPress={() => { tapFeedback(); lastSplitMark.current = 0; setPhase("running"); }} />
+          <PrimaryButton
+            label="Lauf starten"
+            icon="play"
+            onPress={() => {
+              tapFeedback();
+              gpsDistRef.current = 0;
+              lastSplitMark.current = 0;
+              setWaypoints([]);
+              setSplits([]);
+              setDistance(0);
+              setElapsed(0);
+              setPhase("running");
+            }}
+          />
         </ScrollView>
       </View>
     );
   }
 
-  // ---------- FINISH ----------
   if (phase === "finish") {
+    const svgData = computeSvgPoints(waypoints);
     return (
       <View style={{ flex: 1, backgroundColor: c.background }}>
         <Stack.Screen options={{ title: "Lauf beenden", headerBackVisible: false }} />
         <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: bottomPad + 60 }} showsVerticalScrollIndicator={false}>
           <Text style={[styles.title, { color: c.ink }]}>Geschafft</Text>
+
+          {svgData ? (
+            <View style={[styles.map, { backgroundColor: c.surfaceSunken, borderColor: c.border, borderRadius: c.radiusLg, overflow: "hidden", marginBottom: 4 }]}>
+              <Svg width={MAP_W} height={MAP_H}>
+                <Polyline points={svgData.polyline} fill="none" stroke={c.ink} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
+                <Circle cx={svgData.firstX} cy={svgData.firstY} r={4} fill={c.ink} opacity={0.35} />
+                <Circle cx={svgData.lastX} cy={svgData.lastY} r={6} fill={c.ink} />
+              </Svg>
+            </View>
+          ) : null}
+
           <Card style={{ marginTop: 16, flexDirection: "row", flexWrap: "wrap" }}>
             <Stat label="Distanz" value={`${distance.toFixed(2)} km`} c={c} />
             <Stat label="Zeit" value={fmtClock(elapsed)} c={c} />
             <Stat label="Ø Pace" value={`${fmtPace(distance > 0 ? elapsed / distance : pace)}/km`} c={c} />
-            <Stat label="Typ" value={meta.short} c={c} />
+            <Stat label={gpsGranted ? "GPS" : "Typ"} value={gpsGranted ? "Aktiv" : meta.short} c={c} />
           </Card>
 
           <Text style={[styles.label, { color: c.ink }]}>Anstrengung (RPE)</Text>
@@ -184,20 +330,40 @@ export default function RunPlayerScreen() {
     );
   }
 
-  // ---------- RUNNING / PAUSED ----------
+  const svgLive = computeSvgPoints(waypoints);
+
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
       <Stack.Screen options={{ title: meta.label, headerBackVisible: false }} />
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: bottomPad }} showsVerticalScrollIndicator={false}>
-        {/* Route placeholder */}
-        <View style={[styles.map, { backgroundColor: c.surfaceSunken, borderColor: c.border, borderRadius: c.radiusLg }]}>
-          <Feather name="map" size={28} color={c.tertiary} />
-          <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.tertiary, marginTop: 6 }}>Route (Demo · kein GPS)</Text>
+
+        <View style={[styles.map, { backgroundColor: c.surfaceSunken, borderColor: c.border, borderRadius: c.radiusLg, overflow: "hidden" }]}>
+          {svgLive ? (
+            <Svg width={MAP_W} height={MAP_H}>
+              <Polyline
+                points={svgLive.polyline}
+                fill="none"
+                stroke={c.ink}
+                strokeWidth={2.5}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              />
+              <Circle cx={svgLive.firstX} cy={svgLive.firstY} r={4} fill={c.ink} opacity={0.35} />
+              <Circle cx={svgLive.lastX} cy={svgLive.lastY} r={6} fill={c.ink} />
+            </Svg>
+          ) : (
+            <View style={{ alignItems: "center", justifyContent: "center", flex: 1 }}>
+              <Feather name="map-pin" size={24} color={c.tertiary} />
+              <Text style={{ fontFamily: "Inter_500Medium", fontSize: 11, color: c.tertiary, marginTop: 6 }}>
+                {gpsGranted ? "GPS-Signal wird gesucht…" : "Simulierter Modus · kein GPS"}
+              </Text>
+            </View>
+          )}
         </View>
 
         <Text style={[styles.bigClock, { color: c.ink }]}>{fmtClock(elapsed)}</Text>
         <Text style={{ textAlign: "center", fontFamily: "Inter_500Medium", fontSize: 13, color: c.tertiary, marginTop: -2 }}>
-          {meta.label} · Ziel {fmtPace(paces[kind])}/km
+          {meta.label} · Ziel {fmtPace(paces[kind])}/km{gpsGranted ? " · GPS ●" : ""}
         </Text>
 
         <Card style={{ marginTop: 20, flexDirection: "row", flexWrap: "wrap" }}>
@@ -214,7 +380,9 @@ export default function RunPlayerScreen() {
               {splits.map((s, i) => (
                 <View key={i} style={{ flexDirection: "row", justifyContent: "space-between" }}>
                   <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.secondary }}>km {i + 1}</Text>
-                  <Text style={{ fontFamily: "Inter_700Bold", fontSize: 13, color: c.ink, fontVariant: ["tabular-nums"] }}>{fmtPace(s)}/km</Text>
+                  <Text style={{ fontFamily: "Inter_700Bold", fontSize: 13, color: c.ink, fontVariant: ["tabular-nums"] }}>
+                    {fmtPace(s)}/km
+                  </Text>
                 </View>
               ))}
             </View>
@@ -227,9 +395,14 @@ export default function RunPlayerScreen() {
             style={[styles.ctrl, { borderColor: c.borderStrong, backgroundColor: c.surface }]}
           >
             <Feather name={phase === "running" ? "pause" : "play"} size={20} color={c.ink} />
-            <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: c.ink }}>{phase === "running" ? "Pause" : "Weiter"}</Text>
+            <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: c.ink }}>
+              {phase === "running" ? "Pause" : "Weiter"}
+            </Text>
           </Pressable>
-          <Pressable onPress={() => { tapFeedback(); stop(); }} style={[styles.ctrl, { backgroundColor: c.ink, borderColor: c.ink }]}>
+          <Pressable
+            onPress={() => { tapFeedback(); stop(); }}
+            style={[styles.ctrl, { backgroundColor: c.ink, borderColor: c.ink }]}
+          >
             <Feather name="square" size={18} color="#fff" />
             <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: "#fff" }}>Stopp</Text>
           </Pressable>
@@ -271,9 +444,10 @@ const styles = StyleSheet.create({
   title: { fontFamily: "Inter_700Bold", fontSize: 28, letterSpacing: -0.5 },
   sub: { fontFamily: "Inter_400Regular", fontSize: 14, marginTop: 6, lineHeight: 20 },
   label: { fontFamily: "Inter_600SemiBold", fontSize: 14, marginTop: 22 },
+  gpsHint: { flexDirection: "row", alignItems: "center", gap: 8, borderWidth: StyleSheet.hairlineWidth, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 12, marginTop: 14 },
   kindRow: { flexDirection: "row", alignItems: "center", gap: 10, padding: 16, borderWidth: StyleSheet.hairlineWidth },
   gate: { flexDirection: "row", gap: 8, alignItems: "flex-start", borderWidth: 1, borderRadius: 12, padding: 12, marginTop: 16 },
-  map: { height: 130, alignItems: "center", justifyContent: "center", borderWidth: StyleSheet.hairlineWidth },
+  map: { height: MAP_H, borderWidth: StyleSheet.hairlineWidth },
   bigClock: { fontFamily: "Inter_700Bold", fontSize: 64, textAlign: "center", letterSpacing: -2, marginTop: 24, fontVariant: ["tabular-nums"] },
   ctrl: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 16, borderRadius: 16, borderWidth: 1 },
   scaleChip: { width: 44, height: 44, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, alignItems: "center", justifyContent: "center" },

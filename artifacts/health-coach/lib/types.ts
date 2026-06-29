@@ -1282,6 +1282,18 @@ export interface LabPoint {
   value: number;
 }
 
+/** A manually entered real lab/blood-test result from the user. */
+export interface LabEntry {
+  id: string;
+  /** Matches a known lab metric key or any custom name. */
+  key: string;
+  label: string;
+  unit: string;
+  value: number;
+  /** ISO date YYYY-MM-DD */
+  date: string;
+}
+
 /**
  * A single Lab Timeline metric: definition + its full (90-day) series.
  * `derived` flags deterministic demo lab/body values that are NOT real

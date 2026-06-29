@@ -157,6 +157,7 @@ import {
   RunSession,
   ScoreResult,
   SessionRating,
+  LabEntry,
   Trip,
   UserProfile,
   WalletEntry,
@@ -301,6 +302,9 @@ interface FoodLoopState {
   removeWorkoutSession: (id: string) => void;
   logRunSession: (r: Omit<RunSession, "id" | "at" | "date">) => void;
   removeRunSession: (id: string) => void;
+  labEntries: LabEntry[];
+  addLabEntry: (e: Omit<LabEntry, "id">) => void;
+  removeLabEntry: (id: string) => void;
   completeProtocol: (
     c: Omit<PillarProtocolCompletion, "id" | "at" | "date">,
   ) => void;
@@ -490,6 +494,7 @@ interface Persisted {
   selectedTier: EntitlementTier;
   subscriptionStatus: SubscriptionStatus;
   isTestPlan: boolean;
+  labEntries?: LabEntry[];
 }
 
 // München city centre — fallback used for the Connect map, partner data, and
@@ -516,6 +521,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const [weightLogs, setWeightLogs] = useState<WeightLog[]>([]);
   const [workoutSessions, setWorkoutSessions] = useState<WorkoutSession[]>([]);
   const [runSessions, setRunSessions] = useState<RunSession[]>([]);
+  const [labEntries, setLabEntries] = useState<LabEntry[]>([]);
   const [runActivities, setRunActivitiesState] = useState<RunActivity[]>(demoRunActivities);
   const [runningPlan, setRunningPlanState] = useState<RunningPlan | null>(demoRunningPlan);
   const [runningGoal, setRunningGoalState] = useState<RunningGoal | null>(demoRunningGoal);
@@ -1005,6 +1011,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           if (p.weightLogs?.length) setWeightLogs(p.weightLogs);
           if (p.workoutSessions?.length) setWorkoutSessions(p.workoutSessions);
           if (p.runSessions?.length) setRunSessions(p.runSessions);
+          if (p.labEntries?.length) setLabEntries(p.labEntries);
           // Key-presence guards: restores null/empty values explicitly set by
           // the user (e.g. setRunningPlan(null) must survive a reload).
           if ("runActivities" in p) setRunActivitiesState(p.runActivities ?? demoRunActivities);
@@ -1151,6 +1158,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         weightLogs,
         workoutSessions,
         runSessions,
+        labEntries,
         runActivities,
         runningPlan,
         runningGoal,
@@ -1179,7 +1187,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ ...data, _localUpdatedAt: now })).catch(() => {});
       setLastPersistAt(now);
     },
-    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealFavorites, fuelIntakes, weightLogs, workoutSessions, runSessions, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, selectedTier, subscriptionStatus, isTestPlan],
+    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealFavorites, fuelIntakes, weightLogs, workoutSessions, runSessions, labEntries, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, selectedTier, subscriptionStatus, isTestPlan],
   );
 
   const submitCheckin = useCallback(
@@ -1454,6 +1462,28 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       setRunSessions((prev) => {
         const next = prev.filter((x) => x.id !== id);
         persist({ runSessions: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  const addLabEntry = useCallback(
+    (e: Omit<LabEntry, "id">) => {
+      setLabEntries((prev) => {
+        const next = [...prev, { ...e, id: Math.random().toString(36).slice(2, 10) }];
+        persist({ labEntries: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  const removeLabEntry = useCallback(
+    (id: string) => {
+      setLabEntries((prev) => {
+        const next = prev.filter((x) => x.id !== id);
+        persist({ labEntries: next });
         return next;
       });
     },
@@ -2455,6 +2485,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       weightLogs: typeof weightLogs;
       workoutSessions: typeof workoutSessions;
       runSessions: typeof runSessions;
+      labEntries: typeof labEntries;
       runActivities: typeof runActivities;
       runningPlan: typeof runningPlan;
       runningGoal: typeof runningGoal;
@@ -2534,6 +2565,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       if (has("weightLogs")) setWeightLogs(parsed.weightLogs ?? []);
       if (has("workoutSessions")) setWorkoutSessions(parsed.workoutSessions ?? []);
       if (has("runSessions")) setRunSessions(parsed.runSessions ?? []);
+      if (has("labEntries")) setLabEntries(parsed.labEntries ?? []);
       if (has("runActivities"))
         setRunActivitiesState(parsed.runActivities ?? demoRunActivities);
       if (has("runningPlan"))
@@ -2824,6 +2856,9 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     removeWorkoutSession,
     logRunSession,
     removeRunSession,
+    labEntries,
+    addLabEntry,
+    removeLabEntry,
     completeProtocol,
     removeProtocolCompletion,
     startRehabCase,
