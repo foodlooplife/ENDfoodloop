@@ -121,11 +121,11 @@ export default function HomeScreen() {
             <Text style={[s.eyebrow, { color: c.tertiary }]}>{eyebrowLabel()}</Text>
           </View>
           <Pressable
-            onPress={() => navigate("/checkin")}
+            onPress={() => navigate("/profile")}
             onPressIn={tapFeedback}
             style={[s.avatar, { backgroundColor: c.surfaceSunken, borderColor: c.border }]}
             accessibilityRole="button"
-            accessibilityLabel="Check-in"
+            accessibilityLabel="Profil öffnen"
           >
             <Text style={[s.avatarText, { color: c.ink }]}>
               {initialsFrom(displayName)}

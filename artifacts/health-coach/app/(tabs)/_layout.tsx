@@ -29,9 +29,9 @@ function NativeTabLayout() {
         <Icon sf={{ default: "sparkles", selected: "sparkles" }} />
         <Label>Coach</Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="profile">
-        <Icon sf={{ default: "person", selected: "person.fill" }} />
-        <Label>Profil</Label>
+      <NativeTabs.Trigger name="shop">
+        <Icon sf={{ default: "bag", selected: "bag.fill" }} />
+        <Label>Shop</Label>
       </NativeTabs.Trigger>
     </NativeTabs>
   );
@@ -105,12 +105,13 @@ function ClassicTabLayout() {
         }}
       />
       <Tabs.Screen
-        name="profile"
+        name="shop"
         options={{
-          title: "Profil",
-          tabBarIcon: ({ color }) => icon("person", "user", color),
+          title: "Shop",
+          tabBarIcon: ({ color }) => icon("bag", "shopping-bag", color),
         }}
       />
+      <Tabs.Screen name="profile" options={{ href: null }} />
       <Tabs.Screen name="pillars" options={{ href: null }} />
       <Tabs.Screen name="community" options={{ href: null }} />
     </Tabs>

@@ -1,5 +1,5 @@
 import { Feather } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { router, useRouter } from "expo-router";
 import React, { useMemo, useState } from "react";
 import {
   Platform,
@@ -27,7 +27,7 @@ import {
 } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { shopPersonalizationConsentGranted } from "@/lib/consentGates";
-import { getActiveRefillReminders, RefillReminder } from "@/lib/refillEngine";
+import { getActiveRefillReminders } from "@/lib/refillEngine";
 import {
   PillarKey,
   PRODUCT_CATEGORIES,
@@ -65,6 +65,8 @@ const TIER_LABEL: Record<ProductTierAccess, string> = {
 export default function ShopScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
+  const nav = useRouter();
+  const canGoBack = nav.canGoBack();
   const {
     cart,
     addToCart,
@@ -128,14 +130,18 @@ export default function ShopScreen() {
       >
         {/* Top bar */}
         <View style={styles.topBar}>
-          <Pressable
-            onPress={() => router.back()}
-            hitSlop={10}
-            style={styles.back}
-          >
-            <Feather name="chevron-left" size={22} color={c.ink} />
-            <Text style={[styles.backTxt, { color: c.ink }]}>Zurück</Text>
-          </Pressable>
+          {canGoBack ? (
+            <Pressable
+              onPress={() => nav.back()}
+              hitSlop={10}
+              style={styles.back}
+            >
+              <Feather name="chevron-left" size={22} color={c.ink} />
+              <Text style={[styles.backTxt, { color: c.ink }]}>Zurück</Text>
+            </Pressable>
+          ) : (
+            <View />
+          )}
           <Pressable
             onPress={() => setCartOpen(true)}
             hitSlop={10}
@@ -312,7 +318,6 @@ export default function ShopScreen() {
                     </View>
                   ) : null}
 
-                  {/* Tier lock */}
                   {locked ? (
                     <View
                       style={[
@@ -340,7 +345,6 @@ export default function ShopScreen() {
                     {b.description}
                   </Text>
 
-                  {/* Pillar pills */}
                   <View style={styles.bundlePillars}>
                     {b.pillars.map((pk) => (
                       <View
@@ -389,7 +393,6 @@ export default function ShopScreen() {
         {/* Tab: Catalog */}
         {activeTab === "catalog" ? (
           <>
-            {/* Category filter */}
             <View style={{ height: 16 }} />
             <ScrollView
               horizontal
@@ -448,7 +451,6 @@ export default function ShopScreen() {
                       : undefined
                   }
                 >
-                  {/* Tier lock badge on row */}
                   {p.tierAccess && p.tierAccess !== "free" ? (
                     <View style={[styles.rowTierBadge, { backgroundColor: c.surfaceSunken }]}>
                       <Feather name="lock" size={10} color={c.tertiary} />
