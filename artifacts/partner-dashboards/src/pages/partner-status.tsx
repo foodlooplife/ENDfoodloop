@@ -1,4 +1,4 @@
-import { useSearch } from "wouter";
+import { useSearch, useLocation } from "wouter";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { useUser } from "@clerk/react";
@@ -79,6 +79,7 @@ export default function PartnerStatusPage() {
   const id = params.get("id");
 
   const { isLoaded, isSignedIn } = useUser();
+  const [, setLocation] = useLocation();
 
   const { data: application, isLoading } = useGetMyPartnerApplication({
     query: {
@@ -95,7 +96,44 @@ export default function PartnerStatusPage() {
   const isApproved = statusKey === "approved";
   const referenceId = application?.id ?? id;
 
-  if (!isLoaded || isLoading) {
+  if (!isLoaded) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-gray-400 text-sm animate-pulse">Wird geladen …</div>
+      </div>
+    );
+  }
+
+  if (!isSignedIn) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="max-w-sm mx-auto px-4 py-20 text-center">
+          <div className="w-16 h-16 rounded-full border-2 border-black flex items-center justify-center text-2xl mx-auto mb-6">
+            🔒
+          </div>
+          <h1 className="text-xl font-bold tracking-tight mb-2">
+            Anmeldung erforderlich
+          </h1>
+          <p className="text-gray-500 text-sm mb-8">
+            Bitte melde dich an, um den Status deiner Bewerbung zu sehen.
+          </p>
+          <Button
+            className="bg-black text-white hover:bg-gray-800 w-full"
+            onClick={() => {
+              const returnTo = encodeURIComponent(
+                window.location.pathname + window.location.search,
+              );
+              setLocation(`/sign-in?redirect_url=${returnTo}`);
+            }}
+          >
+            Jetzt anmelden
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (isLoading) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-gray-400 text-sm animate-pulse">Wird geladen …</div>
