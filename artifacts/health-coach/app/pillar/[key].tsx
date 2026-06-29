@@ -23,6 +23,7 @@ import {
   FeatureSection,
   RangeMeter,
   SegmentedTabs,
+  Sparkline,
   StackedBar,
   StatGrid,
   StatusPill,
@@ -121,6 +122,7 @@ import {
   MetricBreakdown,
   PillarKey,
   Protocol,
+  RunActivity,
   RunSession,
   RunningGoalType,
   RunningWorkout,
@@ -768,6 +770,7 @@ function MoveFeatures({
     setRunningPlan,
     setRunningGoal,
     logRunSession,
+    addRunActivity,
     score,
   } = useFoodLoop();
 
@@ -785,6 +788,8 @@ function MoveFeatures({
   const [selectedGoalType, setSelectedGoalType] = useState<RunningGoalType>(
     runningGoal?.type ?? "10k",
   );
+  const [selectedLevel, setSelectedLevel] = useState<"Einsteiger" | "Fortgeschritten" | "Athlet">("Fortgeschritten");
+  const [daysPerWeek, setDaysPerWeek] = useState(3);
 
   // --- Legacy quick-plan selector (kept for the "free run" chips) ---
   const [planId, setPlanId] = useState<RunPlanId>("10k");
@@ -812,18 +817,37 @@ function MoveFeatures({
     ? runningPlan.workouts.filter((w) => w.week === planWeek)
     : [];
 
-  // Helper: mark a workout as done (feeds rewards via logRunSession)
+  // Helper: mark a workout as done.
+  // Writes to BOTH runSessions (score feedback loop + rewards) AND
+  // runActivities (dashboard + track-tab read-path).
   const handleCompleteWorkout = (w: RunningWorkout) => {
     tapFeedback();
     const durationMin = w.durationMin ?? Math.round(w.distanceKm * 6);
+    const avgPace = w.targetPaceSecPerKm ?? 360;
+    const load = Math.round(durationMin * 1.0);
+    // Feed rewards engine via logRunSession (completed: true → "workout" rule)
     logRunSession({
       kind: w.kind,
       distanceKm: w.distanceKm,
       durationMin,
-      avgPaceSecPerKm: w.targetPaceSecPerKm ?? 360,
-      load: Math.round(durationMin * 1.0),
+      avgPaceSecPerKm: avgPace,
+      load,
       completed: true,
     });
+    // Feed dashboard/track read-path via addRunActivity
+    const activity: RunActivity = {
+      id: `ra-complete-${w.id}-${Date.now()}`,
+      date: today.date,
+      kind: w.kind,
+      distanceKm: w.distanceKm,
+      durationSec: durationMin * 60,
+      avgPaceSecPerKm: avgPace,
+      load,
+      planId: runningPlan?.id,
+      workoutId: w.id,
+      at: Date.now(),
+    };
+    addRunActivity(activity);
   };
 
   // Helper: save running goal + generate plan
@@ -884,6 +908,51 @@ function MoveFeatures({
               <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.secondary, marginTop: 4, lineHeight: 18 }}>
                 {adaptedWorkout.description}
               </Text>
+              {/* Ziel-HRZ + Pace-Bereich */}
+              <View style={[styles.rowBetween, { marginTop: 8 }]}>
+                <View style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
+                  <Feather name="heart" size={13} color={c.secondary} />
+                  <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.secondary }}>
+                    {RUN_KIND_META[adaptedWorkout.kind].zone}
+                  </Text>
+                </View>
+                {adaptedWorkout.targetPaceSecPerKm ? (
+                  <View style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
+                    <Feather name="zap" size={13} color={c.secondary} />
+                    <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.secondary }}>
+                      Ziel: {fmtPace(adaptedWorkout.targetPaceSecPerKm)}/km
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+              {/* Warmup / Hauptteil / Cooldown */}
+              <View style={{ gap: 4, marginTop: 8 }}>
+                {(["Aufwärmen", "Hauptteil", "Abkühlen"] as const).map((phase, i) => {
+                  const mins = i === 0
+                    ? (adaptedWorkout.warmupMin ?? 8)
+                    : i === 2
+                    ? (adaptedWorkout.cooldownMin ?? 5)
+                    : (adaptedWorkout.durationMin ?? Math.round(adaptedWorkout.distanceKm * 6))
+                      - (adaptedWorkout.warmupMin ?? 8)
+                      - (adaptedWorkout.cooldownMin ?? 5);
+                  const desc = i === 0
+                    ? "Lockeres Joggen, Gelenke aktivieren"
+                    : i === 2
+                    ? "Auslaufen, Dehnen"
+                    : `${RUN_KIND_META[adaptedWorkout.kind].purpose}`;
+                  return (
+                    <View key={phase} style={{ flexDirection: "row", gap: 10, alignItems: "flex-start" }}>
+                      <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: i === 1 ? c.ink : c.surfaceSunken, alignItems: "center", justifyContent: "center" }}>
+                        <Text style={{ fontFamily: "Inter_700Bold", fontSize: 10, color: i === 1 ? "#fff" : c.secondary }}>{i + 1}</Text>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: c.ink }}>{phase} · {Math.max(1, mins)} Min</Text>
+                        <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary, lineHeight: 16 }}>{desc}</Text>
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
               {adaptResult?.adapted ? (
                 <View style={[styles.gateInline, { borderColor: c.borderStrong }]}>
                   <Feather name="shield" size={13} color={c.ink} />
@@ -1202,6 +1271,84 @@ function MoveFeatures({
           </>
         )}
 
+        {/* 30-day pace trend sparkline */}
+        {(() => {
+          const thirtyDaysAgo = new Date(Date.now() - 30 * 86400_000).toISOString().slice(0, 10);
+          const paceData = runActivities
+            .filter((a) => a.date >= thirtyDaysAgo && a.avgPaceSecPerKm > 0)
+            .sort((a, b) => a.date.localeCompare(b.date))
+            .map((a) => a.avgPaceSecPerKm);
+          if (paceData.length < 2) return null;
+          // Invert so "better pace" (lower sec) = visually higher on chart
+          const invertedForChart = paceData.map((p) => 1 / p);
+          return (
+            <>
+              <Text style={[styles.subLabel, { color: c.ink }]}>Tempo-Trend (30 Tage)</Text>
+              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary, marginBottom: 4 }}>
+                Chartlinie steigt = schneller. Ø {fmtPace(Math.round(paceData.reduce((s, v) => s + v, 0) / paceData.length))}/km
+              </Text>
+              <Sparkline data={invertedForChart} height={64} />
+              <View style={[styles.rowBetween, { marginTop: 4 }]}>
+                <Text style={{ fontFamily: "Inter_400Regular", fontSize: 10, color: c.tertiary }}>
+                  Langsam: {fmtPace(Math.max(...paceData))}/km
+                </Text>
+                <Text style={{ fontFamily: "Inter_400Regular", fontSize: 10, color: c.tertiary }}>
+                  Schnell: {fmtPace(Math.min(...paceData))}/km
+                </Text>
+              </View>
+            </>
+          );
+        })()}
+
+        {/* HRZ-Verteilung (aggregiert aus runActivities) */}
+        {(() => {
+          const zones = [
+            { label: "Z1 Regen.", shade: "#e8e8e8" },
+            { label: "Z2 Aerob", shade: "#c8c8c8" },
+            { label: "Z3 Aerob+", shade: "#a0a0a0" },
+            { label: "Z4 Schwelle", shade: "#686868" },
+            { label: "Z5 Max", shade: "#1a1a1a" },
+          ];
+          let z = [0, 0, 0, 0, 0];
+          let hasData = false;
+          runActivities.forEach((a) => {
+            if (a.hrZoneDistribution && a.hrZoneDistribution.length === 5) {
+              a.hrZoneDistribution.forEach((d, i) => { z[i] += d.pct; });
+              hasData = true;
+            }
+          });
+          if (!hasData) {
+            // Estimate from kind distribution
+            runActivities.forEach((a) => {
+              const map: Record<string, number[]> = {
+                recovery: [50, 40, 8, 2, 0],
+                easy: [20, 60, 15, 4, 1],
+                zone2: [5, 75, 15, 4, 1],
+                long: [10, 65, 20, 4, 1],
+                tempo: [5, 15, 30, 45, 5],
+                intervall: [3, 10, 15, 30, 42],
+              };
+              const dist = map[a.kind] ?? [20, 40, 20, 15, 5];
+              dist.forEach((v, i) => { z[i] += v; });
+              hasData = true;
+            });
+          }
+          if (!hasData) return null;
+          const total = z.reduce((s, v) => s + v, 0) || 1;
+          const segments = zones.map((zone, i) => ({
+            label: zone.label,
+            value: z[i],
+            shade: zone.shade,
+            sub: `${Math.round((z[i] / total) * 100)} %`,
+          }));
+          return (
+            <>
+              <Text style={[styles.subLabel, { color: c.ink }]}>HF-Zonenverteilung</Text>
+              <StackedBar segments={segments} />
+            </>
+          );
+        })()}
+
         {/* Recent activities */}
         {dashboard.recentActivities.length > 0 && (
           <>
@@ -1374,9 +1521,61 @@ function MoveFeatures({
                 </Pressable>
               );
             })}
+
+            {/* Level-Einschätzung */}
+            <Text style={[styles.subLabel, { color: c.ink, marginTop: 8, marginBottom: 0 }]}>Dein Niveau</Text>
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              {(["Einsteiger", "Fortgeschritten", "Athlet"] as const).map((lvl) => {
+                const active = selectedLevel === lvl;
+                return (
+                  <Pressable
+                    key={lvl}
+                    onPress={() => { tapFeedback(); setSelectedLevel(lvl); }}
+                    style={{
+                      flex: 1,
+                      paddingVertical: 10,
+                      paddingHorizontal: 6,
+                      borderRadius: c.radius,
+                      borderWidth: 1,
+                      borderColor: active ? c.ink : c.border,
+                      backgroundColor: active ? c.ink : c.surface,
+                      alignItems: "center",
+                    }}
+                  >
+                    <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 11, color: active ? "#fff" : c.ink, textAlign: "center" }}>{lvl}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {/* Tage pro Woche */}
+            <Text style={[styles.subLabel, { color: c.ink, marginTop: 8, marginBottom: 0 }]}>Trainingstage / Woche</Text>
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              {[2, 3, 4, 5].map((d) => {
+                const active = daysPerWeek === d;
+                return (
+                  <Pressable
+                    key={d}
+                    onPress={() => { tapFeedback(); setDaysPerWeek(d); }}
+                    style={{
+                      flex: 1,
+                      paddingVertical: 10,
+                      borderRadius: c.radius,
+                      borderWidth: 1,
+                      borderColor: active ? c.ink : c.border,
+                      backgroundColor: active ? c.ink : c.surface,
+                      alignItems: "center",
+                    }}
+                  >
+                    <Text style={{ fontFamily: "Inter_700Bold", fontSize: 15, color: active ? "#fff" : c.ink }}>{d}</Text>
+                    <Text style={{ fontFamily: "Inter_400Regular", fontSize: 10, color: active ? "rgba(255,255,255,0.7)" : c.tertiary }}>Tage</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
           </ScrollView>
           <View style={[styles.sheetFooter, { borderTopColor: c.border, backgroundColor: c.background }]}>
-            <Callout icon="cpu" text={`Plan wird für ${GOAL_META[selectedGoalType].label} generiert — Score-gesteuert, adaptiert an deine Erholung.`} />
+            <Callout icon="cpu" text={`${GOAL_META[selectedGoalType].label} · ${selectedLevel} · ${daysPerWeek} Tage/Woche — Plan wird Score-gesteuert generiert.`} />
             <Pressable onPress={handleSaveGoal} style={[styles.inlineCta, { backgroundColor: c.ink, marginTop: 12 }]}>
               <Feather name="check" size={15} color="#fff" />
               <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: "#fff" }}>Ziel speichern & Plan generieren</Text>
