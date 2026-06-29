@@ -32,8 +32,10 @@ import {
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
+type CompletenessItem = { label: string; key: string; ok: boolean };
+
 type ProfileWithCompleteness = PartnerProfile & {
-  completeness: { score: number; total: number; missing: string[] };
+  completeness: { score: number; total: number; items: CompletenessItem[] };
 };
 
 // ─── Constants ───────────────────────────────────────────────────────────────
@@ -152,11 +154,11 @@ function ImageUploadButton({
 function CompletenessBar({
   score,
   total,
-  missing,
+  items,
 }: {
   score: number;
   total: number;
-  missing: string[];
+  items: CompletenessItem[];
 }) {
   const pct = Math.round((score / total) * 100);
   const isComplete = score === total;
@@ -170,7 +172,7 @@ function CompletenessBar({
         <span
           className={`text-sm font-bold ${isComplete ? "text-black" : "text-gray-500"}`}
         >
-          {pct} %
+          {score} / {total}
         </span>
       </div>
 
@@ -181,22 +183,26 @@ function CompletenessBar({
         />
       </div>
 
-      {isComplete ? (
-        <div className="flex items-center gap-2 text-sm text-black font-medium">
-          <CheckCircle className="h-4 w-4" />
+      <div className="grid grid-cols-2 gap-x-6 gap-y-2">
+        {items.map((item) => (
+          <div
+            key={item.key}
+            className={`flex items-center gap-2 text-sm ${item.ok ? "text-black font-medium" : "text-gray-400"}`}
+          >
+            {item.ok ? (
+              <CheckCircle className="h-4 w-4 shrink-0" />
+            ) : (
+              <Circle className="h-4 w-4 shrink-0" />
+            )}
+            {item.label}
+          </div>
+        ))}
+      </div>
+
+      {isComplete && (
+        <div className="mt-3 pt-3 border-t border-gray-100 flex items-center gap-2 text-xs text-black font-medium">
+          <CheckCircle className="h-3.5 w-3.5 shrink-0" />
           Profil vollständig — sichtbar im FoodLoop Connect
-        </div>
-      ) : (
-        <div className="space-y-1.5">
-          {missing.map((m) => (
-            <div
-              key={m}
-              className="flex items-center gap-2 text-sm text-gray-500"
-            >
-              <Circle className="h-3.5 w-3.5 shrink-0" />
-              {m} fehlt noch
-            </div>
-          ))}
         </div>
       )}
     </div>
@@ -584,8 +590,13 @@ export default function PartnerProfilePage() {
 
   const completeness = profile.completeness ?? {
     score: 0,
-    total: 5,
-    missing: [],
+    total: 4,
+    items: [
+      { label: "Logo", key: "logo", ok: false },
+      { label: "Beschreibung", key: "bio", ok: false },
+      { label: "Angebote", key: "services", ok: false },
+      { label: "Verfügbarkeit", key: "availability", ok: false },
+    ],
   };
 
   return (
@@ -629,7 +640,7 @@ export default function PartnerProfilePage() {
       <CompletenessBar
         score={completeness.score}
         total={completeness.total}
-        missing={completeness.missing}
+        items={completeness.items}
       />
 
       {/* Logo */}

@@ -54,29 +54,30 @@ function toProfileResponse(app: PartnerApp) {
   };
 }
 
-/** Derive completeness: how many of the 5 key profile sections are filled. */
+/** Derive completeness: how many of the 4 key profile sections are filled. */
 function computeCompleteness(app: PartnerApp): {
   score: number;
   total: number;
-  missing: string[];
+  items: Array<{ label: string; key: string; ok: boolean }>;
 } {
-  const photoUrls = parseJsonArray<string>(app.profilePhotoUrls);
   const services = parseJsonArray<object>(app.profileServices);
   const availability = parseJsonArray<object>(app.profileAvailability);
 
-  const checks: Array<{ label: string; ok: boolean }> = [
-    { label: "Logo", ok: !!app.profileLogoUrl },
-    { label: "Öffentliche Beschreibung", ok: !!app.profilePublicBio?.trim() },
-    { label: "Fotos", ok: photoUrls.length > 0 },
-    { label: "Angebote", ok: services.length > 0 },
-    { label: "Verfügbarkeit", ok: availability.length > 0 },
+  const items: Array<{ label: string; key: string; ok: boolean }> = [
+    { label: "Logo", key: "logo", ok: !!app.profileLogoUrl },
+    {
+      label: "Beschreibung",
+      key: "bio",
+      ok: !!app.profilePublicBio?.trim(),
+    },
+    { label: "Angebote", key: "services", ok: services.length > 0 },
+    { label: "Verfügbarkeit", key: "availability", ok: availability.length > 0 },
   ];
 
-  const done = checks.filter((c) => c.ok);
   return {
-    score: done.length,
-    total: checks.length,
-    missing: checks.filter((c) => !c.ok).map((c) => c.label),
+    score: items.filter((i) => i.ok).length,
+    total: items.length,
+    items,
   };
 }
 
@@ -148,7 +149,6 @@ router.put("/profile", async (req, res) => {
   const willBeComplete = !!(
     (body.logoUrl ?? app.profileLogoUrl) &&
     (body.publicBio ?? app.profilePublicBio)?.trim() &&
-    ((body.photoUrls ?? parseJsonArray(app.profilePhotoUrls)).length > 0) &&
     ((body.services ?? parseJsonArray(app.profileServices)).length > 0) &&
     ((body.availability ?? parseJsonArray(app.profileAvailability)).length > 0)
   );
