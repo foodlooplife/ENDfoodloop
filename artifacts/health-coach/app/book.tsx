@@ -94,6 +94,8 @@ export default function BookScreen() {
     );
   }
 
+  const isRemote = partner.distanceKm === 0 || partner.address.startsWith("Online");
+
   const type = partnerType(partner.category);
   const extraFields = extraFieldsForType(type);
 
@@ -138,8 +140,10 @@ export default function BookScreen() {
         </View>
         <Text style={[styles.confirmTitle, { color: c.ink }]}>Session gebucht</Text>
         <Text style={[styles.confirmBody, { color: c.tertiary }]}>
-          {session.title} bei {partner.name} – {sessionDateLabel(session.dayOffset, true)} um {session.time}.
-          Du findest die Buchung unter „Gebucht".
+          {isRemote
+            ? `Deine Coaching-Session „${session.title}" mit ${partner.name} ist für ${sessionDateLabel(session.dayOffset, true)} um ${session.time} Uhr bestätigt. Den Link erhältst du per E-Mail.`
+            : `${session.title} bei ${partner.name} – ${sessionDateLabel(session.dayOffset, true)} um ${session.time}.`
+          }{" "}Du findest die Buchung unter „Gebucht".
         </Text>
         <Pressable
           onPress={() => router.dismissTo("/(tabs)/discover?sub=gebucht" as never)}
@@ -203,7 +207,7 @@ export default function BookScreen() {
           <Row icon="calendar" label="Datum" value={sessionDateLabel(session.dayOffset, true)} c={c} />
           <Row icon="clock" label="Uhrzeit" value={`${session.time} · ${session.durationMin} Min`} c={c} />
           <Row icon="activity" label="Intensität" value={session.intensity} c={c} />
-          <Row icon="map-pin" label="Ort" value={partner.address} c={c} />
+          <Row icon={isRemote ? "video" : "map-pin"} label="Ort" value={isRemote ? "Online · Flexibel" : partner.address} c={c} />
           <Row icon="credit-card" label="Preis" value={partner.priceEuro === 0 ? "Gratis" : `€${partner.priceEuro}`} c={c} last />
         </View>
 
