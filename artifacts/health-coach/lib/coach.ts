@@ -47,7 +47,23 @@ const CHIP = {
   toConnect: { id: "to-connect", label: "Community & Partner", icon: "users", kind: "route", value: "/discover" } as CoachChip,
   toRehab: { id: "to-rehab", label: "Reha öffnen", icon: "activity", kind: "route", value: "/rehab" } as CoachChip,
   toPillars: { id: "to-pillars", label: "Säulen ansehen", icon: "grid", kind: "route", value: "/pillars" } as CoachChip,
+  toFoodLoopCoach: { id: "to-foodloop-coach", label: "Profil ansehen", icon: "user-check", kind: "route", value: "/partner/foodloop-coaches" } as CoachChip,
 };
+
+/**
+ * Build a "Profil ansehen" chip that deep-links to a specific partner's
+ * Connect profile. Use this wherever the Coach names a concrete partner so
+ * the user can navigate directly to the profile without going via /discover.
+ */
+function partnerChip(partner: PartnerLocation): CoachChip {
+  return {
+    id: `partner-${partner.id}`,
+    label: "Profil ansehen",
+    icon: "user",
+    kind: "route",
+    value: `/partner/${partner.id}`,
+  };
+}
 
 /**
  * Compact, read-only rehab snapshot for the Coach. The Coach explains the
@@ -598,6 +614,12 @@ export function explainProductRecommendation(
     { id: "to-product", label: "Produkt ansehen", icon: "shopping-bag", kind: "route", value: `/product/${product.id}` },
     CHIP.toScore,
   ];
+  // For coaching products (1:1 sessions with a FoodLoop Coach) also offer a
+  // direct link to the FoodLoop Coaches partner profile so the user can browse
+  // available sessions and book without leaving the Connect flow.
+  if (product.partner === "FoodLoop Coaches") {
+    chips.splice(1, 0, CHIP.toFoodLoopCoach);
+  }
 
   return { text: lines.filter((l, i, a) => !(l === "" && a[i - 1] === "")).join("\n"), chips };
 }
@@ -811,7 +833,7 @@ function buildBaseResponse(
         "",
         "Wenn Beschwerden stark sind oder anhalten, sprich bitte mit einer Fachperson.",
       ].join("\n"),
-      chips: [CHIP.toCheckin, CHIP.toDiscover],
+      chips: [CHIP.toCheckin, match ? partnerChip(match) : CHIP.toDiscover],
     };
   }
 
@@ -855,7 +877,7 @@ function buildBaseResponse(
         ]
           .filter(Boolean)
           .join("\n"),
-        chips: [CHIP.toDiscover, CHIP.adjust],
+        chips: match ? [partnerChip(match), CHIP.adjust] : [CHIP.toDiscover, CHIP.adjust],
       };
     }
     return {

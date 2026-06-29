@@ -359,6 +359,27 @@ export const demoPartners: PartnerLocation[] = [
       { id: "p9s2", dayOffset: 2, time: "08:00", durationMin: 60, spotsLeft: 8, title: "Mindful Morning", description: "Achtsamer Start in den Tag.", intensity: "Sanft" },
     ],
   },
+  {
+    id: "foodloop-coaches",
+    name: "FoodLoop Coaches",
+    category: "Recovery",
+    pillar: "mind",
+    quality: 4.9,
+    distanceKm: 0,
+    lat: 48.1374,
+    lng: 11.5755,
+    city: "München · Online",
+    address: "Online & FoodLoop HQ, München",
+    bio: "Persönliche 1:1-Begleitung durch zertifizierte FoodLoop Health Coaches. Jede Session wird auf deine aktuelle Score-Konstellation und deinen schwächsten Pillar zugeschnitten – evidenzbasiert, datengetrieben, menschlich.",
+    priceEuro: 79,
+    icon: "user-check",
+    matchToday: true,
+    sessions: [
+      { id: "flc-s1", dayOffset: 0, time: "Flexibel", durationMin: 60, spotsLeft: 2, title: "Erstgespräch (60 min)", description: "Ziele, Score-Analyse und individueller Aktionsplan.", intensity: "Sanft" },
+      { id: "flc-s2", dayOffset: 1, time: "Flexibel", durationMin: 60, spotsLeft: 3, title: "Coaching-Call (60 min)", description: "Wöchentliches Follow-up zu deinen Top-Hebeln.", intensity: "Sanft" },
+      { id: "flc-s3", dayOffset: 3, time: "Flexibel", durationMin: 30, spotsLeft: 5, title: "Quick-Check (30 min)", description: "Kurz-Review Score, Protokoll und offene Fragen.", intensity: "Sanft" },
+    ],
+  },
 ];
 
 // ---------- demo products ----------
