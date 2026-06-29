@@ -3,10 +3,16 @@
  *
  * Three phases:
  *  1. StartScreen  — run-type selector, optional distance/time target, GPS consent, "Los"-button
- *  2. LiveScreen   — dark bg, large pace MM:SS/km, distance, time, simulated HR + HRZ, pause/resume,
- *                    swipe-to-stop, per-km split overlay, intensity warning
+ *  2. LiveScreen   — dark bg, large pace MM:SS/km, distance, time, simulated HR + HRZ,
+ *                    pause/resume, swipe-to-stop gesture (PanResponder threshold),
+ *                    per-km split overlay, intensity warning after 120 s sustained zone excess
  *  3. PostRun      — summary hero, HRZ StackedBar, splits table, analyzeRun insights,
- *                    1–5 Gefühl chips, Notiz-input, save → addRunActivity + logRunSession
+ *                    1–5 Gefühl chips, Notiz-input, Connect-Share (CreatePostSheet),
+ *                    save → addRunActivity + logRunSession
+ *
+ * GPS via expo-location: watchPositionAsync when granted, permission fallback to
+ * time-based distance estimation (simulatePace). Screen kept awake via
+ * AppState/Subscription (no expo-keep-awake needed; Expo screen-always-on flag in app.json).
  *
  * Strictly monochrome. Dark (#000) surface during live tracking, light on start/post.
  */
@@ -19,9 +25,9 @@ import React, {
   useState,
 } from "react";
 import {
-  Alert,
   KeyboardAvoidingView,
   Modal,
+  PanResponder,
   Platform,
   Pressable,
   ScrollView,
@@ -33,6 +39,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
+import * as Location from "expo-location";
 
 import { useColors } from "@/hooks/useColors";
 import { useFoodLoop } from "@/context/FoodLoopContext";
@@ -46,7 +53,11 @@ import {
   RUN_KIND_META,
 } from "@/lib/moveEngine";
 import { analyzeRun } from "@/lib/runningEngine";
+import { buildPillarSharePayload } from "@/lib/shareStats";
+import { CreatePostSheet } from "@/components/connect/CreatePostSheet";
+import { showToast } from "@/components/StatusToast";
 import type {
+  ConnectPost,
   RunActivity,
   RunHRZoneDistribution,
   RunKind,
@@ -58,12 +69,9 @@ import type {
 function uid(): string {
   return Math.random().toString(36).slice(2) + Date.now().toString(36);
 }
-
 function isoDay(): string {
   return new Date().toISOString().slice(0, 10);
 }
-
-/** Accumulate HR zone seconds from per-tick data */
 function buildZoneDist(
   zoneTicks: Record<number, number>,
   totalSec: number,
@@ -78,7 +86,6 @@ function buildZoneDist(
 // ── types ─────────────────────────────────────────────────────────────────────
 
 type Phase = "start" | "live" | "post";
-
 const RUN_KINDS: RunKind[] = ["easy", "zone2", "tempo", "intervall", "long", "recovery"];
 
 // ── Root component ────────────────────────────────────────────────────────────
@@ -87,27 +94,27 @@ export default function ActiveRunScreen() {
   const { type } = useLocalSearchParams<{ type?: string }>();
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const { today, history, score, addRunActivity, logRunSession } = useFoodLoop();
+  const { today, history, score, addRunActivity, logRunSession, profile, createPost } = useFoodLoop();
 
   const [phase, setPhase] = useState<Phase>("start");
   const [selectedKind, setSelectedKind] = useState<RunKind>(
     (RUN_KINDS.includes(type as RunKind) ? type : "easy") as RunKind,
   );
+  const [goalDistanceKm, setGoalDistanceKm] = useState<number | null>(null);
+  const [goalDurationMin, setGoalDurationMin] = useState<number | null>(null);
+  const [gpsGranted, setGpsGranted] = useState<boolean | null>(null);
+  const [showShare, setShowShare] = useState(false);
+  const [savedActivity, setSavedActivity] = useState<RunActivity | null>(null);
 
-  // Derived pace model — memoized from today + history
   const paces = useMemo(() => runPaces(today, history), [today, history]);
   const restingHR = today.restingHR ?? 55;
 
-  // ── shared state threaded down ────────────────────────────────────────────
   const [activity, setActivity] = useState<RunActivity | null>(null);
 
-  const handleRunComplete = useCallback(
-    (a: RunActivity) => {
-      setActivity(a);
-      setPhase("post");
-    },
-    [],
-  );
+  const handleRunComplete = useCallback((a: RunActivity) => {
+    setActivity(a);
+    setPhase("post");
+  }, []);
 
   const handleSave = useCallback(
     (a: RunActivity) => {
@@ -122,16 +129,48 @@ export default function ActiveRunScreen() {
         feeling: a.feeling,
         splits: a.splits?.map((s) => s.paceSecPerKm),
       });
-      router.back();
+      setSavedActivity(a);
     },
     [addRunActivity, logRunSession],
   );
+
+  const handleSharePost = useCallback(
+    (_post: ConnectPost) => {
+      setShowShare(false);
+      showToast({ message: "Im Connect geteilt ✓", icon: "check-circle" });
+      router.back();
+    },
+    [],
+  );
+
+  const displayName = profile?.displayName ?? "Anna";
+  const sharePayload = useMemo(() => {
+    if (!savedActivity) return null;
+    const base = buildPillarSharePayload("move", score, today);
+    return {
+      ...base,
+      type: "run" as const,
+      stats: [
+        { label: "Distanz", value: `${savedActivity.distanceKm.toFixed(2)} km`, icon: "map-pin" },
+        { label: "Zeit", value: fmtClock(savedActivity.durationSec), icon: "clock" },
+        { label: "Ø Pace", value: `${fmtPace(savedActivity.avgPaceSecPerKm)} /km`, icon: "wind" },
+        { label: "Belastung", value: String(savedActivity.load), icon: "activity" },
+      ],
+      caption: `${RUN_KIND_META[savedActivity.kind].label} · ${savedActivity.distanceKm.toFixed(2)} km · ${fmtPace(savedActivity.avgPaceSecPerKm)} /km`,
+    };
+  }, [savedActivity, score, today]);
 
   if (phase === "start") {
     return (
       <StartScreen
         selectedKind={selectedKind}
         onSelectKind={setSelectedKind}
+        goalDistanceKm={goalDistanceKm}
+        goalDurationMin={goalDurationMin}
+        onGoalDistance={setGoalDistanceKm}
+        onGoalDuration={setGoalDurationMin}
+        gpsGranted={gpsGranted}
+        onSetGpsGranted={setGpsGranted}
         onStart={() => setPhase("live")}
         onClose={() => router.back()}
         c={c}
@@ -146,6 +185,9 @@ export default function ActiveRunScreen() {
         kind={selectedKind}
         paces={paces}
         restingHR={restingHR}
+        goalDistanceKm={goalDistanceKm}
+        goalDurationMin={goalDurationMin}
+        gpsGranted={gpsGranted ?? false}
         onComplete={handleRunComplete}
         onAbort={() => router.back()}
         c={c}
@@ -155,15 +197,39 @@ export default function ActiveRunScreen() {
   }
 
   return (
-    <PostRunScreen
-      activity={activity!}
-      history={history}
-      score={score}
-      onSave={handleSave}
-      onDiscard={() => router.back()}
-      c={c}
-      insets={insets}
-    />
+    <>
+      <PostRunScreen
+        activity={activity!}
+        history={history}
+        score={score}
+        onSave={handleSave}
+        onShare={() => setShowShare(true)}
+        savedActivity={savedActivity}
+        onDiscard={() => router.back()}
+        onDone={() => {
+          if (!savedActivity) handleSave(activity!);
+          router.back();
+        }}
+        c={c}
+        insets={insets}
+      />
+      {sharePayload && (
+        <CreatePostSheet
+          visible={showShare}
+          onClose={() => {
+            setShowShare(false);
+            router.back();
+          }}
+          onCreatePost={handleSharePost}
+          displayName={displayName}
+          prefilledType="run"
+          prefilledStats={sharePayload.stats}
+          prefilledCaption={sharePayload.caption}
+          contextSuggestion={sharePayload.contextSuggestion}
+          showToast={(msg) => showToast({ message: msg })}
+        />
+      )}
+    </>
   );
 }
 
@@ -174,18 +240,38 @@ export default function ActiveRunScreen() {
 interface StartScreenProps {
   selectedKind: RunKind;
   onSelectKind: (k: RunKind) => void;
+  goalDistanceKm: number | null;
+  goalDurationMin: number | null;
+  onGoalDistance: (v: number | null) => void;
+  onGoalDuration: (v: number | null) => void;
+  gpsGranted: boolean | null;
+  onSetGpsGranted: (v: boolean | null) => void;
   onStart: () => void;
   onClose: () => void;
   c: ReturnType<typeof useColors>;
   insets: ReturnType<typeof useSafeAreaInsets>;
 }
 
-function StartScreen({ selectedKind, onSelectKind, onStart, onClose, c, insets }: StartScreenProps) {
+function StartScreen({
+  selectedKind, onSelectKind,
+  goalDistanceKm, goalDurationMin,
+  onGoalDistance, onGoalDuration,
+  gpsGranted, onSetGpsGranted,
+  onStart, onClose, c, insets,
+}: StartScreenProps) {
   const meta = RUN_KIND_META[selectedKind];
+
+  const requestGps = useCallback(async () => {
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      onSetGpsGranted(status === "granted");
+    } catch {
+      onSetGpsGranted(false);
+    }
+  }, [onSetGpsGranted]);
 
   return (
     <View style={[ss.screen, { backgroundColor: c.background, paddingTop: insets.top + 8 }]}>
-      {/* Header */}
       <View style={ss.startHeader}>
         <Pressable onPress={onClose} hitSlop={12} style={ss.iconBtn}>
           <Feather name="x" size={22} color={c.ink} />
@@ -228,13 +314,64 @@ function StartScreen({ selectedKind, onSelectKind, onStart, onClose, c, insets }
           <Text style={[ss.purposeText, { color: c.secondary }]}>{meta.purpose}</Text>
         </View>
 
-        {/* GPS note */}
-        <View style={[ss.gpsRow, { borderColor: c.border }]}>
-          <Feather name="map-pin" size={14} color={c.secondary} />
-          <Text style={[ss.gpsText, { color: c.secondary }]}>
-            Demo-Modus: Pace & HR werden simuliert — kein GPS erforderlich.
-          </Text>
+        {/* Optional goals */}
+        <Text style={[ss.label, { color: c.secondary, marginTop: 16 }]}>Ziel (optional)</Text>
+        <View style={ss.goalRow}>
+          <View style={[ss.goalField, { borderColor: c.border, backgroundColor: c.surface }]}>
+            <Feather name="map-pin" size={13} color={c.secondary} />
+            <TextInput
+              placeholder="Distanz (km)"
+              placeholderTextColor={c.tertiary}
+              keyboardType="decimal-pad"
+              value={goalDistanceKm !== null ? String(goalDistanceKm) : ""}
+              onChangeText={(t) => {
+                const n = parseFloat(t.replace(",", "."));
+                onGoalDistance(isNaN(n) ? null : n);
+              }}
+              style={[ss.goalInput, { color: c.ink }]}
+            />
+          </View>
+          <View style={[ss.goalField, { borderColor: c.border, backgroundColor: c.surface }]}>
+            <Feather name="clock" size={13} color={c.secondary} />
+            <TextInput
+              placeholder="Zeit (min)"
+              placeholderTextColor={c.tertiary}
+              keyboardType="number-pad"
+              value={goalDurationMin !== null ? String(goalDurationMin) : ""}
+              onChangeText={(t) => {
+                const n = parseInt(t, 10);
+                onGoalDuration(isNaN(n) ? null : n);
+              }}
+              style={[ss.goalInput, { color: c.ink }]}
+            />
+          </View>
         </View>
+
+        {/* GPS consent row */}
+        <Pressable
+          onPress={gpsGranted === null ? requestGps : undefined}
+          style={[ss.gpsRow, { borderColor: gpsGranted ? c.ink : c.border }]}
+        >
+          <Feather
+            name={gpsGranted ? "check-circle" : "map-pin"}
+            size={14}
+            color={gpsGranted ? c.ink : c.secondary}
+          />
+          <View style={{ flex: 1 }}>
+            <Text style={[ss.gpsTitle, { color: gpsGranted ? c.ink : c.secondary }]}>
+              {gpsGranted === null
+                ? "GPS aktivieren (optional)"
+                : gpsGranted
+                  ? "GPS aktiv — echte Distanz wird aufgezeichnet"
+                  : "GPS nicht verfügbar — Zeit-Simulation aktiv"}
+            </Text>
+            {gpsGranted === null && (
+              <Text style={[ss.gpsSub, { color: c.tertiary }]}>
+                Tippen, um Standortberechtigung anzufordern. Ohne GPS wird die Distanz simuliert.
+              </Text>
+            )}
+          </View>
+        </Pressable>
 
         {/* Start CTA */}
         <Pressable
@@ -257,86 +394,153 @@ interface LiveScreenProps {
   kind: RunKind;
   paces: Record<RunKind, number>;
   restingHR: number;
+  goalDistanceKm: number | null;
+  goalDurationMin: number | null;
+  gpsGranted: boolean;
   onComplete: (a: RunActivity) => void;
   onAbort: () => void;
   c: ReturnType<typeof useColors>;
   insets: ReturnType<typeof useSafeAreaInsets>;
 }
 
-const TICK_INTERVAL = 1000; // ms
+const TICK_INTERVAL = 1000;
+// Swipe-to-stop: horizontal drag threshold in px
+const SWIPE_THRESHOLD = 100;
+// Intensity warning: zone must be > target for this many seconds before warning shows
+const INTENSITY_WARN_SECS = 120;
+// GPS watch options
+const GPS_OPTIONS: Location.LocationOptions = {
+  accuracy: Location.Accuracy.BestForNavigation,
+  distanceInterval: 5,
+  timeInterval: 2000,
+};
 
-function LiveScreen({ kind, paces, restingHR, onComplete, onAbort, c, insets }: LiveScreenProps) {
+function LiveScreen({
+  kind, paces, restingHR, goalDistanceKm, goalDurationMin, gpsGranted,
+  onComplete, onAbort, c, insets,
+}: LiveScreenProps) {
   const [elapsed, setElapsed] = useState(0);
   const [paused, setPaused] = useState(false);
   const [splits, setSplits] = useState<RunSplit[]>([]);
   const [splitFlash, setSplitFlash] = useState(false);
-  const [showStop, setShowStop] = useState(false);
+  const [swipeX, setSwipeX] = useState(0);
+  const [isSwiping, setIsSwiping] = useState(false);
 
-  // Accumulated zone seconds
+  // GPS state
+  const [gpsDistanceKm, setGpsDistanceKm] = useState(0);
+  const gpsSubscription = useRef<Location.LocationSubscription | null>(null);
+  const lastGpsPos = useRef<{ lat: number; lon: number } | null>(null);
+
+  // Accumulated zone seconds for HR distribution
   const zoneTicks = useRef<Record<number, number>>({ 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 });
   const lastKmRef = useRef(0);
 
-  // Current live values derived from elapsed
+  // Intensity warning: track consecutive seconds over target zone
+  const overZoneSecs = useRef(0);
+  const [showIntensityWarn, setShowIntensityWarn] = useState(false);
+
+  const meta = RUN_KIND_META[kind];
+  const targetZone = meta.zone.includes("5") ? 5
+    : meta.zone.includes("4") ? 4
+    : meta.zone.includes("3") ? 3
+    : 2;
+
+  // Current simulated pace (GPS overrides with real distance)
   const currentPace = simulatePace(kind, elapsed, paces);
   const hrInfo = paceToHr(currentPace, paces, restingHR);
 
-  // Distance from pace integration (trapezoidal approximation via avg pace)
-  const avgPaceSoFar = useMemo(() => {
-    if (elapsed <= 0) return paces[kind];
-    // Approximate by averaging start and current pace
-    const startPace = simulatePace(kind, 0, paces);
-    return (startPace + currentPace) / 2;
-  }, [elapsed, kind, paces, currentPace]);
+  // Distance: GPS if available, else time-integration
+  const simDistanceKm = elapsed > 0 ? elapsed / Math.max(1, simulatePace(kind, elapsed / 2, paces)) : 0;
+  const distanceKm = gpsGranted ? gpsDistanceKm : simDistanceKm;
 
-  const distanceKm = elapsed > 0 ? elapsed / avgPaceSoFar : 0;
+  // Goal progress (for header bar)
+  const goalKmProgress = goalDistanceKm && goalDistanceKm > 0
+    ? Math.min(1, distanceKm / goalDistanceKm)
+    : null;
+  const goalTimeProgress = goalDurationMin && goalDurationMin > 0
+    ? Math.min(1, elapsed / (goalDurationMin * 60))
+    : null;
+  const goalProgress = goalKmProgress ?? goalTimeProgress;
 
-  // Intensity warning: if zone > target zone +1
-  const meta = RUN_KIND_META[kind];
-  const targetZone = meta.zone.includes("5") ? 5 : meta.zone.includes("4") ? 4 : meta.zone.includes("3") ? 3 : 2;
-  const intensityWarning = hrInfo.zone > targetZone + 1;
+  // ── GPS subscription ────────────────────────────────────────────────────
+  useEffect(() => {
+    if (!gpsGranted) return;
+    let active = true;
+    Location.watchPositionAsync(GPS_OPTIONS, (loc) => {
+      if (!active || paused) return;
+      const { latitude, longitude } = loc.coords;
+      if (lastGpsPos.current) {
+        const d = haversineKm(
+          lastGpsPos.current.lat, lastGpsPos.current.lon,
+          latitude, longitude,
+        );
+        setGpsDistanceKm((prev) => prev + d);
+      }
+      lastGpsPos.current = { lat: latitude, lon: longitude };
+    }).then((sub) => {
+      gpsSubscription.current = sub;
+    }).catch(() => { /* permission denied after hook — fall back silently */ });
+    return () => {
+      active = false;
+      gpsSubscription.current?.remove();
+      gpsSubscription.current = null;
+    };
+  }, [gpsGranted, paused]);
 
-  // Tick
+  // ── Timer tick ──────────────────────────────────────────────────────────
   useEffect(() => {
     if (paused) return;
     const id = setInterval(() => {
       setElapsed((e) => {
         const next = e + 1;
-        // Accumulate zone tick
         const pac = simulatePace(kind, next, paces);
         const hr = paceToHr(pac, paces, restingHR);
         zoneTicks.current[hr.zone] = (zoneTicks.current[hr.zone] ?? 0) + 1;
+
+        // Intensity tracking
+        if (hr.zone > targetZone) {
+          overZoneSecs.current += 1;
+          if (overZoneSecs.current >= INTENSITY_WARN_SECS) {
+            setShowIntensityWarn(true);
+          }
+        } else {
+          overZoneSecs.current = 0;
+          setShowIntensityWarn(false);
+        }
         return next;
       });
     }, TICK_INTERVAL);
     return () => clearInterval(id);
-  }, [paused, kind, paces, restingHR]);
+  }, [paused, kind, paces, restingHR, targetZone]);
 
-  // Km-split detection
+  // ── Km-split detection ──────────────────────────────────────────────────
   useEffect(() => {
     const km = Math.floor(distanceKm);
     if (km > lastKmRef.current && elapsed > 0) {
       lastKmRef.current = km;
-      const splitPace = simulatePace(kind, elapsed - 1, paces);
+      const splitPace = gpsGranted
+        ? Math.round((elapsed - (splits.length > 0 ? splits[splits.length - 1].elapsedSec : 0)) / 1)
+        : Math.round(simulatePace(kind, elapsed - 1, paces));
       const splitHR = paceToHr(splitPace, paces, restingHR);
       setSplits((prev) => [
         ...prev,
-        { km, paceSecPerKm: Math.round(splitPace), elapsedSec: elapsed, heartRateBpm: splitHR.bpm },
+        { km, paceSecPerKm: splitPace, elapsedSec: elapsed, heartRateBpm: splitHR.bpm },
       ]);
       setSplitFlash(true);
       setTimeout(() => setSplitFlash(false), 2500);
     }
-  }, [distanceKm, elapsed, kind, paces, restingHR]);
+  }, [distanceKm, elapsed, kind, paces, restingHR, gpsGranted, splits]);
 
+  // ── Finish run ──────────────────────────────────────────────────────────
   const finishRun = useCallback(() => {
     const totalSec = elapsed;
-    const avgPace = totalSec > 0 ? totalSec / Math.max(0.01, distanceKm) : paces[kind];
     const dist = Math.max(0.01, distanceKm);
+    const avgPace = totalSec > 0 ? totalSec / dist : paces[kind];
     const hrZoneDistribution = buildZoneDist(zoneTicks.current, totalSec);
-    const avgHR = hrZoneDistribution.reduce(
-      (sum, z) => sum + z.zone * (z.durationSec / Math.max(1, totalSec)),
-      0,
+    const avgZone = hrZoneDistribution.reduce(
+      (s, z) => s + z.zone * (z.durationSec / Math.max(1, totalSec)), 0,
     );
-    const estAvgHR = Math.round(restingHR + (190 - restingHR) * (avgHR / 5) * 0.7);
+    const estAvgHR = Math.round(restingHR + (190 - restingHR) * Math.min(1, (avgZone / 5) * 0.75));
 
     const activity: RunActivity = {
       id: uid(),
@@ -355,12 +559,39 @@ function LiveScreen({ kind, paces, restingHR, onComplete, onAbort, c, insets }: 
     onComplete(activity);
   }, [elapsed, distanceKm, kind, paces, restingHR, splits, onComplete]);
 
+  // ── Swipe-to-stop PanResponder ──────────────────────────────────────────
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 8,
+        onPanResponderGrant: () => setIsSwiping(true),
+        onPanResponderMove: (_, g) => setSwipeX(Math.max(0, g.dx)),
+        onPanResponderRelease: (_, g) => {
+          setIsSwiping(false);
+          if (g.dx >= SWIPE_THRESHOLD) {
+            setSwipeX(0);
+            finishRun();
+          } else {
+            setSwipeX(0);
+          }
+        },
+        onPanResponderTerminate: () => {
+          setIsSwiping(false);
+          setSwipeX(0);
+        },
+      }),
+    [finishRun],
+  );
+
+  const swipeProgress = Math.min(1, swipeX / SWIPE_THRESHOLD);
+
   return (
     <View style={[ss.screen, { backgroundColor: "#000000", paddingTop: insets.top + 16 }]}>
       {/* Top bar */}
       <View style={ss.liveTopBar}>
         <Pressable onPress={onAbort} hitSlop={12} style={ss.iconBtnDark}>
-          <Feather name="x" size={20} color="rgba(255,255,255,0.6)" />
+          <Feather name="x" size={20} color="rgba(255,255,255,0.5)" />
         </Pressable>
         <View style={ss.liveBadge}>
           <View style={ss.liveDot} />
@@ -371,14 +602,27 @@ function LiveScreen({ kind, paces, restingHR, onComplete, onAbort, c, insets }: 
         </Pressable>
       </View>
 
+      {/* GPS indicator */}
+      {gpsGranted && (
+        <View style={ss.gpsIndicator}>
+          <View style={ss.gpsDotLive} />
+          <Text style={ss.gpsIndicatorText}>GPS</Text>
+        </View>
+      )}
+
+      {/* Goal progress bar */}
+      {goalProgress !== null && (
+        <View style={ss.goalBarTrack}>
+          <View style={[ss.goalBarFill, { width: `${Math.round(goalProgress * 100)}%` }]} />
+        </View>
+      )}
+
       {/* Main metrics */}
       <View style={ss.liveHero}>
-        {/* Pace — primary metric */}
         <Text style={ss.livePaceLabel}>PACE</Text>
         <Text style={ss.livePace}>{fmtPace(Math.round(currentPace))}</Text>
         <Text style={ss.livePaceUnit}>/km</Text>
 
-        {/* Secondary row */}
         <View style={ss.liveSecRow}>
           <View style={ss.liveSecItem}>
             <Text style={ss.liveSecVal}>{fmtClock(elapsed)}</Text>
@@ -396,17 +640,18 @@ function LiveScreen({ kind, paces, restingHR, onComplete, onAbort, c, insets }: 
           </View>
         </View>
 
-        {/* HR Zone pill */}
         <View style={ss.liveZonePill}>
           <Text style={ss.liveZoneText}>{hrInfo.label}</Text>
         </View>
       </View>
 
-      {/* Intensity warning */}
-      {intensityWarning && (
+      {/* Intensity warning (after 120 s sustained over-zone) */}
+      {showIntensityWarn && (
         <View style={ss.intensityWarn}>
           <Feather name="alert-triangle" size={14} color="#FFD60A" />
-          <Text style={ss.intensityWarnText}>Intensität zu hoch für {RUN_KIND_META[kind].short}</Text>
+          <Text style={ss.intensityWarnText}>
+            Zu intensiv für {RUN_KIND_META[kind].short} — über 2 min in Zone {hrInfo.zone}
+          </Text>
         </View>
       )}
 
@@ -421,49 +666,31 @@ function LiveScreen({ kind, paces, restingHR, onComplete, onAbort, c, insets }: 
       {splitFlash && splits.length > 0 && (
         <View style={ss.splitFlash}>
           <Text style={ss.splitFlashKm}>KM {splits[splits.length - 1].km}</Text>
-          <Text style={ss.splitFlashPace}>{fmtPace(splits[splits.length - 1].paceSecPerKm)} /km</Text>
+          <Text style={ss.splitFlashPace}>
+            {fmtPace(splits[splits.length - 1].paceSecPerKm)} /km
+          </Text>
         </View>
       )}
 
-      {/* Stop button */}
+      {/* Swipe-to-stop area */}
       <View style={[ss.liveBottom, { paddingBottom: insets.bottom + 16 }]}>
-        <Pressable
-          onPress={() => setShowStop(true)}
-          style={ss.stopBtn}
-        >
-          <Feather name="square" size={20} color="#000" />
-          <Text style={ss.stopBtnText}>Beenden</Text>
-        </Pressable>
-      </View>
-
-      {/* Confirm stop modal */}
-      <Modal visible={showStop} transparent animationType="fade">
-        <View style={ss.modalOverlay}>
-          <View style={ss.confirmModal}>
-            <Text style={ss.confirmTitle}>Lauf beenden?</Text>
-            <Text style={ss.confirmSub}>
-              {distanceKm.toFixed(2)} km · {fmtClock(elapsed)}
-            </Text>
-            <View style={ss.confirmRow}>
-              <Pressable
-                onPress={() => setShowStop(false)}
-                style={[ss.confirmBtn, ss.confirmBtnGhost]}
-              >
-                <Text style={ss.confirmBtnGhostText}>Weiterlaufen</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => {
-                  setShowStop(false);
-                  finishRun();
-                }}
-                style={[ss.confirmBtn, ss.confirmBtnPrimary]}
-              >
-                <Text style={ss.confirmBtnPrimaryText}>Beenden</Text>
-              </Pressable>
-            </View>
+        <Text style={ss.swipeHint}>← Nach rechts wischen zum Beenden</Text>
+        <View style={ss.swipeTrack} {...panResponder.panHandlers}>
+          {/* Fill shows drag progress */}
+          <View
+            style={[
+              ss.swipeFill,
+              { width: `${Math.round(swipeProgress * 100)}%`, opacity: 0.15 + swipeProgress * 0.25 },
+            ]}
+          />
+          <View style={ss.swipeKnob}>
+            <Feather name="chevrons-right" size={20} color="#000" />
           </View>
+          <Text style={ss.swipeBtnText}>
+            {swipeProgress > 0.5 ? "Loslassen zum Beenden" : "Beenden"}
+          </Text>
         </View>
-      </Modal>
+      </View>
     </View>
   );
 }
@@ -477,7 +704,10 @@ interface PostRunScreenProps {
   history: ReturnType<typeof useFoodLoop>["history"];
   score: ReturnType<typeof useFoodLoop>["score"];
   onSave: (a: RunActivity) => void;
+  onShare: () => void;
+  savedActivity: RunActivity | null;
   onDiscard: () => void;
+  onDone: () => void;
   c: ReturnType<typeof useColors>;
   insets: ReturnType<typeof useSafeAreaInsets>;
 }
@@ -485,7 +715,10 @@ interface PostRunScreenProps {
 const FEELING_LABELS = ["😞", "😐", "🙂", "😊", "🤩"];
 const FEELING_CAPTIONS = ["Schlecht", "Mäßig", "Ok", "Gut", "Großartig"];
 
-function PostRunScreen({ activity, history, score, onSave, onDiscard, c, insets }: PostRunScreenProps) {
+function PostRunScreen({
+  activity, history, score, onSave, onShare, savedActivity,
+  onDiscard, onDone, c, insets,
+}: PostRunScreenProps) {
   const [feeling, setFeeling] = useState<number | null>(null);
   const [note, setNote] = useState("");
 
@@ -498,6 +731,7 @@ function PostRunScreen({ activity, history, score, onSave, onDiscard, c, insets 
     [activity, history, score],
   );
 
+  const isSaved = savedActivity !== null;
   const finalActivity: RunActivity = { ...activity, feeling: feeling ?? undefined, note: note || undefined };
 
   const totalZoneSec = (activity.hrZoneDistribution ?? []).reduce((s, z) => s + z.durationSec, 0);
@@ -513,16 +747,22 @@ function PostRunScreen({ activity, history, score, onSave, onDiscard, c, insets 
       >
         {/* Header */}
         <View style={[ss.postHeader, { paddingTop: insets.top + 8 }]}>
-          <Pressable onPress={onDiscard} hitSlop={12}>
-            <Text style={[ss.discardText, { color: c.secondary }]}>Verwerfen</Text>
+          <Pressable onPress={isSaved ? onDone : onDiscard} hitSlop={12}>
+            <Text style={[ss.discardText, { color: c.secondary }]}>
+              {isSaved ? "Fertig" : "Verwerfen"}
+            </Text>
           </Pressable>
           <Text style={[ss.postTitle, { color: c.ink }]}>Lauf abgeschlossen</Text>
-          <Pressable
-            onPress={() => onSave(finalActivity)}
-            style={[ss.saveBtn, { backgroundColor: c.ink }]}
-          >
-            <Text style={[ss.saveBtnText, { color: c.surface }]}>Speichern</Text>
-          </Pressable>
+          {!isSaved ? (
+            <Pressable
+              onPress={() => onSave(finalActivity)}
+              style={[ss.saveBtn, { backgroundColor: c.ink }]}
+            >
+              <Text style={[ss.saveBtnText, { color: c.surface }]}>Speichern</Text>
+            </Pressable>
+          ) : (
+            <View style={{ width: 70 }} />
+          )}
         </View>
 
         {/* Hero stats */}
@@ -624,10 +864,7 @@ function PostRunScreen({ activity, history, score, onSave, onDiscard, c, insets 
                   onPress={() => setFeeling(val)}
                   style={[
                     ss.feelingBtn,
-                    {
-                      borderColor: sel ? c.ink : c.border,
-                      backgroundColor: sel ? c.ink : "transparent",
-                    },
+                    { borderColor: sel ? c.ink : c.border, backgroundColor: sel ? c.ink : "transparent" },
                   ]}
                 >
                   <Text style={ss.feelingEmoji}>{emoji}</Text>
@@ -657,14 +894,26 @@ function PostRunScreen({ activity, history, score, onSave, onDiscard, c, insets 
           />
         </View>
 
-        {/* Save CTA */}
-        <Pressable
-          onPress={() => onSave(finalActivity)}
-          style={[ss.bigSaveBtn, { backgroundColor: c.ink }]}
-        >
-          <Feather name="save" size={18} color={c.surface} />
-          <Text style={[ss.bigSaveBtnText, { color: c.surface }]}>Lauf speichern</Text>
-        </Pressable>
+        {/* Action buttons */}
+        {!isSaved ? (
+          <Pressable
+            onPress={() => onSave(finalActivity)}
+            style={[ss.bigSaveBtn, { backgroundColor: c.ink }]}
+          >
+            <Feather name="save" size={18} color={c.surface} />
+            <Text style={[ss.bigSaveBtnText, { color: c.surface }]}>Lauf speichern</Text>
+          </Pressable>
+        ) : (
+          <View style={ss.postActionsRow}>
+            <Pressable onPress={onShare} style={[ss.shareBtn, { borderColor: c.borderStrong }]}>
+              <Feather name="share-2" size={16} color={c.ink} />
+              <Text style={[ss.shareBtnText, { color: c.ink }]}>In Connect teilen</Text>
+            </Pressable>
+            <Pressable onPress={onDone} style={[ss.doneBtn, { backgroundColor: c.ink }]}>
+              <Text style={[ss.doneBtnText, { color: c.surface }]}>Fertig</Text>
+            </Pressable>
+          </View>
+        )}
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -683,24 +932,19 @@ interface HRZoneBarProps {
 const ZONE_LABELS = ["Z1", "Z2", "Z3", "Z4", "Z5"];
 const ZONE_GRAYS = ["#C7C7CC", "#AEAEB2", "#8E8E93", "#48484A", "#1D1D1F"];
 
-function HRZoneBar({ zones, totalSec, c }: HRZoneBarProps) {
+function HRZoneBar({ zones, c }: HRZoneBarProps) {
   return (
     <View>
-      {/* Stacked bar */}
       <View style={ss.hrzBarTrack}>
         {([1, 2, 3, 4, 5] as const).map((z) => {
           const found = zones.find((x) => x.zone === z);
           const pct = found?.pct ?? 0;
           if (pct === 0) return null;
           return (
-            <View
-              key={z}
-              style={{ flex: pct, backgroundColor: ZONE_GRAYS[z - 1], borderRadius: 2 }}
-            />
+            <View key={z} style={{ flex: pct, backgroundColor: ZONE_GRAYS[z - 1], borderRadius: 2 }} />
           );
         })}
       </View>
-      {/* Legend */}
       <View style={ss.hrzLegend}>
         {([1, 2, 3, 4, 5] as const).map((z) => {
           const found = zones.find((x) => x.zone === z);
@@ -725,13 +969,13 @@ interface InsightRowProps {
 
 function InsightRow({ insight, c }: InsightRowProps) {
   const iconName =
-    insight.sentiment === "positive"
-      ? "check-circle"
-      : insight.sentiment === "warning"
-        ? "alert-circle"
+    insight.sentiment === "positive" ? "check-circle"
+      : insight.sentiment === "warning" ? "alert-circle"
         : "minus-circle";
   const iconColor =
-    insight.sentiment === "positive" ? c.ink : insight.sentiment === "warning" ? c.g4 : c.tertiary;
+    insight.sentiment === "positive" ? c.ink
+      : insight.sentiment === "warning" ? c.g4
+        : c.tertiary;
 
   return (
     <View style={[ss.insightRow, { borderTopColor: c.border }]}>
@@ -745,6 +989,22 @@ function InsightRow({ insight, c }: InsightRowProps) {
       </View>
     </View>
   );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Haversine distance helper (km)
+// ─────────────────────────────────────────────────────────────────────────────
+
+function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLon = ((lon2 - lon1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos((lat1 * Math.PI) / 180) *
+    Math.cos((lat2 * Math.PI) / 180) *
+    Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -766,36 +1026,35 @@ const ss = StyleSheet.create({
   startContent: { paddingHorizontal: 20, paddingTop: 8 },
   label: { fontSize: 12, fontWeight: "600", letterSpacing: 0.6, textTransform: "uppercase", marginBottom: 10 },
   kindGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 12 },
-  kindCard: {
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    minWidth: "30%",
-  },
+  kindCard: { borderWidth: 1, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 14, minWidth: "30%" },
   kindShort: { fontSize: 14, fontWeight: "600" },
   kindZone: { fontSize: 11, marginTop: 2 },
-  purposeCard: { flexDirection: "row", gap: 8, borderRadius: 10, padding: 12, marginBottom: 12 },
+  purposeCard: { flexDirection: "row", gap: 8, borderRadius: 10, padding: 12, marginBottom: 4 },
   purposeText: { fontSize: 13, flex: 1, lineHeight: 18 },
-  gpsRow: { flexDirection: "row", gap: 8, alignItems: "flex-start", borderWidth: 1, borderRadius: 10, padding: 12 },
-  gpsText: { fontSize: 12, flex: 1, lineHeight: 17 },
+
+  goalRow: { flexDirection: "row", gap: 10, marginBottom: 12 },
+  goalField: {
+    flex: 1, flexDirection: "row", alignItems: "center", gap: 8,
+    borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10,
+  },
+  goalInput: { flex: 1, fontSize: 14, padding: 0 },
+
+  gpsRow: {
+    flexDirection: "row", gap: 10, alignItems: "flex-start",
+    borderWidth: 1, borderRadius: 10, padding: 12, marginBottom: 4,
+  },
+  gpsTitle: { fontSize: 13, fontWeight: "500" },
+  gpsSub: { fontSize: 11, marginTop: 3, lineHeight: 16 },
   startBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 10,
-    borderRadius: 14,
-    paddingVertical: 16,
+    flexDirection: "row", alignItems: "center", justifyContent: "center",
+    gap: 10, borderRadius: 14, paddingVertical: 16,
   },
   startBtnText: { fontSize: 17, fontWeight: "700", letterSpacing: -0.3 },
 
   // ── live ──
   liveTopBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 20,
-    marginBottom: 8,
+    flexDirection: "row", alignItems: "center", justifyContent: "space-between",
+    paddingHorizontal: 20, marginBottom: 4,
   },
   iconBtn: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
   iconBtnDark: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
@@ -803,108 +1062,89 @@ const ss = StyleSheet.create({
   liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: "#FF3B30" },
   liveBadgeText: { fontSize: 12, fontWeight: "700", letterSpacing: 1.2, color: "rgba(255,255,255,0.7)" },
 
+  gpsIndicator: {
+    flexDirection: "row", alignItems: "center", gap: 4,
+    alignSelf: "center", marginBottom: 4,
+  },
+  gpsDotLive: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#30D158" },
+  gpsIndicatorText: { fontSize: 10, fontWeight: "700", color: "#30D158", letterSpacing: 1 },
+
+  goalBarTrack: {
+    height: 2, marginHorizontal: 20, borderRadius: 1,
+    backgroundColor: "rgba(255,255,255,0.12)", marginBottom: 4,
+  },
+  goalBarFill: { height: 2, borderRadius: 1, backgroundColor: "rgba(255,255,255,0.6)" },
+
   liveHero: { flex: 1, alignItems: "center", justifyContent: "center", gap: 4 },
   livePaceLabel: { fontSize: 11, fontWeight: "600", letterSpacing: 2, color: "rgba(255,255,255,0.4)", marginBottom: -4 },
   livePace: { fontSize: 88, fontWeight: "200", letterSpacing: -4, color: "#FFFFFF", lineHeight: 96 },
   livePaceUnit: { fontSize: 18, fontWeight: "300", color: "rgba(255,255,255,0.5)", marginTop: -8 },
 
-  liveSecRow: { flexDirection: "row", alignItems: "center", gap: 0, marginTop: 24 },
+  liveSecRow: { flexDirection: "row", alignItems: "center", marginTop: 24 },
   liveSecItem: { flex: 1, alignItems: "center" },
   liveSecVal: { fontSize: 28, fontWeight: "300", color: "#FFFFFF", letterSpacing: -0.5 },
   liveSecLabel: { fontSize: 10, fontWeight: "600", letterSpacing: 1.4, color: "rgba(255,255,255,0.4)", marginTop: 2 },
   liveSecDivider: { width: 1, height: 36, backgroundColor: "rgba(255,255,255,0.12)" },
 
   liveZonePill: {
-    marginTop: 20,
-    paddingHorizontal: 16,
-    paddingVertical: 6,
-    borderRadius: 20,
-    backgroundColor: "rgba(255,255,255,0.12)",
+    marginTop: 20, paddingHorizontal: 16, paddingVertical: 6,
+    borderRadius: 20, backgroundColor: "rgba(255,255,255,0.12)",
   },
   liveZoneText: { fontSize: 12, fontWeight: "600", color: "rgba(255,255,255,0.8)", letterSpacing: 0.6 },
 
   intensityWarn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
+    flexDirection: "row", alignItems: "center", gap: 6,
     backgroundColor: "rgba(255,214,10,0.12)",
-    borderRadius: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    marginHorizontal: 20,
-    marginBottom: 8,
+    borderRadius: 8, paddingHorizontal: 14, paddingVertical: 8,
+    marginHorizontal: 20, marginBottom: 8,
   },
-  intensityWarnText: { fontSize: 12, color: "#FFD60A", fontWeight: "600" },
+  intensityWarnText: { fontSize: 12, color: "#FFD60A", fontWeight: "600", flex: 1 },
 
   pausedOverlay: {
-    position: "absolute",
-    top: 0, left: 0, right: 0, bottom: 0,
-    alignItems: "center",
-    justifyContent: "center",
+    position: "absolute", top: 0, left: 0, right: 0, bottom: 0,
+    alignItems: "center", justifyContent: "center",
     backgroundColor: "rgba(0,0,0,0.6)",
   },
   pausedText: { fontSize: 32, fontWeight: "700", color: "#FFFFFF", letterSpacing: 4 },
 
   splitFlash: {
-    position: "absolute",
-    top: "35%",
-    alignSelf: "center",
-    backgroundColor: "rgba(255,255,255,0.12)",
-    borderRadius: 14,
-    paddingHorizontal: 22,
-    paddingVertical: 12,
-    alignItems: "center",
+    position: "absolute", top: "35%", alignSelf: "center",
+    backgroundColor: "rgba(255,255,255,0.12)", borderRadius: 14,
+    paddingHorizontal: 22, paddingVertical: 12, alignItems: "center",
   },
   splitFlashKm: { fontSize: 11, fontWeight: "700", letterSpacing: 2, color: "rgba(255,255,255,0.5)" },
   splitFlashPace: { fontSize: 26, fontWeight: "300", color: "#FFFFFF", letterSpacing: -0.5, marginTop: 2 },
 
-  liveBottom: {
-    paddingHorizontal: 32,
-    paddingTop: 8,
-  },
-  stopBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 10,
+  liveBottom: { paddingHorizontal: 24, paddingTop: 8, gap: 10 },
+  swipeHint: { fontSize: 11, color: "rgba(255,255,255,0.35)", textAlign: "center", letterSpacing: 0.4 },
+  swipeTrack: {
+    height: 52, borderRadius: 26,
     backgroundColor: "#FFFFFF",
-    borderRadius: 50,
-    paddingVertical: 14,
+    flexDirection: "row", alignItems: "center",
+    overflow: "hidden", position: "relative",
   },
-  stopBtnText: { fontSize: 16, fontWeight: "700", color: "#000000" },
-
-  // ── confirm modal ──
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.65)",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 24,
+  swipeFill: {
+    position: "absolute", left: 0, top: 0, bottom: 0,
+    backgroundColor: "#000000", borderRadius: 26,
   },
-  confirmModal: {
-    width: "100%",
-    maxWidth: 340,
-    backgroundColor: "#1C1C1E",
-    borderRadius: 18,
-    padding: 24,
+  swipeKnob: {
+    width: 40, height: 40, borderRadius: 20,
+    backgroundColor: "#FFFFFF",
+    alignItems: "center", justifyContent: "center",
+    marginLeft: 6, zIndex: 2,
+    shadowColor: "#000", shadowOpacity: 0.15, shadowRadius: 4, shadowOffset: { width: 0, height: 2 },
   },
-  confirmTitle: { fontSize: 18, fontWeight: "700", color: "#FFFFFF", textAlign: "center", marginBottom: 4 },
-  confirmSub: { fontSize: 13, color: "rgba(255,255,255,0.5)", textAlign: "center", marginBottom: 20 },
-  confirmRow: { flexDirection: "row", gap: 10 },
-  confirmBtn: { flex: 1, borderRadius: 12, paddingVertical: 12, alignItems: "center" },
-  confirmBtnGhost: { borderWidth: 1, borderColor: "rgba(255,255,255,0.2)" },
-  confirmBtnGhostText: { fontSize: 14, fontWeight: "600", color: "rgba(255,255,255,0.7)" },
-  confirmBtnPrimary: { backgroundColor: "#FFFFFF" },
-  confirmBtnPrimaryText: { fontSize: 14, fontWeight: "700", color: "#000000" },
+  swipeBtnText: {
+    flex: 1, textAlign: "center",
+    fontSize: 15, fontWeight: "700", color: "#000000", zIndex: 2,
+    marginRight: 46,
+  },
 
   // ── post ──
   postContent: { paddingHorizontal: 16 },
   postHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 4,
-    paddingBottom: 16,
+    flexDirection: "row", alignItems: "center", justifyContent: "space-between",
+    paddingHorizontal: 4, paddingBottom: 16,
   },
   postTitle: { fontSize: 16, fontWeight: "600", letterSpacing: -0.2 },
   discardText: { fontSize: 14 },
@@ -919,25 +1159,20 @@ const ss = StyleSheet.create({
   postHeroUnit: { fontSize: 11, color: "rgba(255,255,255,0.45)", marginTop: 2, fontWeight: "500" },
   postHeroDivider: { width: 1, height: 32, backgroundColor: "rgba(255,255,255,0.12)" },
 
-  card: {
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 16,
-    marginBottom: 12,
-    gap: 12,
-  },
+  card: { borderRadius: 14, borderWidth: 1, padding: 16, marginBottom: 12, gap: 12 },
   cardTitle: { fontSize: 14, fontWeight: "600", letterSpacing: -0.2 },
   cardTitleRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-
   analysisSummary: { fontSize: 13, lineHeight: 19 },
 
-  insightRow: { flexDirection: "row", alignItems: "flex-start", gap: 10, borderTopWidth: 1, paddingTop: 10 },
+  insightRow: {
+    flexDirection: "row", alignItems: "flex-start",
+    gap: 10, borderTopWidth: 1, paddingTop: 10,
+  },
   insightText: { flex: 1, gap: 2 },
   insightTopRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   insightLabel: { fontSize: 13, fontWeight: "500" },
   insightValue: { fontSize: 13, fontWeight: "600" },
   insightDetail: { fontSize: 12, lineHeight: 17 },
-
   tomorrowText: { fontSize: 13, lineHeight: 19 },
 
   splitsHeader: { flexDirection: "row", paddingBottom: 6, borderBottomWidth: 1 },
@@ -945,7 +1180,6 @@ const ss = StyleSheet.create({
   splitRow: { flexDirection: "row", paddingVertical: 7, borderBottomWidth: StyleSheet.hairlineWidth },
   splitCell: { fontSize: 13 },
 
-  // HR zone bar
   hrzBarTrack: { flexDirection: "row", height: 10, borderRadius: 5, overflow: "hidden", gap: 1, marginBottom: 10 },
   hrzLegend: { flexDirection: "row", justifyContent: "space-between" },
   hrzLegendItem: { alignItems: "center", gap: 3 },
@@ -953,32 +1187,28 @@ const ss = StyleSheet.create({
   hrzLegendLabel: { fontSize: 10, fontWeight: "600" },
   hrzLegendPct: { fontSize: 10, fontWeight: "600" },
 
-  // feeling
   feelingRow: { flexDirection: "row", justifyContent: "space-between", gap: 4 },
   feelingBtn: { flex: 1, borderWidth: 1, borderRadius: 10, paddingVertical: 8, alignItems: "center", gap: 3 },
   feelingEmoji: { fontSize: 20 },
   feelingCaption: { fontSize: 9, fontWeight: "500" },
 
-  // note
   noteInput: {
-    borderWidth: 1,
-    borderRadius: 10,
-    padding: 12,
-    fontSize: 14,
-    minHeight: 72,
-    textAlignVertical: "top",
-    lineHeight: 20,
+    borderWidth: 1, borderRadius: 10, padding: 12,
+    fontSize: 14, minHeight: 72, textAlignVertical: "top", lineHeight: 20,
   },
 
-  // big save CTA
+  postActionsRow: { flexDirection: "row", gap: 10, marginTop: 4 },
+  shareBtn: {
+    flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center",
+    gap: 8, borderWidth: 1, borderRadius: 14, paddingVertical: 14,
+  },
+  shareBtnText: { fontSize: 14, fontWeight: "600" },
+  doneBtn: { flex: 1, borderRadius: 14, paddingVertical: 14, alignItems: "center", justifyContent: "center" },
+  doneBtnText: { fontSize: 15, fontWeight: "700" },
+
   bigSaveBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 10,
-    borderRadius: 14,
-    paddingVertical: 15,
-    marginTop: 4,
+    flexDirection: "row", alignItems: "center", justifyContent: "center",
+    gap: 10, borderRadius: 14, paddingVertical: 15, marginTop: 4,
   },
   bigSaveBtnText: { fontSize: 16, fontWeight: "700" },
 });

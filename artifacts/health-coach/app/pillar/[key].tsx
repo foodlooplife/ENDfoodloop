@@ -3447,7 +3447,7 @@ function LibraryTab({ pk }: { pk: PillarKey }) {
       {pk === "move" && (
         <>
           <View style={{ flexDirection: "row", gap: 10 }}>
-            <Pressable onPress={() => { tapFeedback(); router.push("/move/run"); }} style={[styles.libCta, { backgroundColor: c.ink }]}>
+            <Pressable onPress={() => { tapFeedback(); router.push("/run/active?type=easy"); }} style={[styles.libCta, { backgroundColor: c.ink }]}>
               <Feather name="play" size={15} color="#fff" />
               <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: "#fff" }}>Lauf starten</Text>
             </Pressable>
