@@ -13,10 +13,14 @@ import {
   DayMetrics,
   Difficulty,
   Exercise,
+  RunActivity,
   RunKind,
+  RunningPlan,
+  RunningWorkout,
   RunSession,
   WorkoutSession,
 } from "./types";
+import { buildRunDashboard, adaptDailyWorkout } from "./runningEngine";
 
 // ---------- local deterministic helpers ----------
 function clampN(v: number, min: number, max: number) {
@@ -732,4 +736,61 @@ export function volumeByMuscle(
   return [...map.values()]
     .map((m) => ({ ...m, volumeKg: Math.round(m.volumeKg) }))
     .sort((a, b) => b.sets - a.sets);
+}
+
+// ============================================================
+// RUNNING ↔ MOVE BRIDGE
+// ============================================================
+
+/**
+ * Running context for the Move pillar.
+ *
+ * Computes running-specific Move metrics from stored `RunActivity` entries
+ * and an optional `RunningPlan`, then surfaces them alongside the existing
+ * Move-pillar data (load, injury risk, HR zones) so the Move feature screen
+ * has a single composable entry-point for all movement data.
+ *
+ * - `weekKm` / `totalKm` come from `buildRunDashboard`
+ * - `nextWorkout` is plan-aware and recovery-adapted via `adaptDailyWorkout`
+ * - `acwr` re-uses the existing Move load ACWR formula for consistency
+ *
+ * hist must include today as its last element (history contract).
+ */
+export interface RunningMoveContext {
+  weekKm: number;
+  totalKm: number;
+  avgPaceSecPerKm: number;
+  acwr: number;
+  nextWorkout: RunningWorkout | null;
+  recentActivities: RunActivity[];
+}
+
+export function runningContextForMove(
+  hist: DayMetrics[],
+  activities: RunActivity[],
+  plan?: RunningPlan | null,
+  score?: { total: number; pillars: { recover: { score: number } } },
+): RunningMoveContext {
+  const today = hist[hist.length - 1];
+
+  const dashboard = buildRunDashboard(hist, activities);
+
+  let nextWorkout: RunningWorkout | null = dashboard.nextWorkout;
+  if (plan && score) {
+    const adapted = adaptDailyWorkout(plan, today, hist, score);
+    nextWorkout = adapted.workout;
+  }
+
+  const acuteLoad  = mean(hist.slice(-7).map((d) => d.trainingLoad));
+  const chronicLoad = mean(hist.slice(-28).map((d) => d.trainingLoad)) || acuteLoad;
+  const acwr = chronicLoad > 0 ? round(acuteLoad / chronicLoad, 2) : 1;
+
+  return {
+    weekKm:            dashboard.weekKm,
+    totalKm:           dashboard.totalKm,
+    avgPaceSecPerKm:   dashboard.avgPaceSecPerKm,
+    acwr,
+    nextWorkout,
+    recentActivities:  dashboard.recentActivities,
+  };
 }

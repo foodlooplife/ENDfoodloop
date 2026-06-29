@@ -24,7 +24,7 @@ import {
   RunPBRecord,
   RunSplit,
 } from "./types";
-import { fitnessEstimate } from "./pillarEngines";
+import { fitnessEstimate, HR_ZONE_DEFS } from "./pillarEngines";
 
 // ---------- local helpers ----------
 function clampN(v: number, min: number, max: number) {
@@ -75,12 +75,11 @@ function isoMinusDays(iso: string, days: number): string {
 // ============================================================
 
 /**
- * Compute 5-zone HR model via the Karvonen (heart-rate-reserve) formula.
- * Does NOT require today's DayMetrics — uses explicit age + resting HR so
- * UI components can call it without full context.
- *
- * The result type `HeartRateZones` (from types.ts) is analogous to the
- * pillarEngines `HrZones` but is standalone and not score-gated.
+ * Compute 5-zone HR model via the Karvonen formula.
+ * Reuses `HR_ZONE_DEFS` from pillarEngines.ts so zone definitions are
+ * in one place (no duplication).  Unlike `pillarEngines.hrZones`, this
+ * variant takes explicit age + resting HR (no DayMetrics required) and
+ * does not apply the low-recovery 5 % shift — it is a pure zone lookup.
  */
 export function computeHRZones(
   age: number,
@@ -90,14 +89,7 @@ export function computeHRZones(
   const maxHr = maxHR ?? Math.max(160, 220 - age);
   const rhr = Math.round(clampN(restingHR, 30, 90));
   const reserve = maxHr - rhr;
-  const defs: { z: HeartRateZone["zone"]; label: string; lo: number; hi: number; purpose: string }[] = [
-    { z: 1, label: "Zone 1 — Regeneration",  lo: 0.50, hi: 0.60, purpose: "Aktive Erholung, Durchblutung" },
-    { z: 2, label: "Zone 2 — Grundlage",     lo: 0.60, hi: 0.70, purpose: "Fettstoffwechsel, aerobe Basis" },
-    { z: 3, label: "Zone 3 — Tempo",         lo: 0.70, hi: 0.80, purpose: "Aerobe Kapazität" },
-    { z: 4, label: "Zone 4 — Schwelle",      lo: 0.80, hi: 0.90, purpose: "Laktatschwelle, VO₂" },
-    { z: 5, label: "Zone 5 — Maximal",       lo: 0.90, hi: 1.00, purpose: "Spitzenleistung, anaerob" },
-  ];
-  const zones: HeartRateZone[] = defs.map((d) => ({
+  const zones: HeartRateZone[] = HR_ZONE_DEFS.map((d) => ({
     zone: d.z,
     label: d.label,
     lowBpm: Math.round(rhr + reserve * d.lo),
@@ -182,10 +174,10 @@ const GOAL_BLUEPRINTS: Record<RunningGoalType, PlanBlueprint> = {
   },
   marathon: {
     title: "Marathon-Plan",
-    subtitle: "20 Wochen — Basis bis Ziellinie",
-    totalWeeks: 20,
+    subtitle: "16 Wochen — Basis bis Ziellinie",
+    totalWeeks: 16,
     runsPerWeek: 5,
-    peakWeekKm: 75,
+    peakWeekKm: 65,
     targetPaceSecPerKm: 420, // 7:00 /km
     workoutPattern: [
       { kind: "recovery", weekFraction: 0.12, day: 1, title: "Regenerationslauf",   description: "Sehr lockerer Lauf, maximale Erholung.",                           targetHRZone: 1, warmupMin: 0, cooldownMin: 5 },
@@ -380,8 +372,8 @@ function degradeWorkout(workout: RunningWorkout, reasonParts: string[]): Running
 /**
  * Plan-aware daily workout adapter.
  *
- * Finds the next planned workout in `plan` that is scheduled on or after
- * `date`, then applies recovery-driven intensity degradation:
+ * Finds the next planned workout in `plan` for today's date (derived from
+ * `today.date`), then applies recovery-driven intensity degradation:
  *   • intervall  → easy
  *   • tempo      → zone 2
  *   • long       → easy
@@ -393,12 +385,12 @@ function degradeWorkout(workout: RunningWorkout, reasonParts: string[]): Running
  */
 export function adaptDailyWorkout(
   plan: RunningPlan,
-  date: string, // YYYY-MM-DD today
   today: DayMetrics,
   hist: DayMetrics[],
   score: { total: number; pillars: { recover: { score: number } } },
 ): { workout: RunningWorkout | null; adapted: boolean; reason: string } {
-  // Find which day-of-plan `date` maps to
+  // Find which day-of-plan `today.date` maps to
+  const date        = today.date;
   const planStartMs = Date.parse(`${plan.startDate}T00:00:00Z`);
   const dateMs      = Date.parse(`${date}T00:00:00Z`);
   const dayOffset   = Number.isNaN(planStartMs) || Number.isNaN(dateMs)

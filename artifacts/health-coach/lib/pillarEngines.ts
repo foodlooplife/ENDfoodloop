@@ -710,6 +710,21 @@ export interface HrZones {
   note: string;
 }
 
+/**
+ * Shared Karvonen HR zone definitions (zone boundaries as fractions of HRR).
+ * Used by both `hrZones` (pillar engine) and `computeHRZones` (running engine)
+ * so zone labels and percentages stay in one authoritative place.
+ */
+export const HR_ZONE_DEFS: readonly {
+  z: HrZone["zone"]; label: string; lo: number; hi: number; purpose: string;
+}[] = [
+  { z: 1, label: "Zone 1 — Regeneration", lo: 0.5, hi: 0.6, purpose: "Aktive Erholung, Durchblutung" },
+  { z: 2, label: "Zone 2 — Grundlage",    lo: 0.6, hi: 0.7, purpose: "Fettstoffwechsel, aerobe Basis" },
+  { z: 3, label: "Zone 3 — Tempo",        lo: 0.7, hi: 0.8, purpose: "Aerobe Kapazität" },
+  { z: 4, label: "Zone 4 — Schwelle",     lo: 0.8, hi: 0.9, purpose: "Laktatschwelle, VO₂" },
+  { z: 5, label: "Zone 5 — Maximal",      lo: 0.9, hi: 1.0, purpose: "Spitzenleistung, anaerob" },
+] as const;
+
 /** Karvonen HR zones, optionally shifted down when recovery is low. */
 export function hrZones(day: DayMetrics, recoverScore: number): HrZones {
   const maxHr = 220 - ASSUMED_AGE;
@@ -717,14 +732,7 @@ export function hrZones(day: DayMetrics, recoverScore: number): HrZones {
   const reserve = maxHr - rhr;
   const adjusted = recoverScore < 60;
   const shift = adjusted ? 0.05 : 0; // pull intensity ceilings down on low-recovery days
-  const defs: { z: HrZone["zone"]; label: string; lo: number; hi: number; purpose: string }[] = [
-    { z: 1, label: "Zone 1 — Regeneration", lo: 0.5, hi: 0.6, purpose: "Aktive Erholung, Durchblutung" },
-    { z: 2, label: "Zone 2 — Grundlage", lo: 0.6, hi: 0.7, purpose: "Fettstoffwechsel, aerobe Basis" },
-    { z: 3, label: "Zone 3 — Tempo", lo: 0.7, hi: 0.8, purpose: "Aerobe Kapazität" },
-    { z: 4, label: "Zone 4 — Schwelle", lo: 0.8, hi: 0.9, purpose: "Laktatschwelle, VO₂" },
-    { z: 5, label: "Zone 5 — Maximal", lo: 0.9, hi: 1.0, purpose: "Spitzenleistung, anaerob" },
-  ];
-  const zones: HrZone[] = defs.map((d) => ({
+  const zones: HrZone[] = HR_ZONE_DEFS.map((d) => ({
     zone: d.z,
     label: d.label,
     lowBpm: Math.round(rhr + reserve * Math.max(0, d.lo - shift)),
