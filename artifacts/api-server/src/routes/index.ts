@@ -3,6 +3,7 @@ import healthRouter from "./health";
 import storageRouter from "./storage";
 import healthDataRouter from "./healthData";
 import meRouter from "./me";
+import syncStateRouter from "./syncState";
 import adminRouter from "./admin";
 import scoresRouter from "./scores";
 import coachRouter from "./coach";
@@ -76,6 +77,8 @@ router.use("/admin/partner-applications", partnerApplicationsAdminRouter);
 
 // Authenticated account + role surface.
 router.use("/me", meRouter);
+// Cloud sync: app-state snapshot upload/download (authenticated users only).
+router.use("/me/sync-state", requireAuth, syncStateRouter);
 router.use("/admin", adminRouter);
 
 // Wearable OAuth is partially public (the OAuth callback and demo-connect

@@ -86,6 +86,7 @@ import type {
   PushToken,
   PushTokenInput,
   PushTokenRef,
+  PutSyncStateRequest,
   Recommendation,
   RecommendationGenerateInput,
   RejectPartnerInput,
@@ -101,6 +102,7 @@ import type {
   StorageUploadRequestInput,
   StorageUploadUrlResult,
   SubmitPartnerInput,
+  SyncStateResponse,
   TriggerRewardRequest,
   UpdateAdminArticleSettingsBody,
   UpdatePartnerProfileInput,
@@ -366,6 +368,155 @@ export const useUpdateMe = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getUpdateMeMutationOptions(options));
+    }
+
+export const getGetSyncStateUrl = () => {
+
+
+
+
+  return `/api/me/sync-state`
+}
+
+/**
+ * Returns the most recent app-state snapshot stored for the authenticated user. Returns 404 when no snapshot exists yet (first-time login on a new device). The client compares `clientUpdatedAt` against its own local timestamp to decide whether to apply the server version.
+ * @summary Download the user's server-side app-state snapshot
+ */
+export const getSyncState = async ( options?: RequestInit): Promise<SyncStateResponse> => {
+
+  return customFetch<SyncStateResponse>(getGetSyncStateUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSyncStateQueryKey = () => {
+    return [
+    `/api/me/sync-state`
+    ] as const;
+    }
+
+
+export const getGetSyncStateQueryOptions = <TData = Awaited<ReturnType<typeof getSyncState>>, TError = ErrorType<ErrorResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSyncState>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSyncStateQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSyncState>>> = ({ signal }) => getSyncState({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSyncState>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetSyncStateQueryResult = NonNullable<Awaited<ReturnType<typeof getSyncState>>>
+export type GetSyncStateQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Download the user's server-side app-state snapshot
+ */
+
+export function useGetSyncState<TData = Awaited<ReturnType<typeof getSyncState>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSyncState>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetSyncStateQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getPutSyncStateUrl = () => {
+
+
+
+
+  return `/api/me/sync-state`
+}
+
+/**
+ * Upserts the app-state snapshot for the authenticated user. Conflict rule: the server keeps whichever version has the higher `clientUpdatedAt`. If the server's current snapshot is newer, this request is a no-op and the server returns the existing snapshot so the client can apply it. The score is never stored — only the `Persisted` user-input blob.
+ * @summary Upload the user's app-state snapshot
+ */
+export const putSyncState = async (putSyncStateRequest: PutSyncStateRequest, options?: RequestInit): Promise<SyncStateResponse> => {
+
+  return customFetch<SyncStateResponse>(getPutSyncStateUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(putSyncStateRequest)
+  }
+);}
+
+
+
+
+export const getPutSyncStateMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putSyncState>>, TError,{data: BodyType<PutSyncStateRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putSyncState>>, TError,{data: BodyType<PutSyncStateRequest>}, TContext> => {
+
+const mutationKey = ['putSyncState'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putSyncState>>, {data: BodyType<PutSyncStateRequest>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  putSyncState(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutSyncStateMutationResult = NonNullable<Awaited<ReturnType<typeof putSyncState>>>
+    export type PutSyncStateMutationBody = BodyType<PutSyncStateRequest>
+    export type PutSyncStateMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Upload the user's app-state snapshot
+ */
+export const usePutSyncState = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putSyncState>>, TError,{data: BodyType<PutSyncStateRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof putSyncState>>,
+        TError,
+        {data: BodyType<PutSyncStateRequest>},
+        TContext
+      > => {
+      return useMutation(getPutSyncStateMutationOptions(options));
     }
 
 export const getListUsersUrl = () => {

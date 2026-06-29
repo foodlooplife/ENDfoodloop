@@ -63,6 +63,33 @@ export const UpdateMeResponse = zod.object({
 
 
 /**
+ * Returns the most recent app-state snapshot stored for the authenticated user. Returns 404 when no snapshot exists yet (first-time login on a new device). The client compares `clientUpdatedAt` against its own local timestamp to decide whether to apply the server version.
+ * @summary Download the user's server-side app-state snapshot
+ */
+export const GetSyncStateResponse = zod.object({
+  "payload": zod.record(zod.string(), zod.unknown()).describe('Opaque JSON blob — the full Persisted state from the app'),
+  "clientUpdatedAt": zod.coerce.date().describe('ISO-8601 timestamp of the last local write (supplied by the client)'),
+  "serverUpdatedAt": zod.coerce.date().describe('ISO-8601 timestamp when the server last stored this snapshot')
+}).describe('Server-side app-state snapshot for the authenticated user. `payload` is the opaque serialized Persisted blob from the client. `clientUpdatedAt` is the client-supplied timestamp of the last local write, used for conflict resolution. `serverUpdatedAt` is the time the server stored this version.')
+
+
+/**
+ * Upserts the app-state snapshot for the authenticated user. Conflict rule: the server keeps whichever version has the higher `clientUpdatedAt`. If the server's current snapshot is newer, this request is a no-op and the server returns the existing snapshot so the client can apply it. The score is never stored — only the `Persisted` user-input blob.
+ * @summary Upload the user's app-state snapshot
+ */
+export const PutSyncStateBody = zod.object({
+  "payload": zod.record(zod.string(), zod.unknown()).describe('The full Persisted state blob from the client'),
+  "clientUpdatedAt": zod.coerce.date().describe('ISO-8601 timestamp of the last local write')
+}).describe('Upload the local app-state snapshot. The server applies conflict resolution (last-writer-wins by clientUpdatedAt) and returns the authoritative snapshot after the merge.')
+
+export const PutSyncStateResponse = zod.object({
+  "payload": zod.record(zod.string(), zod.unknown()).describe('Opaque JSON blob — the full Persisted state from the app'),
+  "clientUpdatedAt": zod.coerce.date().describe('ISO-8601 timestamp of the last local write (supplied by the client)'),
+  "serverUpdatedAt": zod.coerce.date().describe('ISO-8601 timestamp when the server last stored this snapshot')
+}).describe('Server-side app-state snapshot for the authenticated user. `payload` is the opaque serialized Persisted blob from the client. `clientUpdatedAt` is the client-supplied timestamp of the last local write, used for conflict resolution. `serverUpdatedAt` is the time the server stored this version.')
+
+
+/**
  * Returns all user records. Requires the admin role; enforced server-side.
  * @summary List all users (admin only)
  */

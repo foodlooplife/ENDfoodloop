@@ -22,6 +22,7 @@ import { LaunchSequence } from "@/components/LaunchSequence";
 import { ToastHost } from "@/components/StatusToast";
 import { TrialBanner } from "@/components/TrialBanner";
 import { AccountSync } from "@/components/auth/AccountSync";
+import { AppStateSyncManager } from "@/components/auth/AppStateSyncManager";
 import { HealthAutoSync } from "@/components/auth/HealthAutoSync";
 import { PushRegistration } from "@/components/auth/PushRegistration";
 import { FoodLoopProvider } from "@/context/FoodLoopContext";
@@ -279,6 +280,7 @@ export default function RootLayout() {
                     <FoodLoopProvider>
                       <ConnectStoreProvider>
                       <AccountSync />
+                      <AppStateSyncManager />
                       <HealthAutoSync />
                       <PushRegistration />
                       <TrialBanner />

@@ -1,0 +1,215 @@
+/**
+ * Tests for the per-entity snapshot merge logic.
+ * Run via: node --import tsx --test lib/__tests__/snapshotMerge.test.ts
+ *
+ * Critical scenarios:
+ * 1. Independent additions on two devices both survive (no silent data loss).
+ * 2. Same-id conflict: local device wins (most recent local edit).
+ * 3. String-set fields are unioned (no duplicates).
+ * 4. Object-map fields are merged key-wise; local wins same key.
+ * 5. Scalar fields follow the snapshot with the higher overall clientUpdatedAt.
+ * 6. Fields absent in one snapshot are taken from the other.
+ * 7. _localUpdatedAt is never included in the merge output (caller stamps it).
+ */
+
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { mergeSnapshots } from "../snapshotMerge";
+import type { Snapshot } from "../snapshotMerge";
+
+const T1 = 1_000_000; // older (local in most tests)
+const T2 = 2_000_000; // newer (remote in most tests — remote wins scalars)
+
+// ---------------------------------------------------------------------------
+// Concurrent independent additions — the core no-data-loss requirement
+// ---------------------------------------------------------------------------
+
+describe("concurrent independent additions", () => {
+  it("preserves workout from device A and meal from device B", () => {
+    const local: Snapshot = {
+      workoutSessions: [{ id: "w1", type: "run", date: "2025-01-10" }],
+      foodLogs: [],
+      onboarded: true,
+    };
+    const remote: Snapshot = {
+      workoutSessions: [],
+      foodLogs: [{ id: "f1", name: "Oatmeal", kcal: 300 }],
+      onboarded: true,
+    };
+
+    const merged = mergeSnapshots(local, remote, T1, T2);
+
+    const ws = merged.workoutSessions as Array<{ id: string }>;
+    const fl = merged.foodLogs as Array<{ id: string }>;
+    assert.ok(ws.some((s) => s.id === "w1"), "device-A workout must survive");
+    assert.ok(fl.some((f) => f.id === "f1"), "device-B meal must survive");
+    assert.equal(merged.onboarded, true);
+  });
+
+  it("unions weight logs from two devices", () => {
+    const local: Snapshot  = { weightLogs: [{ id: "wl1", kg: 72, date: "2025-01-10" }] };
+    const remote: Snapshot = { weightLogs: [{ id: "wl2", kg: 71.5, date: "2025-01-11" }] };
+
+    const merged = mergeSnapshots(local, remote, T1, T2);
+    const ids = (merged.weightLogs as Array<{ id: string }>).map((w) => w.id);
+    assert.ok(ids.includes("wl1"), "local weight log must survive");
+    assert.ok(ids.includes("wl2"), "remote weight log must survive");
+    assert.equal(ids.length, 2);
+  });
+
+  it("unions bookings from two devices", () => {
+    const local: Snapshot  = { bookings: [{ id: "b1", partnerId: "p1" }] };
+    const remote: Snapshot = { bookings: [{ id: "b2", partnerId: "p2" }] };
+
+    const merged = mergeSnapshots(local, remote, T1, T2);
+    const ids = (merged.bookings as Array<{ id: string }>).map((b) => b.id);
+    assert.ok(ids.includes("b1") && ids.includes("b2"));
+  });
+
+  it("unions protocolCompletions from two devices", () => {
+    const local: Snapshot  = { protocolCompletions: [{ id: "pc1", pillar: "recover", date: "2025-01-10" }] };
+    const remote: Snapshot = { protocolCompletions: [{ id: "pc2", pillar: "move", date: "2025-01-11" }] };
+
+    const merged = mergeSnapshots(local, remote, T1, T2);
+    const ids = (merged.protocolCompletions as Array<{ id: string }>).map((p) => p.id);
+    assert.ok(ids.includes("pc1") && ids.includes("pc2"));
+    assert.equal(ids.length, 2);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Same-id conflicts — local device wins
+// ---------------------------------------------------------------------------
+
+describe("same-id conflicts (local wins)", () => {
+  it("local version of same workout id wins", () => {
+    const local: Snapshot  = { workoutSessions: [{ id: "w1", rpe: 8 }] };
+    const remote: Snapshot = { workoutSessions: [{ id: "w1", rpe: 6 }] };
+
+    const merged = mergeSnapshots(local, remote, T1, T2);
+    const w1 = (merged.workoutSessions as Array<{ id: string; rpe: number }>).find((s) => s.id === "w1");
+    assert.equal(w1?.rpe, 8, "local edit (rpe=8) must win over remote (rpe=6)");
+  });
+
+  it("unique ids from both survive when some overlap", () => {
+    const local: Snapshot = {
+      foodLogs: [{ id: "f1", name: "Apple" }, { id: "f2", name: "Banana" }],
+    };
+    const remote: Snapshot = {
+      foodLogs: [{ id: "f1", name: "Apple-remote" }, { id: "f3", name: "Cherry" }],
+    };
+
+    const merged = mergeSnapshots(local, remote, T1, T2);
+    const logs = merged.foodLogs as Array<{ id: string; name: string }>;
+    assert.equal(logs.find((f) => f.id === "f1")?.name, "Apple", "f1 local name wins");
+    assert.ok(logs.find((f) => f.id === "f2"), "f2 (local-only) must survive");
+    assert.ok(logs.find((f) => f.id === "f3"), "f3 (remote-only) must survive");
+    assert.equal(logs.length, 3);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// String-set fields — set union
+// ---------------------------------------------------------------------------
+
+describe("string-set fields (union)", () => {
+  it("unions joinedChallenges without duplicates", () => {
+    const local: Snapshot  = { joinedChallenges: ["c1", "c2"] };
+    const remote: Snapshot = { joinedChallenges: ["c2", "c3"] };
+
+    const merged = mergeSnapshots(local, remote, T1, T2);
+    const chs = (merged.joinedChallenges as string[]).sort();
+    assert.deepEqual(chs, ["c1", "c2", "c3"]);
+  });
+
+  it("unions likedPosts", () => {
+    const local: Snapshot  = { likedPosts: ["post-a"] };
+    const remote: Snapshot = { likedPosts: ["post-b"] };
+
+    const merged = mergeSnapshots(local, remote, T1, T2);
+    assert.deepEqual((merged.likedPosts as string[]).sort(), ["post-a", "post-b"]);
+  });
+
+  it("handles empty set from one side", () => {
+    const local: Snapshot  = { joinedChallenges: [] };
+    const remote: Snapshot = { joinedChallenges: ["c1"] };
+
+    const merged = mergeSnapshots(local, remote, T1, T2);
+    assert.deepEqual(merged.joinedChallenges, ["c1"]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Object-map fields — key-wise union; local wins same key
+// ---------------------------------------------------------------------------
+
+describe("object-map fields (local wins same key)", () => {
+  it("unions postReactions; local wins same key", () => {
+    const local: Snapshot  = { postReactions: { post1: ["❤️"], post2: ["👍"] } };
+    const remote: Snapshot = { postReactions: { post1: ["👍", "❤️"], post3: ["😊"] } };
+
+    const merged = mergeSnapshots(local, remote, T1, T2);
+    const pr = merged.postReactions as Record<string, unknown>;
+    assert.deepEqual(pr.post1, ["❤️"], "post1 local wins");
+    assert.deepEqual(pr.post2, ["👍"], "post2 local-only survives");
+    assert.deepEqual(pr.post3, ["😊"], "post3 remote-only survives");
+  });
+
+  it("merges productDismissals", () => {
+    const local: Snapshot  = { productDismissals: { p1: 1000, p2: 2000 } };
+    const remote: Snapshot = { productDismissals: { p2: 1500, p3: 3000 } };
+
+    const merged = mergeSnapshots(local, remote, T1, T2);
+    const pd = merged.productDismissals as Record<string, number>;
+    assert.equal(pd.p1, 1000);
+    assert.equal(pd.p2, 2000, "local wins same key");
+    assert.equal(pd.p3, 3000);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Scalar fields — follow the newer snapshot overall
+// ---------------------------------------------------------------------------
+
+describe("scalar fields follow newer snapshot", () => {
+  it("remote scalar values win when remote is newer", () => {
+    const local: Snapshot  = { coachRole: "default", onboarded: false };
+    const remote: Snapshot = { coachRole: "longevity", onboarded: true };
+
+    const merged = mergeSnapshots(local, remote, T1, T2); // T2 > T1 → remote
+    assert.equal(merged.coachRole, "longevity");
+    assert.equal(merged.onboarded, true);
+  });
+
+  it("local scalar values win when local is newer", () => {
+    const local: Snapshot  = { coachRole: "longevity", onboarded: true };
+    const remote: Snapshot = { coachRole: "default", onboarded: false };
+
+    const merged = mergeSnapshots(local, remote, T2, T1); // T2 > T1 → local
+    assert.equal(merged.coachRole, "longevity");
+    assert.equal(merged.onboarded, true);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Fields absent in one snapshot
+// ---------------------------------------------------------------------------
+
+describe("fields absent in one snapshot", () => {
+  it("takes field from other snapshot when absent in winner", () => {
+    const local: Snapshot  = { protocolCompletions: [{ id: "pc1", pillar: "recover", date: "2025-01-10" }] };
+    const remote: Snapshot = { coachRole: "longevity" };
+
+    const merged = mergeSnapshots(local, remote, T1, T2);
+    assert.equal((merged.protocolCompletions as Array<{ id: string }>)?.[0]?.id, "pc1");
+    assert.equal(merged.coachRole, "longevity");
+  });
+
+  it("does not include _localUpdatedAt in the merged output (caller stamps it)", () => {
+    const local: Snapshot  = { _localUpdatedAt: T1, onboarded: true };
+    const remote: Snapshot = { _localUpdatedAt: T2, onboarded: true };
+
+    const merged = mergeSnapshots(local, remote, T1, T2);
+    assert.ok(!("_localUpdatedAt" in merged), "_localUpdatedAt must not appear in merged blob");
+  });
+});

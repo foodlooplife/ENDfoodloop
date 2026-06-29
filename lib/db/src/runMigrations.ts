@@ -131,6 +131,17 @@ const MIGRATIONS: Array<{ id: string; sql: string }> = [
         ADD COLUMN IF NOT EXISTS "value" TEXT;
     `,
   },
+  {
+    id: "0014_app_state_snapshots",
+    sql: `
+      CREATE TABLE IF NOT EXISTS "app_state_snapshots" (
+        "user_id"           UUID PRIMARY KEY REFERENCES "users"("id") ON DELETE CASCADE,
+        "payload"           JSONB NOT NULL,
+        "client_updated_at" TIMESTAMPTZ NOT NULL,
+        "server_updated_at" TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+    `,
+  },
 ];
 
 const BOOTSTRAP_SQL = `

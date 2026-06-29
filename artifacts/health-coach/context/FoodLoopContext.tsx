@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { STORAGE_KEY } from "@/lib/syncStorageKey";
 import React, {
   createContext,
   useCallback,
@@ -403,11 +404,24 @@ interface FoodLoopState {
   userLocation: UserLocationState;
   /** Request device location permission and get coordinates for weather. */
   requestWeatherLocation: () => Promise<void>;
+
+  // ---- Cloud Sync -----------------------------------------------------------
+  /**
+   * Monotonic timestamp (ms) of the last local `persist()` call. The
+   * AppStateSyncManager watches this to schedule debounced server uploads.
+   * 0 = no local change since hydration.
+   */
+  lastPersistAt: number;
+  /**
+   * Apply a server-downloaded snapshot to local state. Should only be called
+   * when the server snapshot is verified to be newer than the local state.
+   * The score is never affected — it is always recomputed deterministically.
+   */
+  applyServerSnapshot: (payload: unknown) => void;
 }
 
 const FoodLoopContext = createContext<FoodLoopState | null>(null);
 
-const STORAGE_KEY = "foodloop_state_v1";
 const BUDDY_STORAGE_KEY = "foodloop_buddy_v1";
 
 interface BuddyPersisted {
@@ -1083,6 +1097,10 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     identifyUser(account?.id ?? null);
   }, [account]);
 
+  // Monotonically incremented every time persist() fires. The sync manager
+  // watches this to know when to schedule a server upload.
+  const [lastPersistAt, setLastPersistAt] = useState<number>(0);
+
   const persist = useCallback(
     (patch: Partial<Persisted>) => {
       const data: Persisted = {
@@ -1143,7 +1161,12 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         isTestPlan,
         ...patch,
       };
-      AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(() => {});
+      const now = Date.now();
+      // _localUpdatedAt is written into the blob itself so AppStateSyncManager
+      // can compare it against the server's clientUpdatedAt on cold start/restart,
+      // even after in-memory lastPersistAt has been reset to 0.
+      AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ ...data, _localUpdatedAt: now })).catch(() => {});
+      setLastPersistAt(now);
     },
     [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealFavorites, fuelIntakes, weightLogs, workoutSessions, runSessions, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, selectedTier, subscriptionStatus, isTestPlan],
   );
@@ -2367,6 +2390,167 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     });
   }, [score, persist]);
 
+  // ---- Cloud Sync: apply a server-downloaded snapshot ----------------------
+  // Called by AppStateSyncManager when the server holds a newer version of the
+  // state (by clientUpdatedAt). Mirrors the hydration logic in the startup
+  // useEffect but is callable at any time. The Biological Score is NOT stored —
+  // it is always recomputed deterministically from the restored inputs.
+  const applyServerSnapshot = useCallback((payload: unknown) => {
+    if (!payload || typeof payload !== "object") return;
+    // Re-use the same Persisted type the hydration effect uses.
+    const parsed = payload as Partial<{
+      profile: typeof profile;
+      healthProfile: typeof healthProfile;
+      consents: typeof consents;
+      sources: typeof sources;
+      completedPlan: string[];
+      cart: typeof cart;
+      rewardRedemptions: typeof rewardRedemptions;
+      purchases: typeof purchases;
+      productUsage: typeof productUsage;
+      productDismissals: typeof productDismissals;
+      walletEntries: typeof walletEntries;
+      bookings: typeof bookings;
+      sessionRatings: typeof sessionRatings;
+      partnerSuggestions: typeof partnerSuggestions;
+      matchFeedback: typeof matchFeedback;
+      preventionRequests: typeof preventionRequests;
+      onboarded: boolean;
+      joinedChallenges: string[];
+      likedPosts: string[];
+      feedPosts: typeof feedPosts;
+      postReactions: typeof postReactions;
+      joinedGroups: string[];
+      eventRSVPs: string[];
+      buddyConnections: string[];
+      eventFeedback: typeof eventFeedback;
+      challengeCheckins: typeof challengeCheckins;
+      reportedPosts: string[];
+      leaderboardOptIn: boolean;
+      checkin: typeof checkin;
+      loggedMeals: typeof loggedMeals;
+      foodLogs: typeof foodLogs;
+      mealFavorites: typeof mealFavorites;
+      fuelIntakes: typeof fuelIntakes;
+      weightLogs: typeof weightLogs;
+      workoutSessions: typeof workoutSessions;
+      runSessions: typeof runSessions;
+      runActivities: typeof runActivities;
+      runningPlan: typeof runningPlan;
+      runningGoal: typeof runningGoal;
+      protocolCompletions: typeof protocolCompletions;
+      trip: typeof trip;
+      travelActive: boolean;
+      rehabCase: typeof rehabCase;
+      rehabEntries: typeof rehabEntries;
+      recoveryConfig: typeof recoveryConfig;
+      recoveryLogs: typeof recoveryLogs;
+      coachRole: CoachRoleId;
+      coachMemory: typeof coachMemory;
+      coachDailyUsage: typeof coachDailyUsage;
+      autopilotEnabled: boolean;
+      autopilotDecisions: typeof autopilotDecisions;
+      demoMode: boolean;
+      selectedTier: EntitlementTier;
+      subscriptionStatus: SubscriptionStatus;
+      isTestPlan: boolean;
+    }>;
+
+    // Helper: checks key presence rather than truthiness so that falsey values
+    // (empty arrays, null, false) in the server snapshot correctly overwrite
+    // non-empty local state. This is the core fix for deletion replication.
+    const has = (key: string) => key in (payload as object);
+
+    try {
+      if (has("profile") && parsed.profile) setProfile(parsed.profile);
+      if (has("healthProfile") && parsed.healthProfile)
+        setHealthProfile(mergeHealthProfile(parsed.healthProfile));
+      if (has("consents") && parsed.consents) {
+        const byId = new Map(parsed.consents.map((b) => [b.id, b]));
+        setConsents(defaultConsents.map((d) => byId.get(d.id) ?? d));
+      }
+      if (has("sources")) setSources(parsed.sources ?? []);
+      if (has("cart")) setCart(parsed.cart ?? []);
+      if (has("purchases")) setPurchases(parsed.purchases ?? []);
+      if (has("productUsage")) setProductUsage(parsed.productUsage ?? []);
+      if (has("productDismissals")) setProductDismissals(parsed.productDismissals ?? {});
+      if (has("walletEntries")) setWalletEntries(parsed.walletEntries ?? []);
+      if (has("rewardRedemptions")) setRewardRedemptions(parsed.rewardRedemptions ?? []);
+      if (has("bookings")) setBookings(parsed.bookings ?? []);
+      if (has("sessionRatings")) setSessionRatings(parsed.sessionRatings ?? []);
+      if (has("partnerSuggestions")) setPartnerSuggestions(parsed.partnerSuggestions ?? []);
+      if (has("matchFeedback")) setMatchFeedback(parsed.matchFeedback ?? []);
+      if (has("preventionRequests")) setPreventionRequests(parsed.preventionRequests ?? []);
+      if (has("onboarded")) setOnboarded(Boolean(parsed.onboarded));
+      if (has("joinedChallenges")) setJoinedChallenges(parsed.joinedChallenges ?? []);
+      if (has("likedPosts")) setLikedPosts(parsed.likedPosts ?? []);
+      if (has("feedPosts")) setFeedPosts(parsed.feedPosts ?? []);
+      if (has("postReactions")) setPostReactions(parsed.postReactions ?? {});
+      if (has("joinedGroups")) setJoinedGroups(parsed.joinedGroups ?? []);
+      if (has("eventRSVPs")) setEventRSVPs(parsed.eventRSVPs ?? []);
+      if (has("buddyConnections")) setBuddyConnections(parsed.buddyConnections ?? []);
+      if (has("eventFeedback")) setEventFeedback(parsed.eventFeedback ?? []);
+      if (has("challengeCheckins")) setChallengeCheckins(parsed.challengeCheckins ?? []);
+      if (has("reportedPosts")) setReportedPosts(parsed.reportedPosts ?? []);
+      if (has("leaderboardOptIn")) setLeaderboardOptInState(Boolean(parsed.leaderboardOptIn));
+      if (has("checkin")) {
+        // Only apply if it matches today (checkin is date-scoped).
+        const todayDate = baseHistory[baseHistory.length - 1].date;
+        if (parsed.checkin && parsed.checkin.date === todayDate) {
+          setCheckin(parsed.checkin);
+        } else if (!parsed.checkin) {
+          setCheckin(null);
+        }
+      }
+      if (has("loggedMeals")) {
+        const todayISO = baseHistory[baseHistory.length - 1].date;
+        setLoggedMeals(
+          (parsed.loggedMeals ?? []).filter((m) => m.date === todayISO),
+        );
+      }
+      if (has("foodLogs")) setFoodLogs(parsed.foodLogs ?? []);
+      if (has("mealFavorites")) setMealFavorites(parsed.mealFavorites ?? []);
+      if (has("fuelIntakes")) setFuelIntakes(parsed.fuelIntakes ?? []);
+      if (has("weightLogs")) setWeightLogs(parsed.weightLogs ?? []);
+      if (has("workoutSessions")) setWorkoutSessions(parsed.workoutSessions ?? []);
+      if (has("runSessions")) setRunSessions(parsed.runSessions ?? []);
+      if (has("runActivities"))
+        setRunActivitiesState(parsed.runActivities ?? demoRunActivities);
+      if (has("runningPlan"))
+        setRunningPlanState(parsed.runningPlan ?? null);
+      if (has("runningGoal"))
+        setRunningGoalState(parsed.runningGoal ?? null);
+      if (has("protocolCompletions")) setProtocolCompletions(parsed.protocolCompletions ?? []);
+      if (has("trip")) setTripState(parsed.trip ?? null);
+      if (has("travelActive")) setTravelActive(Boolean(parsed.travelActive));
+      if (has("rehabCase")) setRehabCase(parsed.rehabCase ?? null);
+      if (has("rehabEntries")) setRehabEntries(parsed.rehabEntries ?? []);
+      if (has("recoveryConfig"))
+        setRecoveryConfig({ ...DEFAULT_RECOVERY_CONFIG, ...(parsed.recoveryConfig ?? {}) });
+      if (has("recoveryLogs")) setRecoveryLogs(parsed.recoveryLogs ?? []);
+      if (has("coachRole") && parsed.coachRole) setCoachRoleState(parsed.coachRole);
+      if (has("coachMemory")) setCoachMemory((parsed.coachMemory ?? {}) as typeof coachMemory);
+      if (has("coachDailyUsage")) setCoachDailyUsage((parsed.coachDailyUsage ?? {}) as CoachDailyUsage);
+      if (has("demoMode")) setDemoModeState(Boolean(parsed.demoMode));
+      if (has("autopilotEnabled")) setAutopilotEnabledState(Boolean(parsed.autopilotEnabled));
+      if (has("autopilotDecisions")) setAutopilotDecisions(parsed.autopilotDecisions ?? []);
+      if (has("selectedTier") && parsed.selectedTier) setSelectedTierState(parsed.selectedTier);
+      if (has("subscriptionStatus") && parsed.subscriptionStatus)
+        setSubscriptionStatusState(parsed.subscriptionStatus);
+      if (has("isTestPlan")) setIsTestPlanState(Boolean(parsed.isTestPlan));
+      if (has("completedPlan")) {
+        const ids = parsed.completedPlan ?? [];
+        setPlan((prev) => prev.map((a) => ({ ...a, done: ids.includes(a.id) })));
+      }
+      // Write the restored state back to AsyncStorage so it survives the next
+      // cold start even without a re-upload.
+      AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(payload)).catch(() => {});
+    } catch {
+      // Corrupt remote payload — ignore, keep local state.
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [baseHistory, defaultConsents, demoRunActivities, mergeHealthProfile]);
+
   // ---- Autopilot ------------------------------------------------------------
   // Proposals + week are DERIVED purely from existing engines and state — never
   // persisted, so reloads can never double-award. Only user decisions persist.
@@ -2693,6 +2877,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     weather,
     userLocation: userLocationState,
     requestWeatherLocation: userLocationState.useDeviceLocation,
+    lastPersistAt,
+    applyServerSnapshot,
   };
 
   return (

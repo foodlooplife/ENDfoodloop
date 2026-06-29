@@ -1258,6 +1258,38 @@ export type ArticleFull = ArticleSummary & {
   disclaimer?: string;
 };
 
+/**
+ * Opaque JSON blob — the full Persisted state from the app
+ */
+export type SyncStateResponsePayload = { [key: string]: unknown };
+
+/**
+ * Server-side app-state snapshot for the authenticated user. `payload` is the opaque serialized Persisted blob from the client. `clientUpdatedAt` is the client-supplied timestamp of the last local write, used for conflict resolution. `serverUpdatedAt` is the time the server stored this version.
+ */
+export interface SyncStateResponse {
+  /** Opaque JSON blob — the full Persisted state from the app */
+  payload: SyncStateResponsePayload;
+  /** ISO-8601 timestamp of the last local write (supplied by the client) */
+  clientUpdatedAt: string;
+  /** ISO-8601 timestamp when the server last stored this snapshot */
+  serverUpdatedAt: string;
+}
+
+/**
+ * The full Persisted state blob from the client
+ */
+export type PutSyncStateRequestPayload = { [key: string]: unknown };
+
+/**
+ * Upload the local app-state snapshot. The server applies conflict resolution (last-writer-wins by clientUpdatedAt) and returns the authoritative snapshot after the merge.
+ */
+export interface PutSyncStateRequest {
+  /** The full Persisted state blob from the client */
+  payload: PutSyncStateRequestPayload;
+  /** ISO-8601 timestamp of the last local write */
+  clientUpdatedAt: string;
+}
+
 export type ListContentReportsParams = {
 status?: ListContentReportsStatus;
 };
