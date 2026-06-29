@@ -27,6 +27,7 @@ import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { VoiceCaptureBar } from "@/components/VoiceCaptureBar";
 import { UpgradeGate } from "@/components/UpgradeGate";
 import { LogoMark } from "@/components/Logo";
+import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { EntryView, ErrorState, tapFeedback } from "@/components/ui";
 import { demoPartners, useFoodLoop } from "@/context/FoodLoopContext";
 import { buildDailyOperatingPlan } from "@/lib/dailyPlan";
@@ -167,6 +168,7 @@ export default function CoachScreen() {
     updateCoachMemory,
     incrementCoachUsage,
     demoMode,
+    healthProfile,
   } = useFoodLoop();
 
   /** Free-tier daily limit (bypassed in demo mode). */
@@ -469,9 +471,11 @@ export default function CoachScreen() {
       >
         <View style={styles.header}>
           <LogoMark size={26} color={c.ink} style={{ marginRight: 10 }} />
-          <View style={[styles.avatar, { backgroundColor: c.ink }]}>
-            <Feather name={role.icon as React.ComponentProps<typeof Feather>["name"]} size={18} color="#fff" />
-          </View>
+          <ProfileAvatar
+            imageUri={healthProfile?.imageUri}
+            initials={(profile.displayName ?? "A").trim().split(/\s+/).map((w: string) => w[0]).slice(0, 2).join("").toUpperCase()}
+            size={36}
+          />
           <View style={{ flex: 1 }}>
             <Text style={{ fontFamily: "Inter_700Bold", fontSize: 22, color: c.ink, letterSpacing: -0.4 }}>
               AI Coach
@@ -880,7 +884,6 @@ function Dot({ delay, color }: { delay: number; color: string }) {
 
 const styles = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 20 },
-  avatar: { width: 42, height: 42, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   dailySummaryCard: {
     borderRadius: 20,
     padding: 18,
