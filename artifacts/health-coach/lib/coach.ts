@@ -44,7 +44,7 @@ const CHIP = {
   toPlan: { id: "to-plan", label: "Zum Tagesplan", icon: "calendar", kind: "route", value: "/" } as CoachChip,
   toScore: { id: "to-score", label: "Score-Details", icon: "target", kind: "route", value: "/score-detail" } as CoachChip,
   toDiscover: { id: "to-discover", label: "Mobility finden", icon: "map-pin", kind: "route", value: "/discover" } as CoachChip,
-  toShop: { id: "to-shop", label: "Passende Produkte", icon: "shopping-bag", kind: "route", value: "/shop" } as CoachChip,
+  toShop: { id: "to-shop", label: "Passende Produkte", icon: "shopping-bag", kind: "route", value: "/(tabs)/shop" } as CoachChip,
   toCheckin: { id: "to-checkin", label: "Atemprotokoll", icon: "wind", kind: "route", value: "/checkin" } as CoachChip,
   toConnect: { id: "to-connect", label: "Community & Partner", icon: "users", kind: "route", value: "/discover" } as CoachChip,
   toRehab: { id: "to-rehab", label: "Reha öffnen", icon: "activity", kind: "route", value: "/rehab" } as CoachChip,

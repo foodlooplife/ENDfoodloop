@@ -263,7 +263,7 @@ export default function BundleDetailScreen() {
                 }
               });
             }
-            router.push("/shop");
+            router.push("/(tabs)/shop");
           }}
           style={({ pressed }) => [
             styles.cta,

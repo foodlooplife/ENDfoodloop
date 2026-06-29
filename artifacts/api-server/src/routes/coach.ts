@@ -26,6 +26,7 @@ import {
   type CoachContext,
   type CoachTask,
 } from "../lib/coach/llm";
+import { logLlmUsage } from "../lib/llmLogger";
 
 const router: IRouter = Router();
 
@@ -190,13 +191,28 @@ router.post("/message", requireConsent("ai_processing"), async (req, res) => {
     });
 
     let full = "";
+    let tokensIn = 0;
+    let tokensOut = 0;
     for await (const chunk of stream) {
       const delta = chunk.choices[0]?.delta?.content;
       if (delta) {
         full += delta;
         sse({ content: delta });
       }
+      // Capture usage from the final chunk (stream usage is in the last chunk).
+      if (chunk.usage) {
+        tokensIn = chunk.usage.prompt_tokens ?? tokensIn;
+        tokensOut = chunk.usage.completion_tokens ?? tokensOut;
+      }
     }
+
+    // Fire-and-forget usage log.
+    logLlmUsage({
+      userId: req.dbUser?.id,
+      callType: "coach_message",
+      tokensIn,
+      tokensOut,
+    });
 
     // Post-model safety: replace the answer if the output trips a guardrail.
     const post = classifyCoachSafety(full, flags);
@@ -236,6 +252,16 @@ function jsonCoachRoute(
           mindKnowledgePoints,
         },
         extraMedicalFlags: parsed.data.extraMedicalFlags,
+      });
+      // Fire-and-forget usage log (token counts from non-streaming completion).
+      logLlmUsage({
+        userId: req.dbUser?.id,
+        callType: task === "daily-plan" ? "daily_plan"
+          : task === "check-in" ? "check_in"
+          : task === "weekly-review" ? "weekly_review"
+          : "coach_message",
+        tokensIn: result.tokensIn ?? 0,
+        tokensOut: result.tokensOut ?? 0,
       });
       res.json({ text: result.text, fallback: false });
     } catch (err) {

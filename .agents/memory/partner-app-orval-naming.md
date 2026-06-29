@@ -18,3 +18,7 @@ If the schema component is also named `{operationId}Body`, both `generated/api.t
 The Zod validation imports in the server route still use the auto-generated name (`ApprovePartnerApplicationBody`, from `@workspace/api-zod`), not the component schema name.
 
 Existing schemas like `SetFeatureFlagBody` work because the component was named `SetFeatureFlagRequest` (different from the Zod-generated `SetFeatureFlagBody`).
+
+## Fix when the collision already exists in generated files
+
+If the collision already happened (orval already generated duplicates), the quickest fix that doesn't require renaming all OpenAPI schemas is: **remove the conflicting `export * from './...'` lines from `lib/api-zod/src/generated/types/index.ts`** for the five colliding body-type files. The Zod-schema `const` in `api.ts` serves as both the runtime validator and the TypeScript type, so the TypeScript-only duplicate export from `types/` is redundant and only causes TS2308. After removal, `pnpm run typecheck:libs` must pass before any leaf typechecks.

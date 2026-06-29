@@ -118,6 +118,30 @@ export const GetAdminOverviewResponse = zod.object({
 
 
 /**
+ * Returns actual LLM call counts and costs from llm_usage_log aggregated by calendar week (last 12 weeks), email counts from the Resend API, and computed KPIs (total 30d, cost/MAU, top category, month estimate). Shows "no data" state when the table is empty.
+ * @summary Real operating costs — LLM + email (admin only)
+ */
+export const GetAdminCostsResponse = zod.object({
+  "hasData": zod.boolean().describe('False when llm_usage_log is empty (no LLM calls logged yet)'),
+  "weeks": zod.array(zod.object({
+  "label": zod.string().describe('Calendar week label, e.g. KW 24'),
+  "llmCostEur": zod.number(),
+  "mailCostEur": zod.number(),
+  "llmCalls": zod.number(),
+  "mailsSent": zod.number()
+})),
+  "total30dEur": zod.number(),
+  "llm30dEur": zod.number(),
+  "mail30dEur": zod.number(),
+  "costPerMau": zod.number(),
+  "monthEstimateEur": zod.number(),
+  "topCategory": zod.string(),
+  "trendUp": zod.boolean(),
+  "mau": zod.number()
+})
+
+
+/**
  * @summary List feature flags (admin only)
  */
 export const ListFeatureFlagsResponseItem = zod.object({
@@ -1727,5 +1751,212 @@ export const GetStorageObjectParams = zod.object({
 })
 
 export const GetStorageObjectResponse = zod.unknown()
+
+
+/**
+ * @summary Get today's published article
+ */
+export const GetArticleTodayResponse = zod.object({
+  "id": zod.string(),
+  "date": zod.coerce.date(),
+  "title": zod.string(),
+  "subtitle": zod.string().optional(),
+  "category": zod.string(),
+  "tags": zod.array(zod.string()).optional(),
+  "readingTimeMin": zod.number(),
+  "teaser": zod.string(),
+  "status": zod.enum(['draft', 'published', 'rejected']),
+  "publishedAt": zod.coerce.date().optional(),
+  "read": zod.boolean().optional(),
+  "saved": zod.boolean().optional()
+}).and(zod.object({
+  "intro": zod.string(),
+  "body": zod.string(),
+  "foodloopRelevance": zod.string(),
+  "dailyAction": zod.string(),
+  "summaryTakeaways": zod.array(zod.string()),
+  "quizQuestion": zod.string().optional(),
+  "quizAnswers": zod.array(zod.string()).optional(),
+  "correctAnswerIndex": zod.number().optional(),
+  "disclaimer": zod.string().optional()
+}))
+
+
+/**
+ * @summary Archive — paginated, filterable article list
+ */
+export const ListArticlesQueryParams = zod.object({
+  "category": zod.coerce.string().optional(),
+  "saved": zod.coerce.string().optional().describe('Filter to saved\/bookmarked articles for the authenticated user (value: 1)'),
+  "page": zod.coerce.string().optional(),
+  "limit": zod.coerce.string().optional()
+})
+
+export const ListArticlesResponse = zod.object({
+  "articles": zod.array(zod.object({
+  "id": zod.string(),
+  "date": zod.coerce.date(),
+  "title": zod.string(),
+  "subtitle": zod.string().optional(),
+  "category": zod.string(),
+  "tags": zod.array(zod.string()).optional(),
+  "readingTimeMin": zod.number(),
+  "teaser": zod.string(),
+  "status": zod.enum(['draft', 'published', 'rejected']),
+  "publishedAt": zod.coerce.date().optional(),
+  "read": zod.boolean().optional(),
+  "saved": zod.boolean().optional()
+})),
+  "page": zod.number(),
+  "limit": zod.number()
+})
+
+
+/**
+ * @summary Single article by id
+ */
+export const GetArticleParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const GetArticleResponse = zod.object({
+  "id": zod.string(),
+  "date": zod.coerce.date(),
+  "title": zod.string(),
+  "subtitle": zod.string().optional(),
+  "category": zod.string(),
+  "tags": zod.array(zod.string()).optional(),
+  "readingTimeMin": zod.number(),
+  "teaser": zod.string(),
+  "status": zod.enum(['draft', 'published', 'rejected']),
+  "publishedAt": zod.coerce.date().optional(),
+  "read": zod.boolean().optional(),
+  "saved": zod.boolean().optional()
+}).and(zod.object({
+  "intro": zod.string(),
+  "body": zod.string(),
+  "foodloopRelevance": zod.string(),
+  "dailyAction": zod.string(),
+  "summaryTakeaways": zod.array(zod.string()),
+  "quizQuestion": zod.string().optional(),
+  "quizAnswers": zod.array(zod.string()).optional(),
+  "correctAnswerIndex": zod.number().optional(),
+  "disclaimer": zod.string().optional()
+}))
+
+
+/**
+ * @summary Mark article started/completed, submit quiz answer
+ */
+export const MarkArticleReadParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const MarkArticleReadBody = zod.object({
+  "completed": zod.boolean().optional(),
+  "quizAnswered": zod.boolean().optional(),
+  "quizCorrect": zod.boolean().optional()
+})
+
+export const MarkArticleReadResponse = zod.object({
+  "ok": zod.boolean(),
+  "streak": zod.number(),
+  "knowledgePoints": zod.number(),
+  "pointsEarned": zod.number()
+})
+
+
+/**
+ * @summary Bookmark article
+ */
+export const SaveArticleParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const SaveArticleResponse = zod.unknown()
+
+
+/**
+ * @summary Remove bookmark
+ */
+export const UnsaveArticleParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const UnsaveArticleResponse = zod.unknown()
+
+
+/**
+ * @summary Trigger daily AI article generation (API-key guarded cron)
+ */
+export const GenerateArticleTodayHeader = zod.object({
+  "x-api-key": zod.string()
+})
+
+export const GenerateArticleTodayBody = zod.object({
+  "date": zod.coerce.date().optional(),
+  "scoreContext": zod.object({
+
+}).passthrough().optional()
+})
+
+export const GenerateArticleTodayResponse = zod.unknown()
+
+
+/**
+ * @summary Admin — paginated article list with read/save stats
+ */
+export const AdminListArticlesQueryParams = zod.object({
+  "page": zod.coerce.string().optional(),
+  "limit": zod.coerce.string().optional()
+})
+
+export const AdminListArticlesResponse = zod.unknown()
+
+
+/**
+ * @summary Admin — update article title/body/status
+ */
+export const AdminUpdateArticleParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const AdminUpdateArticleBody = zod.object({
+  "title": zod.string().optional(),
+  "body": zod.string().optional(),
+  "status": zod.enum(['published', 'rejected', 'draft']).optional()
+})
+
+export const AdminUpdateArticleResponse = zod.unknown()
+
+
+/**
+ * @summary Admin — get topic priority/exclusion config
+ */
+export const GetAdminArticleSettingsResponse = zod.unknown()
+
+
+/**
+ * @summary Admin — update topic priority/exclusion config
+ */
+export const UpdateAdminArticleSettingsBody = zod.object({
+  "prioritizedTopics": zod.array(zod.string()).optional(),
+  "excludedTopics": zod.array(zod.string()).optional()
+})
+
+export const UpdateAdminArticleSettingsResponse = zod.unknown()
+
+
+/**
+ * @summary Admin — trigger daily AI article generation (admin-auth protected)
+ */
+export const AdminGenerateArticleBody = zod.object({
+  "date": zod.coerce.date().optional(),
+  "scoreContext": zod.object({
+
+}).passthrough().optional()
+})
+
+export const AdminGenerateArticleResponse = zod.unknown()
 
 

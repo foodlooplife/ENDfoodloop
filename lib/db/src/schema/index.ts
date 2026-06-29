@@ -19,3 +19,4 @@ export * from "./partnerApplications";
 export * from "./adminPartnerNotes";
 export * from "./coachConfig";
 export * from "./articles";
+export * from "./llmUsageLog";

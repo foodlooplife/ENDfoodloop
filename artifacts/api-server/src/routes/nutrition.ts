@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { requireAuth } from "../lib/auth";
 import { getCoachClient } from "../lib/openaiClient";
+import { logLlmUsage } from "../lib/llmLogger";
 
 // Server-side nutrition proxy. Two real external sources are mapped onto the
 // shared FoodLoop nutrition model so the app can search and barcode-scan real
@@ -385,6 +386,13 @@ router.post("/photo-analyze", requireAuth, async (req, res) => {
         },
       ],
       max_tokens: 600,
+    });
+    // Fire-and-forget usage log for the vision call.
+    logLlmUsage({
+      userId: req.dbUser?.id,
+      callType: "photo_analyze",
+      tokensIn: completion.usage?.prompt_tokens ?? 0,
+      tokensOut: completion.usage?.completion_tokens ?? 0,
     });
     const raw = completion.choices[0]?.message?.content?.trim() ?? "[]";
     // Extract the first JSON array from the model output.

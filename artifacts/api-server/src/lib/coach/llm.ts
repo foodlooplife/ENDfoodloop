@@ -138,6 +138,10 @@ export interface CoachResult {
   /** True when the deterministic fallback / safety canned text is returned. */
   blocked: boolean;
   text: string;
+  /** Prompt token count from the OpenAI response (0 when blocked/unavailable). */
+  tokensIn?: number;
+  /** Completion token count from the OpenAI response (0 when blocked/unavailable). */
+  tokensOut?: number;
 }
 
 /**
@@ -174,5 +178,10 @@ export async function runCoachCompletion(opts: {
   const post = classifyCoachSafety(out, flags);
   if (post !== "ok") return { blocked: true, text: safetyResponse(post) };
 
-  return { blocked: false, text: out };
+  return {
+    blocked: false,
+    text: out,
+    tokensIn: completion.usage?.prompt_tokens ?? 0,
+    tokensOut: completion.usage?.completion_tokens ?? 0,
+  };
 }

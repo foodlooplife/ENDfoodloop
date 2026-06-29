@@ -88,6 +88,29 @@ export interface AdminOverviewResponse {
   cohorts: AdminCohortRow[];
 }
 
+export interface CostWeekRow {
+  /** Calendar week label, e.g. KW 24 */
+  label: string;
+  llmCostEur: number;
+  mailCostEur: number;
+  llmCalls: number;
+  mailsSent: number;
+}
+
+export interface AdminCostsResponse {
+  /** False when llm_usage_log is empty (no LLM calls logged yet) */
+  hasData: boolean;
+  weeks: CostWeekRow[];
+  total30dEur: number;
+  llm30dEur: number;
+  mail30dEur: number;
+  costPerMau: number;
+  monthEstimateEur: number;
+  topCategory: string;
+  trendUp: boolean;
+  mau: number;
+}
+
 export interface FeatureFlag {
   key: string;
   label: string;
@@ -1147,6 +1170,42 @@ export interface StorageUploadUrlResult {
   objectPath: string;
 }
 
+export type ArticleSummaryStatus = typeof ArticleSummaryStatus[keyof typeof ArticleSummaryStatus];
+
+
+export const ArticleSummaryStatus = {
+  draft: 'draft',
+  published: 'published',
+  rejected: 'rejected',
+} as const;
+
+export interface ArticleSummary {
+  id: string;
+  date: string;
+  title: string;
+  subtitle?: string;
+  category: string;
+  tags?: string[];
+  readingTimeMin: number;
+  teaser: string;
+  status: ArticleSummaryStatus;
+  publishedAt?: string;
+  read?: boolean;
+  saved?: boolean;
+}
+
+export type ArticleFull = ArticleSummary & {
+  intro: string;
+  body: string;
+  foodloopRelevance: string;
+  dailyAction: string;
+  summaryTakeaways: string[];
+  quizQuestion?: string;
+  quizAnswers?: string[];
+  correctAnswerIndex?: number;
+  disclaimer?: string;
+};
+
 export type ListContentReportsParams = {
 status?: ListContentReportsStatus;
 };
@@ -1215,5 +1274,73 @@ date?: string;
 
 export type ListRecommendationsTodayParams = {
 date?: string;
+};
+
+export type ListArticlesParams = {
+category?: string;
+/**
+ * Filter to saved/bookmarked articles for the authenticated user (value: 1)
+ */
+saved?: string;
+page?: string;
+limit?: string;
+};
+
+export type ListArticles200 = {
+  articles: ArticleSummary[];
+  page: number;
+  limit: number;
+};
+
+export type MarkArticleReadBody = {
+  completed?: boolean;
+  quizAnswered?: boolean;
+  quizCorrect?: boolean;
+};
+
+export type MarkArticleRead200 = {
+  ok: boolean;
+  streak: number;
+  knowledgePoints: number;
+  pointsEarned: number;
+};
+
+export type GenerateArticleTodayBodyScoreContext = { [key: string]: unknown };
+
+export type GenerateArticleTodayBody = {
+  date?: string;
+  scoreContext?: GenerateArticleTodayBodyScoreContext;
+};
+
+export type AdminListArticlesParams = {
+page?: string;
+limit?: string;
+};
+
+export type AdminUpdateArticleBodyStatus = typeof AdminUpdateArticleBodyStatus[keyof typeof AdminUpdateArticleBodyStatus];
+
+
+export const AdminUpdateArticleBodyStatus = {
+  published: 'published',
+  rejected: 'rejected',
+  draft: 'draft',
+} as const;
+
+export type AdminUpdateArticleBody = {
+  title?: string;
+  body?: string;
+  status?: AdminUpdateArticleBodyStatus;
+};
+
+export type UpdateAdminArticleSettingsBody = {
+  prioritizedTopics?: string[];
+  excludedTopics?: string[];
+};
+
+export type AdminGenerateArticleBodyScoreContext = { [key: string]: unknown };
+
+export type AdminGenerateArticleBody = {
+  date?: string;
+  scoreContext?: AdminGenerateArticleBodyScoreContext;
 };
 

@@ -1975,7 +1975,7 @@ function FuelFeatures({
               </View>
             ))}
             <Pressable
-              onPress={() => { tapFeedback(); router.push("/shop" as any); }}
+              onPress={() => { tapFeedback(); router.push("/(tabs)/shop" as any); }}
               style={({ pressed }) => [styles.scoreToCart, { backgroundColor: c.ink, opacity: pressed ? 0.85 : 1 }]}
             >
               <View style={{ flex: 1 }}>

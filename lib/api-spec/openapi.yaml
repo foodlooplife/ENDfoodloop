@@ -148,6 +148,35 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /admin/costs:
+    get:
+      operationId: getAdminCosts
+      tags: [admin]
+      summary: Real operating costs — LLM + email (admin only)
+      description: >-
+        Returns actual LLM call counts and costs from llm_usage_log aggregated
+        by calendar week (last 12 weeks), email counts from the Resend API,
+        and computed KPIs (total 30d, cost/MAU, top category, month estimate).
+        Shows "no data" state when the table is empty.
+      responses:
+        "200":
+          description: Operating cost overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminCostsResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /admin/feature-flags:
     get:
       operationId: listFeatureFlags
@@ -2540,6 +2569,58 @@ components:
         - moderationOpen
         - privacyOpen
         - cohorts
+    CostWeekRow:
+      type: object
+      properties:
+        label:
+          type: string
+          description: "Calendar week label, e.g. KW 24"
+        llmCostEur:
+          type: number
+        mailCostEur:
+          type: number
+        llmCalls:
+          type: integer
+        mailsSent:
+          type: integer
+      required: [label, llmCostEur, mailCostEur, llmCalls, mailsSent]
+    AdminCostsResponse:
+      type: object
+      properties:
+        hasData:
+          type: boolean
+          description: "False when llm_usage_log is empty (no LLM calls logged yet)"
+        weeks:
+          type: array
+          items:
+            $ref: "#/components/schemas/CostWeekRow"
+        total30dEur:
+          type: number
+        llm30dEur:
+          type: number
+        mail30dEur:
+          type: number
+        costPerMau:
+          type: number
+        monthEstimateEur:
+          type: number
+        topCategory:
+          type: string
+        trendUp:
+          type: boolean
+        mau:
+          type: integer
+      required:
+        - hasData
+        - weeks
+        - total30dEur
+        - llm30dEur
+        - mail30dEur
+        - costPerMau
+        - monthEstimateEur
+        - topCategory
+        - trendUp
+        - mau
     FeatureFlag:
       type: object
       properties:

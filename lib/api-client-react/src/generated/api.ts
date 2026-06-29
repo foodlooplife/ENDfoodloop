@@ -21,9 +21,14 @@ import type {
 
 import type {
   AddPartnerNoteInput,
+  AdminCostsResponse,
+  AdminGenerateArticleBody,
+  AdminListArticlesParams,
   AdminOverviewResponse,
   AdminPartnerNoteResponse,
+  AdminUpdateArticleBody,
   ApprovePartnerInput,
+  ArticleFull,
   AuditLogEntry,
   BillingPlansResponse,
   BillingSubscriptionResponse,
@@ -39,6 +44,7 @@ import type {
   DailyHealthSummary,
   ErrorResponse,
   FeatureFlag,
+  GenerateArticleTodayBody,
   GetScoreExplanationParams,
   GetWearableOAuthUrlParams,
   HealthConnectInput,
@@ -53,6 +59,8 @@ import type {
   HealthStatus,
   HealthSyncInput,
   HealthSyncResult,
+  ListArticles200,
+  ListArticlesParams,
   ListContentReportsParams,
   ListHealthMetricsParams,
   ListPartnerApplicationsParams,
@@ -60,6 +68,8 @@ import type {
   ListRecommendationsTodayParams,
   ListScoreHistoryParams,
   MailSendResult,
+  MarkArticleRead200,
+  MarkArticleReadBody,
   NotificationSendResult,
   PartnerApplicationActionResponse,
   PartnerApplicationDetail,
@@ -91,6 +101,7 @@ import type {
   StorageUploadUrlResult,
   SubmitPartnerInput,
   TriggerRewardRequest,
+  UpdateAdminArticleSettingsBody,
   UpdatePartnerProfileInput,
   UpdatePrivacyRequestRequest,
   UpdateUserRequest,
@@ -500,6 +511,84 @@ export function useGetAdminOverview<TData = Awaited<ReturnType<typeof getAdminOv
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetAdminOverviewQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetAdminCostsUrl = () => {
+
+
+
+
+  return `/api/admin/costs`
+}
+
+/**
+ * Returns actual LLM call counts and costs from llm_usage_log aggregated by calendar week (last 12 weeks), email counts from the Resend API, and computed KPIs (total 30d, cost/MAU, top category, month estimate). Shows "no data" state when the table is empty.
+ * @summary Real operating costs — LLM + email (admin only)
+ */
+export const getAdminCosts = async ( options?: RequestInit): Promise<AdminCostsResponse> => {
+
+  return customFetch<AdminCostsResponse>(getGetAdminCostsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminCostsQueryKey = () => {
+    return [
+    `/api/admin/costs`
+    ] as const;
+    }
+
+
+export const getGetAdminCostsQueryOptions = <TData = Awaited<ReturnType<typeof getAdminCosts>>, TError = ErrorType<ErrorResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminCosts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminCostsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminCosts>>> = ({ signal }) => getAdminCosts({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminCosts>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAdminCostsQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminCosts>>>
+export type GetAdminCostsQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Real operating costs — LLM + email (admin only)
+ */
+
+export function useGetAdminCosts<TData = Awaited<ReturnType<typeof getAdminCosts>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminCosts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAdminCostsQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 
@@ -5426,4 +5515,895 @@ export function useGetStorageObject<TData = Awaited<ReturnType<typeof getStorage
 
 
 
+
+export const getGetArticleTodayUrl = () => {
+
+
+
+
+  return `/api/articles/today`
+}
+
+/**
+ * @summary Get today's published article
+ */
+export const getArticleToday = async ( options?: RequestInit): Promise<ArticleFull> => {
+
+  return customFetch<ArticleFull>(getGetArticleTodayUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetArticleTodayQueryKey = () => {
+    return [
+    `/api/articles/today`
+    ] as const;
+    }
+
+
+export const getGetArticleTodayQueryOptions = <TData = Awaited<ReturnType<typeof getArticleToday>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getArticleToday>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetArticleTodayQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getArticleToday>>> = ({ signal }) => getArticleToday({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getArticleToday>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetArticleTodayQueryResult = NonNullable<Awaited<ReturnType<typeof getArticleToday>>>
+export type GetArticleTodayQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get today's published article
+ */
+
+export function useGetArticleToday<TData = Awaited<ReturnType<typeof getArticleToday>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getArticleToday>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetArticleTodayQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListArticlesUrl = (params?: ListArticlesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/articles?${stringifiedParams}` : `/api/articles`
+}
+
+/**
+ * @summary Archive — paginated, filterable article list
+ */
+export const listArticles = async (params?: ListArticlesParams, options?: RequestInit): Promise<ListArticles200> => {
+
+  return customFetch<ListArticles200>(getListArticlesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListArticlesQueryKey = (params?: ListArticlesParams,) => {
+    return [
+    `/api/articles`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListArticlesQueryOptions = <TData = Awaited<ReturnType<typeof listArticles>>, TError = ErrorType<unknown>>(params?: ListArticlesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listArticles>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListArticlesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listArticles>>> = ({ signal }) => listArticles(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listArticles>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListArticlesQueryResult = NonNullable<Awaited<ReturnType<typeof listArticles>>>
+export type ListArticlesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Archive — paginated, filterable article list
+ */
+
+export function useListArticles<TData = Awaited<ReturnType<typeof listArticles>>, TError = ErrorType<unknown>>(
+ params?: ListArticlesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listArticles>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListArticlesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetArticleUrl = (id: string,) => {
+
+
+
+
+  return `/api/articles/${id}`
+}
+
+/**
+ * @summary Single article by id
+ */
+export const getArticle = async (id: string, options?: RequestInit): Promise<ArticleFull> => {
+
+  return customFetch<ArticleFull>(getGetArticleUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetArticleQueryKey = (id: string,) => {
+    return [
+    `/api/articles/${id}`
+    ] as const;
+    }
+
+
+export const getGetArticleQueryOptions = <TData = Awaited<ReturnType<typeof getArticle>>, TError = ErrorType<void>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getArticle>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetArticleQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getArticle>>> = ({ signal }) => getArticle(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getArticle>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetArticleQueryResult = NonNullable<Awaited<ReturnType<typeof getArticle>>>
+export type GetArticleQueryError = ErrorType<void>
+
+
+/**
+ * @summary Single article by id
+ */
+
+export function useGetArticle<TData = Awaited<ReturnType<typeof getArticle>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getArticle>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetArticleQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getMarkArticleReadUrl = (id: string,) => {
+
+
+
+
+  return `/api/articles/${id}/read`
+}
+
+/**
+ * @summary Mark article started/completed, submit quiz answer
+ */
+export const markArticleRead = async (id: string,
+    markArticleReadBody: MarkArticleReadBody, options?: RequestInit): Promise<MarkArticleRead200> => {
+
+  return customFetch<MarkArticleRead200>(getMarkArticleReadUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(markArticleReadBody)
+  }
+);}
+
+
+
+
+export const getMarkArticleReadMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markArticleRead>>, TError,{id: string;data: BodyType<MarkArticleReadBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markArticleRead>>, TError,{id: string;data: BodyType<MarkArticleReadBody>}, TContext> => {
+
+const mutationKey = ['markArticleRead'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markArticleRead>>, {id: string;data: BodyType<MarkArticleReadBody>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  markArticleRead(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkArticleReadMutationResult = NonNullable<Awaited<ReturnType<typeof markArticleRead>>>
+    export type MarkArticleReadMutationBody = BodyType<MarkArticleReadBody>
+    export type MarkArticleReadMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Mark article started/completed, submit quiz answer
+ */
+export const useMarkArticleRead = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markArticleRead>>, TError,{id: string;data: BodyType<MarkArticleReadBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof markArticleRead>>,
+        TError,
+        {id: string;data: BodyType<MarkArticleReadBody>},
+        TContext
+      > => {
+      return useMutation(getMarkArticleReadMutationOptions(options));
+    }
+
+export const getSaveArticleUrl = (id: string,) => {
+
+
+
+
+  return `/api/articles/${id}/save`
+}
+
+/**
+ * @summary Bookmark article
+ */
+export const saveArticle = async (id: string, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getSaveArticleUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getSaveArticleMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveArticle>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveArticle>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['saveArticle'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveArticle>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  saveArticle(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveArticleMutationResult = NonNullable<Awaited<ReturnType<typeof saveArticle>>>
+
+    export type SaveArticleMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Bookmark article
+ */
+export const useSaveArticle = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveArticle>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof saveArticle>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getSaveArticleMutationOptions(options));
+    }
+
+export const getUnsaveArticleUrl = (id: string,) => {
+
+
+
+
+  return `/api/articles/${id}/save`
+}
+
+/**
+ * @summary Remove bookmark
+ */
+export const unsaveArticle = async (id: string, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getUnsaveArticleUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getUnsaveArticleMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unsaveArticle>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof unsaveArticle>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['unsaveArticle'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unsaveArticle>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  unsaveArticle(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnsaveArticleMutationResult = NonNullable<Awaited<ReturnType<typeof unsaveArticle>>>
+
+    export type UnsaveArticleMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Remove bookmark
+ */
+export const useUnsaveArticle = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unsaveArticle>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof unsaveArticle>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getUnsaveArticleMutationOptions(options));
+    }
+
+export const getGenerateArticleTodayUrl = () => {
+
+
+
+
+  return `/api/articles/generate-today`
+}
+
+/**
+ * @summary Trigger daily AI article generation (API-key guarded cron)
+ */
+export const generateArticleToday = async (generateArticleTodayBody?: GenerateArticleTodayBody, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getGenerateArticleTodayUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(generateArticleTodayBody)
+  }
+);}
+
+
+
+
+export const getGenerateArticleTodayMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateArticleToday>>, TError,{data?: BodyType<GenerateArticleTodayBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof generateArticleToday>>, TError,{data?: BodyType<GenerateArticleTodayBody>}, TContext> => {
+
+const mutationKey = ['generateArticleToday'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof generateArticleToday>>, {data?: BodyType<GenerateArticleTodayBody>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  generateArticleToday(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GenerateArticleTodayMutationResult = NonNullable<Awaited<ReturnType<typeof generateArticleToday>>>
+    export type GenerateArticleTodayMutationBody = BodyType<GenerateArticleTodayBody> | undefined
+    export type GenerateArticleTodayMutationError = ErrorType<void>
+
+    /**
+ * @summary Trigger daily AI article generation (API-key guarded cron)
+ */
+export const useGenerateArticleToday = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateArticleToday>>, TError,{data?: BodyType<GenerateArticleTodayBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof generateArticleToday>>,
+        TError,
+        {data?: BodyType<GenerateArticleTodayBody>},
+        TContext
+      > => {
+      return useMutation(getGenerateArticleTodayMutationOptions(options));
+    }
+
+export const getAdminListArticlesUrl = (params?: AdminListArticlesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/articles?${stringifiedParams}` : `/api/admin/articles`
+}
+
+/**
+ * @summary Admin — paginated article list with read/save stats
+ */
+export const adminListArticles = async (params?: AdminListArticlesParams, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getAdminListArticlesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminListArticlesQueryKey = (params?: AdminListArticlesParams,) => {
+    return [
+    `/api/admin/articles`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getAdminListArticlesQueryOptions = <TData = Awaited<ReturnType<typeof adminListArticles>>, TError = ErrorType<unknown>>(params?: AdminListArticlesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof adminListArticles>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdminListArticlesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof adminListArticles>>> = ({ signal }) => adminListArticles(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof adminListArticles>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type AdminListArticlesQueryResult = NonNullable<Awaited<ReturnType<typeof adminListArticles>>>
+export type AdminListArticlesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Admin — paginated article list with read/save stats
+ */
+
+export function useAdminListArticles<TData = Awaited<ReturnType<typeof adminListArticles>>, TError = ErrorType<unknown>>(
+ params?: AdminListArticlesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof adminListArticles>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getAdminListArticlesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getAdminUpdateArticleUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/articles/${id}`
+}
+
+/**
+ * @summary Admin — update article title/body/status
+ */
+export const adminUpdateArticle = async (id: string,
+    adminUpdateArticleBody?: AdminUpdateArticleBody, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getAdminUpdateArticleUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(adminUpdateArticleBody)
+  }
+);}
+
+
+
+
+export const getAdminUpdateArticleMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminUpdateArticle>>, TError,{id: string;data?: BodyType<AdminUpdateArticleBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminUpdateArticle>>, TError,{id: string;data?: BodyType<AdminUpdateArticleBody>}, TContext> => {
+
+const mutationKey = ['adminUpdateArticle'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminUpdateArticle>>, {id: string;data?: BodyType<AdminUpdateArticleBody>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  adminUpdateArticle(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminUpdateArticleMutationResult = NonNullable<Awaited<ReturnType<typeof adminUpdateArticle>>>
+    export type AdminUpdateArticleMutationBody = BodyType<AdminUpdateArticleBody> | undefined
+    export type AdminUpdateArticleMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Admin — update article title/body/status
+ */
+export const useAdminUpdateArticle = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminUpdateArticle>>, TError,{id: string;data?: BodyType<AdminUpdateArticleBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminUpdateArticle>>,
+        TError,
+        {id: string;data?: BodyType<AdminUpdateArticleBody>},
+        TContext
+      > => {
+      return useMutation(getAdminUpdateArticleMutationOptions(options));
+    }
+
+export const getGetAdminArticleSettingsUrl = () => {
+
+
+
+
+  return `/api/admin/article-settings`
+}
+
+/**
+ * @summary Admin — get topic priority/exclusion config
+ */
+export const getAdminArticleSettings = async ( options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getGetAdminArticleSettingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminArticleSettingsQueryKey = () => {
+    return [
+    `/api/admin/article-settings`
+    ] as const;
+    }
+
+
+export const getGetAdminArticleSettingsQueryOptions = <TData = Awaited<ReturnType<typeof getAdminArticleSettings>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminArticleSettings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminArticleSettingsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminArticleSettings>>> = ({ signal }) => getAdminArticleSettings({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminArticleSettings>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAdminArticleSettingsQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminArticleSettings>>>
+export type GetAdminArticleSettingsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Admin — get topic priority/exclusion config
+ */
+
+export function useGetAdminArticleSettings<TData = Awaited<ReturnType<typeof getAdminArticleSettings>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminArticleSettings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAdminArticleSettingsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateAdminArticleSettingsUrl = () => {
+
+
+
+
+  return `/api/admin/article-settings`
+}
+
+/**
+ * @summary Admin — update topic priority/exclusion config
+ */
+export const updateAdminArticleSettings = async (updateAdminArticleSettingsBody?: UpdateAdminArticleSettingsBody, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getUpdateAdminArticleSettingsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(updateAdminArticleSettingsBody)
+  }
+);}
+
+
+
+
+export const getUpdateAdminArticleSettingsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAdminArticleSettings>>, TError,{data?: BodyType<UpdateAdminArticleSettingsBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateAdminArticleSettings>>, TError,{data?: BodyType<UpdateAdminArticleSettingsBody>}, TContext> => {
+
+const mutationKey = ['updateAdminArticleSettings'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAdminArticleSettings>>, {data?: BodyType<UpdateAdminArticleSettingsBody>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateAdminArticleSettings(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateAdminArticleSettingsMutationResult = NonNullable<Awaited<ReturnType<typeof updateAdminArticleSettings>>>
+    export type UpdateAdminArticleSettingsMutationBody = BodyType<UpdateAdminArticleSettingsBody> | undefined
+    export type UpdateAdminArticleSettingsMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Admin — update topic priority/exclusion config
+ */
+export const useUpdateAdminArticleSettings = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAdminArticleSettings>>, TError,{data?: BodyType<UpdateAdminArticleSettingsBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateAdminArticleSettings>>,
+        TError,
+        {data?: BodyType<UpdateAdminArticleSettingsBody>},
+        TContext
+      > => {
+      return useMutation(getUpdateAdminArticleSettingsMutationOptions(options));
+    }
+
+export const getAdminGenerateArticleUrl = () => {
+
+
+
+
+  return `/api/admin/generate-article`
+}
+
+/**
+ * @summary Admin — trigger daily AI article generation (admin-auth protected)
+ */
+export const adminGenerateArticle = async (adminGenerateArticleBody?: AdminGenerateArticleBody, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getAdminGenerateArticleUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(adminGenerateArticleBody)
+  }
+);}
+
+
+
+
+export const getAdminGenerateArticleMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminGenerateArticle>>, TError,{data?: BodyType<AdminGenerateArticleBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminGenerateArticle>>, TError,{data?: BodyType<AdminGenerateArticleBody>}, TContext> => {
+
+const mutationKey = ['adminGenerateArticle'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminGenerateArticle>>, {data?: BodyType<AdminGenerateArticleBody>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  adminGenerateArticle(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminGenerateArticleMutationResult = NonNullable<Awaited<ReturnType<typeof adminGenerateArticle>>>
+    export type AdminGenerateArticleMutationBody = BodyType<AdminGenerateArticleBody> | undefined
+    export type AdminGenerateArticleMutationError = ErrorType<void>
+
+    /**
+ * @summary Admin — trigger daily AI article generation (admin-auth protected)
+ */
+export const useAdminGenerateArticle = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminGenerateArticle>>, TError,{data?: BodyType<AdminGenerateArticleBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminGenerateArticle>>,
+        TError,
+        {data?: BodyType<AdminGenerateArticleBody>},
+        TContext
+      > => {
+      return useMutation(getAdminGenerateArticleMutationOptions(options));
+    }
 

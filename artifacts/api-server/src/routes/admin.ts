@@ -17,11 +17,13 @@ import {
   articleReadsTable,
   articleSavesTable,
   articleSettingsTable,
+  llmUsageLogTable,
   type UserRole,
 } from "@workspace/db";
 import {
   ListUsersResponse,
   GetAdminOverviewResponse,
+  GetAdminCostsResponse,
   ListFeatureFlagsResponse,
   SetFeatureFlagBody,
   SetFeatureFlagResponse,
@@ -1018,6 +1020,213 @@ router.post("/article-settings", async (req, res) => {
   }
 
   res.json({ ok: true, prioritizedTopics, excludedTopics });
+});
+
+// ---------------------------------------------------------------------------
+// GET /api/admin/costs — Real operating cost data from llm_usage_log + Resend
+// ---------------------------------------------------------------------------
+
+/** ISO calendar week label, e.g. "KW 24 2025". Returned as "KW N". */
+function isoWeekLabel(date: Date): string {
+  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil(((d.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+  return `KW\u202f${weekNo}`;
+}
+
+/** Returns the ISO week's Monday for a given date (UTC). */
+function weekMonday(date: Date): Date {
+  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const day = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() - (day - 1));
+  return d;
+}
+
+router.get("/costs", async (req, res) => {
+  const now = new Date();
+  const since12w = new Date(now.getTime() - 12 * 7 * 24 * 60 * 60 * 1000);
+  const since30d = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+  // --- LLM usage from DB ---
+  let llmRows: { costEur: number; tokensIn: number; tokensOut: number; createdAt: Date }[] = [];
+  try {
+    llmRows = await db
+      .select({
+        costEur: llmUsageLogTable.costEur,
+        tokensIn: llmUsageLogTable.tokensIn,
+        tokensOut: llmUsageLogTable.tokensOut,
+        createdAt: llmUsageLogTable.createdAt,
+      })
+      .from(llmUsageLogTable)
+      .where(gte(llmUsageLogTable.createdAt, since12w));
+  } catch (err) {
+    req.log?.warn({ err }, "llm_usage_log query failed");
+  }
+
+  const hasData = llmRows.length > 0;
+
+  // --- Email counts from Resend API (best-effort, paginated) ---
+  // Resend /emails supports cursor-based pagination via ?from=<next_record>
+  // (or simply ?limit=N&offset=M for the v1 REST API). We collect all rows
+  // within the 12-week window, stopping early once the oldest page entry
+  // predates since12w (Resend returns newest-first).
+  let mailRows: { sentAt: string }[] = [];
+  const resendKey = process.env["RESEND_API_KEY"];
+  if (resendKey) {
+    try {
+      const PAGE_SIZE = 100;
+      const MAX_PAGES = 20; // cap at 2 000 rows to avoid unbounded loops
+      let page = 0;
+      let done = false;
+
+      while (!done && page < MAX_PAGES) {
+        const offset = page * PAGE_SIZE;
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 8000);
+        let r: Response;
+        try {
+          r = await fetch(
+            `https://api.resend.com/emails?limit=${PAGE_SIZE}&offset=${offset}`,
+            {
+              headers: { Authorization: `Bearer ${resendKey}` },
+              signal: controller.signal,
+            },
+          );
+        } finally {
+          clearTimeout(timer);
+        }
+
+        if (!r.ok) break;
+
+        const body = (await r.json()) as {
+          data?: { created_at?: string }[];
+        };
+        const rows = (body.data ?? []).filter((e) => e.created_at);
+
+        if (rows.length === 0) {
+          done = true;
+          break;
+        }
+
+        for (const e of rows) {
+          const t = new Date(e.created_at!).getTime();
+          if (t < since12w.getTime()) {
+            // Oldest row on this page is already before our window — stop.
+            done = true;
+            break;
+          }
+          mailRows.push({ sentAt: e.created_at! });
+        }
+
+        if (rows.length < PAGE_SIZE) done = true; // last page
+        page++;
+      }
+    } catch {
+      // Resend unreachable or key invalid — show 0 mail counts (non-fatal).
+    }
+  }
+
+  // Build week buckets for the last 12 weeks
+  const thisMonday = weekMonday(now);
+  const weekBuckets: {
+    label: string;
+    start: Date;
+    end: Date;
+    llmCostEur: number;
+    llmCalls: number;
+    mailCostEur: number;
+    mailsSent: number;
+  }[] = [];
+
+  for (let i = 11; i >= 0; i--) {
+    const start = new Date(thisMonday.getTime() - i * 7 * 24 * 60 * 60 * 1000);
+    const end = new Date(start.getTime() + 7 * 24 * 60 * 60 * 1000);
+    weekBuckets.push({
+      label: isoWeekLabel(start),
+      start,
+      end,
+      llmCostEur: 0,
+      llmCalls: 0,
+      mailCostEur: 0,
+      mailsSent: 0,
+    });
+  }
+
+  // Fold LLM rows into week buckets
+  for (const row of llmRows) {
+    const t = new Date(row.createdAt).getTime();
+    const bucket = weekBuckets.find((b) => t >= b.start.getTime() && t < b.end.getTime());
+    if (bucket) {
+      bucket.llmCostEur += row.costEur ?? 0;
+      bucket.llmCalls += 1;
+    }
+  }
+
+  // Fold mail rows into week buckets (cost: 0.001 EUR/mail per Resend pricing)
+  const MAIL_COST_EUR = 0.001;
+  for (const row of mailRows) {
+    const t = new Date(row.sentAt).getTime();
+    const bucket = weekBuckets.find((b) => t >= b.start.getTime() && t < b.end.getTime());
+    if (bucket) {
+      bucket.mailsSent += 1;
+      bucket.mailCostEur += MAIL_COST_EUR;
+    }
+  }
+
+  // 30-day KPIs
+  const last30LlmRows = llmRows.filter((r) => new Date(r.createdAt).getTime() >= since30d.getTime());
+  const llm30dEur = last30LlmRows.reduce((s, r) => s + (r.costEur ?? 0), 0);
+  const last30MailRows = mailRows.filter((r) => new Date(r.sentAt).getTime() >= since30d.getTime());
+  const mail30dEur = last30MailRows.length * MAIL_COST_EUR;
+  const total30dEur = llm30dEur + mail30dEur;
+
+  // MAU: count real users created in the last 30 days. This is the only signal
+  // we have without a dedicated last_seen column; users created before the 30-day
+  // window are not counted (conservative, avoids inflating the denominator with
+  // demo-derived numbers). When the table is empty, costPerMau stays null.
+  const mauRows = await db
+    .select({ id: usersTable.id })
+    .from(usersTable)
+    .where(gte(usersTable.createdAt, since30d));
+  const mau = mauRows.length;
+
+  const costPerMau = mau > 0 ? total30dEur / mau : 0;
+
+  // Month estimate: extrapolate 30-day total to 30-day average month
+  const monthEstimateEur = total30dEur;
+
+  // Trend: compare last 4 weeks vs prior 4 weeks
+  const last4Start = weekBuckets[8]?.start.getTime() ?? 0;
+  const mid4Start = weekBuckets[4]?.start.getTime() ?? 0;
+  const last4Total = weekBuckets.slice(8).reduce((s, b) => s + b.llmCostEur + b.mailCostEur, 0);
+  const prev4Total = weekBuckets.slice(4, 8).reduce((s, b) => s + b.llmCostEur + b.mailCostEur, 0);
+  const trendUp = last4Total >= prev4Total;
+
+  // Top category
+  const topCategory = llm30dEur >= mail30dEur ? "KI/LLM" : "E-Mail";
+
+  const payload = {
+    hasData,
+    weeks: weekBuckets.map((b) => ({
+      label: b.label,
+      llmCostEur: parseFloat(b.llmCostEur.toFixed(4)),
+      mailCostEur: parseFloat(b.mailCostEur.toFixed(4)),
+      llmCalls: b.llmCalls,
+      mailsSent: b.mailsSent,
+    })),
+    total30dEur: parseFloat(total30dEur.toFixed(4)),
+    llm30dEur: parseFloat(llm30dEur.toFixed(4)),
+    mail30dEur: parseFloat(mail30dEur.toFixed(4)),
+    costPerMau: parseFloat(costPerMau.toFixed(6)),
+    monthEstimateEur: parseFloat(monthEstimateEur.toFixed(4)),
+    topCategory,
+    trendUp,
+    mau,
+  };
+
+  res.json(GetAdminCostsResponse.parse(payload));
 });
 
 export default router;

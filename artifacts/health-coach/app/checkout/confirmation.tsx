@@ -273,7 +273,7 @@ export default function CheckoutConfirmationScreen() {
         <Pressable
           onPress={() => {
             tapFeedback();
-            router.push("/shop");
+            router.push("/(tabs)/shop");
           }}
           hitSlop={8}
         >
