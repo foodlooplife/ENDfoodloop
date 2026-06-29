@@ -26,6 +26,7 @@ import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 
 import { VoiceCaptureBar } from "@/components/VoiceCaptureBar";
 import { UpgradeGate } from "@/components/UpgradeGate";
+import { LogoMark } from "@/components/Logo";
 import { EntryView, ErrorState, tapFeedback } from "@/components/ui";
 import { demoPartners, useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
@@ -353,6 +354,7 @@ export default function CoachScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.header}>
+          <LogoMark size={26} color={c.ink} style={{ marginRight: 10 }} />
           <View style={[styles.avatar, { backgroundColor: c.ink }]}>
             <Feather name={role.icon as React.ComponentProps<typeof Feather>["name"]} size={18} color="#fff" />
           </View>

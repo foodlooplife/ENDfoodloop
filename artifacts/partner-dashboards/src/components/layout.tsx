@@ -67,9 +67,20 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-4">
             <Link
               href="/"
-              className="font-semibold text-lg tracking-tight hover:opacity-70 transition-opacity"
+              className="flex items-center gap-2.5 hover:opacity-70 transition-opacity"
+              aria-label="FoodLoop Partner – Startseite"
             >
-              FoodLoop <span className="font-normal text-muted-foreground">Partner</span>
+              <img
+                src={`${basePath}/logo.svg`}
+                alt="FoodLoop"
+                width={28}
+                height={28}
+                className="h-7 w-7 text-foreground"
+                style={{ color: "currentColor" }}
+              />
+              <span className="font-semibold text-lg tracking-tight">
+                FoodLoop <span className="font-normal text-muted-foreground">Partner</span>
+              </span>
             </Link>
           </div>
           <nav className="hidden md:flex items-center gap-6">

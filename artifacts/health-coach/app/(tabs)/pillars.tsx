@@ -4,6 +4,7 @@ import React from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { LogoMark } from "@/components/Logo";
 import { EntryView, ProgressBar, withAlpha } from "@/components/ui";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
@@ -66,9 +67,12 @@ export default function PillarsScreen() {
         }}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={{ fontFamily: "Inter_700Bold", fontSize: 30, color: c.ink, letterSpacing: -0.6, marginBottom: 4 }}>
-          Pillars
-        </Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 4 }}>
+          <LogoMark size={26} color={c.ink} />
+          <Text style={{ fontFamily: "Inter_700Bold", fontSize: 30, color: c.ink, letterSpacing: -0.6 }}>
+            Pillars
+          </Text>
+        </View>
         <Text style={{ fontFamily: "Inter_400Regular", fontSize: 15, color: c.tertiary, marginBottom: 22 }}>
           Vier Dimensionen deiner Gesundheit
         </Text>

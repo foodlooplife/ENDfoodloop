@@ -20,6 +20,7 @@ import {
 import Animated, { FadeIn, useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { LogoMark } from "@/components/Logo";
 import { Empfehlen } from "@/components/connect/Empfehlen";
 import { Gebucht } from "@/components/connect/Gebucht";
 import { PartnerMap } from "@/components/connect/PartnerMap";
@@ -177,7 +178,10 @@ export default function ConnectScreen() {
 
       {/* ── Top bar ───────────────────────────────────────────────────── */}
       <View style={[styles.topBar, { paddingTop: (Platform.OS === "web" ? 67 : insets.top) + 10, backgroundColor: c.surface, borderBottomColor: c.border }]}>
-        <Text style={[styles.topBarTitle, { color: c.ink }]}>Connect</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <LogoMark size={24} color={c.ink} />
+          <Text style={[styles.topBarTitle, { color: c.ink }]}>Connect</Text>
+        </View>
         <View style={styles.topBarActions}>
           {upcomingBookings > 0 && (
             <Pressable
