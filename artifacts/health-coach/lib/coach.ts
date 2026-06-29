@@ -59,10 +59,20 @@ function partnerChip(partner: PartnerLocation): CoachChip {
   return {
     id: `partner-${partner.id}`,
     label: "Profil ansehen",
-    icon: "user",
+    icon: partner.icon,
     kind: "route",
     value: `/partner/${partner.id}`,
   };
+}
+
+/** Remove chips with duplicate ids, preserving first occurrence. */
+function dedupeChips(chips: CoachChip[]): CoachChip[] {
+  const seen = new Set<string>();
+  return chips.filter((c) => {
+    if (seen.has(c.id)) return false;
+    seen.add(c.id);
+    return true;
+  });
 }
 
 /**
@@ -633,20 +643,28 @@ export function explainProductRecommendation(
     { id: "to-product", label: "Produkt ansehen", icon: "shopping-bag", kind: "route", value: `/product/${product.id}` },
     CHIP.toScore,
   ];
-  // For coaching products (1:1 sessions with a FoodLoop Coach) offer a
-  // direct "Jetzt buchen" chip that goes straight to the booking screen for
-  // the next available session, plus the profile link as a secondary action.
-  if (product.partner === "FoodLoop Coaches") {
-    const coachPartner = partners?.find((p) => p.id === "foodloop-coaches");
-    const nextSession = coachPartner?.sessions[0];
-    if (coachPartner && nextSession) {
-      chips.splice(1, 0, bookChip(coachPartner, nextSession), CHIP.toFoodLoopCoach);
-    } else {
+  // For products linked to a known partner, inject a "Profil ansehen" chip so
+  // the user can navigate directly to that partner's Connect profile. Works for
+  // any partner whose name matches product.partner (not just FoodLoop Coaches).
+  // For FoodLoop Coaches specifically, also inject the "Jetzt buchen" chip when
+  // a session is available (incoming feature), giving a direct booking path.
+  if (product.partner && partners?.length) {
+    const linked = partners.find((p) => p.name === product.partner);
+    if (linked) {
+      const nextSession = linked.sessions[0];
+      if (linked.id === "foodloop-coaches" && nextSession) {
+        chips.splice(1, 0, bookChip(linked, nextSession), partnerChip(linked));
+      } else {
+        chips.splice(1, 0, partnerChip(linked));
+      }
+    } else if (product.partner === "FoodLoop Coaches") {
       chips.splice(1, 0, CHIP.toFoodLoopCoach);
     }
+  } else if (product.partner === "FoodLoop Coaches") {
+    chips.splice(1, 0, CHIP.toFoodLoopCoach);
   }
 
-  return { text: lines.filter((l, i, a) => !(l === "" && a[i - 1] === "")).join("\n"), chips };
+  return { text: lines.filter((l, i, a) => !(l === "" && a[i - 1] === "")).join("\n"), chips: dedupeChips(chips) };
 }
 
 // ---------- rehab explanation helpers ----------
@@ -945,6 +963,8 @@ function buildBaseResponse(
 
   // Intent: why recovery low
   if (q.includes("recover") || q.includes("erholung") || q.includes("warum")) {
+    const recoverChips: CoachChip[] = [CHIP.toScore, CHIP.toCheckin];
+    if (match) recoverChips.push(partnerChip(match));
     return {
       text: [
         `Recover liegt bei ${recover}/100.`,
@@ -954,10 +974,11 @@ function buildBaseResponse(
         "1. Belastung niedrig halten (Mobility/Zone 2).",
         "2. Frühes, leichtes Abendessen.",
         "3. Atem-/Schlafroutine priorisieren.",
+        match ? `\nPartner-Tipp: ${match.name} bietet heute passende Sessions an.` : "",
       ]
         .filter(Boolean)
         .join("\n"),
-      chips: [CHIP.toScore, CHIP.toCheckin],
+      chips: dedupeChips(recoverChips),
     };
   }
 
