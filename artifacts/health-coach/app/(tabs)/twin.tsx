@@ -31,7 +31,7 @@ import Animated, { FadeIn } from "react-native-reanimated";
 import Svg, { Line, Path, Polyline } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { DigitalTwinBody } from "@/components/DigitalTwinBody";
+import { DigitalTwinBody3D } from "@/components/DigitalTwinBody3D";
 import { tapFeedback, withAlpha } from "@/components/ui";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
@@ -226,7 +226,7 @@ function SubTabBar({ active, onChange }: { active: Tab; onChange: (t: Tab) => vo
 // ─────────────────────────────────────────────────────────────────────────────
 function HomeTab() {
   const c = useColors();
-  const { today, history, score } = useFoodLoop();
+  const { today, history, score, healthProfile } = useFoodLoop();
 
   const status = useMemo(() => computeDigitalTwinStatus(score, today, history), [score, today, history]);
   const recs = useMemo(() => computeTwinRecommendations(score, today, history), [score, today, history]);
@@ -296,12 +296,18 @@ function HomeTab() {
           elevation: 2,
         }}
       >
-        <DigitalTwinBody
+        <DigitalTwinBody3D
           score={score.total}
           pillarScores={pillarScores}
           limitingPillar={limitingPillar}
           warning={status.key === "Overloaded"}
           zones={twinZones}
+          body={{
+            heightCm: healthProfile.body.heightCm,
+            weightKg: healthProfile.body.weightKg,
+            bodyFatPct: healthProfile.body.bodyFatPct,
+            gender: healthProfile.gender,
+          }}
         />
       </View>
 

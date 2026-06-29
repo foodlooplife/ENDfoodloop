@@ -29,7 +29,9 @@
       },
       "entitlements": {
         "com.apple.developer.healthkit": true,
-        "com.apple.security.application-groups": ["group.life.foodloop.app"]
+        "com.apple.security.application-groups": [
+          "group.life.foodloop.app"
+        ]
       }
     },
     "android": {
@@ -101,7 +103,8 @@
         }
       ],
       "expo-local-authentication",
-      "./plugins/withSiriShortcuts"
+      "./plugins/withSiriShortcuts",
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": true,

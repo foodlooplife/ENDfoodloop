@@ -1,6 +1,6 @@
 ---
 name: Digital Twin tab & Home screen design
-description: The Digital Twin is its OWN centered bottom-tab (app/(tabs)/twin.tsx) rendering a realistic IMAGE-based body (DigitalTwinBody), NOT on Home and NOT a GL/3D model. Home leads with a compact Biological Score card. Score is only visualized, never recomputed.
+description: The Digital Twin is its OWN centered bottom-tab (app/(tabs)/twin.tsx) rendering a REAL 3D GL body (DigitalTwinBody3D via expo-gl + three.js) with a 2D image fallback (DigitalTwinBody). NOT on Home. Home leads with a compact Biological Score card. Score is only visualized, never recomputed.
 ---
 
 ## Current state (durable)
@@ -11,24 +11,21 @@ description: The Digital Twin is its OWN centered bottom-tab (app/(tabs)/twin.ts
   pill in the Twin header + from Home. The classic layout uses a custom elevated center
   button (`TwinCenterButton`: dark circle + figure icon + small chat badge); forward the
   original tab props (`onPress`/`onLongPress`/`testID`/`accessibilityState`) through it.
-- **Twin body = realistic IMAGE-based body, NOT GL/3D, but IS drag-to-rotate.**
-  `components/DigitalTwinBody.tsx` renders the realistic translucent body PNGs on a WHITE
-  Apple stage with calm living motion (breathing, medical scan-line sweep, ground shadow).
-  It is a **centered hero** inside its own min-height showcase zone (the body is sized as
-  the screen's main visual; the status/pillar/hebel cards sit in SEPARATE cards strictly
-  BELOW it so nothing overlaps the body). **Rotation is a 2-frame turntable**, NOT a 3D
-  model: `body-front.png` + `body-back.png` (both 768×1408) are crossfaded as `rotateY`
-  drives yaw; drag-to-turn via `react-native-gesture-handler` Pan + Reanimated, snaps to
-  nearest 180° (front⇄back) on release. **Why a flat 2-image flip, not free 3D:** only
-  faceless front/back frames can be generated (a profile reliably renders a face), and the
-  motion contract forbids Three.js — so a true 90° side view is NOT possible; never snap to
-  90° (the flat plane goes edge-on/invisible). Keep it calm/in-place: large `perspective`
-  (~1400, NOT a small value — small = wide orbit swing), moderate gain (~0.6), centered
-  transform-origin so the body pivots on its own axis and never slides sideways. Re-enable
-  the front-only HUD (tappable zones) ONLY after the snap-to-front timing settles.
-  `components/DigitalTwin3D.tsx` (GL) and `components/DigitalTwinFigure.tsx` (its SVG
-  fallback) were DELETED. `DigitalTwinHero.tsx` (old Home hero) is ORPHANED, kept only as
-  a reference for the scoped-color + rotation techniques. `/digital-twin` route does NOT exist.
+- **Twin body = REAL 3D GL hologram (`components/DigitalTwinBody3D.tsx`), with the 2D
+  image body as the on-error fallback.** It uses expo-gl + expo-three (three.js): loads a
+  GLB (`assets/models/twin/body.glb`, Mixamo X Bot), poses the idle clip, BAKES the skinned
+  verts to world space (applyBoneTransform), merges geometry, then applies a **parametric
+  silhouette morph from body params** (sex shoulder/hip taper + bodyfat belly/waist, group
+  scale from height/BMI) so the figure ADAPTS to user data. Look = **blue translucent
+  medical hologram** (shell shader + 4 pillar zone glows + 4 invisible raycast proxies for
+  tappable zones). Rotation is **Y-axis-only, in-place** (camera never moves) with
+  drag + inertia + idle spin; breathing; reduced-motion gated. On any GL/model error it
+  falls back to `components/DigitalTwinBody.tsx` (the 2D faceless front/back PNG turntable,
+  still used as the fallback hero). The 3D body takes `body={{heightCm,weightKg,bodyFatPct,
+  gender}}` from `healthProfile` plus the score/pillar visual props.
+- **GL lifecycle is a real gotcha — see "GL/expo-gl lifecycle" below.** The component shows
+  the fallback by RETURNING `<DigitalTwinBody>` WITHOUT unmounting itself, so the unmount
+  cleanup effect does NOT fire on fallback — teardown must be explicit.
 - **Score is only visualized, never recomputed.** `DigitalTwinBody` takes
   `{score, pillarScores, limitingPillar, warning, zones}` and maps them to visuals only:
   score → blue aura intensity; `pillarScores[pk]` → per-zone "vitality" halo (size +
@@ -67,6 +64,29 @@ description: The Digital Twin is its OWN centered bottom-tab (app/(tabs)/twin.ts
 
 ## Motion contract
 
-- Reanimated/SVG/gradient/blur only (no Skia/Three.js). Every animated surface honors
+- Reanimated/SVG/gradient/blur for ALL app chrome (no Skia). **Three.js / GL is allowed
+  ONLY for the Twin body** (`DigitalTwinBody3D` via expo-gl + expo-three) — it is the one
+  approved GL surface; everything else stays Reanimated/SVG. Every animated surface honors
   `useReducedMotion` (ambient motion snaps static) and gives every SVG Defs id a
   `useId`-unique suffix so concurrent instances never collide.
+
+## GL / expo-gl lifecycle (durable gotcha)
+
+- expo-gl `GLView` contexts and three.js renderers/geometries/materials are NOT
+  garbage-collected — they MUST be explicitly disposed, and the standard React unmount
+  effect is NOT enough here for three reasons:
+  1. **Fallback without unmount:** `DigitalTwinBody3D` renders its 2D fallback by RETURNING
+     `<DigitalTwinBody>` while staying mounted, so the unmount cleanup effect never fires on
+     the error path — the `catch` must tear down explicitly.
+  2. **Context re-create / remount:** a body-param `key` on `<GLView>` (height/weight/
+     bodyfat/gender) remounts it to rebuild the silhouette, firing a fresh `onContextCreate`
+     that must dispose the prior context first.
+  3. **Async load races:** `onContextCreate` starts the RAF loop, then `await loadGltf()`;
+     an unmount/remount during that await can leave a stale continuation that clobbers
+     shared refs or a stale `catch` that tears down the NEWER valid context.
+- **Pattern that works:** a `glGen` generation counter + a single `cleanupGl()` that bumps
+  `glGen`, cancels the RAF, disposes all tracked geos/mats + renderer, and nulls refs.
+  `onContextCreate` calls `cleanupGl()` at the top, captures `myGen = glGen.current`, and
+  every continuation point (render loop tick, after `await loadGltf()`, and the `catch`)
+  early-returns when `glGen.current !== myGen`. This is the durable fix — do not remove the
+  generation guards.

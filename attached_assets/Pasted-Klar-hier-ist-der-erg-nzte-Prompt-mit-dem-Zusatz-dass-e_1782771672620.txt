@@ -1,0 +1,116 @@
+Klar — hier ist der ergänzte Prompt mit dem Zusatz, dass es ein 3D Body Visualizer basierend auf den eigenen Daten sein soll:
+
+⸻
+
+Prompt für den Avatar / 3D Body Visualizer
+
+Bitte überarbeite den Digital Twin Avatar so, dass er als hochwertiger 3D Body Visualizer funktioniert.
+
+Hauptanforderung
+
+Es soll ein 3D Body Visualizer basierend auf den eigenen persönlichen Daten des Nutzers sein.
+
+Das bedeutet:
+
+* der Body ist kein generischer Dummy
+* der Avatar soll den eigenen Körper digital visualisieren
+* die Darstellung soll sich dynamisch aus den individuellen Gesundheits-, Fitness- und Körperdaten des Nutzers ableiten
+* der Body soll als persönlicher digitaler Zwilling wirken
+* Werte, Belastungen, Schwächen, Regeneration, Haltung, Aktivität oder körperliche Zustände sollen sich perspektivisch im Visual widerspiegeln können
+
+Rotationsverhalten
+
+Der Avatar soll nicht auf einem Radius / Orbit / Kamerakreis bewegt werden, sondern einfach im Stand um die eigene vertikale Achse gedreht werden.
+
+Das bedeutet:
+
+* kein Radius
+* kein Orbit-Effekt
+* keine Kamerafahrt um den Body
+* kein seitliches Wegdriften
+* der Body bleibt fest an einer Position
+* der Avatar dreht sich auf der Stelle, wie ein echter Mensch im Stand
+
+Gewünschtes Verhalten
+
+Die Rotation soll:
+
+* sehr agil
+* smooth
+* direkt
+* präzise
+* realistisch
+* natürlich
+* hochwertig
+
+sein.
+
+Kleine horizontale Swipe-Bewegungen sollen ausreichen, damit sich der Body sauber drehen lässt.
+
+Der Nutzer soll den Visualizer realistisch betrachten können in:
+
+* Frontansicht
+* 3/4-Ansicht
+* Seitenansicht
+* Rückansicht
+
+Realismus des Körpers
+
+Sehr wichtig:
+
+* Der Body soll sich realistisch wie ein echter menschlicher Körper verhalten
+* Besonders in der Seitenansicht soll der Body glaubwürdig aussehen
+* Schultern, Brust, Rücken, Taille, Arme, Hals und Kopf sollen anatomisch natürlich wirken
+* keine flache, starre oder künstliche Figur
+* keine Verzerrungen beim Drehen
+* keine unrealistischen Proportionen
+
+Rolle als persönlicher Visualizer
+
+Der Avatar soll klar als 3D Body Visualizer auf Basis der eigenen Daten verstanden werden.
+
+Das heißt:
+
+* der Nutzer soll das Gefühl haben, seinen eigenen digitalen Körper zu sehen
+* der Visualizer soll Gesundheitsdaten verständlich und visuell hochwertig übersetzen
+* Körperbereiche oder Systeme können datenbasiert hervorgehoben werden
+* der Body soll als zentrale visuelle Oberfläche für den persönlichen Gesundheitsstatus dienen
+* es soll wie ein interaktiver, datengetriebener Digital Twin wirken
+
+Interaktionslogik
+
+Bitte so umsetzen, dass:
+
+* die Rotation auf der Y-Achse stattfindet
+* der Body einen stabilen Pivot im Körperzentrum hat
+* der Avatar zentriert stehen bleibt
+* horizontale Wischgesten die Drehung direkt steuern
+* keine Kreisbewegung und kein Kamera-Shift entsteht
+* der Körper sich anfühlt, als würde man ihn direkt im Stand drehen
+
+UX-Ziel
+
+Die Interaktion soll sich anfühlen wie:
+
+* „Ich drehe meinen eigenen digitalen Körper direkt auf der Stelle“
+* „Ich betrachte meinen persönlichen 3D Body Visualizer“
+* „Das ist mein datenbasierter digitaler Zwilling“
+* „Ich kann meinen Körper aus jeder Perspektive realistisch ansehen“
+
+Zielbild
+
+Es soll ein premium, moderner, interaktiver 3D Body Visualizer sein, der:
+
+* auf den eigenen Daten des Nutzers basiert
+* wie ein echter menschlicher Körper aussieht
+* sich agil und realistisch im Stand drehen lässt
+* aus jeder Perspektive glaubwürdig wirkt
+* die Health-Super-App visuell deutlich aufwertet
+
+Kurz gesagt
+
+Erstelle einen realistischen, hochwertigen 3D Body Visualizer, der auf den persönlichen Daten des Nutzers basiert und als echter digitaler Zwilling funktioniert. Der Body soll sich nicht auf einem Radius bewegen, sondern sich agil, präzise und realistisch im Stand um die eigene Achse drehen lassen.
+
+⸻
+
+Wenn du willst, mache ich dir jetzt noch eine maximal starke Replit/Cursor-Version für Entwickler, damit es technisch noch klarer und professioneller umgesetzt wird.
