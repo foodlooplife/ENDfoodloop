@@ -607,6 +607,12 @@ export default function ProfileScreen() {
         <SectionLabel icon="grid" title="Demo & Mehr" subtitle="Zusätzliche FoodLoop-Bereiche" />
         <View style={{ gap: 10 }}>
           <ControlRow
+            icon="mic"
+            label="Siri & Sprachbefehle"
+            color={c.ink}
+            onPress={() => router.push("/siri-shortcuts" as any)}
+          />
+          <ControlRow
             icon="settings"
             label="Demo-Einstellungen"
             color={c.ink}

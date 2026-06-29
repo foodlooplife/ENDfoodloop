@@ -1,6 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import React, { useEffect, useState } from "react";
+import { donateSiriActivity } from "@/lib/siriIntents";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, {
   Easing,
@@ -39,6 +40,9 @@ export default function BreathworkScreen() {
   const [stage, setStage] = useState<Stage>("setup");
   const [presetIdx, setPresetIdx] = useState(1);
   const targetCycles = presets[Math.min(presetIdx, presets.length - 1)].cycles;
+
+  // Donate to Siri so it can proactively suggest this shortcut.
+  useEffect(() => { void donateSiriActivity("StartBreathwork"); }, []);
 
   const [running, setRunning] = useState(false);
   const [prog, setProg] = useState<Prog>({

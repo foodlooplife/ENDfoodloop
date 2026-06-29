@@ -99,7 +99,8 @@
           "calendarPermission": "FoodLoop fügt deine gebuchten Sessions und Tagesablauf-Fenster zu deinem Kalender hinzu."
         }
       ],
-      "expo-local-authentication"
+      "expo-local-authentication",
+      "./plugins/withSiriShortcuts"
     ],
     "experiments": {
       "typedRoutes": true,

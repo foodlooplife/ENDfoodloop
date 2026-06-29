@@ -15,6 +15,7 @@ import { LockedFeatureCard } from "@/components/LockedFeatureCard";
 import { CreatePostSheet } from "@/components/connect/CreatePostSheet";
 import { buildPillarSharePayload } from "@/lib/shareStats";
 import { useConnectStoreContext } from "@/context/ConnectStoreContext";
+import { donateSiriActivity } from "@/lib/siriIntents";
 
 import {
   BulletList,
@@ -163,6 +164,14 @@ export default function PillarDetailScreen() {
   const { addUserPost } = useConnectStoreContext();
   const [tab, setTab] = useState(initialTab);
   const [showAllDetails, setShowAllDetails] = useState(tabParam != null);
+
+  // Donate the "Mahlzeit loggen" Siri activity when the user opens Fuel→Track,
+  // so iOS can proactively suggest the shortcut at meal times.
+  useEffect(() => {
+    if (pk === "fuel" && tab === "track") {
+      donateSiriActivity("LogFood");
+    }
+  }, [pk, tab]);
   const [shareOpen, setShareOpen] = useState(false);
   const [shareToastMsg, setShareToastMsg] = useState<string | null>(null);
   const shareToastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);

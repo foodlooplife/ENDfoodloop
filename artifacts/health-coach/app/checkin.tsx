@@ -1,6 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useEffect } from "react";
+import { donateSiriActivity } from "@/lib/siriIntents";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -23,6 +24,9 @@ export default function CheckinScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { checkin, today, history, score, submitCheckin } = useFoodLoop();
+
+  // Donate to Siri so it can proactively suggest this shortcut.
+  useEffect(() => { void donateSiriActivity("StartCheckin"); }, []);
 
   const fields: ScaleField[] = useMemo(
     () => [

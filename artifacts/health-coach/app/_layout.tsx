@@ -67,19 +67,33 @@ function RootLayoutNav() {
     setAuthTokenGetter(() => getToken());
   }, [getToken]);
 
-  // Deep-link handler: detect password-reset links containing __clerk_ticket
-  // and navigate to the reset-password screen so users can set a new password.
+  // Deep-link handler: handles both Clerk password-reset tickets and
+  // Siri shortcut invocations via the foodloop:// URL scheme.
   useEffect(() => {
     function handleUrl({ url }: { url: string }) {
       try {
         const parsed = Linking.parse(url);
+
+        // ── Clerk password-reset ──────────────────────────────────────────
         const ticket = parsed.queryParams?.["__clerk_ticket"];
         if (ticket && typeof ticket === "string") {
           router.push({
             pathname: "/(auth)/reset-password" as any,
             params: { __clerk_ticket: ticket },
           });
+          return;
         }
+
+        // ── Siri shortcut deep links ──────────────────────────────────────
+        // Siri invokes the foodloop:// scheme with paths matching the
+        // expo-router screen hierarchy directly (set in lib/siriIntents.ts
+        // and plugins/withSiriShortcuts.js deepLinks map):
+        //   foodloop:///score-detail
+        //   foodloop:///breathwork
+        //   foodloop:///checkin
+        //   foodloop:///pillar/fuel?tab=track
+        // expo-router resolves these automatically via the Linking config
+        // in app.json; no manual routing is needed here.
       } catch {
         // Malformed URL — ignore
       }
@@ -220,6 +234,10 @@ function RootLayoutNav() {
         <Stack.Screen name="move/builder" options={{ title: "Workout bauen", presentation: "card" }} />
         <Stack.Screen name="move/workout" options={{ title: "Workout", presentation: "card" }} />
         <Stack.Screen name="exercise/[id]" options={{ title: "Übung", presentation: "card" }} />
+        <Stack.Screen
+          name="siri-shortcuts"
+          options={{ title: "Siri & Sprachbefehle", presentation: "card" }}
+        />
       </Stack.Protected>
     </Stack>
   );

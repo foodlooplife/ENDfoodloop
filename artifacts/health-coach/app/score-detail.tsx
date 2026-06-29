@@ -1,5 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import React, { useEffect, useMemo, useState } from "react";
+import { donateSiriActivity } from "@/lib/siriIntents";
 import {
   LayoutAnimation,
   Platform,
@@ -245,6 +246,7 @@ export default function ScoreDetailScreen() {
 
   useEffect(() => {
     track("score_viewed");
+    void donateSiriActivity("ScoreQuery", { score: score.total });
   }, []);
   const [whyOpen, setWhyOpen] = useState(false);
   const [trendReady, setTrendReady] = useState(false);

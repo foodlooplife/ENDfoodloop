@@ -78,6 +78,53 @@ distribution to work.
 
 ---
 
+## Siri Shortcuts & App Intents
+
+FoodLoop supports four Siri shortcuts: **Score abfragen**, **Atemübung starten**,
+**Check-in starten**, and **Mahlzeit loggen**.  These are wired up via the
+`plugins/withSiriShortcuts` Expo config plugin which runs during every EAS build.
+
+### What the plugin does
+
+1. **`Info.plist`** — adds `NSUserActivityTypes` with the four activity type
+   identifiers (`life.foodloop.app.intent.*`).
+2. **Entitlements** — adds `com.apple.developer.siri = true`.
+3. **Swift helper** (`FoodLoopSiriModule.swift` + Objective-C bridge) — a
+   lightweight React Native native module that donates `NSUserActivity` objects
+   from JavaScript so iOS surfaces proactive shortcut suggestions on the lock
+   screen and in Spotlight.
+
+### Important: native build required
+
+These features are **not available in Expo Go or the web preview**.  They only
+activate in a real iOS binary built with EAS:
+
+```bash
+pnpm run build:dev        # development client — full Siri support on device
+pnpm run build:preview    # standalone internal build
+```
+
+No additional Apple Developer entitlements are required beyond what is already
+in place for HealthKit (the Siri entitlement is automatically provisioned by
+EAS Credentials once you have added `"com.apple.developer.siri": true` to the
+entitlements, which the plugin does automatically).
+
+### How donation works
+
+Every time a user opens the Score Detail, Breathwork, or Check-in screen, the
+app calls `donateSiriActivity()` from `lib/siriIntents.ts`.  This tells iOS
+that the user performed this action, and iOS learns to suggest the corresponding
+shortcut at the right time of day.  Donations are a no-op in Expo Go.
+
+### Adding a shortcut to Siri manually
+
+Users can also find and add shortcuts via **Profile → Siri & Sprachbefehle**
+inside the app, which walks them through the iOS Shortcuts app step by step.
+
+---
+
+## Notes
+
 ## TestFlight upload (production build → internal testers)
 
 ### Step 1 — Fill in the submit credentials in `eas.json`
