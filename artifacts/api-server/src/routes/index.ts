@@ -28,6 +28,7 @@ import nutritionRouter from "./nutrition";
 import weatherRouter from "./weather";
 import wearableOAuthRouter from "./wearableOAuth";
 import articlesRouter from "./articles";
+import legalRouter from "./legal";
 import { requireAuth } from "../lib/auth";
 
 const router: IRouter = Router();
@@ -115,5 +116,9 @@ router.use("/revenuecat/webhook", revenueCatWebhookRouter);
 // Articles — daily AI-generated health education.
 // Public read (today/archive/single) + authed user interaction + internal cron.
 router.use("/articles", articlesRouter);
+
+// Legal pages — static German privacy policy and terms of service.
+// Intentionally public and unauthenticated.
+router.use("/legal", legalRouter);
 
 export default router;

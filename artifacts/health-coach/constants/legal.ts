@@ -3,16 +3,17 @@ import * as WebBrowser from "expo-web-browser";
 /**
  * Central source of truth for FoodLoop's legal document URLs.
  *
- * Replace these placeholder URLs with the real Datenschutzerklärung and
- * Nutzungsbedingungen once they are available. Override at build time via the
- * EXPO_PUBLIC_PRIVACY_URL / EXPO_PUBLIC_TERMS_URL env vars without code changes.
+ * The env vars EXPO_PUBLIC_PRIVACY_URL and EXPO_PUBLIC_TERMS_URL must be set
+ * at build time (Replit env vars). They point to the real static pages served
+ * by the api-server under /api/legal/privacy and /api/legal/terms.
+ *
+ * There is intentionally no fallback to an external placeholder domain so that
+ * missing configuration surfaces as an obvious empty string rather than silently
+ * opening an unrelated third-party site.
  */
-const PRIVACY_PLACEHOLDER = "https://foodloop.life/datenschutz";
-const TERMS_PLACEHOLDER = "https://foodloop.life/agb";
-
 export const LEGAL_URLS = {
-  privacy: process.env.EXPO_PUBLIC_PRIVACY_URL ?? PRIVACY_PLACEHOLDER,
-  terms: process.env.EXPO_PUBLIC_TERMS_URL ?? TERMS_PLACEHOLDER,
+  privacy: process.env.EXPO_PUBLIC_PRIVACY_URL ?? "",
+  terms: process.env.EXPO_PUBLIC_TERMS_URL ?? "",
 } as const;
 
 export async function openLegalUrl(url: string): Promise<void> {
