@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import { Stack, router, useLocalSearchParams } from "expo-router";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Modal,
   Pressable,
@@ -12,6 +12,9 @@ import {
 } from "react-native";
 import { UpgradeGate } from "@/components/UpgradeGate";
 import { LockedFeatureCard } from "@/components/LockedFeatureCard";
+import { CreatePostSheet } from "@/components/connect/CreatePostSheet";
+import { buildPillarSharePayload } from "@/lib/shareStats";
+import { useConnectStoreContext } from "@/context/ConnectStoreContext";
 
 import {
   BulletList,
@@ -127,12 +130,13 @@ function uid() {
 export default function PillarDetailScreen() {
   const c = useColors();
   const { key, tab: tabParam } = useLocalSearchParams<{ key: string; tab?: string }>();
-  const { score, history, today } = useFoodLoop();
+  const { score, history, today, profile } = useFoodLoop();
 
   const pk = (VALID.includes(key as PillarKey) ? key : "recover") as PillarKey;
   const pillar = score.pillars[pk];
   const meta = PILLAR_META[pk];
   const color = c[pk];
+  const displayName = profile.displayName ?? "Anna";
 
   const TABS = [
     { key: "uebersicht", label: "Übersicht" },
@@ -142,7 +146,17 @@ export default function PillarDetailScreen() {
     { key: "history", label: "Verlauf" },
   ];
   const initialTab = TABS.some((t) => t.key === tabParam) ? (tabParam as string) : "uebersicht";
+  const { addUserPost } = useConnectStoreContext();
   const [tab, setTab] = useState(initialTab);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareToastMsg, setShareToastMsg] = useState<string | null>(null);
+  const shareToastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const showShareToast = useCallback((msg: string) => {
+    setShareToastMsg(msg);
+    if (shareToastTimer.current !== undefined) clearTimeout(shareToastTimer.current);
+    shareToastTimer.current = setTimeout(() => setShareToastMsg(null), 2400);
+  }, []);
+  const sharePayload = buildPillarSharePayload(pk, score, today);
 
   return (
     <>
@@ -165,6 +179,22 @@ export default function PillarDetailScreen() {
           <View style={{ width: "100%", marginTop: 18 }}>
             <ProgressBar value={pillar.score} color={color} />
           </View>
+          {/* Share button */}
+          <Pressable
+            onPress={() => { tapFeedback(); setShareOpen(true); }}
+            style={({ pressed }) => [
+              styles.shareBtn,
+              { borderColor: c.border, backgroundColor: c.surfaceSunken, marginTop: 14 },
+              pressed && { opacity: 0.7 },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={`${meta.label} teilen`}
+          >
+            <Feather name="share-2" size={14} color={c.secondary} />
+            <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.secondary }}>
+              {meta.label} teilen
+            </Text>
+          </Pressable>
         </View>
 
         <View style={{ marginTop: 18, marginBottom: 4 }}>
@@ -208,6 +238,39 @@ export default function PillarDetailScreen() {
 
         {tab === "history" && <HistoryTab pk={pk} />}
       </ScrollView>
+
+      {/* ── Share sheet ── */}
+      <CreatePostSheet
+        visible={shareOpen}
+        onClose={() => setShareOpen(false)}
+        onCreatePost={addUserPost}
+        displayName={displayName}
+        contextSuggestion={sharePayload.contextSuggestion}
+        showToast={showShareToast}
+        prefilledType={sharePayload.type}
+        prefilledStats={sharePayload.stats}
+        prefilledCaption={sharePayload.caption}
+      />
+
+      {/* ── Toast ── */}
+      {shareToastMsg ? (
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            alignSelf: "center",
+            bottom: 36,
+            backgroundColor: c.ink,
+            paddingHorizontal: 18,
+            paddingVertical: 10,
+            borderRadius: 20,
+          }}
+        >
+          <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: c.primaryForeground }}>
+            {shareToastMsg}
+          </Text>
+        </View>
+      ) : null}
     </>
   );
 }
@@ -2857,6 +2920,15 @@ const styles = StyleSheet.create({
   hero: {
     alignItems: "center",
     padding: 24,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  shareBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: 12,
     borderWidth: StyleSheet.hairlineWidth,
   },
   icon: {

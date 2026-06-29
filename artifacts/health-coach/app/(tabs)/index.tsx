@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { CreatePostSheet } from "@/components/connect/CreatePostSheet";
 import { ScoreOrb3D } from "@/components/ScoreOrb3D";
 import { WidgetBoard } from "@/components/WidgetBoard";
 import { CoachWidget } from "@/components/widgets/CoachWidget";
@@ -30,6 +31,8 @@ import { useServerScore } from "@/hooks/useServerScore";
 import { serverScoreToScoreResult } from "@/lib/serverScoreAdapter";
 import { buildDailyOperatingPlan } from "@/lib/dailyPlan";
 import { demoPartners } from "@/lib/demoData";
+import { buildScoreSharePayload } from "@/lib/shareStats";
+import { useConnectStoreContext } from "@/context/ConnectStoreContext";
 import { topLoopMatch } from "@/lib/loopMatch";
 import { buildScoreSeries, PILLAR_META } from "@/lib/scoreEngine";
 import { getProduct } from "@/lib/shopServices";
@@ -227,6 +230,18 @@ export default function TodayScreen() {
 
   // ── QuickLoop sheet ───────────────────────────────────────────────────────
   const [quickLoopOpen, setQuickLoopOpen] = useState(false);
+
+  // ── Share sheet ───────────────────────────────────────────────────────────
+  const { addUserPost } = useConnectStoreContext();
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareToastMsg, setShareToastMsg] = useState<string | null>(null);
+  const shareToastTimer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const showShareToast = React.useCallback((msg: string) => {
+    setShareToastMsg(msg);
+    if (shareToastTimer.current !== undefined) clearTimeout(shareToastTimer.current);
+    shareToastTimer.current = setTimeout(() => setShareToastMsg(null), 2400);
+  }, []);
+  const sharePayload = useMemo(() => buildScoreSharePayload(score, today), [score, today]);
 
   // ── widget renderer ────────────────────────────────────────────────────────
   const renderWidget = useCallback(
@@ -429,14 +444,29 @@ export default function TodayScreen() {
                 Konfidenz {Math.round(score.confidence * 100)} %
               </Text>
             </View>
-            <Pressable
-              onPress={() => navigate("/score-detail")}
-              onPressIn={tapFeedback}
-              style={s.detailLink}
-            >
-              <Text style={[s.metaCaption, { color: c.secondary }]}>Score-Details</Text>
-              <Feather name="arrow-right" size={13} color={c.secondary} />
-            </Pressable>
+            <View style={s.heroFooterRight}>
+              <Pressable
+                onPress={() => { tapFeedback(); setShareOpen(true); }}
+                style={({ pressed }) => [
+                  s.shareBtn,
+                  { borderColor: c.border, backgroundColor: c.surface },
+                  pressed && { opacity: 0.7 },
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Score teilen"
+              >
+                <Feather name="share-2" size={13} color={c.secondary} />
+                <Text style={[s.metaCaption, { color: c.secondary }]}>Teilen</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => navigate("/score-detail")}
+                onPressIn={tapFeedback}
+                style={s.detailLink}
+              >
+                <Text style={[s.metaCaption, { color: c.secondary }]}>Details</Text>
+                <Feather name="arrow-right" size={13} color={c.secondary} />
+              </Pressable>
+            </View>
           </View>
         </View>
 
@@ -602,6 +632,32 @@ export default function TodayScreen() {
         onClose={() => setQuickLoopOpen(false)}
         onNavigate={navigate}
       />
+
+      {/* ── Share sheet ── */}
+      <CreatePostSheet
+        visible={shareOpen}
+        onClose={() => setShareOpen(false)}
+        onCreatePost={addUserPost}
+        displayName={displayName}
+        contextSuggestion={sharePayload.contextSuggestion}
+        showToast={showShareToast}
+        prefilledType={sharePayload.type}
+        prefilledStats={sharePayload.stats}
+        prefilledCaption={sharePayload.caption}
+      />
+
+      {/* ── Toast ── */}
+      {shareToastMsg ? (
+        <View
+          pointerEvents="none"
+          style={[
+            s.toast,
+            { backgroundColor: c.ink, bottom: insets.bottom + 80 },
+          ]}
+        >
+          <Text style={[s.toastTxt, { color: c.primaryForeground }]}>{shareToastMsg}</Text>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -668,6 +724,10 @@ const s = StyleSheet.create({
   confidence: { flexDirection: "row", alignItems: "center", gap: 6 },
   metaCaption: { fontFamily: "Inter_500Medium", fontSize: 12 },
   detailLink: { flexDirection: "row", alignItems: "center", gap: 4 },
+  heroFooterRight: { flexDirection: "row", alignItems: "center", gap: 12 },
+  shareBtn: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth },
+  toast: { position: "absolute", alignSelf: "center", paddingHorizontal: 18, paddingVertical: 10, borderRadius: 20 },
+  toastTxt: { fontFamily: "Inter_600SemiBold", fontSize: 14 },
 
   // ── banners ─────────────────────────────────────────────────────────────
   banner: {

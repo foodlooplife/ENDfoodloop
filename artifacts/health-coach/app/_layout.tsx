@@ -24,6 +24,7 @@ import { AccountSync } from "@/components/auth/AccountSync";
 import { HealthAutoSync } from "@/components/auth/HealthAutoSync";
 import { PushRegistration } from "@/components/auth/PushRegistration";
 import { FoodLoopProvider } from "@/context/FoodLoopContext";
+import { ConnectStoreProvider } from "@/context/ConnectStoreContext";
 import { initAnalytics } from "@/lib/analytics";
 import {
   installGlobalErrorHandlers,
@@ -225,6 +226,7 @@ export default function RootLayout() {
                 <GestureHandlerRootView style={{ flex: 1 }}>
                   <KeyboardProvider>
                     <FoodLoopProvider>
+                      <ConnectStoreProvider>
                       <AccountSync />
                       <HealthAutoSync />
                       <PushRegistration />
@@ -232,6 +234,7 @@ export default function RootLayout() {
                       <RootLayoutNav />
                       <ToastHost />
                       <LaunchSequence />
+                      </ConnectStoreProvider>
                     </FoodLoopProvider>
                   </KeyboardProvider>
                 </GestureHandlerRootView>

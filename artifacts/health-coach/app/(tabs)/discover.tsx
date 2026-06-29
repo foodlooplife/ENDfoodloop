@@ -27,6 +27,7 @@ import { PartnerMap } from "@/components/connect/PartnerMap";
 import { LoopMatchHero, PartnerCard } from "@/components/connect/parts";
 import { ClubCard } from "@/components/connect/ClubCard";
 import { CreatePostSheet } from "@/components/connect/CreatePostSheet";
+import { useConnectStoreContext } from "@/context/ConnectStoreContext";
 import { EventCard } from "@/components/connect/EventCard";
 import { ExploreGrid } from "@/components/connect/ExploreGrid";
 import { PostCard } from "@/components/connect/PostCard";
@@ -90,7 +91,7 @@ export default function ConnectScreen() {
   const reducedMotion = useReducedMotion();
   const params = useLocalSearchParams<{ sub?: string; partnerTab?: string }>();
   const { score, history, bookings, profile } = useFoodLoop();
-  const store = useConnectStore();
+  const store = useConnectStoreContext();
   const toast = useToast();
 
   const [mainTab, setMainTab] = useState<MainTab>(normalizeSub(params.sub));
