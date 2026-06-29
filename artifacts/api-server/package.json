@@ -8,7 +8,7 @@
     "build": "node ./build.mjs",
     "start": "node --enable-source-maps ./dist/index.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "node --import tsx --test \"src/lib/**/*.test.ts\""
+    "test": "vitest run && node --import tsx --test src/lib/analytics.deletion.test.ts src/lib/article/generator.test.ts src/lib/article/safety.test.ts src/lib/health/score.test.ts src/lib/scrub.test.ts"
   },
   "dependencies": {
     "@clerk/express": "^2.1.32",

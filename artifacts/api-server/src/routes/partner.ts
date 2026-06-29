@@ -55,14 +55,16 @@ function toProfileResponse(app: PartnerApp) {
   };
 }
 
-/** Derive completeness: how many of the 4 key profile sections are filled. */
+/** Derive completeness: how many of the 5 key profile sections are filled. */
 function computeCompleteness(app: PartnerApp): {
   score: number;
   total: number;
+  missing: string[];
   items: Array<{ label: string; key: string; ok: boolean }>;
 } {
   const services = parseJsonArray<object>(app.profileServices);
   const availability = parseJsonArray<object>(app.profileAvailability);
+  const photos = parseJsonArray<string>(app.profilePhotoUrls);
 
   const items: Array<{ label: string; key: string; ok: boolean }> = [
     { label: "Logo", key: "logo", ok: !!app.profileLogoUrl },
@@ -71,6 +73,7 @@ function computeCompleteness(app: PartnerApp): {
       key: "bio",
       ok: !!app.profilePublicBio?.trim(),
     },
+    { label: "Fotos", key: "photos", ok: photos.length > 0 },
     { label: "Angebote", key: "services", ok: services.length > 0 },
     { label: "Verfügbarkeit", key: "availability", ok: availability.length > 0 },
   ];
@@ -78,6 +81,7 @@ function computeCompleteness(app: PartnerApp): {
   return {
     score: items.filter((i) => i.ok).length,
     total: items.length,
+    missing: items.filter((i) => !i.ok).map((i) => i.label),
     items,
   };
 }
