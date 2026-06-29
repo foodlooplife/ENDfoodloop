@@ -1,0 +1,1144 @@
+Hier ist der **copy-paste-fertige Replit Prompt**, damit **FoodLoop Connect optisch und funktional ähnlich wie Instagram wirkt**, aber komplett auf **Sport, Fitness, Gesundheit, Ernährung, Recovery, Mindset und Community** fokussiert ist.
+
+---
+
+# Replit Prompt: Build FoodLoop Connect Like Instagram — But Only for Sports & Health
+
+Baue den Bereich **FoodLoop Connect** so um, dass er sich für Nutzer vertraut, einfach und modern anfühlt — ähnlich wie Instagram — aber inhaltlich komplett auf **Sport, Gesundheit, Ernährung, Recovery, Mindset, Run Clubs, Fitnessstudios, Challenges und Partner-Events** fokussiert ist.
+
+FoodLoop Connect soll kein normales Social Media sein. Es soll ein **Social Health Network** sein.
+
+Der Nutzer soll sofort verstehen:
+
+```txt
+This is where my health journey becomes social.
+```
+
+---
+
+## 1. Grundidee
+
+FoodLoop Connect soll vom Look & Feel her an Instagram erinnern:
+
+```txt
+Feed
+Stories
+Reels
+Profile
+Likes
+Comments
+Share
+Save
+Follow
+Explore
+Messages
+```
+
+Aber jeder Inhalt muss einen klaren Bezug zu FoodLoop haben:
+
+```txt
+Sport
+Training
+Running
+Gym
+Nutrition
+Recovery
+Sleep
+Mental Performance
+Health Goals
+Challenges
+Run Clubs
+Coaches
+Partner Events
+Progress
+```
+
+Keine allgemeinen Lifestyle-Posts, keine politischen Inhalte, keine Memes, keine reinen Selfies ohne Health-Bezug.
+
+---
+
+## 2. Hauptnavigation
+
+In der FoodLoop Bottom Navigation gibt es einen Haupttab:
+
+```txt
+Connect
+```
+
+Innerhalb von Connect gibt es oben eine moderne Tab-Leiste:
+
+```txt
+For You
+Following
+Challenges
+Clubs
+Events
+```
+
+Optional später:
+
+```txt
+Reels
+Explore
+Messages
+```
+
+Für den MVP muss es einfach bleiben:
+
+```txt
+For You
+Following
+Challenges
+Clubs
+Events
+```
+
+---
+
+## 3. Instagram-ähnlicher Aufbau
+
+Der Connect Screen soll so aufgebaut sein:
+
+```txt
+Top Bar
+Stories Row
+Main Feed
+Floating Create Button
+```
+
+## Top Bar
+
+Links:
+
+```txt
+FoodLoop Connect
+```
+
+Rechts Icons:
+
+```txt
+Search
+Notifications
+Messages
+```
+
+## Stories Row
+
+Oben horizontale Story-Kreise wie Instagram.
+
+Story-Typen:
+
+```txt
+Morning Score
+Workout
+Meal
+Run
+Recovery
+Mind
+Challenge
+Event
+Coach Tip
+```
+
+Jede Story ist aber health-bezogen.
+
+Beispiele:
+
+```txt
+Anna · Morning Score
+David · Zone 2 Run
+Prime Gym · Strength Class
+FoodLoop Coach · Recovery Tip
+Munich Run Club · Sunday Run
+```
+
+---
+
+## 4. Feed Design
+
+Der Feed soll wie ein hochwertiger Instagram-Feed funktionieren.
+
+Jeder Post hat:
+
+```txt
+Profile picture
+Name
+Username
+Time
+Post type badge
+Image / video / health card
+Caption
+Stats
+Like
+Comment
+Share
+Save
+Follow
+```
+
+Design:
+
+```txt
+Apple-style
+black and white
+minimal
+premium
+clean
+smooth animations
+large media cards
+clear spacing
+rounded corners
+subtle shadows
+glassmorphism optional
+```
+
+FoodLoop soll nicht bunt und überladen wirken. Der Feed soll hochwertiger und ruhiger als Instagram aussehen.
+
+---
+
+## 5. Erlaubte Post-Typen
+
+Nutzer dürfen nur Inhalte posten, die zu Sport und Gesundheit passen.
+
+```ts
+type ConnectPostType =
+  | "workout"
+  | "run"
+  | "gym_session"
+  | "meal"
+  | "recipe"
+  | "recovery"
+  | "sleep"
+  | "mind"
+  | "challenge"
+  | "progress"
+  | "biological_score"
+  | "event"
+  | "coach_tip"
+  | "partner_post";
+```
+
+Nicht erlauben:
+
+```txt
+random lifestyle content
+political content
+unrelated selfies
+unrelated memes
+spam
+medical misinformation
+dangerous diet claims
+body shaming
+extreme fitness claims
+```
+
+Wenn Nutzer einen normalen Textpost erstellt, muss FoodLoop fragen:
+
+```txt
+How is this related to your health journey?
+```
+
+---
+
+## 6. Beispiel-Posts
+
+## Workout Post
+
+```txt
+Benedict completed Push Day
+
+Strength Session
+Duration: 62 min
+Volume: 12,450 kg
+Biological Score Impact: +3
+```
+
+Caption:
+
+```txt
+Strong session today. Focused on controlled reps and recovery.
+```
+
+Buttons:
+
+```txt
+Like
+Comment
+Save
+Share
+Ask Coach
+```
+
+---
+
+## Run Post
+
+```txt
+Anna completed a Zone 2 Run
+
+7.2 km
+42 min
+Avg HR: 139 bpm
+Zone 2: 81%
+```
+
+CTA:
+
+```txt
+View Route
+Join Similar Run
+Save Workout
+```
+
+---
+
+## Meal Post
+
+```txt
+David logged a high-protein breakfast
+
+Protein: 42g
+Calories: 610 kcal
+Fuel Score Impact: +4
+```
+
+CTA:
+
+```txt
+Save Meal
+Add to Fuel
+Ask Coach
+```
+
+---
+
+## Recovery Post
+
+```txt
+Laura improved her Recovery Score
+
+Recovery: 82 / 100
+Sleep: 8h 12m
+HRV: above baseline
+```
+
+CTA:
+
+```txt
+See Recovery Tips
+Try Sleep Routine
+```
+
+---
+
+## Challenge Post
+
+```txt
+Munich Run Club started a 7-Day Zone 2 Challenge
+
+214 participants
+Starts Monday
+Goal: 3 easy runs this week
+```
+
+CTA:
+
+```txt
+Join Challenge
+Share
+Save
+```
+
+---
+
+## Partner Post
+
+```txt
+Prime Fitness Munich
+
+New Strength Class
+Friday · 18:30
+12 spots left
+```
+
+CTA:
+
+```txt
+Book Class
+View Gym
+Save Event
+```
+
+---
+
+## 7. Stories
+
+Stories sollen ähnlich wie Instagram funktionieren, aber nur für Health-Momente.
+
+## Story erstellen
+
+Nutzer kann Story erstellen aus:
+
+```txt
+Workout completed
+Run completed
+Meal logged
+Morning check-in
+Biological Score milestone
+Recovery improvement
+Mind session
+Challenge progress
+Event attendance
+Gym check-in
+```
+
+## Story UI
+
+Stories zeigen kurze Karten:
+
+```txt
+Today’s Score: 87
+Zone 2 Run completed
+Protein goal reached
+Recovery improved
+Mind reset completed
+```
+
+## Story Interaktionen
+
+```txt
+React
+Reply
+Share
+Save
+Ask Coach
+Join Challenge
+```
+
+Stories verschwinden nach 24 Stunden, außer der Nutzer speichert sie als Highlight.
+
+---
+
+## 8. Reels / Shorts
+
+Baue einen Bereich namens:
+
+```txt
+Loop Reels
+```
+
+oder
+
+```txt
+Health Reels
+```
+
+Der Aufbau darf wie Instagram Reels sein:
+
+```txt
+vertical full-screen videos
+swipe up/down
+like
+comment
+save
+share
+follow
+caption
+tags
+```
+
+Aber Inhalte nur:
+
+```txt
+Workout tips
+Running drills
+Meal prep
+Healthy recipes
+Recovery routines
+Mobility
+Breathing exercises
+Mindset
+Coach education
+Run club recaps
+Gym tutorials
+Partner events
+```
+
+Jedes Reel soll einen FoodLoop Action Button haben:
+
+```txt
+Save Workout
+Add to Move
+Save Meal
+Add to Fuel
+Start Recovery Routine
+Join Challenge
+Book Event
+Ask Coach
+```
+
+Beispiel:
+
+```txt
+Video: 5-minute hip mobility routine
+Button: Add to today’s recovery plan
+```
+
+---
+
+## 9. Explore Page
+
+Baue eine Instagram-ähnliche Explore Page, aber nur für Health Content.
+
+## Kategorien
+
+```txt
+Trending Workouts
+Healthy Meals
+Run Clubs
+Gym Sessions
+Recovery Tips
+Mind Sessions
+Challenges
+Events Near You
+Coach Tips
+Partner Offers
+```
+
+## Suchleiste
+
+Nutzer kann suchen nach:
+
+```txt
+workouts
+runs
+gyms
+run clubs
+recipes
+coaches
+events
+challenges
+nutrition
+recovery
+sleep
+mindfulness
+```
+
+---
+
+## 10. Create Button
+
+Erstelle einen zentralen Create Button:
+
+```txt
++
+```
+
+Beim Klick öffnet sich ein Bottom Sheet:
+
+```txt
+Post
+Story
+Reel
+Workout Share
+Run Share
+Meal Share
+Challenge Update
+Event
+Progress Update
+```
+
+Wichtig: Standardmäßig soll FoodLoop automatisch Health-Content vorschlagen.
+
+Beispiele:
+
+```txt
+You completed a workout. Share it?
+You hit your protein goal. Share it?
+Your Recovery Score improved. Share it?
+You joined a challenge. Share it?
+You checked in at Prime Fitness. Share it?
+```
+
+---
+
+## 11. Health-first Content Filter
+
+Baue eine einfache Logik, dass Connect nicht zu allgemeinem Social Media wird.
+
+Beim Erstellen eines Posts muss mindestens eine Kategorie gewählt werden:
+
+```txt
+Fuel
+Move
+Recover
+Mind
+Challenge
+Event
+Club
+Coach
+Partner
+Progress
+```
+
+Wenn keine Kategorie gewählt wird:
+
+```txt
+Please choose how this post supports your health journey.
+```
+
+Optional KI-Prüfung:
+
+```txt
+Does this content relate to sport, health, nutrition, recovery or mental performance?
+```
+
+Wenn nein:
+
+```txt
+FoodLoop Connect is focused on health, sport and personal progress. Please adjust your post.
+```
+
+---
+
+## 12. Profil wie Instagram, aber health-fokussiert
+
+User Profile sollen vertraut wie Instagram aussehen.
+
+## Profil enthält
+
+```txt
+Profile photo
+Name
+Username
+Bio
+Followers
+Following
+Posts
+Badges
+Current streak
+Main goal
+Location optional
+```
+
+## Profil Tabs
+
+```txt
+Posts
+Reels
+Stats
+Challenges
+Clubs
+Saved
+```
+
+## Health Stats optional
+
+Der Nutzer entscheidet, was sichtbar ist:
+
+```txt
+Biological Score
+Workout streak
+Steps
+Runs
+Sleep streak
+Protein goal streak
+Challenge badges
+Transformation progress
+```
+
+Standard:
+
+```txt
+Private by default
+```
+
+Kein Health-Wert wird automatisch öffentlich geteilt.
+
+---
+
+## 13. Feed Algorithmus
+
+Der Connect Feed soll relevante Health-Inhalte priorisieren.
+
+Priorität:
+
+```txt
+People the user follows
+Same goals
+Same city
+Same run clubs
+Same gyms
+Active challenges
+Similar training level
+Saved interests
+Coach content
+Partner events nearby
+```
+
+Nicht priorisieren:
+
+```txt
+clickbait
+extreme body content
+dangerous advice
+unrelated lifestyle posts
+spam
+```
+
+---
+
+## 14. Challenges stark integrieren
+
+Challenges sollen sichtbar im Feed stattfinden.
+
+Beispiele:
+
+```txt
+7-Day Zone 2 Challenge
+30-Day Strength Challenge
+Protein Goal Challenge
+Sleep Optimization Challenge
+Mind Reset Challenge
+Hydration Challenge
+Run Club Challenge
+Corporate Health Challenge
+```
+
+Challenge Posts sollen automatisch Fortschritt anzeigen:
+
+```txt
+Day 4 / 7 completed
+3 workouts done
+Protein goal hit 5 days in a row
+Sleep streak: 6 nights
+```
+
+---
+
+## 15. Clubs wie Instagram Communities
+
+Baue Clubs als soziale Räume:
+
+```txt
+Run Clubs
+Gym Communities
+Recovery Groups
+Nutrition Groups
+Longevity Circles
+Corporate Teams
+Rehab Groups
+```
+
+Jeder Club hat:
+
+```txt
+Club profile
+Members
+Feed
+Events
+Challenges
+Leaderboard
+Chat
+Join button
+```
+
+Beispiele:
+
+```txt
+FoodLoop Run Club Munich
+Zone 2 Running Club
+Prime Fitness Community
+ACL Rehab Group
+Longevity Circle Berlin
+```
+
+---
+
+## 16. Events wie Social Posts
+
+Events sollen wie hochwertige Social Cards im Feed erscheinen.
+
+Event Card:
+
+```txt
+Munich Sunday Zone 2 Run
+Sunday · 09:00
+7 km · Easy pace
+42 participants
+```
+
+Buttons:
+
+```txt
+Join
+Save
+Share
+Add to Calendar
+```
+
+Event-Kategorien:
+
+```txt
+Run Club
+Gym Class
+Nutrition Workshop
+Recovery Session
+Mindfulness Session
+Longevity Talk
+Partner Event
+```
+
+---
+
+## 17. Partner Integration
+
+Partner können eigene Profile haben wie Instagram Business Accounts.
+
+Partnerprofile:
+
+```txt
+Logo
+Name
+Category
+Location
+Followers
+Posts
+Events
+Offers
+Challenges
+Book button
+Message button
+```
+
+Partner dürfen posten:
+
+```txt
+Class announcements
+Coach tips
+Workout education
+Nutrition education
+Recovery tips
+Events
+Challenges
+Product education
+```
+
+Partner müssen aber vorher von FoodLoop freigegeben sein.
+
+Nicht freigegebene Partner dürfen nicht öffentlich posten.
+
+---
+
+## 18. Interaktionen
+
+Connect braucht typische Social Interaktionen:
+
+```txt
+Follow
+Like
+Comment
+Save
+Share
+React
+Mention
+Tag
+Report
+Block
+Mute
+```
+
+Zusätzlich FoodLoop-spezifisch:
+
+```txt
+Ask Coach
+Add to Plan
+Save Meal
+Save Workout
+Join Challenge
+Book Event
+View Partner
+```
+
+---
+
+## 19. Datenschutz
+
+Da es um Gesundheit geht, muss Connect sehr datenschutzfreundlich sein.
+
+## Regel
+
+```txt
+Nothing health-related is public unless the user actively shares it.
+```
+
+Beim Teilen eines Posts mit Daten:
+
+```txt
+What do you want to share?
+```
+
+Optionen:
+
+```txt
+Only achievement
+Selected stats
+Full stats
+Anonymous
+```
+
+Beispiel bei Run:
+
+```txt
+Share distance? yes/no
+Share heart rate? yes/no
+Share route? yes/no
+Share Biological Score impact? yes/no
+```
+
+Routen und Standortdaten niemals automatisch öffentlich teilen.
+
+---
+
+## 20. Moderation & Safety
+
+Baue einfache Moderation.
+
+Verhindere:
+
+```txt
+body shaming
+eating disorder triggers
+dangerous diet advice
+extreme supplement claims
+medical misinformation
+steroid promotion
+unsafe training advice
+spam
+harassment
+```
+
+Buttons:
+
+```txt
+Report post
+Report user
+Hide content
+Block user
+```
+
+Admin kann gemeldete Inhalte prüfen.
+
+---
+
+## 21. Tier-Gating
+
+Connect muss zum FoodLoop Abo-System passen.
+
+## Free
+
+```txt
+Feed ansehen
+Posts liken
+Kommentare schreiben
+Basisprofil
+3 Posts pro Woche
+Basis-Challenges
+öffentliche Clubs ansehen
+```
+
+## Athlete
+
+```txt
+Unlimited posting
+Premium Challenges
+Run Clubs
+Gym Communities
+Leaderboards
+Workout auto-share
+AI captions
+Save workouts from posts
+Coach content
+Event reminders
+```
+
+## Longevity
+
+```txt
+Longevity Circles
+Expert Sessions
+Premium Partner Events
+Health Optimization Groups
+Prevention Challenges
+Biological Age Milestones
+Private report sharing with experts
+```
+
+## Demo
+
+```txt
+All Connect features unlocked
+Full demo feed
+Demo stories
+Demo reels
+Demo clubs
+Demo events
+Demo partner profiles
+Demo challenges
+Demo messages
+No real payments or bookings
+```
+
+---
+
+## 22. Demo Content
+
+Erstelle im Demo Account einen vollen Connect Feed.
+
+Beispiel-Posts:
+
+```txt
+Benedict completed a Zone 2 Run
+Anna hit her protein goal 5 days in a row
+David joined the 30-Day Strength Challenge
+Laura improved her Recovery Score by +9
+Prime Fitness Munich posted a new Strength Class
+FoodLoop Run Club Berlin announced Sunday Run
+FoodLoop Coach shared a 60-second breathing reset
+More Nutrition Demo shared a protein meal prep idea
+```
+
+Stories:
+
+```txt
+Morning Score
+Workout Completed
+Meal Logged
+Recovery Improved
+Mind Session
+Challenge Update
+Run Club Recap
+```
+
+Clubs:
+
+```txt
+FoodLoop Run Club Munich
+Zone 2 Running Club
+Prime Fitness Community
+Longevity Circle Berlin
+ACL Rehab Group
+Corporate Health Demo Team
+```
+
+Events:
+
+```txt
+Sunday Zone 2 Run
+Strength Class
+Recovery Workshop
+Nutrition Masterclass
+Mind Reset Session
+Longevity Talk
+```
+
+---
+
+## 23. UI Details
+
+Connect soll ähnlich wie Instagram bedienbar sein, aber hochwertiger und ruhiger.
+
+## Feed Card Design
+
+```txt
+Large visual area
+Minimal caption
+Health stats card
+Subtle post type badge
+Clean action row
+Rounded corners
+Soft transitions
+```
+
+## Story Design
+
+```txt
+Circular profile rings
+Health category icon
+Short label
+Smooth opening animation
+```
+
+## Reel Design
+
+```txt
+Full-screen vertical
+Clear action buttons
+FoodLoop action CTA
+Minimal overlay
+```
+
+## Profile Design
+
+```txt
+Instagram-like profile header
+Health badges
+Clean stats
+Content grid
+Privacy controls
+```
+
+---
+
+## 24. Sprache
+
+Die Sprache soll motivierend, aber nicht cringe sein.
+
+Gut:
+
+```txt
+Nice work — your consistency is improving.
+Share this milestone?
+Add this workout to your plan?
+Join others working on the same goal.
+```
+
+Nicht gut:
+
+```txt
+Crush your body!
+No pain no gain!
+Burn fat fast!
+Lose 10kg instantly!
+```
+
+FoodLoop soll gesund, seriös und motivierend wirken.
+
+---
+
+## 25. Wichtigste Regel
+
+Connect darf wie Instagram aussehen und sich vertraut bedienen lassen, aber es darf inhaltlich kein normales Instagram werden.
+
+Die klare Produktregel:
+
+```txt
+Instagram-like interface.
+Health-only content.
+FoodLoop-specific actions.
+Privacy-first sharing.
+```
+
+FoodLoop Connect soll die Community-Schicht des FoodLoop Ökosystems werden:
+
+```txt
+Track progress.
+Share milestones.
+Join challenges.
+Find clubs.
+Book events.
+Learn from coaches.
+Stay consistent.
+```
+
+Das Ergebnis muss modern, übersichtlich, hochwertig, sportlich, gesundheitsfokussiert, datenschutzfreundlich und investorenfähig wirken.
