@@ -31,7 +31,7 @@ import Animated, { FadeIn } from "react-native-reanimated";
 import Svg, { Line, Path, Polyline } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { DigitalTwin3D } from "@/components/DigitalTwin3D";
+import { DigitalTwinBody } from "@/components/DigitalTwinBody";
 import { tapFeedback, withAlpha } from "@/components/ui";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
@@ -294,7 +294,7 @@ function HomeTab() {
           elevation: 2,
         }}
       >
-        <DigitalTwin3D
+        <DigitalTwinBody
           score={score.total}
           pillarScores={pillarScores}
           limitingPillar={limitingPillar}
@@ -1131,6 +1131,29 @@ export default function DigitalTwinScreen() {
         <Text style={{ fontFamily: "Inter_700Bold", fontSize: 22, color: c.ink, letterSpacing: -0.4, flex: 1 }}>
           Digitaler Zwilling
         </Text>
+        <Pressable
+          onPress={() => {
+            tapFeedback();
+            router.push("/(tabs)/coach" as any);
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="AI Coach öffnen"
+          style={({ pressed }) => ({
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 6,
+            paddingHorizontal: 12,
+            paddingVertical: 7,
+            borderRadius: 999,
+            backgroundColor: c.ink,
+            opacity: pressed ? 0.85 : 1,
+          })}
+        >
+          <Feather name="message-circle" size={14} color={c.surface} />
+          <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: c.surface }}>
+            AI Coach
+          </Text>
+        </Pressable>
         {hasConsent && (
           <View
             style={{

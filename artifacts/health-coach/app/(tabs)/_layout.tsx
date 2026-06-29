@@ -5,10 +5,11 @@ import { Badge, Icon, Label, NativeTabs } from "expo-router/unstable-native-tabs
 import { SymbolView } from "expo-symbols";
 import { Feather } from "@expo/vector-icons";
 import React, { useMemo } from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import { Platform, Pressable, StyleSheet, View } from "react-native";
 import { useColors } from "@/hooks/useColors";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { QuickAddFAB } from "@/components/QuickAddFAB";
+import { tapFeedback } from "@/components/ui";
 import { cartItemCount, classicCartBadge, nativeCartBadge } from "@/lib/cartBadge";
 
 
@@ -16,27 +17,24 @@ function NativeTabLayout() {
   const { cart } = useFoodLoop();
   const cartBadge = useMemo(() => nativeCartBadge(cartItemCount(cart)), [cart]);
 
+  // Twin sits in the MIDDLE of the bar. Coach is reached via the Twin screen.
   return (
     <NativeTabs>
       <NativeTabs.Trigger name="index">
         <Icon sf={{ default: "house", selected: "house.fill" }} />
         <Label>Home</Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="twin">
-        <Icon sf={{ default: "figure.stand", selected: "figure.stand" }} />
-        <Label>Zwilling</Label>
-      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="loop">
         <Icon sf={{ default: "circle.grid.2x2", selected: "circle.grid.2x2.fill" }} />
         <Label>Loop</Label>
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="twin">
+        <Icon sf={{ default: "figure.stand", selected: "figure.stand" }} />
+        <Label>Zwilling</Label>
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="discover">
         <Icon sf={{ default: "person.2", selected: "person.2.fill" }} />
         <Label>Connect</Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="coach">
-        <Icon sf={{ default: "sparkles", selected: "sparkles" }} />
-        <Label>Coach</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="shop">
         <Icon sf={{ default: "bag", selected: "bag.fill" }} />
@@ -44,6 +42,53 @@ function NativeTabLayout() {
         <Label>Shop</Label>
       </NativeTabs.Trigger>
     </NativeTabs>
+  );
+}
+
+// Elevated center button → Digital Twin (and, from there, the AI Coach chat).
+function TwinCenterButton({
+  onPress,
+  onLongPress,
+  accessibilityState,
+  testID,
+  colors,
+  isIOS,
+}: {
+  onPress?: (e: any) => void;
+  onLongPress?: (e: any) => void;
+  accessibilityState?: { selected?: boolean };
+  testID?: string;
+  colors: ReturnType<typeof useColors>;
+  isIOS: boolean;
+}) {
+  return (
+    <View style={styles.centerWrap} pointerEvents="box-none">
+      <Pressable
+        onPress={onPress}
+        onLongPress={onLongPress}
+        onPressIn={tapFeedback}
+        testID={testID}
+        accessibilityRole="button"
+        accessibilityState={accessibilityState}
+        accessibilityLabel="Digitaler Zwilling und AI Coach"
+        style={[styles.centerBtn, { backgroundColor: colors.ink, borderColor: colors.surface }]}
+      >
+        {isIOS ? (
+          <SymbolView name="figure.stand" tintColor={colors.surface} size={27} />
+        ) : (
+          <Feather name="user" size={25} color={colors.surface} />
+        )}
+        {/* Subtle chat badge — signals the button also leads to the AI Coach. */}
+        <View
+          style={[
+            styles.centerBadge,
+            { backgroundColor: colors.surface, borderColor: colors.ink },
+          ]}
+        >
+          <Feather name="message-circle" size={10} color={colors.ink} />
+        </View>
+      </Pressable>
+    </View>
   );
 }
 
@@ -96,13 +141,6 @@ function ClassicTabLayout() {
         }}
       />
       <Tabs.Screen
-        name="twin"
-        options={{
-          title: "Zwilling",
-          tabBarIcon: ({ color }) => icon("figure.stand", "user", color),
-        }}
-      />
-      <Tabs.Screen
         name="loop"
         options={{
           title: "Loop",
@@ -110,17 +148,27 @@ function ClassicTabLayout() {
         }}
       />
       <Tabs.Screen
+        name="twin"
+        options={{
+          title: "Zwilling",
+          tabBarLabel: () => null,
+          tabBarButton: (props) => (
+            <TwinCenterButton
+              onPress={props.onPress}
+              onLongPress={props.onLongPress ?? undefined}
+              accessibilityState={props.accessibilityState}
+              testID={props.testID}
+              colors={colors}
+              isIOS={isIOS}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="discover"
         options={{
           title: "Connect",
           tabBarIcon: ({ color }) => icon("person.2", "users", color),
-        }}
-      />
-      <Tabs.Screen
-        name="coach"
-        options={{
-          title: "Coach",
-          tabBarIcon: ({ color }) => icon("sparkles", "message-circle", color),
         }}
       />
       <Tabs.Screen
@@ -140,12 +188,46 @@ function ClassicTabLayout() {
           },
         }}
       />
+      <Tabs.Screen name="coach" options={{ href: null }} />
       <Tabs.Screen name="profile" options={{ href: null }} />
       <Tabs.Screen name="pillars" options={{ href: null }} />
       <Tabs.Screen name="community" options={{ href: null }} />
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  centerWrap: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  centerBtn: {
+    top: -16,
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 3,
+    shadowColor: "#000",
+    shadowOpacity: 0.18,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
+  },
+  centerBadge: {
+    position: "absolute",
+    right: -1,
+    bottom: 2,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+});
 
 export default function TabLayout() {
   const { hydrated, onboarded } = useFoodLoop();
