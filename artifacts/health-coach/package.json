@@ -8,6 +8,7 @@
     "build": "node scripts/build.js",
     "serve": "node server/serve.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "check:native-imports": "node scripts/check-native-imports.mjs",
     "test": "node --import tsx --test \"lib/**/*.test.ts\"",
     "eas:init": "eas init",
     "build:dev": "eas build --profile development --platform all",

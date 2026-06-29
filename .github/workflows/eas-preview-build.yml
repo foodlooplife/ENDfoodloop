@@ -85,6 +85,12 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: pnpm install --frozen-lockfile
 
+      - name: Guard against forbidden / missing native imports
+        # Fails the build if the app imports a native module that isn't part of
+        # the dependency set (e.g. react-native-maps), which TypeScript cannot
+        # catch and would otherwise crash the GPS run screen at runtime.
+        run: pnpm --filter @workspace/health-coach run check:native-imports
+
       - name: Typecheck mobile app
         run: pnpm run typecheck
 
