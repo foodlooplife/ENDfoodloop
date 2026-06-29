@@ -137,6 +137,9 @@ export function PostCard({ post, store, displayName, showToast }: PostCardProps)
               router.push("/connect-profile/foodloop-coach" as never);
             } else if (isPartnerPost && post.partnerId) {
               router.push(`/partner/${post.partnerId}` as never);
+            } else if (isPartnerPost) {
+              tapFeedback();
+              showToast?.("Partnerprofil nicht verfügbar");
             } else {
               router.push(`/connect-profile/${post.authorId}` as never);
             }
