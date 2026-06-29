@@ -22,7 +22,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { type Href, useRouter } from "expo-router";
-import { useSignIn, useSignUp, useSSO } from "@clerk/expo";
+import { useSignIn, useSignUp, useSSO, useClerk } from "@clerk/expo";
 import * as AuthSession from "expo-auth-session";
 import * as WebBrowser from "expo-web-browser";
 import { Feather } from "@expo/vector-icons";
@@ -30,11 +30,18 @@ import { LogoFull } from "@/components/Logo";
 import { LoginLoopBg } from "@/components/LoginLoopBg";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { LEGAL_URLS, openLegalUrl } from "@/constants/legal";
+import {
+  type BiometricCapability,
+  authenticateWithBiometric,
+  getBiometricCapability,
+  isBiometricEligible,
+  setBiometricEligible,
+} from "@/lib/biometric";
 
 WebBrowser.maybeCompleteAuthSession();
 
 type AuthPanel = "welcome" | "signIn" | "signUp" | "forgot" | "resetCode";
-type LoadingState = null | "apple" | "google" | "email" | "demo";
+type LoadingState = null | "apple" | "google" | "email" | "demo" | "biometric";
 
 const DEMO_EMAIL = process.env.EXPO_PUBLIC_DEMO_EMAIL ?? "";
 const DEMO_PASSWORD = process.env.EXPO_PUBLIC_DEMO_PASSWORD ?? "";
@@ -83,13 +90,35 @@ export default function LoginWelcome() {
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [forgotSent, setForgotSent] = useState(false);
 
+  const [biometric, setBiometric] = useState<BiometricCapability>({
+    supported: false,
+    enrolled: false,
+    type: "none",
+    label: "",
+  });
+  const [biometricEligible, setBiometricEligibleState] = useState(false);
+
   const { signIn } = useSignIn();
   const { signUp } = useSignUp();
   const { startSSOFlow } = useSSO();
+  const clerk = useClerk();
 
   const passwordRef = useRef<TextInput>(null);
   const nameRef = useRef<TextInput>(null);
   const newPasswordRef = useRef<TextInput>(null);
+
+  // ── Biometric capability check ─────────────────────────────────────────────
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const [cap, eligible] = await Promise.all([getBiometricCapability(), isBiometricEligible()]);
+      if (!cancelled) {
+        setBiometric(cap);
+        setBiometricEligibleState(eligible);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
   // ── Staggered entry animations ─────────────────────────────────────────────
   const logoOpacity = useSharedValue(reduced ? 1 : 0);
@@ -144,6 +173,7 @@ export default function LoginWelcome() {
   const handleSuccess = useCallback(
     (isDemoMode = false) => {
       if (isDemoMode) setDemoMode(true);
+      void setBiometricEligible();
       if (reduced) {
         router.replace("/" as Href);
         return;
@@ -160,6 +190,32 @@ export default function LoginWelcome() {
   );
 
   const bgStyle = useAnimatedStyle(() => ({ opacity: bgOpacity.value }));
+
+  // ── Biometric re-login ─────────────────────────────────────────────────────
+  const handleBiometric = useCallback(async () => {
+    setFormError(null);
+    setLoading("biometric");
+    try {
+      const success = await authenticateWithBiometric(biometric.type);
+      if (!success) {
+        setLoading(null);
+        return;
+      }
+      const sessions = clerk.client?.sessions ?? [];
+      const existingSession = sessions[0];
+      if (existingSession) {
+        await clerk.setActive({ session: existingSession.id });
+        handleSuccess();
+        return;
+      }
+      setFormError("Sitzung abgelaufen – bitte neu anmelden.");
+      showPanel("signIn");
+    } catch {
+      setFormError("Biometrie nicht verfügbar. Bitte per E-Mail anmelden.");
+    } finally {
+      setLoading(null);
+    }
+  }, [biometric.type, clerk, handleSuccess, showPanel]);
 
   // ── SSO (Apple / Google) ───────────────────────────────────────────────────
   const startSSO = useCallback(
@@ -352,11 +408,15 @@ export default function LoginWelcome() {
   const isLoadingGoogle = (loading as string) === "google";
   const isLoadingEmail = (loading as string) === "email";
   const isLoadingDemo = (loading as string) === "demo";
+  const isLoadingBiometric = (loading as string) === "biometric";
   const isWelcome = panel === "welcome";
   const isSignIn = panel === "signIn";
   const isSignUp = panel === "signUp";
   const isForgot = panel === "forgot";
   const isResetCode = panel === "resetCode";
+
+  const showBiometric =
+    biometric.supported && biometric.enrolled && biometricEligible;
 
   return (
     <Animated.View style={[styles.root, bgStyle]}>
@@ -398,37 +458,56 @@ export default function LoginWelcome() {
       {/* Auth buttons — welcome state */}
       {isWelcome && (
         <Animated.View style={[styles.authButtons, { paddingBottom: insets.bottom + 24 }, buttonsStyle]}>
-          {busy && !isLoadingEmail ? (
+          {showBiometric && (
+            <BiometricButton
+              type={biometric.type}
+              label={biometric.label}
+              loading={isLoadingBiometric}
+              onPress={handleBiometric}
+              disabled={busy && !isLoadingBiometric}
+            />
+          )}
+
+          {busy && !isLoadingEmail && !isLoadingBiometric ? (
             <View style={styles.loadingRow}>
               <ActivityIndicator color="#FFFFFF" size="small" />
               <Text style={styles.loadingLabel}>{loadingLabel(loading)}</Text>
             </View>
           ) : (
-            <>
-              {Platform.OS !== "android" && (
+            !isLoadingBiometric && (
+              <>
+                {showBiometric && (
+                  <View style={styles.dividerRowWelcome}>
+                    <View style={styles.divider} />
+                    <Text style={styles.dividerText}>oder</Text>
+                    <View style={styles.divider} />
+                  </View>
+                )}
+                {Platform.OS !== "android" && (
+                  <AuthButton
+                    icon="command"
+                    label="Mit Apple fortfahren"
+                    solid
+                    onPress={() => startSSO("oauth_apple")}
+                    loading={isLoadingApple}
+                    accessibilityLabel="Mit Apple fortfahren"
+                  />
+                )}
                 <AuthButton
-                  icon="command"
-                  label="Mit Apple fortfahren"
-                  solid
-                  onPress={() => startSSO("oauth_apple")}
-                  loading={isLoadingApple}
-                  accessibilityLabel="Mit Apple fortfahren"
+                  icon="chrome"
+                  label="Mit Google fortfahren"
+                  onPress={() => startSSO("oauth_google")}
+                  loading={isLoadingGoogle}
+                  accessibilityLabel="Mit Google fortfahren"
                 />
-              )}
-              <AuthButton
-                icon="chrome"
-                label="Mit Google fortfahren"
-                onPress={() => startSSO("oauth_google")}
-                loading={isLoadingGoogle}
-                accessibilityLabel="Mit Google fortfahren"
-              />
-              <AuthButton
-                icon="mail"
-                label="Mit E-Mail fortfahren"
-                onPress={() => showPanel("signIn")}
-                accessibilityLabel="Mit E-Mail anmelden oder registrieren"
-              />
-            </>
+                <AuthButton
+                  icon="mail"
+                  label="Mit E-Mail fortfahren"
+                  onPress={() => showPanel("signIn")}
+                  accessibilityLabel="Mit E-Mail anmelden oder registrieren"
+                />
+              </>
+            )
           )}
 
           {formError ? (
@@ -773,6 +852,45 @@ export default function LoginWelcome() {
 
 function TrustIcon({ name }: { name: React.ComponentProps<typeof Feather>["name"] }) {
   return <Feather name={name} size={11} color="rgba(255,255,255,0.35)" />;
+}
+
+interface BiometricButtonProps {
+  type: BiometricCapability["type"];
+  label: string;
+  loading?: boolean;
+  onPress: () => void;
+  disabled?: boolean;
+}
+
+function BiometricButton({ type, label, loading, onPress, disabled }: BiometricButtonProps) {
+  const iconName: React.ComponentProps<typeof Feather>["name"] =
+    type === "face" ? "aperture" : "hexagon";
+  return (
+    <Pressable
+      style={({ pressed }) => [
+        styles.biometricBtn,
+        (disabled || loading) && styles.primaryDisabled,
+        pressed && !disabled && styles.pressed,
+      ]}
+      onPress={onPress}
+      disabled={loading || disabled}
+      accessibilityLabel={label}
+      accessibilityRole="button"
+      accessibilityHint="Authentifiziert dich mit Face ID oder Touch ID"
+    >
+      {loading ? (
+        <View style={styles.loadingRow}>
+          <ActivityIndicator color="#000000" size="small" />
+          <Text style={styles.biometricBtnText}>Prüfe Biometrie…</Text>
+        </View>
+      ) : (
+        <>
+          <Feather name={iconName} size={20} color="#000000" />
+          <Text style={styles.biometricBtnText}>{label}</Text>
+        </>
+      )}
+    </Pressable>
+  );
 }
 
 interface AuthButtonProps {
@@ -1168,5 +1286,27 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.75,
     transform: [{ scale: 0.98 }],
+  },
+  biometricBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    height: 56,
+    borderRadius: 16,
+    backgroundColor: "#FFFFFF",
+    marginBottom: 2,
+  },
+  biometricBtnText: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 17,
+    color: "#000000",
+    letterSpacing: -0.2,
+  },
+  dividerRowWelcome: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginVertical: 4,
   },
 });
