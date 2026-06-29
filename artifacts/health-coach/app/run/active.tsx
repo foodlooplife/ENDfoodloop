@@ -40,6 +40,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Location from "expo-location";
+import { useKeepAwake } from "expo-keep-awake";
+import MapView, { Polyline, PROVIDER_DEFAULT } from "react-native-maps";
 
 import { useColors } from "@/hooks/useColors";
 import { useFoodLoop } from "@/context/FoodLoopContext";
@@ -404,38 +406,48 @@ interface LiveScreenProps {
 }
 
 const TICK_INTERVAL = 1000;
-// Swipe-to-stop: horizontal drag threshold in px
 const SWIPE_THRESHOLD = 100;
-// Intensity warning: zone must be > target for this many seconds before warning shows
 const INTENSITY_WARN_SECS = 120;
-// GPS watch options
+// Rolling window for GPS-pace calculation (30 seconds)
+const GPS_PACE_WINDOW_SEC = 30;
 const GPS_OPTIONS: Location.LocationOptions = {
   accuracy: Location.Accuracy.BestForNavigation,
-  distanceInterval: 5,
-  timeInterval: 2000,
+  distanceInterval: 3,
+  timeInterval: 1500,
 };
+
+/** A GPS breadcrumb for route polyline + rolling pace. */
+interface GpsCrumb {
+  lat: number;
+  lon: number;
+  at: number; // ms timestamp
+  distKm: number; // cumulative km at this point
+}
 
 function LiveScreen({
   kind, paces, restingHR, goalDistanceKm, goalDurationMin, gpsGranted,
   onComplete, onAbort, c, insets,
 }: LiveScreenProps) {
+  // Keep screen awake while active
+  useKeepAwake();
+
   const [elapsed, setElapsed] = useState(0);
   const [paused, setPaused] = useState(false);
   const [splits, setSplits] = useState<RunSplit[]>([]);
   const [splitFlash, setSplitFlash] = useState(false);
   const [swipeX, setSwipeX] = useState(0);
   const [isSwiping, setIsSwiping] = useState(false);
+  const [showMap, setShowMap] = useState(gpsGranted);
 
   // GPS state
   const [gpsDistanceKm, setGpsDistanceKm] = useState(0);
+  const [gpsCrumbs, setGpsCrumbs] = useState<GpsCrumb[]>([]);
+  const [gpsPaceSecPerKm, setGpsPaceSecPerKm] = useState<number | null>(null);
   const gpsSubscription = useRef<Location.LocationSubscription | null>(null);
-  const lastGpsPos = useRef<{ lat: number; lon: number } | null>(null);
 
-  // Accumulated zone seconds for HR distribution
+  // Accumulated zone seconds
   const zoneTicks = useRef<Record<number, number>>({ 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 });
   const lastKmRef = useRef(0);
-
-  // Intensity warning: track consecutive seconds over target zone
   const overZoneSecs = useRef(0);
   const [showIntensityWarn, setShowIntensityWarn] = useState(false);
 
@@ -445,15 +457,15 @@ function LiveScreen({
     : meta.zone.includes("3") ? 3
     : 2;
 
-  // Current simulated pace (GPS overrides with real distance)
-  const currentPace = simulatePace(kind, elapsed, paces);
+  // Live pace: GPS rolling 30s if available, else simulation
+  const simPace = simulatePace(kind, elapsed, paces);
+  const currentPace = gpsPaceSecPerKm ?? simPace;
   const hrInfo = paceToHr(currentPace, paces, restingHR);
 
   // Distance: GPS if available, else time-integration
-  const simDistanceKm = elapsed > 0 ? elapsed / Math.max(1, simulatePace(kind, elapsed / 2, paces)) : 0;
+  const simDistanceKm = elapsed > 0 ? elapsed / Math.max(1, simPace) : 0;
   const distanceKm = gpsGranted ? gpsDistanceKm : simDistanceKm;
 
-  // Goal progress (for header bar)
   const goalKmProgress = goalDistanceKm && goalDistanceKm > 0
     ? Math.min(1, distanceKm / goalDistanceKm)
     : null;
@@ -462,6 +474,23 @@ function LiveScreen({
     : null;
   const goalProgress = goalKmProgress ?? goalTimeProgress;
 
+  // Map region — follows last GPS crumb
+  const mapRegion = useMemo(() => {
+    if (gpsCrumbs.length === 0) return null;
+    const last = gpsCrumbs[gpsCrumbs.length - 1];
+    return {
+      latitude: last.lat,
+      longitude: last.lon,
+      latitudeDelta: 0.004,
+      longitudeDelta: 0.004,
+    };
+  }, [gpsCrumbs]);
+
+  const polylineCoords = useMemo(
+    () => gpsCrumbs.map((c) => ({ latitude: c.lat, longitude: c.lon })),
+    [gpsCrumbs],
+  );
+
   // ── GPS subscription ────────────────────────────────────────────────────
   useEffect(() => {
     if (!gpsGranted) return;
@@ -469,17 +498,32 @@ function LiveScreen({
     Location.watchPositionAsync(GPS_OPTIONS, (loc) => {
       if (!active || paused) return;
       const { latitude, longitude } = loc.coords;
-      if (lastGpsPos.current) {
-        const d = haversineKm(
-          lastGpsPos.current.lat, lastGpsPos.current.lon,
-          latitude, longitude,
-        );
-        setGpsDistanceKm((prev) => prev + d);
-      }
-      lastGpsPos.current = { lat: latitude, lon: longitude };
+      const now = Date.now();
+
+      setGpsCrumbs((prev) => {
+        const last = prev[prev.length - 1] ?? null;
+        const addedKm = last
+          ? haversineKm(last.lat, last.lon, latitude, longitude)
+          : 0;
+        const cumKm = (last?.distKm ?? 0) + addedKm;
+
+        // Rolling 30s pace: find crumb from ~30s ago, compute dist/time
+        const windowCrumb = prev.findLast((cr) => (now - cr.at) >= GPS_PACE_WINDOW_SEC * 1000) ?? null;
+        if (windowCrumb) {
+          const dtSec = (now - windowCrumb.at) / 1000;
+          const dKm = cumKm - windowCrumb.distKm;
+          if (dKm > 0.001) {
+            const rollingPace = dtSec / dKm; // sec/km
+            setGpsPaceSecPerKm(Math.round(rollingPace));
+          }
+        }
+
+        setGpsDistanceKm(cumKm);
+        return [...prev, { lat: latitude, lon: longitude, at: now, distKm: cumKm }];
+      });
     }).then((sub) => {
       gpsSubscription.current = sub;
-    }).catch(() => { /* permission denied after hook — fall back silently */ });
+    }).catch(() => { /* silently fall back */ });
     return () => {
       active = false;
       gpsSubscription.current?.remove();
@@ -496,13 +540,9 @@ function LiveScreen({
         const pac = simulatePace(kind, next, paces);
         const hr = paceToHr(pac, paces, restingHR);
         zoneTicks.current[hr.zone] = (zoneTicks.current[hr.zone] ?? 0) + 1;
-
-        // Intensity tracking
         if (hr.zone > targetZone) {
           overZoneSecs.current += 1;
-          if (overZoneSecs.current >= INTENSITY_WARN_SECS) {
-            setShowIntensityWarn(true);
-          }
+          if (overZoneSecs.current >= INTENSITY_WARN_SECS) setShowIntensityWarn(true);
         } else {
           overZoneSecs.current = 0;
           setShowIntensityWarn(false);
@@ -518,13 +558,14 @@ function LiveScreen({
     const km = Math.floor(distanceKm);
     if (km > lastKmRef.current && elapsed > 0) {
       lastKmRef.current = km;
-      const splitPace = gpsGranted
-        ? Math.round((elapsed - (splits.length > 0 ? splits[splits.length - 1].elapsedSec : 0)) / 1)
+      const prevElapsed = splits.length > 0 ? splits[splits.length - 1].elapsedSec : 0;
+      const splitPaceSec = gpsGranted
+        ? Math.round((elapsed - prevElapsed))
         : Math.round(simulatePace(kind, elapsed - 1, paces));
-      const splitHR = paceToHr(splitPace, paces, restingHR);
+      const splitHR = paceToHr(splitPaceSec, paces, restingHR);
       setSplits((prev) => [
         ...prev,
-        { km, paceSecPerKm: splitPace, elapsedSec: elapsed, heartRateBpm: splitHR.bpm },
+        { km, paceSecPerKm: splitPaceSec, elapsedSec: elapsed, heartRateBpm: splitHR.bpm },
       ]);
       setSplitFlash(true);
       setTimeout(() => setSplitFlash(false), 2500);
@@ -602,11 +643,45 @@ function LiveScreen({
         </Pressable>
       </View>
 
-      {/* GPS indicator */}
-      {gpsGranted && (
-        <View style={ss.gpsIndicator}>
-          <View style={ss.gpsDotLive} />
-          <Text style={ss.gpsIndicatorText}>GPS</Text>
+      {/* Map section: shown when GPS granted; tap to toggle */}
+      {gpsGranted ? (
+        mapRegion ? (
+          <Pressable onPress={() => setShowMap((v) => !v)} style={ss.mapToggleArea}>
+            {showMap ? (
+              <MapView
+                style={ss.mapView}
+                provider={PROVIDER_DEFAULT}
+                region={mapRegion}
+                scrollEnabled={false}
+                zoomEnabled={false}
+                pitchEnabled={false}
+                rotateEnabled={false}
+              >
+                {polylineCoords.length > 1 && (
+                  <Polyline
+                    coordinates={polylineCoords}
+                    strokeColor="#FFFFFF"
+                    strokeWidth={3}
+                  />
+                )}
+              </MapView>
+            ) : (
+              <View style={[ss.mapCollapsed, { backgroundColor: "rgba(255,255,255,0.06)" }]}>
+                <Feather name="map" size={14} color="rgba(255,255,255,0.4)" />
+                <Text style={ss.mapCollapsedText}>Karte einblenden</Text>
+              </View>
+            )}
+          </Pressable>
+        ) : (
+          <View style={ss.gpsWaiting}>
+            <View style={ss.gpsDotLive} />
+            <Text style={ss.gpsIndicatorText}>GPS wird gesucht…</Text>
+          </View>
+        )
+      ) : (
+        <View style={[ss.mapFallback, { backgroundColor: "rgba(255,255,255,0.04)" }]}>
+          <Feather name="map-pin" size={13} color="rgba(255,255,255,0.3)" />
+          <Text style={ss.mapFallbackText}>GPS nicht verfügbar — Distanz wird simuliert</Text>
         </View>
       )}
 
@@ -619,7 +694,9 @@ function LiveScreen({
 
       {/* Main metrics */}
       <View style={ss.liveHero}>
-        <Text style={ss.livePaceLabel}>PACE</Text>
+        <Text style={ss.livePaceLabel}>
+          {gpsGranted && gpsPaceSecPerKm ? "PACE (GPS · 30s)" : "PACE"}
+        </Text>
         <Text style={ss.livePace}>{fmtPace(Math.round(currentPace))}</Text>
         <Text style={ss.livePaceUnit}>/km</Text>
 
@@ -645,7 +722,7 @@ function LiveScreen({
         </View>
       </View>
 
-      {/* Intensity warning (after 120 s sustained over-zone) */}
+      {/* Intensity warning */}
       {showIntensityWarn && (
         <View style={ss.intensityWarn}>
           <Feather name="alert-triangle" size={14} color="#FFD60A" />
@@ -676,7 +753,6 @@ function LiveScreen({
       <View style={[ss.liveBottom, { paddingBottom: insets.bottom + 16 }]}>
         <Text style={ss.swipeHint}>← Nach rechts wischen zum Beenden</Text>
         <View style={ss.swipeTrack} {...panResponder.panHandlers}>
-          {/* Fill shows drag progress */}
           <View
             style={[
               ss.swipeFill,
@@ -1068,6 +1144,25 @@ const ss = StyleSheet.create({
   },
   gpsDotLive: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#30D158" },
   gpsIndicatorText: { fontSize: 10, fontWeight: "700", color: "#30D158", letterSpacing: 1 },
+
+  // Map area
+  mapToggleArea: { marginHorizontal: 20, marginBottom: 8, borderRadius: 10, overflow: "hidden" },
+  mapView: { width: "100%", height: 140 },
+  mapCollapsed: {
+    height: 36, flexDirection: "row", alignItems: "center", justifyContent: "center",
+    gap: 6, borderRadius: 10,
+  },
+  mapCollapsedText: { fontSize: 12, color: "rgba(255,255,255,0.4)", fontWeight: "500" },
+  gpsWaiting: {
+    flexDirection: "row", alignItems: "center", gap: 6,
+    marginHorizontal: 20, marginBottom: 8, height: 28,
+  },
+  mapFallback: {
+    flexDirection: "row", alignItems: "center", gap: 6,
+    marginHorizontal: 20, marginBottom: 8, paddingHorizontal: 12,
+    paddingVertical: 8, borderRadius: 8,
+  },
+  mapFallbackText: { fontSize: 11, color: "rgba(255,255,255,0.3)", flex: 1 },
 
   goalBarTrack: {
     height: 2, marginHorizontal: 20, borderRadius: 1,
