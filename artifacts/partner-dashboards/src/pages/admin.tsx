@@ -1404,6 +1404,16 @@ export default function AdminPage() {
     query: { queryKey: getGetMeQueryKey(), enabled: !!isSignedIn },
   });
 
+  const pendingParams: ListPartnerApplicationsParams = { status: "pending_review" };
+  const { data: pendingApps } = useListPartnerApplications(pendingParams, {
+    query: {
+      queryKey: getListPartnerApplicationsQueryKey(pendingParams),
+      enabled: !!isSignedIn && me?.role === "admin",
+      refetchInterval: 60_000,
+    },
+  });
+  const pendingCount = pendingApps?.length ?? 0;
+
   if (!isLoaded || (isSignedIn && meLoading)) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center">
@@ -1446,7 +1456,14 @@ export default function AdminPage() {
       <Tabs defaultValue="overview">
         <TabsList className="flex flex-wrap">
           <TabsTrigger value="overview">Übersicht</TabsTrigger>
-          <TabsTrigger value="bewerbungen">Bewerbungen</TabsTrigger>
+          <TabsTrigger value="bewerbungen" className="flex items-center gap-1.5">
+            Bewerbungen
+            {pendingCount > 0 && (
+              <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-black px-1 text-[10px] font-semibold leading-none text-white">
+                {pendingCount}
+              </span>
+            )}
+          </TabsTrigger>
           <TabsTrigger value="moderation">Moderation</TabsTrigger>
           <TabsTrigger value="privacy">Datenschutz</TabsTrigger>
           <TabsTrigger value="flags">Feature-Flags</TabsTrigger>
