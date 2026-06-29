@@ -225,23 +225,25 @@ export default function HomeScreen() {
         </View>
 
         {/* ── Greeting + body status ── */}
-        <View style={{ marginTop: 22, marginBottom: 18 }}>
+        <View style={{ marginTop: 18, marginBottom: 10 }}>
           <Text style={[s.greeting, { color: c.ink }]}>{greetingLabel(displayName)}</Text>
           <Text style={[s.greetingSub, { color: c.secondary }]}>{bodyStatusLine}</Text>
         </View>
 
-        {/* ── Digital Twin Hero ── */}
-        <DigitalTwinHero
-          score={score.total}
-          pillarScores={pillarScores}
-          status={twinStatus}
-          limitingPillar={limitingPillar}
-          mainDriverLabel={mainDriverLabel}
-          accuracy={accuracy}
-          onCorePress={() => navigate("/score-detail")}
-          onPillarPress={(pk) => navigate(`/pillar/${pk}`)}
-          onBodyPress={() => navigate("/digital-twin")}
-        />
+        {/* ── Digital Twin Hero (full-bleed centerpiece) ── */}
+        <View style={{ marginHorizontal: -20 }}>
+          <DigitalTwinHero
+            score={score.total}
+            pillarScores={pillarScores}
+            status={twinStatus}
+            limitingPillar={limitingPillar}
+            mainDriverLabel={mainDriverLabel}
+            accuracy={accuracy}
+            onCorePress={() => navigate("/score-detail")}
+            onPillarPress={(pk) => navigate(`/pillar/${pk}`)}
+            onBodyPress={() => navigate("/digital-twin")}
+          />
+        </View>
 
         {/* ── Was hat sich geändert ── */}
         <Pressable

@@ -20,25 +20,34 @@ best-action row — its `OperatingPlan.tsx` rendering is no longer on Today.
 data-completeness indicator (connected-source reliability + today's first-party
 signals); it must NEVER feed back into the score.
 
-**Decision — scoped color override (home hero only).** The app is strictly
-monochrome, but the user explicitly approved a bluish-white glow + VERY sparse
-FoodLoop-orange accents for the Digital Twin hero ONLY. Those tokens live in a local
-`TWIN` const inside `DigitalTwinHero.tsx`. **Do not** add them to
-`constants/colors.ts` and do not let the override leak into any other screen.
-**Why:** keeps the rest of the app monochrome while giving the centerpiece depth.
+**Decision — scoped color override (home hero only) is BODY-ONLY blue on a LIGHT
+stage.** The app is strictly monochrome, but the user approved color for the Digital
+Twin hero ONLY. The user explicitly rejected a dark/navy background: the stage must be
+a light Apple-style gradient (white → very-light-gray), and the blue is confined to
+the BODY + its scan overlay (core ring, data-streams, aura, scan-line, chip rings). A
+VERY sparse FoodLoop-orange accent (live dot + the limiting-pillar ring) is still
+allowed. Non-body chrome (e.g. the Twin-Genauigkeit footer fill) stays grayscale.
+Tokens live in a local `TWIN` const inside `DigitalTwinHero.tsx`. **Do not** add them
+to `constants/colors.ts` and do not let the override leak into any other screen.
+**Why:** keeps the rest of the app monochrome while making the centerpiece feel like
+a living body model, not a dark "chamber".
 
-**Decision — the Twin body is a generated FACELESS holographic body-scan IMAGE,
-not a hand-drawn SVG silhouette.** `DigitalTwinHero` renders
-`assets/images/twin-body.png` (a translucent deep-blue medical-hologram body, 9:16,
-768×1408) on a navy scan-chamber gradient; overlays (score in the chest core, four
-pillar readout chips with data-streams converging on the core, scan-line sweep,
-breathing) are positioned as fractions of a fixed figure box matching the asset's
-aspect. **Why:** hand-drawn SVG silhouettes read as a generic "avatar" (the user
-explicitly rejected that); a realistic scan image reads as "a model of MY body".
-**How to apply:** when regenerating the body asset keep the same path + aspect so the
-overlay fractions still align, and the head MUST be a smooth blank ovoid —
-image-generation needs explicit "faceless / no eyes-nose-mouth, blank head" POSITIVE
-prompting; negative prompts alone still produced a visible face.
+**Decision — the Twin body is two FACELESS transparent body IMAGES (front + back),
+rotatable, not a hand-drawn SVG silhouette and not a single static image.**
+`DigitalTwinHero` renders `assets/images/twin/body-front.png` and `body-back.png`
+(transparent-bg faceless bodies, 9:16, 768×1408, `resizeMode="contain"`, full body
+head-to-feet) over the light stage. Overlays (score in the chest core, four pillar
+readout chips with data-streams converging on the core, scan-line, breathing) are
+positioned as fractions of a fixed figure box matching the asset aspect. **Why:**
+hand-drawn SVG silhouettes read as a generic "avatar" (rejected); a faceless scan
+body reads as "a model of MY body". **How to apply:** keep the same paths + aspect
+when regenerating so overlay fractions still align; the head MUST be a smooth blank
+ovoid — image generation needs explicit "faceless / no eyes-nose-mouth, blank head"
+POSITIVE prompting (negatives alone still produced a face).
+**Critical faceless lesson:** a pure SIDE/profile pose RELIABLY renders a face no
+matter the prompt — so there is NO side frame. The turntable uses only front + back
+and crossfades the two by opacity at the edge-on yaw moments (~70–110° and ~250–290°),
+so a face is never synthesizable; worst case is a mirrored front/back plane.
 
 **Decision — dropped from Today (do not re-add as redundant):** ScoreHeroCard,
 "Fokus heute", "Nächste Schritte", "Deine Supplemente heute", the Shop spotlight
@@ -47,10 +56,20 @@ rail + checkable `PlanTimeline` were also removed. `plan` / `togglePlanAction` s
 exist in `FoodLoopContext` (untouched) but are not surfaced on Today.
 
 **Motion contract:** Reanimated/SVG/gradient/blur only (no Skia/Three.js). The hero
-honors `useReducedMotion` (animations snap static) and gives every SVG Defs id a
-`useId`-unique suffix. Tap zones are absolute `Pressable` overlays inside the same
-breathing-scaled `Animated.View` as the SVG, so taps stay aligned under the
-breathing transform.
+honors `useReducedMotion` (ambient animations snap static; drag-to-rotate still
+works) and gives every SVG Defs id a `useId`-unique suffix.
+
+**Decision — drag-to-rotate gesture composition (avoid double-nav).** Rotation is a
+`Gesture.Pan` (with `activeOffsetX(±10)` + `failOffsetY(±14)` so vertical ScrollView
+scrolling still wins) writing a `yaw` sharedValue → `perspective(900)` + `rotateY` on
+the figure; snaps to nearest 180° (front/back) on release. The front-anchored HUD
+(core + chips + streams) fades out as yaw leaves front and a floating score pill fades
+in, so the score is never lost. **Do NOT** add a parent `Gesture.Tap` for body-open:
+it competes with the inner core/chip `Pressable`s and fires BOTH (double navigation).
+Instead the `GestureDetector` carries pan ONLY, body-open is a child `Pressable`
+wrapping the body images, and the HUD layer is `pointerEvents="box-none"` (front) /
+`"none"` (rotated) so only its chip/core Pressables intercept — a stationary tap
+reaches the topmost Pressable, a horizontal drag activates the pan and cancels it.
 
 `/digital-twin` detail screen (`app/digital-twin/index.tsx`) and its
 `components/DigitalTwinFigure.tsx` are a SEPARATE surface — the home rebuild left

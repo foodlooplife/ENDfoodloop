@@ -36,6 +36,24 @@ uri = "file://artifacts/health-coach/assets/images/twin-faceless-2.png"
 type = "image"
 title = "faceless holographic body scan"
 
+[[generated]]
+id = "c_H88gVb54_ji7zy8Ye5w"
+uri = "file://artifacts/health-coach/assets/images/twin/front.png"
+type = "image"
+title = "twin front faceless"
+
+[[generated]]
+id = "X7W-Suool8rwIlZw_Lowm"
+uri = "file://artifacts/health-coach/assets/images/twin/side.png"
+type = "image"
+title = "twin side faceless"
+
+[[generated]]
+id = "07duuIiHWFLK46omjS-Op"
+uri = "file://artifacts/health-coach/assets/images/twin/back.png"
+type = "image"
+title = "twin back faceless"
+
 [[outputs]]
 id = "twgGt7CafZ8S1x9pjn_3_"
 uri = "file://artifacts/health-coach/assets/audio/intro_chime.mp3"
