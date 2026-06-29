@@ -1,0 +1,677 @@
+Hier ist der fertige Prompt für das **Digital Twin Modell in FoodLoop**. Es sollte klar als **Premium-/Longevity-Funktion** positioniert werden, weil FoodLoop im Konzept bereits Biological Age, Deep Health Report, Bluttests, EKG, SmartScale und Digital Twin Preview im Longevity Tier vorsieht. 
+
+Baue in FoodLoop ein vollständiges **Digital Twin Modell** ein.
+
+Das Digital Twin Modell soll eine der wichtigsten Premium-Funktionen von FoodLoop werden. Es soll den Nutzer nicht nur tracken, sondern ein dynamisches, lernendes Gesundheitsmodell seines Körpers erstellen. Dieses Modell verbindet alle Daten aus Fuel, Move, Recover und Mind und zeigt dem Nutzer verständlich, wie sein Körper aktuell funktioniert, welche Muster sich entwickeln und welche Entscheidungen seine Gesundheit langfristig verbessern können.
+
+Der Digital Twin darf nicht wie ein medizinisches Diagnosesystem wirken, sondern wie ein intelligenter persönlicher Gesundheitskompass.
+
+## 1. Grundidee
+
+Der FoodLoop Digital Twin ist ein virtuelles Modell des Nutzers.
+
+Er basiert auf:
+
+* Wearable-Daten
+* Apple Health / Google Health Connect
+* Ernährung
+* Training
+* Schlaf
+* HRV
+* Ruhepuls
+* Stresslevel
+* Check-ins
+* Körperzusammensetzung
+* SmartScale-Daten
+* Blutwerten
+* EKG-Daten
+* Bewegungsverhalten
+* Regeneration
+* Biological Score
+* Biological Age
+* langfristigen Trends
+
+Ziel ist es, aus diesen Daten ein verständliches Modell zu bauen, das dem Nutzer zeigt:
+
+* Wie sein Körper auf Training reagiert
+* Wie Ernährung Schlaf und Energie beeinflusst
+* Wie Stress Recovery und HRV verändert
+* Wie sich Schlaf auf Hunger, Fokus und Training auswirkt
+* Welche Routinen seine Werte verbessern
+* Wo Überlastung oder schlechte Gewohnheiten entstehen
+* Welche kleinen Änderungen den größten Effekt haben könnten
+
+## 2. Positionierung in der App
+
+Das Digital Twin Modell soll nicht als normaler Tab irgendwo versteckt sein, sondern als Premium-Kernfunktion sichtbar positioniert werden.
+
+Empfohlene Positionierung:
+
+### Hauptposition
+
+**Home → Biological Intelligence → Digital Twin**
+
+Auf dem Home Screen soll es eine hochwertige Karte geben:
+
+**“Your Digital Twin”**
+
+Diese Karte zeigt:
+
+* aktuellen Gesundheitszustand als klare visuelle Übersicht
+* Biological Score
+* Biological Age, wenn verfügbar
+* wichtigste Veränderung der letzten 7 Tage
+* wichtigste Empfehlung für heute
+* Button: “Open Digital Twin”
+
+### Zweite Position
+
+Innerhalb jedes Pillars soll der Digital Twin ebenfalls verknüpft sein:
+
+* Fuel → Einfluss von Ernährung auf Körpermodell
+* Move → Trainingsbelastung und Fitnessentwicklung
+* Recover → Schlaf, HRV und Erholung
+* Mind → Stress, Fokus und mentale Belastung
+
+### Dritte Position
+
+Im Longevity-Bereich:
+
+**Longevity → Digital Twin & Biological Age**
+
+Dort wird das Modell am tiefsten dargestellt, inklusive Blutwerte, EKG, SmartScale, Biological Age und Deep Health Report.
+
+## 3. Zugriff nach Abo-Modell
+
+Das Digital Twin Modell soll nach Tiers gestaffelt sein.
+
+### Free
+
+* Kein vollständiger Digital Twin
+* Nur einfache Health Snapshot Vorschau
+* Erklärung, was der Digital Twin kann
+* Beispielansichten mit Demo-Daten
+* Upgrade-Hinweis
+
+### Athlete
+
+* Digital Twin Light
+* Verbindung aus Training, Schlaf, HRV, Stress und Ernährung
+* Biological Score Kontext
+* einfache Trendanalysen
+* Trainings- und Recovery-Simulationen
+* keine tiefen Biomarker-Analysen
+
+### Longevity
+
+* vollständiger Digital Twin
+* Biological Age
+* Blutwerte
+* SmartScale
+* EKG-Kontext
+* Körperzusammensetzung
+* langfristige Präventionsanalyse
+* Deep Health Report
+* Quartalsupdates
+* Simulationen über mehrere Monate
+* Priorisierte Handlungsempfehlungen
+
+## 4. Kernfunktionen
+
+Der Digital Twin soll folgende Kernfunktionen besitzen:
+
+### 1. Health State Overview
+
+Eine klare Übersicht über den aktuellen Zustand des Körpers.
+
+Anzeigen:
+
+* Biological Score
+* Biological Age
+* Recovery Status
+* Stress Status
+* Fitness Trend
+* Schlafqualität
+* Ernährungsqualität
+* Trainingsbelastung
+* Körperzusammensetzung
+* Energielevel
+* Fokuslevel
+* langfristiger Gesundheitstrend
+
+Der Nutzer soll in 10 Sekunden verstehen, ob sein Körper gerade eher im Aufbau, in Balance oder in Überlastung ist.
+
+### 2. Cross-Pillar Analyse
+
+Das Modell muss die vier Pillars miteinander verbinden.
+
+Beispiele:
+
+* Schlechter Schlaf + hoher Stress + intensive Läufe = erhöhtes Überlastungsrisiko
+* Gute Ernährung + stabile HRV + Zone-2-Training = positiver Ausdauertrend
+* Wenig Protein + viel Krafttraining = mögliche Regenerationslücke
+* Hoher Stress + niedrige HRV + spätes Essen = mögliche Schlafbelastung
+* Gute Recovery + niedrige Trainingsbelastung = Potenzial für Progression
+
+FoodLoop soll diese Zusammenhänge einfach erklären.
+
+### 3. Ursache-Wirkung-Erkennung
+
+Der Digital Twin soll Muster erkennen:
+
+* “Wenn du spät isst, schläfst du im Schnitt schlechter.”
+* “Nach Zone-2-Läufen steigt deine HRV am nächsten Tag häufiger.”
+* “Nach intensiven Intervallen brauchst du meist 36–48 Stunden Recovery.”
+* “Deine Schlafqualität sinkt an Tagen mit hohem Stress-Check-in.”
+* “Deine besten Trainingsleistungen entstehen nach 7+ Stunden Schlaf.”
+
+Wichtig: Formulierungen müssen vorsichtig sein. Es dürfen keine medizinischen Diagnosen gestellt werden.
+
+### 4. Simulationen
+
+Der Nutzer soll einfache Simulationen durchführen können.
+
+Beispiele:
+
+* “Was passiert, wenn ich 3× pro Woche Zone 2 laufe?”
+* “Wie könnte sich mein Score entwickeln, wenn ich 30 Minuten früher schlafen gehe?”
+* “Was passiert, wenn ich meine Proteinzufuhr erhöhe?”
+* “Wie verändert sich mein Recovery-Trend, wenn ich 2 Ruhetage einplane?”
+* “Wie könnte sich mein Biological Age langfristig entwickeln, wenn ich meine Routinen verbessere?”
+
+Simulationen müssen als Prognose mit Unsicherheit dargestellt werden, nicht als Garantie.
+
+Beispiel-Formulierung:
+
+“Basierend auf deinen bisherigen Daten könnte diese Veränderung deinen Recovery-Trend positiv beeinflussen. Die tatsächliche Entwicklung hängt von vielen Faktoren ab.”
+
+### 5. Priorisierte Empfehlungen
+
+Der Digital Twin soll nicht 20 Tipps geben, sondern die wichtigsten 1–3 Hebel zeigen.
+
+Beispiel:
+
+**Deine 3 größten Hebel diese Woche:**
+
+1. Schlafrhythmus stabilisieren
+2. Trainingsintensität reduzieren
+3. Protein nach harten Einheiten erhöhen
+
+Jede Empfehlung muss erklären:
+
+* Warum ist das relevant?
+* Welche Daten sprechen dafür?
+* Was soll der Nutzer konkret tun?
+* Wie kann FoodLoop die Wirkung messen?
+
+### 6. Risiko- und Belastungsindikatoren
+
+Das Modell soll mögliche Belastungsmuster erkennen.
+
+Beispiele:
+
+* steigende Trainingsbelastung bei sinkender HRV
+* schlechter Schlaf über mehrere Tage
+* hoher Stress über mehrere Check-ins
+* zu schnelle Steigerung der Laufkilometer
+* starke Erholungsdefizite
+* negative Körperzusammensetzungstrends
+* auffällige Langzeitmuster in Ruhepuls oder Recovery
+
+Wichtig: Diese Hinweise dürfen nur als Wellness- und Präventionshinweise formuliert werden.
+
+Nicht erlaubt:
+
+“Du hast ein hohes Krankheitsrisiko.”
+
+Erlaubt:
+
+“Deine Daten zeigen aktuell mehrere Belastungssignale. Es könnte sinnvoll sein, Training und Erholung diese Woche vorsichtiger zu steuern.”
+
+Bei starken oder anhaltenden Auffälligkeiten soll FoodLoop empfehlen, medizinischen Rat einzuholen.
+
+## 5. Visualisierung
+
+Der Digital Twin soll extrem modern, hochwertig und verständlich visualisiert werden.
+
+Design-Stil:
+
+* Apple-like
+* schwarz-weiß
+* minimalistisch
+* hochwertige 3D-/4D-Animationen
+* ruhige Bewegungen
+* keine überladenen medizinischen Diagramme
+* klare Typografie
+* Premium-Look
+* wissenschaftlich, aber emotional verständlich
+
+### Visual Elements
+
+Baue eine abstrakte 3D-Körper-Silhouette oder ein neutrales Health-Core-Modell ein.
+
+Keine gruselige medizinische Anatomie.
+
+Stattdessen:
+
+* leuchtender Health Core
+* vier orbitierende Pillars: Fuel, Move, Recover, Mind
+* Biological Score als Zentrum
+* Datenströme aus den vier Pillars
+* sanfte Animation, wenn sich Werte verändern
+* Heatmap für Belastung, aber sehr clean
+* Wochen- und Monatsansicht
+* “What changed?” Animation nach neuen Daten
+
+Der Nutzer soll visuell verstehen:
+
+“Mein Körper ist ein System. Alles hängt zusammen.”
+
+## 6. Digital Twin Screens
+
+Erstelle folgende Screens:
+
+### Screen 1: Digital Twin Home
+
+Inhalte:
+
+* 3D Health Core
+* Biological Score
+* aktueller Status: Balanced / Building / Recovering / Overloaded
+* wichtigste Veränderung seit gestern
+* Top-Empfehlung für heute
+* Button: “Explore my twin”
+
+### Screen 2: Body System Map
+
+Zeigt die Zusammenhänge zwischen:
+
+* Fuel
+* Move
+* Recover
+* Mind
+* Biological Score
+* Biological Age
+
+Beispiel:
+
+“Your sleep is currently the strongest driver of your Recovery score.”
+
+### Screen 3: Timeline
+
+Zeigt Entwicklung über:
+
+* 7 Tage
+* 30 Tage
+* 90 Tage
+* 1 Jahr
+
+Metriken:
+
+* Biological Score
+* Schlaf
+* HRV
+* Training Load
+* Stress
+* Ernährung
+* Körperzusammensetzung
+* Biological Age, wenn verfügbar
+
+### Screen 4: What Changed
+
+Zeigt die wichtigsten Veränderungen:
+
+* “Your HRV improved by 8% over the last 14 days.”
+* “Your training load increased faster than your recovery.”
+* “Your sleep regularity improved this week.”
+* “Your evening meals were later than usual.”
+
+### Screen 5: Simulations
+
+Nutzer kann Szenarien auswählen:
+
+* Better Sleep
+* More Zone 2
+* Less Stress
+* More Protein
+* More Recovery
+* Weight Management
+* Marathon Preparation
+* Strength Progress
+* Longevity Routine
+
+### Screen 6: Deep Health Report
+
+Für Longevity-Nutzer:
+
+* Biological Age
+* Blutwerte
+* Körperzusammensetzung
+* EKG-Kontext
+* langfristiger Trend
+* wichtigste Gesundheitshebel
+* PDF-Export
+* Arzt-/Coach-Export optional
+
+## 7. Datenmodell
+
+Erstelle ein sauberes Datenmodell.
+
+### DigitalTwinProfile
+
+* twin_id
+* user_id
+* tier
+* created_at
+* updated_at
+* data_completeness_score
+* confidence_score
+* biological_score
+* biological_age
+* current_status
+* primary_driver
+* secondary_driver
+* last_model_update
+* privacy_consent_status
+
+### DigitalTwinSignal
+
+* signal_id
+* user_id
+* signal_type
+* pillar
+* value
+* unit
+* timestamp
+* source
+* quality_score
+* confidence_score
+* normalized_value
+
+### DigitalTwinInsight
+
+* insight_id
+* user_id
+* title
+* description
+* pillar_context
+* related_metrics
+* confidence_score
+* severity_level
+* recommendation
+* created_at
+* expires_at
+* user_feedback
+
+### DigitalTwinSimulation
+
+* simulation_id
+* user_id
+* scenario_type
+* input_parameters
+* predicted_impact
+* confidence_interval
+* affected_pillars
+* explanation
+* created_at
+
+### DigitalTwinRecommendation
+
+* recommendation_id
+* user_id
+* priority
+* title
+* action
+* reasoning
+* related_data
+* expected_effect
+* safety_note
+* status
+* created_at
+* completed_at
+
+### DigitalTwinReport
+
+* report_id
+* user_id
+* report_type
+* period_start
+* period_end
+* biological_score_summary
+* biological_age_summary
+* key_findings
+* recommendations
+* exported_pdf_url
+* created_at
+
+## 8. KI-Architektur
+
+Der Digital Twin soll auf der bestehenden FoodLoop-KI-Architektur aufbauen.
+
+Die Pipeline:
+
+### 1. Data Collection
+
+Daten kommen aus:
+
+* App Check-ins
+* Food Logging
+* Running
+* Gym
+* Wearables
+* Apple Health
+* Google Health Connect
+* SmartScale
+* KardiaMobile
+* Bluttests
+* manuelle Eingaben
+
+### 2. Normalization
+
+Alle Daten müssen normalisiert werden:
+
+* einheitliche Einheiten
+* UTC-Zeitstempel
+* Quellenqualität
+* Duplikaterkennung
+* fehlende Daten erkennen
+* Ausreißer markieren
+* Vertrauensscore pro Datenpunkt
+
+### 3. Baseline Building
+
+Das Modell erstellt persönliche Baselines:
+
+* normale HRV des Nutzers
+* normaler Ruhepuls
+* normale Schlafdauer
+* normale Trainingsbelastung
+* typisches Stresslevel
+* übliche Ernährung
+* normale Schwankungen
+
+Wichtig: FoodLoop soll nicht nur mit Durchschnittswerten arbeiten, sondern den Nutzer individuell verstehen.
+
+### 4. Pattern Recognition
+
+Die KI erkennt Muster:
+
+* Zusammenhänge
+* Trends
+* Abweichungen
+* Belastungssignale
+* Verbesserungen
+* wiederkehrende Trigger
+* positive Routinen
+
+### 5. Insight Generation
+
+Die KI erzeugt verständliche Insights:
+
+* Was ist passiert?
+* Warum könnte es passiert sein?
+* Was bedeutet es für den Alltag?
+* Was sollte der Nutzer heute tun?
+
+### 6. Feedback Loop
+
+Der Nutzer kann bewerten:
+
+* hilfreich
+* nicht hilfreich
+* stimmt
+* stimmt nicht
+* möchte ich nicht sehen
+
+Das Modell lernt daraus.
+
+## 9. Confidence Score
+
+Jeder Insight muss einen Confidence Score haben.
+
+Beispiele:
+
+* Hoch: viele Datenpunkte, klares Muster, mehrere Wochen Historie
+* Mittel: einige Datenpunkte, Trend erkennbar
+* Niedrig: wenige Daten, nur erste Vermutung
+
+Der Nutzer soll verstehen, wie sicher FoodLoop ist.
+
+Beispiel:
+
+“Confidence: Medium — this pattern is based on 12 comparable days.”
+
+## 10. Datenschutz und Einwilligung
+
+Der Digital Twin verarbeitet besonders sensible Gesundheitsdaten. Deshalb braucht es ein starkes Datenschutzsystem.
+
+Pflicht:
+
+* explizites Opt-in für Digital Twin
+* Erklärung, welche Daten genutzt werden
+* Möglichkeit, Datenquellen einzeln zu aktivieren/deaktivieren
+* vollständiger Datenexport
+* vollständige Löschung
+* EU-Hosting
+* Verschlüsselung at rest und in transit
+* keine Weitergabe an Werbepartner
+* keine Partner erhalten Gesundheitsdaten ohne separate Zustimmung
+* DSGVO-by-Design
+* Privacy Dashboard
+* Audit Logs
+* Zugriffskontrollen
+
+Vor Aktivierung muss der Nutzer sehen:
+
+“Der Digital Twin nutzt deine Gesundheits-, Aktivitäts-, Schlaf-, Ernährungs- und Check-in-Daten, um Muster zu erkennen und personalisierte Wellness-Insights zu erstellen. Er ersetzt keine medizinische Beratung und stellt keine Diagnosen.”
+
+## 11. Medizinische Sicherheit
+
+Der Digital Twin darf niemals:
+
+* Diagnosen stellen
+* Krankheiten erkennen oder bestätigen
+* Medikamente empfehlen
+* Therapieentscheidungen treffen
+* Notfälle bewerten
+* Heilversprechen geben
+* garantierte Prognosen abgeben
+* Angst erzeugen
+* medizinisches Fachpersonal ersetzen
+
+Immer erlaubte Formulierungen:
+
+* “könnte darauf hindeuten”
+* “kann mit … zusammenhängen”
+* “deine Daten zeigen ein Muster”
+* “es könnte sinnvoll sein”
+* “bei Beschwerden bitte medizinischen Rat einholen”
+
+Verbotene Formulierungen:
+
+* “Du hast …”
+* “Du wirst …”
+* “Dein Risiko ist sicher …”
+* “Diese Maßnahme verhindert …”
+* “FoodLoop erkennt Krankheit …”
+
+## 12. Admin Dashboard
+
+Baue einen Admin-Bereich für den Digital Twin.
+
+Admin-Funktionen:
+
+* Anzahl aktiver Digital Twins
+* Datenvollständigkeit je Nutzergruppe
+* häufigste Insights
+* meistgenutzte Simulationen
+* durchschnittlicher Confidence Score
+* Fehlerraten bei Datenquellen
+* Nutzung nach Tier
+* Conversion zu Longevity
+* Export- und Löschanfragen
+* Modellversionen
+* Prompt-Versionen
+* Safety Flags
+* manuelle Prüfung problematischer Insights
+* Sperrung einzelner Insight-Typen
+* Aktivierung/Deaktivierung von Simulationen
+
+Wichtig: Admins dürfen keine sensiblen individuellen Gesundheitsdaten sehen, außer es gibt eine klare Berechtigung und ausdrückliche Notwendigkeit. Standardmäßig nur aggregierte, anonymisierte Daten.
+
+## 13. Verbindung zum FoodLoop Shop
+
+Der Digital Twin kann Shop-Empfehlungen unterstützen, aber nur mit ausdrücklicher Zustimmung.
+
+Beispiele:
+
+* Protein-Empfehlung nach Trainings- und Ernährungsdaten
+* Elektrolyte bei langen Läufen
+* Recovery-Tools bei hoher Belastung
+* Bluttest für Longevity Check-up
+* SmartScale oder EKG-Gerät für mehr Datenqualität
+
+Wichtig:
+
+* keine aggressiven Verkäufe
+* keine Heilversprechen
+* Shop-Empfehlungen klar als optional darstellen
+* Gesundheitsdaten nicht an Partner weitergeben
+* Nutzer kann diese Personalisierung abschalten
+
+## 14. Verbindung zum AI Coach
+
+Der AI Coach soll auf den Digital Twin zugreifen können, wenn der Nutzer zustimmt.
+
+Dann kann der Coach erklären:
+
+* warum der Score gefallen ist
+* warum Training reduziert wurde
+* warum Schlaf gerade Priorität hat
+* welche Routine heute sinnvoll ist
+* wie sich ein Ziel realistischer erreichen lässt
+
+Beispiel:
+
+“Nicht dein Training ist aktuell der größte Hebel, sondern deine Regeneration. Dein Digital Twin zeigt, dass deine HRV in Wochen mit spätem Schlafrhythmus sinkt. Lass uns heute eine leichtere Einheit und eine klare Abendroutine planen.”
+
+## 15. Qualitätsziel
+
+Der Nutzer soll nicht das Gefühl haben, eine Datenwand zu sehen.
+
+Er soll das Gefühl haben:
+
+“FoodLoop versteht meinen Körper als System.”
+
+Der Digital Twin muss:
+
+* verständlich sein
+* visuell beeindruckend sein
+* wissenschaftlich vorsichtig sein
+* personalisiert sein
+* nicht überfordern
+* nicht medizinisch gefährlich sein
+* stark zur Longevity-Positionierung beitragen
+* den Unterschied zwischen FoodLoop und normalen Trackern sichtbar machen
+
+Baue das Digital Twin Modell vollständig, modular, skalierbar, DSGVO-konform, sicher, visuell modern und im hochwertigen FoodLoop Apple-Style.
