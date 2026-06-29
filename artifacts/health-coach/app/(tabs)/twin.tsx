@@ -31,7 +31,7 @@ import Animated, { FadeIn } from "react-native-reanimated";
 import Svg, { Line, Path, Polyline } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { DigitalTwinBody3D } from "@/components/DigitalTwinBody3D";
+import { DigitalTwinBody } from "@/components/DigitalTwinBody";
 import { tapFeedback, withAlpha } from "@/components/ui";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
@@ -281,22 +281,16 @@ function HomeTab() {
       {/* Body showcase — the centered hero; nothing overlaps it */}
       <View
         style={{
-          backgroundColor: c.surface,
+          width: "100%",
           borderRadius: 24,
-          borderWidth: StyleSheet.hairlineWidth,
-          borderColor: c.border,
-          paddingVertical: 20,
-          paddingHorizontal: 16,
-          alignItems: "center",
-          justifyContent: "center",
           shadowColor: "#000",
-          shadowOpacity: 0.05,
-          shadowRadius: 14,
-          shadowOffset: { width: 0, height: 4 },
-          elevation: 2,
+          shadowOpacity: 0.18,
+          shadowRadius: 18,
+          shadowOffset: { width: 0, height: 8 },
+          elevation: 4,
         }}
       >
-        <DigitalTwinBody3D
+        <DigitalTwinBody
           score={score.total}
           pillarScores={pillarScores}
           limitingPillar={limitingPillar}

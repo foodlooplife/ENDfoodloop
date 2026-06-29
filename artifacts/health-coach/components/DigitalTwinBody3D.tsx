@@ -765,6 +765,7 @@ export function DigitalTwinBody3D({
         limitingPillar={limitingPillar}
         warning={warning}
         zones={zones}
+        body={body}
       />
     );
   }

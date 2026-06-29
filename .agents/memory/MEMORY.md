@@ -7,7 +7,7 @@
 - [Rewards ledger design](rewards-ledger-design.md) — FoodLoop rewards: earn entries are DERIVED (never persisted, stable idempotency keys) so reloads can't double-award; only redemptions persist; credit goes through wallet path.
 - [Life Score composition](life-score-composition.md) — Life Score = Biological Score (4 pillars, 80%) + 3 supplementary sub-scores (Consistency/Lifestyle/Social, 20%); computeScore untouched, sub-scores from existing data only.
 - [mockup-sandbox typecheck](mockup-sandbox-typecheck.md) — full-workspace typecheck fails in artifacts/mockup-sandbox (React 19 type conflicts); pre-existing, not your backend/lib regression.
-- [Today / Home screen design](today-operating-plan.md) — Digital Twin is now its OWN nav-bar tab (app/(tabs)/twin.tsx), NOT on Home; Home leads with a compact Biological Score card; DigitalTwinHero orphaned; score only visualized.
+- [Digital Twin tab & Home design](today-operating-plan.md) — Twin = own center tab, dark-stage realistic blue hologram PNG (3D body orphaned); scoped blue/orange, colors.ts untouched; score visualized only.
 - [Clerk auth in monorepo](clerk-auth-foodloop.md) — Expo (@clerk/expo) + api-server (@clerk/express) auth wiring; gating via expo-router Stack.Protected; identity bridged via /api/me, demo data kept.
 - [Coach roles & proactive entries](coach-roles.md) — Coach personas only re-weight levers + prepend focusLine (never change score); safety runs in every role and rehab/longevity only widen the medical net; proactive entries derived from score + clock.
 - [Transactional mail service](mail-service.md) — Resend via @replit/connectors-sdk proxy; only verified domain is foodloop.life; mailer never throws (skip/retry); health values need email_health_details consent.

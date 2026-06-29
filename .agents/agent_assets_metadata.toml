@@ -54,6 +54,18 @@ uri = "file://artifacts/health-coach/assets/images/twin/back.png"
 type = "image"
 title = "twin back faceless"
 
+[[generated]]
+id = "sPUbCvKKltfpMFc0t8QgU"
+uri = "file://artifacts/health-coach/assets/images/twin/body-holo-male.png"
+type = "image"
+title = "male hologram body"
+
+[[generated]]
+id = "Tt_jzbPg7gQIcYsaR12r5"
+uri = "file://artifacts/health-coach/assets/images/twin/body-holo-female.png"
+type = "image"
+title = "female hologram body"
+
 [[outputs]]
 id = "twgGt7CafZ8S1x9pjn_3_"
 uri = "file://artifacts/health-coach/assets/audio/intro_chime.mp3"

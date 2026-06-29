@@ -1,6 +1,6 @@
 ---
 name: Digital Twin tab & Home screen design
-description: The Digital Twin is its OWN centered bottom-tab (app/(tabs)/twin.tsx) rendering a REAL 3D GL body (DigitalTwinBody3D via expo-gl + three.js) with a 2D image fallback (DigitalTwinBody). NOT on Home. Home leads with a compact Biological Score card. Score is only visualized, never recomputed.
+description: The Digital Twin is its OWN centered bottom-tab (app/(tabs)/twin.tsx). The ACTIVE body is the realistic dark-stage photoreal PNG hologram (DigitalTwinBody); the 3D GL body (DigitalTwinBody3D) is orphaned but kept. NOT on Home. Home leads with a compact Biological Score card. Score is only visualized, never recomputed.
 ---
 
 ## Current state (durable)
@@ -11,21 +11,23 @@ description: The Digital Twin is its OWN centered bottom-tab (app/(tabs)/twin.ts
   pill in the Twin header + from Home. The classic layout uses a custom elevated center
   button (`TwinCenterButton`: dark circle + figure icon + small chat badge); forward the
   original tab props (`onPress`/`onLongPress`/`testID`/`accessibilityState`) through it.
-- **Twin body = REAL 3D GL hologram (`components/DigitalTwinBody3D.tsx`), with the 2D
-  image body as the on-error fallback.** It uses expo-gl + expo-three (three.js): loads a
-  GLB (`assets/models/twin/body.glb`, Mixamo X Bot), poses the idle clip, BAKES the skinned
-  verts to world space (applyBoneTransform), merges geometry, then applies a **parametric
-  silhouette morph from body params** (sex shoulder/hip taper + bodyfat belly/waist, group
-  scale from height/BMI) so the figure ADAPTS to user data. Look = **blue translucent
-  medical hologram** (shell shader + 4 pillar zone glows + 4 invisible raycast proxies for
-  tappable zones). Rotation is **Y-axis-only, in-place** (camera never moves) with
-  drag + inertia + idle spin; breathing; reduced-motion gated. On any GL/model error it
-  falls back to `components/DigitalTwinBody.tsx` (the 2D faceless front/back PNG turntable,
-  still used as the fallback hero). The 3D body takes `body={{heightCm,weightKg,bodyFatPct,
-  gender}}` from `healthProfile` plus the score/pillar visual props.
-- **GL lifecycle is a real gotcha — see "GL/expo-gl lifecycle" below.** The component shows
-  the fallback by RETURNING `<DigitalTwinBody>` WITHOUT unmounting itself, so the unmount
-  cleanup effect does NOT fire on fallback — teardown must be explicit.
+- **Twin body = realistic dark-stage photoreal hologram (`components/DigitalTwinBody.tsx`),
+  Reanimated + react-native-svg + gradient only (NO GL).** This is the ACTIVE twin wired
+  into `twin.tsx`. Built to match the user's own reference image: a photoreal **translucent-
+  blue anatomical body PNG** (`assets/images/twin/body-holo-male.png` / `-female.png`,
+  3:4, transparent bg, gender-picked) on a **dark radial-blue stage** (deep-navy→blue SVG
+  RadialGradient) with a seeded mulberry32 starfield, a score-driven core glow, glowing
+  feet pad (warm when warning), a scan-line sweep, calm breathing + a subtle ±4.5° sway
+  (perspective 1200), and DATA-DRIVEN proportions via `computeBodyScale` (height→scaleY
+  0.92–1.10, BMI+bodyfat→scaleX 0.90–1.18, nulls=neutral 1.0). 4 tappable anatomical
+  ZoneNodes glued to the body via the shared transform. Takes `body={{heightCm,weightKg,
+  bodyFatPct,gender}}` from `healthProfile` plus the score/pillar visual props. The
+  component owns the dark rounded panel (full width); the `twin.tsx` wrapper is now just a
+  transparent shadow (shadowColor `#000`, no white card).
+- **`DigitalTwinBody3D` (expo-gl + three.js GLB body) is now ORPHANED but kept on purpose**
+  (not deleted). It still imports `DigitalTwinBody` as its on-error fallback and now
+  forwards `body` to it. If it is ever re-wired as the active twin, the GL-lifecycle gotcha
+  below applies; while orphaned it is not rendered.
 - **Score is only visualized, never recomputed.** `DigitalTwinBody` takes
   `{score, pillarScores, limitingPillar, warning, zones}` and maps them to visuals only:
   score → blue aura intensity; `pillarScores[pk]` → per-zone "vitality" halo (size +
@@ -35,21 +37,28 @@ description: The Digital Twin is its OWN centered bottom-tab (app/(tabs)/twin.ts
 
 ## Scoped color override (body only) — durable decision
 
-- The app is strictly monochrome, but color is APPROVED for the Twin body ONLY, on a
-  LIGHT/white stage (the user explicitly rejected a dark/navy "chamber"). Blue is confined
-  to the body + scan overlay; a VERY sparse FoodLoop-orange accent (limiting-pillar ring,
-  warning) is allowed; non-body chrome stays grayscale. Tokens live in a local `TWIN`
-  const inside the component. **Do not** add them to `constants/colors.ts` and don't let
-  the override leak into any other screen.
+- The app is strictly monochrome, but a blue medical-hologram look is APPROVED for the Twin
+  body ONLY. **The user later approved a DARK radial-blue stage** for the realistic body
+  (it matches their own reference image) — this SUPERSEDES the earlier note that a dark/navy
+  chamber was rejected (that rejection was about an OLD white-stage 2D body, no longer the
+  case). Blue is confined to the twin stage + body; a VERY sparse FoodLoop-orange accent
+  (limiting-pillar ring, warning) is allowed; the warm/red tone is overload-warning only;
+  all OTHER app chrome stays grayscale. Tokens live in a local `TWIN` const inside
+  `DigitalTwinBody.tsx`. **Do not** add them to `constants/colors.ts`, and keep even
+  incidental hues (e.g. shadowColor) off the twin wrapper in `twin.tsx` — that stays
+  monochrome.
 
-## Faceless body-image lesson (durable, reused by DigitalTwinBody)
+## Twin body-image lesson (durable)
 
-- The body asset is a FACELESS transparent body (smooth blank ovoid head). Image
-  generation needs explicit POSITIVE "faceless / no eyes-nose-mouth, blank head"
-  prompting (negatives alone still produced a face). A pure SIDE/profile pose RELIABLY
-  renders a face no matter the prompt — so only faceless FRONT (and optionally BACK)
-  frames exist; a profile face is never synthesizable. Keep the same asset path + aspect
-  when regenerating so overlay fractions still align.
+- The CURRENT active body (`assets/images/twin/body-holo-*.png`) is a photoreal
+  translucent-blue FRONT-view body with a SERENE face — intentional, since the user's
+  reference shows a face and the stage is front-only (light sway, no full turnaround).
+  Generate with transparent bg + removeBackground, 3:4, body filling the frame head-to-toe.
+- Image-gen gotcha that still holds: a pure SIDE/profile pose RELIABLY renders a face no
+  matter the prompt, so a profile frame is unreliable — keep the twin FRONT-only. (An
+  EARLIER 2D turntable needed a FACELESS body via explicit positive "no eyes/nose/mouth,
+  blank head" prompting; that approach is no longer the active twin.) When regenerating,
+  keep the same asset path + 3:4 aspect so the ZoneNode overlay fractions still align.
 
 ## Home screen (durable)
 
