@@ -86,6 +86,15 @@ const TIER_META: Record<
       "Priorisierte Coach-Empfehlungen",
     ],
   },
+  demo: {
+    icon: "star",
+    tagline: "Vollständiger Zugriff — Demo-Konto",
+    features: [
+      "Alle Features freigeschaltet",
+      "Kein echtes Abonnement nötig",
+      "Nur für Testzwecke",
+    ],
+  },
 };
 
 /**

@@ -179,6 +179,9 @@ function makeFreeUser(): User {
     storeEntitlement: null,
     storeEntitlementExpiresAt: null,
     createdAt: new Date(),
+    isDemoAccount: false,
+    trialTier: null,
+    trialEndsAt: null,
   };
 }
 
@@ -200,6 +203,9 @@ function makePremiumUser(tier: "athlete" | "longevity"): User {
     storeEntitlement: null,
     storeEntitlementExpiresAt: null,
     createdAt: new Date(),
+    isDemoAccount: false,
+    trialTier: null,
+    trialEndsAt: null,
   };
 }
 

@@ -156,6 +156,9 @@ function makeUser(overrides: Partial<User> = {}): User {
     storeEntitlement: null,
     storeEntitlementExpiresAt: null,
     createdAt: new Date(),
+    isDemoAccount: false,
+    trialTier: null,
+    trialEndsAt: null,
     ...overrides,
   };
 }

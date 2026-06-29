@@ -19,6 +19,7 @@ import { setAuthTokenGetter, setBaseUrl } from "@workspace/api-client-react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { LaunchSequence } from "@/components/LaunchSequence";
 import { ToastHost } from "@/components/StatusToast";
+import { TrialBanner } from "@/components/TrialBanner";
 import { AccountSync } from "@/components/auth/AccountSync";
 import { HealthAutoSync } from "@/components/auth/HealthAutoSync";
 import { PushRegistration } from "@/components/auth/PushRegistration";
@@ -134,6 +135,10 @@ function RootLayoutNav() {
           options={{ title: "Mitgliedschaft", presentation: "card" }}
         />
         <Stack.Screen
+          name="pricing"
+          options={{ title: "Pläne & Preise", presentation: "card" }}
+        />
+        <Stack.Screen
           name="wallet"
           options={{ title: "Wallet", presentation: "card" }}
         />
@@ -223,6 +228,7 @@ export default function RootLayout() {
                       <AccountSync />
                       <HealthAutoSync />
                       <PushRegistration />
+                      <TrialBanner />
                       <RootLayoutNav />
                       <ToastHost />
                       <LaunchSequence />

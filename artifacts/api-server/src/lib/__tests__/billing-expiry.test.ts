@@ -154,6 +154,9 @@ function makeStoreUser(expiresAt: Date | null): User {
     storeEntitlement: "athlete",
     storeEntitlementExpiresAt: expiresAt,
     createdAt: new Date(),
+    isDemoAccount: false,
+    trialTier: null,
+    trialEndsAt: null,
   };
 }
 

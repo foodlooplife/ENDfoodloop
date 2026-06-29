@@ -605,4 +605,82 @@ router.post("/reward-triggers", async (req, res) => {
   res.json(TriggerRewardResponse.parse(inserted[0]));
 });
 
+// ----- Dev-only: set user tier -----
+
+/**
+ * POST /api/admin/set-tier
+ *
+ * Dev/testing endpoint to manually override a user's entitlement tier and
+ * demo-account flag. Only accessible to admin-role users.
+ * Body: { email: string, tier: EntitlementTier, isDemoAccount?: boolean }
+ */
+router.post("/set-tier", async (req, res) => {
+  if (process.env.NODE_ENV === "production") {
+    res.status(403).json({ error: "not_available", message: "Nur in Entwicklungsumgebungen verfügbar." });
+    return;
+  }
+
+  const { email, tier, isDemoAccount } = req.body as {
+    email?: string;
+    tier?: string;
+    isDemoAccount?: boolean;
+  };
+
+  if (!email || typeof email !== "string") {
+    res.status(400).json({ error: "missing_email" });
+    return;
+  }
+
+  const VALID_TIERS = ["free", "athlete", "longevity", "demo"];
+  if (!tier || !VALID_TIERS.includes(tier)) {
+    res.status(400).json({
+      error: "invalid_tier",
+      message: `tier must be one of: ${VALID_TIERS.join(", ")}`,
+    });
+    return;
+  }
+
+  const rows = await db
+    .select()
+    .from(usersTable)
+    .where(eq(usersTable.email, email))
+    .limit(1);
+
+  if (!rows[0]) {
+    res.status(404).json({ error: "user_not_found" });
+    return;
+  }
+
+  const user = rows[0];
+  const isDemo = typeof isDemoAccount === "boolean" ? isDemoAccount : tier === "demo";
+
+  await db
+    .update(usersTable)
+    .set({
+      entitlement: tier,
+      isDemoAccount: isDemo,
+    })
+    .where(eq(usersTable.id, user.id));
+
+  await writeAudit(
+    req.dbUser!.id,
+    "admin_set_tier",
+    `${email} → ${tier}${isDemo ? " (demo)" : ""}`,
+    { email, tier, isDemoAccount: isDemo },
+  );
+
+  res.json({
+    ok: true,
+    userId: user.id,
+    email,
+    tier,
+    isDemoAccount: isDemo,
+  });
+});
+
+/**
+ * GET /api/admin/users (enhanced — includes entitlement tier listing)
+ * Already defined above; the set-tier endpoint adds write capability.
+ */
+
 export default router;

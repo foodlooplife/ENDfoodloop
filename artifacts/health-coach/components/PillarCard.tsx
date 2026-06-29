@@ -6,6 +6,8 @@ import { useColors } from "@/hooks/useColors";
 import { PILLAR_META } from "@/lib/scoreEngine";
 import { PillarKey } from "@/lib/types";
 import { ProgressBar, PulseDot, shadow, withAlpha } from "./ui";
+import { FeatureBadge } from "./FeatureBadge";
+import { type FeatureKey } from "@/lib/featureAccess";
 
 export function PillarCard({
   pillarKey,
@@ -13,12 +15,15 @@ export function PillarCard({
   onPress,
   compact = false,
   status,
+  featureKey,
 }: {
   pillarKey: PillarKey;
   score: number;
   onPress?: () => void;
   compact?: boolean;
   status?: string;
+  /** When set, renders a tier badge showing access status for this pillar's premium features. */
+  featureKey?: FeatureKey;
 }) {
   const c = useColors();
   const meta = PILLAR_META[pillarKey];
@@ -61,7 +66,12 @@ export function PillarCard({
           </Text>
         </View>
       ) : null}
-      <View style={{ marginTop: 12 }}>
+      {featureKey ? (
+        <View style={{ marginTop: 8 }}>
+          <FeatureBadge featureKey={featureKey} />
+        </View>
+      ) : null}
+      <View style={{ marginTop: 8 }}>
         <ProgressBar value={score} color={color} />
       </View>
     </Pressable>

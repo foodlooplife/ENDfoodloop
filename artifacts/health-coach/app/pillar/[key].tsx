@@ -11,6 +11,7 @@ import {
   View,
 } from "react-native";
 import { UpgradeGate } from "@/components/UpgradeGate";
+import { LockedFeatureCard } from "@/components/LockedFeatureCard";
 
 import {
   BulletList,
@@ -389,6 +390,7 @@ function RecoverFeatures({
       <FeatureSection
         icon="git-branch"
         title="Schlaf-Ursachenanalyse"
+        featureKey="recover_sleep_root_cause"
         summary={cause.hasIssue ? cause.topCause!.detail : "Keine wesentlichen Störfaktoren erkannt."}
       >
         {cause.hasIssue ? (
@@ -412,18 +414,20 @@ function RecoverFeatures({
         )}
       </FeatureSection>
 
-      <FeatureSection icon="activity" title="HRV-Fingerabdruck" summary={hrv.note}>
-        <MetricCorridor data={hrv.series} unit="ms" />
-        <StatGrid
-          items={[
-            { label: "Heute", value: `${hrv.today} ms` },
-            { label: "Baseline", value: `${hrv.baseline} ms` },
-            { label: "Abweichung", value: `${hrv.deltaPct > 0 ? "+" : ""}${hrv.deltaPct}%` },
-          ]}
-        />
-        <View style={{ flexDirection: "row" }}>
-          <StatusPill label={`${hrv.band === "im" ? "im Normbereich" : hrv.band + " Baseline"}`} tone={hrv.band === "unter" ? "warn" : hrv.band === "über" ? "good" : "neutral"} />
-        </View>
+      <FeatureSection icon="activity" title="HRV-Fingerabdruck" summary={hrv.note} featureKey="recover_hrv_fingerprint">
+        <LockedFeatureCard featureKey="recover_hrv_fingerprint" minHeight={160}>
+          <MetricCorridor data={hrv.series} unit="ms" />
+          <StatGrid
+            items={[
+              { label: "Heute", value: `${hrv.today} ms` },
+              { label: "Baseline", value: `${hrv.baseline} ms` },
+              { label: "Abweichung", value: `${hrv.deltaPct > 0 ? "+" : ""}${hrv.deltaPct}%` },
+            ]}
+          />
+          <View style={{ flexDirection: "row" }}>
+            <StatusPill label={`${hrv.band === "im" ? "im Normbereich" : hrv.band + " Baseline"}`} tone={hrv.band === "unter" ? "warn" : hrv.band === "über" ? "good" : "neutral"} />
+          </View>
+        </LockedFeatureCard>
       </FeatureSection>
       </>
       )}
@@ -757,13 +761,15 @@ function MoveFeatures({
       )}
 
       {track && (
-      <FeatureSection icon="alert-triangle" title="Verletzungsrisiko" summary={risk.note}>
-        <View style={styles.rowBetween}>
-          <Text style={[styles.bigPct, { color: c.ink }]}>{risk.pct}%</Text>
-          <StatusPill label={risk.level} tone={risk.level === "niedrig" ? "good" : "warn"} />
-        </View>
-        <RangeMeter value={risk.pct} invert />
-        {risk.drivers.length ? <BulletList items={risk.drivers} /> : null}
+      <FeatureSection icon="alert-triangle" title="Verletzungsrisiko" summary={risk.note} featureKey="move_injury_risk">
+        <LockedFeatureCard featureKey="move_injury_risk" minHeight={120}>
+          <View style={styles.rowBetween}>
+            <Text style={[styles.bigPct, { color: c.ink }]}>{risk.pct}%</Text>
+            <StatusPill label={risk.level} tone={risk.level === "niedrig" ? "good" : "warn"} />
+          </View>
+          <RangeMeter value={risk.pct} invert />
+          {risk.drivers.length ? <BulletList items={risk.drivers} /> : null}
+        </LockedFeatureCard>
       </FeatureSection>
       )}
 
@@ -956,6 +962,7 @@ function FuelFeatures({
         title="Stoffwechsel-Fingerprint"
         tag={metabolism.status === "ok" ? metabolism.confidence.toUpperCase() : "SAMMELT"}
         summary={metabolism.note}
+        featureKey="fuel_metabolism_fingerprint"
         defaultOpen
       >
         {metabolism.status === "ok" ? (
@@ -2043,23 +2050,27 @@ function MindFeatures({
         </Text>
       </FeatureSection>
 
-      <FeatureSection icon="trending-up" title="Kognitive Tagesprognose" summary={fc.note}>
-        <CurveChart points={fc.hours} peakHour={fc.peakHour} dipHour={fc.dipHour} />
-        <StatGrid
-          items={[
-            { label: "Peak (Deep Work)", value: fc.peakWindow },
-            { label: "Tief (Routine)", value: fc.dipWindow },
-          ]}
-        />
+      <FeatureSection icon="trending-up" title="Kognitive Tagesprognose" summary={fc.note} featureKey="mind_cognitive_forecast">
+        <LockedFeatureCard featureKey="mind_cognitive_forecast" minHeight={120}>
+          <CurveChart points={fc.hours} peakHour={fc.peakHour} dipHour={fc.dipHour} />
+          <StatGrid
+            items={[
+              { label: "Peak (Deep Work)", value: fc.peakWindow },
+              { label: "Tief (Routine)", value: fc.dipWindow },
+            ]}
+          />
+        </LockedFeatureCard>
       </FeatureSection>
 
-      <FeatureSection icon="alert-octagon" title="Burnout-Früherkennung" summary={burn.note}>
-        <View style={styles.rowBetween}>
-          <Text style={[styles.bigPct, { color: c.ink }]}>{burn.pct}%</Text>
-          <StatusPill label={burn.level} tone={burn.level === "niedrig" ? "good" : "warn"} />
-        </View>
-        <RangeMeter value={burn.pct} invert />
-        {burn.drivers.length ? <BulletList items={burn.drivers} /> : null}
+      <FeatureSection icon="alert-octagon" title="Burnout-Früherkennung" summary={burn.note} featureKey="mind_burnout_risk">
+        <LockedFeatureCard featureKey="mind_burnout_risk" minHeight={120}>
+          <View style={styles.rowBetween}>
+            <Text style={[styles.bigPct, { color: c.ink }]}>{burn.pct}%</Text>
+            <StatusPill label={burn.level} tone={burn.level === "niedrig" ? "good" : "warn"} />
+          </View>
+          <RangeMeter value={burn.pct} invert />
+          {burn.drivers.length ? <BulletList items={burn.drivers} /> : null}
+        </LockedFeatureCard>
       </FeatureSection>
       </>
       )}
@@ -2143,15 +2154,17 @@ function MindFeatures({
         />
       </FeatureSection>
 
-      <FeatureSection icon="battery" title="Dopamin-Balance" summary={`Zustand: ${dop.level}`}>
-        <View style={styles.rowBetween}>
-          <Text style={[styles.bigPct, { color: c.ink }]}>{dop.pct}</Text>
-          <StatusPill label={dop.level} tone={dop.level === "ausgeglichen" ? "good" : "warn"} />
-        </View>
-        <RangeMeter value={dop.pct} />
-        <BulletList items={dop.signals} />
-        <Text style={[styles.captionText, { color: c.secondary, marginTop: 4 }]}>Protokoll:</Text>
-        <BulletList items={dop.protocol} ordered />
+      <FeatureSection icon="battery" title="Dopamin-Balance" summary={`Zustand: ${dop.level}`} featureKey="mind_dopamine_state">
+        <LockedFeatureCard featureKey="mind_dopamine_state" minHeight={140}>
+          <View style={styles.rowBetween}>
+            <Text style={[styles.bigPct, { color: c.ink }]}>{dop.pct}</Text>
+            <StatusPill label={dop.level} tone={dop.level === "ausgeglichen" ? "good" : "warn"} />
+          </View>
+          <RangeMeter value={dop.pct} />
+          <BulletList items={dop.signals} />
+          <Text style={[styles.captionText, { color: c.secondary, marginTop: 4 }]}>Protokoll:</Text>
+          <BulletList items={dop.protocol} ordered />
+        </LockedFeatureCard>
       </FeatureSection>
       </>
       )}
@@ -2371,7 +2384,7 @@ function ProtocolCard({ pk, score, today }: { pk: PillarKey; score: ScoreResult;
   return (
     <View style={{ gap: 8 }}>
       {header}
-      <UpgradeGate feature="vollständige Protokoll-Schritte & Maßnahmen">
+      <UpgradeGate featureKey="pillar_protocol_steps">
         {steps}
       </UpgradeGate>
     </View>

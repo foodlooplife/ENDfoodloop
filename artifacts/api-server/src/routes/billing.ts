@@ -466,4 +466,76 @@ router.post("/portal", async (req, res) => {
   }
 });
 
+/**
+ * GET /api/billing/trial
+ *
+ * Returns the user's server-side trial status (set via /start-trial).
+ * Does NOT require Stripe — reads directly from the users table.
+ */
+router.get("/trial", requireAuth, async (req, res) => {
+  const user = req.dbUser!;
+
+  const rows = await db
+    .select({ trialTier: usersTable.trialTier, trialEndsAt: usersTable.trialEndsAt })
+    .from(usersTable)
+    .where(eq(usersTable.id, user.id))
+    .limit(1);
+
+  const row = rows[0];
+  const trialEndsAt = row?.trialEndsAt ?? null;
+  const trialTier = row?.trialTier ?? null;
+  const now = Date.now();
+  const isActive = !!(trialEndsAt && trialEndsAt.getTime() > now);
+  const daysLeft = isActive
+    ? Math.max(0, Math.ceil((trialEndsAt!.getTime() - now) / (1000 * 60 * 60 * 24)))
+    : null;
+
+  res.json({
+    isActive,
+    trialTier: isActive ? trialTier : null,
+    trialEndsAt: trialEndsAt?.toISOString() ?? null,
+    daysLeft,
+  });
+});
+
+/**
+ * POST /api/billing/start-trial
+ *
+ * Starts a 7-day Athlete trial for the authenticated user. One-time only:
+ * returns 409 if the user has already used a trial. The trial is stored
+ * server-side on the users table and respected by reconcileEntitlement.
+ */
+router.post("/start-trial", requireAuth, async (req, res) => {
+  const user = req.dbUser!;
+
+  // Already used trial — check for existing trialEndsAt
+  const rows = await db
+    .select({ trialEndsAt: usersTable.trialEndsAt, trialTier: usersTable.trialTier })
+    .from(usersTable)
+    .where(eq(usersTable.id, user.id))
+    .limit(1);
+
+  const existing = rows[0];
+  if (existing?.trialEndsAt !== null && existing?.trialEndsAt !== undefined) {
+    res.status(409).json({
+      error: "trial_already_used",
+      message: "Du hast bereits einen Testzeitraum genutzt.",
+    });
+    return;
+  }
+
+  const trialEndsAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  await db
+    .update(usersTable)
+    .set({ trialTier: "athlete", trialEndsAt })
+    .where(eq(usersTable.id, user.id));
+
+  res.json({
+    ok: true,
+    trialTier: "athlete",
+    trialEndsAt: trialEndsAt.toISOString(),
+    daysLeft: 7,
+  });
+});
+
 export default router;

@@ -19,7 +19,9 @@ import Animated, {
 import Svg, { Circle, Line, Path, Rect } from "react-native-svg";
 
 import { useColors } from "@/hooks/useColors";
+import { FeatureBadge } from "@/components/FeatureBadge";
 import { Card, tapFeedback, withAlpha } from "@/components/ui";
+import { type FeatureKey } from "@/lib/featureAccess";
 
 type Feat = React.ComponentProps<typeof Feather>["name"];
 
@@ -99,6 +101,7 @@ export function FeatureSection({
   tag,
   summary,
   defaultOpen = false,
+  featureKey,
   children,
 }: {
   icon: Feat;
@@ -106,6 +109,8 @@ export function FeatureSection({
   tag?: string;
   summary?: string;
   defaultOpen?: boolean;
+  /** When set, renders a FeatureBadge showing access status for this feature. */
+  featureKey?: FeatureKey;
   children: React.ReactNode;
 }) {
   const c = useColors();
@@ -132,6 +137,7 @@ export function FeatureSection({
         <View style={{ flex: 1 }}>
           <View style={styles.featTitleRow}>
             <Text style={[styles.featTitle, { color: c.ink }]}>{title}</Text>
+            {featureKey ? <FeatureBadge featureKey={featureKey} /> : null}
             {tag ? (
               <View style={[styles.featTag, { borderColor: c.borderStrong }]}>
                 <Text style={[styles.featTagText, { color: c.secondary }]}>{tag}</Text>

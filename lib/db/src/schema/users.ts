@@ -1,4 +1,4 @@
-import { pgTable, pgEnum, uuid, text, date, integer, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, pgEnum, uuid, text, date, integer, timestamp, boolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -19,10 +19,13 @@ export const userRoleEnum = pgEnum("user_role", USER_ROLES);
 
 // Subscription tiers / entitlement levels. "free" is the implicit default and is
 // NOT a paid Stripe product; Athlete and Longevity are Stripe subscriptions whose
-// product metadata carries `tier`. The entitlement column is a denormalized cache
-// of the user's currently active Stripe subscription tier — Stripe (via the synced
-// `stripe` schema, kept fresh by webhooks) remains the source of truth.
-export const ENTITLEMENT_TIERS = ["free", "athlete", "longevity"] as const;
+// product metadata carries `tier`. The "demo" tier is a super-tier for the demo
+// account (demo@foodloop.life) that grants access to all features without a real
+// payment. The entitlement column is a denormalized cache of the user's currently
+// active Stripe subscription tier — Stripe (via the synced `stripe` schema, kept
+// fresh by webhooks) remains the source of truth. For demo accounts, the
+// isDemoAccount flag is the source of truth.
+export const ENTITLEMENT_TIERS = ["free", "athlete", "longevity", "demo"] as const;
 export type EntitlementTier = (typeof ENTITLEMENT_TIERS)[number];
 
 export const usersTable = pgTable("users", {
@@ -52,6 +55,23 @@ export const usersTable = pgTable("users", {
   storeEntitlementExpiresAt: timestamp("store_entitlement_expires_at", {
     withTimezone: true,
   }),
+  /**
+   * Demo account flag. When true, reconcileEntitlement short-circuits and
+   * returns "demo" immediately, bypassing all Stripe/RevenueCat checks.
+   * The demo account (demo@foodloop.life) has this set to true.
+   */
+  isDemoAccount: boolean("is_demo_account").notNull().default(false),
+  /**
+   * Trial entitlement tier. When set together with trialEndsAt in the future,
+   * reconcileEntitlement returns this tier until the trial expires.
+   * After expiry the user reverts to their base Stripe/store-derived tier.
+   */
+  trialTier: text("trial_tier"),
+  /**
+   * When the trial ends. Set by POST /api/billing/start-trial. Only honoured
+   * when trialTier is also set and the timestamp is in the future.
+   */
+  trialEndsAt: timestamp("trial_ends_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

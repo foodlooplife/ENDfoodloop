@@ -16,4 +16,5 @@ export const EntitlementTier = {
   free: 'free',
   athlete: 'athlete',
   longevity: 'longevity',
+  demo: 'demo',
 } as const;

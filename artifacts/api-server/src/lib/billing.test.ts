@@ -102,7 +102,7 @@ vi.mock("./logger", () => ({
 // Imports after mocks
 // ---------------------------------------------------------------------------
 
-import { reconcileEntitlement, requireEntitlement } from "./billing";
+import { reconcileEntitlement, reconcileEntitlementFromStripe, requireEntitlement } from "./billing";
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -134,6 +134,9 @@ function makeStaleAthleteUser() {
     storeEntitlementExpiresAt: null,
     createdAt: new Date(),
     updatedAt: new Date(),
+    isDemoAccount: false,
+    trialTier: null,
+    trialEndsAt: null,
   };
 }
 
@@ -176,6 +179,9 @@ function makeCancellingAthleteUser() {
     storeEntitlementExpiresAt: null,
     createdAt: new Date(),
     updatedAt: new Date(),
+    isDemoAccount: false,
+    trialTier: null,
+    trialEndsAt: null,
   };
 }
 
@@ -452,6 +458,9 @@ function makeExpiredStoreUser() {
     storeEntitlementExpiresAt: new Date(Date.now() - 24 * 60 * 60 * 1000), // yesterday
     createdAt: new Date(),
     updatedAt: new Date(),
+    isDemoAccount: false,
+    trialTier: null,
+    trialEndsAt: null,
   };
 }
 
@@ -504,5 +513,157 @@ describe("requireEntitlement('athlete') — expired store entitlement", () => {
 
     expect(res.status).toBe(402);
     expect(res.body.error).toBe("upgrade_required");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Fixtures: demo account + active trial
+// ---------------------------------------------------------------------------
+
+function makeDemoUser() {
+  return {
+    id: "user-demo",
+    clerkUserId: "clerk-demo",
+    email: "demo@example.com",
+    name: "Demo User",
+    entitlement: "free" as EntitlementTier,
+    role: "user" as const,
+    dateOfBirth: null,
+    gender: null,
+    height: null,
+    timezone: null,
+    country: null,
+    stripeCustomerId: null,
+    stripeSubscriptionId: null,
+    storeEntitlement: null,
+    storeEntitlementExpiresAt: null,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    isDemoAccount: true,
+    trialTier: null,
+    trialEndsAt: null,
+  };
+}
+
+function makeActiveTrialUser() {
+  return {
+    id: "user-trial",
+    clerkUserId: "clerk-trial",
+    email: "trial@example.com",
+    name: "Trial User",
+    entitlement: "free" as EntitlementTier,
+    role: "user" as const,
+    dateOfBirth: null,
+    gender: null,
+    height: null,
+    timezone: null,
+    country: null,
+    stripeCustomerId: null,
+    stripeSubscriptionId: null,
+    storeEntitlement: null,
+    storeEntitlementExpiresAt: null,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    isDemoAccount: false,
+    trialTier: "athlete",
+    trialEndsAt: new Date(Date.now() + 6 * 24 * 60 * 60 * 1000), // 6 days from now
+  };
+}
+
+function makeExpiredTrialUser() {
+  return {
+    ...makeActiveTrialUser(),
+    id: "user-trial-expired",
+    clerkUserId: "clerk-trial-expired",
+    trialEndsAt: new Date(Date.now() - 60 * 1000), // 1 minute ago
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Tests: demo account — reconcileEntitlement
+// ---------------------------------------------------------------------------
+
+describe("reconcileEntitlement — demo account", () => {
+  it("returns 'demo' for a demo user regardless of Stripe", async () => {
+    const user = makeDemoUser();
+
+    const tier = await reconcileEntitlement(user);
+
+    expect(tier).toBe("demo");
+  });
+
+  it("writes 'demo' to the DB row when it was stale", async () => {
+    const user = makeDemoUser();
+
+    await reconcileEntitlement(user);
+
+    const { db } = await import("@workspace/db");
+    expect(db.update).toHaveBeenCalled();
+    expect(vi.mocked(dbUpdateChain.set)).toHaveBeenCalledWith(
+      expect.objectContaining({ entitlement: "demo" }),
+    );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Tests: demo account — reconcileEntitlementFromStripe (sync path)
+// ---------------------------------------------------------------------------
+
+describe("reconcileEntitlementFromStripe — demo account", () => {
+  it("short-circuits before calling Stripe and returns 'demo'", async () => {
+    const user = makeDemoUser();
+
+    const tier = await reconcileEntitlementFromStripe(user);
+
+    expect(tier).toBe("demo");
+  });
+
+  it("does not attempt live Stripe API calls for demo users", async () => {
+    const user = makeDemoUser();
+
+    await reconcileEntitlementFromStripe(user);
+
+    // stripeSchemaReady / activeSubscriptionForCustomer would use dbExecuteMock
+    // — it must NOT have been called for the demo short-circuit path.
+    expect(dbExecuteMock).not.toHaveBeenCalled();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Tests: active trial — reconcileEntitlement
+// ---------------------------------------------------------------------------
+
+describe("reconcileEntitlement — active trial", () => {
+  it("returns the trial tier when trial is active and Stripe is empty", async () => {
+    const user = makeActiveTrialUser();
+
+    const tier = await reconcileEntitlement(user);
+
+    expect(tier).toBe("athlete");
+  });
+
+  it("returns 'free' when trial has expired", async () => {
+    const user = makeExpiredTrialUser();
+
+    const tier = await reconcileEntitlement(user);
+
+    expect(tier).toBe("free");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Tests: active trial — reconcileEntitlementFromStripe (sync path)
+// ---------------------------------------------------------------------------
+
+describe("reconcileEntitlementFromStripe — active trial preserved during sync", () => {
+  it("falls back to reconcileEntitlement (preserves trial) when Stripe is not configured", async () => {
+    // isStripeConfigured() is mocked to return false and user has no stripeCustomerId,
+    // so reconcileEntitlementFromStripe delegates to reconcileEntitlement which
+    // picks up the active trial.
+    const user = makeActiveTrialUser();
+
+    const tier = await reconcileEntitlementFromStripe(user);
+
+    expect(tier).toBe("athlete");
   });
 });

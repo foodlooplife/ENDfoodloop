@@ -5,8 +5,17 @@ import { StyleSheet, Text, View } from "react-native";
 import { useColors } from "@/hooks/useColors";
 import { ScoreDriver } from "@/lib/types";
 import { shadow, withAlpha } from "./ui";
+import { FeatureBadge } from "./FeatureBadge";
+import { type FeatureKey } from "@/lib/featureAccess";
 
-export function DriverCard({ driver }: { driver: ScoreDriver }) {
+export function DriverCard({
+  driver,
+  featureKey,
+}: {
+  driver: ScoreDriver;
+  /** When set, renders a tier badge showing access requirements for deeper analysis. */
+  featureKey?: FeatureKey;
+}) {
   const c = useColors();
   const positive = driver.direction === "positive";
   const color = positive ? c.green : c[driver.pillar];
@@ -39,6 +48,11 @@ export function DriverCard({ driver }: { driver: ScoreDriver }) {
       <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary, marginTop: 8, lineHeight: 19 }}>
         {driver.explanation}
       </Text>
+      {featureKey ? (
+        <View style={{ marginTop: 8 }}>
+          <FeatureBadge featureKey={featureKey} />
+        </View>
+      ) : null}
       {driver.recommendedAction ? (
         <View style={[styles.action, { backgroundColor: c.backgroundAlt }]}>
           <Feather name="arrow-right-circle" size={14} color={c.indigo} />

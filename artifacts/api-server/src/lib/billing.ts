@@ -43,13 +43,19 @@ interface ActiveSubRow {
 }
 
 function isEntitlementTier(value: string | null): value is EntitlementTier {
-  return value === "free" || value === "athlete" || value === "longevity";
+  return (
+    value === "free" ||
+    value === "athlete" ||
+    value === "longevity" ||
+    value === "demo"
+  );
 }
 
 const TIER_RANK: Record<EntitlementTier, number> = {
   free: 0,
   athlete: 1,
   longevity: 2,
+  demo: 3,
 };
 
 function higherTier(a: EntitlementTier, b: EntitlementTier): EntitlementTier {
@@ -444,15 +450,38 @@ export async function handleRevenueCatWebhook(
  * every request: it short-circuits when Stripe is not configured / has no
  * customer, and only writes when something actually changed.
  *
- * The effective tier is the higher of:
- *   • The Stripe-derived tier (from the webhook-synced local `stripe` schema)
- *   • The store-derived tier (from cached `storeEntitlement`, after lazy expiry
- *     check — expired entries are cleared and treated as "free")
+ * Resolution order (highest wins):
+ *   0. Demo account flag → always "demo" (bypasses all payment checks)
+ *   1. Active trial (trialTier + trialEndsAt in the future)
+ *   2. Stripe-derived tier (from the webhook-synced local `stripe` schema)
+ *   3. Store-derived tier (from cached `storeEntitlement`, after lazy expiry)
  */
 export async function reconcileEntitlement(
   user: User,
 ): Promise<EntitlementTier> {
-  // 1. Lazy store-entitlement expiry check (no external call).
+  // 0. Demo account short-circuit — no payment checks required.
+  if (user.isDemoAccount) {
+    if (user.entitlement !== "demo") {
+      await db
+        .update(usersTable)
+        .set({ entitlement: "demo" })
+        .where(eq(usersTable.id, user.id));
+    }
+    return "demo";
+  }
+
+  // 1. Active trial check.
+  let trialTier: EntitlementTier = "free";
+  if (
+    user.trialTier &&
+    isEntitlementTier(user.trialTier) &&
+    user.trialEndsAt !== null &&
+    user.trialEndsAt > new Date()
+  ) {
+    trialTier = user.trialTier as EntitlementTier;
+  }
+
+  // 2. Lazy store-entitlement expiry check (no external call).
   const storeTier = await lazyCheckStoreEntitlement(user);
 
   // 2. Stripe-derived tier.
@@ -481,8 +510,8 @@ export async function reconcileEntitlement(
       .where(eq(usersTable.id, user.id));
   }
 
-  // 3. Effective tier = highest of the two sources.
-  const effectiveTier = higherTier(stripeTier, storeTier);
+  // 3. Effective tier = highest of all sources (trial, Stripe, store).
+  const effectiveTier = [stripeTier, storeTier, trialTier].reduce(higherTier);
 
   // 4. Denormalize onto the users row only when something changed.
   if (user.entitlement !== effectiveTier) {
@@ -509,6 +538,17 @@ export async function reconcileEntitlement(
 export async function reconcileEntitlementFromStripe(
   user: User,
 ): Promise<EntitlementTier> {
+  // 0. Demo account — same short-circuit as reconcileEntitlement.
+  if (user.isDemoAccount) {
+    if (user.entitlement !== "demo") {
+      await db
+        .update(usersTable)
+        .set({ entitlement: "demo" })
+        .where(eq(usersTable.id, user.id));
+    }
+    return "demo";
+  }
+
   if (!user.stripeCustomerId || !isStripeConfigured()) {
     return reconcileEntitlement(user);
   }
@@ -573,9 +613,20 @@ export async function reconcileEntitlementFromStripe(
         .where(eq(usersTable.id, user.id));
     }
 
-    // Merge with the store-side tier (lazy expiry check).
+    // 1. Active trial tier (same logic as reconcileEntitlement).
+    let trialTier: EntitlementTier = "free";
+    if (
+      user.trialTier &&
+      isEntitlementTier(user.trialTier) &&
+      user.trialEndsAt !== null &&
+      user.trialEndsAt > new Date()
+    ) {
+      trialTier = user.trialTier as EntitlementTier;
+    }
+
+    // Merge Stripe + store + trial — highest tier wins.
     const storeTier = await lazyCheckStoreEntitlement(user);
-    const effectiveTier = higherTier(stripeTier, storeTier);
+    const effectiveTier = [stripeTier, storeTier, trialTier].reduce(higherTier);
 
     if (user.entitlement !== effectiveTier) {
       await db
@@ -814,7 +865,9 @@ export function requireEntitlement(
     try {
       const tier = await reconcileEntitlement(user);
       req.dbUser = { ...user, entitlement: tier };
-      if (!tiers.includes(tier)) {
+      // "demo" tier bypasses all entitlement gates (rank 3 > all paid tiers).
+      const allowed = tier === "demo" || tiers.includes(tier);
+      if (!allowed) {
         res.status(402).json({
           error: "upgrade_required",
           message: `Diese Funktion erfordert ein Abo: ${tiers.join(" oder ")}.`,

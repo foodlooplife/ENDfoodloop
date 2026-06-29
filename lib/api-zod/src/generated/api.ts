@@ -375,9 +375,9 @@ export const RegisterPushTokenResponse = zod.object({
  */
 export const GetBillingPlansResponse = zod.object({
   "configured": zod.boolean().describe('Whether the Stripe integration is connected in this environment'),
-  "currentTier": zod.enum(['free', 'athlete', 'longevity']).describe('Subscription entitlement tier'),
+  "currentTier": zod.enum(['free', 'athlete', 'longevity', 'demo']).describe('Subscription entitlement tier'),
   "plans": zod.array(zod.object({
-  "tier": zod.enum(['free', 'athlete', 'longevity']).describe('Subscription entitlement tier'),
+  "tier": zod.enum(['free', 'athlete', 'longevity', 'demo']).describe('Subscription entitlement tier'),
   "name": zod.string(),
   "description": zod.string().nullish(),
   "prices": zod.array(zod.object({
@@ -398,10 +398,10 @@ export const GetBillingPlansResponse = zod.object({
  */
 export const GetBillingSubscriptionResponse = zod.object({
   "configured": zod.boolean(),
-  "currentTier": zod.enum(['free', 'athlete', 'longevity']).describe('Subscription entitlement tier'),
+  "currentTier": zod.enum(['free', 'athlete', 'longevity', 'demo']).describe('Subscription entitlement tier'),
   "subscription": zod.object({
   "subscriptionId": zod.string(),
-  "tier": zod.enum(['free', 'athlete', 'longevity']).describe('Subscription entitlement tier'),
+  "tier": zod.enum(['free', 'athlete', 'longevity', 'demo']).describe('Subscription entitlement tier'),
   "status": zod.string().nullish(),
   "priceId": zod.string().nullish(),
   "currentPeriodEnd": zod.number().nullish().describe('Unix timestamp (seconds) when the current period ends'),
@@ -537,9 +537,9 @@ export const GrantConsentResponse = zod.object({
  */
 export const SyncBillingEntitlementResponse = zod.object({
   "configured": zod.boolean().describe('Whether the Stripe integration is connected in this environment'),
-  "currentTier": zod.enum(['free', 'athlete', 'longevity']).describe('Subscription entitlement tier'),
+  "currentTier": zod.enum(['free', 'athlete', 'longevity', 'demo']).describe('Subscription entitlement tier'),
   "plans": zod.array(zod.object({
-  "tier": zod.enum(['free', 'athlete', 'longevity']).describe('Subscription entitlement tier'),
+  "tier": zod.enum(['free', 'athlete', 'longevity', 'demo']).describe('Subscription entitlement tier'),
   "name": zod.string(),
   "description": zod.string().nullish(),
   "prices": zod.array(zod.object({
@@ -1151,7 +1151,7 @@ export const CompleteRecommendationResponse = zod.object({
  * @summary Premium AI Coach daily summary (Athlete+)
  */
 export const GetCoachSummaryResponse = zod.object({
-  "tier": zod.enum(['free', 'athlete', 'longevity']).describe('Subscription entitlement tier'),
+  "tier": zod.enum(['free', 'athlete', 'longevity', 'demo']).describe('Subscription entitlement tier'),
   "title": zod.string(),
   "summary": zod.string(),
   "focusLine": zod.string().nullish()
@@ -1168,7 +1168,7 @@ export const GetPillarProtocolParams = zod.object({
 
 export const GetPillarProtocolResponse = zod.object({
   "key": zod.string(),
-  "tier": zod.enum(['free', 'athlete', 'longevity']).describe('Subscription entitlement tier'),
+  "tier": zod.enum(['free', 'athlete', 'longevity', 'demo']).describe('Subscription entitlement tier'),
   "headline": zod.string(),
   "rationale": zod.string(),
   "steps": zod.array(zod.string()),

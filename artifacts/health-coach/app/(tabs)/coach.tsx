@@ -411,7 +411,7 @@ export default function CoachScreen() {
         {empty ? (
           <>
             <UpgradeGate
-              feature="den persönlichen AI-Coach Tageseinstieg"
+              featureKey="ai_coach_daily_plan"
               teaser={
                 <View style={[styles.summaryCard, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
                   <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.secondary, marginBottom: 8, letterSpacing: 0.4 }}>
