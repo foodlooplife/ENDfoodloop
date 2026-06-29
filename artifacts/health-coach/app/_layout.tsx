@@ -6,8 +6,9 @@ import {
   useFonts,
 } from "@expo-google-fonts/inter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Stack } from "expo-router";
+import { Stack, useRouter } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
+import * as Linking from "expo-linking";
 import React, { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
@@ -59,11 +60,41 @@ const proxyUrl = process.env.EXPO_PUBLIC_CLERK_PROXY_URL || undefined;
 
 function RootLayoutNav() {
   const { isLoaded, isSignedIn, getToken } = useAuth();
+  const router = useRouter();
 
   // Mobile-only: attach the Clerk bearer token to every generated API request.
   useEffect(() => {
     setAuthTokenGetter(() => getToken());
   }, [getToken]);
+
+  // Deep-link handler: detect password-reset links containing __clerk_ticket
+  // and navigate to the reset-password screen so users can set a new password.
+  useEffect(() => {
+    function handleUrl({ url }: { url: string }) {
+      try {
+        const parsed = Linking.parse(url);
+        const ticket = parsed.queryParams?.["__clerk_ticket"];
+        if (ticket && typeof ticket === "string") {
+          router.push({
+            pathname: "/(auth)/reset-password" as any,
+            params: { __clerk_ticket: ticket },
+          });
+        }
+      } catch {
+        // Malformed URL — ignore
+      }
+    }
+
+    // Handle URLs received while the app is already running
+    const subscription = Linking.addEventListener("url", handleUrl);
+
+    // Handle the URL that launched the app (cold start from a deep link)
+    Linking.getInitialURL().then((url) => {
+      if (url) handleUrl({ url });
+    });
+
+    return () => subscription.remove();
+  }, [router]);
 
   if (!isLoaded) return null;
 

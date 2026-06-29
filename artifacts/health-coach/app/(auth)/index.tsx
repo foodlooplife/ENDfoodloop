@@ -33,7 +33,7 @@ import { LEGAL_URLS, openLegalUrl } from "@/constants/legal";
 
 WebBrowser.maybeCompleteAuthSession();
 
-type AuthPanel = "welcome" | "signIn" | "signUp";
+type AuthPanel = "welcome" | "signIn" | "signUp" | "forgot" | "resetCode";
 type LoadingState = null | "apple" | "google" | "email" | "demo";
 
 const DEMO_EMAIL = process.env.EXPO_PUBLIC_DEMO_EMAIL ?? "";
@@ -76,12 +76,20 @@ export default function LoginWelcome() {
   const [verifyMode, setVerifyMode] = useState(false);
   const [code, setCode] = useState("");
 
+  // Forgot / reset-password state
+  const [resetEmail, setResetEmail] = useState("");
+  const [resetCode, setResetCode] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [forgotSent, setForgotSent] = useState(false);
+
   const { signIn } = useSignIn();
   const { signUp } = useSignUp();
   const { startSSOFlow } = useSSO();
 
   const passwordRef = useRef<TextInput>(null);
   const nameRef = useRef<TextInput>(null);
+  const newPasswordRef = useRef<TextInput>(null);
 
   // ── Staggered entry animations ─────────────────────────────────────────────
   const logoOpacity = useSharedValue(reduced ? 1 : 0);
@@ -285,6 +293,60 @@ export default function LoginWelcome() {
     }
   }, [signIn, router, setDemoMode, handleSuccess]);
 
+  // ── Forgot password ────────────────────────────────────────────────────────
+  const handleForgot = useCallback(async () => {
+    if (!resetEmail) return;
+    setFormError(null);
+    setLoading("email");
+    try {
+      await signIn.create({ identifier: resetEmail });
+      const { error } = await signIn.resetPasswordEmailCode.sendCode();
+      if (error) {
+        setFormError(mapClerkError(error));
+        return;
+      }
+      setForgotSent(true);
+      showPanel("resetCode");
+    } catch (err) {
+      setFormError(mapClerkError(err));
+    } finally {
+      setLoading(null);
+    }
+  }, [resetEmail, signIn, showPanel]);
+
+  const handleResetCode = useCallback(async () => {
+    if (!resetCode || !newPassword) return;
+    setFormError(null);
+    setLoading("email");
+    try {
+      const { error: verifyError } = await signIn.resetPasswordEmailCode.verifyCode({
+        code: resetCode,
+      });
+      if (verifyError) {
+        setFormError(mapClerkError(verifyError));
+        return;
+      }
+      const { error: pwError } = await signIn.resetPasswordEmailCode.submitPassword({
+        password: newPassword,
+      });
+      if (pwError) {
+        setFormError(mapClerkError(pwError));
+        return;
+      }
+      await signIn.finalize({
+        navigate: async ({ session, decorateUrl }) => {
+          if (session?.currentTask) return;
+          handleSuccess();
+          router.replace(decorateUrl("/") as any);
+        },
+      });
+    } catch (err) {
+      setFormError(mapClerkError(err));
+    } finally {
+      setLoading(null);
+    }
+  }, [resetCode, newPassword, signIn, handleSuccess, router]);
+
   const busy = loading !== null;
   const isLoadingApple = (loading as string) === "apple";
   const isLoadingGoogle = (loading as string) === "google";
@@ -293,6 +355,8 @@ export default function LoginWelcome() {
   const isWelcome = panel === "welcome";
   const isSignIn = panel === "signIn";
   const isSignUp = panel === "signUp";
+  const isForgot = panel === "forgot";
+  const isResetCode = panel === "resetCode";
 
   return (
     <Animated.View style={[styles.root, bgStyle]}>
@@ -413,6 +477,110 @@ export default function LoginWelcome() {
         </Animated.View>
       )}
 
+      {/* Forgot-password panel */}
+      {(isForgot || isResetCode) && (
+        <Animated.View style={[styles.panelOuter, panelStyle]}>
+          <KeyboardAvoidingView
+            style={{ flex: 1 }}
+            behavior={Platform.OS === "ios" ? "padding" : undefined}
+            keyboardVerticalOffset={0}
+          >
+            <ScrollView
+              contentContainerStyle={[styles.panel, { paddingBottom: insets.bottom + 32 }]}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
+              <View style={styles.panelHeader}>
+                <Pressable
+                  onPress={() => { setForgotSent(false); setResetCode(""); setNewPassword(""); showPanel("signIn"); }}
+                  hitSlop={12}
+                  accessibilityLabel="Zurück zur Anmeldung"
+                  accessibilityRole="button"
+                >
+                  <Feather name="arrow-left" size={20} color="rgba(255,255,255,0.7)" />
+                </Pressable>
+                <Text style={styles.panelTitle}>
+                  {isResetCode ? "Neues Passwort" : "Passwort zurücksetzen"}
+                </Text>
+                <View style={{ width: 20 }} />
+              </View>
+
+              {isForgot && (
+                <>
+                  <Text style={styles.panelSub}>
+                    Gib deine E-Mail-Adresse ein. Wir senden dir einen Code zum Zurücksetzen deines Passworts.
+                  </Text>
+                  <InputField
+                    label="E-Mail-Adresse"
+                    value={resetEmail}
+                    onChangeText={setResetEmail}
+                    placeholder="du@beispiel.de"
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    returnKeyType="done"
+                    onSubmitEditing={handleForgot}
+                    autoFocus
+                  />
+                  {formError ? <Text style={styles.error}>{formError}</Text> : null}
+                  <PrimaryBtn
+                    label="Code senden"
+                    onPress={handleForgot}
+                    loading={isLoadingEmail}
+                    disabled={!resetEmail}
+                    loadingLabel="Sende Code…"
+                  />
+                </>
+              )}
+
+              {isResetCode && (
+                <>
+                  <Text style={styles.panelSub}>
+                    Wir haben dir einen Code an {resetEmail} gesendet. Gib ihn unten ein und wähle ein neues Passwort.
+                  </Text>
+                  <InputField
+                    label="Bestätigungscode"
+                    value={resetCode}
+                    onChangeText={setResetCode}
+                    placeholder="123456"
+                    keyboardType="numeric"
+                    returnKeyType="next"
+                    onSubmitEditing={() => newPasswordRef.current?.focus()}
+                    autoFocus
+                  />
+                  <InputField
+                    ref={newPasswordRef}
+                    label="Neues Passwort"
+                    value={newPassword}
+                    onChangeText={setNewPassword}
+                    placeholder="Mind. 8 Zeichen"
+                    secureTextEntry={!showNewPassword}
+                    returnKeyType="done"
+                    onSubmitEditing={handleResetCode}
+                    rightIcon={showNewPassword ? "eye-off" : "eye"}
+                    onRightIcon={() => setShowNewPassword((v) => !v)}
+                  />
+                  {formError ? <Text style={styles.error}>{formError}</Text> : null}
+                  <PrimaryBtn
+                    label="Passwort speichern"
+                    onPress={handleResetCode}
+                    loading={isLoadingEmail}
+                    disabled={!resetCode || !newPassword}
+                    loadingLabel="Speichere Passwort…"
+                  />
+                  <Pressable
+                    onPress={() => { setForgotSent(false); showPanel("forgot"); }}
+                    style={styles.resendBtn}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.resendText}>Neuen Code anfordern</Text>
+                  </Pressable>
+                </>
+              )}
+            </ScrollView>
+          </KeyboardAvoidingView>
+        </Animated.View>
+      )}
+
       {/* Sign-in / Sign-up sliding panel */}
       {(isSignIn || isSignUp) && (
         <Animated.View style={[styles.panelOuter, panelStyle]}>
@@ -529,6 +697,18 @@ export default function LoginWelcome() {
                     disabled={!email || !password}
                     loadingLabel={isSignIn ? "Melde dich an…" : "Erstelle deinen Loop…"}
                   />
+
+                  {isSignIn && (
+                    <Pressable
+                      onPress={() => { setResetEmail(email); setFormError(null); showPanel("forgot"); }}
+                      style={styles.forgotBtn}
+                      hitSlop={8}
+                      accessibilityRole="button"
+                      accessibilityLabel="Passwort vergessen"
+                    >
+                      <Text style={styles.forgotText}>Passwort vergessen?</Text>
+                    </Pressable>
+                  )}
 
                   <View style={styles.dividerRow}>
                     <View style={styles.divider} />
@@ -972,6 +1152,15 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   resendText: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 14,
+    color: "rgba(255,255,255,0.4)",
+  },
+  forgotBtn: {
+    alignItems: "center",
+    marginTop: 12,
+  },
+  forgotText: {
     fontFamily: "Inter_500Medium",
     fontSize: 14,
     color: "rgba(255,255,255,0.4)",
