@@ -48,6 +48,9 @@ import {
   metabolismFingerprint,
 } from "./pillarEngines";
 import type { Protocol, Trip } from "./types";
+import type { ScoreResult, PillarResult } from "@workspace/score-engine";
+import { generateCoachResponse } from "./coach";
+import { demoPartners } from "./demoData";
 
 // ---------- fixtures ----------
 
@@ -523,4 +526,111 @@ test("sparse/gapped weight logs use calendar-day deltas, not unit steps", () => 
   assert.equal(m.status, "ok");
   assert.ok(Math.abs(m.weeklyRateKg - -0.14) <= 0.02, `~ -0.14 kg/week, got ${m.weeklyRateKg}`);
   assert.ok(Math.abs(m.tdee - 2354) <= 8, `TDEE ≈ 2354 expected, got ${m.tdee}`);
+});
+
+// ============================================================
+// 10. Coach booking chip — partnerId + sessionId integrity
+// ============================================================
+//
+// Whenever buildBaseResponse produces a "Jetzt buchen" chip (kind="route",
+// value="/book?partnerId=X&sessionId=Y"), both ids must resolve to a real
+// entry in demoPartners. This guards against silent mismatches when session
+// data changes (id renames, sessions array reordered, partner removed, etc.).
+
+/** Minimal ScoreResult fixture for Coach tests. */
+function mkScore(recoverScore: number): ScoreResult {
+  const pillar = (key: "recover" | "move" | "fuel" | "mind", score: number): PillarResult => ({
+    key,
+    score,
+    metrics: [],
+  });
+  return {
+    date: "2026-06-28",
+    total: recoverScore,
+    category: recoverScore < 60 ? "Caution" : "Balanced",
+    confidence: 0.85,
+    pillars: {
+      recover: pillar("recover", recoverScore),
+      move: pillar("move", 70),
+      fuel: pillar("fuel", 70),
+      mind: pillar("mind", 70),
+    },
+    drivers: [],
+  };
+}
+
+/**
+ * Parse all book-chip entries from a chips array.
+ * Returns { partnerId, sessionId, value } for each chip whose value is
+ * "/book?partnerId=X&sessionId=Y".
+ */
+function parseBookChips(chips: { kind: string; value: string }[]): Array<{ partnerId: string; sessionId: string; value: string }> {
+  return chips
+    .filter((c) => c.kind === "route" && c.value.startsWith("/book?"))
+    .map((c) => {
+      const params = new URLSearchParams(c.value.slice("/book?".length));
+      return {
+        partnerId: params.get("partnerId") ?? "",
+        sessionId: params.get("sessionId") ?? "",
+        value: c.value,
+      };
+    });
+}
+
+/**
+ * Assert every book chip in `chips` resolves to a real partner + session
+ * in demoPartners. Fails with a descriptive message if either id is missing.
+ */
+function assertBookChipsResolve(chips: { kind: string; value: string }[], label: string): void {
+  const bookChips = parseBookChips(chips);
+  for (const { partnerId, sessionId, value } of bookChips) {
+    assert.ok(partnerId, `[${label}] bookChip missing partnerId: ${value}`);
+    assert.ok(sessionId, `[${label}] bookChip missing sessionId: ${value}`);
+    const partner = demoPartners.find((p) => p.id === partnerId);
+    assert.ok(partner, `[${label}] partnerId "${partnerId}" not found in demoPartners (chip: ${value})`);
+    const session = partner!.sessions.find((s) => s.id === sessionId);
+    assert.ok(session, `[${label}] sessionId "${sessionId}" not found in partner "${partnerId}" sessions (chip: ${value})`);
+  }
+}
+
+test("training+recoverLow bookChip resolves to a real partner and session when a matched recover partner has sessions", () => {
+  const score = mkScore(45); // recover = 45 → recoverLow (< 60)
+  const res = generateCoachResponse("Soll ich heute trainieren?", score, demoPartners);
+
+  // Structural check: all book chips must be resolvable.
+  assertBookChipsResolve(res.chips, "training+recoverLow");
+
+  // Presence check: when at least one recover-pillar matched partner has sessions,
+  // there must be exactly one book chip.
+  const hasMatchedRecoverPartnerWithSessions = demoPartners.some(
+    (p) => p.matchToday && p.pillar === "recover" && p.sessions.length > 0,
+  );
+  if (hasMatchedRecoverPartnerWithSessions) {
+    const bookChips = parseBookChips(res.chips);
+    assert.ok(
+      bookChips.length >= 1,
+      `Expected a bookChip for training+recoverLow when a matched recover partner has sessions, got chips: ${JSON.stringify(res.chips)}`,
+    );
+  }
+});
+
+test("feeling-worse bookChip resolves to a real partner and session when a matched recover partner has sessions", () => {
+  const score = mkScore(45); // recover = 45; feeling-worse intent doesn't gate on recoverLow
+  const res = generateCoachResponse("Ich fühle mich heute schlechter", score, demoPartners);
+
+  // Structural check: all book chips must be resolvable.
+  assertBookChipsResolve(res.chips, "feeling-worse");
+
+  // Presence check: when at least one recover-pillar matched partner has sessions,
+  // there must be a book chip.
+  const hasMatchedRecoverPartnerWithSessions = demoPartners.some(
+    (p) => p.matchToday && p.pillar === "recover" && p.sessions.length > 0,
+  );
+  if (hasMatchedRecoverPartnerWithSessions) {
+    const bookChips = parseBookChips(res.chips);
+    assert.ok(
+      bookChips.length >= 1,
+      `Expected a bookChip for feeling-worse when a matched recover partner has sessions, got chips: ${JSON.stringify(res.chips)}`,
+    );
+  }
 });
