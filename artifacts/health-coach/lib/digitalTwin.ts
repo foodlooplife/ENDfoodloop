@@ -4,7 +4,7 @@
 // data model. No new data sources — everything derives from demo history and
 // today's metrics. All seeded via mulberry32 + hashStr per-date determinism.
 
-import { DayMetrics, PillarKey, ScoreResult } from "./types";
+import { DataSource, DayMetrics, PillarKey, ScoreResult } from "./types";
 import {
   burnoutRisk,
   clamp,
@@ -656,3 +656,78 @@ export const ALL_SCENARIOS: SimulationScenario[] = [
   "more_recovery",
   "longevity_routine",
 ];
+
+// ────────────────────────────────────────────────────────────────────────────
+// Twin Accuracy / Data Completeness
+// ────────────────────────────────────────────────────────────────────────────
+// A small, deterministic "how well can the twin be modeled right now" score.
+// Derived purely from connected data sources (each carries a reliability 0–1)
+// plus today's first-party signals. It NEVER touches the Biological Score — it
+// only communicates data completeness and motivates connecting more sources.
+
+export interface TwinAccuracySignals {
+  checkinToday?: boolean;
+  foodLoggedToday?: boolean;
+  fuelIntakeToday?: boolean;
+  workoutLoggedToday?: boolean;
+}
+
+export type TwinAccuracyLabel = "Basis" | "Gut" | "Sehr gut";
+
+export interface TwinAccuracy {
+  /** 0–100 data-completeness score (higher = twin modeled more precisely). */
+  score: number;
+  label: TwinAccuracyLabel;
+  /** Number of currently connected data sources. */
+  connectedSources: number;
+  /** One safe-language summary line. */
+  summary: string;
+  /** Most reliable not-yet-connected source ("… verbinden"), or null. */
+  nextStep: string | null;
+}
+
+export function computeTwinAccuracy(
+  sources: DataSource[],
+  signals?: TwinAccuracySignals,
+): TwinAccuracy {
+  const connected = sources.filter((s) => s.connected);
+  const connectedSources = connected.length;
+
+  // Smartphone baseline — the app always has step/motion context.
+  const base = 30;
+
+  // Connected-source contribution, weighted by each source's reliability.
+  const sourceScore = clamp(
+    connected.reduce((a, s) => a + s.reliability * 18, 0),
+    0,
+    50,
+  );
+
+  // Today's first-party signals make the current-day model more complete.
+  const signalScore = clamp(
+    (signals?.checkinToday ? 8 : 0) +
+      (signals?.foodLoggedToday ? 6 : 0) +
+      (signals?.workoutLoggedToday ? 5 : 0) +
+      (signals?.fuelIntakeToday ? 3 : 0),
+    0,
+    20,
+  );
+
+  const score = Math.round(clamp(base + sourceScore + signalScore, 0, 100));
+  const label: TwinAccuracyLabel =
+    score >= 78 ? "Sehr gut" : score >= 58 ? "Gut" : "Basis";
+
+  const missing = sources
+    .filter((s) => !s.connected)
+    .sort((a, b) => b.reliability - a.reliability);
+  const nextStep = missing.length ? `${missing[0].name} verbinden` : null;
+
+  const summary =
+    label === "Sehr gut"
+      ? "Dein Zwilling ist sehr genau berechnet — deine wichtigsten Quellen sind verbunden."
+      : label === "Gut"
+        ? "Dein Zwilling ist solide berechnet. Mehr Quellen machen ihn noch genauer."
+        : "Verbinde mehr Datenquellen, damit dein Zwilling dich genauer abbildet.";
+
+  return { score, label, connectedSources, summary, nextStep };
+}

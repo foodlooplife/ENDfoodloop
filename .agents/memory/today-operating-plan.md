@@ -1,27 +1,45 @@
 ---
-name: Today AI operating plan
-description: Today screen is the single deterministic daily plan; the old recommendation cards + plan-done feedback loop were intentionally dropped from Today.
+name: Today / Home screen design
+description: Today is centered on the Digital Twin hero; the operating-plan cards and earlier recommendation cards were intentionally dropped. Score is only visualized, never recomputed here.
 ---
 
-The FoodLoop Today screen is built around one deterministic "Was soll ich heute tun?"
-operating plan (`lib/dailyPlan.ts` → `buildDailyOperatingPlan(day, hist, score, goal)`,
-rendered by `components/OperatingPlan.tsx`).
+The FoodLoop Today/Home screen (`app/(tabs)/index.tsx`) is built around a 2.5D
+**Digital Twin** body model (`components/DigitalTwinHero.tsx`) as the visual
+centerpiece, with the deterministic Biological Score integrated into the body core.
 
-**Rule:** the operating plan must only *compose existing deterministic pillar engines*
-(caffeineModel, recoveryReadiness, loadStatus, trainingCalibration, chronoNutrition,
-cognitiveForecast, dopamineState, supplementIntelligence, mentalNextAction, injuryRisk,
-burnoutRisk, `fuelPlanner.macroTargets`). Never invent new metrics or add integrations —
-the score stays the single source of truth and the plan just orchestrates it.
+**Current Today sections (and ONLY these):** header (logo + date + coach button +
+avatar), greeting + body-status subtitle, `DigitalTwinHero`, "Was hat sich geändert"
+(`computeWhatChanged(history)[0]`), "Beste Aktion heute" (the `buildDailyOperatingPlan`
+pillar row for the limiting pillar), a Quick Actions row, and a Coach shortcut card.
 
-**Why:** the whole product thesis is a genuinely deterministic score that engines only
-*explain*. The load directive comes from `trainingCalibration.capLevel` (1→reduce,
-3→build, else maintain), so it stays consistent with the Move pillar's own calibration.
+**Rule — score is only visualized here, never recomputed.** The Twin core shows
+`score.total`; pillar nodes show `score.pillars[*].score`. `lib/dailyPlan.ts`
+(`buildDailyOperatingPlan`) is still used, but ONLY to derive `limitingPillar` + the
+best-action row — its `OperatingPlan.tsx` rendering is no longer on Today.
+`computeTwinAccuracy(sources, signals)` in `lib/digitalTwin.ts` is a pure
+data-completeness indicator (connected-source reliability + today's first-party
+signals); it must NEVER feed back into the score.
 
-**Decision — dropped from Today (do not re-add as redundant):** the "Fokus heute" card,
-the "Empfohlene Aktionen" horizontal rail, and the checkable `PlanTimeline` were removed
-because the operating plan covers all of it. `plan` / `togglePlanAction` still exist in
-`FoodLoopContext` (untouched) but are no longer surfaced on Today, so the plan-done
-contribution to `scoreImpact` is effectively dormant. The real feedback loop now runs
-through logged meals / workouts / protocols, not plan toggles. If you reintroduce a
-checkable element on Today, wire it to that existing context API rather than adding a
-parallel one.
+**Decision — scoped color override (home hero only).** The app is strictly
+monochrome, but the user explicitly approved a bluish-white glow + VERY sparse
+FoodLoop-orange accents for the Digital Twin hero ONLY. Those tokens live in a local
+`TWIN` const inside `DigitalTwinHero.tsx`. **Do not** add them to
+`constants/colors.ts` and do not let the override leak into any other screen.
+**Why:** keeps the rest of the app monochrome while giving the centerpiece depth.
+
+**Decision — dropped from Today (do not re-add as redundant):** ScoreHeroCard,
+"Fokus heute", "Nächste Schritte", "Deine Supplemente heute", the Shop spotlight
+banner, and the older inline `DigitalTwinCard`. Earlier the "Empfohlene Aktionen"
+rail + checkable `PlanTimeline` were also removed. `plan` / `togglePlanAction` still
+exist in `FoodLoopContext` (untouched) but are not surfaced on Today.
+
+**Motion contract:** Reanimated/SVG/gradient/blur only (no Skia/Three.js). The hero
+honors `useReducedMotion` (animations snap static) and gives every SVG Defs id a
+`useId`-unique suffix. Tap zones are absolute `Pressable` overlays inside the same
+breathing-scaled `Animated.View` as the SVG, so taps stay aligned under the
+breathing transform.
+
+`/digital-twin` detail screen (`app/digital-twin/index.tsx`) and its
+`components/DigitalTwinFigure.tsx` are a SEPARATE surface — the home rebuild left
+them untouched. Don't conflate `DigitalTwinHero` (home) with `DigitalTwinFigure`
+(detail/inline).
