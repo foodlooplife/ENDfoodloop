@@ -28,7 +28,7 @@ const MONO_STYLES = [
 ];
 
 function mapsKey(): string | undefined {
-  return process.env["GOOGLE_MAPS_API_KEY"];
+  return process.env["GOOGLE_API_KEY"] ?? process.env["GOOGLE_MAPS_API_KEY"];
 }
 
 function clampInt(value: unknown, min: number, max: number, fallback: number): number {
