@@ -33,7 +33,10 @@ const MIGRATIONS: Array<{ id: string; sql: string }> = [
   {
     id: "0010_articles",
     sql: `
-      CREATE TYPE IF NOT EXISTS "article_status" AS ENUM ('draft', 'published', 'rejected');
+      DO $$ BEGIN
+        CREATE TYPE "article_status" AS ENUM ('draft', 'published', 'rejected');
+      EXCEPTION WHEN duplicate_object THEN NULL;
+      END $$;
 
       CREATE TABLE IF NOT EXISTS "articles" (
         "id"                    UUID PRIMARY KEY DEFAULT gen_random_uuid(),

@@ -3,10 +3,16 @@ set -euo pipefail
 
 pnpm install --frozen-lockfile
 
-# Apply any schema changes to the development database using push-force, which
-# skips the interactive TTY confirmation prompt that plain "push" requires.
-# Fail loudly if the push fails so schema drift is caught immediately.
-pnpm --filter db push-force
+# Apply pending schema migrations to the development database using the
+# idempotent migration runner (the same runAppMigrations the api-server runs at
+# startup). Source of truth for the schema is lib/db/src/runMigrations.ts.
+#
+# This replaces `drizzle-kit push --force`, which was both INTERACTIVE (it hits
+# a TTY rename/schema-conflict prompt that --force does NOT bypass, so it hung
+# and timed out in the no-stdin post-merge context) and DANGEROUS (--force
+# auto-accepts destructive column/table drops). The migration runner is fully
+# non-interactive and additive-only (IF NOT EXISTS), so it is safe to re-run.
+pnpm --filter @workspace/db run migrate
 
 # --- GitHub Sync ---
 # Pushes the current branch to beneebraun/FOODLOOP26 on GitHub.
