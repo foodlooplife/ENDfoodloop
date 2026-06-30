@@ -1,0 +1,315 @@
+Genau — dann sollte der **AI Coach nicht auf dem Home Screen**, sondern **direkt im Digital-Twin-Screen unter dem 3D-Modell** sitzen. So bleibt der Digital Twin der Fokus und der Chatbot wird zur erklärenden Ebene darunter.
+
+Passe den **Digital Twin Screen** in FoodLoop so an, dass der **AI Coach direkt unter dem Digital Twin Modell** integriert wird.
+
+Wichtig: Der AI Coach soll nicht primär auf dem Home Screen angezeigt werden. Er gehört in den eigenen **Digital Twin Screen** und sitzt dort direkt unter der großen 3D-Darstellung des Körpers.
+
+Der Digital Twin zeigt den Körperzustand visuell.
+Der AI Coach erklärt darunter, was dieser Zustand bedeutet.
+
+## 1. Screen-Struktur
+
+Der Digital Twin Screen soll folgendermaßen aufgebaut sein:
+
+### Oben: Header
+
+* Zurück-Button
+* Titel: **Digital Twin**
+* kleines Info-Icon
+* optional: Datenquellen-/Sync-Status
+
+Beispiel:
+
+**Digital Twin**
+**Your living body model**
+
+### Mitte: 3D Digital Twin
+
+Im Zentrum des oberen Screen-Bereichs steht der große 3D Digital Twin.
+
+Er zeigt:
+
+* echten menschlichen Körper als holografisches 3D-Modell
+* Biological Score im Core-/Brustbereich
+* aktuellen Status
+* Pillar-Verbindungen
+* dezente medizinische Daten-Overlays
+* ruhige Scan-Animation
+* Health-Core Glow
+
+Beispiel im Körper:
+
+**82**
+**Biological Score**
+**Balanced**
+
+### Direkt darunter: AI Coach Bereich
+
+Unter dem Digital Twin erscheint ein eigener Bereich:
+
+**Ask your Digital Twin**
+
+oder:
+
+**Talk to your Twin**
+
+Dieser Bereich ist der Chatbot-Zugang.
+
+Er soll so wirken, als würde der Nutzer direkt mit seinem digitalen Körpermodell sprechen.
+
+## 2. AI Coach Platzierung
+
+Der AI Coach darf nicht wie ein separater Chat wirken, sondern muss visuell direkt mit dem Digital Twin verbunden sein.
+
+Position:
+
+* direkt unter dem 3D-Modell
+* oberhalb der weiteren Analysen
+* als hochwertige Glassmorphism-Karte
+* mit leichter visueller Verbindung zum Körpermodell
+* optional mit dünner Lichtlinie vom Health-Core zur Chat-Karte
+
+Die Reihenfolge im Digital Twin Screen:
+
+1. Header
+2. 3D Digital Twin Modell
+3. Biological Score im Körper
+4. Pillar-Status rund um den Körper
+5. **AI Coach / Ask your Twin Bereich**
+6. What changed today
+7. Pillar Impact
+8. Simulations
+9. Timeline
+10. Deep Health Report
+
+## 3. AI Coach Design
+
+Der Coach-Bereich soll sehr hochwertig aussehen.
+
+Design:
+
+* dunkle transparente Glas-Karte
+* abgerundete Ecken
+* dezenter blauer Glow
+* leichte Hologramm-Linie
+* keine normale WhatsApp-Optik
+* keine klassische Chat-App-Optik
+* modern wie ein Health-OS
+* minimalistisch und premium
+
+Beispielkarte:
+
+**Ask your Digital Twin**
+
+“Your Digital Twin can explain your score, recovery, training readiness and today’s best action.”
+
+Input-Feld:
+
+**Ask what your body needs today…**
+
+Quick Questions darunter:
+
+* Why did my score change?
+* Can I train hard today?
+* Explain my recovery
+* What should I do now?
+* How can I improve sleep?
+* What is my biggest lever?
+
+## 4. Chat-Verhalten
+
+Wenn der Nutzer eine Frage stellt, öffnet sich kein komplett fremder Chat-Screen, sondern zuerst eine **Bottom Sheet Chat Experience** über dem Digital Twin Screen.
+
+Verhalten:
+
+* Nutzer tippt in das Eingabefeld
+* ein halbhohes Chat-Bottom-Sheet fährt hoch
+* Digital Twin bleibt im Hintergrund sichtbar
+* Coach antwortet mit Bezug auf den aktuellen Twin Context
+* Nutzer kann das Sheet hochziehen für Vollbild-Chat
+* Nutzer kann es wieder minimieren und sieht erneut den Twin
+
+So bleibt klar:
+
+Der Chatbot gehört zum Digital Twin.
+
+## 5. Verbindung zwischen Coach und Digital Twin
+
+Der AI Coach muss immer mit dem aktuellen Digital Twin Context arbeiten.
+
+Bei jeder Frage werden folgende Daten mitgegeben:
+
+* Biological Score
+* aktueller Twin Status
+* Fuel Score
+* Move Score
+* Recover Score
+* Mind Score
+* stärkster Treiber des Tages
+* Schlaftrend
+* HRV-Trend
+* Ruhepuls-Trend
+* Trainingsbelastung
+* Stress-Check-in
+* Ernährungstrend
+* heutige Empfehlung
+* Datenvollständigkeit
+* Confidence Score
+* Safety Flags
+
+Der Coach darf keine Daten erfinden. Wenn Daten fehlen, sagt er klar, welche Daten fehlen.
+
+## 6. Beispiel im Digital Twin Screen
+
+Unter dem 3D-Modell steht:
+
+**Ask your Digital Twin**
+
+“Your body is balanced today, but recovery needs attention. Ask why, or let FoodLoop guide your next action.”
+
+Quick Questions:
+
+* Why is recovery low?
+* Should I train today?
+* What changed overnight?
+* What should I eat today?
+
+Wenn der Nutzer fragt:
+
+**“Should I train hard today?”**
+
+Antwort:
+
+“Today is better suited for low-intensity movement. Your Digital Twin shows that recovery is below your usual baseline. Sleep was shorter than normal and HRV is trending down, while your training load has increased this week.
+
+A 30–40 minute Zone 2 session or mobility would be a better fit today than intervals.”
+
+Buttons:
+
+* Start Zone 2
+* Open Recover
+* Adjust Training Plan
+* Ask follow-up
+
+## 7. Coach als erklärende Ebene
+
+Der AI Coach soll nicht nur allgemein antworten, sondern genau den Digital Twin erklären.
+
+Er soll erklären können:
+
+* warum der Biological Score so ist
+* welcher Pillar den Score am stärksten beeinflusst
+* warum ein Körperbereich leuchtet
+* warum Recover Aufmerksamkeit braucht
+* warum Move stark ist
+* wie Fuel den heutigen Zustand beeinflusst
+* wie Mind und Stress den Körper verändern
+* was der Nutzer heute konkret tun sollte
+* wie der Twin genauer wird
+
+Beispiel:
+
+“Your Recover pillar is highlighted because your HRV is below baseline and your sleep duration was shorter than usual. This does not mean something is wrong, but your body may benefit from lower intensity today.”
+
+## 8. UI-Zustände
+
+Baue folgende Zustände für den Coach-Bereich:
+
+### Default State
+
+Zeigt Erklärung und Quick Questions.
+
+### Active Chat State
+
+Bottom Sheet mit Chatverlauf.
+
+### Voice State
+
+Nutzer kann per Sprache mit dem Digital Twin sprechen.
+
+Button:
+
+**Speak to your Twin**
+
+### Loading State
+
+Während Antwort generiert wird:
+
+* kleine pulsierende Lichtlinie vom Digital Twin zur Coach-Karte
+* Text: “Reading your Twin data…”
+
+### Missing Data State
+
+Wenn Daten fehlen:
+
+“Your Digital Twin needs more data to answer this accurately. Connect Apple Health or complete today’s check-in.”
+
+### Safety State
+
+Bei medizinisch sensiblen Fragen:
+
+“FoodLoop can help you understand wellness patterns, but it cannot diagnose symptoms. If you have pain, dizziness, chest pressure or unusual symptoms, please seek medical advice.”
+
+## 9. Technische Komponenten
+
+Erstelle folgende Komponenten:
+
+* DigitalTwinScreen
+* DigitalTwin3DModel
+* BiologicalScoreCore
+* PillarStatusOverlay
+* AskYourTwinCard
+* TwinCoachInput
+* TwinCoachQuickQuestions
+* TwinCoachBottomSheet
+* TwinCoachMessageBubble
+* TwinCoachActionButtons
+* TwinContextProvider
+* TwinCoachSafetyLayer
+* TwinCoachVoiceInput
+
+## 10. Datenfluss
+
+Der Datenfluss soll so funktionieren:
+
+1. Nutzer öffnet den Digital Twin Screen.
+2. App lädt den aktuellen Digital Twin Context.
+3. 3D-Modell zeigt Score, Status und Pillar-Zustand.
+4. Unter dem Modell erscheint “Ask your Digital Twin”.
+5. Nutzer stellt eine Frage.
+6. Frage + aktueller Twin Context werden an den AI Coach gesendet.
+7. Safety Layer prüft die Anfrage.
+8. Coach antwortet datenbasiert.
+9. Antwort erscheint im Bottom Sheet.
+10. Nutzer kann eine empfohlene Aktion direkt ausführen.
+11. Aktion aktualisiert den Digital Twin.
+
+## 11. Screen-Hierarchie
+
+Der Digital Twin Screen soll nicht überladen sein.
+
+Wichtigste Hierarchie:
+
+1. Visueller Körper
+2. Biological Score
+3. AI Coach direkt darunter
+4. Tageserklärung
+5. Detailanalysen
+
+Der Coach ersetzt nicht die Analyse, sondern macht sie verständlich.
+
+## 12. Zielbild
+
+Der Nutzer soll im Digital Twin Screen erleben:
+
+**Oben sehe ich meinen Körper.
+Darunter kann ich mit ihm sprechen.**
+
+Das ist die zentrale Produktlogik:
+
+* Digital Twin = visuelles Körpermodell
+* AI Coach = Stimme des Körpermodells
+* Insights = datenbasierte Erklärung
+* Actions = konkrete Handlung
+
+Baue den AI Coach deshalb nicht als normalen Chatbot und nicht als Home-Screen-Element, sondern als direkt integrierte Kommunikationsschicht unter dem Digital Twin im eigenen Digital-Twin-Screen.

@@ -31,6 +31,8 @@ import Animated, { FadeIn } from "react-native-reanimated";
 import Svg, { Line, Path, Polyline } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { AskYourTwinCard } from "@/components/twin/AskYourTwinCard";
+import { TwinCoachBottomSheet } from "@/components/twin/TwinCoachBottomSheet";
 import { DigitalTwinBody } from "@/components/DigitalTwinBody";
 import { tapFeedback, withAlpha } from "@/components/ui";
 import { useFoodLoop } from "@/context/FoodLoopContext";
@@ -224,7 +226,7 @@ function SubTabBar({ active, onChange }: { active: Tab; onChange: (t: Tab) => vo
 // ─────────────────────────────────────────────────────────────────────────────
 // Tab: Home
 // ─────────────────────────────────────────────────────────────────────────────
-function HomeTab() {
+function HomeTab({ onAsk }: { onAsk: (q: string) => void }) {
   const c = useColors();
   const { today, history, score, healthProfile } = useFoodLoop();
 
@@ -294,6 +296,13 @@ function HomeTab() {
           }}
         />
       </View>
+
+      {/* AI Coach card — visual bridge between the body and the chat */}
+      <AskYourTwinCard
+        limitingPillar={limitingPillar}
+        statusKey={status.key}
+        onAsk={onAsk}
+      />
 
       {/* Status card — sits clearly below the body, never over it */}
       <View
@@ -1103,8 +1112,11 @@ export default function DigitalTwinScreen() {
   const params = useLocalSearchParams<{ tab?: Tab }>();
   const [tab, setTab] = useState<Tab>((params.tab as Tab) || "home");
 
-  const { consents, toggleConsent } = useFoodLoop();
+  const { consents, toggleConsent, score } = useFoodLoop();
   const hasConsent = useMemo(() => digitalTwinConsentGranted(consents), [consents]);
+
+  // Twin Coach sheet state
+  const [coachQuestion, setCoachQuestion] = useState<string | null>(null);
 
   function enableConsent() {
     // Only toggle if currently off; guard prevents double-toggle
@@ -1184,13 +1196,23 @@ export default function DigitalTwinScreen() {
         <>
           <SubTabBar active={tab} onChange={setTab} />
           <View style={{ flex: 1 }}>
-            {tab === "home" && <HomeTab />}
+            {tab === "home" && <HomeTab onAsk={(q) => setCoachQuestion(q)} />}
             {tab === "system" && <SystemTab />}
             {tab === "timeline" && <TimelineTab />}
             {tab === "changes" && <ChangesTab />}
             {tab === "simulations" && <SimulationsTab />}
           </View>
         </>
+      )}
+
+      {/* Twin Coach bottom sheet — overlays the whole screen when a question is asked */}
+      {coachQuestion !== null && (
+        <TwinCoachBottomSheet
+          initialQuestion={coachQuestion}
+          onClose={() => setCoachQuestion(null)}
+          score={score}
+          consents={consents}
+        />
       )}
     </View>
   );
