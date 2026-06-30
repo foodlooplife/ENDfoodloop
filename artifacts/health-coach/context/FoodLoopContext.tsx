@@ -20,6 +20,7 @@ import {
 import { showToast } from "@/components/StatusToast";
 import { buildWidgetSnapshot } from "@/lib/widgetSnapshot";
 import { readPendingCheckin, writeWidgetSnapshot } from "@/modules/WidgetBridge";
+import { mergePendingWatchCheckin } from "@/lib/watchCheckinUtils";
 import {
   analyticsConsentGranted,
   toggleConsentBlock,
@@ -1300,19 +1301,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const applyPendingWatchCheckin = useCallback(async () => {
     const pending = await readPendingCheckin();
     if (!pending) return;
-    const clamp = (n: number) => Math.max(1, Math.min(5, Math.round(n)));
     const todayDate = baseHistory[baseHistory.length - 1].date;
-    const base = checkin && checkin.date === todayDate ? checkin : null;
-    const next: DailyCheckin = {
-      date: todayDate,
-      recovery: clamp(pending.recovery),
-      soreness: base?.soreness ?? 3,
-      stress: base?.stress ?? 3,
-      mood: clamp(pending.mood),
-      focus: base?.focus ?? 3,
-      breathwork: base?.breathwork ?? false,
-      at: pending.at || Date.now(),
-    };
+    const next = mergePendingWatchCheckin(pending, checkin, todayDate);
     setCheckin(next);
     persist({ checkin: next });
     showToast({
