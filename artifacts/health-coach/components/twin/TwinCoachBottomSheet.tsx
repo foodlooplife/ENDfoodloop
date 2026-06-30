@@ -16,9 +16,11 @@
 //  • Feedback is persisted via lib/twinMemory.ts
 
 import { Feather } from "@expo/vector-icons";
+import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { router } from "expo-router";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -39,7 +41,6 @@ import Animated, {
   withSequence,
   withTiming,
 } from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAuth } from "@clerk/expo";
 
@@ -111,7 +112,15 @@ export function TwinCoachBottomSheet({
 }: TwinCoachBottomSheetProps) {
   const c = useColors();
   const { height } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
+  // Tab bar overlays the screen content — paddingBottom and keyboard-lift both
+  // need the full tab bar height, not just insets.bottom (home indicator only).
+  let tabBarHeight: number;
+  try {
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    tabBarHeight = useBottomTabBarHeight();
+  } catch {
+    tabBarHeight = Platform.OS === "ios" ? 83 : 56;
+  }
   const { getToken } = useAuth();
   const scrollRef = useRef<ScrollView>(null);
 
@@ -157,7 +166,10 @@ export function TwinCoachBottomSheet({
   // the keyboard would cover the input row). Lifting the sheet keeps the
   // composer visible at all times.
   const keyboard = useAnimatedKeyboard();
-  const kbInset = Math.max(insets.bottom, 8);
+  // kbInset = tabBarHeight: when the keyboard appears, lift the sheet by
+  // (keyboardHeight - tabBarHeight) so the input bar sits exactly above the keyboard.
+  // Without keyboard: paddingBottom = tabBarHeight keeps input above the tab bar.
+  const kbInset = tabBarHeight;
 
   useEffect(() => {
     ty.value = withTiming(0, { duration: 380, easing: Easing.out(Easing.cubic) });
@@ -392,7 +404,7 @@ export function TwinCoachBottomSheet({
           sheetStyle,
           {
             height: SHEET_H,
-            paddingBottom: Math.max(insets.bottom, 8),
+            paddingBottom: tabBarHeight,
             backgroundColor: c.surface,
             borderColor: c.border,
           },
