@@ -257,3 +257,181 @@ describe("analyzePhoto — malformed / missing foods field → 'ok' with empty a
     assert.deepEqual(result, { status: "ok", foods: [] });
   });
 });
+
+// ---------------------------------------------------------------------------
+// lookupBarcode tests
+//
+// Locks in the guarantee that every outcome of a barcode scan maps to one of
+// the three typed states: "found" | "not_found" | "error". A user must never
+// see a blank screen or infinite spinner after a scan — every failure path
+// must return { status: "error" } so the caller can show an explicit message.
+// ---------------------------------------------------------------------------
+
+import { lookupBarcode, type BarcodeLookup } from "./nutrition.js";
+
+const VALID_BARCODE = "737628064502"; // 12-digit EAN/UPC
+const SAMPLE_FOOD = {
+  id: "off:737628064502",
+  source: "openfoodfacts" as const,
+  name: "Testprodukt",
+  servingLabel: "100 g",
+  protein: 3.2,
+  carbs: 12.1,
+  fat: 1.5,
+  fiber: 0.8,
+  calories: 74,
+};
+
+describe("lookupBarcode — invalid barcode format → 'error', no fetch", () => {
+  test("returns 'error' for an empty string without making a network call", async () => {
+    process.env["EXPO_PUBLIC_DOMAIN"] = FAKE_DOMAIN;
+    let fetchCalled = false;
+    globalThis.fetch = (async () => {
+      fetchCalled = true;
+      return jsonResponse({});
+    }) as unknown as typeof globalThis.fetch;
+    const result = await lookupBarcode("");
+    assert.deepEqual(result satisfies BarcodeLookup, { status: "error" });
+    assert.equal(fetchCalled, false, "fetch must not be called for an empty barcode");
+  });
+
+  test("returns 'error' for a barcode that is too short (< 6 digits)", async () => {
+    process.env["EXPO_PUBLIC_DOMAIN"] = FAKE_DOMAIN;
+    let fetchCalled = false;
+    globalThis.fetch = (async () => {
+      fetchCalled = true;
+      return jsonResponse({});
+    }) as unknown as typeof globalThis.fetch;
+    const result = await lookupBarcode("12345");
+    assert.deepEqual(result, { status: "error" });
+    assert.equal(fetchCalled, false);
+  });
+
+  test("returns 'error' for a barcode that contains non-digit characters", async () => {
+    process.env["EXPO_PUBLIC_DOMAIN"] = FAKE_DOMAIN;
+    let fetchCalled = false;
+    globalThis.fetch = (async () => {
+      fetchCalled = true;
+      return jsonResponse({});
+    }) as unknown as typeof globalThis.fetch;
+    const result = await lookupBarcode("ABC1234567");
+    assert.deepEqual(result, { status: "error" });
+    assert.equal(fetchCalled, false);
+  });
+
+  test("returns 'error' when EXPO_PUBLIC_DOMAIN is not set (no base URL)", async () => {
+    delete process.env["EXPO_PUBLIC_DOMAIN"];
+    let fetchCalled = false;
+    globalThis.fetch = (async () => {
+      fetchCalled = true;
+      return jsonResponse({});
+    }) as unknown as typeof globalThis.fetch;
+    const result = await lookupBarcode(VALID_BARCODE);
+    assert.deepEqual(result, { status: "error" });
+    assert.equal(fetchCalled, false, "fetch must not be called without a domain");
+  });
+});
+
+describe("lookupBarcode — 200 found → 'found' with food", () => {
+  test("maps a 200 response with item to { status: 'found', food }", async () => {
+    process.env["EXPO_PUBLIC_DOMAIN"] = FAKE_DOMAIN;
+    globalThis.fetch = fetchReturning(jsonResponse({ item: SAMPLE_FOOD }));
+    const result = await lookupBarcode(VALID_BARCODE);
+    assert.equal(result.status, "found");
+    if (result.status === "found") {
+      assert.equal(result.food.id, SAMPLE_FOOD.id);
+      assert.equal(result.food.name, SAMPLE_FOOD.name);
+      assert.equal(result.food.calories, SAMPLE_FOOD.calories);
+    }
+  });
+
+  test("sends the barcode as a query param in the request URL", async () => {
+    process.env["EXPO_PUBLIC_DOMAIN"] = FAKE_DOMAIN;
+    let capturedUrl = "";
+    globalThis.fetch = (async (url: string | URL | Request) => {
+      capturedUrl = String(url);
+      return jsonResponse({ item: SAMPLE_FOOD });
+    }) as unknown as typeof globalThis.fetch;
+    await lookupBarcode(VALID_BARCODE);
+    assert.ok(
+      capturedUrl.includes(`code=${VALID_BARCODE}`),
+      `URL should contain code=${VALID_BARCODE}, got: ${capturedUrl}`,
+    );
+  });
+
+  test("trims whitespace from the barcode before sending", async () => {
+    process.env["EXPO_PUBLIC_DOMAIN"] = FAKE_DOMAIN;
+    let capturedUrl = "";
+    globalThis.fetch = (async (url: string | URL | Request) => {
+      capturedUrl = String(url);
+      return jsonResponse({ item: SAMPLE_FOOD });
+    }) as unknown as typeof globalThis.fetch;
+    await lookupBarcode(`  ${VALID_BARCODE}  `);
+    assert.ok(capturedUrl.includes(`code=${VALID_BARCODE}`));
+  });
+});
+
+describe("lookupBarcode — 404 from server → 'not_found', never 'error'", () => {
+  test("maps a 404 response to { status: 'not_found' }", async () => {
+    process.env["EXPO_PUBLIC_DOMAIN"] = FAKE_DOMAIN;
+    globalThis.fetch = fetchReturning(new Response(null, { status: 404 }));
+    const result = await lookupBarcode(VALID_BARCODE);
+    assert.deepEqual(result, { status: "not_found" });
+  });
+
+  test("also returns 'not_found' when the server returns 200 but item is absent", async () => {
+    process.env["EXPO_PUBLIC_DOMAIN"] = FAKE_DOMAIN;
+    globalThis.fetch = fetchReturning(jsonResponse({}));
+    const result = await lookupBarcode(VALID_BARCODE);
+    assert.deepEqual(result, { status: "not_found" });
+  });
+
+  test("also returns 'not_found' when item is explicitly null", async () => {
+    process.env["EXPO_PUBLIC_DOMAIN"] = FAKE_DOMAIN;
+    globalThis.fetch = fetchReturning(jsonResponse({ item: null }));
+    const result = await lookupBarcode(VALID_BARCODE);
+    assert.deepEqual(result, { status: "not_found" });
+  });
+});
+
+describe("lookupBarcode — non-ok HTTP response → 'error', never blank", () => {
+  for (const status of [400, 500, 502, 503]) {
+    test(`maps HTTP ${status} to { status: 'error' }`, async () => {
+      process.env["EXPO_PUBLIC_DOMAIN"] = FAKE_DOMAIN;
+      globalThis.fetch = fetchReturning(
+        new Response(JSON.stringify({ error: "server_error" }), { status }),
+      );
+      const result = await lookupBarcode(VALID_BARCODE);
+      assert.deepEqual(
+        result,
+        { status: "error" },
+        `HTTP ${status} must produce status:'error', not a blank/undefined result`,
+      );
+    });
+  }
+});
+
+describe("lookupBarcode — thrown fetch (network failure) → 'error', never throws", () => {
+  test("a dropped connection (TypeError) maps to 'error' and does not propagate", async () => {
+    process.env["EXPO_PUBLIC_DOMAIN"] = FAKE_DOMAIN;
+    globalThis.fetch = fetchThrowing(new TypeError("Network request failed"));
+    const result = await lookupBarcode(VALID_BARCODE);
+    assert.deepEqual(result, { status: "error" });
+  });
+
+  test("a rejected promise from fetch also maps to 'error'", async () => {
+    process.env["EXPO_PUBLIC_DOMAIN"] = FAKE_DOMAIN;
+    globalThis.fetch = (() =>
+      Promise.reject(new Error("ECONNRESET"))) as unknown as typeof globalThis.fetch;
+    const result = await lookupBarcode(VALID_BARCODE);
+    assert.deepEqual(result, { status: "error" });
+  });
+
+  test("an AbortError (timeout) maps to 'error'", async () => {
+    process.env["EXPO_PUBLIC_DOMAIN"] = FAKE_DOMAIN;
+    const abortErr = new DOMException("The operation was aborted.", "AbortError");
+    globalThis.fetch = fetchThrowing(abortErr);
+    const result = await lookupBarcode(VALID_BARCODE);
+    assert.deepEqual(result, { status: "error" });
+  });
+});
