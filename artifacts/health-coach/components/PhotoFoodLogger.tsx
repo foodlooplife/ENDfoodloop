@@ -176,6 +176,8 @@ export function PhotoFoodLogger({
   // Manual barcode entry state (fallback for web + unreadable barcodes)
   const [manualBarcodeOpen, setManualBarcodeOpen] = useState(false);
   const [manualBarcodeInput, setManualBarcodeInput] = useState("");
+  // Last code submitted for lookup — lets a failed lookup be retried with one tap.
+  const [lastBarcodeCode, setLastBarcodeCode] = useState("");
 
   const [foods, setFoods] = useState<PhotoFood[]>([]);
   const [logged, setLogged] = useState<Set<number>>(new Set());
@@ -228,6 +230,7 @@ export function PhotoFoodLogger({
   };
 
   const doBarcodeLookup = async (code: string) => {
+    setLastBarcodeCode(code);
     setBarcodeStatus("looking");
     const res = await lookupBarcode(code);
     if (res.status === "found") {
@@ -236,6 +239,14 @@ export function PhotoFoodLogger({
       setBarcodeLogged(false);
     }
     setBarcodeStatus(nextBarcodeStatus(res));
+  };
+
+  // Re-run the SAME lookup after a failed (notfound/error) attempt — no re-typing.
+  const retryBarcodeLookup = () => {
+    if (!isValidBarcode(lastBarcodeCode)) return;
+    tapFeedback();
+    barcodeHandled.current = true;
+    void doBarcodeLookup(lastBarcodeCode);
   };
 
   const onBarcode = (r: BarcodeScanningResult) => {
@@ -506,14 +517,21 @@ export function PhotoFoodLogger({
                 <ActivityIndicator size="small" color={c.ink} />
                 <Text style={[styles.hint, { color: c.tertiary }]}>{BARCODE_ENTRY_COPY.looking}</Text>
               </View>
-            ) : barcodeStatus === "notfound" ? (
-              <Text style={[styles.hint, { color: c.tertiary }]}>
-                {BARCODE_ENTRY_COPY.notfound}
-              </Text>
-            ) : barcodeStatus === "error" ? (
-              <Text style={[styles.hint, { color: c.tertiary }]}>
-                {BARCODE_ENTRY_COPY.error}
-              </Text>
+            ) : barcodeStatus === "notfound" || barcodeStatus === "error" ? (
+              <View style={{ gap: 12 }}>
+                <Text style={[styles.hint, { color: c.tertiary }]}>
+                  {barcodeStatus === "notfound" ? BARCODE_ENTRY_COPY.notfound : BARCODE_ENTRY_COPY.error}
+                </Text>
+                {isValidBarcode(lastBarcodeCode) ? (
+                  <Pressable
+                    onPress={retryBarcodeLookup}
+                    style={({ pressed }) => [styles.secondaryBtn, { borderColor: c.border, opacity: pressed ? 0.7 : 1 }]}
+                  >
+                    <Feather name="refresh-cw" size={14} color={c.ink} />
+                    <Text style={[styles.secondaryBtnText, { color: c.ink }]}>Nochmal versuchen</Text>
+                  </Pressable>
+                ) : null}
+              </View>
             ) : null}
 
             <Pressable
