@@ -6,9 +6,11 @@
 //   timeline    — Multi-metric 7/30/90 line chart
 //   changes     — What changed (7/14-day delta insights)
 //   simulations — 6 "What if" scenarios
+//   memory      — Loopy's learned patterns & memory
 //
 // Consent gate: if block L (digital_twin) is off → opt-in card.
 // Strictly monochrome (g1–g7). Reanimated + react-native-svg only.
+// Loopy (COACH_NAME) is used only within this screen and its components.
 
 import { Feather } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -35,6 +37,7 @@ import { AskYourTwinCard } from "@/components/twin/AskYourTwinCard";
 import { TwinCoachBottomSheet } from "@/components/twin/TwinCoachBottomSheet";
 import { DigitalTwinBody } from "@/components/DigitalTwinBody";
 import { tapFeedback, withAlpha } from "@/components/ui";
+import { COACH_NAME } from "@/constants/coach";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { digitalTwinConsentGranted } from "@/lib/consentGates";
@@ -50,17 +53,34 @@ import {
   SimulationScenario,
 } from "@/lib/digitalTwin";
 import { PillarKey } from "@/lib/types";
+import {
+  computeTwinAccuracy,
+  TWIN_STAGES,
+  type TwinAccuracy,
+  type TwinStage,
+} from "@/lib/twinAccuracy";
+import {
+  computeTwinPatterns,
+  type TwinPattern,
+} from "@/lib/twinPatterns";
+import {
+  loadFeedback,
+  patternsToMemoryItems,
+  buildFeedbackSummary,
+  type TwinMemoryItem,
+} from "@/lib/twinMemory";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
 // ─────────────────────────────────────────────────────────────────────────────
-type Tab = "home" | "system" | "timeline" | "changes" | "simulations";
+type Tab = "home" | "system" | "timeline" | "changes" | "simulations" | "memory";
 const TABS: { id: Tab; label: string }[] = [
   { id: "home", label: "Übersicht" },
   { id: "system", label: "System" },
   { id: "timeline", label: "Timeline" },
   { id: "changes", label: "Änderungen" },
   { id: "simulations", label: "Szenarien" },
+  { id: "memory", label: "Loopy Gedächtnis" },
 ];
 
 type Span = "7" | "30" | "90";
@@ -224,9 +244,494 @@ function SubTabBar({ active, onChange }: { active: Tab; onChange: (t: Tab) => vo
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Twin Accuracy Section (shown in HomeTab below AskYourTwinCard)
+// ─────────────────────────────────────────────────────────────────────────────
+function TwinAccuracySection({
+  accuracy,
+  onAsk,
+}: {
+  accuracy: TwinAccuracy;
+  onAsk: (q: string) => void;
+}) {
+  const c = useColors();
+  const STAGE_ORDER: TwinStage[] = ["Initial", "Pattern", "Adaptive", "Predictive"];
+  const currentIdx = STAGE_ORDER.indexOf(accuracy.stage);
+
+  const COMPLETENESS_ITEMS: { key: keyof typeof accuracy.completeness; label: string; icon: string }[] = [
+    { key: "checkin", label: "Check-in", icon: "check-square" },
+    { key: "nutrition", label: "Ernährung", icon: "feather" },
+    { key: "sleep", label: "Schlaf", icon: "moon" },
+    { key: "hrv", label: "HRV", icon: "activity" },
+    { key: "wearable", label: "Wearable", icon: "watch" },
+  ];
+
+  return (
+    <View
+      style={{
+        backgroundColor: c.surface,
+        borderRadius: 20,
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: c.border,
+        padding: 18,
+        gap: 14,
+      }}
+    >
+      {/* Header */}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <Feather name="cpu" size={14} color={c.ink} />
+        <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.ink, flex: 1 }}>
+          {COACH_NAME} lernt dich kennen
+        </Text>
+        <Pressable
+          onPress={() => onAsk("Wie genau ist mein Twin?")}
+          onPressIn={tapFeedback}
+          accessibilityRole="button"
+        >
+          <Feather name="info" size={14} color={c.tertiary} />
+        </Pressable>
+      </View>
+
+      {/* Score + Stage */}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+        {/* Circular score */}
+        <View style={{ alignItems: "center", justifyContent: "center" }}>
+          <Svg width={72} height={72}>
+            <Path
+              d="M 36 10 A 26 26 0 1 1 35.99 10"
+              fill="none"
+              stroke={c.border}
+              strokeWidth={5}
+              strokeLinecap="round"
+            />
+            <Path
+              d={describeArc(36, 36, 26, -90, -90 + 360 * (accuracy.score / 100))}
+              fill="none"
+              stroke={c.ink}
+              strokeWidth={5}
+              strokeLinecap="round"
+            />
+          </Svg>
+          <View style={{ position: "absolute", alignItems: "center" }}>
+            <Text style={{ fontFamily: "Inter_700Bold", fontSize: 18, color: c.ink }}>
+              {accuracy.score}
+            </Text>
+            <Text style={{ fontFamily: "Inter_400Regular", fontSize: 9, color: c.tertiary, marginTop: -2 }}>
+              / 100
+            </Text>
+          </View>
+        </View>
+
+        {/* Stage info */}
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={{ fontFamily: "Inter_700Bold", fontSize: 13, color: c.ink }}>
+            {accuracy.stageMeta.label}
+          </Text>
+          <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.secondary, lineHeight: 17 }}>
+            {accuracy.stageMeta.description}
+          </Text>
+          {/* Stage progress bar */}
+          <View style={{ height: 4, borderRadius: 2, backgroundColor: c.surfaceSunken, marginTop: 4 }}>
+            <View
+              style={{
+                height: 4,
+                borderRadius: 2,
+                backgroundColor: c.g3,
+                width: `${accuracy.stageProgress * 100}%`,
+              }}
+            />
+          </View>
+          <Text style={{ fontFamily: "Inter_400Regular", fontSize: 10, color: c.tertiary }}>
+            Stufe {currentIdx + 1} von {STAGE_ORDER.length}
+          </Text>
+        </View>
+      </View>
+
+      {/* Stage dots */}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 0 }}>
+        {STAGE_ORDER.map((s, i) => {
+          const done = i < currentIdx;
+          const active = i === currentIdx;
+          return (
+            <React.Fragment key={s}>
+              <View
+                style={{
+                  width: active ? 10 : 8,
+                  height: active ? 10 : 8,
+                  borderRadius: 5,
+                  backgroundColor: done || active ? c.ink : c.border,
+                  borderWidth: active ? 2 : 0,
+                  borderColor: c.background,
+                }}
+              />
+              {i < STAGE_ORDER.length - 1 && (
+                <View style={{ flex: 1, height: 1, backgroundColor: done ? c.ink : c.border }} />
+              )}
+            </React.Fragment>
+          );
+        })}
+      </View>
+
+      {/* Completeness chips */}
+      <View>
+        <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 10, letterSpacing: 1, color: c.tertiary, marginBottom: 8 }}>
+          DATENVOLLSTÄNDIGKEIT
+        </Text>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7 }}>
+          {COMPLETENESS_ITEMS.map(({ key, label, icon }) => {
+            const ok = accuracy.completeness[key];
+            return (
+              <View
+                key={key}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 5,
+                  paddingHorizontal: 10,
+                  paddingVertical: 5,
+                  borderRadius: 999,
+                  backgroundColor: ok ? c.surfaceSunken : c.background,
+                  borderWidth: 1,
+                  borderColor: ok ? c.g3 : c.border,
+                }}
+              >
+                <Feather name={icon as any} size={10} color={ok ? c.ink : c.g5} />
+                <Text
+                  style={{
+                    fontFamily: ok ? "Inter_500Medium" : "Inter_400Regular",
+                    fontSize: 11,
+                    color: ok ? c.ink : c.g5,
+                  }}
+                >
+                  {label}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
+      </View>
+
+      {/* Patterns this week */}
+      {accuracy.patternsThisWeek > 0 && (
+        <Pressable
+          onPress={() => onAsk("Was hast du über mich gelernt?")}
+          onPressIn={tapFeedback}
+          style={({ pressed }) => ({
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 10,
+            paddingHorizontal: 14,
+            paddingVertical: 10,
+            backgroundColor: c.surfaceSunken,
+            borderRadius: 12,
+            opacity: pressed ? 0.85 : 1,
+          })}
+        >
+          <Feather name="zap" size={13} color={c.ink} />
+          <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.ink, flex: 1 }}>
+            {accuracy.patternsThisWeek} neue Muster diese Woche erkannt
+          </Text>
+          <Feather name="chevron-right" size={13} color={c.tertiary} />
+        </Pressable>
+      )}
+
+      {/* Medical disclaimer */}
+      <Text
+        style={{
+          fontFamily: "Inter_400Regular",
+          fontSize: 10,
+          color: c.g6,
+          textAlign: "center",
+          lineHeight: 15,
+        }}
+      >
+        Rein rechnerisch aus deinen lokalen Daten — kein medizinischer Anspruch.
+      </Text>
+    </View>
+  );
+}
+
+/** SVG arc path helper for the accuracy circle. */
+function describeArc(cx: number, cy: number, r: number, startDeg: number, endDeg: number): string {
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const clampedEnd = Math.min(endDeg, startDeg + 359.99);
+  const x1 = cx + r * Math.cos(toRad(startDeg));
+  const y1 = cy + r * Math.sin(toRad(startDeg));
+  const x2 = cx + r * Math.cos(toRad(clampedEnd));
+  const y2 = cy + r * Math.sin(toRad(clampedEnd));
+  const largeArc = clampedEnd - startDeg > 180 ? 1 : 0;
+  return `M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Tab: Memory (Loopy's learned patterns)
+// ─────────────────────────────────────────────────────────────────────────────
+const MEMORY_DISMISSED_KEY = "@twinMemory/dismissed";
+
+function MemoryTab({ onAsk }: { onAsk: (q: string) => void }) {
+  const c = useColors();
+  const { history, sources, consents } = useFoodLoop();
+
+  const patterns = useMemo(() => computeTwinPatterns(history), [history]);
+  const today = history.length > 0 ? history[history.length - 1].date : new Date().toISOString().split("T")[0];
+  const memoryItems = useMemo(() => patternsToMemoryItems(patterns, today), [patterns, today]);
+
+  // Dismissed ids persist across sessions so users can delete items
+  const [dismissedIds, setDismissedIds] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    AsyncStorage.getItem(MEMORY_DISMISSED_KEY)
+      .then((raw) => {
+        if (raw) setDismissedIds(new Set(JSON.parse(raw) as string[]));
+      })
+      .catch(() => {});
+  }, []);
+
+  const visibleItems = useMemo(
+    () => memoryItems.filter((item) => !dismissedIds.has(item.id)),
+    [memoryItems, dismissedIds],
+  );
+
+  async function dismissItem(id: string) {
+    tapFeedback();
+    const next = new Set([...dismissedIds, id]);
+    setDismissedIds(next);
+    await AsyncStorage.setItem(MEMORY_DISMISSED_KEY, JSON.stringify([...next])).catch(() => {});
+  }
+
+  async function clearAll() {
+    tapFeedback();
+    const allIds = new Set(memoryItems.map((i) => i.id));
+    setDismissedIds(allIds);
+    await AsyncStorage.setItem(MEMORY_DISMISSED_KEY, JSON.stringify([...allIds])).catch(() => {});
+  }
+
+  const CONF_LABEL: Record<string, string> = { High: "Hoch", Medium: "Mittel", Low: "Niedrig" };
+  const CAT_LABEL: Record<string, string> = {
+    pattern: "Muster",
+    preference: "Präferenz",
+    insight: "Erkenntnis",
+    goal: "Ziel",
+  };
+
+  const PILLAR_DISPLAY: Record<string, string> = {
+    recover: "Recover",
+    move: "Move",
+    fuel: "Fuel",
+    mind: "Mind",
+  };
+
+  return (
+    <ScrollView
+      showsVerticalScrollIndicator={false}
+      contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 60, gap: 12 }}
+    >
+      {/* Intro */}
+      <View
+        style={{
+          backgroundColor: c.surface,
+          borderRadius: 18,
+          borderWidth: StyleSheet.hairlineWidth,
+          borderColor: c.border,
+          padding: 18,
+          gap: 10,
+        }}
+      >
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <Feather name="cpu" size={14} color={c.ink} />
+          <Text style={{ fontFamily: "Inter_700Bold", fontSize: 14, color: c.ink, flex: 1 }}>
+            Was {COACH_NAME} über dich weiß
+          </Text>
+          {visibleItems.length > 0 && (
+            <Pressable
+              onPress={clearAll}
+              accessibilityRole="button"
+              accessibilityLabel="Alle Einträge löschen"
+              style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+            >
+              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary }}>
+                Alle löschen
+              </Text>
+            </Pressable>
+          )}
+        </View>
+        <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary, lineHeight: 19 }}>
+          {COACH_NAME} leitet Muster deterministisch aus deinen Daten ab — kein Cloud-Modell,
+          alles lokal. Je mehr du trackst, desto präziser werden die Erkenntnisse.
+        </Text>
+        <Pressable
+          onPress={() => onAsk("Was fehlt noch, damit du mich besser kennst?")}
+          onPressIn={tapFeedback}
+          style={({ pressed }) => ({
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 6,
+            alignSelf: "flex-start",
+            opacity: pressed ? 0.7 : 1,
+          })}
+          accessibilityRole="button"
+        >
+          <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.ink }}>
+            Was fehlt noch?
+          </Text>
+          <Feather name="arrow-right" size={12} color={c.ink} />
+        </Pressable>
+      </View>
+
+      {/* Pattern list */}
+      {visibleItems.length === 0 ? (
+        <View
+          style={{
+            backgroundColor: c.surface,
+            borderRadius: 18,
+            borderWidth: StyleSheet.hairlineWidth,
+            borderColor: c.border,
+            padding: 28,
+            alignItems: "center",
+            gap: 10,
+          }}
+        >
+          <Feather name="clock" size={26} color={c.tertiary} />
+          <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: c.ink, textAlign: "center" }}>
+            {memoryItems.length > 0 ? "Alle Einträge gelöscht" : "Noch keine Muster"}
+          </Text>
+          <Text
+            style={{
+              fontFamily: "Inter_400Regular",
+              fontSize: 13,
+              color: c.secondary,
+              textAlign: "center",
+              lineHeight: 19,
+            }}
+          >
+            {memoryItems.length > 0
+              ? "Du hast alle Muster gelöscht. Loopy erkennt beim nächsten Daten-Update neue."
+              : `${COACH_NAME} braucht mindestens 14 Tage Datenverlauf, um erste Muster zu erkennen. Täglich einchecken hilft.`}
+          </Text>
+        </View>
+      ) : (
+        visibleItems.map((item) => (
+          <View
+            key={item.id}
+            style={{
+              backgroundColor: c.surface,
+              borderRadius: 18,
+              borderWidth: StyleSheet.hairlineWidth,
+              borderColor: c.border,
+              padding: 18,
+              gap: 10,
+            }}
+          >
+            {/* Header: category + confidence + delete */}
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <View
+                style={{
+                  paddingHorizontal: 8,
+                  paddingVertical: 3,
+                  borderRadius: 6,
+                  backgroundColor: c.surfaceSunken,
+                }}
+              >
+                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 10, color: c.ink }}>
+                  {CAT_LABEL[item.category] ?? item.category}
+                </Text>
+              </View>
+              <View style={{ flex: 1 }} />
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                <View
+                  style={{
+                    width: 6,
+                    height: 6,
+                    borderRadius: 3,
+                    backgroundColor:
+                      item.confidence === "High" ? c.g1 : item.confidence === "Medium" ? c.g3 : c.g5,
+                  }}
+                />
+                <Text style={{ fontFamily: "Inter_400Regular", fontSize: 10, color: c.tertiary }}>
+                  Konfidenz: {CONF_LABEL[item.confidence] ?? item.confidence}
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => dismissItem(item.id)}
+                accessibilityRole="button"
+                accessibilityLabel="Eintrag löschen"
+                style={({ pressed }) => ({ marginLeft: 6, opacity: pressed ? 0.5 : 1 })}
+              >
+                <Feather name="x" size={14} color={c.g5} />
+              </Pressable>
+            </View>
+
+            {/* Statement */}
+            <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13.5, color: c.text, lineHeight: 20 }}>
+              {item.statement}
+            </Text>
+
+            {/* Pillars + date */}
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <View style={{ flexDirection: "row", gap: 5, flex: 1 }}>
+                {item.pillars.map((p) => (
+                  <View
+                    key={p}
+                    style={{
+                      paddingHorizontal: 7,
+                      paddingVertical: 2,
+                      borderRadius: 4,
+                      backgroundColor: c.surfaceSunken,
+                    }}
+                  >
+                    <Text style={{ fontFamily: "Inter_500Medium", fontSize: 10, color: c.secondary }}>
+                      {PILLAR_DISPLAY[p] ?? p}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 10, color: c.g6 }}>
+                seit {item.createdAt}
+              </Text>
+            </View>
+
+            {/* Ask Loopy about it */}
+            <Pressable
+              onPress={() => onAsk(`Erkläre mir dieses Muster genauer: ${item.statement.slice(0, 60)}`)}
+              onPressIn={tapFeedback}
+              style={({ pressed }) => ({
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 5,
+                alignSelf: "flex-start",
+                opacity: pressed ? 0.7 : 1,
+              })}
+              accessibilityRole="button"
+            >
+              <Feather name="message-circle" size={11} color={c.tertiary} />
+              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary }}>
+                {COACH_NAME} fragen
+              </Text>
+            </Pressable>
+          </View>
+        ))
+      )}
+
+      {/* Disclaimer */}
+      <Text
+        style={{
+          fontFamily: "Inter_400Regular",
+          fontSize: 11,
+          color: c.g6,
+          textAlign: "center",
+          lineHeight: 17,
+          paddingHorizontal: 8,
+        }}
+      >
+        Alle Erkenntnisse werden deterministisch aus deinen lokalen Metriken
+        abgeleitet — kein Cloud-Modell, keine KI-Diagnose. Kein medizinischer Rat.
+      </Text>
+    </ScrollView>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Tab: Home
 // ─────────────────────────────────────────────────────────────────────────────
-function HomeTab({ onAsk }: { onAsk: (q: string) => void }) {
+function HomeTab({ onAsk, accuracy }: { onAsk: (q: string) => void; accuracy: TwinAccuracy }) {
   const c = useColors();
   const { today, history, score, healthProfile } = useFoodLoop();
 
@@ -303,6 +808,9 @@ function HomeTab({ onAsk }: { onAsk: (q: string) => void }) {
         statusKey={status.key}
         onAsk={onAsk}
       />
+
+      {/* Twin Accuracy — how well Loopy knows you */}
+      <TwinAccuracySection accuracy={accuracy} onAsk={onAsk} />
 
       {/* Status card — sits clearly below the body, never over it */}
       <View
@@ -1112,8 +1620,18 @@ export default function DigitalTwinScreen() {
   const params = useLocalSearchParams<{ tab?: Tab }>();
   const [tab, setTab] = useState<Tab>((params.tab as Tab) || "home");
 
-  const { consents, toggleConsent, score } = useFoodLoop();
+  const { consents, toggleConsent, score, history, sources } = useFoodLoop();
   const hasConsent = useMemo(() => digitalTwinConsentGranted(consents), [consents]);
+
+  // Accuracy — computed once at root, passed to HomeTab and TwinCoachBottomSheet
+  const [feedbackCount, setFeedbackCount] = useState(0);
+  useEffect(() => {
+    loadFeedback(consents).then((fb) => setFeedbackCount(fb.length)).catch(() => {});
+  }, [consents]);
+  const accuracy = useMemo(
+    () => computeTwinAccuracy(history, sources, feedbackCount),
+    [history, sources, feedbackCount],
+  );
 
   // Twin Coach sheet state
   const [coachQuestion, setCoachQuestion] = useState<string | null>(null);
@@ -1196,11 +1714,12 @@ export default function DigitalTwinScreen() {
         <>
           <SubTabBar active={tab} onChange={setTab} />
           <View style={{ flex: 1 }}>
-            {tab === "home" && <HomeTab onAsk={(q) => setCoachQuestion(q)} />}
+            {tab === "home" && <HomeTab onAsk={(q) => setCoachQuestion(q)} accuracy={accuracy} />}
             {tab === "system" && <SystemTab />}
             {tab === "timeline" && <TimelineTab />}
             {tab === "changes" && <ChangesTab />}
             {tab === "simulations" && <SimulationsTab />}
+            {tab === "memory" && <MemoryTab onAsk={(q) => setCoachQuestion(q)} />}
           </View>
         </>
       )}
@@ -1212,6 +1731,8 @@ export default function DigitalTwinScreen() {
           onClose={() => setCoachQuestion(null)}
           score={score}
           consents={consents}
+          history={history}
+          accuracyScore={accuracy.score}
         />
       )}
     </View>

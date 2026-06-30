@@ -1,0 +1,178 @@
+// FoodLoop — Twin Memory Storage.
+//
+// Manages TwinMemoryItem CRUD in AsyncStorage. Consent-gated: all writes are
+// no-ops when the digital_twin consent (block L) is off. Reads always return
+// an empty list when consent is missing so the UI degrades gracefully.
+//
+// Storage key: "loopy_memory_v1"
+// Feedback key: "loopy_feedback_v1"
+
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import type { ConsentBlock } from "./types";
+import { digitalTwinConsentGranted } from "./consentGates";
+
+const MEMORY_KEY = "loopy_memory_v1";
+const FEEDBACK_KEY = "loopy_feedback_v1";
+
+export type LoopyFeedbackKind =
+  | "helpful"
+  | "not_helpful"
+  | "i_did_it"
+  | "too_hard"
+  | "too_easy"
+  | "explain_more";
+
+export interface LoopyFeedback {
+  id: string; // unique per feedback entry
+  messageId: string; // which coach message this refers to
+  kind: LoopyFeedbackKind;
+  question: string; // the user's question that generated the response
+  at: number; // unix ms
+  date: string; // YYYY-MM-DD
+}
+
+export interface TwinMemoryItem {
+  id: string;
+  statement: string; // German: what Loopy learned
+  category: "pattern" | "preference" | "insight" | "goal";
+  confidence: "Low" | "Medium" | "High";
+  createdAt: string; // YYYY-MM-DD
+  updatedAt: string; // YYYY-MM-DD
+  source: "automatic" | "user_confirmed";
+  pillars: string[]; // related pillars
+}
+
+// ── Memory CRUD ──────────────────────────────────────────────────────────────
+
+export async function loadMemoryItems(
+  consents: ConsentBlock[],
+): Promise<TwinMemoryItem[]> {
+  if (!digitalTwinConsentGranted(consents)) return [];
+  try {
+    const raw = await AsyncStorage.getItem(MEMORY_KEY);
+    if (!raw) return [];
+    return JSON.parse(raw) as TwinMemoryItem[];
+  } catch {
+    return [];
+  }
+}
+
+export async function saveMemoryItems(
+  items: TwinMemoryItem[],
+  consents: ConsentBlock[],
+): Promise<void> {
+  if (!digitalTwinConsentGranted(consents)) return;
+  try {
+    await AsyncStorage.setItem(MEMORY_KEY, JSON.stringify(items));
+  } catch {
+    // silent fail — storage writes should never crash the UI
+  }
+}
+
+export async function addMemoryItem(
+  item: TwinMemoryItem,
+  consents: ConsentBlock[],
+): Promise<TwinMemoryItem[]> {
+  const items = await loadMemoryItems(consents);
+  const updated = [item, ...items];
+  await saveMemoryItems(updated, consents);
+  return updated;
+}
+
+export async function deleteMemoryItem(
+  id: string,
+  consents: ConsentBlock[],
+): Promise<TwinMemoryItem[]> {
+  const items = await loadMemoryItems(consents);
+  const updated = items.filter((i) => i.id !== id);
+  await saveMemoryItems(updated, consents);
+  return updated;
+}
+
+export async function clearAllMemory(consents: ConsentBlock[]): Promise<void> {
+  await saveMemoryItems([], consents);
+}
+
+// ── Feedback storage ─────────────────────────────────────────────────────────
+
+export async function loadFeedback(
+  consents: ConsentBlock[],
+): Promise<LoopyFeedback[]> {
+  if (!digitalTwinConsentGranted(consents)) return [];
+  try {
+    const raw = await AsyncStorage.getItem(FEEDBACK_KEY);
+    if (!raw) return [];
+    return JSON.parse(raw) as LoopyFeedback[];
+  } catch {
+    return [];
+  }
+}
+
+export async function saveFeedbackEntry(
+  entry: LoopyFeedback,
+  consents: ConsentBlock[],
+): Promise<LoopyFeedback[]> {
+  if (!digitalTwinConsentGranted(consents)) return [];
+  const all = await loadFeedback(consents);
+  // Deduplicate: only one feedback kind per messageId
+  const deduplicated = all.filter((f) => f.messageId !== entry.messageId || f.kind !== entry.kind);
+  const updated = [entry, ...deduplicated].slice(0, 200); // cap at 200 entries
+  try {
+    await AsyncStorage.setItem(FEEDBACK_KEY, JSON.stringify(updated));
+  } catch {
+    // silent fail
+  }
+  return updated;
+}
+
+export function feedbackCount(feedbackList: LoopyFeedback[]): number {
+  return feedbackList.length;
+}
+
+/** Compact summary of recent feedback for the next coach context. */
+export function buildFeedbackSummary(feedbackList: LoopyFeedback[]): string | null {
+  const recent = feedbackList.slice(0, 10);
+  if (recent.length === 0) return null;
+
+  const counts: Record<LoopyFeedbackKind, number> = {
+    helpful: 0,
+    not_helpful: 0,
+    i_did_it: 0,
+    too_hard: 0,
+    too_easy: 0,
+    explain_more: 0,
+  };
+  for (const f of recent) counts[f.kind]++;
+
+  const parts: string[] = [];
+  if (counts.helpful > 0) parts.push(`${counts.helpful}× hilfreich`);
+  if (counts.not_helpful > 0) parts.push(`${counts.not_helpful}× nicht hilfreich`);
+  if (counts.too_hard > 0) parts.push(`${counts.too_hard}× zu schwer`);
+  if (counts.too_easy > 0) parts.push(`${counts.too_easy}× zu leicht`);
+  if (counts.explain_more > 0) parts.push(`${counts.explain_more}× mehr erklärt`);
+  if (counts.i_did_it > 0) parts.push(`${counts.i_did_it}× umgesetzt`);
+
+  return parts.length > 0 ? `Letzte Loopy-Rückmeldungen: ${parts.join(", ")}.` : null;
+}
+
+// ── Auto-generate memory items from patterns ─────────────────────────────────
+
+import type { TwinPattern } from "./twinPatterns";
+
+/**
+ * Convert detected TwinPatterns into TwinMemoryItems.
+ * These are labeled as "automatic" and represent what Loopy has learned.
+ * Called when the Twin screen loads to refresh the memory list from patterns.
+ */
+export function patternsToMemoryItems(patterns: TwinPattern[], today: string): TwinMemoryItem[] {
+  return patterns.map((p) => ({
+    id: `pattern-${p.id}`,
+    statement: p.description,
+    category: "pattern" as const,
+    confidence: p.confidence,
+    createdAt: p.first_detected_at,
+    updatedAt: today,
+    source: "automatic" as const,
+    pillars: p.related_pillars,
+  }));
+}

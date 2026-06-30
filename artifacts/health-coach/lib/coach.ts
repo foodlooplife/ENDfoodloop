@@ -1175,6 +1175,153 @@ function buildBaseResponse(
   const match = partners.find((p) => p.matchToday && p.pillar === "recover");
   const focus = coachRole(roleId).focus;
 
+  // ── Twin / Loopy meta-intents ─────────────────────────────────────────────
+  // These intents answer questions about the Digital Twin itself (accuracy,
+  // what Loopy has learned, what data is missing) rather than the user's
+  // health. They route before all health-specific intents so they never fall
+  // through to the off-topic path.
+
+  // "Was hast du gelernt?" / "was weißt du über mich?"
+  if (
+    q.includes("gelernt") ||
+    q.includes("weißt du über mich") ||
+    q.includes("was weißt du") ||
+    (q.includes("muster") && (q.includes("twin") || q.includes("loopy") || q.includes("erklär")))
+  ) {
+    const limitingPillar = (["recover", "move", "fuel", "mind"] as const).reduce((a, b) =>
+      score.pillars[a].score < score.pillars[b].score ? a : b,
+    );
+    const limitingScore = Math.round(score.pillars[limitingPillar].score);
+    return {
+      text: [
+        "Hier ist, was ich bisher aus deinen Daten abgeleitet habe:",
+        "",
+        `• Dein schwächster Bereich ist aktuell ${limitingPillar === "recover" ? "Erholung" : limitingPillar === "move" ? "Bewegung" : limitingPillar === "fuel" ? "Ernährung" : "Geist"} (${limitingScore}/100).`,
+        `• Recover-Pillar: ${Math.round(score.pillars.recover.score)}/100 · Move: ${Math.round(score.pillars.move.score)}/100 · Fuel: ${Math.round(score.pillars.fuel.score)}/100 · Mind: ${Math.round(score.pillars.mind.score)}/100`,
+        "",
+        "Pillarübergreifende Muster erkenne ich aus deiner Verlaufshistorie — je mehr Tage du trackst, desto mehr Muster werden sichtbar.",
+        "",
+        "Schau im Tab 'Loopy Gedächtnis' für alle erkannten Muster mit Konfidenz und Erklärung.",
+      ].join("\n"),
+      chips: [
+        { id: "to-memory", label: "Loopy Gedächtnis", icon: "cpu", kind: "route", value: "/(tabs)/twin?tab=memory" } as any,
+        { id: "to-system", label: "System-Tab", icon: "link-2", kind: "route", value: "/(tabs)/twin?tab=system" } as any,
+      ],
+    };
+  }
+
+  // "Wie genau ist mein Twin?" / "wie genau bist du?" / "twin accuracy"
+  if (
+    (q.includes("wie genau") && (q.includes("twin") || q.includes("loopy") || q.includes("bist du"))) ||
+    q.includes("twin accuracy") ||
+    q.includes("genauigkeit") ||
+    (q.includes("wie gut") && q.includes("kennt"))
+  ) {
+    const totalScore = Math.round(
+      (score.pillars.recover.score +
+        score.pillars.move.score +
+        score.pillars.fuel.score +
+        score.pillars.mind.score) /
+        4,
+    );
+    return {
+      text: [
+        "Die Genauigkeit deines Digitalen Zwillings hängt von der Datenvollständigkeit ab.",
+        "",
+        "Faktoren, die die Genauigkeit steigern:",
+        "• Täglicher Check-in (Stimmung, Erholung) — größter Hebel",
+        "• Konsequentes Ernährungslogging",
+        "• Verbundenes Wearable (HRV, Schlaf)",
+        "• Feedback auf meine Antworten",
+        "",
+        "Die genaue Prozentzahl siehst du auf dem Übersichtstab — inklusive welche Daten noch fehlen.",
+        "",
+        "Ein höherer Wert bedeutet: ich erkenne Muster früher, Empfehlungen werden präziser.",
+        "",
+        "Kein Cloud-Modell, keine KI-Diagnose — alles deterministisch aus deinen lokalen Daten.",
+      ].join("\n"),
+      chips: [
+        { id: "to-home", label: "Genauigkeit ansehen", icon: "activity", kind: "route", value: "/(tabs)/twin" } as any,
+        { id: "to-memory", label: "Loopy Gedächtnis", icon: "cpu", kind: "route", value: "/(tabs)/twin?tab=memory" } as any,
+      ],
+    };
+  }
+
+  // "Was fehlt noch?" / "was braucht der twin?" / "datenvollständigkeit"
+  if (
+    (q.includes("fehlt") && (q.includes("twin") || q.includes("loopy") || q.includes("daten") || q.includes("noch"))) ||
+    q.includes("datenvollständigkeit") ||
+    q.includes("was muss ich noch")
+  ) {
+    return {
+      text: [
+        "Diese Datenpunkte verbessern meine Genauigkeit am stärksten:",
+        "",
+        "1. Täglicher Check-in — Stimmung, subjektive Erholung, Schlafgefühl. Nur 30 Sekunden.",
+        "2. Ernährungslog — auch ungenaue Schätzungen helfen mehr als gar nichts.",
+        "3. Wearable verbinden — Schlaf-Staging und HRV-Kurve geben mir viel mehr Kontext.",
+        "4. Gewichtslog — 1× pro Woche reicht für den TDEE-Kalibrierungspfad.",
+        "",
+        "Sobald du eines dieser Felder regelmäßig füllst, erkenne ich schneller Muster.",
+      ].join("\n"),
+      chips: [
+        { id: "to-checkin", label: "Jetzt einchecken", icon: "check-circle", kind: "route", value: "/" } as any,
+        { id: "to-profile", label: "Quellen verbinden", icon: "link", kind: "route", value: "/profile" } as any,
+      ],
+    };
+  }
+
+  // "Warum ist die Empfehlung heute besser?" / "warum heute besser" / "verbessert"
+  if (
+    (q.includes("empfehlung") && (q.includes("besser") || q.includes("heute") || q.includes("warum"))) ||
+    (q.includes("warum") && q.includes("besser") && (q.includes("twin") || q.includes("loopy")))
+  ) {
+    return {
+      text: [
+        "Empfehlungen werden präziser, weil ich mehr über deine Reaktionsmuster weiß.",
+        "",
+        `Heute sehe ich: ${score.total > 70 ? "du bist gut erholt — das öffnet den Spielraum für intensivere Einheiten" : score.total > 55 ? "du bist im grünen Bereich — moderate Intensität ist optimal" : "dein Score zeigt Erholungsbedarf — sanfte Aktivitäten stehen im Vordergrund"}.`,
+        "",
+        "Je mehr Tage ich deine Reaktion auf Training, Ernährung und Schlaf sehe, desto enger kann ich die Empfehlung auf dein persönliches Optimum abstimmen.",
+        "",
+        "Das Ziel: vom generischen Score zum präzisen persönlichen Hebel.",
+      ].join("\n"),
+      chips: [
+        { id: "to-score", label: "Score ansehen", icon: "bar-chart-2", kind: "route", value: "/" } as any,
+        { id: "to-memory", label: "Loopy Gedächtnis", icon: "cpu", kind: "route", value: "/(tabs)/twin?tab=memory" } as any,
+      ],
+    };
+  }
+
+  // "Erkläre genauer" / "mehr erklären" (follow-up from explain_more feedback)
+  if (
+    q.includes("erkläre das genauer") ||
+    q.includes("erkläre mir dieses muster genauer") ||
+    (q.includes("erkläre") && q.includes("genauer"))
+  ) {
+    // Extract the topic from the question
+    const topic = q.replace(/erkläre.*genauer[:\s]*/i, "").trim();
+    return {
+      text: [
+        topic
+          ? `Gerne erkläre ich das genauer: "${topic.slice(0, 80)}"`
+          : "Gerne erkläre ich mehr.",
+        "",
+        "Jedes Muster basiert auf mindestens 3 bestätigenden Tagen aus deiner Verlaufshistorie. Die Konfidenz steigt mit mehr Evidenz:",
+        "• Niedrig: 2–3 Tage bestätigen das Muster",
+        "• Mittel: 3–5 Tage mit konsistenter Richtung",
+        "• Hoch: 6+ Tage mit klarer Korrelation",
+        "",
+        "Muster werden nie als Fakten präsentiert — sie sind statistische Beobachtungen, keine Diagnosen.",
+        "",
+        "Wenn ein Muster nicht zu deiner Wahrnehmung passt, nutze den Feedback-Button — das hilft mir, mein Modell von dir zu verfeinern.",
+      ].join("\n"),
+      chips: [
+        { id: "to-memory", label: "Alle Muster ansehen", icon: "cpu", kind: "route", value: "/(tabs)/twin?tab=memory" } as any,
+      ],
+    };
+  }
+
   // Intent: rehab — any question about the active rehab case, the daily
   // recommendation, or why intensity was reduced. The Coach always explains
   // from the engine's already-made recommendation; it never re-derives it.

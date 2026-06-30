@@ -36,3 +36,4 @@
 - [Community RPI & social layer](community-rpi-design.md) — RPI scores relative improvement vs your own baseline (fair, recovery-aware); leaderboard opt-in & relative-only; challenge progress from day-stamped check-ins; all deterministic, score untouched.
 - [Partner application orval naming collision](partner-app-orval-naming.md) — OpenAPI component schema names ending in `Body` collide with orval's auto-generated `{operationId}Body` Zod names; rename schemas to `*Input` to avoid TS2308 duplicate export errors.
 - [Daily article system](daily-article-system.md) — article routes at /api/articles/*; safety filter before LLM store; seed fallback is day-of-year rotation; node:test runner (not vitest) for api-server tests.
+- [Loopy Digital Twin learning system](loopy-digital-twin.md) — Loopy name is Twin-only (constants/coach.ts); twinAccuracy/twinPatterns/twinMemory/coachConfidence are the 4 deterministic libs; German typographic quotes „…" break TS string literals.

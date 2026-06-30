@@ -1,19 +1,14 @@
-// FoodLoop — Twin Coach Bottom Sheet.
+// FoodLoop — Twin Coach Bottom Sheet (Loopy).
 //
-// A premium half-screen chat experience that slides up over the Digital Twin
-// screen. The body remains visible in the top portion through the dark overlay
-// so the connection between "body above" and "coach below" stays clear.
+// A premium half-screen chat that slides up over the Digital Twin screen.
+// The coach identity in the Twin area is "Loopy" — defined in constants/coach.ts.
 //
-// Uses the deterministic AI Coach (generateCoachResponse) which is backed by
-// the same score + pillar data as the standalone Coach tab. A brief "reading"
-// animation plays before the answer appears (premium feel, no fake streaming).
-//
-// Safety layer runs on every question (same as the full Coach tab).
-// Chips with kind="route" navigate away and close the sheet;
-// chips with kind="ask" fire a follow-up question.
-//
-// SCOPED DARK-GLASS STYLE: same approved twin screen override as AskYourTwinCard.
-// All style tokens are local — they never reach colors.ts.
+// Changes vs. original:
+//  • Header & loading text use COACH_NAME ("Loopy")
+//  • Each Loopy response gets a confidence line (from lib/coachConfidence.ts)
+//  • After each Loopy response a LoopyFeedbackBar appears
+//  • "Explain more" feedback triggers a follow-up question automatically
+//  • Feedback is persisted via lib/twinMemory.ts
 
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
@@ -43,9 +38,20 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { tapFeedback } from "@/components/ui";
+import { COACH_NAME } from "@/constants/coach";
 import { demoPartners } from "@/context/FoodLoopContext";
 import { generateCoachResponse } from "@/lib/coach";
-import type { CoachChip, ConsentBlock, ScoreResult } from "@/lib/types";
+import { getResponseConfidence, formatConfidenceLine } from "@/lib/coachConfidence";
+import {
+  buildFeedbackSummary,
+  loadFeedback,
+  saveFeedbackEntry,
+  type LoopyFeedback,
+  type LoopyFeedbackKind,
+} from "@/lib/twinMemory";
+import { computeTwinPatterns } from "@/lib/twinPatterns";
+import type { CoachChip, ConsentBlock, DayMetrics, ScoreResult } from "@/lib/types";
+import { LoopyFeedbackBar } from "./LoopyFeedbackBar";
 
 // ── Scoped dark-glass tokens ──────────────────────────────────────────────
 const G = {
@@ -63,7 +69,12 @@ const G = {
   inputBorder: "rgba(91,168,255,0.24)",
   chip: "rgba(255,255,255,0.09)",
   chipBorder: "rgba(255,255,255,0.15)",
+  confidenceLow: "rgba(255,255,255,0.35)",
+  confidenceMid: "rgba(91,168,255,0.70)",
+  confidenceHigh: G_blue_placeholder(),
 } as const;
+
+function G_blue_placeholder() { return "#5BA8FF"; }
 
 // ── Message types ─────────────────────────────────────────────────────────
 interface Msg {
@@ -72,6 +83,8 @@ interface Msg {
   text: string;
   chips?: CoachChip[];
   loading?: boolean;
+  confidence?: ReturnType<typeof getResponseConfidence>;
+  showFeedback?: boolean;
 }
 
 let seq = 0;
@@ -85,6 +98,8 @@ export interface TwinCoachBottomSheetProps {
   onClose: () => void;
   score: ScoreResult;
   consents: ConsentBlock[];
+  history?: DayMetrics[];
+  accuracyScore?: number;
 }
 
 // ── Main component ────────────────────────────────────────────────────────
@@ -93,17 +108,29 @@ export function TwinCoachBottomSheet({
   onClose,
   score,
   consents,
+  history = [],
+  accuracyScore = 0,
 }: TwinCoachBottomSheetProps) {
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const scrollRef = useRef<ScrollView>(null);
 
-  // Sheet takes ~68 % of screen height so the twin body is visible above.
   const SHEET_H = Math.round(height * 0.68);
 
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+
+  // Precompute patterns for confidence scoring
+  const patterns = React.useMemo(() => computeTwinPatterns(history), [history]);
+
+  // Load feedback to enrich context for subsequent responses
+  const [feedbackSummary, setFeedbackSummary] = useState<string | null>(null);
+  useEffect(() => {
+    loadFeedback(consents)
+      .then((list) => setFeedbackSummary(buildFeedbackSummary(list)))
+      .catch(() => {});
+  }, [consents]);
 
   // ── Slide-in / slide-out ──────────────────────────────────────────────
   const ty = useSharedValue(SHEET_H);
@@ -141,11 +168,13 @@ export function TwinCoachBottomSheet({
         { id: coachId, role: "coach", text: "", loading: true },
       ]);
 
-      // Brief "reading" animation — gives the twin a moment to "think".
       await new Promise<void>((r) => setTimeout(r, 920));
 
+      // Enrich question with feedback context so coach response reflects history
+      const contextualQ = feedbackSummary ? `[Loopy-Kontext: ${feedbackSummary}] ${q}` : q;
+
       const res = generateCoachResponse(
-        q,
+        contextualQ,
         score,
         demoPartners,
         [],
@@ -156,20 +185,28 @@ export function TwinCoachBottomSheet({
         consents,
       );
 
+      const confidence = getResponseConfidence(patterns, history.length, accuracyScore);
+
       setMessages((prev) =>
         prev.map((m) =>
           m.id === coachId
-            ? { ...m, text: res.text, chips: res.chips, loading: false }
+            ? {
+                ...m,
+                text: res.text,
+                chips: res.chips,
+                loading: false,
+                confidence,
+                showFeedback: true,
+              }
             : m,
         ),
       );
       setBusy(false);
       setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 80);
     },
-    [busy, score, consents],
+    [busy, score, consents, patterns, history.length, feedbackSummary, accuracyScore],
   );
 
-  // Auto-send the question that opened the sheet.
   useEffect(() => {
     if (initialQuestion) send(initialQuestion);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -191,10 +228,29 @@ export function TwinCoachBottomSheet({
     }
   }
 
+  function handleFeedback(kind: LoopyFeedbackKind, messageId: string) {
+    const today = new Date().toISOString().split("T")[0];
+    const question = messages.find((m, i) => {
+      const nextCoach = messages[i + 1];
+      return m.role === "user" && nextCoach?.id === messageId;
+    })?.text ?? "";
+    const entry: LoopyFeedback = {
+      id: `fb-${messageId}-${kind}`,
+      messageId,
+      kind,
+      question,
+      at: Date.now(),
+      date: today,
+    };
+    saveFeedbackEntry(entry, consents).catch(() => {});
+  }
+
+  function handleExplainMore(previousQuestion: string) {
+    send(`Erkläre das genauer: ${previousQuestion}`);
+  }
+
   return (
-    // Absolute full-screen container — sits on top of the Twin screen.
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-      {/* Dark overlay — tapping it closes the sheet */}
       <Pressable
         style={[StyleSheet.absoluteFill, { backgroundColor: G.overlay }]}
         onPress={dismiss}
@@ -202,7 +258,6 @@ export function TwinCoachBottomSheet({
         accessibilityLabel="Chat schließen"
       />
 
-      {/* Sheet */}
       <Animated.View
         style={[
           styles.sheet,
@@ -215,11 +270,12 @@ export function TwinCoachBottomSheet({
           <View style={styles.handle} />
         </View>
 
-        {/* Sheet header */}
+        {/* Sheet header — Loopy branding */}
         <View style={styles.sheetHead}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <View style={styles.blueDot} />
-            <Text style={styles.sheetTitle}>Dein Zwilling antwortet</Text>
+            <Text style={styles.sheetTitle}>{COACH_NAME}</Text>
+            <Text style={styles.sheetSubtitle}>· Dein Digitaler Zwilling</Text>
           </View>
           <Pressable
             onPress={dismiss}
@@ -231,7 +287,6 @@ export function TwinCoachBottomSheet({
           </Pressable>
         </View>
 
-        {/* Messages + input */}
         <KeyboardAvoidingView
           style={{ flex: 1 }}
           behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -242,24 +297,37 @@ export function TwinCoachBottomSheet({
             contentContainerStyle={styles.msgs}
             showsVerticalScrollIndicator={false}
           >
-            {messages.map((m) => (
-              <MsgBubble key={m.id} msg={m} onChip={handleChip} />
-            ))}
+            {messages.map((m, idx) => {
+              const prevUserMsg = messages
+                .slice(0, idx)
+                .reverse()
+                .find((x) => x.role === "user");
+              return (
+                <MsgBubble
+                  key={m.id}
+                  msg={m}
+                  onChip={handleChip}
+                  onFeedback={handleFeedback}
+                  onExplainMore={() =>
+                    handleExplainMore(prevUserMsg?.text ?? "die letzte Antwort")
+                  }
+                />
+              );
+            })}
           </ScrollView>
 
-          {/* Input row */}
           <View style={styles.inputRow}>
             <TextInput
               value={input}
               onChangeText={setInput}
               onSubmitEditing={handleSend}
               returnKeyType="send"
-              placeholder="Folgefrage stellen…"
+              placeholder={`Frage an ${COACH_NAME}…`}
               placeholderTextColor={G.muted}
               style={styles.input}
               selectionColor={G.blue}
               editable={!busy}
-              accessibilityLabel="Frage an den Zwilling"
+              accessibilityLabel={`Frage an ${COACH_NAME}`}
             />
             <Pressable
               onPress={handleSend}
@@ -283,16 +351,20 @@ export function TwinCoachBottomSheet({
 function MsgBubble({
   msg,
   onChip,
+  onFeedback,
+  onExplainMore,
 }: {
   msg: Msg;
   onChip: (c: CoachChip) => void;
+  onFeedback: (kind: LoopyFeedbackKind, messageId: string) => void;
+  onExplainMore: () => void;
 }) {
   if (msg.loading) {
     return (
       <View style={styles.coachRow}>
         <View style={[styles.bubble, styles.coachBubble]}>
           <TypingDots />
-          <Text style={styles.loadTxt}>Twin-Daten werden gelesen…</Text>
+          <Text style={styles.loadTxt}>{COACH_NAME} liest deine Daten…</Text>
         </View>
       </View>
     );
@@ -308,10 +380,28 @@ function MsgBubble({
     );
   }
 
+  const conf = msg.confidence;
+  const confColor =
+    conf?.level === "High" ? G.blue : conf?.level === "Medium" ? G.confidenceMid : G.confidenceLow;
+
   return (
     <View style={styles.coachRow}>
       <View style={[styles.bubble, styles.coachBubble]}>
+        {/* Response name label */}
+        <Text style={styles.coachName}>{COACH_NAME}</Text>
+
         <Text style={styles.coachTxt}>{msg.text}</Text>
+
+        {/* Confidence line */}
+        {conf && (
+          <View style={styles.confidenceRow}>
+            <Feather name="activity" size={10} color={confColor} />
+            <Text style={[styles.confidenceTxt, { color: confColor }]}>
+              {formatConfidenceLine(conf)}
+            </Text>
+          </View>
+        )}
+
         {msg.chips && msg.chips.length > 0 && (
           <View style={styles.chipRow}>
             {msg.chips.slice(0, 4).map((chip) => (
@@ -327,12 +417,21 @@ function MsgBubble({
             ))}
           </View>
         )}
+
+        {/* Feedback bar — appears after each Loopy response */}
+        {msg.showFeedback && (
+          <LoopyFeedbackBar
+            messageId={msg.id}
+            onFeedback={onFeedback}
+            onExplainMore={onExplainMore}
+          />
+        )}
       </View>
     </View>
   );
 }
 
-// ── Typing indicator (animated pulse, respects useReducedMotion) ──────────
+// ── Typing indicator ──────────────────────────────────────────────────────
 function TypingDots() {
   const reduced = useReducedMotion();
   const d0 = useSharedValue(0.35);
@@ -363,12 +462,7 @@ function TypingDots() {
   const s1 = useAnimatedStyle(() => ({ opacity: d1.value }));
   const s2 = useAnimatedStyle(() => ({ opacity: d2.value }));
 
-  const dotBase = {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: G.blue,
-  } as const;
+  const dotBase = { width: 6, height: 6, borderRadius: 3, backgroundColor: G.blue } as const;
 
   return (
     <View style={{ flexDirection: "row", gap: 5, marginBottom: 7 }}>
@@ -380,6 +474,10 @@ function TypingDots() {
 }
 
 // ── Styles ────────────────────────────────────────────────────────────────
+const G_blue = "#5BA8FF";
+const G_confidenceMid = "rgba(91,168,255,0.70)";
+const G_confidenceLow = "rgba(255,255,255,0.35)";
+
 const styles = StyleSheet.create({
   sheet: {
     position: "absolute",
@@ -397,17 +495,8 @@ const styles = StyleSheet.create({
     shadowRadius: 30,
     shadowOffset: { width: 0, height: -8 },
   },
-  handleRow: {
-    alignItems: "center",
-    paddingTop: 10,
-    paddingBottom: 6,
-  },
-  handle: {
-    width: 38,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: G.handle,
-  },
+  handleRow: { alignItems: "center", paddingTop: 10, paddingBottom: 6 },
+  handle: { width: 38, height: 4, borderRadius: 2, backgroundColor: G.handle },
   sheetHead: {
     flexDirection: "row",
     alignItems: "center",
@@ -417,63 +506,51 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: G.border,
   },
-  blueDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-    backgroundColor: G.blue,
-  },
-  sheetTitle: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 14,
-    color: G.text,
-  },
-  msgs: {
-    paddingHorizontal: 16,
-    paddingTop: 14,
-    paddingBottom: 12,
-    gap: 12,
-  },
+  blueDot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: G.blue },
+  sheetTitle: { fontFamily: "Inter_700Bold", fontSize: 15, color: G.text },
+  sheetSubtitle: { fontFamily: "Inter_400Regular", fontSize: 12, color: G.muted },
+  msgs: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 12, gap: 12 },
   userRow: { alignItems: "flex-end" },
   coachRow: { alignItems: "flex-start" },
-  bubble: {
-    maxWidth: "86%",
-    borderRadius: 18,
-    padding: 14,
-  },
-  userBubble: {
-    backgroundColor: G.userBg,
-    borderTopRightRadius: 5,
-  },
+  bubble: { maxWidth: "88%", borderRadius: 18, padding: 14 },
+  userBubble: { backgroundColor: G.userBg, borderTopRightRadius: 5 },
   coachBubble: {
     backgroundColor: G.coachBg,
     borderTopLeftRadius: 5,
     borderWidth: 1,
     borderColor: G.coachBorder,
   },
-  userTxt: {
-    fontFamily: "Inter_400Regular",
-    fontSize: 14,
-    color: G.text,
-    lineHeight: 21,
+  coachName: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 11,
+    color: G.blue,
+    letterSpacing: 0.5,
+    marginBottom: 6,
   },
+  userTxt: { fontFamily: "Inter_400Regular", fontSize: 14, color: G.text, lineHeight: 21 },
   coachTxt: {
     fontFamily: "Inter_400Regular",
     fontSize: 14,
     color: "rgba(255,255,255,0.88)",
     lineHeight: 21,
   },
-  loadTxt: {
-    fontFamily: "Inter_400Regular",
-    fontSize: 12,
-    color: G.muted,
-  },
-  chipRow: {
+  loadTxt: { fontFamily: "Inter_400Regular", fontSize: 12, color: G.muted },
+  confidenceRow: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 7,
-    marginTop: 12,
+    alignItems: "center",
+    gap: 5,
+    marginTop: 10,
+    paddingTop: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: "rgba(255,255,255,0.10)",
   },
+  confidenceTxt: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 10.5,
+    lineHeight: 15,
+    flex: 1,
+  },
+  chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 7, marginTop: 12 },
   chip: {
     flexDirection: "row",
     alignItems: "center",
@@ -485,11 +562,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
   },
-  chipTxt: {
-    fontFamily: "Inter_500Medium",
-    fontSize: 11,
-    color: G.text,
-  },
+  chipTxt: { fontFamily: "Inter_500Medium", fontSize: 11, color: G.text },
   inputRow: {
     flexDirection: "row",
     alignItems: "center",
