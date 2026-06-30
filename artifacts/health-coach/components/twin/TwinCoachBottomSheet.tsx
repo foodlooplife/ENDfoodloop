@@ -458,7 +458,10 @@ function MsgBubble({
         {/* Response name label */}
         <Text style={styles.coachName}>{COACH_NAME}</Text>
 
-        <Text style={styles.coachTxt}>{msg.text}</Text>
+        <Text style={styles.coachTxt}>
+          {msg.text}
+          {!msg.showFeedback && msg.text.length > 0 && <StreamingCursor />}
+        </Text>
 
         {/* Confidence line */}
         {conf && (
@@ -496,6 +499,37 @@ function MsgBubble({
         )}
       </View>
     </View>
+  );
+}
+
+// ── Streaming cursor ──────────────────────────────────────────────────────
+function StreamingCursor() {
+  const reduced = useReducedMotion();
+  const opacity = useSharedValue(1);
+
+  React.useEffect(() => {
+    if (reduced) return;
+    opacity.value = withRepeat(
+      withSequence(
+        withTiming(1, { duration: 0 }),
+        withTiming(1, { duration: 500 }),
+        withTiming(0, { duration: 120, easing: Easing.out(Easing.quad) }),
+        withTiming(0, { duration: 380 }),
+        withTiming(1, { duration: 120, easing: Easing.in(Easing.quad) }),
+      ),
+      -1,
+      false,
+    );
+  }, [reduced]);
+
+  const animStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
+
+  if (reduced) {
+    return <Text style={styles.cursorStatic}>_</Text>;
+  }
+
+  return (
+    <Animated.Text style={[styles.cursorBlink, animStyle]}>|</Animated.Text>
   );
 }
 
@@ -658,5 +692,17 @@ const styles = StyleSheet.create({
     backgroundColor: G.blue,
     alignItems: "center",
     justifyContent: "center",
+  },
+  cursorBlink: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 14,
+    lineHeight: 21,
+    color: G.blue,
+  },
+  cursorStatic: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 14,
+    lineHeight: 21,
+    color: "rgba(91,168,255,0.55)",
   },
 });
