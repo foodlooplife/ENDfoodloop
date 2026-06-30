@@ -1,31 +1,33 @@
 ---
-name: Digital Twin tab — real 3D body on light surface
-description: How the /twin tab renders the Digital Twin body (GL 3D hero + 2D fallback) and the blending rule that makes blue read on a white surface.
+name: Digital Twin tab — realistic body image on a dark scan panel
+description: How the /twin tab renders the Digital Twin body and why it uses a scoped dark stage despite FoodLoop being light + monochrome.
 ---
 
-The `/twin` tab hero is a REAL WebGL 3D body (`DigitalTwinBody3D`, expo-gl + three,
-baked-from-skinned GLB, data-driven silhouette morph). `DigitalTwinBody` (SVG/PNG)
-is now ONLY its graceful fallback (body-only — no cards). The four pillar readouts
-live in `components/twin/PillarInfluenceCards.tsx` rendered UNDERNEATH the body.
+The `/twin` tab hero is now a REALISTIC translucent-blue anatomical human render
+shown 1:1 from a user-supplied image (`assets/images/twin/body-real.jpg`),
+presented inside a scoped DARK "scan-chamber" panel. `DigitalTwinBody.tsx` is the
+active component; `DigitalTwinBody3D.tsx` (WebGL) is kept but INACTIVE (orphaned,
+still importing `DigitalTwinBody` as a fallback). The four pillar readouts live in
+`components/twin/PillarInfluenceCards.tsx` BELOW the body — never beside/inside it.
 
-**Rule — shell blending depends on the surface:** an Additive-blended glow shell
-only reads on a DARK stage; on FoodLoop's LIGHT (white) surface it washes out to
-nothing. The body MUST use `NormalBlending` with a Fresnel rim where the EDGE is
-the saturated/dark blue (`bodyRim`) and the interior is light + translucent — the
-saturated rim is what defines the silhouette against white.
+**Rule — the body image carries its own dark background, so the stage is dark.**
+The translucent figure glows on deep navy; background removal CANNOT cut it out
+cleanly (no alpha on dark). So the image is shown as-is, and the panel
+`backgroundColor` matches the image's navy corners so there is no visible seam.
 
-**Why:** the twin was originally built for a dark stage (additive glow + starfield).
-The durable FoodLoop identity is light + monochrome, so the dark stage was removed;
-reusing additive blending on white made the body nearly invisible.
+**Why:** FoodLoop is strictly light + monochrome, but the user explicitly asked
+for THIS body 1:1. The dark navy + blue are the long-standing scoped twin-body
+exception — they stay LOCAL to the twin component files and must NEVER reach
+`constants/colors.ts`.
 
 **How to apply:**
-- Keep the dark stage / particle starfield / on-body additive glow spheres OUT —
-  they belong to the abandoned dark concept. Stage is a light rounded card; GL
-  clear color matches the card bg so the canvas blends in.
-- HUD chrome (loading / "ziehen zum Drehen" hint) stays strictly monochrome
-  (useColors). Only the BODY carries scoped blue/orange.
-- Scoped twin blue/orange tokens stay LOCAL to the twin component files
-  (`DigitalTwinBody3D.tsx`, `DigitalTwinBody.tsx`, `PillarInfluenceCards.tsx`) —
-  never `constants/colors.ts`.
-- Don't move the pillar cards back BESIDE the body and don't merge them back into
-  the body component (that creates a circular import with the 3D fallback).
+- The body only VISUALIZES the score (chest core glow = score, feet glow = warning
+  only). It never recomputes anything.
+- NO front/back mirror flip — the figure has a real face/front; a mirror reads
+  wrong. Drag = clamped rotateY tilt (±16°) that springs back via `withTiming`.
+- Floor the figure's effective scale at 1.0 per axis (overscan) so the slimmest
+  data profile can't reveal the panel under tilt.
+- Only ONE image (male) exists; female users see it too until a female render is
+  supplied. Gender still feeds proportions only.
+- Supersedes the prior GL-3D-on-light-surface concept (additive vs normal blend
+  rule) — that approach is no longer the active twin body.

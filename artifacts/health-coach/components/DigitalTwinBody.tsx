@@ -1,24 +1,26 @@
-// FoodLoop — Digital Twin Body (2D fallback).
+// FoodLoop — Digital Twin Body.
 //
-// A premium, REALISTIC translucent-blue human body rendered as a medical
-// hologram on the app's clean light surface (no dark stage), DATA-DRIVEN
-// (height / weight / body-fat / gender), with a calm breathing motion. It only
-// VISUALIZES the Biological Score; it NEVER recomputes it.
+// A REALISTIC translucent-blue human body shown 1:1 from the reference render
+// (assets/images/twin/body-real.jpg) inside a dark "scan-chamber" panel — the
+// deep-navy glow is part of the body image itself, so the figure reads exactly
+// like a real medical hologram. It only VISUALIZES the Biological Score; it
+// NEVER recomputes it.
 //
-// This is the lightweight FALLBACK for <DigitalTwinBody3D> (the real WebGL 3D
-// body). When GL is unavailable it renders this rotatable PNG figure instead, so
-// the screen never breaks. The four pillar readouts live in <PillarInfluenceCards>
-// BELOW the body — they are NOT part of this component.
+// This is also the lightweight FALLBACK for <DigitalTwinBody3D> (the WebGL mesh).
+// When GL is unavailable it renders this figure instead, so the screen never
+// breaks. The four pillar readouts live in <PillarInfluenceCards> BELOW the
+// body — they are NOT part of this component.
 //
-// ROTATION: drag the body horizontally to turn it. Only ONE holo frame exists
-// per gender, so the figure renders the SAME image twice — a normal FRONT and a
-// mirrored BACK (the body is faceless / symmetric, so the mirror reads as the
-// back). The two crossfade at the edge-on moment (~90°/270°) so the flat plane is
-// never seen edge-on. A "drehen" hint fades on the first gesture.
+// MOTION: the body breathes gently and a medical scan line sweeps over it. Drag
+// horizontally to TILT it (clamped parallax that springs back) — there is no
+// mirrored "back" frame because the figure has a real front (face / chest), so a
+// mirror would read wrong. A "drehen" hint fades on the first gesture.
 //
 // SCOPED COLOR OVERRIDE: the rest of FoodLoop is strictly monochrome. The blue
-// medical-hologram look is approved for THIS twin body only — the accent tokens
-// live locally in this file and must NEVER reach colors.ts.
+// medical-hologram look + the dark scan-chamber navy are approved for THIS twin
+// body only — the accent tokens live locally in this file and must NEVER reach
+// constants/colors.ts. The chrome around the panel (cards/labels) stays
+// monochrome via useColors.
 //
 // Motion is Reanimated + react-native-svg + gradient only (no GL/Three.js), so
 // it renders reliably on web, Expo Go, and device builds. Reduced-motion snaps
@@ -37,30 +39,25 @@ import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   cancelAnimation,
   Easing,
-  Extrapolation,
   interpolate,
   useAnimatedProps,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withDecay,
   withRepeat,
   withTiming,
 } from "react-native-reanimated";
 import Svg, { Circle, Defs, Ellipse, RadialGradient, Stop } from "react-native-svg";
 
-import { useColors } from "@/hooks/useColors";
 import type { Gender } from "@/lib/types";
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
-// Realistic translucent-blue hologram bodies (transparent background) — the
-// twin adapts to the user's gender.
-const MALE_IMG = require("../assets/images/twin/body-holo-male.png");
-const FEMALE_IMG = require("../assets/images/twin/body-holo-female.png");
+// The realistic translucent-blue body render (deep-navy scan-chamber baked in).
+const BODY_IMG = require("../assets/images/twin/body-real.jpg");
 
-// Matches the generated PNGs (896×1280) — the body fills the frame head-to-toe.
-const IMG_ASPECT = 896 / 1280;
+// Matches the reference render (509×744) — the body sits centred in the frame.
+const IMG_ASPECT = 509 / 744;
 
 // ──────────────────────────────────────────────────────────────────────────
 // Scoped color tokens (approved blue medical look — keep OUT of colors.ts).
@@ -68,6 +65,9 @@ const IMG_ASPECT = 896 / 1280;
 const TWIN = {
   blue: "#5BA8FF",
   core: "#BFE2FF",
+  // Deep navy that matches the body image's own corners — the panel blends
+  // seamlessly into the render so there is no visible seam.
+  stage: "#0A1733",
   // Hot warm tone — overload warning only.
   warn: "#FF5A4D",
 } as const;
@@ -112,38 +112,32 @@ function computeBodyScale(body?: TwinBodyParams): { sx: number; sy: number } {
   return { sx, sy };
 }
 
-function pickBodyImage(gender?: Gender) {
-  return gender === "weiblich" ? FEMALE_IMG : MALE_IMG;
-}
-
 export interface DigitalTwinBodyProps {
   score: number;
   warning: boolean;
-  /** User body data — drives the silhouette proportions + gender. */
+  /** User body data — drives the silhouette proportions. */
   body?: TwinBodyParams;
 }
 
 export function DigitalTwinBody({ score, warning, body }: DigitalTwinBodyProps) {
-  const c = useColors();
   const reduce = useReducedMotion();
   const { width } = useWindowDimensions();
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   const coreId = `twinCore-${uid}`;
   const feetId = `twinFeet-${uid}`;
 
-  // Centred hero body, sized off the available width.
-  const FIG_W = Math.round(clamp(Math.min(width - 32, 420) * 0.62, 150, 280));
-  const FIG_H = Math.round(FIG_W / IMG_ASPECT);
-  const STAGE_H = FIG_H + 24;
+  // Full-width scan-chamber panel; height follows the render's aspect so the
+  // whole body shows with its natural margins (no crop, no seam).
+  const PANEL_W = Math.round(clamp(Math.min(width - 32, 380), 280, 380));
+  const PANEL_H = Math.round(PANEL_W / IMG_ASPECT);
 
-  const bodyImg = pickBodyImage(body?.gender);
   const { sx, sy } = useMemo(() => computeBodyScale(body), [body]);
 
-  // Score → core-glow strength (calm vitality; higher score = brighter core).
+  // Score → chest core-glow strength (calm vitality; higher score = brighter).
   const clamped = clamp(score, 0, 100);
-  const coreOpacity = 0.22 + (clamped / 100) * 0.34; // 0.22 → 0.56
+  const coreOpacity = 0.18 + (clamped / 100) * 0.3; // 0.18 → 0.48
 
-  // ── Rotation (drag to turn — free momentum, hint fades on first drag) ──────
+  // ── Tilt (drag to turn — clamped parallax, springs back on release) ────────
   const yaw = useSharedValue(0);
   const startYaw = useSharedValue(0);
   const hintOpacity = useSharedValue(1);
@@ -158,13 +152,14 @@ export function DigitalTwinBody({ score, warning, body }: DigitalTwinBodyProps) 
     })
     .onUpdate((e) => {
       "worklet";
-      yaw.value = startYaw.value + e.translationX * 0.55;
+      const next = startYaw.value + e.translationX * 0.32;
+      yaw.value = Math.max(-16, Math.min(16, next));
     })
-    .onEnd((e) => {
+    .onEnd(() => {
       "worklet";
-      yaw.value = withDecay({
-        velocity: e.velocityX * 0.55,
-        deceleration: 0.994,
+      yaw.value = withTiming(0, {
+        duration: 720,
+        easing: Easing.out(Easing.cubic),
       });
     });
 
@@ -202,8 +197,8 @@ export function DigitalTwinBody({ score, warning, body }: DigitalTwinBodyProps) 
   }));
 
   // ── Scan-line sweep (medical scan over the body) ──────────────────────────
-  const scanTop = FIG_H * 0.05;
-  const scanBottom = FIG_H * 0.95;
+  const scanTop = PANEL_H * 0.08;
+  const scanBottom = PANEL_H * 0.92;
   const scan = useSharedValue(0);
   useEffect(() => {
     if (reduce) {
@@ -218,149 +213,125 @@ export function DigitalTwinBody({ score, warning, body }: DigitalTwinBodyProps) 
     return () => cancelAnimation(scan);
   }, [reduce, scan]);
 
-  // ── Figure transform: rotation (user yaw) + breathing + data proportions ──
+  // ── Figure transform: tilt (user yaw) + breathing + data proportions ──────
+  // A small overscan (1.06) keeps the image covering the panel under tilt and
+  // any sub-1.0 data scale. The effective scale is floored at 1.0 per axis so
+  // that even the slimmest profile can never reveal a seam under tilt.
   const figureStyle = useAnimatedStyle(() => {
-    const b = reduce ? 1 : interpolate(breathe.value, [0, 1], [1, 1.015]);
+    const b = reduce ? 1 : interpolate(breathe.value, [0, 1], [1, 1.012]);
     return {
       transform: [
-        { perspective: 1000 },
+        { perspective: 1100 },
         { rotateY: `${yaw.value}deg` },
-        { scaleX: sx * b },
-        { scaleY: sy * b },
+        { scaleX: Math.max(1.05, 1.06 * sx * b) },
+        { scaleY: Math.max(1.0, 1.06 * sy * b) },
       ],
     };
   });
 
-  // Crossfade the front / mirrored-back frames so the edge-on plane is masked.
-  const frontImgStyle = useAnimatedStyle(() => {
-    const a = ((yaw.value % 360) + 360) % 360;
-    return {
-      opacity: interpolate(a, [0, 70, 110, 250, 290, 360], [1, 1, 0, 0, 1, 1], Extrapolation.CLAMP),
-    };
-  });
-  const backImgStyle = useAnimatedStyle(() => {
-    const a = ((yaw.value % 360) + 360) % 360;
-    return {
-      opacity: interpolate(a, [0, 70, 110, 250, 290, 360], [0, 0, 1, 1, 0, 0], Extrapolation.CLAMP),
-    };
-  });
-
-  // Front-anchored scan HUD fades out the moment the body turns away.
-  const scanStyle = useAnimatedStyle(() => {
-    const a = ((yaw.value % 360) + 360) % 360;
-    const facing = interpolate(a, [0, 24, 336, 360], [1, 0, 0, 1], Extrapolation.CLAMP);
-    return {
-      transform: [{ translateY: interpolate(scan.value, [0, 1], [scanTop, scanBottom]) }],
-      opacity:
-        facing *
-        (reduce ? 0.28 : interpolate(scan.value, [0, 0.06, 0.94, 1], [0, 0.5, 0.5, 0])),
-    };
-  });
+  const scanStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: interpolate(scan.value, [0, 1], [scanTop, scanBottom]) }],
+    opacity: reduce
+      ? 0.32
+      : interpolate(scan.value, [0, 0.06, 0.94, 1], [0, 0.55, 0.55, 0]),
+  }));
 
   const hintStyle = useAnimatedStyle(() => ({ opacity: hintOpacity.value }));
-
-  const warmFeet = warning;
 
   return (
     <View style={styles.wrap}>
       <GestureDetector gesture={pan}>
-        <View style={[styles.stage, { width: FIG_W, height: STAGE_H }]}>
-          <View style={{ width: FIG_W, height: FIG_H }}>
-            {/* Soft glow behind the body (core + feet contact) */}
-            <Svg
-              width={FIG_W}
-              height={FIG_H}
-              style={StyleSheet.absoluteFill}
-              pointerEvents="none"
-            >
-              <Defs>
-                <RadialGradient id={coreId} cx="50%" cy="50%" r="50%">
-                  <Stop offset="0%" stopColor={TWIN.core} stopOpacity={0.85} />
-                  <Stop offset="45%" stopColor={TWIN.blue} stopOpacity={0.4} />
-                  <Stop offset="100%" stopColor={TWIN.blue} stopOpacity={0} />
-                </RadialGradient>
-                <RadialGradient id={feetId} cx="50%" cy="50%" r="50%">
-                  <Stop
-                    offset="0%"
-                    stopColor={warmFeet ? TWIN.warn : TWIN.blue}
-                    stopOpacity={0.34}
-                  />
-                  <Stop
-                    offset="100%"
-                    stopColor={warmFeet ? TWIN.warn : TWIN.blue}
-                    stopOpacity={0}
-                  />
-                </RadialGradient>
-              </Defs>
+        <View
+          style={[
+            styles.stage,
+            { width: PANEL_W, height: PANEL_H, backgroundColor: TWIN.stage },
+          ]}
+        >
+          {/* The realistic body render — tilts + breathes (overscan-covered) */}
+          <Animated.View style={[StyleSheet.absoluteFill, figureStyle]} pointerEvents="none">
+            <Animated.Image
+              source={BODY_IMG}
+              style={{ width: "100%", height: "100%" }}
+              resizeMode="cover"
+              accessibilityIgnoresInvertColors
+              accessibilityLabel="Digitaler Zwilling — dein Körper"
+            />
+          </Animated.View>
 
-              {/* Core glow behind the chest — score-driven */}
-              <AnimatedCircle
-                cx={FIG_W / 2}
-                cy={FIG_H * 0.33}
-                r={FIG_W * 0.46}
-                fill={`url(#${coreId})`}
-                animatedProps={coreProps}
-              />
-
-              {/* Feet contact glow */}
-              <Ellipse
-                cx={FIG_W / 2}
-                cy={FIG_H * 0.985}
-                rx={FIG_W * 0.3}
-                ry={FIG_H * 0.03}
-                fill={`url(#${feetId})`}
-              />
-            </Svg>
-
-            {/* Rotating body — front + mirrored back, crossfaded at edges */}
-            <Animated.View style={[StyleSheet.absoluteFill, figureStyle]} pointerEvents="none">
-              <Animated.Image
-                source={bodyImg}
-                style={[
-                  StyleSheet.absoluteFill,
-                  { width: FIG_W, height: FIG_H, transform: [{ scaleX: -1 }] },
-                  backImgStyle,
-                ]}
-                resizeMode="contain"
-                accessibilityIgnoresInvertColors
-              />
-              <Animated.Image
-                source={bodyImg}
-                style={[StyleSheet.absoluteFill, { width: FIG_W, height: FIG_H }, frontImgStyle]}
-                resizeMode="contain"
-                accessibilityIgnoresInvertColors
-              />
-            </Animated.View>
-
-            {/* Scan line sweep (front-anchored, fades while rotating) */}
-            <Animated.View
-              pointerEvents="none"
-              style={[
-                {
-                  position: "absolute",
-                  left: FIG_W * 0.14,
-                  width: FIG_W * 0.72,
-                  height: 2,
-                },
-                scanStyle,
-              ]}
-            >
-              <LinearGradient
-                colors={["transparent", "rgba(91,168,255,0.85)", "transparent"]}
-                start={{ x: 0, y: 0.5 }}
-                end={{ x: 1, y: 0.5 }}
-                style={{ flex: 1, borderRadius: 2 }}
-              />
-            </Animated.View>
-          </View>
-
-          {/* Top-corner live tag (medical-HUD touch) */}
-          <View
-            style={[styles.liveTag, { backgroundColor: c.surface, borderColor: c.border }]}
+          {/* Score / warning glow overlays */}
+          <Svg
+            width={PANEL_W}
+            height={PANEL_H}
+            style={StyleSheet.absoluteFill}
             pointerEvents="none"
           >
+            <Defs>
+              <RadialGradient id={coreId} cx="50%" cy="50%" r="50%">
+                <Stop offset="0%" stopColor={TWIN.core} stopOpacity={0.9} />
+                <Stop offset="55%" stopColor={TWIN.blue} stopOpacity={0.35} />
+                <Stop offset="100%" stopColor={TWIN.blue} stopOpacity={0} />
+              </RadialGradient>
+              <RadialGradient id={feetId} cx="50%" cy="50%" r="50%">
+                <Stop offset="0%" stopColor={TWIN.warn} stopOpacity={0.5} />
+                <Stop offset="100%" stopColor={TWIN.warn} stopOpacity={0} />
+              </RadialGradient>
+            </Defs>
+
+            {/* Chest core glow — score-driven vitality */}
+            <AnimatedCircle
+              cx={PANEL_W / 2}
+              cy={PANEL_H * 0.34}
+              r={PANEL_W * 0.34}
+              fill={`url(#${coreId})`}
+              animatedProps={coreProps}
+            />
+
+            {/* Feet warn glow — only on overload */}
+            {warning ? (
+              <Ellipse
+                cx={PANEL_W / 2}
+                cy={PANEL_H * 0.95}
+                rx={PANEL_W * 0.26}
+                ry={PANEL_H * 0.03}
+                fill={`url(#${feetId})`}
+              />
+            ) : null}
+          </Svg>
+
+          {/* Medical scan line sweep */}
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              {
+                position: "absolute",
+                left: PANEL_W * 0.16,
+                width: PANEL_W * 0.68,
+                height: 2,
+              },
+              scanStyle,
+            ]}
+          >
+            <LinearGradient
+              colors={["transparent", "rgba(123,196,255,0.9)", "transparent"]}
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 1, y: 0.5 }}
+              style={{ flex: 1, borderRadius: 2 }}
+            />
+          </Animated.View>
+
+          {/* Subtle bottom grounding gradient — blends the feet into the panel */}
+          <LinearGradient
+            colors={["transparent", "rgba(5,11,28,0.55)"]}
+            start={{ x: 0.5, y: 0.62 }}
+            end={{ x: 0.5, y: 1 }}
+            style={StyleSheet.absoluteFill}
+            pointerEvents="none"
+          />
+
+          {/* Top-corner live tag (medical-HUD touch) */}
+          <View style={styles.liveTag} pointerEvents="none">
             <View style={styles.liveDot} />
-            <Text style={[styles.liveText, { color: c.secondary }]}>LIVE</Text>
+            <Text style={styles.liveText}>LIVE</Text>
           </View>
 
           {/* Drag-to-rotate hint — fades on first gesture */}
@@ -380,22 +351,26 @@ const styles = StyleSheet.create({
     width: "100%",
     alignItems: "center",
   },
-  // Clean transparent stage — centred body, drag to rotate.
+  // Dark scan-chamber panel — the body render fills it edge to edge.
   stage: {
     alignItems: "center",
     justifyContent: "flex-start",
+    borderRadius: 28,
+    overflow: "hidden",
   },
   liveTag: {
     position: "absolute",
-    top: 0,
-    left: 0,
+    top: 12,
+    left: 12,
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 999,
+    backgroundColor: "rgba(255,255,255,0.12)",
     borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(255,255,255,0.22)",
   },
   liveDot: {
     width: 6,
@@ -407,10 +382,11 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_600SemiBold",
     fontSize: 9,
     letterSpacing: 1.2,
+    color: "rgba(255,255,255,0.92)",
   },
   rotateHint: {
     position: "absolute",
-    bottom: 2,
+    bottom: 12,
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
