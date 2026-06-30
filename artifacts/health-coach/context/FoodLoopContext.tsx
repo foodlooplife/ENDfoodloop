@@ -180,6 +180,13 @@ import {
   type AutopilotStatus,
   type AutopilotWeekDay,
 } from "@/lib/autopilot";
+import { computeTwinPatterns } from "@/lib/twinPatterns";
+import {
+  computeLoopyBadgeCount,
+  loadSeenPatternIds,
+  markHighPatternsSeen,
+  maybeFireLoopyNotification,
+} from "@/lib/loopyNotifications";
 
 let __idCounter = 0;
 const uid = () => `${Date.now().toString(36)}-${(__idCounter++).toString(36)}`;
@@ -272,6 +279,10 @@ interface FoodLoopState {
   rehabDaily: RehabDailyRec | null;
   recoveryConfig: RecoveryConfig;
   recoveryLogs: RecoveryWindowLog[];
+
+  // ---- Loopy Badge -----------------------------------------------------------
+  loopyBadgeCount: number;
+  clearLoopyBadge: () => void;
 
   // ---- Autopilot -------------------------------------------------------------
   autopilotEnabled: boolean;
@@ -678,6 +689,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const [preventionRequests, setPreventionRequests] = useState<string[]>([]);
   const [hydrated, setHydrated] = useState(false);
   const [onboarded, setOnboarded] = useState(false);
+  const [loopyBadgeCount, setLoopyBadgeCount] = useState(0);
   const [joinedChallenges, setJoinedChallenges] = useState<string[]>([]);
   const [likedPosts, setLikedPosts] = useState<string[]>([]);
   const [feedPosts, setFeedPosts] = useState<FeedPost[]>([]);
@@ -770,6 +782,28 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       if (scoreToastTimer.current) clearTimeout(scoreToastTimer.current);
     };
   }, [hydrated, score.total]);
+
+  // ---- Loopy New-Pattern Badge -----------------------------------------------
+  // After hydration, compare current High-confidence patterns against the set
+  // the user has already seen. Any new ones → bump the badge count and fire a
+  // local notification (idempotent: each pattern ID fires at most once).
+  useEffect(() => {
+    if (!hydrated) return;
+    const patterns = computeTwinPatterns(history);
+    loadSeenPatternIds().then((seenIds) => {
+      const count = computeLoopyBadgeCount(patterns, seenIds);
+      setLoopyBadgeCount(count);
+      if (count > 0) {
+        maybeFireLoopyNotification(patterns).catch(() => {});
+      }
+    }).catch(() => {});
+  }, [hydrated, history]);
+
+  const clearLoopyBadge = useCallback(() => {
+    const patterns = computeTwinPatterns(history);
+    markHighPatternsSeen(patterns).catch(() => {});
+    setLoopyBadgeCount(0);
+  }, [history]);
 
   // ---- iOS Widget & Apple Watch snapshot ------------------------------------
   // Schreibt einen schlanken Snapshot in die App Group UserDefaults, damit
@@ -2908,6 +2942,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     rehabDaily,
     recoveryConfig,
     recoveryLogs,
+    loopyBadgeCount,
+    clearLoopyBadge,
     autopilotEnabled,
     autopilotProposals,
     autopilotWeek,

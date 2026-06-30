@@ -10,6 +10,7 @@ import { Stack, useRouter } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import * as Linking from "expo-linking";
 import React, { useEffect } from "react";
+import * as Notifications from "expo-notifications";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -109,6 +110,20 @@ function RootLayoutNav() {
     });
 
     return () => subscription.remove();
+  }, [router]);
+
+  // Loopy notification tap → navigate to Memory tab on Digital Twin screen
+  useEffect(() => {
+    const responseListener = Notifications.addNotificationResponseReceivedListener(
+      (response) => {
+        const data = response.notification.request.content.data as Record<string, string> | undefined;
+        if (data?.screen === "twin") {
+          const targetTab = data.tab ?? "memory";
+          router.push({ pathname: "/(tabs)/twin", params: { tab: targetTab } } as any);
+        }
+      },
+    );
+    return () => responseListener.remove();
   }, [router]);
 
   if (!isLoaded) return null;

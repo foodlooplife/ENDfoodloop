@@ -1690,7 +1690,7 @@ export default function DigitalTwinScreen() {
   const params = useLocalSearchParams<{ tab?: Tab }>();
   const [tab, setTab] = useState<Tab>((params.tab as Tab) || "home");
 
-  const { consents, toggleConsent, score, history, sources } = useFoodLoop();
+  const { consents, toggleConsent, score, history, sources, clearLoopyBadge } = useFoodLoop();
   const hasConsent = useMemo(() => digitalTwinConsentGranted(consents), [consents]);
 
   // Accuracy — computed once at root, passed to HomeTab and TwinCoachBottomSheet
@@ -1715,6 +1715,11 @@ export default function DigitalTwinScreen() {
   useEffect(() => {
     if (params.tab && params.tab !== tab) setTab(params.tab as Tab);
   }, [params.tab]);
+
+  // Clear the Loopy badge whenever the user opens the Memory tab
+  useEffect(() => {
+    if (tab === "memory") clearLoopyBadge();
+  }, [tab]);
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>

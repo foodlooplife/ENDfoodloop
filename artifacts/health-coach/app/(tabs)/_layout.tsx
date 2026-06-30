@@ -5,7 +5,7 @@ import { Badge, Icon, Label, NativeTabs } from "expo-router/unstable-native-tabs
 import { SymbolView } from "expo-symbols";
 import { Feather } from "@expo/vector-icons";
 import React, { useMemo } from "react";
-import { Platform, Pressable, StyleSheet, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useColors } from "@/hooks/useColors";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { QuickAddFAB } from "@/components/QuickAddFAB";
@@ -14,8 +14,9 @@ import { cartItemCount, classicCartBadge, nativeCartBadge } from "@/lib/cartBadg
 
 
 function NativeTabLayout() {
-  const { cart } = useFoodLoop();
+  const { cart, loopyBadgeCount } = useFoodLoop();
   const cartBadge = useMemo(() => nativeCartBadge(cartItemCount(cart)), [cart]);
+  const twinBadge = useMemo(() => nativeCartBadge(loopyBadgeCount), [loopyBadgeCount]);
 
   // Twin sits in the MIDDLE of the bar. Coach is reached via the Twin screen.
   return (
@@ -30,6 +31,7 @@ function NativeTabLayout() {
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="twin">
         <Icon sf={{ default: "figure.stand", selected: "figure.stand" }} />
+        <Badge hidden={twinBadge.hidden}>{twinBadge.label}</Badge>
         <Label>Zwilling</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="discover">
@@ -53,6 +55,7 @@ function TwinCenterButton({
   testID,
   colors,
   isIOS,
+  loopyBadge,
 }: {
   onPress?: (e: any) => void;
   onLongPress?: (e: any) => void;
@@ -60,6 +63,7 @@ function TwinCenterButton({
   testID?: string;
   colors: ReturnType<typeof useColors>;
   isIOS: boolean;
+  loopyBadge: number;
 }) {
   return (
     <View style={styles.centerWrap} pointerEvents="box-none">
@@ -78,15 +82,30 @@ function TwinCenterButton({
         ) : (
           <Feather name="user" size={25} color={colors.surface} />
         )}
-        {/* Subtle chat badge — signals the button also leads to the AI Coach. */}
-        <View
-          style={[
-            styles.centerBadge,
-            { backgroundColor: colors.surface, borderColor: colors.ink },
-          ]}
-        >
-          <Feather name="message-circle" size={10} color={colors.ink} />
-        </View>
+        {/* Loopy new-pattern badge — shows count of unseen High-confidence patterns. */}
+        {loopyBadge > 0 ? (
+          <View
+            style={[
+              styles.centerBadge,
+              styles.centerBadgeNumeric,
+              { backgroundColor: colors.surface, borderColor: colors.ink },
+            ]}
+          >
+            <Text style={[styles.centerBadgeText, { color: colors.ink }]}>
+              {loopyBadge}
+            </Text>
+          </View>
+        ) : (
+          /* Subtle chat badge — signals the button also leads to the AI Coach. */
+          <View
+            style={[
+              styles.centerBadge,
+              { backgroundColor: colors.surface, borderColor: colors.ink },
+            ]}
+          >
+            <Feather name="message-circle" size={10} color={colors.ink} />
+          </View>
+        )}
       </Pressable>
     </View>
   );
@@ -96,7 +115,7 @@ function ClassicTabLayout() {
   const colors = useColors();
   const isIOS = Platform.OS === "ios";
   const isWeb = Platform.OS === "web";
-  const { cart } = useFoodLoop();
+  const { cart, loopyBadgeCount } = useFoodLoop();
   const cartBadge = useMemo(() => classicCartBadge(cartItemCount(cart)), [cart]);
 
   const icon = (
@@ -160,6 +179,7 @@ function ClassicTabLayout() {
               testID={props.testID}
               colors={colors}
               isIOS={isIOS}
+              loopyBadge={loopyBadgeCount}
             />
           ),
         }}
@@ -226,6 +246,19 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     alignItems: "center",
     justifyContent: "center",
+  },
+  centerBadgeNumeric: {
+    right: -3,
+    top: -3,
+    bottom: undefined,
+    width: 20,
+    height: 20,
+  },
+  centerBadgeText: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 11,
+    lineHeight: 18,
+    textAlign: "center",
   },
 });
 
