@@ -8,11 +8,18 @@
 //   • Check-in consistency                  20 pts
 //   • Nutrition logging                     15 pts
 //   • Wearable / data sources connected     15 pts
-//   • Feedback given                        10 pts
+//   • Feedback quality                      10 pts
 //   • Sleep-data quality                    10 pts
 //   • HRV data quality                       5 pts
+//
+// Feedback quality scoring:
+//   Positive kinds (helpful, i_did_it, too_easy) → raise confidence.
+//   Negative kinds (not_helpful, too_hard)         → lower confidence.
+//   The raw coverage score (number of interactions) is scaled 0–100,
+//   then multiplied by a sentiment ratio derived from the last 20 entries.
 
 import type { DayMetrics, DataSource } from "./types";
+import type { LoopyFeedback } from "./twinMemory";
 
 export type TwinStage = "Initial" | "Pattern" | "Adaptive" | "Predictive";
 
@@ -78,16 +85,59 @@ function mean(xs: number[]): number {
 }
 
 /**
+ * Compute a 0–100 feedback quality score from the feedback list.
+ *
+ * Coverage: how many interactions have been given (capped at 10 for full coverage).
+ * Sentiment: ratio of positive vs negative feedback in the last 20 entries.
+ *   – positive kinds: helpful, i_did_it, too_easy
+ *   – negative kinds: not_helpful, too_hard
+ *   – neutral  kinds: explain_more
+ *
+ * Final score = coverage × sentimentMultiplier
+ *   where sentimentMultiplier ∈ [0.4, 1.2]
+ *   (Negative feedback can cut up to 60%; positive can boost up to 20%)
+ */
+export function computeFeedbackScore(feedbackList: LoopyFeedback[]): {
+  score: number;
+  positiveCount: number;
+  negativeCount: number;
+  totalCount: number;
+} {
+  const total = feedbackList.length;
+  const coverageScore = clamp((total / 10) * 100, 0, 100);
+
+  if (total === 0) {
+    return { score: 0, positiveCount: 0, negativeCount: 0, totalCount: 0 };
+  }
+
+  const recent = feedbackList.slice(0, 20);
+  let pos = 0;
+  let neg = 0;
+  for (const f of recent) {
+    if (f.kind === "helpful" || f.kind === "i_did_it" || f.kind === "too_easy") pos++;
+    if (f.kind === "not_helpful" || f.kind === "too_hard") neg++;
+  }
+
+  const rated = pos + neg;
+  const sentimentRatio = rated > 0 ? pos / rated : 0.5; // default neutral
+  // sentimentRatio 1.0 → multiplier 1.2; 0.5 → 1.0; 0.0 → 0.4
+  const sentimentMultiplier = 0.4 + sentimentRatio * 0.8;
+
+  const score = clamp(Math.round(coverageScore * sentimentMultiplier), 0, 100);
+  return { score, positiveCount: pos, negativeCount: neg, totalCount: total };
+}
+
+/**
  * Compute the deterministic Twin Accuracy from available data.
  *
- * @param history   Full metrics history (ends with today)
- * @param sources   Connected data sources
- * @param feedbackCount  Number of Loopy feedback interactions stored
+ * @param history      Full metrics history (ends with today)
+ * @param sources      Connected data sources
+ * @param feedbackList All stored Loopy feedback entries
  */
 export function computeTwinAccuracy(
   history: DayMetrics[],
   sources: DataSource[],
-  feedbackCount: number,
+  feedbackList: LoopyFeedback[],
 ): TwinAccuracy {
   const days = history.length;
 
@@ -116,8 +166,9 @@ export function computeTwinAccuracy(
   const wearablePts = wearableScore * 0.15;
   const hasWearable = connectedSources.length > 0;
 
-  // ── Factor 5: Feedback interactions (10 pts) ──────────────────────────────
-  const feedbackScore = clamp((feedbackCount / 10) * 100, 0, 100);
+  // ── Factor 5: Feedback quality (10 pts) ───────────────────────────────────
+  // Evaluates both coverage AND sentiment direction of past feedback.
+  const { score: feedbackScore, positiveCount, negativeCount, totalCount } = computeFeedbackScore(feedbackList);
   const feedbackPts = feedbackScore * 0.10;
 
   // ── Factor 6: Sleep-data quality (10 pts) ─────────────────────────────────
@@ -166,8 +217,18 @@ export function computeTwinAccuracy(
   // ── Patterns detected this week ──────────────────────────────────────────
   // Based on the number of cross-pillar links with "Hoch" confidence
   const week = history.slice(-7);
-  const weekVariance = mean(week.map((d) => Math.abs(d.hrv - mean(week.map((x) => x.hrv)))));
+  mean(week.map((d) => Math.abs(d.hrv - mean(week.map((x) => x.hrv)))));
   const patternsThisWeek = clamp(Math.floor(2 + (total / 100) * 5), 0, 7);
+
+  // Feedback detail line
+  const feedbackDetail =
+    totalCount === 0
+      ? "Noch keine Rückmeldungen"
+      : negativeCount === 0
+        ? `${totalCount} Rückmeldungen — alles positiv`
+        : positiveCount > negativeCount
+          ? `${totalCount} Rückmeldungen — überwiegend hilfreich`
+          : `${totalCount} Rückmeldungen — ${negativeCount} negativ (senkt Gewichtung)`;
 
   return {
     score: total,
@@ -179,7 +240,7 @@ export function computeTwinAccuracy(
       { label: "Check-in-Konsistenz", value: checkinScore, weight: 0.20, detail: `${checkinDays}/${recentDays.length} Tage eingecheckt` },
       { label: "Ernährungslog", value: nutritionScore, weight: 0.15, detail: `${nutritionDays}/${recentDays.length} Tage geloggt` },
       { label: "Datenquellen", value: wearableScore, weight: 0.15, detail: `${connectedSources.length} Quellen verbunden` },
-      { label: "Loopy-Feedback", value: feedbackScore, weight: 0.10, detail: `${feedbackCount} Rückmeldungen gegeben` },
+      { label: "Loopy-Feedback", value: feedbackScore, weight: 0.10, detail: feedbackDetail },
       { label: "Schlafdaten", value: sleepScore, weight: 0.10, detail: `${sleepDays}/${recentDays.length} Tage vorhanden` },
       { label: "HRV-Daten", value: hrvScore, weight: 0.05, detail: `${hrvDays}/${recentDays.length} Tage vorhanden` },
     ],

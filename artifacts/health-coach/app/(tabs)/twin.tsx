@@ -67,7 +67,11 @@ import {
   loadFeedback,
   patternsToMemoryItems,
   buildFeedbackSummary,
+  loadPatternNegativeCounts,
+  incrementPatternNegative,
   type TwinMemoryItem,
+  type LoopyFeedback,
+  type PatternNegativeMap,
 } from "@/lib/twinMemory";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -485,6 +489,14 @@ function MemoryTab({ onAsk }: { onAsk: (q: string) => void }) {
       .catch(() => {});
   }, []);
 
+  // Per-pattern negative feedback counts ("Stimmt nicht" taps)
+  const [patternNeg, setPatternNeg] = useState<PatternNegativeMap>({});
+  useEffect(() => {
+    loadPatternNegativeCounts(consents)
+      .then(setPatternNeg)
+      .catch(() => {});
+  }, [consents]);
+
   const visibleItems = useMemo(
     () => memoryItems.filter((item) => !dismissedIds.has(item.id)),
     [memoryItems, dismissedIds],
@@ -495,6 +507,12 @@ function MemoryTab({ onAsk }: { onAsk: (q: string) => void }) {
     const next = new Set([...dismissedIds, id]);
     setDismissedIds(next);
     await AsyncStorage.setItem(MEMORY_DISMISSED_KEY, JSON.stringify([...next])).catch(() => {});
+  }
+
+  async function handlePatternNegative(id: string) {
+    tapFeedback();
+    const next = await incrementPatternNegative(id, consents);
+    setPatternNeg(next);
   }
 
   async function clearAll() {
@@ -608,106 +626,158 @@ function MemoryTab({ onAsk }: { onAsk: (q: string) => void }) {
           </Text>
         </View>
       ) : (
-        visibleItems.map((item) => (
-          <View
-            key={item.id}
-            style={{
-              backgroundColor: c.surface,
-              borderRadius: 18,
-              borderWidth: StyleSheet.hairlineWidth,
-              borderColor: c.border,
-              padding: 18,
-              gap: 10,
-            }}
-          >
-            {/* Header: category + confidence + delete */}
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <View
-                style={{
-                  paddingHorizontal: 8,
-                  paddingVertical: 3,
-                  borderRadius: 6,
-                  backgroundColor: c.surfaceSunken,
-                }}
-              >
-                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 10, color: c.ink }}>
-                  {CAT_LABEL[item.category] ?? item.category}
-                </Text>
-              </View>
-              <View style={{ flex: 1 }} />
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+        visibleItems.map((item) => {
+          const negCount = patternNeg[item.id] ?? 0;
+          const isDisputed = negCount >= 3;
+          return (
+            <View
+              key={item.id}
+              style={{
+                backgroundColor: c.surface,
+                borderRadius: 18,
+                borderWidth: StyleSheet.hairlineWidth,
+                borderColor: isDisputed ? c.border : c.border,
+                padding: 18,
+                gap: 10,
+                opacity: isDisputed ? 0.45 : 1,
+              }}
+            >
+              {/* "Loopy unsicher" badge when disputed */}
+              {isDisputed && (
                 <View
                   style={{
-                    width: 6,
-                    height: 6,
-                    borderRadius: 3,
-                    backgroundColor:
-                      item.confidence === "High" ? c.g1 : item.confidence === "Medium" ? c.g3 : c.g5,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 5,
+                    paddingHorizontal: 9,
+                    paddingVertical: 4,
+                    borderRadius: 8,
+                    backgroundColor: c.surfaceSunken,
+                    alignSelf: "flex-start",
                   }}
-                />
-                <Text style={{ fontFamily: "Inter_400Regular", fontSize: 10, color: c.tertiary }}>
-                  Konfidenz: {CONF_LABEL[item.confidence] ?? item.confidence}
+                >
+                  <Feather name="alert-circle" size={10} color={c.g5} />
+                  <Text style={{ fontFamily: "Inter_400Regular", fontSize: 10, color: c.g5 }}>
+                    Loopy ist unsicher — mehrfach als unzutreffend markiert
+                  </Text>
+                </View>
+              )}
+
+              {/* Header: category + confidence + delete */}
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <View
+                  style={{
+                    paddingHorizontal: 8,
+                    paddingVertical: 3,
+                    borderRadius: 6,
+                    backgroundColor: c.surfaceSunken,
+                  }}
+                >
+                  <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 10, color: c.ink }}>
+                    {CAT_LABEL[item.category] ?? item.category}
+                  </Text>
+                </View>
+                <View style={{ flex: 1 }} />
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                  <View
+                    style={{
+                      width: 6,
+                      height: 6,
+                      borderRadius: 3,
+                      backgroundColor:
+                        item.confidence === "High" ? c.g1 : item.confidence === "Medium" ? c.g3 : c.g5,
+                    }}
+                  />
+                  <Text style={{ fontFamily: "Inter_400Regular", fontSize: 10, color: c.tertiary }}>
+                    Konfidenz: {CONF_LABEL[item.confidence] ?? item.confidence}
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={() => dismissItem(item.id)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Eintrag löschen"
+                  style={({ pressed }) => ({ marginLeft: 6, opacity: pressed ? 0.5 : 1 })}
+                >
+                  <Feather name="x" size={14} color={c.g5} />
+                </Pressable>
+              </View>
+
+              {/* Statement */}
+              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13.5, color: c.text, lineHeight: 20 }}>
+                {item.statement}
+              </Text>
+
+              {/* Pillars + date */}
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <View style={{ flexDirection: "row", gap: 5, flex: 1 }}>
+                  {item.pillars.map((p) => (
+                    <View
+                      key={p}
+                      style={{
+                        paddingHorizontal: 7,
+                        paddingVertical: 2,
+                        borderRadius: 4,
+                        backgroundColor: c.surfaceSunken,
+                      }}
+                    >
+                      <Text style={{ fontFamily: "Inter_500Medium", fontSize: 10, color: c.secondary }}>
+                        {PILLAR_DISPLAY[p] ?? p}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+                <Text style={{ fontFamily: "Inter_400Regular", fontSize: 10, color: c.g6 }}>
+                  seit {item.createdAt}
                 </Text>
               </View>
-              <Pressable
-                onPress={() => dismissItem(item.id)}
-                accessibilityRole="button"
-                accessibilityLabel="Eintrag löschen"
-                style={({ pressed }) => ({ marginLeft: 6, opacity: pressed ? 0.5 : 1 })}
-              >
-                <Feather name="x" size={14} color={c.g5} />
-              </Pressable>
-            </View>
 
-            {/* Statement */}
-            <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13.5, color: c.text, lineHeight: 20 }}>
-              {item.statement}
-            </Text>
+              {/* Bottom row: Ask Loopy + "Stimmt nicht" */}
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                <Pressable
+                  onPress={() => onAsk(`Erkläre mir dieses Muster genauer: ${item.statement.slice(0, 60)}`)}
+                  onPressIn={tapFeedback}
+                  style={({ pressed }) => ({
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 5,
+                    flex: 1,
+                    opacity: pressed ? 0.7 : 1,
+                  })}
+                  accessibilityRole="button"
+                >
+                  <Feather name="message-circle" size={11} color={c.tertiary} />
+                  <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary }}>
+                    {COACH_NAME} fragen
+                  </Text>
+                </Pressable>
 
-            {/* Pillars + date */}
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <View style={{ flexDirection: "row", gap: 5, flex: 1 }}>
-                {item.pillars.map((p) => (
-                  <View
-                    key={p}
-                    style={{
-                      paddingHorizontal: 7,
-                      paddingVertical: 2,
-                      borderRadius: 4,
-                      backgroundColor: c.surfaceSunken,
-                    }}
-                  >
-                    <Text style={{ fontFamily: "Inter_500Medium", fontSize: 10, color: c.secondary }}>
-                      {PILLAR_DISPLAY[p] ?? p}
-                    </Text>
-                  </View>
-                ))}
+                {/* "Stimmt nicht" — increments per-pattern negative counter */}
+                <Pressable
+                  onPress={() => handlePatternNegative(item.id)}
+                  style={({ pressed }) => ({
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 4,
+                    paddingHorizontal: 9,
+                    paddingVertical: 4,
+                    borderRadius: 8,
+                    backgroundColor: isDisputed ? c.surfaceSunken : "transparent",
+                    borderWidth: 1,
+                    borderColor: isDisputed ? c.border : c.border,
+                    opacity: pressed ? 0.6 : 1,
+                  })}
+                  accessibilityRole="button"
+                  accessibilityLabel="Muster als unzutreffend markieren"
+                >
+                  <Feather name="thumbs-down" size={10} color={c.g5} />
+                  <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.g5 }}>
+                    Stimmt nicht{negCount > 0 ? ` (${negCount})` : ""}
+                  </Text>
+                </Pressable>
               </View>
-              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 10, color: c.g6 }}>
-                seit {item.createdAt}
-              </Text>
             </View>
-
-            {/* Ask Loopy about it */}
-            <Pressable
-              onPress={() => onAsk(`Erkläre mir dieses Muster genauer: ${item.statement.slice(0, 60)}`)}
-              onPressIn={tapFeedback}
-              style={({ pressed }) => ({
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 5,
-                alignSelf: "flex-start",
-                opacity: pressed ? 0.7 : 1,
-              })}
-              accessibilityRole="button"
-            >
-              <Feather name="message-circle" size={11} color={c.tertiary} />
-              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary }}>
-                {COACH_NAME} fragen
-              </Text>
-            </Pressable>
-          </View>
-        ))
+          );
+        })
       )}
 
       {/* Disclaimer */}
@@ -1624,13 +1694,13 @@ export default function DigitalTwinScreen() {
   const hasConsent = useMemo(() => digitalTwinConsentGranted(consents), [consents]);
 
   // Accuracy — computed once at root, passed to HomeTab and TwinCoachBottomSheet
-  const [feedbackCount, setFeedbackCount] = useState(0);
+  const [feedbackList, setFeedbackList] = useState<LoopyFeedback[]>([]);
   useEffect(() => {
-    loadFeedback(consents).then((fb) => setFeedbackCount(fb.length)).catch(() => {});
+    loadFeedback(consents).then(setFeedbackList).catch(() => {});
   }, [consents]);
   const accuracy = useMemo(
-    () => computeTwinAccuracy(history, sources, feedbackCount),
-    [history, sources, feedbackCount],
+    () => computeTwinAccuracy(history, sources, feedbackList),
+    [history, sources, feedbackList],
   );
 
   // Twin Coach sheet state

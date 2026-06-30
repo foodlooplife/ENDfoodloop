@@ -155,6 +155,44 @@ export function buildFeedbackSummary(feedbackList: LoopyFeedback[]): string | nu
   return parts.length > 0 ? `Letzte Loopy-Rückmeldungen: ${parts.join(", ")}.` : null;
 }
 
+// ── Per-pattern negative feedback (Memory tab "Stimmt nicht") ────────────────
+//
+// Stored separately from coach-message feedback. Each tap on "Stimmt nicht"
+// on a pattern card increments that pattern's counter. At 3+ taps the card is
+// grayed out in the Memory tab to signal Loopy's reduced confidence in it.
+
+const PATTERN_NEGATIVE_KEY = "loopy_pattern_neg_v1";
+
+export type PatternNegativeMap = Record<string, number>; // patternId → negative tap count
+
+export async function loadPatternNegativeCounts(
+  consents: ConsentBlock[],
+): Promise<PatternNegativeMap> {
+  if (!digitalTwinConsentGranted(consents)) return {};
+  try {
+    const raw = await AsyncStorage.getItem(PATTERN_NEGATIVE_KEY);
+    if (!raw) return {};
+    return JSON.parse(raw) as PatternNegativeMap;
+  } catch {
+    return {};
+  }
+}
+
+export async function incrementPatternNegative(
+  patternId: string,
+  consents: ConsentBlock[],
+): Promise<PatternNegativeMap> {
+  if (!digitalTwinConsentGranted(consents)) return {};
+  const current = await loadPatternNegativeCounts(consents);
+  const next: PatternNegativeMap = { ...current, [patternId]: (current[patternId] ?? 0) + 1 };
+  try {
+    await AsyncStorage.setItem(PATTERN_NEGATIVE_KEY, JSON.stringify(next));
+  } catch {
+    // silent fail
+  }
+  return next;
+}
+
 // ── Auto-generate memory items from patterns ─────────────────────────────────
 
 import type { TwinPattern } from "./twinPatterns";

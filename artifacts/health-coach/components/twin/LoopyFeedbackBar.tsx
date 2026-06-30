@@ -7,11 +7,15 @@
 // "Explain more" auto-triggers a follow-up question via onExplainMore.
 // All other feedback is saved to AsyncStorage via twinMemory helpers.
 // Uses the same dark-glass scoped tokens as TwinCoachBottomSheet.
+//
+// On the very first tap (selected === null) a brief "Danke" toast is shown
+// via the global showToast emitter.
 
 import React, { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { tapFeedback } from "@/components/ui";
+import { showToast } from "@/components/StatusToast";
 import type { LoopyFeedbackKind } from "@/lib/twinMemory";
 
 // Re-use the TwinCoachBottomSheet glass tokens (scoped to the twin screen).
@@ -55,8 +59,19 @@ export function LoopyFeedbackBar({
 
   function handlePress(kind: LoopyFeedbackKind) {
     tapFeedback();
+    const isFirstFeedback = selected === null;
     setSelected(kind);
     onFeedback(kind, messageId);
+
+    // Show a brief "Danke" toast on the very first tap for this message.
+    if (isFirstFeedback) {
+      showToast({
+        message: "Danke für dein Feedback",
+        detail: "Loopy lernt aus deinen Rückmeldungen.",
+        icon: "check-circle",
+      });
+    }
+
     if (kind === "explain_more") {
       onExplainMore();
     }
