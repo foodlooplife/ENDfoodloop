@@ -166,6 +166,9 @@ export function PhotoFoodLogger({
   const [barcodeLogged, setBarcodeLogged] = useState(false);
   // Guards against the same live barcode firing onBarcodeScanned repeatedly.
   const barcodeHandled = useRef(false);
+  // Manual barcode entry state (fallback for web + unreadable barcodes)
+  const [manualBarcodeOpen, setManualBarcodeOpen] = useState(false);
+  const [manualBarcodeInput, setManualBarcodeInput] = useState("");
 
   const [foods, setFoods] = useState<PhotoFood[]>([]);
   const [logged, setLogged] = useState<Set<number>>(new Set());
@@ -254,6 +257,28 @@ export function PhotoFoodLogger({
     setBarcodeFood(null);
     setBarcodeLogged(false);
     setBarcodeStatus("scanning");
+  };
+
+  const openManualBarcode = () => {
+    tapFeedback();
+    setManualBarcodeInput("");
+    setManualBarcodeOpen(true);
+  };
+
+  const closeManualBarcode = () => {
+    tapFeedback();
+    setManualBarcodeOpen(false);
+    setManualBarcodeInput("");
+  };
+
+  const submitManualBarcode = () => {
+    const code = manualBarcodeInput.trim();
+    if (!/^\d{6,14}$/.test(code)) return;
+    tapFeedback();
+    setManualBarcodeOpen(false);
+    setManualBarcodeInput("");
+    barcodeHandled.current = true;
+    void doBarcodeLookup(code);
   };
 
   const logBarcodeItem = () => {
@@ -381,18 +406,136 @@ export function PhotoFoodLogger({
   // ── Web fallback ──────────────────────────────────────────────────────────
 
   if (Platform.OS === "web") {
+    // Barcode review card (reused for web too)
+    if (barcodeStatus === "review" && barcodeFood) {
+      const s = scaledExternal(barcodeFood, barcodePortion);
+      return (
+        <View style={[styles.fill, { backgroundColor: c.background }]}>
+          <CloseBar onClose={onClose} title="Gescanntes Produkt" light={false} c={c} />
+          <ScrollView contentContainerStyle={{ padding: 20, gap: 12 }} showsVerticalScrollIndicator={false}>
+            <Text style={[styles.hint, { color: c.tertiary }]}>
+              Echte Nährwerte aus Open Food Facts — passe die Portion an und tippe auf „+" um es zu loggen.
+            </Text>
+            <View style={[styles.foodCard, { backgroundColor: barcodeLogged ? c.surfaceSunken : c.surface, borderColor: c.border, opacity: barcodeLogged ? 0.6 : 1 }]}>
+              <View style={styles.foodTopRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.foodName, { color: c.ink }]}>
+                    {barcodeFood.name}{barcodeFood.brand ? ` · ${barcodeFood.brand}` : ""}
+                  </Text>
+                  <Text style={[styles.foodPortion, { color: c.secondary }]}>{barcodeFood.servingLabel}</Text>
+                  <Text style={[styles.foodMacros, { color: c.tertiary }]}>
+                    {s.calories} kcal · {s.protein}g P · {s.carbs}g K · {s.fat}g F
+                    {s.fiber > 0 ? ` · ${s.fiber}g Ballast.` : ""}
+                  </Text>
+                  {barcodeFood.nutriScore ? (
+                    <View style={[styles.scanBadge, { borderColor: c.border }]}>
+                      <Text style={[styles.scanBadgeText, { color: c.tertiary }]}>
+                        Nutri-Score {barcodeFood.nutriScore.toUpperCase()}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+                {barcodeLogged ? (
+                  <View style={[styles.loggedBadge, { backgroundColor: c.ink }]}>
+                    <Feather name="check" size={14} color="#fff" />
+                  </View>
+                ) : (
+                  <Pressable
+                    onPress={logBarcodeItem}
+                    hitSlop={8}
+                    style={({ pressed }) => [styles.addBtn, { backgroundColor: c.ink, opacity: pressed ? 0.75 : 1 }]}
+                  >
+                    <Feather name="plus" size={16} color="#fff" />
+                  </Pressable>
+                )}
+              </View>
+              {!barcodeLogged && (
+                <View style={[styles.portionRow, { borderTopColor: c.border }]}>
+                  <Text style={[styles.portionLabel, { color: c.tertiary }]}>Portion</Text>
+                  <View style={styles.stepper}>
+                    <Pressable onPress={() => adjustBarcodePortion(-0.25)} disabled={barcodePortion <= 0.25} hitSlop={8} style={({ pressed }) => [styles.stepBtn, { borderColor: c.border, opacity: barcodePortion <= 0.25 ? 0.35 : pressed ? 0.6 : 1 }]}>
+                      <Feather name="minus" size={16} color={c.ink} />
+                    </Pressable>
+                    <Text style={[styles.stepValue, { color: c.ink }]}>{barcodePortion.toFixed(2).replace(/\.?0+$/, "")}×</Text>
+                    <Pressable onPress={() => adjustBarcodePortion(0.25)} disabled={barcodePortion >= 10} hitSlop={8} style={({ pressed }) => [styles.stepBtn, { borderColor: c.border, opacity: barcodePortion >= 10 ? 0.35 : pressed ? 0.6 : 1 }]}>
+                      <Feather name="plus" size={16} color={c.ink} />
+                    </Pressable>
+                  </View>
+                </View>
+              )}
+            </View>
+            <Pressable onPress={() => { rescanBarcode(); }} style={({ pressed }) => [styles.secondaryBtn, { borderColor: c.border, opacity: pressed ? 0.7 : 1 }]}>
+              <Feather name="hash" size={14} color={c.ink} />
+              <Text style={[styles.secondaryBtnText, { color: c.ink }]}>Anderen Barcode eingeben</Text>
+            </Pressable>
+            {barcodeLogged ? (
+              <Pressable onPress={() => { tapFeedback(); onClose(); }} style={({ pressed }) => [styles.primaryBtn, { backgroundColor: c.ink, opacity: pressed ? 0.85 : 1 }]}>
+                <Feather name="check" size={16} color="#fff" />
+                <Text style={styles.primaryBtnText}>Fertig</Text>
+              </Pressable>
+            ) : null}
+          </ScrollView>
+        </View>
+      );
+    }
+
+    // Manual barcode entry form (default web view)
     return (
       <View style={[styles.fill, { backgroundColor: c.background }]}>
-        <CloseBar onClose={onClose} title="Foto-Analyse" light={false} c={c} />
-        <View style={styles.center}>
-          <Feather name="camera-off" size={40} color={c.tertiary} />
-          <Text style={[styles.msg, { color: c.ink }]}>
-            Foto-Analyse ist nur in der nativen App verfügbar.
-          </Text>
-          <Text style={[styles.sub, { color: c.tertiary }]}>
-            Nutze Suche oder Barcode-Scan im Web-Browser.
-          </Text>
-        </View>
+        <CloseBar onClose={onClose} title="Barcode eingeben" light={false} c={c} />
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={undefined}>
+          <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+            <Text style={[styles.hint, { color: c.tertiary }]}>
+              Kamera-Scan ist nur in der App verfügbar. Gib die Ziffern unter dem Barcode ein, um das Produkt in Open Food Facts zu finden.
+            </Text>
+
+            <View style={[styles.manualEntryBox, { backgroundColor: c.surface, borderColor: barcodeStatus === "looking" ? c.ink : c.border }]}>
+              <Feather name="hash" size={16} color={c.tertiary} />
+              <TextInput
+                value={manualBarcodeInput}
+                onChangeText={(t) => setManualBarcodeInput(t.replace(/[^\d]/g, ""))}
+                placeholder="z. B. 4008400404127"
+                placeholderTextColor={c.tertiary}
+                keyboardType="number-pad"
+                style={[styles.manualEntryInput, { color: c.ink }]}
+                autoFocus
+                editable={barcodeStatus !== "looking"}
+                onSubmitEditing={submitManualBarcode}
+                returnKeyType="search"
+              />
+            </View>
+
+            {barcodeStatus === "looking" ? (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                <ActivityIndicator size="small" color={c.ink} />
+                <Text style={[styles.hint, { color: c.tertiary }]}>Produkt wird gesucht…</Text>
+              </View>
+            ) : barcodeStatus === "notfound" ? (
+              <Text style={[styles.hint, { color: c.tertiary }]}>
+                Produkt nicht in der Datenbank gefunden. Prüfe die Ziffern oder versuche einen anderen Barcode.
+              </Text>
+            ) : barcodeStatus === "error" ? (
+              <Text style={[styles.hint, { color: c.tertiary }]}>
+                Suche fehlgeschlagen. Bitte Verbindung prüfen und nochmal versuchen.
+              </Text>
+            ) : null}
+
+            <Pressable
+              onPress={submitManualBarcode}
+              disabled={!/^\d{6,14}$/.test(manualBarcodeInput) || barcodeStatus === "looking"}
+              style={({ pressed }) => [
+                styles.primaryBtn,
+                {
+                  backgroundColor: c.ink,
+                  opacity: !/^\d{6,14}$/.test(manualBarcodeInput) || barcodeStatus === "looking" ? 0.4 : pressed ? 0.85 : 1,
+                },
+              ]}
+            >
+              <Feather name="search" size={16} color="#fff" />
+              <Text style={styles.primaryBtnText}>Produkt suchen</Text>
+            </Pressable>
+          </ScrollView>
+        </KeyboardAvoidingView>
       </View>
     );
   }
@@ -1004,6 +1147,13 @@ export function PhotoFoodLogger({
             <>
               <Text style={styles.captureHint}>Barcode im Rahmen platzieren</Text>
               <Text style={styles.captureHint}>Open Food Facts · echte Makros</Text>
+              <Pressable
+                onPress={openManualBarcode}
+                style={({ pressed }) => [styles.reviewShotsBtn, { opacity: pressed ? 0.7 : 1, marginTop: 6 }]}
+              >
+                <Feather name="hash" size={14} color="#fff" />
+                <Text style={styles.reviewShotsText}>Barcode manuell eingeben</Text>
+              </Pressable>
             </>
           )}
         </View>
@@ -1048,6 +1198,61 @@ export function PhotoFoodLogger({
           )}
         </View>
       )}
+
+      {/* Manual barcode entry overlay */}
+      <Modal
+        visible={manualBarcodeOpen}
+        transparent
+        animationType={reduce ? "none" : "slide"}
+        onRequestClose={closeManualBarcode}
+      >
+        <Pressable style={styles.sheetBackdrop} onPress={closeManualBarcode}>
+          <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ width: "100%" }}>
+            <Pressable style={[styles.manualSheet, { backgroundColor: withAlpha("#fff", 0.97) }]} onPress={(e) => e.stopPropagation()}>
+              <View style={styles.sheetHandle} />
+              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
+                <Text style={[styles.sheetTitle, { color: "#000" }]}>Barcode manuell eingeben</Text>
+                <Pressable onPress={closeManualBarcode} hitSlop={10} accessibilityRole="button" accessibilityLabel="Schließen">
+                  <Feather name="x" size={22} color="#555" />
+                </Pressable>
+              </View>
+              <Text style={[styles.manualEntryHint, { color: "#555" }]}>
+                Gib die Ziffern unter dem Barcode ein (6–14 Stellen).
+              </Text>
+              <View style={[styles.manualEntryBox, { backgroundColor: "#f5f5f5", borderColor: "#ccc" }]}>
+                <Feather name="hash" size={16} color="#888" />
+                <TextInput
+                  value={manualBarcodeInput}
+                  onChangeText={(t) => setManualBarcodeInput(t.replace(/[^\d]/g, ""))}
+                  placeholder="z. B. 4008400404127"
+                  placeholderTextColor="#aaa"
+                  keyboardType="number-pad"
+                  style={[styles.manualEntryInput, { color: "#000" }]}
+                  autoFocus
+                  onSubmitEditing={submitManualBarcode}
+                  returnKeyType="search"
+                  maxLength={14}
+                />
+              </View>
+              <Pressable
+                onPress={submitManualBarcode}
+                disabled={!/^\d{6,14}$/.test(manualBarcodeInput)}
+                style={({ pressed }) => [
+                  styles.primaryBtn,
+                  {
+                    backgroundColor: "#000",
+                    opacity: !/^\d{6,14}$/.test(manualBarcodeInput) ? 0.35 : pressed ? 0.8 : 1,
+                    marginTop: 4,
+                  },
+                ]}
+              >
+                <Feather name="search" size={16} color="#fff" />
+                <Text style={styles.primaryBtnText}>Produkt suchen</Text>
+              </Pressable>
+            </Pressable>
+          </KeyboardAvoidingView>
+        </Pressable>
+      </Modal>
 
       {/* How-to explanation sheet */}
       <Modal
@@ -1496,4 +1701,35 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   sheetBtnText: { fontFamily: "Inter_600SemiBold", fontSize: 15, color: "#1D1D1F" },
+
+  // Manual barcode entry
+  manualEntryBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginBottom: 14,
+  },
+  manualEntryInput: {
+    flex: 1,
+    fontFamily: "Inter_500Medium",
+    fontSize: 16,
+    padding: 0,
+  },
+  manualEntryHint: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 13,
+    lineHeight: 19,
+    marginBottom: 16,
+  },
+  manualSheet: {
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    padding: 24,
+    paddingBottom: 44,
+    gap: 0,
+  },
 });
