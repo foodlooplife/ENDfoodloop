@@ -41,6 +41,7 @@ import {
 import { useReducedMotion } from "react-native-reanimated";
 
 import { ConfidenceMeter, ErrorState, tapFeedback, withAlpha } from "@/components/ui";
+import { scaleExternalFood } from "@/lib/barcodeLog";
 import { useColors } from "@/hooks/useColors";
 import { useVoiceRecorder } from "@/hooks/useVoiceRecorder";
 import {
@@ -202,15 +203,6 @@ export function PhotoFoodLogger({
 
   // ── Barcode mode ───────────────────────────────────────────────────────────
 
-  const scaledExternal = (f: ExternalFood, mult: number): ExternalFood => ({
-    ...f,
-    calories: Math.round(f.calories * mult),
-    protein: Math.round(f.protein * mult),
-    carbs: Math.round(f.carbs * mult),
-    fat: Math.round(f.fat * mult),
-    fiber: Math.round(f.fiber * mult),
-  });
-
   const adjustBarcodePortion = (delta: number) => {
     tapFeedback();
     setBarcodePortion((p) =>
@@ -284,7 +276,7 @@ export function PhotoFoodLogger({
   const logBarcodeItem = () => {
     if (!barcodeFood) return;
     tapFeedback();
-    onLogBarcode?.(scaledExternal(barcodeFood, barcodePortion));
+    onLogBarcode?.(scaleExternalFood(barcodeFood, barcodePortion));
     setBarcodeLogged(true);
   };
 
@@ -408,7 +400,7 @@ export function PhotoFoodLogger({
   if (Platform.OS === "web") {
     // Barcode review card (reused for web too)
     if (barcodeStatus === "review" && barcodeFood) {
-      const s = scaledExternal(barcodeFood, barcodePortion);
+      const s = scaleExternalFood(barcodeFood, barcodePortion);
       return (
         <View style={[styles.fill, { backgroundColor: c.background }]}>
           <CloseBar onClose={onClose} title="Gescanntes Produkt" light={false} c={c} />
@@ -932,7 +924,7 @@ export function PhotoFoodLogger({
   // ── Barcode review sheet ───────────────────────────────────────────────────
 
   if (mode === "barcode" && barcodeStatus === "review" && barcodeFood) {
-    const s = scaledExternal(barcodeFood, barcodePortion);
+    const s = scaleExternalFood(barcodeFood, barcodePortion);
     return (
       <View style={[styles.fill, { backgroundColor: c.background }]}>
         <CloseBar onClose={onClose} title="Gescanntes Produkt" light={false} c={c} />

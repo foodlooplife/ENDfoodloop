@@ -43,6 +43,7 @@ import { ProtocolPlayer } from "@/components/ProtocolPlayer";
 import { BarcodeScanner } from "@/components/BarcodeScanner";
 import { PhotoFoodLogger } from "@/components/PhotoFoodLogger";
 import { useAuth } from "@clerk/expo";
+import { externalToFoodLog } from "@/lib/barcodeLog";
 import {
   lookupBarcode,
   searchExternalFoods,
@@ -2688,17 +2689,7 @@ function FoodSearchAdd() {
   const logExternal = useCallback(
     (f: ExternalFood, source: "barcode" | "search" = "search") => {
       tapFeedback();
-      addFoodLog({
-        name: f.brand ? `${f.name} (${f.brand})` : f.name,
-        mealType: "Snack",
-        servings: 1,
-        protein: f.protein,
-        carbs: f.carbs,
-        fat: f.fat,
-        fiber: f.fiber,
-        calories: f.calories,
-        source,
-      });
+      addFoodLog(externalToFoodLog(f, source));
     },
     [addFoodLog],
   );
