@@ -60,6 +60,25 @@ local const inside `DigitalTwinBody3D.tsx` (the 2D fallback keeps its own local
 tokens). NEVER add them to `constants/colors.ts`; app chrome (hint/loading) stays
 monochrome.
 
+**Metric-driven body (durable):** `morphSilhouette` morphs the SAME base mesh by
+the user's measurements — it never swaps meshes. Weight/fat (`fullness`) is spread
+across the WHOLE frame (waist, hips, thighs, upper arms, neck), not only the belly,
+so weight change reads 1:1 like a real body; `muscleMassKg` (optional, 0 when null)
+builds the upper body (shoulders/chest). All factors are `clamp`-bounded so the
+figure never turns grotesque. `TwinBodyParams.muscleMassKg` is wired from
+`healthProfile.body` in `twin.tsx`. This is VISUALIZATION only — never feeds the score.
+
+**Loopy sheet keyboard (durable):** the Loopy `TwinCoachBottomSheet` is a fixed
+`position:absolute; bottom:0` sheet, so an inner `KeyboardAvoidingView` does NOT
+work (the sheet never moves → keyboard covers the composer). Lift the WHOLE sheet
+via Reanimated `useAnimatedKeyboard()` in the existing `sheetStyle` transform
+(`translateY: ty.value - max(0, keyboard.height - insets.bottom)`).
+
+**ScreenBackground (durable):** `ui.tsx` exports a monochrome `ScreenBackground`
+(LinearGradient over `c.surface→c.background→c.surfaceSunken`, absolute-fill,
+`pointerEvents="none"`) used behind the Twin screen for the Apple-style "overflowing"
+backdrop. Keep it grayscale (palette tokens only) — never introduce a hue here.
+
 **Invariants:**
 - The body only VISUALIZES the score (breathing rate + hologram glow/density via
   `uScore`; warning → warm edge via `uWarn`). It NEVER recomputes the score.

@@ -80,6 +80,7 @@ export interface TwinBodyParams {
   heightCm: number | null;
   weightKg: number | null;
   bodyFatPct: number | null;
+  muscleMassKg?: number | null;
   gender: Gender;
 }
 

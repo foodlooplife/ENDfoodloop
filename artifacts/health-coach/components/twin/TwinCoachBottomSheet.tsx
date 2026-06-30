@@ -19,8 +19,6 @@ import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -32,6 +30,7 @@ import {
 import Animated, {
   Easing,
   runOnJS,
+  useAnimatedKeyboard,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -151,16 +150,23 @@ export function TwinCoachBottomSheet({
       .catch(() => {});
   }, [consents]);
 
-  // ── Slide-in / slide-out ──────────────────────────────────────────────
+  // ── Slide-in / slide-out + keyboard lift ──────────────────────────────
   const ty = useSharedValue(SHEET_H);
+  // Tracks the live keyboard height so the whole sheet rides up above it — a
+  // fixed bottom-sheet can't rely on KeyboardAvoidingView (it never moves, so
+  // the keyboard would cover the input row). Lifting the sheet keeps the
+  // composer visible at all times.
+  const keyboard = useAnimatedKeyboard();
+  const kbInset = Math.max(insets.bottom, 8);
 
   useEffect(() => {
     ty.value = withTiming(0, { duration: 380, easing: Easing.out(Easing.cubic) });
   }, []);
 
-  const sheetStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: ty.value }],
-  }));
+  const sheetStyle = useAnimatedStyle(() => {
+    const lift = Math.max(0, keyboard.height.value - kbInset);
+    return { transform: [{ translateY: ty.value - lift }] };
+  });
 
   function dismiss() {
     stopSpeech();
@@ -443,15 +449,14 @@ export function TwinCoachBottomSheet({
           </View>
         </View>
 
-        <KeyboardAvoidingView
-          style={{ flex: 1 }}
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
-        >
+        <View style={{ flex: 1 }}>
           <ScrollView
             ref={scrollRef}
             style={{ flex: 1 }}
             contentContainerStyle={styles.msgs}
             showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="interactive"
           >
             {messages.map((m, idx) => {
               const prevUserMsg = messages
@@ -485,7 +490,14 @@ export function TwinCoachBottomSheet({
               value={input}
               onChangeText={setInput}
               onSubmitEditing={handleSend}
+              onFocus={() =>
+                setTimeout(
+                  () => scrollRef.current?.scrollToEnd({ animated: true }),
+                  120,
+                )
+              }
               returnKeyType="send"
+              blurOnSubmit={false}
               placeholder={`Frage an ${COACH_NAME}…`}
               placeholderTextColor={c.tertiary}
               style={[styles.input, { color: c.ink }]}
@@ -508,7 +520,7 @@ export function TwinCoachBottomSheet({
               <Feather name="arrow-up" size={15} color={c.surface} />
             </Pressable>
           </View>
-        </KeyboardAvoidingView>
+        </View>
       </Animated.View>
     </View>
   );

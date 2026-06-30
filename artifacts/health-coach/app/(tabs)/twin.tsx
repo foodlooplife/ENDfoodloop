@@ -38,7 +38,7 @@ import { TwinCoachBottomSheet } from "@/components/twin/TwinCoachBottomSheet";
 import { CoachMark } from "@/components/CoachMark";
 import { PillarInfluenceCards } from "@/components/twin/PillarInfluenceCards";
 import { DigitalTwinBody3D } from "@/components/DigitalTwinBody3D";
-import { tapFeedback, withAlpha } from "@/components/ui";
+import { ScreenBackground, tapFeedback, withAlpha } from "@/components/ui";
 import { COACH_NAME } from "@/constants/coach";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
@@ -1066,6 +1066,7 @@ function HomeTab({
             heightCm: healthProfile.body.heightCm,
             weightKg: healthProfile.body.weightKg,
             bodyFatPct: healthProfile.body.bodyFatPct,
+            muscleMassKg: healthProfile.body.muscleMassKg,
             gender: healthProfile.gender,
           }}
         />
@@ -1948,7 +1949,9 @@ export default function DigitalTwinScreen() {
   }, [tab]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.background }}>
+    <View style={{ flex: 1 }}>
+      {/* Overflowing Apple-style monochrome backdrop — bleeds behind every card */}
+      <ScreenBackground />
       {/* Header */}
       <View
         style={{
@@ -1960,7 +1963,7 @@ export default function DigitalTwinScreen() {
           gap: 10,
           borderBottomWidth: StyleSheet.hairlineWidth,
           borderBottomColor: c.border,
-          backgroundColor: c.background,
+          backgroundColor: "transparent",
         }}
       >
         <Text style={{ fontFamily: "Inter_700Bold", fontSize: 22, color: c.ink, letterSpacing: -0.4, flex: 1 }}>

@@ -1,5 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { LinearGradient } from "expo-linear-gradient";
 import React, { useEffect } from "react";
 import {
   Platform,
@@ -622,6 +623,22 @@ export function ErrorState({
         </Pressable>
       ) : null}
     </View>
+  );
+}
+
+// Soft, "overflowing" Apple-style page backdrop. A gentle MONOCHROME vertical
+// wash (light top → base → faintly sunken bottom) that bleeds seamlessly behind
+// cards so surfaces float on it instead of sitting on a hard flat fill. Stays
+// strictly grayscale — all stops come from the palette, never a colour token.
+export function ScreenBackground() {
+  const c = useColors();
+  return (
+    <LinearGradient
+      colors={[c.surface, c.background, c.surfaceSunken]}
+      locations={[0, 0.52, 1]}
+      style={StyleSheet.absoluteFill}
+      pointerEvents="none"
+    />
   );
 }
 

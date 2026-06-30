@@ -219,10 +219,14 @@ function buildBakedGeometry(gltf: GLTF): THREE.BufferGeometry {
   return merged;
 }
 
-// Data-driven silhouette: a parametric vertex morph (sex shoulder/hip taper +
-// body-fat belly/waist). Honest — a single base mesh can only suggest build, so
-// every factor is gentle and bounded; height + weight read most clearly, sex is
-// subtle. Returns the standing body height for framing.
+// Data-driven silhouette: a parametric vertex morph that makes the twin read 1:1
+// like the user's real body. Weight does not sit only on the belly — like a real
+// body it is spread across the WHOLE frame (waist, hips, thighs, upper arms, neck/
+// face) so gaining or losing weight visibly changes the entire figure. Lean mass
+// (muscleMassKg) instead builds the upper body (shoulders/chest/arms). Sex tapers
+// shoulder-vs-hip. Everything is bounded so the body always stays believable.
+// The base mesh itself is never swapped — only its proportions move with the data.
+// Returns the per-axis scale the caller applies to the whole group for framing.
 function morphSilhouette(geo: THREE.BufferGeometry, body?: TwinBodyParams) {
   const pos = geo.attributes.position as THREE.BufferAttribute;
   geo.computeBoundingBox();
@@ -234,12 +238,16 @@ function morphSilhouette(geo: THREE.BufferGeometry, body?: TwinBodyParams) {
   const heightCm = body?.heightCm ?? 172;
   const weightKg = body?.weightKg ?? 70;
   const bodyFat = body?.bodyFatPct ?? 22;
+  const muscleKg = body?.muscleMassKg ?? 0;
   const gender = body?.gender ?? "keine_angabe";
 
   const bmi = weightKg / Math.pow(Math.max(120, heightCm) / 100, 2);
   const fatN = clamp((bodyFat - 12) / 23, 0, 1); // 12% → 0, 35% → 1
   const bmiN = clamp((bmi - 21) / 11, 0, 1); // 21 → 0, 32 → 1
-  const fullness = Math.max(fatN, bmiN * 0.85);
+  // Whole-body adiposity: the higher of measured fat % and BMI drives fullness.
+  const fullness = Math.max(fatN, bmiN * 0.9);
+  // Lean/athletic mass → upper-body tone. 0 when muscleMassKg is unknown/null.
+  const muscleN = muscleKg > 0 ? clamp((muscleKg - 28) / 22, 0, 1) : 0; // 28kg→0, 50kg→1
 
   // Sex emphasis (shoulder vs hip). Bounded + gentle.
   let shoulder = 0.05;
@@ -257,25 +265,34 @@ function morphSilhouette(geo: THREE.BufferGeometry, body?: TwinBodyParams) {
     v.fromBufferAttribute(pos, i);
     const ny = (v.y - minY) / h; // 0 feet … 1 head
 
-    // Shoulder band (upper torso) and hip band (pelvis) weights.
+    // Vertical region weights (Gaussian/smoothstep bells along the body).
     const shoulderW = smoothstep(0.52, 0.78, ny) * (1 - smoothstep(0.86, 0.98, ny));
-    const hipBand = Math.exp(-Math.pow((ny - 0.47) / 0.09, 2));
-    const waistBand = Math.exp(-Math.pow((ny - 0.55) / 0.12, 2));
+    const chestBand = Math.exp(-Math.pow((ny - 0.66) / 0.08, 2)); // pecs / upper back
+    const hipBand = Math.exp(-Math.pow((ny - 0.47) / 0.09, 2)); // pelvis
+    const waistBand = Math.exp(-Math.pow((ny - 0.55) / 0.12, 2)); // mid-trunk
+    const thighBand = Math.exp(-Math.pow((ny - 0.3) / 0.12, 2)); // glutes + thighs
+    const neckBand = Math.exp(-Math.pow((ny - 0.88) / 0.05, 2)); // neck / lower face
 
-    // Width (X): taper for sex + overall fullness in the trunk.
+    // Width (X): sex taper + lean upper-body tone + fat spread across the frame.
     const xScale =
       1 +
       shoulder * shoulderW +
       hip * hipBand +
-      fullness * (0.16 * waistBand + 0.06 * hipBand);
+      muscleN * (0.1 * shoulderW + 0.04 * chestBand) +
+      fullness *
+        (0.16 * waistBand + 0.09 * hipBand + 0.12 * thighBand + 0.05 * neckBand);
     v.x = v.x * xScale;
 
-    // Depth (Z): belly pushes the front (z>0) out in the mid-trunk.
+    // Depth (Z): the front (z>0) carries belly + a little chest/thigh/neck; the
+    // back (z<0) fills a touch too, so weight reads as real volume from the side.
     if (v.z > 0) {
-      const belly = fullness * 0.4 * waistBand;
-      v.z = v.z * (1 + belly) + belly * halfW * 0.25;
+      const front =
+        fullness * (0.4 * waistBand + 0.14 * thighBand + 0.1 * neckBand) +
+        muscleN * 0.1 * chestBand;
+      v.z = v.z * (1 + front) + fullness * 0.25 * halfW * waistBand;
     } else {
-      v.z = v.z * (1 + fullness * 0.06 * waistBand);
+      const back = fullness * (0.1 * waistBand + 0.08 * thighBand);
+      v.z = v.z * (1 + back);
     }
 
     pos.setXYZ(i, v.x, v.y, v.z);
@@ -284,9 +301,9 @@ function morphSilhouette(geo: THREE.BufferGeometry, body?: TwinBodyParams) {
   geo.computeVertexNormals();
   geo.computeBoundingBox();
 
-  // Overall size: height → uniform scale, BMI/fat → extra girth (x,z).
+  // Overall size: height → uniform scale, BMI/fat/muscle → extra girth (x,z).
   const overall = clamp(mapClamp(heightCm, 150, 200, 0.92, 1.12), 0.86, 1.16);
-  const girth = clamp(1 + bmiN * 0.16 + fatN * 0.06, 0.9, 1.32);
+  const girth = clamp(1 + bmiN * 0.2 + fatN * 0.08 + muscleN * 0.04, 0.9, 1.4);
   return { overall, girth };
 }
 
