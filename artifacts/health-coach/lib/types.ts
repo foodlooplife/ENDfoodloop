@@ -823,6 +823,11 @@ export interface DailyCheckin {
   mood: number; // 1-5 (higher = better)
   focus: number; // 1-5 (higher = better)
   breathwork: boolean;
+  // Extended dimensions (optional for backwards compatibility with persisted
+  // check-ins written before these fields existed). All 1-5.
+  energy?: number; // 1-5 (higher = better) — feeds Fuel + Move
+  anxiety?: number; // 1-5 (higher = worse) — feeds Mind
+  sleepQuality?: number; // 1-5 (higher = better) — feeds Recover
   at: number; // timestamp
 }
 

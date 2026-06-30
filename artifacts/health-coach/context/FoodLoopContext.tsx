@@ -629,6 +629,11 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         mood: checkin.mood,
         focus: checkin.focus,
         breathworkDone: base.breathworkDone || checkin.breathwork,
+        // Extended dimensions flow into the score only when the check-in carries
+        // them (undefined = neutral, so older check-ins stay score-stable).
+        energy: checkin.energy,
+        anxiety: checkin.anxiety,
+        sleepQuality: checkin.sleepQuality,
       };
     }
     // All executable actions (meals, food logs, workout/run sessions, completed

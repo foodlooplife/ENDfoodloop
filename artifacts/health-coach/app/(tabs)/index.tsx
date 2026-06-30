@@ -154,7 +154,11 @@ export default function HomeScreen() {
     setCoachRole,
     rehabCase,
     rehabEntries,
+    checkin,
   } = useFoodLoop();
+
+  // The Mind Check-in is "done" only when an entry exists for today's date.
+  const checkinToday = !!checkin && checkin.date === today.date;
 
   const serverScoreRaw = useServerScore();
   const score = useMemo(
@@ -337,6 +341,35 @@ export default function HomeScreen() {
 
         {/* ── Mini-Recap (shown once after first score is computed) ── */}
         <MiniRecap />
+
+        {/* ── Nächste Aktion: Mind Check-in (only until today's check-in is done) ── */}
+        {!checkinToday ? (
+          <Pressable
+            onPress={() => navigate("/checkin")}
+            onPressIn={tapFeedback}
+            accessibilityRole="button"
+            accessibilityLabel="Mind Check-In ausfüllen"
+            style={({ pressed }) => [
+              s.card,
+              { backgroundColor: c.surface, borderColor: c.border },
+              pressed && { opacity: 0.85 },
+            ]}
+          >
+            <Text style={[s.cardEyebrow, { color: c.tertiary }]}>NÄCHSTE AKTION</Text>
+            <View style={s.actionRow}>
+              <View style={[s.actionIconWrap, { backgroundColor: c.surfaceSunken }]}>
+                <Feather name="moon" size={18} color={c.ink} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[s.actionLabel, { color: c.ink }]}>Mind Check-In ausfüllen</Text>
+                <Text style={[s.actionReason, { color: c.tertiary }]} numberOfLines={2}>
+                  Dein heutiger Mind Check-in fehlt noch — dauert unter 30 Sekunden.
+                </Text>
+              </View>
+              <Feather name="chevron-right" size={18} color={c.tertiary} />
+            </View>
+          </Pressable>
+        ) : null}
 
         {/* ── Beste Aktion heute (most actionable — first) ── */}
         {bestAction ? (

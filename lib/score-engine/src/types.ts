@@ -40,6 +40,11 @@ export interface DayMetrics {
   mood: number; // 1-5
   focus: number; // 1-5
   breathworkDone: boolean;
+  // Optional extended check-in dimensions (1-5). Undefined = no effect, so older
+  // persisted check-ins and all generated history stay score-stable.
+  energy?: number; // 1-5 (higher = better) — feeds Move + Fuel
+  anxiety?: number; // 1-5 (higher = worse) — feeds Mind, mirrors stress
+  sleepQuality?: number; // 1-5 (higher = better) — feeds Recover, complements subjectiveRecovery
 }
 
 export interface MetricBreakdown {

@@ -83,6 +83,23 @@ export function ewma(series: number[], alpha = 0.3): number {
 const FIVE = (v: number) => clamp(((v - 1) / 4) * 100); // 1-5 -> 0-100
 const FIVE_INV = (v: number) => clamp(((5 - v) / 4) * 100); // 1-5 worse-is-high
 
+// Extended check-in dimensions (energy / anxiety / sleepQuality) apply a small
+// ADDITIVE adjustment to their pillar score. Neutral baseline: undefined or a
+// value of 3 = zero effect, so all generated history and older persisted
+// check-ins (which lack these fields) stay score-stable. Each step away from the
+// neutral midpoint shifts the pillar by CHECKIN_STEP points (penalty at ≤2,
+// boost at ≥4).
+const CHECKIN_STEP = 3;
+function checkinAdjust(
+  value: number | undefined,
+  direction: "higher_is_better" | "lower_is_better",
+): number {
+  if (value == null || !Number.isFinite(value)) return 0;
+  const v = clamp(value, 1, 5);
+  const d = (v - 3) * CHECKIN_STEP;
+  return direction === "higher_is_better" ? d : -d;
+}
+
 // ---------- pillar computations ----------
 function buildRecover(
   day: DayMetrics,
@@ -165,7 +182,8 @@ function buildRecover(
       explanation: "Dein eigenes Erholungsgefühl beim Check-in.",
     },
   ];
-  return { key: "recover", score: weightedScore(metrics), metrics };
+  const adj = checkinAdjust(day.sleepQuality, "higher_is_better");
+  return { key: "recover", score: round(clamp(weightedScore(metrics) + adj)), metrics };
 }
 
 function buildMove(day: DayMetrics, hist: DayMetrics[]): PillarResult {
@@ -244,7 +262,8 @@ function buildMove(day: DayMetrics, hist: DayMetrics[]): PillarResult {
       explanation: "Subjektiver Muskelkater als kleiner Abzug.",
     },
   ];
-  return { key: "move", score: weightedScore(metrics), metrics };
+  const adj = checkinAdjust(day.energy, "higher_is_better");
+  return { key: "move", score: round(clamp(weightedScore(metrics) + adj)), metrics };
 }
 
 function buildFuel(day: DayMetrics, _hist: DayMetrics[]): PillarResult {
@@ -317,7 +336,8 @@ function buildFuel(day: DayMetrics, _hist: DayMetrics[]): PillarResult {
       explanation: "Abdeckung von Mikronährstoffen & Supplement-Plan.",
     },
   ];
-  return { key: "fuel", score: weightedScore(metrics), metrics };
+  const adj = checkinAdjust(day.energy, "higher_is_better");
+  return { key: "fuel", score: round(clamp(weightedScore(metrics) + adj)), metrics };
 }
 
 function buildMind(day: DayMetrics, hist: DayMetrics[]): PillarResult {
@@ -381,7 +401,8 @@ function buildMind(day: DayMetrics, hist: DayMetrics[]): PillarResult {
       explanation: "Atem-/Recovery-Routine eingehalten.",
     },
   ];
-  return { key: "mind", score: weightedScore(metrics), metrics };
+  const adj = checkinAdjust(day.anxiety, "lower_is_better");
+  return { key: "mind", score: round(clamp(weightedScore(metrics) + adj)), metrics };
 }
 
 function weightedScore(metrics: MetricBreakdown[]) {
