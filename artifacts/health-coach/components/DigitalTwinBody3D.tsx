@@ -367,7 +367,7 @@ function morphSilhouette(geo: THREE.BufferGeometry, body?: TwinBodyParams) {
 
   // Overall size: height → uniform scale, BMI/fat/muscle → extra girth (x,z).
   const overall = clamp(mapClamp(heightCm, 150, 200, 0.92, 1.12), 0.86, 1.16);
-  const girth = clamp(1 + bmiN * 0.2 + fatN * 0.08 + muscleN * 0.04, 0.9, 1.4);
+  const girth = clamp(1 + bmiN * 0.2 + fatN * 0.08 + muscleN * 0.04, 0.82, 1.4);
   return { overall, girth };
 }
 
@@ -681,11 +681,14 @@ export function DigitalTwinBody3D({
       shadowMesh.position.y = geo.boundingBox!.min.y - 0.01;
       group.add(shadowMesh);
 
-      group.scale.set(overall * girth, overall, overall * girth);
+      // Lean factor: the base mesh is naturally broad; pulling X/Z in by ~12%
+      // gives a more athletic silhouette without touching the morph logic.
+      const LEAN = 0.88;
+      group.scale.set(overall * girth * LEAN, overall, overall * girth * LEAN);
       baseScale.current = {
-        x: overall * girth,
+        x: overall * girth * LEAN,
         y: overall,
-        z: overall * girth,
+        z: overall * girth * LEAN,
       };
       scene.add(group);
       bodyRef.current = group;

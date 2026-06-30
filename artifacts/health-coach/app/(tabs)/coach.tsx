@@ -581,7 +581,7 @@ export default function CoachScreen() {
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: c.background }}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
-      keyboardVerticalOffset={insets.top}
+      keyboardVerticalOffset={tabBarHeight}
     >
       <ScrollView
         ref={scrollRef}
