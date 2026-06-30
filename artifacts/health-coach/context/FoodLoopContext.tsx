@@ -10,7 +10,7 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { Platform } from "react-native";
+import { AppState, Platform } from "react-native";
 
 import {
   identifyUser,
@@ -19,7 +19,7 @@ import {
 } from "@/lib/analytics";
 import { showToast } from "@/components/StatusToast";
 import { buildWidgetSnapshot } from "@/lib/widgetSnapshot";
-import { writeWidgetSnapshot } from "@/modules/WidgetBridge";
+import { readPendingCheckin, writeWidgetSnapshot } from "@/modules/WidgetBridge";
 import {
   analyticsConsentGranted,
   toggleConsentBlock,
@@ -1290,6 +1290,47 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     setCheckin(null);
     persist({ checkin: null });
   }, [persist]);
+
+  // Apple Watch Quick Check-in: the Watch writes a pending payload (recovery +
+  // mood) into the shared App Group; the phone consumes it here and applies it
+  // through the normal check-in path. The Watch only captures the two subjective
+  // inputs — neutral defaults (3) fill the rest, and any existing check-in for
+  // today keeps its other fields. The native read is a consume (read + clear),
+  // so the same check-in is never applied twice.
+  const applyPendingWatchCheckin = useCallback(async () => {
+    const pending = await readPendingCheckin();
+    if (!pending) return;
+    const clamp = (n: number) => Math.max(1, Math.min(5, Math.round(n)));
+    const todayDate = baseHistory[baseHistory.length - 1].date;
+    const base = checkin && checkin.date === todayDate ? checkin : null;
+    const next: DailyCheckin = {
+      date: todayDate,
+      recovery: clamp(pending.recovery),
+      soreness: base?.soreness ?? 3,
+      stress: base?.stress ?? 3,
+      mood: clamp(pending.mood),
+      focus: base?.focus ?? 3,
+      breathwork: base?.breathwork ?? false,
+      at: pending.at || Date.now(),
+    };
+    setCheckin(next);
+    persist({ checkin: next });
+    showToast({
+      message: "Check-in von der Apple Watch übernommen",
+      icon: "watch",
+    });
+  }, [baseHistory, checkin, persist]);
+
+  // Consume any pending Watch check-in after hydration and every time the app
+  // returns to the foreground.
+  useEffect(() => {
+    if (!hydrated) return;
+    void applyPendingWatchCheckin();
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") void applyPendingWatchCheckin();
+    });
+    return () => sub.remove();
+  }, [hydrated, applyPendingWatchCheckin]);
 
   const setTrip = useCallback(
     (t: Omit<Trip, "id" | "createdAt">) => {

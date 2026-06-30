@@ -44,7 +44,15 @@ struct ContentView: View {
     private var hasData: Bool { connectivity.snapshot != nil }
 
     var body: some View {
-        ScrollView {
+        NavigationView {
+            ScrollView {
+                content
+                    .padding(.horizontal, 4)
+            }
+        }
+    }
+
+    private var content: some View {
             VStack(spacing: 10) {
                 if !hasData {
                     // Placeholder until iPhone sends first snapshot
@@ -124,8 +132,25 @@ struct ContentView: View {
                             .padding(.top, 2)
                     }
                 }
+
+                // Quick Check-in — start a 3-tap check-in from the wrist.
+                NavigationLink {
+                    QuickCheckinView()
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "checkmark.circle")
+                            .font(.system(size: 13))
+                        Text("Quick Check-in")
+                            .font(.system(size: 13, weight: .semibold))
+                    }
+                    .foregroundColor(.white)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .background(Color(white: 0.22))
+                    .cornerRadius(10)
+                }
+                .buttonStyle(PlainButtonStyle())
+                .padding(.top, 6)
             }
-            .padding(.horizontal, 4)
-        }
     }
 }

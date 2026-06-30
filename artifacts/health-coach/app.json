@@ -104,6 +104,7 @@
       ],
       "expo-local-authentication",
       "./plugins/withSiriShortcuts",
+      "./plugins/withFoodLoopWidgets",
       "expo-asset"
     ],
     "experiments": {

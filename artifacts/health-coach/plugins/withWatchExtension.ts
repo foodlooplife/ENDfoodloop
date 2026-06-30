@@ -27,6 +27,7 @@ const WATCH_SOURCE_FILES = [
   "ContentView.swift",
   "ComplicationController.swift",
   "WatchConnectivityManager.swift",
+  "QuickCheckinView.swift",
 ];
 
 export const withWatchExtension: ConfigPlugin = (config) => {
