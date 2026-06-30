@@ -44,7 +44,7 @@ import { COACH_NAME } from "@/constants/coach";
 import { demoPartners } from "@/context/FoodLoopContext";
 import { generateCoachResponse } from "@/lib/coach";
 import { getResponseConfidence, formatConfidenceLine } from "@/lib/coachConfidence";
-import { streamLoopyResponse } from "@/lib/coachStream";
+import { streamLoopyResponse, type ConversationTurn } from "@/lib/coachStream";
 import {
   buildFeedbackSummary,
   loadFeedback,
@@ -122,11 +122,17 @@ export function TwinCoachBottomSheet({
   const SHEET_H = Math.round(height * 0.68);
 
   const [messages, setMessages] = useState<Msg[]>([]);
+  const messagesRef = useRef<Msg[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
 
   // Precompute patterns for confidence scoring
   const patterns = React.useMemo(() => computeTwinPatterns(history), [history]);
+
+  // Keep ref in sync so send() can read the current messages without stale closure
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
 
   // Load feedback to enrich context for subsequent responses
   const [feedbackSummary, setFeedbackSummary] = useState<string | null>(null);
@@ -177,6 +183,16 @@ export function TwinCoachBottomSheet({
 
       const confidence = getResponseConfidence(patterns, history.length, accuracyScore);
 
+      // Build multi-turn history from completed messages (cap at last 6 turns = 3 pairs)
+      const MAX_HISTORY_TURNS = 6;
+      const conversationHistory: ConversationTurn[] = messagesRef.current
+        .filter((m) => !m.loading && m.text.trim().length > 0)
+        .map((m): ConversationTurn => ({
+          role: m.role === "user" ? "user" : "assistant",
+          content: m.text,
+        }))
+        .slice(-MAX_HISTORY_TURNS);
+
       // ── Primary path: LLM stream ──────────────────────────────────────
       const token = await getToken().catch(() => null);
       let firstDelta = true;
@@ -188,6 +204,7 @@ export function TwinCoachBottomSheet({
         historyDays: history.length,
         patterns,
         token,
+        conversationHistory,
         handlers: {
           onDelta: (delta) => {
             setMessages((prev) =>

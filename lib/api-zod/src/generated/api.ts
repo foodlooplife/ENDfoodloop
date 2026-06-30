@@ -1670,7 +1670,11 @@ export const SendCoachMessageBody = zod.object({
   "note": zod.string().nullish()
 }),
   "question": zod.string(),
-  "extraMedicalFlags": zod.array(zod.string()).optional()
+  "extraMedicalFlags": zod.array(zod.string()).optional(),
+  "history": zod.array(zod.object({
+  "role": zod.enum(['user', 'assistant']),
+  "content": zod.string()
+})).optional().describe('Prior conversation turns from the current session (client caps at last 6)')
 })
 
 export const SendCoachMessageResponse = zod.unknown()

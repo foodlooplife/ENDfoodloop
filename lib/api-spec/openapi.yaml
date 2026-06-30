@@ -3740,6 +3740,20 @@ components:
           type: array
           items:
             type: string
+        history:
+          type: array
+          description: Prior conversation turns from the current session (client caps at last 6)
+          items:
+            type: object
+            properties:
+              role:
+                type: string
+                enum: [user, assistant]
+              content:
+                type: string
+            required:
+              - role
+              - content
       required:
         - context
         - question

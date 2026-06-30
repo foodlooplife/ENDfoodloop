@@ -6,9 +6,12 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { CoachContextInput } from './coachContextInput';
+import type { CoachMessageInputHistoryItem } from './coachMessageInputHistoryItem';
 
 export interface CoachMessageInput {
   context: CoachContextInput;
   question: string;
   extraMedicalFlags?: string[];
+  /** Prior conversation turns from the current session (client caps at last 6) */
+  history?: CoachMessageInputHistoryItem[];
 }

@@ -175,14 +175,22 @@ export interface StreamResult {
  * errors, or is denied. Never throws — callers fall back to the deterministic
  * Coach on any non-ok result.
  */
+/** A single prior conversation turn sent to the server for multi-turn context. */
+export interface ConversationTurn {
+  role: "user" | "assistant";
+  content: string;
+}
+
 export function streamCoachMessage(opts: {
   question: string;
   context: CoachContextDTO;
   extraMedicalFlags?: string[];
+  /** Prior turns from this session — capped to the last 6 by the caller. */
+  history?: ConversationTurn[];
   token?: string | null;
   handlers: StreamHandlers;
 }): Promise<StreamResult> {
-  const { question, context, extraMedicalFlags, token, handlers } = opts;
+  const { question, context, extraMedicalFlags, history, token, handlers } = opts;
 
   return new Promise<StreamResult>((resolve) => {
     const xhr = new XMLHttpRequest();
@@ -260,7 +268,7 @@ export function streamCoachMessage(opts: {
     xhr.ontimeout = () => finish({ text: acc, ok: false, reason: "network" });
 
     try {
-      xhr.send(JSON.stringify({ context, question, extraMedicalFlags }));
+      xhr.send(JSON.stringify({ context, question, extraMedicalFlags, history }));
     } catch {
       finish({ text: "", ok: false, reason: "network" });
     }
@@ -354,8 +362,10 @@ export function streamLoopyResponse(opts: {
   patterns: TwinPattern[];
   handlers: StreamHandlers;
   token?: string | null;
+  /** Prior turns from the current session — capped to last 6 by the caller. */
+  conversationHistory?: ConversationTurn[];
 }): Promise<StreamResult> {
-  const { question, score, consents, accuracyScore, historyDays, patterns, handlers, token } = opts;
+  const { question, score, consents, accuracyScore, historyDays, patterns, handlers, token, conversationHistory } = opts;
 
   if (!aiProcessingConsentGranted(consents)) {
     return Promise.resolve({ text: "", ok: false, reason: "consent" });
@@ -363,5 +373,5 @@ export function streamLoopyResponse(opts: {
 
   const context = buildLoopyContextDTO({ score, accuracyScore, historyDays, patterns });
 
-  return streamCoachMessage({ question, context, token, handlers });
+  return streamCoachMessage({ question, context, token, handlers, history: conversationHistory });
 }

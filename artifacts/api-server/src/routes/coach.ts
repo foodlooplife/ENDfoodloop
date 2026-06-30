@@ -163,6 +163,17 @@ router.post("/message", requireConsent("ai_processing"), async (req, res) => {
     return;
   }
 
+  // Sanitize conversation history: strip any user turn that trips the safety
+  // classifier (it may have been blocked in a prior request but still sits in
+  // the client's local state) and cap to the last 6 turns server-side.
+  const MAX_HISTORY_TURNS = 6;
+  const safeHistory = (body.history ?? [])
+    .filter((turn) => {
+      if (turn.role !== "user") return true; // assistant turns are already safe (LLM output)
+      return classifyCoachSafety(turn.content, flags) === "ok";
+    })
+    .slice(-MAX_HISTORY_TURNS);
+
   const openai = getCoachClient();
   if (!openai) {
     sse({ error: "ai_unavailable" });
@@ -187,7 +198,7 @@ router.post("/message", requireConsent("ai_processing"), async (req, res) => {
       messages: buildMessages("message", {
         ...(body.context as CoachContext),
         mindKnowledgePoints: await fetchUserKnowledgePoints(req.dbUser!.id),
-      }, body.question, systemPromptOverride),
+      }, body.question, systemPromptOverride, safeHistory),
     });
 
     let full = "";

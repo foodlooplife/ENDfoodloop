@@ -630,10 +630,25 @@ export interface CoachContextInput {
   note?: string | null;
 }
 
+export type CoachMessageInputHistoryItemRole = typeof CoachMessageInputHistoryItemRole[keyof typeof CoachMessageInputHistoryItemRole];
+
+
+export const CoachMessageInputHistoryItemRole = {
+  user: 'user',
+  assistant: 'assistant',
+} as const;
+
+export type CoachMessageInputHistoryItem = {
+  role: CoachMessageInputHistoryItemRole;
+  content: string;
+};
+
 export interface CoachMessageInput {
   context: CoachContextInput;
   question: string;
   extraMedicalFlags?: string[];
+  /** Prior conversation turns from the current session (client caps at last 6) */
+  history?: CoachMessageInputHistoryItem[];
 }
 
 export interface CoachPlanInput {

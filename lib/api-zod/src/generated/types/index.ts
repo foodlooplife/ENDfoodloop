@@ -42,6 +42,8 @@ export * from './coachContextInputPillars';
 export * from './coachContextInputScore';
 export * from './coachMessage';
 export * from './coachMessageInput';
+export * from './coachMessageInputHistoryItem';
+export * from './coachMessageInputHistoryItemRole';
 export * from './coachMessageRole';
 export * from './coachPlanInput';
 export * from './coachSummaryResponse';
