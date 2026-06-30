@@ -46,6 +46,7 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withDecay,
   withRepeat,
   withTiming,
   type SharedValue,
@@ -221,10 +222,12 @@ export function DigitalTwinHero({
     return () => cancelAnimationFrame(raf);
   }, [target, reduce]);
 
-  // ── Rotation (drag to turn — no visible hint, gesture is discovered) ────────
+  // ── Rotation (drag to turn — free momentum, visible hint fades on first drag) ─
   const yaw = useSharedValue(0);
   const startYaw = useSharedValue(0);
   const [frontActive, setFrontActive] = useState(true);
+  // Drag-hint opacity: 1 on mount, fades to 0 on first gesture.
+  const hintOpacity = useSharedValue(1);
 
   const pan = Gesture.Pan()
     .activeOffsetX([-10, 10])
@@ -233,21 +236,24 @@ export function DigitalTwinHero({
       "worklet";
       startYaw.value = yaw.value;
       runOnJS(setFrontActive)(false);
+      hintOpacity.value = withTiming(0, { duration: 180 });
     })
     .onUpdate((e) => {
       "worklet";
-      yaw.value = startYaw.value + e.translationX * 0.7;
+      yaw.value = startYaw.value + e.translationX * 0.55;
     })
     .onEnd((e) => {
       "worklet";
-      const projected = yaw.value + e.velocityX * 0.04;
-      const snapped = Math.round(projected / 180) * 180;
-      yaw.value = withTiming(snapped, {
-        duration: 360,
-        easing: Easing.out(Easing.cubic),
-      });
-      const isFront = (((snapped % 360) + 360) % 360) === 0;
-      runOnJS(setFrontActive)(isFront);
+      yaw.value = withDecay(
+        { velocity: e.velocityX * 0.55, deceleration: 0.994 },
+        (finished) => {
+          "worklet";
+          if (finished) {
+            const a = ((yaw.value % 360) + 360) % 360;
+            runOnJS(setFrontActive)(a < 70 || a > 290);
+          }
+        },
+      );
     });
 
   // Data streams.
@@ -367,6 +373,7 @@ export function DigitalTwinHero({
       opacity: interpolate(a, [0, 20, 340, 360], [1, 0, 0, 1], Extrapolation.CLAMP),
     };
   });
+  const hintStyle = useAnimatedStyle(() => ({ opacity: hintOpacity.value }));
   const accuracyPct = Math.round(Math.max(0, Math.min(100, accuracy.score)));
 
   return (
@@ -521,6 +528,16 @@ export function DigitalTwinHero({
                 </Svg>
               </Animated.View>
             </View>
+
+            {/* Drag-to-rotate hint — two chevrons, fades on first gesture */}
+            <Animated.View
+              style={[styles.rotateHint, hintStyle]}
+              pointerEvents="none"
+            >
+              <Feather name="chevron-left" size={11} color={TWIN.stream} />
+              <Text style={styles.rotateHintText}>drehen</Text>
+              <Feather name="chevron-right" size={11} color={TWIN.stream} />
+            </Animated.View>
           </View>
         </GestureDetector>
 
@@ -689,6 +706,20 @@ const styles = StyleSheet.create({
   hudLayer: {
     top: 0,
     left: 0,
+  },
+
+  rotateHint: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
+    marginTop: 4,
+  },
+  rotateHintText: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 10,
+    letterSpacing: 1.2,
+    color: TWIN.stream,
   },
 
   scanWrap: {
