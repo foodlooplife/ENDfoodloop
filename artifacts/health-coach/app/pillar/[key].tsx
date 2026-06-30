@@ -2,6 +2,7 @@ import { Feather } from "@expo/vector-icons";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Image,
   Modal,
   Pressable,
   ScrollView,
@@ -10,6 +11,12 @@ import {
   TextInput,
   View,
 } from "react-native";
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 import { UpgradeGate } from "@/components/UpgradeGate";
 import { LockedFeatureCard } from "@/components/LockedFeatureCard";
 import { CreatePostSheet } from "@/components/connect/CreatePostSheet";
@@ -102,6 +109,7 @@ import {
   MealPlanOptions,
   PlannedMeal,
 } from "@/lib/fuelPlanner";
+import { buildFuelExplanation, fuelIntakeBadge } from "@/lib/fuelExplanations";
 import { checkSafety, MEDICAL_RESPONSE, RED_FLAG_RESPONSE } from "@/lib/coach";
 import {
   RUN_KIND_META,
@@ -2594,7 +2602,7 @@ function FoodSearchAdd() {
   }, [getToken]);
 
   const handlePhotoLog = useCallback(
-    (food: PhotoFood) => {
+    (food: PhotoFood, photoUris: string[]) => {
       tapFeedback();
       addFoodLog({
         name: food.name,
@@ -2606,6 +2614,7 @@ function FoodSearchAdd() {
         fiber: food.fiber,
         calories: food.calories,
         source: "photo",
+        photoUris: photoUris.length ? photoUris : undefined,
       });
     },
     [addFoodLog],
@@ -3502,8 +3511,23 @@ function MealPlanner({
   frame?: AdaptiveFuelFrame;
 }) {
   const c = useColors();
-  const { logMeal, mealFavorites, logMealFavorite, removeMealFavorite } = useFoodLoop();
+  const { logMeal, addMealPlanLog, mealFavorites, logMealFavorite, removeMealFavorite } = useFoodLoop();
   const [mode, setMode] = useState("tag");
+  // Adopting a plan meal: keep the existing logMeal (score input) AND record a
+  // MealPlanLog so the Fuel Verlauf can explain it came from the plan. The
+  // MealPlanLog never feeds the score, so there is no double-count.
+  const logPlanMeal = (m: PlannedMeal) => {
+    addMealPlanLog({
+      mealType: m.template.slot,
+      name: m.template.name,
+      protein: m.protein,
+      carbs: m.carbs,
+      fat: m.fat,
+      fiber: m.fiber,
+      calories: m.calories,
+      planSource: "daily",
+    });
+  };
   const opts: MealPlanOptions = {
     diet: dietTagFromStyle(profile.dietaryStyle),
     weakPillar,
@@ -3543,7 +3567,7 @@ function MealPlanner({
       {mode === "tag" && (
         <View style={{ gap: 10 }}>
           {dayPlan.meals.map((m) => (
-            <PlannedMealCard key={m.template.id} meal={m} onLog={logMeal} />
+            <PlannedMealCard key={m.template.id} meal={m} onLog={logMeal} onLogPlan={logPlanMeal} />
           ))}
           <Callout icon="zap" text={`Tagessumme: ${dayPlan.calories} kcal · ${dayPlan.protein} g Protein · ${dayPlan.fiber} g Ballaststoffe.`} />
         </View>
@@ -3639,9 +3663,11 @@ function MealPlanner({
 function PlannedMealCard({
   meal,
   onLog,
+  onLogPlan,
 }: {
   meal: PlannedMeal;
   onLog: (m: { name: string; protein: number; fiber: number; calories: number }) => void;
+  onLogPlan: (m: PlannedMeal) => void;
 }) {
   const c = useColors();
   const [open, setOpen] = useState(false);
@@ -3665,7 +3691,7 @@ function PlannedMealCard({
           </View>
           <BulletList items={meal.template.steps} />
           <Pressable
-            onPress={() => { tapFeedback(); onLog({ name: meal.template.name, protein: meal.protein, fiber: meal.fiber, calories: meal.calories }); }}
+            onPress={() => { tapFeedback(); onLog({ name: meal.template.name, protein: meal.protein, fiber: meal.fiber, calories: meal.calories }); onLogPlan(meal); }}
             style={({ pressed }) => [styles.logMealBtn, { borderColor: c.ink, opacity: pressed ? 0.7 : 1 }]}
           >
             <Feather name="plus" size={14} color={c.ink} />
@@ -4795,30 +4821,51 @@ function foodLogSourceBadge(
 // ============================================================
 // History: logged sessions / meals / protocols per pillar
 // ============================================================
+// HH:mm clock label from a timestamp.
+function clockHM(at: number): string {
+  const d = new Date(at);
+  return `${d.getHours().toString().padStart(2, "0")}:${d
+    .getMinutes()
+    .toString()
+    .padStart(2, "0")}`;
+}
+
+const de1 = (v: number) => v.toFixed(1).replace(".", ",");
+
+type HistoryEntry = {
+  id: string;
+  at: number;
+  date: string;
+  title: string;
+  meta: string;
+  badge?: { label: string; icon: keyof typeof Feather.glyphMap };
+  /** HH:mm — present on Fuel entries; gives the chronicle its timeline. */
+  time?: string;
+  /** Deterministic German explanation — present makes the row expandable. */
+  explanation?: string;
+  /** Captured Foto-KI thumbnails (data URIs). */
+  photoUris?: string[];
+  onRemove: () => void;
+};
+
 function HistoryTab({ pk }: { pk: PillarKey }) {
   const c = useColors();
   const {
     workoutSessions,
     runSessions,
     foodLogs,
+    mealPlanLogs,
+    fuelIntakes,
     protocolCompletions,
     removeWorkoutSession,
     removeRunSession,
     removeFoodLog,
+    removeMealPlanLog,
+    removeFuelIntake,
     removeProtocolCompletion,
   } = useFoodLoop();
 
-  type Entry = {
-    id: string;
-    at: number;
-    date: string;
-    title: string;
-    meta: string;
-    badge?: { label: string; icon: keyof typeof Feather.glyphMap };
-    onRemove: () => void;
-  };
-
-  const entries: Entry[] = [];
+  const entries: HistoryEntry[] = [];
 
   if (pk === "move") {
     for (const s of workoutSessions) {
@@ -4843,6 +4890,7 @@ function HistoryTab({ pk }: { pk: PillarKey }) {
     }
   }
   if (pk === "fuel") {
+    // Foto/Barcode/Suche food logs.
     for (const f of foodLogs) {
       entries.push({
         id: f.id,
@@ -4851,7 +4899,61 @@ function HistoryTab({ pk }: { pk: PillarKey }) {
         title: f.name,
         meta: `${f.mealType} · ${f.protein} g P · ${f.fiber} g Ballast · ${f.calories} kcal`,
         badge: foodLogSourceBadge(f.source),
+        time: clockHM(f.at),
+        explanation: buildFuelExplanation({ type: "food", log: f }),
+        photoUris: f.photoUris,
         onRemove: () => removeFoodLog(f.id),
+      });
+    }
+    // Meals adopted from the Ernährungsplan.
+    for (const m of mealPlanLogs) {
+      entries.push({
+        id: m.id,
+        at: m.at,
+        date: m.date,
+        title: m.name,
+        meta: `${m.mealType} · ${m.protein} g P · ${m.carbs} g KH · ${m.calories} kcal`,
+        badge: { label: "Plan", icon: "calendar" },
+        time: clockHM(m.at),
+        explanation: buildFuelExplanation({ type: "mealPlan", log: m }),
+        onRemove: () => removeMealPlanLog(m.id),
+      });
+    }
+    // Hydration / caffeine / supplement / fermented / prebiotic intakes.
+    // Per-day cumulative liters for hydration, so each row can show the running
+    // fill level at the moment it was logged.
+    const hydrationCumulative = new Map<string, number>();
+    const hydrationByDay = new Map<string, number>();
+    for (const i of [...fuelIntakes]
+      .filter((x) => x.kind === "hydration")
+      .sort((a, b) => a.at - b.at)) {
+      const prior = hydrationByDay.get(i.date) ?? 0;
+      const running = prior + i.amount;
+      hydrationByDay.set(i.date, running);
+      hydrationCumulative.set(i.id, running);
+    }
+    for (const i of fuelIntakes) {
+      const badge = fuelIntakeBadge(i.kind);
+      let meta: string;
+      if (i.kind === "hydration") meta = `${de1(i.amount)} L Wasser`;
+      else if (i.kind === "caffeine") meta = `${Math.round(i.amount)} mg Koffein`;
+      else if (i.kind === "supplement") meta = `${i.label} · Supplement`;
+      else if (i.kind === "fermented") meta = `${i.label} · fermentiert`;
+      else meta = `${i.label} · präbiotisch`;
+      entries.push({
+        id: i.id,
+        at: i.at,
+        date: i.date,
+        title: i.label,
+        meta,
+        badge,
+        time: clockHM(i.at),
+        explanation: buildFuelExplanation({
+          type: "intake",
+          intake: i,
+          context: { dayTotalLiters: hydrationCumulative.get(i.id) },
+        }),
+        onRemove: () => removeFuelIntake(i.id),
       });
     }
   }
@@ -4876,7 +4978,7 @@ function HistoryTab({ pk }: { pk: PillarKey }) {
           <Text style={[styles.emptyTitle, { color: c.ink }]}>Noch kein Verlauf</Text>
           <Text style={[styles.emptyBody, { color: c.secondary }]}>
             {pk === "fuel"
-              ? "Logge Lebensmittel per Suche, Barcode oder Foto-KI — sie erscheinen hier und fließen in den heutigen Score."
+              ? "Logge Lebensmittel per Suche, Barcode oder Foto-KI, übernimm Mahlzeiten aus dem Plan oder tracke Hydration & Supplemente — alles erscheint hier mit Uhrzeit und Erklärung."
               : "Schließe in der Library Aktionen ab — sie erscheinen hier und fließen in den heutigen Score."}
           </Text>
         </View>
@@ -4886,35 +4988,128 @@ function HistoryTab({ pk }: { pk: PillarKey }) {
 
   return (
     <View style={{ marginTop: 16, gap: 10 }}>
-      {entries.map((e) => (
-        <View key={e.id} style={[styles.libRow, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radius }]}>
-          <View style={{ flex: 1 }}>
-            <View style={styles.histTitleRow}>
-              <Text style={[styles.libTitle, { color: c.ink }]}>{e.title}</Text>
-              {e.badge ? (
-                <View style={[styles.sourceBadge, { borderColor: c.borderStrong }]}>
-                  <Feather name={e.badge.icon} size={10} color={c.secondary} />
-                  <Text style={[styles.sourceBadgeText, { color: c.secondary }]}>{e.badge.label}</Text>
-                </View>
-              ) : null}
+      {entries.map((e) =>
+        e.explanation ? (
+          <FuelHistoryRow key={e.id} entry={e} />
+        ) : (
+          <View key={e.id} style={[styles.libRow, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radius }]}>
+            <View style={{ flex: 1 }}>
+              <View style={styles.histTitleRow}>
+                <Text style={[styles.libTitle, { color: c.ink }]}>{e.title}</Text>
+                {e.badge ? (
+                  <View style={[styles.sourceBadge, { borderColor: c.borderStrong }]}>
+                    <Feather name={e.badge.icon} size={10} color={c.secondary} />
+                    <Text style={[styles.sourceBadgeText, { color: c.secondary }]}>{e.badge.label}</Text>
+                  </View>
+                ) : null}
+              </View>
+              <Text style={[styles.libMeta, { color: c.tertiary }]}>{e.meta}</Text>
+              <Text style={[styles.libMeta, { color: c.tertiary }]}>{e.date}</Text>
             </View>
-            <Text style={[styles.libMeta, { color: c.tertiary }]}>{e.meta}</Text>
-            <Text style={[styles.libMeta, { color: c.tertiary }]}>{e.date}</Text>
+            <Pressable
+              onPress={() => {
+                tapFeedback();
+                e.onRemove();
+              }}
+              hitSlop={8}
+              style={({ pressed }) => [styles.histDel, { opacity: pressed ? 0.6 : 1 }]}
+              accessibilityRole="button"
+              accessibilityLabel="Eintrag entfernen"
+            >
+              <Feather name="x" size={16} color={c.tertiary} />
+            </Pressable>
           </View>
+        ),
+      )}
+    </View>
+  );
+}
+
+// One expandable Fuel-Verlauf row: tap the chevron to reveal a deterministic
+// German explanation, optional Foto-KI thumbnails, and the delete action.
+function FuelHistoryRow({ entry }: { entry: HistoryEntry }) {
+  const c = useColors();
+  const reduce = useReducedMotion();
+  const [open, setOpen] = useState(false);
+  const rot = useSharedValue(0);
+  const chevStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${rot.value}deg` }],
+  }));
+  const toggle = () => {
+    tapFeedback();
+    const next = !open;
+    setOpen(next);
+    // Reduced motion: no chevron spin, just show/hide the panel.
+    if (!reduce) rot.value = withTiming(next ? 90 : 0, { duration: 180 });
+  };
+
+  return (
+    <View style={[styles.fuelHistCard, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radius }]}>
+      <Pressable
+        onPress={toggle}
+        style={styles.fuelHistHead}
+        accessibilityRole="button"
+        accessibilityLabel={open ? `${entry.title} – Details ausblenden` : `${entry.title} – Details anzeigen`}
+        accessibilityState={{ expanded: open }}
+      >
+        <View style={{ flex: 1 }}>
+          <View style={styles.histTitleRow}>
+            <Text style={[styles.libTitle, { color: c.ink }]}>{entry.title}</Text>
+            {entry.badge ? (
+              <View style={[styles.sourceBadge, { borderColor: c.borderStrong }]}>
+                <Feather name={entry.badge.icon} size={10} color={c.secondary} />
+                <Text style={[styles.sourceBadgeText, { color: c.secondary }]}>{entry.badge.label}</Text>
+              </View>
+            ) : null}
+          </View>
+          <Text style={[styles.libMeta, { color: c.tertiary }]}>{entry.meta}</Text>
+          <Text style={[styles.libMeta, { color: c.tertiary }]}>
+            {entry.time ? `${entry.time} Uhr · ${entry.date}` : entry.date}
+          </Text>
+        </View>
+        {reduce ? (
+          <Feather name={open ? "chevron-down" : "chevron-right"} size={18} color={c.tertiary} />
+        ) : (
+          <Animated.View style={chevStyle}>
+            <Feather name="chevron-right" size={18} color={c.tertiary} />
+          </Animated.View>
+        )}
+      </Pressable>
+
+      {open ? (
+        <View style={styles.fuelHistDetail}>
+          <Text style={[styles.fuelExplText, { color: c.secondary }]}>{entry.explanation}</Text>
+          {entry.photoUris && entry.photoUris.length ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 8 }}
+            >
+              {entry.photoUris.map((uri, idx) => (
+                <Image
+                  key={idx}
+                  source={{ uri }}
+                  style={[styles.fuelPhotoThumb, { borderColor: c.border }]}
+                  resizeMode="cover"
+                />
+              ))}
+            </ScrollView>
+          ) : null}
           <Pressable
             onPress={() => {
               tapFeedback();
-              e.onRemove();
+              entry.onRemove();
             }}
             hitSlop={8}
-            style={({ pressed }) => [styles.histDel, { opacity: pressed ? 0.6 : 1 }]}
+            style={({ pressed }) => [styles.fuelDeleteBtn, { opacity: pressed ? 0.6 : 1 }]}
             accessibilityRole="button"
             accessibilityLabel="Eintrag entfernen"
           >
-            <Feather name="x" size={16} color={c.tertiary} />
+            <Feather name="trash-2" size={14} color={c.tertiary} />
+            <Text style={[styles.fuelDeleteText, { color: c.tertiary }]}>Eintrag entfernen</Text>
           </Pressable>
         </View>
-      ))}
+      ) : null}
     </View>
   );
 }
@@ -5364,6 +5559,13 @@ const styles = StyleSheet.create({
   libBtnText: { fontFamily: "Inter_600SemiBold", fontSize: 12 },
   libCta: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 13, borderRadius: 12 },
   histDel: { padding: 4 },
+  fuelHistCard: { borderWidth: StyleSheet.hairlineWidth, padding: 14 },
+  fuelHistHead: { flexDirection: "row", alignItems: "center", gap: 12 },
+  fuelHistDetail: { marginTop: 12, gap: 10 },
+  fuelExplText: { fontFamily: "Inter_400Regular", fontSize: 13, lineHeight: 19 },
+  fuelPhotoThumb: { width: 80, height: 80, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth },
+  fuelDeleteBtn: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", paddingVertical: 2 },
+  fuelDeleteText: { fontFamily: "Inter_500Medium", fontSize: 12 },
   histTitleRow: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
   sourceBadge: {
     flexDirection: "row",

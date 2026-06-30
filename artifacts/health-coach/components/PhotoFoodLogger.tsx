@@ -140,8 +140,8 @@ export function PhotoFoodLogger({
   authToken,
 }: {
   onClose: () => void;
-  /** Called for each food item the user confirms. */
-  onLog: (food: PhotoFood) => void;
+  /** Called for each food item the user confirms, with the captured photo data URIs. */
+  onLog: (food: PhotoFood, photoUris: string[]) => void;
   /** Called when the user confirms a scanned product (already portion-scaled). */
   onLogBarcode?: (food: ExternalFood) => void;
   /** Clerk session token. Required for the server endpoint. */
@@ -312,15 +312,19 @@ export function PhotoFoodLogger({
     }
   };
 
+  // The captured shots become the photo thumbnails shown in the Fuel Verlauf.
+  const shotUris = () => shots.map(dataUri);
+
   const logItem = (i: number) => {
     tapFeedback();
-    onLog(scaledFood(foods[i], portionOf(i)));
+    onLog(scaledFood(foods[i], portionOf(i)), shotUris());
     setLogged((prev) => new Set([...prev, i]));
   };
 
   const logAll = () => {
+    const uris = shotUris();
     foods.forEach((f, i) => {
-      if (!logged.has(i)) onLog(scaledFood(f, portionOf(i)));
+      if (!logged.has(i)) onLog(scaledFood(f, portionOf(i)), uris);
     });
     setLogged(new Set(foods.map((_, i) => i)));
   };

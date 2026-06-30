@@ -1205,7 +1205,33 @@ export interface FoodLog {
   fiber: number;
   calories: number;
   source?: FoodLogSource; // how it was logged (photo AI, barcode, search, …)
+  /**
+   * Captured photo data URIs (Foto-KI logging only). Shown as thumbnails in the
+   * Fuel Verlauf so users can revisit the meal that was analyzed.
+   */
+  photoUris?: string[];
   at: number;
+}
+
+/**
+ * A meal adopted from the deterministic Ernährungsplan (Plan-Tab → „Als
+ * Mahlzeit loggen"). Tracked separately from FoodLog so the Fuel Verlauf can
+ * explain that the meal came from the plan and why it fits the day. It does NOT
+ * feed the Biological Score itself — score input continues to flow through the
+ * existing logMeal path — it is a Verlauf/chronicle record only.
+ */
+export interface MealPlanLog {
+  id: string;
+  date: string; // YYYY-MM-DD
+  at: number;
+  mealType: "Frühstück" | "Mittag" | "Abend" | "Snack";
+  name: string;
+  protein: number;
+  carbs: number;
+  fat: number;
+  fiber: number;
+  calories: number;
+  planSource: "weekly" | "daily";
 }
 
 /** One food inside a saved meal favorite (a re-loggable FoodLog payload). */
