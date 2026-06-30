@@ -54,7 +54,7 @@ import {
   latestEntry as rehabLatestEntry,
   rehabDailyRecommendation,
 } from "@/lib/rehabEngine";
-import { buildCoachContextDTO, extractMemoryUpdates, streamCoachMessage } from "@/lib/coachStream";
+import { buildCoachContextDTO, extractMemoryUpdates, streamCoachMessage, type ConversationTurn } from "@/lib/coachStream";
 import { coachRole as resolveCoachRole } from "@/lib/coach";
 import { buildScoreSeries } from "@/lib/scoreEngine";
 import { aiProcessingConsentGranted } from "@/lib/consentGates";
@@ -486,11 +486,25 @@ export default function CoachScreen() {
     });
     const extraMedicalFlags = resolveCoachRole(coachRole).extraMedicalFlags;
 
+    // Build multi-turn history from completed messages so the Coach remembers
+    // earlier turns in this session (cap at last 6 turns = 3 pairs). The new
+    // user message and the streaming assistant bubble are not yet in this
+    // closure's `coachMessages`, so no filtering of the current turn is needed.
+    const MAX_HISTORY_TURNS = 6;
+    const history: ConversationTurn[] = coachMessages
+      .filter((m) => m.text.trim().length > 0)
+      .map((m): ConversationTurn => ({
+        role: m.role === "user" ? "user" : "assistant",
+        content: m.text,
+      }))
+      .slice(-MAX_HISTORY_TURNS);
+
     let acc = "";
     const result = await streamCoachMessage({
       question,
       context,
       extraMedicalFlags,
+      history,
       token,
       handlers: {
         onDelta: (delta) => {
