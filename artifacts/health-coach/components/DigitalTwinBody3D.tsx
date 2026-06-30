@@ -1,6 +1,6 @@
 // FoodLoop — Digital Twin Body 3D (real WebGL body).
 //
-// A real, finger-rotatable, translucent-blue human body rendered with expo-gl +
+// A real, finger-rotatable, solid-blue human body rendered with expo-gl +
 // three from a rigged glTF mannequin (Mixamo X Bot, faceless — see
 // assets/models/twin/LICENSE.md). Because it is a genuine 3D mesh it looks like
 // a body from EVERY angle (front, side, back) — not a flat 2D silhouette. It
@@ -12,10 +12,10 @@
 // stays in lib/scoreEngine via the context). The four pillar readouts live in
 // <PillarInfluenceCards> BELOW the body, not on the anatomy.
 //
-// LIGHT SURFACE: the rest of FoodLoop is light + strictly monochrome, and the
-// twin sits on a clean light card (no dark stage / no starfield). The shell uses
-// NORMAL alpha blending with a Fresnel rim so a saturated blue silhouette reads
-// crisply against white while the interior stays translucent "glass".
+// LIGHT SURFACE: the figure sits on a crisp white card (no dark stage). The
+// shell uses a solid, fully-opaque Lambertian + Blinn-Phong + subtle Fresnel rim
+// shader with a 3-point lighting rig: warm key (upper-left), cool fill (right),
+// and a score-reactive Fresnel rim highlight. Background is #FFFFFF.
 //
 // HOW IT WORKS (robustness):
 //  - The GLB is a *skinned* mesh. Custom shaders on skinned meshes are fragile,
@@ -72,17 +72,16 @@ export interface DigitalTwinBody3DProps {
 }
 
 // ── Local, twin-only palette (scoped override — NOT in constants/colors.ts) ──
-// Tuned to read on a LIGHT surface: a light translucent interior + a saturated
-// rim that defines the silhouette against white.
+// Solid realistic blue — reads as a tangible, lit human figure on a white card.
 const COL = {
-  bodyCore: 0x86b9f7, // translucent interior blue
-  bodyRim: 0x1f6fe0, // saturated silhouette edge
-  warnRim: 0xff5a4d, // overload warning rim
+  bodyBase: 0x3b7dd8,   // lit-face blue
+  bodyShadow: 0x1a4fa0, // shadow-side blue
+  rimCore: 0x6faeff,    // Fresnel rim highlight (score-driven)
+  warnRim: 0xff5a4d,    // overload warning rim
 };
-// The light stage clear color — kept identical to the card background so the GL
-// canvas blends seamlessly into the surrounding light card.
-const STAGE_HEX = "#F4F6F9";
-const STAGE_CLEAR = 0xf4f6f9;
+// Pure white stage — the GL canvas blends seamlessly into the surrounding card.
+const STAGE_HEX = "#FFFFFF";
+const STAGE_CLEAR = 0xffffff;
 
 // ──────────────────────────────────────────────────────────────────────────
 // Pure helpers (loading, baking, the data-driven silhouette morph)
@@ -279,16 +278,26 @@ function morphSilhouette(geo: THREE.BufferGeometry, body?: TwinBodyParams) {
   return { overall, girth };
 }
 
-// Translucent "blue glass" shell — NORMAL blending so it reads on a LIGHT
-// surface. Fresnel makes the silhouette edge saturated (defines the shape
-// against white) while the interior stays light + translucent.
+// Solid realistic blue body shader — Lambertian diffuse + Blinn-Phong specular
+// + subtle Fresnel rim highlight, fully opaque (alpha = 1.0). Reads as a
+// tangible human figure on the clean white stage.
+//
+// 3-point lighting encoded as uniforms (custom shader; Three.js lights are not
+// wired to ShaderMaterial, so we carry the rig ourselves):
+//   Key  — warm white from upper-left  → uKeyDir
+//   Fill — cool white from right       → uFillDir
+//   Rim  — score-reactive blue/orange  → Fresnel in uRimCol / uRimIntensity
 function makeShellMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
-      uCore: { value: new THREE.Color(COL.bodyCore) },
-      uRim: { value: new THREE.Color(COL.bodyRim) },
-      uPower: { value: 1.7 },
-      uIntensity: { value: 1.0 },
+      uBase: { value: new THREE.Color(COL.bodyBase) },
+      uShadow: { value: new THREE.Color(COL.bodyShadow) },
+      uRimCol: { value: new THREE.Color(COL.rimCore) },
+      uRimIntensity: { value: 0.75 }, // score-driven: 0.5 → 1.0
+      // Key light direction (upper-left, slightly forward): warm white
+      uKeyDir: { value: new THREE.Vector3(-1.0, 1.5, 0.8).normalize() },
+      // Fill light direction (right, elevated): cool complement
+      uFillDir: { value: new THREE.Vector3(1.0, 0.7, 0.4).normalize() },
     },
     vertexShader: `
       varying vec3 vN;
@@ -301,23 +310,48 @@ function makeShellMaterial(): THREE.ShaderMaterial {
       }
     `,
     fragmentShader: `
-      uniform vec3 uCore;
-      uniform vec3 uRim;
-      uniform float uPower;
-      uniform float uIntensity;
+      uniform vec3 uBase;
+      uniform vec3 uShadow;
+      uniform vec3 uRimCol;
+      uniform float uRimIntensity;
+      uniform vec3 uKeyDir;
+      uniform vec3 uFillDir;
       varying vec3 vN;
       varying vec3 vP;
+
       void main() {
-        vec3 view = normalize(-vP);
-        float f = pow(1.0 - max(dot(normalize(vN), view), 0.0), uPower);
-        vec3 col = mix(uCore, uRim, f) * uIntensity;
-        float a = clamp(0.24 + f * 0.62, 0.0, 1.0);
-        gl_FragColor = vec4(col, a);
+        vec3 N = normalize(vN);
+        vec3 V = normalize(-vP);
+
+        // Key light — primary Lambertian diffuse (warm, upper-left)
+        float diff = max(dot(N, uKeyDir), 0.0);
+
+        // Fill light — softer cool fill from the right
+        float fill = max(dot(N, uFillDir), 0.0) * 0.28;
+
+        // Ambient — minimum light so shadow side stays visible, not black
+        float amb = 0.20;
+
+        // Base color: blend shadow→lit color based on key-light diffuse
+        vec3 col = mix(uShadow, uBase, clamp(diff * 0.9 + 0.15, 0.0, 1.0));
+
+        // Apply lighting intensity (key + fill + ambient)
+        float lit = amb + diff * 0.72 + fill;
+        col *= lit;
+
+        // Blinn-Phong specular — small, tight highlight for material depth
+        vec3 H = normalize(uKeyDir + V);
+        float spec = pow(max(dot(N, H), 0.0), 72.0) * 0.55;
+        col += vec3(spec * 0.92, spec * 0.96, spec); // slightly cool-tinted spec
+
+        // Fresnel rim — score-reactive glow (blue or warning orange/red)
+        float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.5);
+        col += uRimCol * fresnel * uRimIntensity * 0.50;
+
+        gl_FragColor = vec4(col, 1.0);
       }
     `,
-    transparent: true,
-    blending: THREE.NormalBlending,
-    depthWrite: false,
+    transparent: false,
     side: THREE.FrontSide,
   });
 }
@@ -428,7 +462,7 @@ export function DigitalTwinBody3D({
       camera.position.set(0, 0, 7.4);
       camera.lookAt(0, 0, 0);
 
-      // Start rendering immediately (clean light stage) while the model loads.
+      // Start rendering immediately (clean white stage) while the model loads.
       const clock = new THREE.Clock();
       const render = () => {
         if (glGen.current !== myGen) return; // a newer context took over — stop
@@ -457,9 +491,10 @@ export function DigitalTwinBody3D({
           );
 
           if (shellRef.current) {
-            shellRef.current.uniforms.uIntensity.value = 0.85 + s * 0.25;
-            (shellRef.current.uniforms.uRim.value as THREE.Color).setHex(
-              L.warning ? COL.warnRim : COL.bodyRim,
+            // Score-reactive rim intensity: calmer at low score, vivid at high
+            shellRef.current.uniforms.uRimIntensity.value = 0.5 + s * 0.5;
+            (shellRef.current.uniforms.uRimCol.value as THREE.Color).setHex(
+              L.warning ? COL.warnRim : COL.rimCore,
             );
           }
         }
@@ -484,6 +519,37 @@ export function DigitalTwinBody3D({
       const group = new THREE.Group();
       group.add(bodyMesh);
 
+      // ── Ground shadow — soft radial gradient circle beneath the feet ──
+      // Grounds the figure on the white stage; does not rotate (circular, Y-flat).
+      const shadowGeo = track(new THREE.CircleGeometry(0.44, 48));
+      shadowGeo.rotateX(-Math.PI / 2); // lay flat in the XZ plane
+      const shadowMat = track(
+        new THREE.ShaderMaterial({
+          uniforms: {},
+          vertexShader: `
+            varying vec2 vUv;
+            void main() {
+              vUv = uv;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `,
+          fragmentShader: `
+            varying vec2 vUv;
+            void main() {
+              float d = length(vUv - vec2(0.5)) * 2.0;
+              float a = (1.0 - smoothstep(0.0, 1.0, d)) * 0.28;
+              gl_FragColor = vec4(0.0, 0.0, 0.0, a);
+            }
+          `,
+          transparent: true,
+          depthWrite: false,
+        }),
+      );
+      const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
+      // Place just below the feet (geo.boundingBox is in local/pre-scale space)
+      shadowMesh.position.y = geo.boundingBox!.min.y - 0.01;
+      group.add(shadowMesh);
+
       group.scale.set(overall * girth, overall, overall * girth);
       baseScale.current = {
         x: overall * girth,
@@ -500,7 +566,9 @@ export function DigitalTwinBody3D({
       const fov = (camera.fov * Math.PI) / 180;
       const dist = (size.y / 2 / Math.tan(fov / 2)) * 1.45;
       camera.position.set(0, 0, Math.max(4, dist));
-      camera.lookAt(0, 0, 0);
+      // Look slightly above absolute center so the full figure is well-framed
+      // (more head-room, less dead space above the head).
+      camera.lookAt(0, size.y * 0.05, 0);
       camera.updateProjectionMatrix();
 
       setReady(true);
@@ -532,6 +600,7 @@ export function DigitalTwinBody3D({
             style={StyleSheet.absoluteFill}
             onContextCreate={onContextCreate}
           />
+          {/* Loading indicator — shown while model loads */}
           {!ready ? (
             <View pointerEvents="none" style={styles.loading}>
               <Feather name="loader" size={16} color={c.tertiary} />
@@ -539,17 +608,17 @@ export function DigitalTwinBody3D({
                 Zwilling wird geladen …
               </Text>
             </View>
-          ) : (
-            <View
-              pointerEvents="none"
-              style={[styles.hint, { backgroundColor: c.surface, borderColor: c.border }]}
-            >
-              <Feather name="rotate-cw" size={12} color={c.secondary} />
-              <Text style={[styles.hintText, { color: c.secondary }]}>
-                ziehen zum Drehen
-              </Text>
-            </View>
-          )}
+          ) : null}
+          {/* Drag-to-rotate hint pill — always visible (Apple SF-style) */}
+          <View
+            pointerEvents="none"
+            style={[styles.hint, { backgroundColor: c.surface, borderColor: c.border }]}
+          >
+            <Feather name="rotate-cw" size={12} color={c.secondary} />
+            <Text style={[styles.hintText, { color: c.secondary }]}>
+              ziehen zum Drehen
+            </Text>
+          </View>
         </View>
       </GestureDetector>
     </View>
@@ -560,7 +629,7 @@ const styles = StyleSheet.create({
   stage: {
     width: "100%",
     overflow: "hidden",
-    borderRadius: 28,
+    borderRadius: 32,
     borderWidth: StyleSheet.hairlineWidth,
   },
   loading: {
