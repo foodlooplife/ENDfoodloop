@@ -20,7 +20,10 @@ import {
 import { showToast } from "@/components/StatusToast";
 import { buildWidgetSnapshot } from "@/lib/widgetSnapshot";
 import { readPendingCheckin, writeWidgetSnapshot } from "@/modules/WidgetBridge";
-import { mergePendingWatchCheckin } from "@/lib/watchCheckinUtils";
+import {
+  mergePendingWatchCheckin,
+  foldWatchCheckinDelta,
+} from "@/lib/watchCheckinUtils";
 import {
   analyticsConsentGranted,
   toggleConsentBlock,
@@ -799,13 +802,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   // animate it. Frozen after a short window so unrelated later recomputes don't
   // retroactively rewrite the wrist-input delta.
   useEffect(() => {
-    setWatchCheckin((prev) => {
-      if (!prev) return prev;
-      if (Date.now() - prev.at > 8000) return prev;
-      const delta = Math.round(score.total - prev.scoreBefore);
-      if (delta === prev.scoreDelta) return prev;
-      return { ...prev, scoreDelta: delta };
-    });
+    setWatchCheckin((prev) => foldWatchCheckinDelta(prev, score.total));
   }, [score.total]);
 
   const clearWatchCheckin = useCallback(() => setWatchCheckin(null), []);

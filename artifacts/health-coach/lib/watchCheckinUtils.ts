@@ -59,3 +59,40 @@ export function mergePendingWatchCheckin(
   if (base?.sleepQuality !== undefined) next.sleepQuality = base.sleepQuality;
   return next;
 }
+
+/**
+ * Confirmation flag the Today screen shows after a Watch check-in lands.
+ * `scoreBefore` is the Biological Score total snapshotted at apply time; the
+ * (rounded) `scoreDelta` is folded in once the deterministic recompute settles.
+ */
+export interface WatchCheckinFlag {
+  at: number;
+  scoreBefore: number;
+  scoreDelta: number;
+}
+
+/**
+ * Window (ms) during which the wrist-input delta keeps tracking the recompute.
+ * After this the flag is frozen so unrelated later recomputes (a meal log, a
+ * completed protocol …) can't retroactively rewrite the Watch check-in delta.
+ */
+export const WATCH_CHECKIN_DELTA_WINDOW_MS = 8000;
+
+/**
+ * Fold a freshly recomputed score total into the Watch check-in flag.
+ *
+ * Returns the SAME reference when nothing should change (no flag, frozen window,
+ * or identical delta) so React state updates stay no-ops; otherwise returns a
+ * new flag carrying the rounded `scoreDelta` (including the ±0 case).
+ */
+export function foldWatchCheckinDelta(
+  prev: WatchCheckinFlag | null,
+  scoreTotal: number,
+  now: number = Date.now(),
+): WatchCheckinFlag | null {
+  if (!prev) return prev;
+  if (now - prev.at > WATCH_CHECKIN_DELTA_WINDOW_MS) return prev;
+  const delta = Math.round(scoreTotal - prev.scoreBefore);
+  if (delta === prev.scoreDelta) return prev;
+  return { ...prev, scoreDelta: delta };
+}
