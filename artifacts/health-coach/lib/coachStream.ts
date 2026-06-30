@@ -13,11 +13,15 @@ import type {
   CoachDailyUsage,
   CoachMemory,
   CoachRoleId,
+  ConsentBlock,
   LifeScoreResult,
   ScoreResult,
   UserProfile,
 } from "./types";
 import { coachRole as resolveRole } from "./coach";
+import { aiProcessingConsentGranted } from "./consentGates";
+import type { TwinPattern } from "./twinPatterns";
+import { getTwinStage, TWIN_STAGES } from "./twinAccuracy";
 
 const domain = process.env.EXPO_PUBLIC_DOMAIN ?? "";
 
@@ -261,4 +265,103 @@ export function streamCoachMessage(opts: {
       finish({ text: "", ok: false, reason: "network" });
     }
   });
+}
+
+// ── Loopy (Digital Twin) LLM streaming ────────────────────────────────────
+
+/**
+ * Builds a compact German note block embedding Digital Twin context for the
+ * Loopy system prompt: accuracy score, stage, and top-3 detected patterns.
+ */
+export function buildLoopyNote(opts: {
+  accuracyScore: number;
+  stage: string;
+  stageLabel: string;
+  patterns: TwinPattern[];
+}): string {
+  const { accuracyScore, stage, stageLabel, patterns } = opts;
+  const lines: string[] = [
+    `Digitaler Zwilling: ${stageLabel} (Phase: ${stage}, Genauigkeit ${accuracyScore}/100).`,
+  ];
+  const top = patterns.slice(0, 3);
+  if (top.length > 0) {
+    lines.push("Erkannte Verhaltensmuster (Top 3):");
+    for (const p of top) {
+      lines.push(`- ${p.title} (Konfidenz: ${p.confidence}): ${p.description}`);
+    }
+  }
+  return lines.join("\n");
+}
+
+/**
+ * Build a CoachContextDTO enriched with Digital Twin / Loopy context so the
+ * LLM system-prompt sees accuracy, stage, and detected patterns in addition
+ * to the standard pillar scores.
+ */
+export function buildLoopyContextDTO(opts: {
+  score: ScoreResult;
+  accuracyScore: number;
+  historyDays: number;
+  patterns: TwinPattern[];
+}): CoachContextDTO {
+  const { score, accuracyScore, historyDays, patterns } = opts;
+  const stage = getTwinStage(accuracyScore, historyDays);
+  const stageMeta = TWIN_STAGES[stage];
+
+  return {
+    score: {
+      total: score.total,
+      category: score.category,
+      confidence: score.confidence,
+    },
+    pillars: {
+      recover: score.pillars.recover.score,
+      move: score.pillars.move.score,
+      fuel: score.pillars.fuel.score,
+      mind: score.pillars.mind.score,
+    },
+    drivers: score.drivers.slice(0, 3).map((d) => ({
+      title: d.title,
+      explanation: d.explanation,
+      direction: d.direction,
+      action: d.recommendedAction ?? null,
+    })),
+    note: buildLoopyNote({
+      accuracyScore,
+      stage,
+      stageLabel: stageMeta.label,
+      patterns,
+    }),
+  };
+}
+
+/**
+ * Stream a Loopy (Digital Twin) response.
+ *
+ * Primary path: LLM via /api/coach/message with twin-enriched context.
+ * Returns a `StreamResult`; callers fall back to the deterministic Coach when
+ * `ok` is false.
+ *
+ * Consent block J (`ai_processing`) is checked client-side before any network
+ * call; a missing consent returns `reason: "consent"` immediately.
+ */
+export function streamLoopyResponse(opts: {
+  question: string;
+  score: ScoreResult;
+  consents: ConsentBlock[];
+  accuracyScore: number;
+  historyDays: number;
+  patterns: TwinPattern[];
+  handlers: StreamHandlers;
+  token?: string | null;
+}): Promise<StreamResult> {
+  const { question, score, consents, accuracyScore, historyDays, patterns, handlers, token } = opts;
+
+  if (!aiProcessingConsentGranted(consents)) {
+    return Promise.resolve({ text: "", ok: false, reason: "consent" });
+  }
+
+  const context = buildLoopyContextDTO({ score, accuracyScore, historyDays, patterns });
+
+  return streamCoachMessage({ question, context, token, handlers });
 }

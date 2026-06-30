@@ -37,11 +37,14 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useAuth } from "@clerk/expo";
+
 import { tapFeedback } from "@/components/ui";
 import { COACH_NAME } from "@/constants/coach";
 import { demoPartners } from "@/context/FoodLoopContext";
 import { generateCoachResponse } from "@/lib/coach";
 import { getResponseConfidence, formatConfidenceLine } from "@/lib/coachConfidence";
+import { streamLoopyResponse } from "@/lib/coachStream";
 import {
   buildFeedbackSummary,
   loadFeedback,
@@ -113,6 +116,7 @@ export function TwinCoachBottomSheet({
 }: TwinCoachBottomSheetProps) {
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const { getToken } = useAuth();
   const scrollRef = useRef<ScrollView>(null);
 
   const SHEET_H = Math.round(height * 0.68);
@@ -168,43 +172,90 @@ export function TwinCoachBottomSheet({
         { id: coachId, role: "coach", text: "", loading: true },
       ]);
 
-      await new Promise<void>((r) => setTimeout(r, 920));
-
       // Enrich question with feedback context so coach response reflects history
       const contextualQ = feedbackSummary ? `[Loopy-Kontext: ${feedbackSummary}] ${q}` : q;
 
-      const res = generateCoachResponse(
-        contextualQ,
-        score,
-        demoPartners,
-        [],
-        "balanced",
-        null,
-        null,
-        null,
-        consents,
-      );
-
       const confidence = getResponseConfidence(patterns, history.length, accuracyScore);
 
-      setMessages((prev) =>
-        prev.map((m) =>
-          m.id === coachId
-            ? {
-                ...m,
-                text: res.text,
-                chips: res.chips,
-                loading: false,
-                confidence,
-                showFeedback: true,
-              }
-            : m,
-        ),
-      );
+      // ── Primary path: LLM stream ──────────────────────────────────────
+      const token = await getToken().catch(() => null);
+      let firstDelta = true;
+      const result = await streamLoopyResponse({
+        question: contextualQ,
+        score,
+        consents,
+        accuracyScore,
+        historyDays: history.length,
+        patterns,
+        token,
+        handlers: {
+          onDelta: (delta) => {
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === coachId
+                  ? { ...m, text: m.text + delta, loading: firstDelta ? false : m.loading }
+                  : m,
+              ),
+            );
+            // After first delta, mark loading done so the typing dots disappear
+            if (firstDelta) {
+              firstDelta = false;
+              setMessages((prev) =>
+                prev.map((m) => (m.id === coachId ? { ...m, loading: false } : m)),
+              );
+            }
+            setTimeout(() => scrollRef.current?.scrollToEnd({ animated: false }), 0);
+          },
+          onSafetyOverride: (text) => {
+            setMessages((prev) =>
+              prev.map((m) => (m.id === coachId ? { ...m, text, loading: false } : m)),
+            );
+          },
+        },
+      });
+
+      if (result.ok) {
+        // LLM stream completed — attach confidence + feedback bar; no deterministic chips
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === coachId
+              ? { ...m, loading: false, confidence, showFeedback: true }
+              : m,
+          ),
+        );
+      } else {
+        // ── Fallback: deterministic response ─────────────────────────────
+        const res = generateCoachResponse(
+          contextualQ,
+          score,
+          demoPartners,
+          [],
+          "balanced",
+          null,
+          null,
+          null,
+          consents,
+        );
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === coachId
+              ? {
+                  ...m,
+                  text: res.text,
+                  chips: res.chips,
+                  loading: false,
+                  confidence,
+                  showFeedback: true,
+                }
+              : m,
+          ),
+        );
+      }
+
       setBusy(false);
       setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 80);
     },
-    [busy, score, consents, patterns, history.length, feedbackSummary, accuracyScore],
+    [busy, score, consents, patterns, history.length, feedbackSummary, accuracyScore, getToken],
   );
 
   useEffect(() => {
