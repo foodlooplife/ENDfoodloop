@@ -5,7 +5,8 @@ export interface VoiceRecorderResult {
   isRecording: boolean;
   permissionGranted: boolean | null;
   elapsedMs: number;
-  startRecording: () => Promise<void>;
+  /** Returns true if recording actually started (permission granted). */
+  startRecording: () => Promise<boolean>;
   stopRecording: () => Promise<{ uri: string; durationMs: number } | null>;
   cancelRecording: () => Promise<void>;
 }
@@ -46,21 +47,41 @@ export function useVoiceRecorder(): VoiceRecorderResult {
     }
   };
 
-  const startRecording = useCallback(async () => {
+  const startRecording = useCallback(async (): Promise<boolean> => {
     try {
       const { status } = await Audio.requestPermissionsAsync();
       const granted = status === "granted";
       setPermissionGranted(granted);
-      if (!granted) return;
+      if (!granted) return false;
 
       await Audio.setAudioModeAsync({
         allowsRecordingIOS: true,
         playsInSilentModeIOS: true,
       });
 
-      const { recording } = await Audio.Recording.createAsync(
-        Audio.RecordingOptionsPresets.HIGH_QUALITY,
-      );
+      const { recording } = await Audio.Recording.createAsync({
+        isMeteringEnabled: false,
+        android: {
+          extension: ".m4a",
+          outputFormat: Audio.AndroidOutputFormat.MPEG_4,
+          audioEncoder: Audio.AndroidAudioEncoder.AAC,
+          sampleRate: 16000,
+          numberOfChannels: 1,
+          bitRate: 64000,
+        },
+        ios: {
+          extension: ".m4a",
+          outputFormat: Audio.IOSOutputFormat.MPEG4AAC,
+          audioQuality: Audio.IOSAudioQuality.HIGH,
+          sampleRate: 16000,
+          numberOfChannels: 1,
+          bitRate: 64000,
+          linearPCMBitDepth: 16,
+          linearPCMIsBigEndian: false,
+          linearPCMIsFloat: false,
+        },
+        web: { mimeType: "audio/webm", bitsPerSecond: 64000 },
+      });
       recordingRef.current = recording;
 
       startTimeRef.current = Date.now();
@@ -70,8 +91,10 @@ export function useVoiceRecorder(): VoiceRecorderResult {
       timerRef.current = setInterval(() => {
         setElapsedMs(Date.now() - startTimeRef.current);
       }, 250);
+      return true;
     } catch {
       setIsRecording(false);
+      return false;
     }
   }, []);
 

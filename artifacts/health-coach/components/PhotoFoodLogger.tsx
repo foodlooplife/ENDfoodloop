@@ -41,7 +41,38 @@ import { useReducedMotion } from "react-native-reanimated";
 
 import { ErrorState, tapFeedback, withAlpha } from "@/components/ui";
 import { useColors } from "@/hooks/useColors";
+import { useVoiceRecorder } from "@/hooks/useVoiceRecorder";
 import { analyzePhoto, type PhotoFood } from "@/lib/nutrition";
+
+// ─── Voice transcription helper ───────────────────────────────────────────────
+
+async function transcribeAudio(
+  fileUri: string,
+  authToken: string,
+): Promise<string | null> {
+  const domain = process.env.EXPO_PUBLIC_DOMAIN;
+  const url = domain
+    ? `https://${domain}/api/nutrition/transcribe`
+    : "/api/nutrition/transcribe";
+  try {
+    const form = new FormData();
+    form.append("audio", {
+      uri: fileUri,
+      name: "recording.m4a",
+      type: "audio/m4a",
+    } as unknown as Blob);
+    const resp = await fetch(url, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${authToken}` },
+      body: form,
+    });
+    if (!resp.ok) return null;
+    const json = (await resp.json()) as { text?: string };
+    return typeof json.text === "string" ? json.text.trim() : null;
+  } catch {
+    return null;
+  }
+}
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 
@@ -67,6 +98,13 @@ const HOW_TO_STEPS: { title: string; body: string }[] = [
 ];
 
 const dataUri = (base64: string) => `data:image/jpeg;base64,${base64}`;
+
+function formatElapsed(ms: number): string {
+  const secs = Math.floor(ms / 1000);
+  const m = Math.floor(secs / 60);
+  const s = secs % 60;
+  return `${m}:${s.toString().padStart(2, "0")}`;
+}
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -102,7 +140,6 @@ export function PhotoFoodLogger({
   const [shots, setShots] = useState<string[]>([]); // base64 JPEGs (no prefix)
   const [description, setDescription] = useState("");
   const [infoOpen, setInfoOpen] = useState(false);
-  const [voiceHint, setVoiceHint] = useState(false);
 
   const [foods, setFoods] = useState<PhotoFood[]>([]);
   const [logged, setLogged] = useState<Set<number>>(new Set());
@@ -110,6 +147,11 @@ export function PhotoFoodLogger({
   const [portions, setPortions] = useState<Record<number, number>>({});
 
   const portionOf = (i: number) => portions[i] ?? 1;
+
+  // Voice recording state
+  type VoiceState = "idle" | "recording" | "transcribing" | "error";
+  const [voiceState, setVoiceState] = useState<VoiceState>("idle");
+  const voice = useVoiceRecorder();
 
   const adjustPortion = (i: number, delta: number) => {
     tapFeedback();
@@ -200,10 +242,44 @@ export function PhotoFoodLogger({
     setPortions({});
   };
 
-  const focusVoiceInput = () => {
+  const handleMicPress = async () => {
     tapFeedback();
-    setVoiceHint(true);
-    descRef.current?.focus();
+
+    if (voiceState === "recording") {
+      setVoiceState("transcribing");
+      const result = await voice.stopRecording();
+      if (!result || !authToken) {
+        setVoiceState("idle");
+        return;
+      }
+      const text = await transcribeAudio(result.uri, authToken);
+      if (text) {
+        setDescription((prev) =>
+          prev ? `${prev.trimEnd()} ${text}` : text,
+        );
+        setVoiceState("idle");
+      } else {
+        setVoiceState("error");
+      }
+      return;
+    }
+
+    if (voiceState === "error") {
+      setVoiceState("idle");
+      return;
+    }
+
+    if (voice.permissionGranted === false) {
+      setVoiceState("error");
+      return;
+    }
+
+    const started = await voice.startRecording();
+    if (!started) {
+      setVoiceState("error");
+    } else {
+      setVoiceState("recording");
+    }
   };
 
   // ── Web fallback ──────────────────────────────────────────────────────────
@@ -337,35 +413,58 @@ export function PhotoFoodLogger({
               <Text style={[styles.fieldLabel, { color: c.ink }]}>
                 Was siehst du nicht?
               </Text>
-              <View style={[styles.descBox, { backgroundColor: c.surface, borderColor: c.border }]}>
+              <View style={[styles.descBox, { backgroundColor: c.surface, borderColor: voiceState === "recording" ? c.ink : c.border }]}>
                 <TextInput
                   ref={descRef}
                   value={description}
                   onChangeText={setDescription}
-                  placeholder="z. B. Dressing, Sauce, Öl, Zutaten darunter…"
-                  placeholderTextColor={c.tertiary}
+                  placeholder={voiceState === "recording" ? "Aufnahme läuft…" : "z. B. Dressing, Sauce, Öl, Zutaten darunter…"}
+                  placeholderTextColor={voiceState === "recording" ? c.secondary : c.tertiary}
                   multiline
+                  editable={voiceState === "idle" || voiceState === "error"}
                   style={[styles.descInput, { color: c.ink }]}
                   maxLength={600}
                 />
                 <Pressable
-                  onPress={focusVoiceInput}
+                  onPress={() => void handleMicPress()}
                   hitSlop={8}
                   accessibilityRole="button"
-                  accessibilityLabel="Spracheingabe"
+                  accessibilityLabel={voiceState === "recording" ? "Aufnahme stoppen" : "Spracheingabe starten"}
+                  disabled={voiceState === "transcribing"}
                   style={({ pressed }) => [
                     styles.voiceBtn,
-                    { backgroundColor: c.ink, opacity: pressed ? 0.8 : 1 },
+                    {
+                      backgroundColor: voiceState === "recording" ? c.ink : c.surface,
+                      borderWidth: 1,
+                      borderColor: voiceState === "recording" ? c.ink : c.border,
+                      opacity: voiceState === "transcribing" ? 0.5 : pressed ? 0.75 : 1,
+                    },
                   ]}
                 >
-                  <Feather name="mic" size={16} color="#fff" />
+                  {voiceState === "transcribing" ? (
+                    <ActivityIndicator size="small" color={c.ink} />
+                  ) : (
+                    <Feather
+                      name={voiceState === "recording" ? "square" : "mic"}
+                      size={16}
+                      color={voiceState === "recording" ? "#fff" : c.ink}
+                    />
+                  )}
                 </Pressable>
               </View>
-              {voiceHint ? (
+              {voiceState === "recording" ? (
+                <Text style={[styles.voiceHint, { color: c.secondary }]}>
+                  {formatElapsed(voice.elapsedMs)} · Tippe auf das Quadrat zum Stoppen
+                </Text>
+              ) : voiceState === "transcribing" ? (
                 <Text style={[styles.voiceHint, { color: c.tertiary }]}>
-                  {Platform.OS === "ios"
-                    ? "Tippe auf das Mikrofon-Symbol deiner Tastatur, um zu diktieren."
-                    : "Nutze das Mikrofon-Symbol deiner Tastatur, um zu diktieren."}
+                  Transkription läuft…
+                </Text>
+              ) : voiceState === "error" ? (
+                <Text style={[styles.voiceHint, { color: c.tertiary }]}>
+                  {voice.permissionGranted === false
+                    ? "Mikrofon-Zugriff verweigert. Bitte in den Einstellungen erlauben."
+                    : "Transkription fehlgeschlagen. Bitte Text manuell eingeben."}
                 </Text>
               ) : null}
             </View>
@@ -378,9 +477,19 @@ export function PhotoFoodLogger({
 
             <Pressable
               onPress={() => void analyze()}
+              disabled={voiceState === "recording" || voiceState === "transcribing"}
               style={({ pressed }) => [
                 styles.primaryBtn,
-                { backgroundColor: c.ink, opacity: pressed ? 0.85 : 1, marginTop: 4 },
+                {
+                  backgroundColor: c.ink,
+                  opacity:
+                    voiceState === "recording" || voiceState === "transcribing"
+                      ? 0.4
+                      : pressed
+                        ? 0.85
+                        : 1,
+                  marginTop: 4,
+                },
               ]}
             >
               <Feather name="zap" size={16} color="#fff" />
@@ -388,8 +497,21 @@ export function PhotoFoodLogger({
             </Pressable>
 
             <Pressable
-              onPress={() => { tapFeedback(); setPhase("multi"); }}
-              style={({ pressed }) => [styles.linkBtn, { opacity: pressed ? 0.6 : 1 }]}
+              onPress={async () => {
+                if (voiceState === "recording") {
+                  await voice.cancelRecording();
+                  setVoiceState("idle");
+                } else if (voiceState === "transcribing") {
+                  return;
+                }
+                tapFeedback();
+                setPhase("multi");
+              }}
+              disabled={voiceState === "transcribing"}
+              style={({ pressed }) => [
+                styles.linkBtn,
+                { opacity: voiceState === "transcribing" ? 0.35 : pressed ? 0.6 : 1 },
+              ]}
             >
               <Feather name="arrow-left" size={14} color={c.secondary} />
               <Text style={[styles.linkBtnText, { color: c.secondary }]}>Zurück zu den Fotos</Text>

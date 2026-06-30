@@ -1,8 +1,14 @@
 import { Router, type IRouter } from "express";
+import multer from "multer";
 import type OpenAI from "openai";
 import { requireAuth } from "../lib/auth";
 import { getCoachClient } from "../lib/openaiClient";
 import { logLlmUsage } from "../lib/llmLogger";
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
+});
 
 // Server-side nutrition proxy. Two real external sources are mapped onto the
 // shared FoodLoop nutrition model so the app can search and barcode-scan real
@@ -448,6 +454,61 @@ router.post("/photo-analyze", requireAuth, async (req, res) => {
     res.status(500).json({ error: "analysis_failed", foods: [] });
   }
 });
+
+// POST /nutrition/transcribe
+// Accepts a short audio recording (multipart/form-data, field "audio"), sends
+// it to OpenAI Whisper with German language hint, and returns the transcript.
+// Requires auth to prevent open-API abuse. The audio buffer lives only in
+// memory for the duration of the call and is never stored.
+const WHISPER_MODEL = "whisper-1";
+const TRANSCRIBE_MAX_DURATION_HINT_MS = 60_000; // soft guidance only
+
+router.post(
+  "/transcribe",
+  requireAuth,
+  upload.single("audio"),
+  async (req, res) => {
+    if (!req.file || req.file.size === 0) {
+      res.status(400).json({ error: "audio_required" });
+      return;
+    }
+
+    const openai = getCoachClient();
+    if (!openai) {
+      res.status(503).json({ error: "ai_unavailable" });
+      return;
+    }
+
+    try {
+      // Determine MIME / filename from the uploaded file's detected mime type.
+      const mime = req.file.mimetype || "audio/m4a";
+      const ext = mime.includes("webm")
+        ? "webm"
+        : mime.includes("wav")
+          ? "wav"
+          : mime.includes("ogg")
+            ? "ogg"
+            : "m4a";
+      const file = new File([new Uint8Array(req.file.buffer)], `recording.${ext}`, {
+        type: mime,
+      });
+
+      const transcription = await openai.audio.transcriptions.create({
+        file,
+        model: WHISPER_MODEL,
+        language: "de",
+        prompt:
+          "Mahlzeitbeschreibung: Zutaten, Soßen, Dressings, Öl, Dressing, Gewürze.",
+      });
+
+      void TRANSCRIBE_MAX_DURATION_HINT_MS;
+      res.json({ text: transcription.text ?? "" });
+    } catch (err) {
+      req.log.error(err, "transcribe failed");
+      res.status(500).json({ error: "transcription_failed" });
+    }
+  },
+);
 
 // GET /nutrition/barcode?code=737628064502 -> a single Open Food Facts product.
 router.get("/barcode", async (req, res) => {
