@@ -8,6 +8,7 @@ import { getStripeSync, isStripeConfigured } from "./lib/stripeClient";
 import { startWeeklyReviewScheduler } from "./lib/weeklyReviewScheduler";
 import { startPartnerProfileReminderScheduler } from "./lib/partnerProfileReminderScheduler";
 import { startArticleGenerationScheduler } from "./lib/articleGenerationScheduler";
+import { startWrappedScheduler } from "./lib/wrappedScheduler";
 
 /**
  * Initialize the Stripe sync schema, register the managed webhook and kick off
@@ -87,4 +88,5 @@ app.listen(port, (err) => {
   startWeeklyReviewScheduler();
   startPartnerProfileReminderScheduler();
   startArticleGenerationScheduler();
+  startWrappedScheduler();
 });

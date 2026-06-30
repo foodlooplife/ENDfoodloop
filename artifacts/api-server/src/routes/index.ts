@@ -6,6 +6,7 @@ import meRouter from "./me";
 import syncStateRouter from "./syncState";
 import adminRouter from "./admin";
 import scoresRouter from "./scores";
+import wrappedRouter from "./wrapped";
 import coachRouter from "./coach";
 import pillarRouter from "./pillar";
 import recommendationsRouter from "./recommendations";
@@ -94,6 +95,7 @@ router.use("/health", requireAuth, healthDataRouter);
 // All personal data routes require an authenticated session and operate only on
 // the requesting user's own record (enforced via requireAuth → req.dbUser).
 router.use("/scores", requireAuth, scoresRouter);
+router.use("/wrapped", requireAuth, wrappedRouter);
 router.use("/coach", requireAuth, coachRouter);
 router.use("/pillar", pillarRouter);
 router.use("/recommendations", requireAuth, recommendationsRouter);

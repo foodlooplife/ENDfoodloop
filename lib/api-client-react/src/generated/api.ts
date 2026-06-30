@@ -48,6 +48,7 @@ import type {
   GenerateArticleTodayBody,
   GetScoreExplanationParams,
   GetWearableOAuthUrlParams,
+  GetWrappedCurrentParams,
   HealthConnectInput,
   HealthConnection,
   HealthDeleteInput,
@@ -113,7 +114,9 @@ import type {
   User,
   WearableOAuthUrl,
   WearableSyncInput,
-  WearableSyncResult
+  WearableSyncResult,
+  WrappedData,
+  WrappedSummary
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -4930,6 +4933,244 @@ export const useRecomputeScores = <TError = ErrorType<ErrorResponse>,
       > => {
       return useMutation(getRecomputeScoresMutationOptions(options));
     }
+
+export const getListWrappedUrl = () => {
+
+
+
+
+  return `/api/wrapped`
+}
+
+/**
+ * @summary List the user's available Wrapped snapshots (newest first)
+ */
+export const listWrapped = async ( options?: RequestInit): Promise<WrappedSummary[]> => {
+
+  return customFetch<WrappedSummary[]>(getListWrappedUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListWrappedQueryKey = () => {
+    return [
+    `/api/wrapped`
+    ] as const;
+    }
+
+
+export const getListWrappedQueryOptions = <TData = Awaited<ReturnType<typeof listWrapped>>, TError = ErrorType<ErrorResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listWrapped>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListWrappedQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listWrapped>>> = ({ signal }) => listWrapped({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listWrapped>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListWrappedQueryResult = NonNullable<Awaited<ReturnType<typeof listWrapped>>>
+export type ListWrappedQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary List the user's available Wrapped snapshots (newest first)
+ */
+
+export function useListWrapped<TData = Awaited<ReturnType<typeof listWrapped>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listWrapped>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListWrappedQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetWrappedCurrentUrl = (params?: GetWrappedCurrentParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/wrapped/current?${stringifiedParams}` : `/api/wrapped/current`
+}
+
+/**
+ * @summary Build (and persist) the current period's Wrapped
+ */
+export const getWrappedCurrent = async (params?: GetWrappedCurrentParams, options?: RequestInit): Promise<WrappedData> => {
+
+  return customFetch<WrappedData>(getGetWrappedCurrentUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetWrappedCurrentQueryKey = (params?: GetWrappedCurrentParams,) => {
+    return [
+    `/api/wrapped/current`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetWrappedCurrentQueryOptions = <TData = Awaited<ReturnType<typeof getWrappedCurrent>>, TError = ErrorType<ErrorResponse>>(params?: GetWrappedCurrentParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWrappedCurrent>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetWrappedCurrentQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getWrappedCurrent>>> = ({ signal }) => getWrappedCurrent(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWrappedCurrent>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetWrappedCurrentQueryResult = NonNullable<Awaited<ReturnType<typeof getWrappedCurrent>>>
+export type GetWrappedCurrentQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Build (and persist) the current period's Wrapped
+ */
+
+export function useGetWrappedCurrent<TData = Awaited<ReturnType<typeof getWrappedCurrent>>, TError = ErrorType<ErrorResponse>>(
+ params?: GetWrappedCurrentParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWrappedCurrent>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetWrappedCurrentQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetWrappedByPeriodUrl = (periodKey: string,) => {
+
+
+
+
+  return `/api/wrapped/${periodKey}`
+}
+
+/**
+ * @summary Fetch a persisted Wrapped snapshot by period key
+ */
+export const getWrappedByPeriod = async (periodKey: string, options?: RequestInit): Promise<WrappedData> => {
+
+  return customFetch<WrappedData>(getGetWrappedByPeriodUrl(periodKey),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetWrappedByPeriodQueryKey = (periodKey: string,) => {
+    return [
+    `/api/wrapped/${periodKey}`
+    ] as const;
+    }
+
+
+export const getGetWrappedByPeriodQueryOptions = <TData = Awaited<ReturnType<typeof getWrappedByPeriod>>, TError = ErrorType<ErrorResponse>>(periodKey: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWrappedByPeriod>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetWrappedByPeriodQueryKey(periodKey);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getWrappedByPeriod>>> = ({ signal }) => getWrappedByPeriod(periodKey, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: periodKey !== null && periodKey !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWrappedByPeriod>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetWrappedByPeriodQueryResult = NonNullable<Awaited<ReturnType<typeof getWrappedByPeriod>>>
+export type GetWrappedByPeriodQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Fetch a persisted Wrapped snapshot by period key
+ */
+
+export function useGetWrappedByPeriod<TData = Awaited<ReturnType<typeof getWrappedByPeriod>>, TError = ErrorType<ErrorResponse>>(
+ periodKey: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWrappedByPeriod>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetWrappedByPeriodQueryOptions(periodKey,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getListRecommendationsTodayUrl = (params?: ListRecommendationsTodayParams,) => {
   const normalizedParams = new URLSearchParams();

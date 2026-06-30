@@ -1546,6 +1546,81 @@ export const RecomputeScoresResponse = zod.array(RecomputeScoresResponseItem)
 
 
 /**
+ * @summary List the user's available Wrapped snapshots (newest first)
+ */
+export const ListWrappedResponseItem = zod.object({
+  "periodKind": zod.enum(['month', 'year']),
+  "periodKey": zod.string(),
+  "periodLabel": zod.string(),
+  "headlineScore": zod.number(),
+  "generatedAt": zod.coerce.date()
+})
+export const ListWrappedResponse = zod.array(ListWrappedResponseItem)
+
+
+/**
+ * @summary Build (and persist) the current period's Wrapped
+ */
+export const GetWrappedCurrentQueryParams = zod.object({
+  "kind": zod.enum(['month', 'year']).optional()
+})
+
+export const GetWrappedCurrentResponse = zod.object({
+  "periodKind": zod.enum(['month', 'year']),
+  "periodKey": zod.string(),
+  "periodLabel": zod.string(),
+  "name": zod.string(),
+  "headlineScore": zod.number(),
+  "avgScore": zod.number(),
+  "daysTracked": zod.number(),
+  "cards": zod.array(zod.object({
+  "id": zod.string(),
+  "kind": zod.enum(['intro', 'pillar', 'streak', 'community', 'rewards', 'summary']),
+  "eyebrow": zod.string(),
+  "title": zod.string(),
+  "value": zod.string(),
+  "caption": zod.string(),
+  "accent": zod.string(),
+  "icon": zod.string(),
+  "deepLink": zod.string()
+})),
+  "shareText": zod.string(),
+  "generatedAt": zod.coerce.date().optional()
+})
+
+
+/**
+ * @summary Fetch a persisted Wrapped snapshot by period key
+ */
+export const GetWrappedByPeriodParams = zod.object({
+  "periodKey": zod.coerce.string()
+})
+
+export const GetWrappedByPeriodResponse = zod.object({
+  "periodKind": zod.enum(['month', 'year']),
+  "periodKey": zod.string(),
+  "periodLabel": zod.string(),
+  "name": zod.string(),
+  "headlineScore": zod.number(),
+  "avgScore": zod.number(),
+  "daysTracked": zod.number(),
+  "cards": zod.array(zod.object({
+  "id": zod.string(),
+  "kind": zod.enum(['intro', 'pillar', 'streak', 'community', 'rewards', 'summary']),
+  "eyebrow": zod.string(),
+  "title": zod.string(),
+  "value": zod.string(),
+  "caption": zod.string(),
+  "accent": zod.string(),
+  "icon": zod.string(),
+  "deepLink": zod.string()
+})),
+  "shareText": zod.string(),
+  "generatedAt": zod.coerce.date().optional()
+})
+
+
+/**
  * @summary Today's personalized recommendations
  */
 export const ListRecommendationsTodayQueryParams = zod.object({

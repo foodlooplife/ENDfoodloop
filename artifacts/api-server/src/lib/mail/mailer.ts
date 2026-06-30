@@ -10,6 +10,7 @@ import {
   renderReport,
   renderWeeklyReview,
   renderWelcome,
+  renderWrapped,
   type InvoiceData,
   type MagicLinkData,
   type PartnerApprovedData,
@@ -20,6 +21,7 @@ import {
   type ReportData,
   type WeeklyReviewData,
   type WelcomeData,
+  type WrappedEmailData,
 } from "./templates";
 
 // Defaults to the account's verified sending domain. Override via RESEND_FROM.
@@ -106,6 +108,17 @@ export function sendWeeklyReviewEmail(
     to,
     template: "weekly_review",
     email: renderWeeklyReview(data),
+  });
+}
+
+export function sendWrappedEmail(
+  to: string,
+  data: WrappedEmailData,
+): Promise<MailSendResult> {
+  return sendEmail({
+    to,
+    template: `wrapped_${data.periodKind}`,
+    email: renderWrapped(data),
   });
 }
 

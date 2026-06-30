@@ -213,6 +213,114 @@ export function renderWeeklyReview(data: WeeklyReviewData): RenderedEmail {
 }
 
 // ---------------------------------------------------------------------------
+// Wrapped (monthly / yearly recap)
+//
+// The ONE sanctioned exception to FoodLoop's strict monochrome rule: the
+// Wrapped hero block is colored. These accent tokens are LOCAL to the Wrapped
+// feature — they live here and in the app viewer, NEVER in constants/colors.ts.
+// ---------------------------------------------------------------------------
+
+export interface WrappedHighlightRow {
+  label: string;
+  value: string;
+}
+
+export interface WrappedEmailData {
+  name?: string | null;
+  periodKind: "month" | "year";
+  periodLabel: string;
+  /** Hero headline score (0–100). */
+  headlineScore: number;
+  /** Colored hero accent (Wrapped-local; never in colors.ts). */
+  accent?: string;
+  /** Deep link into the in-app Wrapped viewer for this period. */
+  appUrl: string;
+  /**
+   * Concrete recap values. ONLY pass these when the user granted the email
+   * health-details consent; without them the mail degrades to a privacy-safe
+   * nudge that still links into the app.
+   */
+  highlights?: WrappedHighlightRow[];
+}
+
+export function renderWrapped(data: WrappedEmailData): RenderedEmail {
+  const hi = greeting(data.name);
+  const accent = data.accent ?? "#5B5BFF";
+  const kindWord = data.periodKind === "year" ? "Jahr" : "Monat";
+  const subject =
+    data.periodKind === "year"
+      ? `Dein FoodLoop Wrapped ${data.periodLabel.replace(/^Dein FoodLoop /, "")}`
+      : `Dein FoodLoop Wrapped – ${data.periodLabel}`;
+  const hasHighlights = !!data.highlights && data.highlights.length > 0;
+  const preheader = `Dein ${kindWord} in einer Story.`;
+
+  // Colored hero card (sanctioned Wrapped exception).
+  const hero = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;border-radius:20px;background:${escapeHtml(
+    accent,
+  )};">
+      <tr><td style="padding:28px 24px;text-align:center;">
+        <div style="font-size:13px;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:rgba(255,255,255,0.85);">${escapeHtml(
+          data.periodLabel,
+        )}</div>
+        <div style="font-size:72px;line-height:1.05;font-weight:800;color:#ffffff;padding:8px 0 2px;">${escapeHtml(
+          String(data.headlineScore),
+        )}</div>
+        <div style="font-size:14px;font-weight:600;color:rgba(255,255,255,0.9);">Dein Spitzen-Score</div>
+      </td></tr>
+    </table>`;
+
+  let bodyHtml = `<p style="margin:0 0 16px;">${escapeHtml(
+    hi,
+  )}, dein ${escapeHtml(kindWord)} ist fertig.</p>${hero}`;
+  const textLines = [
+    `${hi}, dein ${kindWord} ist fertig.`,
+    "",
+    `${data.periodLabel} — Spitzen-Score ${data.headlineScore}`,
+    "",
+  ];
+
+  if (hasHighlights) {
+    const rows = data
+      .highlights!.map(
+        (row) =>
+          `<tr>
+            <td style="padding:10px 0;border-bottom:1px solid #eeeeee;font-size:14px;color:#6a6a6a;">${escapeHtml(
+              row.label,
+            )}</td>
+            <td style="padding:10px 0;border-bottom:1px solid #eeeeee;font-size:15px;font-weight:600;color:#0a0a0a;text-align:right;">${escapeHtml(
+              row.value,
+            )}</td>
+          </tr>`,
+      )
+      .join("");
+    bodyHtml += `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 8px;">${rows}</table>`;
+    for (const row of data.highlights!) {
+      textLines.push(`${row.label}: ${row.value}`);
+    }
+    textLines.push("");
+  } else {
+    bodyHtml += `<p style="margin:0 0 8px;">Deine vollständige Story mit allen Karten zeigen wir aus Datenschutzgründen nur in der App.</p>`;
+    textLines.push(
+      "Deine vollständige Story zeigen wir aus Datenschutzgründen nur in der App.",
+    );
+    textLines.push("");
+  }
+
+  bodyHtml += `<p style="margin:0 0 8px;">Öffne deine Story, swipe durch die Karten und teile dein Highlight.</p>${button(
+    "Wrapped öffnen \u2192",
+    data.appUrl,
+  )}`;
+  textLines.push("Öffne deine Story in der App:");
+  textLines.push(data.appUrl);
+
+  return {
+    subject,
+    html: layout({ preheader, heading: "FoodLoop Wrapped", bodyHtml }),
+    text: textLines.join("\n"),
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Prepared templates (wired in follow-up tasks)
 // ---------------------------------------------------------------------------
 

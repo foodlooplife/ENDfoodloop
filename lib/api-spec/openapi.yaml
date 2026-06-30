@@ -26,6 +26,8 @@ tags:
     description: Shop products, recommendations and orders
   - name: community
     description: Community challenges and feed
+  - name: wrapped
+    description: FoodLoop Wrapped — periodic (monthly/yearly) shareable recaps
   - name: partner
     description: Partner-facing dashboard and reporting
   - name: mail
@@ -1907,6 +1909,76 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  # ===== Wrapped =====
+  /wrapped:
+    get:
+      operationId: listWrapped
+      tags: [wrapped]
+      summary: List the user's available Wrapped snapshots (newest first)
+      responses:
+        "200":
+          description: Available Wrapped periods
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WrappedSummary"
+        "403":
+          description: Consent required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /wrapped/current:
+    get:
+      operationId: getWrappedCurrent
+      tags: [wrapped]
+      summary: Build (and persist) the current period's Wrapped
+      parameters:
+        - name: kind
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/WrappedPeriodKind"
+      responses:
+        "200":
+          description: Wrapped deck for the current period
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WrappedData"
+        "403":
+          description: Consent required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /wrapped/{periodKey}:
+    get:
+      operationId: getWrappedByPeriod
+      tags: [wrapped]
+      summary: Fetch a persisted Wrapped snapshot by period key
+      parameters:
+        - name: periodKey
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Wrapped deck for the requested period
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WrappedData"
+        "404":
+          description: No Wrapped for the requested period
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   # ===== Recommendations =====
   /recommendations/today:
     get:
@@ -2483,6 +2555,107 @@ components:
           type: string
       required:
         - status
+
+    # ----- Wrapped -----
+    WrappedPeriodKind:
+      type: string
+      enum:
+        - month
+        - year
+    WrappedCard:
+      type: object
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum:
+            - intro
+            - pillar
+            - streak
+            - community
+            - rewards
+            - summary
+        eyebrow:
+          type: string
+        title:
+          type: string
+        value:
+          type: string
+        caption:
+          type: string
+        accent:
+          type: string
+        icon:
+          type: string
+        deepLink:
+          type: string
+      required:
+        - id
+        - kind
+        - eyebrow
+        - title
+        - value
+        - caption
+        - accent
+        - icon
+        - deepLink
+    WrappedData:
+      type: object
+      properties:
+        periodKind:
+          $ref: "#/components/schemas/WrappedPeriodKind"
+        periodKey:
+          type: string
+        periodLabel:
+          type: string
+        name:
+          type: string
+        headlineScore:
+          type: number
+        avgScore:
+          type: number
+        daysTracked:
+          type: number
+        cards:
+          type: array
+          items:
+            $ref: "#/components/schemas/WrappedCard"
+        shareText:
+          type: string
+        generatedAt:
+          type: string
+          format: date-time
+      required:
+        - periodKind
+        - periodKey
+        - periodLabel
+        - name
+        - headlineScore
+        - avgScore
+        - daysTracked
+        - cards
+        - shareText
+    WrappedSummary:
+      type: object
+      properties:
+        periodKind:
+          $ref: "#/components/schemas/WrappedPeriodKind"
+        periodKey:
+          type: string
+        periodLabel:
+          type: string
+        headlineScore:
+          type: number
+        generatedAt:
+          type: string
+          format: date-time
+      required:
+        - periodKind
+        - periodKey
+        - periodLabel
+        - headlineScore
+        - generatedAt
 
     # ----- Auth -----
     UserRole:

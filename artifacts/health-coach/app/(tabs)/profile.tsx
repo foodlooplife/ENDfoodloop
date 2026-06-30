@@ -26,6 +26,7 @@ import { CoachMark } from "@/components/CoachMark";
 import { LEGAL_URLS, openLegalUrl } from "@/constants/legal";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { usePrivacyCenter } from "@/hooks/usePrivacyCenter";
+import { useWrappedList } from "@/hooks/useServerWrapped";
 import { useColors } from "@/hooks/useColors";
 import * as Speech from "expo-speech";
 import { SPEECH_RATES, SPEECH_RATE_LABELS, useSpeechSettings } from "@/hooks/useSpeechSettings";
@@ -138,6 +139,7 @@ export default function ProfileScreen() {
     resetOnboarding,
     resetGuidance,
   } = useFoodLoop();
+  const wrappedList = useWrappedList();
   const {
     consents,
     sources,
@@ -606,6 +608,77 @@ export default function ProfileScreen() {
               </View>
             ) : null}
           </View>
+        </View>
+
+        {/* FoodLoop Wrapped */}
+        <SectionLabel
+          icon="gift"
+          title="FoodLoop Wrapped"
+          subtitle="Dein Monat & Jahr als Story — bereit zum Teilen"
+        />
+        <View style={{ gap: 10 }}>
+          <ControlRow
+            icon="zap"
+            label="Wrapped öffnen"
+            color={c.ink}
+            onPress={() => router.push("/wrapped")}
+          />
+          {wrappedList.entries.length ? (
+            <View style={{ gap: 8 }}>
+              {wrappedList.entries.slice(0, 6).map((w) => (
+                <Pressable
+                  key={`${w.periodKind}:${w.periodKey}`}
+                  onPress={() => {
+                    tapFeedback();
+                    router.push(`/wrapped?period=${w.periodKey}` as never);
+                  }}
+                  style={({ pressed }) => [
+                    styles.controlRow,
+                    {
+                      backgroundColor: c.surface,
+                      borderColor: c.border,
+                      borderRadius: c.radius,
+                    },
+                    pressed && { opacity: 0.9 },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.controlIcon,
+                      { backgroundColor: withAlpha(c.ink, 0.08) },
+                    ]}
+                  >
+                    <Feather
+                      name={w.periodKind === "year" ? "award" : "calendar"}
+                      size={16}
+                      color={c.ink}
+                    />
+                  </View>
+                  <Text
+                    style={{
+                      flex: 1,
+                      fontFamily: "Inter_500Medium",
+                      fontSize: 15,
+                      color: c.ink,
+                    }}
+                  >
+                    {w.periodLabel}
+                  </Text>
+                  <Text
+                    style={{
+                      fontFamily: "Inter_600SemiBold",
+                      fontSize: 14,
+                      color: c.secondary,
+                      marginRight: 6,
+                    }}
+                  >
+                    {w.headlineScore}
+                  </Text>
+                  <Feather name="chevron-right" size={18} color={c.tertiary} />
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
         </View>
 
         {/* Demo & more */}

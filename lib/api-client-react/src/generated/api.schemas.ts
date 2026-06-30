@@ -9,6 +9,59 @@ export interface HealthStatus {
   status: string;
 }
 
+export type WrappedPeriodKind = typeof WrappedPeriodKind[keyof typeof WrappedPeriodKind];
+
+
+export const WrappedPeriodKind = {
+  month: 'month',
+  year: 'year',
+} as const;
+
+export type WrappedCardKind = typeof WrappedCardKind[keyof typeof WrappedCardKind];
+
+
+export const WrappedCardKind = {
+  intro: 'intro',
+  pillar: 'pillar',
+  streak: 'streak',
+  community: 'community',
+  rewards: 'rewards',
+  summary: 'summary',
+} as const;
+
+export interface WrappedCard {
+  id: string;
+  kind: WrappedCardKind;
+  eyebrow: string;
+  title: string;
+  value: string;
+  caption: string;
+  accent: string;
+  icon: string;
+  deepLink: string;
+}
+
+export interface WrappedData {
+  periodKind: WrappedPeriodKind;
+  periodKey: string;
+  periodLabel: string;
+  name: string;
+  headlineScore: number;
+  avgScore: number;
+  daysTracked: number;
+  cards: WrappedCard[];
+  shareText: string;
+  generatedAt?: string;
+}
+
+export interface WrappedSummary {
+  periodKind: WrappedPeriodKind;
+  periodKey: string;
+  periodLabel: string;
+  headlineScore: number;
+  generatedAt: string;
+}
+
 /**
  * Server-enforced role of a user
  */
@@ -1373,6 +1426,10 @@ window?: number;
 
 export type GetScoreExplanationParams = {
 date?: string;
+};
+
+export type GetWrappedCurrentParams = {
+kind?: WrappedPeriodKind;
 };
 
 export type ListRecommendationsTodayParams = {

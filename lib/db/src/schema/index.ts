@@ -21,3 +21,4 @@ export * from "./coachConfig";
 export * from "./articles";
 export * from "./llmUsageLog";
 export * from "./appStateSnapshots";
+export * from "./wrappedSnapshots";

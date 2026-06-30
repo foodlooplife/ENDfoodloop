@@ -182,6 +182,23 @@ const MIGRATIONS: Array<{ id: string; sql: string }> = [
         ON "clinical_lab_entries" ("user_id", "date" DESC);
     `,
   },
+  {
+    id: "0016_wrapped_snapshots",
+    sql: `
+      CREATE TABLE IF NOT EXISTS "wrapped_snapshots" (
+        "id"          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        "user_id"     UUID NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "period_kind" TEXT NOT NULL,
+        "period_key"  TEXT NOT NULL,
+        "data_json"   JSONB NOT NULL,
+        "created_at"  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        "updated_at"  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+
+      CREATE UNIQUE INDEX IF NOT EXISTS "wrapped_snapshots_user_period_unique"
+        ON "wrapped_snapshots" ("user_id", "period_key");
+    `,
+  },
 ];
 
 const BOOTSTRAP_SQL = `

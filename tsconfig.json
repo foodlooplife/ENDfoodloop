@@ -16,6 +16,9 @@
       "path": "./lib/score-engine"
     },
     {
+      "path": "./lib/wrapped"
+    },
+    {
       "path": "./lib/coach-core"
     },
     {

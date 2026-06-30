@@ -32,6 +32,7 @@
     "@workspace/api-client-react": "workspace:*",
     "@workspace/coach-core": "workspace:*",
     "@workspace/score-engine": "workspace:*",
+    "@workspace/wrapped": "workspace:*",
     "babel-plugin-react-compiler": "^19.0.0-beta-e993439-20250117",
     "expo": "~54.0.27",
     "expo-auth-session": "~7.0.11",
@@ -81,11 +82,13 @@
     "expo-keep-awake": "^56.0.3",
     "expo-local-authentication": "^56.0.4",
     "expo-notifications": "~0.32.17",
+    "expo-sharing": "~14.0.8",
     "expo-speech": "^56.0.3",
     "expo-three": "^8.0.0",
     "react-native-health": "1.19.0",
     "react-native-health-connect": "3.5.3",
     "react-native-purchases": "^10.4.0",
+    "react-native-view-shot": "4.0.3",
     "three": "^0.166.0"
   }
 }
