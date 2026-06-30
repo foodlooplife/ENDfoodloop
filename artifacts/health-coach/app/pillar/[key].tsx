@@ -2400,6 +2400,19 @@ function FuelFeatures({
       <MealPlanner today={today} profile={profile} weakPillar={weakPillar} />
 
       <FeatureSection
+        icon="calendar"
+        title="Vorausschauende Mahlzeitenplanung"
+        tag="Vorausschauend · Kein Konkurrent"
+        summary="Der Tagesplan wird anhand von HRV, Erholungsstatus und geplantem Training neu berechnet. Die Makroverteilung und die Mahlzeitenzeiten werden vorgeschrieben – nicht nur empfohlen."
+        defaultOpen
+      >
+        <Text style={[styles.bodyText, { color: c.secondary }]}>
+          Statt statischer Empfehlungen passt FoodLoop deinen Tagesplan dynamisch an: niedrige HRV oder ein hartes Training verschieben Makroverteilung und Mahlzeitenzeiten automatisch.
+        </Text>
+        <Callout icon="zap" text="Makros und Timing werden vorgeschrieben – nicht nur vorgeschlagen. Du folgst dem Plan, statt ihn selbst zu interpretieren." />
+      </FeatureSection>
+
+      <FeatureSection
         icon="trending-down"
         title="Stoffwechsel-Fingerprint"
         tag={metabolism.status === "ok" ? metabolism.confidence.toUpperCase() : "SAMMELT"}

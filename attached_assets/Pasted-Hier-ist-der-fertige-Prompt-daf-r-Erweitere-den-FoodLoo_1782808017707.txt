@@ -1,0 +1,494 @@
+Hier ist der fertige Prompt dafür:
+
+Erweitere den **FoodLoop Digital Twin** so, dass er nicht nur ein visuelles 3D-Modell ist, sondern wie eine lernende KI funktioniert.
+
+Der Digital Twin soll den Nutzer von Tag zu Tag besser kennenlernen. Er ist das intelligente Körpermodell im Hintergrund. Das Sprachrohr zum Nutzer ist der AI Coach. Der AI Coach heißt **Loopy**.
+
+Der Nutzer soll das Gefühl haben:
+
+**„Mein Digital Twin versteht meinen Körper jeden Tag besser — und Loopy erklärt mir, was das bedeutet.“**
+
+## 1. Grundprinzip
+
+Der Digital Twin ist die lernende Intelligenz hinter FoodLoop.
+
+Loopy ist die kommunikative Oberfläche.
+
+Das bedeutet:
+
+* Der Digital Twin sammelt und analysiert Gesundheitsdaten.
+* Der Digital Twin erkennt Muster über Zeit.
+* Der Digital Twin baut eine persönliche Baseline auf.
+* Der Digital Twin lernt aus jeder Eingabe, jedem Check-in, jedem Training, jeder Mahlzeit und jeder Reaktion.
+* Loopy erklärt diese Erkenntnisse verständlich, motivierend und sicher an den Nutzer.
+
+Der Digital Twin spricht nicht direkt als abstraktes System. Die Stimme des Digital Twins ist immer **Loopy**.
+
+## 2. Lernfähigkeit von Tag zu Tag
+
+Der Digital Twin soll mit jedem Tag genauer werden.
+
+Er lernt aus:
+
+* täglichen Check-ins
+* Schlafdaten
+* HRV
+* Ruhepuls
+* Training
+* Running
+* Gym-Sessions
+* Ernährung
+* Hydration
+* Stresslevel
+* Stimmung
+* Energielevel
+* Schmerzen oder Beschwerden, falls freiwillig angegeben
+* Zyklusdaten optional
+* SmartScale-Daten
+* Blutwerten optional
+* EKG-Daten optional
+* Nutzerfeedback auf Empfehlungen
+* Nutzerfeedback auf Loopy-Antworten
+* Verhalten nach Empfehlungen
+
+Beispiele:
+
+* Wenn der Nutzer nach spätem Essen schlechter schläft, erkennt der Digital Twin dieses Muster.
+* Wenn der Nutzer nach Zone-2-Läufen besser regeneriert, merkt sich der Digital Twin das.
+* Wenn harte Einheiten nach schlechtem Schlaf häufiger zu schlechter Recovery führen, wird die Empfehlung vorsichtiger.
+* Wenn der Nutzer morgens lieber trainiert, berücksichtigt Loopy das.
+* Wenn der Nutzer bestimmte Lebensmittel nicht verträgt, fließt das in Fuel ein.
+* Wenn der Nutzer bei hohem Stress besser auf Spaziergänge als auf Meditation reagiert, lernt das System daraus.
+
+## 3. Steigende Genauigkeit
+
+Die Genauigkeit der Aussagen, Empfehlungen und Analysen soll von Eingabe zu Eingabe steigen.
+
+Baue dafür einen sichtbaren Wert ein:
+
+**Twin Accuracy**
+
+oder auf Deutsch:
+
+**Genauigkeit deines Digital Twins**
+
+Dieser Wert zeigt, wie gut FoodLoop den Nutzer bereits versteht.
+
+Beispiel:
+
+* Tag 1: Twin Accuracy 18%
+* Nach 7 Tagen: Twin Accuracy 42%
+* Nach 30 Tagen: Twin Accuracy 68%
+* Nach 90 Tagen: Twin Accuracy 84%
+
+Die Genauigkeit steigt durch:
+
+* regelmäßige Check-ins
+* verbundene Wearables
+* konsistente Schlafdaten
+* geloggte Ernährung
+* abgeschlossene Trainings
+* Feedback auf Loopy-Empfehlungen
+* SmartScale-Daten
+* Blutwerte
+* langfristige Nutzung
+
+Wichtig: Der Wert darf nicht suggerieren, dass FoodLoop medizinisch sicher diagnostizieren kann. Es geht um die Genauigkeit von Wellness-, Performance- und Routine-Empfehlungen.
+
+Formulierung:
+
+**“Your Twin Accuracy shows how well FoodLoop understands your personal patterns. It does not represent medical certainty.”**
+
+## 4. Loopy als Sprachrohr
+
+Der AI Coach heißt **Loopy**.
+
+Loopy ist nicht irgendein Chatbot. Loopy ist die Stimme des Digital Twins.
+
+Loopy soll immer so auftreten:
+
+* persönlich
+* intelligent
+* ruhig
+* motivierend
+* datenbasiert
+* nicht belehrend
+* nicht übertrieben
+* nicht medizinisch-diagnostisch
+* professionell und menschlich
+
+Loopy soll sagen können:
+
+“Dein Digital Twin lernt gerade, wie dein Körper auf Training, Schlaf, Ernährung und Stress reagiert.”
+
+Oder:
+
+“Ich kenne dich heute genauer als letzte Woche, weil du regelmäßig Check-ins gemacht und deine Läufe getrackt hast.”
+
+Oder:
+
+“Meine Empfehlung ist heute zuverlässiger, weil wir mittlerweile 21 Tage Schlaf-, HRV- und Trainingsdaten haben.”
+
+## 5. Sichtbare Lernentwicklung
+
+Baue im Digital Twin Screen eine kleine Lernanzeige ein.
+
+Beispiel:
+
+**Loopy is learning you**
+“Your Twin Accuracy improved from 61% to 64% this week.”
+
+Oder:
+
+**Dein Digital Twin wird genauer**
+“3 neue Muster wurden in den letzten 7 Tagen erkannt.”
+
+Mögliche Anzeigen:
+
+* Twin Accuracy
+* Datenvollständigkeit
+* Anzahl erkannter Muster
+* beste Datenquelle
+* fehlende Datenquellen
+* Confidence pro Insight
+* letzte Verbesserung
+* nächste empfohlene Eingabe
+
+Beispiele:
+
+**Neue Erkenntnis erkannt**
+“Your sleep quality tends to be better on days with earlier dinner timing.”
+
+**Datenlücke**
+“Hydration data is missing. Tracking it could improve Fuel recommendations.”
+
+## 6. Persönliche Baseline
+
+Der Digital Twin muss eine persönliche Baseline aufbauen.
+
+Nicht nur allgemeine Durchschnittswerte verwenden.
+
+Persönliche Baselines:
+
+* normale Schlafdauer
+* normale HRV
+* normaler Ruhepuls
+* typische Trainingsbelastung
+* typische Stressreaktion
+* bevorzugte Trainingszeit
+* bevorzugte Essenszeiten
+* Energieverlauf über den Tag
+* Regenerationsdauer nach Belastung
+* Reaktion auf bestimmte Trainingsarten
+* Reaktion auf spätes Essen
+* Reaktion auf Schlafmangel
+* Reaktion auf Stress
+
+Loopy soll diese Baselines erklären können.
+
+Beispiel:
+
+“Für dich ist eine HRV von 42 nicht automatisch schlecht. Entscheidend ist, dass sie heute unter deiner persönlichen Baseline liegt und gleichzeitig dein Ruhepuls leicht erhöht ist.”
+
+## 7. Feedback Loop
+
+Nach jeder Empfehlung soll der Nutzer Feedback geben können.
+
+Buttons:
+
+* Helpful
+* Not helpful
+* Felt right
+* Felt wrong
+* Too hard
+* Too easy
+* I did it
+* I skipped it
+* Show less of this
+* Explain more
+
+Dieses Feedback verbessert den Digital Twin.
+
+Beispiel:
+
+Wenn Loopy eine Atemübung empfiehlt und der Nutzer sie als hilfreich markiert, kann das System bei ähnlichen Stressmustern wieder Atemübungen empfehlen.
+
+Wenn der Nutzer “Too hard” bei einem Training angibt, passt der Digital Twin zukünftige Empfehlungen vorsichtiger an.
+
+## 8. Loopy-Antworten mit Confidence
+
+Loopy soll bei wichtigen Aussagen eine Confidence anzeigen.
+
+Beispiele:
+
+**Confidence: Low**
+“Wir haben erst wenige Datenpunkte. Diese Empfehlung ist ein erster Vorschlag.”
+
+**Confidence: Medium**
+“Dieses Muster basiert auf 12 vergleichbaren Tagen.”
+
+**Confidence: High**
+“Dieses Muster wurde über mehrere Wochen stabil erkannt.”
+
+Beispielantwort:
+
+“Loopy: Heute würde ich dein Training leichter halten. Deine Recovery liegt unter deiner Baseline, dein Schlaf war kürzer als üblich und deine Trainingsbelastung ist diese Woche gestiegen.
+
+Confidence: Medium — diese Einschätzung basiert auf deinen letzten 14 Tagen Schlaf-, HRV- und Trainingsdaten.”
+
+## 9. Loopy soll erklären, warum es genauer wird
+
+Loopy soll dem Nutzer transparent erklären, wodurch die Aussagen besser werden.
+
+Beispiele:
+
+“Je häufiger du deine Mahlzeiten, dein Training und dein Gefühl loggst, desto besser erkenne ich, welche Routinen dir wirklich helfen.”
+
+“Dein Digital Twin wird genauer, weil wir jetzt deine persönliche Schlaf-Baseline kennen.”
+
+“Wenn du heute noch deinen Stress-Check-in machst, kann ich deine Mind-Empfehlung genauer anpassen.”
+
+## 10. Digital Twin Memory
+
+Der Digital Twin soll ein sicheres Memory-System besitzen.
+
+Gespeichert werden dürfen nur Informationen, denen der Nutzer zugestimmt hat.
+
+Beispiele:
+
+* Ziele
+* Trainingspräferenzen
+* Ernährungsvorlieben
+* Unverträglichkeiten
+* typische Schlafenszeit
+* bevorzugte Routinen
+* Verletzungshistorie, falls freiwillig angegeben
+* Feedback auf Empfehlungen
+* langfristige Muster
+
+Der Nutzer muss jederzeit sehen können:
+
+**Was weiß mein Digital Twin über mich?**
+
+Erstelle dafür einen Bereich:
+
+**Twin Memory**
+
+Dort sieht der Nutzer gespeicherte Erkenntnisse, zum Beispiel:
+
+* “You usually recover better after Zone 2 training than after late evening intervals.”
+* “You prefer morning workouts.”
+* “Your sleep tends to improve when dinner is before 20:00.”
+* “You are training for a 10K goal.”
+
+Der Nutzer kann jede gespeicherte Information löschen oder korrigieren.
+
+## 11. Lernstufen
+
+Baue klare Entwicklungsstufen für den Digital Twin ein.
+
+### Stage 1: Initial Twin
+
+0–7 Tage
+Der Digital Twin sammelt erste Daten.
+
+Text:
+
+“Loopy is learning your basics.”
+
+### Stage 2: Pattern Twin
+
+7–30 Tage
+Erste persönliche Muster werden erkannt.
+
+Text:
+
+“Loopy is starting to recognize your routines.”
+
+### Stage 3: Adaptive Twin
+
+30–90 Tage
+Empfehlungen werden deutlich persönlicher.
+
+Text:
+
+“Your Digital Twin now adapts to your personal patterns.”
+
+### Stage 4: Predictive Twin
+
+90+ Tage
+FoodLoop erkennt stabile Langzeitmuster und kann bessere Simulationen anbieten.
+
+Text:
+
+“Your Digital Twin can now make more confident wellness predictions based on your history.”
+
+Wichtig: Keine medizinischen Vorhersagen, nur Wellness-, Verhalten- und Performance-Prognosen.
+
+## 12. Verbindung zwischen Digital Twin und Loopy im UI
+
+Im Digital Twin Screen soll unter dem 3D-Modell ein Loopy-Bereich erscheinen.
+
+Beispiel:
+
+**Loopy**
+“Your Digital Twin is learning you.”
+
+Darunter:
+
+**Twin Accuracy: 64%**
+**3 patterns detected this week**
+
+Input:
+
+**Ask Loopy what your body needs today…**
+
+Quick Questions:
+
+* Why did my score change?
+* What did you learn about me?
+* How accurate is my Twin?
+* What should I do today?
+* Which habit helps me most?
+* What data is missing?
+
+## 13. Beispiel-Dialoge
+
+### Frage:
+
+“Loopy, was hast du über mich gelernt?”
+
+Antwort:
+
+“Ich habe gelernt, dass deine Recovery meistens besser ist, wenn du nach intensiven Trainingstagen früher schlafen gehst. Außerdem zeigen deine letzten 18 Tage, dass deine HRV an Tagen mit spätem Essen häufiger unter deiner Baseline liegt.
+
+Confidence: Medium — ich brauche noch mehr Daten, um dieses Muster sicherer einzuordnen.”
+
+### Frage:
+
+“Warum ist deine Empfehlung heute genauer als letzte Woche?”
+
+Antwort:
+
+“Letzte Woche hatte ich erst wenige Datenpunkte. Inzwischen kenne ich deine durchschnittliche Schlafdauer, deine typische HRV-Spanne und deine Trainingsbelastung besser. Deshalb kann ich heute besser einschätzen, ob ein hartes Training zu deinem aktuellen Zustand passt.”
+
+### Frage:
+
+“Wie mache ich meinen Digital Twin genauer?”
+
+Antwort:
+
+“Am meisten helfen aktuell drei Dinge: täglicher Check-in, regelmäßiges Food-Logging und die Verbindung deiner Schlafdaten über Apple Health. Dadurch kann ich besser verstehen, wie Fuel, Recover und Mind deinen Score beeinflussen.”
+
+## 14. Sicherheitsregeln
+
+Loopy und der Digital Twin dürfen niemals:
+
+* Diagnosen stellen
+* Krankheiten sicher erkennen
+* Medikamente empfehlen
+* medizinische Behandlung ersetzen
+* garantierte Prognosen abgeben
+* Angst erzeugen
+* so tun, als wäre die Aussage medizinisch sicher
+* sensible Daten ohne Zustimmung speichern
+
+Loopy muss bei Unsicherheit transparent sein.
+
+Beispiel:
+
+“Ich bin mir dabei noch nicht sicher, weil mir dafür langfristige Daten fehlen.”
+
+Bei Beschwerden:
+
+“FoodLoop kann keine medizinische Diagnose stellen. Wenn du Schmerzen, Atemnot, Schwindel, Brustdruck oder anhaltende Beschwerden hast, solltest du medizinischen Rat einholen.”
+
+## 15. Technische Umsetzung
+
+Baue folgende Module:
+
+* DigitalTwinLearningEngine
+* TwinAccuracyScore
+* TwinMemory
+* PatternDetectionService
+* UserFeedbackLoop
+* LoopyCoachInterface
+* LoopyContextProvider
+* InsightConfidenceScoring
+* DataCompletenessTracker
+* TwinStageSystem
+* SafeHealthLanguageGuard
+* MemoryConsentManager
+
+## 16. Datenmodell
+
+Erstelle folgende Datenstrukturen:
+
+### TwinMemoryItem
+
+* memory_id
+* user_id
+* memory_type
+* statement
+* source_data
+* confidence_score
+* created_at
+* updated_at
+* user_confirmed
+* user_editable
+* deleted_at
+
+### TwinPattern
+
+* pattern_id
+* user_id
+* pattern_type
+* description
+* related_pillars
+* evidence_count
+* confidence_score
+* first_detected_at
+* last_confirmed_at
+* active_status
+
+### TwinAccuracy
+
+* user_id
+* accuracy_score
+* data_completeness_score
+* history_length_days
+* connected_sources
+* checkin_consistency
+* nutrition_logging_consistency
+* training_logging_consistency
+* sleep_data_quality
+* feedback_count
+* updated_at
+
+### LoopyInteraction
+
+* interaction_id
+* user_id
+* message
+* response
+* used_context
+* confidence_score
+* feedback
+* created_at
+
+## 17. Zielbild
+
+Der Digital Twin soll mit jedem Tag lebendiger werden.
+
+Am Anfang kennt er nur grob den Nutzer.
+Mit jedem Check-in, jeder Mahlzeit, jedem Training und jedem Feedback wird er genauer.
+Loopy macht diese Entwicklung sichtbar und spricht als verständliche Stimme des Digital Twins mit dem Nutzer.
+
+Die zentrale Produktlogik lautet:
+
+**Digital Twin = lernende Körper-KI**
+**Loopy = Stimme und Coach des Digital Twins**
+**Jede Eingabe = mehr Genauigkeit**
+**Jeder Tag = besseres Verständnis des Nutzers**
+
+Baue dieses System vollständig, sicher, modular, DSGVO-konform, transparent und im hochwertigen FoodLoop Apple-Style.
