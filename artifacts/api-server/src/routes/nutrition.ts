@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import type OpenAI from "openai";
 import { requireAuth } from "../lib/auth";
 import { getCoachClient } from "../lib/openaiClient";
 import { logLlmUsage } from "../lib/llmLogger";
@@ -341,49 +342,68 @@ router.get("/search", async (req, res) => {
 // not open to anonymous abuse. The image is never stored — it lives only in
 // memory for the duration of the LLM call.
 const PHOTO_VISION_MODEL = "gpt-4o";
-const PHOTO_SYSTEM_PROMPT = `You are a nutrition expert. Analyze the food photo and identify every visible food item.
-For each item estimate the portion actually shown (not per 100g).
+const PHOTO_MAX_IMAGES = 5;
+const PHOTO_SYSTEM_PROMPT = `You are a nutrition expert. The user may provide MULTIPLE photos of the SAME single meal taken from different angles (top overview, side for depth/volume, close-up of hard-to-see ingredients), plus an OPTIONAL free-text description of things not visible (sauces, dressings, oil in the pan, hidden layers).
+Treat ALL photos together as ONE meal — never double-count an item just because it appears in several photos. Cross-reference the angles to estimate portion size and volume more accurately, and use the text description to account for hidden calories (oil, dressing, sauce, multiple layers).
+For each food item estimate the portion actually shown (not per 100g).
 Return ONLY a valid JSON array — no prose, no code fences — like:
 [{"name":"Haferflocken","portion":"80g","calories":300,"protein":10,"carbs":54,"fat":5,"fiber":7}]
 Rules:
 - Use German food names.
-- Estimates must reflect the visible portion, not a standard serving.
+- Estimates must reflect the actual portion of the meal, not a standard serving.
 - If nothing edible is visible, return [].
 - Maximum 6 items.`;
 
 router.post("/photo-analyze", requireAuth, async (req, res) => {
-  const image = req.body?.image;
-  if (!image || typeof image !== "string" || image.length < 100) {
+  // Accept the multi-shot payload (images: string[], max 5) with optional
+  // free-text description. Backward-compatible with the legacy single-image
+  // payload (image: string). Images are never stored — they live only in
+  // memory for the duration of the LLM call.
+  const body = req.body ?? {};
+  const rawImages: unknown[] = Array.isArray(body.images)
+    ? body.images
+    : typeof body.image === "string"
+      ? [body.image]
+      : [];
+  const images = rawImages
+    .filter((x): x is string => typeof x === "string" && x.length >= 100)
+    .slice(0, PHOTO_MAX_IMAGES);
+  if (images.length === 0) {
     res.status(400).json({ error: "image_required" });
     return;
   }
-  // Reject payloads larger than ~4 MB base64 (~3 MB image) to prevent abuse.
-  if (image.length > 5_000_000) {
+  // Reject oversized payloads (~4 MB base64 per image × 5) to prevent abuse.
+  const totalLength = images.reduce((sum, img) => sum + img.length, 0);
+  if (totalLength > 5_000_000 * PHOTO_MAX_IMAGES) {
     res.status(413).json({ error: "image_too_large" });
     return;
   }
+  const description =
+    typeof body.description === "string" ? body.description.trim().slice(0, 600) : "";
+
   const openai = getCoachClient();
   if (!openai) {
     res.status(503).json({ error: "ai_unavailable", foods: [] });
     return;
   }
   try {
+    const userContent: OpenAI.Chat.Completions.ChatCompletionContentPart[] = images.map(
+      (img) => ({
+        type: "image_url",
+        image_url: { url: `data:image/jpeg;base64,${img}`, detail: "low" },
+      }),
+    );
+    if (description) {
+      userContent.push({
+        type: "text",
+        text: `Zusätzliche Beschreibung des Nutzers (versteckte Zutaten, Soßen, Öl, Dressing, Schichten etc.): ${description}`,
+      });
+    }
     const completion = await openai.chat.completions.create({
       model: PHOTO_VISION_MODEL,
       messages: [
         { role: "system", content: PHOTO_SYSTEM_PROMPT },
-        {
-          role: "user",
-          content: [
-            {
-              type: "image_url",
-              image_url: {
-                url: `data:image/jpeg;base64,${image}`,
-                detail: "low",
-              },
-            },
-          ],
-        },
+        { role: "user", content: userContent },
       ],
       max_tokens: 600,
     });

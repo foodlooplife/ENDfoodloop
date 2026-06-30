@@ -1,8 +1,14 @@
-// FoodLoop Photo-AI Logging.
+// FoodLoop Photo-AI Logging — multi-shot + voice context + explanation flow.
 //
-// Full-screen camera overlay that captures a JPEG, sends it to the server's
-// /nutrition/photo-analyze endpoint (GPT-4o vision), and presents the
-// identified foods in a review sheet. Each item can be logged individually.
+// Full-screen camera overlay that captures up to 5 JPEGs of the SAME meal from
+// different angles, lets the user add a free-text / dictated description of
+// hidden ingredients, then sends everything to the server's
+// /nutrition/photo-analyze endpoint (GPT-4o vision) and presents the identified
+// foods in a review sheet. Each item can be logged individually.
+//
+// Flow:
+//   viewfinder → capture → multi (thumbnail strip + actions)
+//     → context (description + voice) → analyzing → review
 //
 // Degrades cleanly:
 //   - Web: image file-picker (no live viewfinder, camera APIs unavailable)
@@ -19,24 +25,56 @@ import {
 import React, { useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Image,
+  KeyboardAvoidingView,
   Linking,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
+import { useReducedMotion } from "react-native-reanimated";
 
 import { ErrorState, tapFeedback, withAlpha } from "@/components/ui";
 import { useColors } from "@/hooks/useColors";
 import { analyzePhoto, type PhotoFood } from "@/lib/nutrition";
 
+// ─── Constants ──────────────────────────────────────────────────────────────
+
+const MAX_SHOTS = 5;
+
+const HOW_TO_STEPS: { title: string; body: string }[] = [
+  {
+    title: "Hauptfoto von oben",
+    body: "Mach zuerst eine Übersicht des ganzen Tellers — gerade von oben.",
+  },
+  {
+    title: "Seitenaufnahme",
+    body: "Ein Foto von der Seite hilft der KI, Tiefe und Volumen zu schätzen.",
+  },
+  {
+    title: "Nahaufnahme",
+    body: "Zoome auf Zutaten, die schwer zu erkennen sind.",
+  },
+  {
+    title: "Beschreiben (optional)",
+    body: "Tippe ein, was man nicht sieht — Soßen, Dressings, versteckte Zutaten.",
+  },
+];
+
+const dataUri = (base64: string) => `data:image/jpeg;base64,${base64}`;
+
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 type Phase =
   | "viewfinder"   // camera live view, waiting for capture
-  | "analyzing"    // image sent, waiting for AI response
+  | "multi"        // captured shots strip, add/remove/continue
+  | "context"      // description + voice input before analysis
+  | "analyzing"    // images sent, waiting for AI response
   | "review"       // AI returned results, user can log individual items
   | "error"        // something went wrong
   | "unavailable"; // AI not configured or no auth
@@ -55,10 +93,17 @@ export function PhotoFoodLogger({
   authToken: string | null;
 }) {
   const c = useColors();
+  const reduce = useReducedMotion();
   const [permission, requestPermission] = useCameraPermissions();
   const camRef = useRef<CameraViewType>(null);
+  const descRef = useRef<TextInput>(null);
 
   const [phase, setPhase] = useState<Phase>("viewfinder");
+  const [shots, setShots] = useState<string[]>([]); // base64 JPEGs (no prefix)
+  const [description, setDescription] = useState("");
+  const [infoOpen, setInfoOpen] = useState(false);
+  const [voiceHint, setVoiceHint] = useState(false);
+
   const [foods, setFoods] = useState<PhotoFood[]>([]);
   const [logged, setLogged] = useState<Set<number>>(new Set());
   // Per-item portion multiplier (1 = AI estimate). Keyed by index.
@@ -88,11 +133,8 @@ export function PhotoFoodLogger({
 
   const capture = async () => {
     if (!authToken) { setPhase("unavailable"); return; }
+    if (shots.length >= MAX_SHOTS) { setPhase("multi"); return; }
     tapFeedback();
-    setPhase("analyzing");
-    setLogged(new Set());
-
-    let base64: string;
     try {
       const pic = await camRef.current!.takePictureAsync({
         base64: true,
@@ -100,21 +142,35 @@ export function PhotoFoodLogger({
         skipProcessing: true,
       });
       if (!pic?.base64) { setPhase("error"); return; }
-      base64 = pic.base64;
+      setShots((prev) => [...prev, pic.base64!]);
+      setPhase("multi");
     } catch {
       setPhase("error");
-      return;
     }
+  };
 
-    const result = await analyzePhoto(base64, authToken);
+  const removeShotAt = (i: number) => {
+    tapFeedback();
+    setShots((prev) => {
+      const next = prev.filter((_, idx) => idx !== i);
+      if (next.length === 0) setPhase("viewfinder");
+      return next;
+    });
+  };
+
+  // ── Analyze ──────────────────────────────────────────────────────────────
+
+  const analyze = async () => {
+    if (!authToken) { setPhase("unavailable"); return; }
+    if (shots.length === 0) { setPhase("viewfinder"); return; }
+    tapFeedback();
+    setPhase("analyzing");
+    setLogged(new Set());
+
+    const result = await analyzePhoto(shots, authToken, description);
     if (result.status === "ok") {
-      if (result.foods.length === 0) {
-        setFoods([]);
-        setPhase("review"); // shows empty state
-      } else {
-        setFoods(result.foods);
-        setPhase("review");
-      }
+      setFoods(result.foods);
+      setPhase("review");
     } else if (result.status === "unavailable") {
       setPhase("unavailable");
     } else {
@@ -137,9 +193,17 @@ export function PhotoFoodLogger({
 
   const retry = () => {
     setPhase("viewfinder");
+    setShots([]);
+    setDescription("");
     setFoods([]);
     setLogged(new Set());
     setPortions({});
+  };
+
+  const focusVoiceInput = () => {
+    tapFeedback();
+    setVoiceHint(true);
+    descRef.current?.focus();
   };
 
   // ── Web fallback ──────────────────────────────────────────────────────────
@@ -189,6 +253,149 @@ export function PhotoFoodLogger({
             {blocked ? "Einstellungen öffnen" : "Zugriff erlauben"}
           </Text>
         </Pressable>
+      </View>
+    );
+  }
+
+  // ── Multi-shot panel ───────────────────────────────────────────────────────
+
+  if (phase === "multi") {
+    const atMax = shots.length >= MAX_SHOTS;
+    return (
+      <View style={[styles.fill, { backgroundColor: c.background }]}>
+        <CloseBar onClose={onClose} title="Fotos deiner Mahlzeit" light={false} c={c} />
+        <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }} showsVerticalScrollIndicator={false}>
+          <Text style={[styles.counter, { color: c.ink }]}>
+            {shots.length} von {MAX_SHOTS} Fotos
+          </Text>
+          <Text style={[styles.hint, { color: c.tertiary }]}>
+            Mehr Fotos aus verschiedenen Perspektiven = genauere Schätzung = bessere Score-Daten.
+          </Text>
+
+          <ThumbStrip shots={shots} c={c} onRemove={removeShotAt} size={96} />
+
+          <View style={{ gap: 10, marginTop: 4 }}>
+            <Pressable
+              onPress={() => { tapFeedback(); setPhase("viewfinder"); }}
+              disabled={atMax}
+              style={({ pressed }) => [
+                styles.secondaryBtn,
+                { borderColor: c.borderStrong, opacity: atMax ? 0.4 : pressed ? 0.7 : 1 },
+              ]}
+            >
+              <Feather name="camera" size={15} color={c.ink} />
+              <Text style={[styles.secondaryBtnText, { color: c.ink }]}>
+                {atMax ? "Maximum erreicht" : "Weiteres Foto"}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => removeShotAt(shots.length - 1)}
+              style={({ pressed }) => [
+                styles.secondaryBtn,
+                { borderColor: c.borderStrong, opacity: pressed ? 0.7 : 1 },
+              ]}
+            >
+              <Feather name="rotate-ccw" size={15} color={c.ink} />
+              <Text style={[styles.secondaryBtnText, { color: c.ink }]}>Letztes löschen</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => { tapFeedback(); setPhase("context"); }}
+              style={({ pressed }) => [
+                styles.primaryBtn,
+                { backgroundColor: c.ink, opacity: pressed ? 0.85 : 1 },
+              ]}
+            >
+              <Text style={styles.primaryBtnText}>Weiter</Text>
+              <Feather name="arrow-right" size={16} color="#fff" />
+            </Pressable>
+          </View>
+        </ScrollView>
+      </View>
+    );
+  }
+
+  // ── Context / description screen ──────────────────────────────────────────
+
+  if (phase === "context") {
+    return (
+      <View style={[styles.fill, { backgroundColor: c.background }]}>
+        <CloseBar onClose={onClose} title="Beschreibung hinzufügen" light={false} c={c} />
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+        >
+          <ScrollView
+            contentContainerStyle={{ padding: 20, gap: 16 }}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
+            <ThumbStrip shots={shots} c={c} size={72} />
+
+            <View style={{ gap: 8 }}>
+              <Text style={[styles.fieldLabel, { color: c.ink }]}>
+                Was siehst du nicht?
+              </Text>
+              <View style={[styles.descBox, { backgroundColor: c.surface, borderColor: c.border }]}>
+                <TextInput
+                  ref={descRef}
+                  value={description}
+                  onChangeText={setDescription}
+                  placeholder="z. B. Dressing, Sauce, Öl, Zutaten darunter…"
+                  placeholderTextColor={c.tertiary}
+                  multiline
+                  style={[styles.descInput, { color: c.ink }]}
+                  maxLength={600}
+                />
+                <Pressable
+                  onPress={focusVoiceInput}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Spracheingabe"
+                  style={({ pressed }) => [
+                    styles.voiceBtn,
+                    { backgroundColor: c.ink, opacity: pressed ? 0.8 : 1 },
+                  ]}
+                >
+                  <Feather name="mic" size={16} color="#fff" />
+                </Pressable>
+              </View>
+              {voiceHint ? (
+                <Text style={[styles.voiceHint, { color: c.tertiary }]}>
+                  {Platform.OS === "ios"
+                    ? "Tippe auf das Mikrofon-Symbol deiner Tastatur, um zu diktieren."
+                    : "Nutze das Mikrofon-Symbol deiner Tastatur, um zu diktieren."}
+                </Text>
+              ) : null}
+            </View>
+
+            <LocalCallout
+              c={c}
+              icon="info"
+              text="Beschreibung hilft der KI versteckte Kalorien zu erkennen — z. B. Öl in der Pfanne, Dressing, Soße oder mehrere Schichten."
+            />
+
+            <Pressable
+              onPress={() => void analyze()}
+              style={({ pressed }) => [
+                styles.primaryBtn,
+                { backgroundColor: c.ink, opacity: pressed ? 0.85 : 1, marginTop: 4 },
+              ]}
+            >
+              <Feather name="zap" size={16} color="#fff" />
+              <Text style={styles.primaryBtnText}>KI analysieren</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => { tapFeedback(); setPhase("multi"); }}
+              style={({ pressed }) => [styles.linkBtn, { opacity: pressed ? 0.6 : 1 }]}
+            >
+              <Feather name="arrow-left" size={14} color={c.secondary} />
+              <Text style={[styles.linkBtnText, { color: c.secondary }]}>Zurück zu den Fotos</Text>
+            </Pressable>
+          </ScrollView>
+        </KeyboardAvoidingView>
       </View>
     );
   }
@@ -378,14 +585,22 @@ export function PhotoFoodLogger({
         </View>
       </View>
 
-      <CloseBar onClose={onClose} title="Mahlzeit fotografieren" light c={c} />
+      <CloseBar
+        onClose={onClose}
+        title="Mahlzeit fotografieren"
+        light
+        c={c}
+        onInfo={() => { tapFeedback(); setInfoOpen(true); }}
+      />
 
       {/* Bottom controls */}
       <View style={styles.bottomBar} pointerEvents="box-none">
         <Text style={styles.captureHint}>
           {phase === "analyzing"
             ? "KI analysiert deine Mahlzeit…"
-            : "Halte die Kamera über dein Essen"}
+            : shots.length > 0
+              ? `${shots.length}/${MAX_SHOTS} aufgenommen — weitere Perspektive macht es genauer`
+              : "Halte die Kamera über dein Essen"}
         </Text>
 
         {phase === "analyzing" ? (
@@ -404,10 +619,116 @@ export function PhotoFoodLogger({
           </Pressable>
         )}
 
-        <Text style={styles.captureHint}>
-          {phase === "analyzing" ? "" : "GPT-4o Vision · geschätzte Makros"}
-        </Text>
+        {shots.length > 0 && phase !== "analyzing" ? (
+          <Pressable
+            onPress={() => { tapFeedback(); setPhase("multi"); }}
+            style={({ pressed }) => [styles.reviewShotsBtn, { opacity: pressed ? 0.7 : 1 }]}
+          >
+            <Text style={styles.reviewShotsText}>{shots.length} Fotos ansehen</Text>
+            <Feather name="arrow-right" size={14} color="#fff" />
+          </Pressable>
+        ) : (
+          <Text style={styles.captureHint}>
+            {phase === "analyzing" ? "" : "GPT-4o Vision · geschätzte Makros"}
+          </Text>
+        )}
       </View>
+
+      {/* How-to explanation sheet */}
+      <Modal
+        visible={infoOpen}
+        transparent
+        animationType={reduce ? "none" : "fade"}
+        onRequestClose={() => setInfoOpen(false)}
+      >
+        <Pressable style={styles.sheetBackdrop} onPress={() => setInfoOpen(false)}>
+          <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
+            <View style={styles.sheetHandle} />
+            <Text style={styles.sheetTitle}>So fotografierst du richtig</Text>
+            {HOW_TO_STEPS.map((s, i) => (
+              <View key={i} style={styles.stepRow}>
+                <View style={styles.stepNum}>
+                  <Text style={styles.stepNumText}>{i + 1}</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.stepTitle}>{s.title}</Text>
+                  <Text style={styles.stepBody}>{s.body}</Text>
+                </View>
+              </View>
+            ))}
+            <Text style={styles.sheetNote}>
+              Mehr Fotos = genauere Schätzung = bessere Score-Daten.
+            </Text>
+            <Pressable
+              onPress={() => { tapFeedback(); setInfoOpen(false); }}
+              style={({ pressed }) => [styles.sheetBtn, { opacity: pressed ? 0.85 : 1 }]}
+            >
+              <Text style={styles.sheetBtnText}>Verstanden</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </View>
+  );
+}
+
+// ─── Thumbnail strip ──────────────────────────────────────────────────────────
+
+function ThumbStrip({
+  shots,
+  c,
+  size,
+  onRemove,
+}: {
+  shots: string[];
+  c: ReturnType<typeof useColors>;
+  size: number;
+  onRemove?: (i: number) => void;
+}) {
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={{ gap: 10, paddingVertical: 2 }}
+    >
+      {shots.map((b64, i) => (
+        <View key={i} style={{ width: size, height: size }}>
+          <Image
+            source={{ uri: dataUri(b64) }}
+            style={[styles.thumb, { width: size, height: size, borderColor: c.border }]}
+          />
+          {onRemove ? (
+            <Pressable
+              onPress={() => onRemove(i)}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={`Foto ${i + 1} entfernen`}
+              style={styles.thumbRemove}
+            >
+              <Feather name="x" size={13} color="#fff" />
+            </Pressable>
+          ) : null}
+        </View>
+      ))}
+    </ScrollView>
+  );
+}
+
+// ─── Local callout (monochrome, matches the shared Callout look) ───────────────
+
+function LocalCallout({
+  c,
+  icon,
+  text,
+}: {
+  c: ReturnType<typeof useColors>;
+  icon: React.ComponentProps<typeof Feather>["name"];
+  text: string;
+}) {
+  return (
+    <View style={[styles.callout, { backgroundColor: c.surfaceSunken, borderColor: c.border }]}>
+      <Feather name={icon} size={15} color={c.ink} />
+      <Text style={[styles.calloutText, { color: c.ink }]}>{text}</Text>
     </View>
   );
 }
@@ -419,20 +740,29 @@ function CloseBar({
   title,
   light,
   c,
+  onInfo,
 }: {
   onClose: () => void;
   title: string;
   light: boolean;
   c: ReturnType<typeof useColors>;
+  onInfo?: () => void;
 }) {
   const fg = light ? "#fff" : c.ink;
   const bg = light ? withAlpha("#000", 0.35) : "transparent";
   return (
     <View style={[styles.header, { backgroundColor: bg }]}>
       <Text style={[styles.headerTitle, { color: fg }]}>{title}</Text>
-      <Pressable onPress={() => { tapFeedback(); onClose(); }} hitSlop={12} style={styles.closeBtn} accessibilityRole="button" accessibilityLabel="Schließen">
-        <Feather name="x" size={22} color={fg} />
-      </Pressable>
+      <View style={styles.headerActions}>
+        {onInfo ? (
+          <Pressable onPress={onInfo} hitSlop={12} style={styles.closeBtn} accessibilityRole="button" accessibilityLabel="So fotografierst du richtig">
+            <Feather name="help-circle" size={22} color={fg} />
+          </Pressable>
+        ) : null}
+        <Pressable onPress={() => { tapFeedback(); onClose(); }} hitSlop={12} style={styles.closeBtn} accessibilityRole="button" accessibilityLabel="Schließen">
+          <Feather name="x" size={22} color={fg} />
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -451,15 +781,80 @@ const styles = StyleSheet.create({
     paddingTop: 56,
     paddingBottom: 16,
   },
-  headerTitle: { fontFamily: "Inter_600SemiBold", fontSize: 17 },
+  headerTitle: { fontFamily: "Inter_600SemiBold", fontSize: 17, flex: 1 },
+  headerActions: { flexDirection: "row", alignItems: "center", gap: 6 },
   closeBtn: { padding: 4 },
 
   msg: { fontFamily: "Inter_600SemiBold", fontSize: 17, textAlign: "center", marginBottom: 8 },
   sub: { fontFamily: "Inter_400Regular", fontSize: 14, textAlign: "center", lineHeight: 20 },
   hint: { fontFamily: "Inter_400Regular", fontSize: 13, lineHeight: 18, marginBottom: 4 },
+  counter: { fontFamily: "Inter_700Bold", fontSize: 22, letterSpacing: -0.4 },
 
   permTitle: { fontFamily: "Inter_700Bold", fontSize: 20, color: "#fff", textAlign: "center", marginBottom: 10 },
   permSub: { fontFamily: "Inter_400Regular", fontSize: 15, color: "rgba(255,255,255,0.7)", textAlign: "center", lineHeight: 22, marginBottom: 24 },
+
+  // Thumbnails
+  thumb: {
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    backgroundColor: "#0000000d",
+  },
+  thumbRemove: {
+    position: "absolute",
+    top: -6,
+    right: -6,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: "#1D1D1F",
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 2,
+    borderColor: "#fff",
+  },
+
+  // Context / description
+  fieldLabel: { fontFamily: "Inter_600SemiBold", fontSize: 15 },
+  descBox: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    gap: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  descInput: {
+    flex: 1,
+    fontFamily: "Inter_400Regular",
+    fontSize: 15,
+    lineHeight: 21,
+    minHeight: 64,
+    maxHeight: 140,
+    padding: 0,
+    textAlignVertical: "top",
+  },
+  voiceBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  voiceHint: { fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 17 },
+
+  callout: {
+    flexDirection: "row",
+    gap: 10,
+    alignItems: "flex-start",
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  calloutText: { flex: 1, fontFamily: "Inter_400Regular", fontSize: 13, lineHeight: 19 },
+
+  linkBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 10 },
+  linkBtnText: { fontFamily: "Inter_500Medium", fontSize: 14 },
 
   foodCard: {
     padding: 14,
@@ -590,4 +985,59 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: "#000",
   },
+  reviewShotsBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 18,
+    paddingVertical: 9,
+    borderRadius: 99,
+    backgroundColor: "rgba(255,255,255,0.18)",
+  },
+  reviewShotsText: { fontFamily: "Inter_600SemiBold", fontSize: 13, color: "#fff" },
+
+  // How-to sheet
+  sheetBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "flex-end",
+  },
+  sheet: {
+    backgroundColor: "#1D1D1F",
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    padding: 24,
+    paddingBottom: 44,
+    gap: 14,
+  },
+  sheetHandle: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: "rgba(255,255,255,0.25)",
+    alignSelf: "center",
+    marginBottom: 4,
+  },
+  sheetTitle: { fontFamily: "Inter_700Bold", fontSize: 19, color: "#fff", letterSpacing: -0.3 },
+  stepRow: { flexDirection: "row", gap: 14, alignItems: "flex-start" },
+  stepNum: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: "rgba(255,255,255,0.14)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stepNumText: { fontFamily: "Inter_700Bold", fontSize: 13, color: "#fff" },
+  stepTitle: { fontFamily: "Inter_600SemiBold", fontSize: 15, color: "#fff", marginBottom: 2 },
+  stepBody: { fontFamily: "Inter_400Regular", fontSize: 13.5, color: "rgba(255,255,255,0.7)", lineHeight: 19 },
+  sheetNote: { fontFamily: "Inter_500Medium", fontSize: 13, color: "rgba(255,255,255,0.55)", marginTop: 2 },
+  sheetBtn: {
+    marginTop: 6,
+    backgroundColor: "#fff",
+    borderRadius: 99,
+    paddingVertical: 14,
+    alignItems: "center",
+  },
+  sheetBtnText: { fontFamily: "Inter_600SemiBold", fontSize: 15, color: "#1D1D1F" },
 });

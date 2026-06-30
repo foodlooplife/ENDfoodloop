@@ -2676,6 +2676,20 @@ function FoodSearchAdd() {
       tag="LIVE-DATENBANK"
       summary="Echte Produkte & Lebensmittel suchen oder Barcode scannen — mit korrekten Makros."
     >
+      <Pressable
+        onPress={() => void openPhotoLogger()}
+        style={({ pressed }) => [styles.photoCta, { backgroundColor: c.ink, opacity: pressed ? 0.85 : 1 }]}
+      >
+        <View style={styles.photoCtaIcon}>
+          <Feather name="camera" size={20} color="#fff" />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.photoCtaTitle}>Mahlzeit fotografieren</Text>
+          <Text style={styles.photoCtaSub}>KI-Nährstoffschätzung aus mehreren Fotos</Text>
+        </View>
+        <Feather name="chevron-right" size={18} color="rgba(255,255,255,0.6)" />
+      </Pressable>
+
       <View style={[styles.searchBox, { backgroundColor: c.surface, borderColor: c.border }]}>
         <Feather name="search" size={16} color={c.tertiary} />
         <TextInput
@@ -2698,16 +2712,6 @@ function FoodSearchAdd() {
         >
           <Feather name="maximize" size={14} color={c.ink} />
           <Text style={[styles.placeholderText, { color: c.ink }]}>Barcode scannen</Text>
-        </Pressable>
-        <Pressable
-          onPress={() => void openPhotoLogger()}
-          style={({ pressed }) => [styles.placeholderBtn, { borderColor: c.borderStrong, opacity: pressed ? 0.6 : 1 }]}
-        >
-          <Feather name="camera" size={14} color={c.ink} />
-          <Text style={[styles.placeholderText, { color: c.ink }]}>Foto-Analyse</Text>
-          <View style={[styles.demoTag, { backgroundColor: c.ink }]}>
-            <Text style={[styles.demoTagText, { color: "#fff" }]}>KI</Text>
-          </View>
         </Pressable>
       </View>
       {phNote ? <Callout icon="info" text={phNote} /> : null}
@@ -5453,6 +5457,25 @@ const styles = StyleSheet.create({
   macroTargetVal: { fontFamily: "Inter_500Medium", fontSize: 12 },
 
   // Fuel u2014 food search / placeholders
+  photoCta: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    borderRadius: 16,
+    marginBottom: 12,
+  },
+  photoCtaIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255,255,255,0.14)",
+  },
+  photoCtaTitle: { fontFamily: "Inter_700Bold", fontSize: 15.5, color: "#fff", letterSpacing: -0.2 },
+  photoCtaSub: { fontFamily: "Inter_400Regular", fontSize: 12, color: "rgba(255,255,255,0.7)", marginTop: 2 },
   placeholderRow: { flexDirection: "row", gap: 8, marginTop: 10, marginBottom: 4 },
   placeholderBtn: {
     flex: 1,

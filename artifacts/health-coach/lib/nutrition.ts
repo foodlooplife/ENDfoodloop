@@ -87,16 +87,21 @@ export type PhotoAnalyzeResult =
   | { status: "error" };
 
 /**
- * Send a base64 JPEG to the server's photo-analyze endpoint and get back
- * a list of AI-identified food items with estimated macros.
+ * Send up to 5 base64 JPEGs (different angles of the SAME meal) plus an optional
+ * free-text description to the server's photo-analyze endpoint and get back a
+ * list of AI-identified food items with estimated macros. More photos + a
+ * description of hidden ingredients yields a more accurate estimate.
  * Requires an auth token — returns "unavailable" without one.
  */
 export async function analyzePhoto(
-  base64Image: string,
+  images: string[],
   authToken: string,
+  description?: string,
 ): Promise<PhotoAnalyzeResult> {
   const base = apiBase();
   if (!base || !authToken) return { status: "unavailable" };
+  if (images.length === 0) return { status: "error" };
+  const desc = description?.trim();
   try {
     const res = await fetch(`${base}/photo-analyze`, {
       method: "POST",
@@ -104,7 +109,7 @@ export async function analyzePhoto(
         "Content-Type": "application/json",
         Authorization: `Bearer ${authToken}`,
       },
-      body: JSON.stringify({ image: base64Image }),
+      body: JSON.stringify({ images, ...(desc ? { description: desc } : {}) }),
     });
     if (res.status === 503) return { status: "unavailable" };
     if (!res.ok) return { status: "error" };
