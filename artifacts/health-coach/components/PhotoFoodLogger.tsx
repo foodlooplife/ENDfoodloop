@@ -40,7 +40,7 @@ import {
 } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 
-import { ErrorState, tapFeedback, withAlpha } from "@/components/ui";
+import { ConfidenceMeter, ErrorState, tapFeedback, withAlpha } from "@/components/ui";
 import { useColors } from "@/hooks/useColors";
 import { useVoiceRecorder } from "@/hooks/useVoiceRecorder";
 import {
@@ -809,6 +809,9 @@ export function PhotoFoodLogger({
                           {s.calories} kcal · {s.protein}g P · {s.carbs}g K · {s.fat}g F
                           {s.fiber > 0 ? ` · ${s.fiber}g Ballast.` : ""}
                         </Text>
+                        {f.confidence ? (
+                          <ConfidenceMeter level={f.confidence} style={styles.confidence} />
+                        ) : null}
                       </View>
                       {isLogged ? (
                         <View style={[styles.loggedBadge, { backgroundColor: c.ink }]}>
@@ -1513,6 +1516,7 @@ const styles = StyleSheet.create({
   foodName: { fontFamily: "Inter_600SemiBold", fontSize: 15, marginBottom: 2 },
   foodPortion: { fontFamily: "Inter_400Regular", fontSize: 12, marginBottom: 3 },
   foodMacros: { fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 17 },
+  confidence: { marginTop: 8 },
 
   addBtn: {
     width: 36,

@@ -70,6 +70,9 @@ export type BarcodeLookup =
 
 // ─── Photo-AI food recognition ───────────────────────────────────────────────
 
+/** Qualitative confidence the AI reports for a single photo-identified item. */
+export type PhotoConfidence = "high" | "medium" | "low";
+
 /** A single food item identified from a photo, with macros for the shown portion. */
 export interface PhotoFood {
   name: string;
@@ -79,6 +82,12 @@ export interface PhotoFood {
   carbs: number;
   fat: number;
   fiber: number;
+  /**
+   * Optional AI self-assessed accuracy of this estimate. Omitted on older
+   * responses or when the model returns an unrecognized value — consumers must
+   * treat it as optional and degrade gracefully.
+   */
+  confidence?: PhotoConfidence;
 }
 
 export type PhotoAnalyzeResult =
@@ -114,10 +123,24 @@ export async function analyzePhoto(
     if (res.status === 503) return { status: "unavailable" };
     if (!res.ok) return { status: "error" };
     const data = (await res.json()) as { foods?: PhotoFood[] };
-    return { status: "ok", foods: Array.isArray(data.foods) ? data.foods : [] };
+    const foods = Array.isArray(data.foods) ? data.foods.map(normalizePhotoFood) : [];
+    return { status: "ok", foods };
   } catch {
     return { status: "error" };
   }
+}
+
+/**
+ * Defensively normalize a server-returned food item. Only a recognized
+ * "high"/"medium"/"low" confidence is kept; anything else (missing field, older
+ * response, unexpected value) leaves `confidence` undefined so the UI omits the
+ * accuracy indicator instead of guessing.
+ */
+function normalizePhotoFood(f: PhotoFood): PhotoFood {
+  const raw = (f as { confidence?: unknown }).confidence;
+  const confidence =
+    raw === "high" || raw === "medium" || raw === "low" ? raw : undefined;
+  return confidence ? { ...f, confidence } : { ...f, confidence: undefined };
 }
 
 /** Look up a single product by its barcode (Open Food Facts). */

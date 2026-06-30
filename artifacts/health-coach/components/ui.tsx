@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import Animated, {
   Easing,
+  type SharedValue,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -361,6 +362,109 @@ export function Skeleton({
     </View>
   );
 }
+
+/**
+ * Monochrome AI-accuracy indicator — a futuristic segmented signal meter that
+ * conveys an estimate's reliability WITHOUT any number. Four ascending bars fill
+ * from the left; more lit bars = more confident. Differentiation is carried by
+ * shade + count + height only (strictly grayscale, no hue). A short German word
+ * label sits beside it. Honors reduced-motion (lit bars snap in statically).
+ *
+ * Renders nothing when `level` is undefined so the card degrades cleanly.
+ */
+export function ConfidenceMeter({
+  level,
+  style,
+}: {
+  level?: "high" | "medium" | "low";
+  style?: StyleProp<ViewStyle>;
+}) {
+  const c = useColors();
+  const reduce = useReducedMotion();
+  // useSharedValue must be called unconditionally (hook rules), so derive the
+  // target before any early return below.
+  const litCount = level === "high" ? 4 : level === "medium" ? 2 : level === "low" ? 1 : 0;
+  const progress = useSharedValue(reduce ? 1 : 0);
+
+  useEffect(() => {
+    progress.value = reduce
+      ? 1
+      : withTiming(1, { duration: 620, easing: Easing.out(Easing.cubic) });
+  }, [reduce, level, progress]);
+
+  if (!level) return null;
+
+  const label =
+    level === "high" ? "Sehr genau" : level === "medium" ? "Genau" : "Unsicher";
+  // Four ascending bar heights for a signal-meter silhouette.
+  const heights = [8, 12, 16, 20];
+
+  return (
+    <View style={[confStyles.row, style]}>
+      <View style={confStyles.bars}>
+        {heights.map((h, i) => (
+          <ConfidenceBar
+            key={i}
+            index={i}
+            height={h}
+            lit={i < litCount}
+            litColor={c.ink}
+            dimColor={c.surfaceSunken}
+            progress={progress}
+            reduce={reduce}
+          />
+        ))}
+      </View>
+      <Text style={[confStyles.label, { color: c.secondary }]}>{label}</Text>
+    </View>
+  );
+}
+
+/** A single bar of the ConfidenceMeter; lit bars fade/scale in with a stagger. */
+function ConfidenceBar({
+  index,
+  height,
+  lit,
+  litColor,
+  dimColor,
+  progress,
+  reduce,
+}: {
+  index: number;
+  height: number;
+  lit: boolean;
+  litColor: string;
+  dimColor: string;
+  progress: SharedValue<number>;
+  reduce: boolean;
+}) {
+  const animStyle = useAnimatedStyle(() => {
+    if (!lit || reduce) return { opacity: 1, transform: [{ scaleY: 1 }] };
+    // Stagger each lit bar across the shared 0→1 progress.
+    const start = index * 0.18;
+    const local = Math.max(0, Math.min(1, (progress.value - start) / (1 - start)));
+    return { opacity: 0.35 + local * 0.65, transform: [{ scaleY: 0.4 + local * 0.6 }] };
+  });
+  return (
+    <Animated.View
+      style={[
+        {
+          width: 4,
+          height,
+          borderRadius: 2,
+          backgroundColor: lit ? litColor : dimColor,
+        },
+        animStyle,
+      ]}
+    />
+  );
+}
+
+const confStyles = StyleSheet.create({
+  row: { flexDirection: "row", alignItems: "center", gap: 8 },
+  bars: { flexDirection: "row", alignItems: "flex-end", gap: 3, height: 20 },
+  label: { fontFamily: "Inter_500Medium", fontSize: 11.5, letterSpacing: 0.2 },
+});
 
 /**
  * Staggered entry wrapper: content fades + rises in. Honors reduced-motion

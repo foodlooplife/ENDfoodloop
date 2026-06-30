@@ -129,6 +129,81 @@ describe("POST /nutrition/photo-analyze — multi-image happy path", () => {
   });
 });
 
+describe("POST /nutrition/photo-analyze — AI confidence field", () => {
+  beforeEach(() => {
+    createMock.mockReset();
+    getClientMock.mockReset();
+    getClientMock.mockReturnValue({
+      chat: { completions: { create: createMock } },
+    });
+  });
+
+  it("passes through a valid confidence level on each food", async () => {
+    createMock.mockResolvedValue(
+      okCompletion(
+        '[{"name":"Apfel","portion":"1 Stück","calories":52,"protein":0,"carbs":14,"fat":0,"fiber":2,"confidence":"high"}]',
+      ),
+    );
+    const res = await supertest(makeApp())
+      .post("/nutrition/photo-analyze")
+      .send({ images: [IMG] });
+
+    expect(res.status).toBe(200);
+    expect(res.body.foods[0].confidence).toBe("high");
+  });
+
+  it("normalizes case/whitespace on the confidence value", async () => {
+    createMock.mockResolvedValue(
+      okCompletion(
+        '[{"name":"Reis","portion":"150g","calories":200,"protein":4,"carbs":44,"fat":1,"fiber":1,"confidence":" Medium "}]',
+      ),
+    );
+    const res = await supertest(makeApp())
+      .post("/nutrition/photo-analyze")
+      .send({ images: [IMG] });
+
+    expect(res.status).toBe(200);
+    expect(res.body.foods[0].confidence).toBe("medium");
+  });
+
+  it("omits the confidence field when the model returns an unknown value", async () => {
+    createMock.mockResolvedValue(
+      okCompletion(
+        '[{"name":"Suppe","portion":"1 Schüssel","calories":120,"protein":3,"carbs":18,"fat":2,"fiber":2,"confidence":"sehr-sicher"}]',
+      ),
+    );
+    const res = await supertest(makeApp())
+      .post("/nutrition/photo-analyze")
+      .send({ images: [IMG] });
+
+    expect(res.status).toBe(200);
+    expect(res.body.foods[0]).not.toHaveProperty("confidence");
+  });
+
+  it("omits the confidence field on legacy responses without it", async () => {
+    createMock.mockResolvedValue(okCompletion(SINGLE_FOOD));
+    const res = await supertest(makeApp())
+      .post("/nutrition/photo-analyze")
+      .send({ images: [IMG] });
+
+    expect(res.status).toBe(200);
+    expect(res.body.foods[0]).not.toHaveProperty("confidence");
+  });
+
+  it("instructs the model to report a confidence level via the system prompt", async () => {
+    createMock.mockResolvedValue(okCompletion(SINGLE_FOOD));
+    await supertest(makeApp())
+      .post("/nutrition/photo-analyze")
+      .send({ images: [IMG] });
+
+    const call = createMock.mock.calls[0][0] as {
+      messages: { role: string; content: unknown }[];
+    };
+    const sys = call.messages.find((m) => m.role === "system");
+    expect(String(sys?.content)).toContain("confidence");
+  });
+});
+
 describe("POST /nutrition/photo-analyze — legacy single image field", () => {
   beforeEach(() => {
     createMock.mockReset();

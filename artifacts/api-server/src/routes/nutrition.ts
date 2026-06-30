@@ -352,8 +352,9 @@ const PHOTO_MAX_IMAGES = 5;
 const PHOTO_SYSTEM_PROMPT = `You are a nutrition expert. The user may provide MULTIPLE photos of the SAME single meal taken from different angles (top overview, side for depth/volume, close-up of hard-to-see ingredients), plus an OPTIONAL free-text description of things not visible (sauces, dressings, oil in the pan, hidden layers).
 Treat ALL photos together as ONE meal — never double-count an item just because it appears in several photos. Cross-reference the angles to estimate portion size and volume more accurately, and use the text description to account for hidden calories (oil, dressing, sauce, multiple layers).
 For each food item estimate the portion actually shown (not per 100g).
+For each item also include a "confidence" field — a qualitative self-assessment of how reliable your estimate is, exactly one of "high", "medium", or "low". Use "high" when the food is clearly identifiable and the portion is easy to judge, "medium" when partly obscured or ambiguous, and "low" when you are mostly guessing (hidden layers, unclear ingredients, hard-to-judge volume).
 Return ONLY a valid JSON array — no prose, no code fences — like:
-[{"name":"Haferflocken","portion":"80g","calories":300,"protein":10,"carbs":54,"fat":5,"fiber":7}]
+[{"name":"Haferflocken","portion":"80g","calories":300,"protein":10,"carbs":54,"fat":5,"fiber":7,"confidence":"high"}]
 Rules:
 - Use German food names.
 - Estimates must reflect the actual portion of the meal, not a standard serving.
@@ -435,18 +436,33 @@ router.post("/photo-analyze", requireAuth, async (req, res) => {
       carbs?: unknown;
       fat?: unknown;
       fiber?: unknown;
+      confidence?: unknown;
     }
+    // Normalize the model's qualitative confidence to an allowed level. Anything
+    // missing or unrecognized is dropped (field omitted) so the client can
+    // degrade gracefully — never guessed.
+    const normalizeConfidence = (
+      v: unknown,
+    ): "high" | "medium" | "low" | undefined => {
+      if (typeof v !== "string") return undefined;
+      const s = v.trim().toLowerCase();
+      return s === "high" || s === "medium" || s === "low" ? s : undefined;
+    };
     const parsed: RawFood[] = JSON.parse(arrayMatch[0]);
     const foods = Array.isArray(parsed)
-      ? parsed.slice(0, 6).map((f) => ({
-          name:     String(f.name     ?? "Unbekannt"),
-          portion:  String(f.portion  ?? "1 Portion"),
-          calories: Math.round(Number(f.calories) || 0),
-          protein:  Math.round(Number(f.protein)  || 0),
-          carbs:    Math.round(Number(f.carbs)     || 0),
-          fat:      Math.round(Number(f.fat)       || 0),
-          fiber:    Math.round(Number(f.fiber)     || 0),
-        }))
+      ? parsed.slice(0, 6).map((f) => {
+          const confidence = normalizeConfidence(f.confidence);
+          return {
+            name:     String(f.name     ?? "Unbekannt"),
+            portion:  String(f.portion  ?? "1 Portion"),
+            calories: Math.round(Number(f.calories) || 0),
+            protein:  Math.round(Number(f.protein)  || 0),
+            carbs:    Math.round(Number(f.carbs)     || 0),
+            fat:      Math.round(Number(f.fat)       || 0),
+            fiber:    Math.round(Number(f.fiber)     || 0),
+            ...(confidence ? { confidence } : {}),
+          };
+        })
       : [];
     res.json({ foods });
   } catch (err) {
