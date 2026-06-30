@@ -42,6 +42,12 @@ import { useReducedMotion } from "react-native-reanimated";
 
 import { ConfidenceMeter, ErrorState, tapFeedback, withAlpha } from "@/components/ui";
 import { scaleExternalFood } from "@/lib/barcodeLog";
+import {
+  BARCODE_ENTRY_COPY,
+  isValidBarcode,
+  nextBarcodeStatus,
+  sanitizeBarcodeInput,
+} from "@/lib/barcodeEntry";
 import { useColors } from "@/hooks/useColors";
 import { useVoiceRecorder } from "@/hooks/useVoiceRecorder";
 import {
@@ -228,10 +234,8 @@ export function PhotoFoodLogger({
       setBarcodeFood(res.food);
       setBarcodePortion(1);
       setBarcodeLogged(false);
-      setBarcodeStatus("review");
-    } else {
-      setBarcodeStatus(res.status === "not_found" ? "notfound" : "error");
     }
+    setBarcodeStatus(nextBarcodeStatus(res));
   };
 
   const onBarcode = (r: BarcodeScanningResult) => {
@@ -265,7 +269,7 @@ export function PhotoFoodLogger({
 
   const submitManualBarcode = () => {
     const code = manualBarcodeInput.trim();
-    if (!/^\d{6,14}$/.test(code)) return;
+    if (!isValidBarcode(code)) return;
     tapFeedback();
     setManualBarcodeOpen(false);
     setManualBarcodeInput("");
@@ -485,7 +489,7 @@ export function PhotoFoodLogger({
               <Feather name="hash" size={16} color={c.tertiary} />
               <TextInput
                 value={manualBarcodeInput}
-                onChangeText={(t) => setManualBarcodeInput(t.replace(/[^\d]/g, ""))}
+                onChangeText={(t) => setManualBarcodeInput(sanitizeBarcodeInput(t))}
                 placeholder="z. B. 4008400404127"
                 placeholderTextColor={c.tertiary}
                 keyboardType="number-pad"
@@ -500,26 +504,26 @@ export function PhotoFoodLogger({
             {barcodeStatus === "looking" ? (
               <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
                 <ActivityIndicator size="small" color={c.ink} />
-                <Text style={[styles.hint, { color: c.tertiary }]}>Produkt wird gesucht…</Text>
+                <Text style={[styles.hint, { color: c.tertiary }]}>{BARCODE_ENTRY_COPY.looking}</Text>
               </View>
             ) : barcodeStatus === "notfound" ? (
               <Text style={[styles.hint, { color: c.tertiary }]}>
-                Produkt nicht in der Datenbank gefunden. Prüfe die Ziffern oder versuche einen anderen Barcode.
+                {BARCODE_ENTRY_COPY.notfound}
               </Text>
             ) : barcodeStatus === "error" ? (
               <Text style={[styles.hint, { color: c.tertiary }]}>
-                Suche fehlgeschlagen. Bitte Verbindung prüfen und nochmal versuchen.
+                {BARCODE_ENTRY_COPY.error}
               </Text>
             ) : null}
 
             <Pressable
               onPress={submitManualBarcode}
-              disabled={!/^\d{6,14}$/.test(manualBarcodeInput) || barcodeStatus === "looking"}
+              disabled={!isValidBarcode(manualBarcodeInput) || barcodeStatus === "looking"}
               style={({ pressed }) => [
                 styles.primaryBtn,
                 {
                   backgroundColor: c.ink,
-                  opacity: !/^\d{6,14}$/.test(manualBarcodeInput) || barcodeStatus === "looking" ? 0.4 : pressed ? 0.85 : 1,
+                  opacity: !isValidBarcode(manualBarcodeInput) || barcodeStatus === "looking" ? 0.4 : pressed ? 0.85 : 1,
                 },
               ]}
             >
@@ -1218,7 +1222,7 @@ export function PhotoFoodLogger({
                 <Feather name="hash" size={16} color="#888" />
                 <TextInput
                   value={manualBarcodeInput}
-                  onChangeText={(t) => setManualBarcodeInput(t.replace(/[^\d]/g, ""))}
+                  onChangeText={(t) => setManualBarcodeInput(sanitizeBarcodeInput(t))}
                   placeholder="z. B. 4008400404127"
                   placeholderTextColor="#aaa"
                   keyboardType="number-pad"
