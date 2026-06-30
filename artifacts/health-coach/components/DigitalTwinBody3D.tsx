@@ -1,33 +1,34 @@
-// FoodLoop — Digital Twin Body 3D (real WebGL hologram).
+// FoodLoop — Digital Twin Body 3D (real WebGL body).
 //
-// A real, finger-rotatable, translucent-blue medical HOLOGRAM of a human body,
-// rendered with expo-gl + three from a rigged glTF mannequin (Mixamo X Bot,
-// faceless — see assets/models/twin/LICENSE.md). It rotates IN PLACE around its
-// own vertical Y axis (the camera never moves) and its SILHOUETTE adapts to the
-// user's body data (height / weight / body-fat / sex), so the twin actually
-// reflects the person it belongs to.
+// A real, finger-rotatable, translucent-blue human body rendered with expo-gl +
+// three from a rigged glTF mannequin (Mixamo X Bot, faceless — see
+// assets/models/twin/LICENSE.md). Because it is a genuine 3D mesh it looks like
+// a body from EVERY angle (front, side, back) — not a flat 2D silhouette. It
+// rotates IN PLACE around its own vertical Y axis (the camera never moves) and
+// its SILHOUETTE adapts to the user's body data (height / weight / body-fat /
+// sex), so the twin actually reflects the person it belongs to.
 //
-// It only VISUALIZES the Biological Score / pillar scores — it NEVER recomputes
-// the score (that stays in lib/scoreEngine via the context).
+// It only VISUALIZES the Biological Score — it NEVER recomputes the score (that
+// stays in lib/scoreEngine via the context). The four pillar readouts live in
+// <PillarInfluenceCards> BELOW the body, not on the anatomy.
+//
+// LIGHT SURFACE: the rest of FoodLoop is light + strictly monochrome, and the
+// twin sits on a clean light card (no dark stage / no starfield). The shell uses
+// NORMAL alpha blending with a Fresnel rim so a saturated blue silhouette reads
+// crisply against white while the interior stays translucent "glass".
 //
 // HOW IT WORKS (robustness):
 //  - The GLB is a *skinned* mesh. Custom shaders on skinned meshes are fragile,
-//    so we POSE the skeleton (bundled "idle" → natural standing A-pose) and then
-//    BAKE the skinned vertices into a plain static geometry via
+//    so we POSE the skeleton (bundled "idle" → natural standing) and then BAKE
+//    the skinned vertices into a plain static geometry via
 //    SkinnedMesh.applyBoneTransform. From then on it's an ordinary mesh: full
-//    control over the hologram shader + the data-driven silhouette morph, and no
-//    per-frame skinning cost.
+//    control over the shell shader + the data-driven silhouette morph.
 //  - Body data → a parametric vertex morph (sex shoulder/hip taper + body-fat
 //    belly/waist) plus a group scale (height = overall size, BMI = girth).
-//  - Four anatomical zones (Mind=head, Recover=chest, Fuel=abdomen, Move=legs)
-//    each get an inner additive glow (intensity = that pillar's score; limiting
-//    pillar → orange, overload → red) shining through the translucent shell, and
-//    an invisible raycast proxy so any zone is tappable from any angle.
 //
-// SCOPED COLOR OVERRIDE: the rest of FoodLoop is strictly monochrome. The blue
-// medical-hologram look is approved for THIS twin screen only — every blue/
-// orange/red token lives locally in this file and constants/colors.ts is never
-// touched.
+// SCOPED COLOR OVERRIDE: the blue is approved for THIS twin body only — every
+// blue/warn token lives locally in this file and constants/colors.ts is never
+// touched. The HUD chrome (hint/loading) stays monochrome.
 //
 // Graceful fallback: on any asset / GL / parse error it renders the existing
 // <DigitalTwinBody> (the SVG/PNG twin) with the same props, so the screen never
@@ -41,10 +42,9 @@ import {
   readAsStringAsync,
 } from "expo-file-system/legacy";
 import { GLView, type ExpoWebGLRenderingContext } from "expo-gl";
-import { useRouter } from "expo-router";
 import { Renderer } from "expo-three";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, StyleSheet, Text, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { useReducedMotion } from "react-native-reanimated";
 import * as THREE from "three";
@@ -54,36 +54,17 @@ import {
 } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-import { DigitalTwinBody } from "@/components/DigitalTwinBody";
-import { tapFeedback } from "@/components/ui";
-import type { Gender, PillarKey } from "@/lib/types";
+import { DigitalTwinBody, type TwinBodyParams } from "@/components/DigitalTwinBody";
+import { useColors } from "@/hooks/useColors";
+
+export type { TwinBodyParams };
 
 // The faceless rigged mannequin (Mixamo X Bot via three.js examples).
 const MODEL = require("../assets/models/twin/body.glb");
 
-export interface TwinZoneDetail {
-  pillar: PillarKey;
-  label: string;
-  score: number;
-  state: string;
-  influence: string;
-  action: string;
-  route: string;
-}
-
-export interface TwinBodyParams {
-  heightCm: number | null;
-  weightKg: number | null;
-  bodyFatPct: number | null;
-  gender: Gender;
-}
-
 export interface DigitalTwinBody3DProps {
   score: number;
-  pillarScores: Record<PillarKey, number>;
-  limitingPillar: PillarKey;
   warning: boolean;
-  zones: Record<PillarKey, TwinZoneDetail>;
   /** User body data — drives the silhouette. */
   body?: TwinBodyParams;
   /** Stage height (px). */
@@ -91,33 +72,17 @@ export interface DigitalTwinBody3DProps {
 }
 
 // ── Local, twin-only palette (scoped override — NOT in constants/colors.ts) ──
+// Tuned to read on a LIGHT surface: a light translucent interior + a saturated
+// rim that defines the silhouette against white.
 const COL = {
-  bg: 0x05080f,
-  blueCore: 0x1a4f9e,
-  blueRim: 0x9fd4ff,
-  orangeCore: 0x7a3a12,
-  orangeRim: 0xffb27a,
-  warnCore: 0x6e1f22,
-  warnRim: 0xff8a8f,
-  particle: 0x7fb6ff,
+  bodyCore: 0x86b9f7, // translucent interior blue
+  bodyRim: 0x1f6fe0, // saturated silhouette edge
+  warnRim: 0xff5a4d, // overload warning rim
 };
-
-const PILLARS: PillarKey[] = ["recover", "move", "fuel", "mind"];
-
-// Anatomical zones along the body (fraction of height from the FEET up).
-type ZoneCfg = {
-  pillar: PillarKey;
-  frac: number;
-  glowR: number; // glow sphere radius as a fraction of body height
-  boxH: number; // raycast box half-height as a fraction of body height
-  boxW: number; // raycast box half-width as a fraction of body width
-};
-const ZONES: ZoneCfg[] = [
-  { pillar: "mind", frac: 0.92, glowR: 0.1, boxH: 0.07, boxW: 0.4 },
-  { pillar: "recover", frac: 0.73, glowR: 0.13, boxH: 0.09, boxW: 0.62 },
-  { pillar: "fuel", frac: 0.58, glowR: 0.12, boxH: 0.09, boxW: 0.56 },
-  { pillar: "move", frac: 0.28, glowR: 0.14, boxH: 0.18, boxW: 0.62 },
-];
+// The light stage clear color — kept identical to the card background so the GL
+// canvas blends seamlessly into the surrounding light card.
+const STAGE_HEX = "#F4F6F9";
+const STAGE_CLEAR = 0xf4f6f9;
 
 // ──────────────────────────────────────────────────────────────────────────
 // Pure helpers (loading, baking, the data-driven silhouette morph)
@@ -246,7 +211,7 @@ function buildBakedGeometry(gltf: GLTF): THREE.BufferGeometry {
 // Data-driven silhouette: a parametric vertex morph (sex shoulder/hip taper +
 // body-fat belly/waist). Honest — a single base mesh can only suggest build, so
 // every factor is gentle and bounded; height + weight read most clearly, sex is
-// subtle. Returns the standing body height for framing/zone placement.
+// subtle. Returns the standing body height for framing.
 function morphSilhouette(geo: THREE.BufferGeometry, body?: TwinBodyParams) {
   const pos = geo.attributes.position as THREE.BufferAttribute;
   geo.computeBoundingBox();
@@ -311,15 +276,18 @@ function morphSilhouette(geo: THREE.BufferGeometry, body?: TwinBodyParams) {
   // Overall size: height → uniform scale, BMI/fat → extra girth (x,z).
   const overall = clamp(mapClamp(heightCm, 150, 200, 0.92, 1.12), 0.86, 1.16);
   const girth = clamp(1 + bmiN * 0.16 + fatN * 0.06, 0.9, 1.32);
-  return { overall, girth, h, halfW, minY };
+  return { overall, girth };
 }
 
+// Translucent "blue glass" shell — NORMAL blending so it reads on a LIGHT
+// surface. Fresnel makes the silhouette edge saturated (defines the shape
+// against white) while the interior stays light + translucent.
 function makeShellMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
-      uCore: { value: new THREE.Color(COL.blueCore) },
-      uRim: { value: new THREE.Color(COL.blueRim) },
-      uPower: { value: 2.4 },
+      uCore: { value: new THREE.Color(COL.bodyCore) },
+      uRim: { value: new THREE.Color(COL.bodyRim) },
+      uPower: { value: 1.7 },
       uIntensity: { value: 1.0 },
     },
     vertexShader: `
@@ -343,90 +311,37 @@ function makeShellMaterial(): THREE.ShaderMaterial {
         vec3 view = normalize(-vP);
         float f = pow(1.0 - max(dot(normalize(vN), view), 0.0), uPower);
         vec3 col = mix(uCore, uRim, f) * uIntensity;
-        float a = clamp(0.07 + f * 0.82, 0.0, 1.0);
+        float a = clamp(0.24 + f * 0.62, 0.0, 1.0);
         gl_FragColor = vec4(col, a);
       }
     `,
     transparent: true,
-    blending: THREE.AdditiveBlending,
+    blending: THREE.NormalBlending,
     depthWrite: false,
-    side: THREE.DoubleSide,
-  });
-}
-
-function makeGlowMaterial(): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
-    uniforms: {
-      uCore: { value: new THREE.Color(COL.blueRim) },
-      uIntensity: { value: 1.0 },
-    },
-    vertexShader: `
-      varying vec3 vN;
-      varying vec3 vP;
-      void main() {
-        vN = normalize(normalMatrix * normal);
-        vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        vP = mv.xyz;
-        gl_Position = projectionMatrix * mv;
-      }
-    `,
-    fragmentShader: `
-      uniform vec3 uCore;
-      uniform float uIntensity;
-      varying vec3 vN;
-      varying vec3 vP;
-      void main() {
-        vec3 view = normalize(-vP);
-        float f = max(dot(normalize(vN), view), 0.0);
-        float a = pow(f, 2.0) * uIntensity;
-        gl_FragColor = vec4(uCore * (0.6 + uIntensity * 0.6), a);
-      }
-    `,
-    transparent: true,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
+    side: THREE.FrontSide,
   });
 }
 
 // ──────────────────────────────────────────────────────────────────────────
 // Component
 // ──────────────────────────────────────────────────────────────────────────
-type GlowMat = THREE.ShaderMaterial;
 
 export function DigitalTwinBody3D({
   score,
-  pillarScores,
-  limitingPillar,
   warning,
-  zones,
   body,
   height = 440,
 }: DigitalTwinBody3DProps) {
-  const router = useRouter();
+  const c = useColors();
   const reducedMotion = useReducedMotion();
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
-  const [selected, setSelected] = useState<PillarKey | null>(null);
 
   // Live prop mirror for the imperative render loop.
-  const live = useRef({
-    score,
-    pillarScores,
-    limitingPillar,
-    warning,
-    reducedMotion,
-    selected,
-  });
+  const live = useRef({ score, warning, reducedMotion });
   useEffect(() => {
-    live.current = {
-      score,
-      pillarScores,
-      limitingPillar,
-      warning,
-      reducedMotion,
-      selected,
-    };
-  }, [score, pillarScores, limitingPillar, warning, reducedMotion, selected]);
+    live.current = { score, warning, reducedMotion };
+  }, [score, warning, reducedMotion]);
 
   // Rotation / inertia (Y axis only — the body spins in place).
   const rotY = useRef(0);
@@ -435,17 +350,12 @@ export function DigitalTwinBody3D({
   const startRot = useRef(0);
   const lastDx = useRef(0);
 
-  const layout = useRef({ w: 1, h: 1 });
   const baseScale = useRef({ x: 1, y: 1, z: 1 });
 
-  const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const bodyRef = useRef<THREE.Group | null>(null);
-  const proxiesRef = useRef<THREE.Object3D[]>([]);
-  const glowRef = useRef<Record<PillarKey, GlowMat> | null>(null);
   const shellRef = useRef<THREE.ShaderMaterial | null>(null);
   const rafRef = useRef<number | null>(null);
   const rendererRef = useRef<Renderer | null>(null);
-  const raycaster = useRef(new THREE.Raycaster());
   // Bumped on every teardown so any still-scheduled render loop from a previous
   // GL context (e.g. after a body-param remount or a failed load) stops itself.
   const glGen = useRef(0);
@@ -467,33 +377,10 @@ export function DigitalTwinBody3D({
     rendererRef.current?.dispose?.();
     rendererRef.current = null;
     bodyRef.current = null;
-    proxiesRef.current = [];
-    glowRef.current = null;
     shellRef.current = null;
-    cameraRef.current = null;
   }, []);
 
   useEffect(() => cleanupGl, [cleanupGl]);
-
-  const selectFromPoint = (px: number, py: number) => {
-    const cam = cameraRef.current;
-    if (!cam || proxiesRef.current.length === 0) return;
-    const ndc = new THREE.Vector2(
-      (px / layout.current.w) * 2 - 1,
-      -(py / layout.current.h) * 2 + 1,
-    );
-    raycaster.current.setFromCamera(ndc, cam);
-    const hits = raycaster.current.intersectObjects(proxiesRef.current, false);
-    for (const hit of hits) {
-      const zone = hit.object.userData?.zone as PillarKey | undefined;
-      if (zone) {
-        tapFeedback();
-        setSelected((prev) => (prev === zone ? null : zone));
-        return;
-      }
-    }
-    setSelected(null);
-  };
 
   const pan = Gesture.Pan()
     .runOnJS(true)
@@ -513,20 +400,12 @@ export function DigitalTwinBody3D({
       dragging.current = false;
     });
 
-  const tap = Gesture.Tap()
-    .runOnJS(true)
-    .maxDistance(12)
-    .onEnd((e) => selectFromPoint(e.x, e.y));
-
-  const gesture = Gesture.Race(pan, tap);
-
   const onContextCreate = async (gl: ExpoWebGLRenderingContext) => {
     // Tear down any previous context (GLView re-create / body-param remount)
     // before building, and tag this build's generation so a stale loop can stop.
     cleanupGl();
     const myGen = glGen.current;
     setReady(false);
-    setSelected(null);
     try {
       const track = <T extends THREE.BufferGeometry | THREE.Material>(
         x: T,
@@ -542,70 +421,14 @@ export function DigitalTwinBody3D({
       const renderer = new Renderer({ gl });
       rendererRef.current = renderer;
       renderer.setSize(width, drawH);
-      renderer.setClearColor(COL.bg, 1);
+      renderer.setClearColor(STAGE_CLEAR, 1);
 
       const scene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(36, width / drawH, 0.1, 100);
       camera.position.set(0, 0, 7.4);
       camera.lookAt(0, 0, 0);
-      cameraRef.current = camera;
 
-      scene.add(new THREE.AmbientLight(0x4a78c8, 0.6));
-      const key = new THREE.PointLight(0x9fd4ff, 1.1);
-      key.position.set(4, 5, 6);
-      scene.add(key);
-
-      // Radial navy backdrop.
-      const bg = new THREE.Mesh(
-        track(new THREE.PlaneGeometry(30, 30)),
-        track(
-          new THREE.ShaderMaterial({
-            uniforms: {
-              uInner: { value: new THREE.Color(0x12305c) },
-              uOuter: { value: new THREE.Color(COL.bg) },
-            },
-            vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
-            fragmentShader: `
-              uniform vec3 uInner; uniform vec3 uOuter; varying vec2 vUv;
-              void main(){ float d=distance(vUv, vec2(0.5,0.55)); float g=smoothstep(0.62,0.05,d);
-                gl_FragColor=vec4(mix(uOuter,uInner,g),1.0); }
-            `,
-            depthWrite: false,
-            depthTest: false,
-          }),
-        ),
-      );
-      bg.position.set(0, 0, -6);
-      bg.renderOrder = -1;
-      scene.add(bg);
-
-      // Particle field.
-      const pCount = Platform.OS === "web" ? 90 : 130;
-      const pPos = new Float32Array(pCount * 3);
-      for (let i = 0; i < pCount; i++) {
-        pPos[i * 3] = (Math.random() - 0.5) * 4.2;
-        pPos[i * 3 + 1] = (Math.random() - 0.5) * 5.0;
-        pPos[i * 3 + 2] = (Math.random() - 0.5) * 2.4;
-      }
-      const pGeo = track(new THREE.BufferGeometry());
-      pGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3));
-      const particles = new THREE.Points(
-        pGeo,
-        track(
-          new THREE.PointsMaterial({
-            color: COL.particle,
-            size: 0.045,
-            transparent: true,
-            opacity: 0.7,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false,
-            sizeAttenuation: true,
-          }),
-        ),
-      );
-      scene.add(particles);
-
-      // Start rendering immediately (backdrop + particles) while the model loads.
+      // Start rendering immediately (clean light stage) while the model loads.
       const clock = new THREE.Clock();
       const render = () => {
         if (glGen.current !== myGen) return; // a newer context took over — stop
@@ -634,40 +457,11 @@ export function DigitalTwinBody3D({
           );
 
           if (shellRef.current) {
-            shellRef.current.uniforms.uIntensity.value = 0.85 + s * 0.4;
-            const warnTint = !rm && L.warning;
+            shellRef.current.uniforms.uIntensity.value = 0.85 + s * 0.25;
             (shellRef.current.uniforms.uRim.value as THREE.Color).setHex(
-              warnTint ? COL.warnRim : COL.blueRim,
+              L.warning ? COL.warnRim : COL.bodyRim,
             );
           }
-
-          if (glowRef.current) {
-            for (const pk of PILLARS) {
-              const mat = glowRef.current[pk];
-              const pv = clamp((L.pillarScores[pk] ?? 60) / 100, 0, 1);
-              let intensity = 0.45 + pv * 1.0;
-              const isLimiting = L.limitingPillar === pk;
-              const weak = pv < 0.45;
-              if (L.warning && isLimiting) {
-                (mat.uniforms.uCore.value as THREE.Color).setHex(COL.warnRim);
-              } else if (isLimiting) {
-                (mat.uniforms.uCore.value as THREE.Color).setHex(COL.orangeRim);
-              } else {
-                (mat.uniforms.uCore.value as THREE.Color).setHex(COL.blueRim);
-              }
-              if (!rm && (isLimiting || weak || L.warning)) {
-                const speed = weak ? 4.0 : 2.6;
-                intensity += (Math.sin(t * speed) * 0.5 + 0.5) * (weak ? 0.45 : 0.3);
-              }
-              if (L.selected === pk) intensity += 0.5;
-              mat.uniforms.uIntensity.value = intensity;
-            }
-          }
-        }
-
-        if (!rm) {
-          particles.rotation.y = t * 0.05;
-          particles.position.y = Math.sin(t * 0.3) * 0.1;
         }
 
         renderer.render(scene, camera);
@@ -681,7 +475,7 @@ export function DigitalTwinBody3D({
       // loading — bail before touching any shared ref/state for a dead context.
       if (glGen.current !== myGen) return;
       const geo = track(buildBakedGeometry(gltf));
-      const { overall, girth, h, halfW, minY } = morphSilhouette(geo, body);
+      const { overall, girth } = morphSilhouette(geo, body);
 
       const shell = track(makeShellMaterial());
       shellRef.current = shell;
@@ -689,43 +483,6 @@ export function DigitalTwinBody3D({
 
       const group = new THREE.Group();
       group.add(bodyMesh);
-
-      // Inner zone glows + invisible raycast proxies (in pre-scale geometry
-      // space, so they scale + rotate with the body).
-      const glow: Record<PillarKey, GlowMat> = {
-        recover: track(makeGlowMaterial()),
-        move: track(makeGlowMaterial()),
-        fuel: track(makeGlowMaterial()),
-        mind: track(makeGlowMaterial()),
-      };
-      glowRef.current = glow;
-      const proxies: THREE.Object3D[] = [];
-      const width3 = halfW * 2;
-      for (const z of ZONES) {
-        const y = minY + z.frac * h;
-        const glowMesh = new THREE.Mesh(
-          track(new THREE.SphereGeometry(z.glowR * h, 20, 16)),
-          glow[z.pillar],
-        );
-        glowMesh.position.set(0, y, 0);
-        group.add(glowMesh);
-
-        const proxy = new THREE.Mesh(
-          track(
-            new THREE.BoxGeometry(
-              Math.max(0.2, width3 * z.boxW),
-              z.boxH * h * 2,
-              Math.max(0.4, halfW * 1.6),
-            ),
-          ),
-          track(new THREE.MeshBasicMaterial({ visible: false })),
-        );
-        proxy.position.set(0, y, 0);
-        proxy.userData.zone = z.pillar;
-        group.add(proxy);
-        proxies.push(proxy);
-      }
-      proxiesRef.current = proxies;
 
       group.scale.set(overall * girth, overall, overall * girth);
       baseScale.current = {
@@ -758,31 +515,17 @@ export function DigitalTwinBody3D({
   };
 
   if (failed) {
-    return (
-      <DigitalTwinBody
-        score={score}
-        pillarScores={pillarScores}
-        limitingPillar={limitingPillar}
-        warning={warning}
-        zones={zones}
-        body={body}
-      />
-    );
+    return <DigitalTwinBody score={score} warning={warning} body={body} />;
   }
-
-  const detail = selected ? zones[selected] : null;
 
   return (
     <View style={{ width: "100%" }}>
-      <GestureDetector gesture={gesture}>
+      <GestureDetector gesture={pan}>
         <View
-          style={[styles.stage, { height }]}
-          onLayout={(e) => {
-            layout.current = {
-              w: e.nativeEvent.layout.width,
-              h: e.nativeEvent.layout.height,
-            };
-          }}
+          style={[
+            styles.stage,
+            { height, backgroundColor: STAGE_HEX, borderColor: c.border },
+          ]}
         >
           <GLView
             key={`${body?.heightCm ?? "-"}|${body?.weightKg ?? "-"}|${body?.bodyFatPct ?? "-"}|${body?.gender ?? "-"}`}
@@ -791,51 +534,24 @@ export function DigitalTwinBody3D({
           />
           {!ready ? (
             <View pointerEvents="none" style={styles.loading}>
-              <Feather name="loader" size={16} color="rgba(159,212,255,0.8)" />
-              <Text style={styles.loadingText}>Zwilling wird geladen …</Text>
+              <Feather name="loader" size={16} color={c.tertiary} />
+              <Text style={[styles.loadingText, { color: c.secondary }]}>
+                Zwilling wird geladen …
+              </Text>
             </View>
           ) : (
-            <View pointerEvents="none" style={styles.hint}>
-              <Feather name="rotate-cw" size={12} color="rgba(159,212,255,0.7)" />
-              <Text style={styles.hintText}>Ziehen zum Drehen · tippen für Details</Text>
+            <View
+              pointerEvents="none"
+              style={[styles.hint, { backgroundColor: c.surface, borderColor: c.border }]}
+            >
+              <Feather name="rotate-cw" size={12} color={c.secondary} />
+              <Text style={[styles.hintText, { color: c.secondary }]}>
+                ziehen zum Drehen
+              </Text>
             </View>
           )}
         </View>
       </GestureDetector>
-
-      {detail ? (
-        <View style={styles.callout}>
-          <View style={styles.calloutHead}>
-            <Text style={styles.calloutTitle}>{detail.label}</Text>
-            <View style={styles.calloutScorePill}>
-              <Text style={styles.calloutScore}>{Math.round(detail.score)}</Text>
-            </View>
-            <Pressable
-              hitSlop={10}
-              onPress={() => setSelected(null)}
-              style={styles.calloutClose}
-            >
-              <Feather name="x" size={16} color="rgba(230,240,255,0.7)" />
-            </Pressable>
-          </View>
-          <Text style={styles.calloutState}>{detail.state}</Text>
-          <Text style={styles.calloutInfluence}>{detail.influence}</Text>
-          {detail.route ? (
-            <Pressable
-              style={styles.calloutAction}
-              onPress={() => {
-                tapFeedback();
-                router.push(detail.route as never);
-              }}
-            >
-              <Feather name="arrow-right-circle" size={15} color="#0a1830" />
-              <Text style={styles.calloutActionText}>{detail.action}</Text>
-            </Pressable>
-          ) : (
-            <Text style={styles.calloutInfluence}>{detail.action}</Text>
-          )}
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -845,7 +561,7 @@ const styles = StyleSheet.create({
     width: "100%",
     overflow: "hidden",
     borderRadius: 28,
-    backgroundColor: "#05080f",
+    borderWidth: StyleSheet.hairlineWidth,
   },
   loading: {
     position: "absolute",
@@ -856,7 +572,6 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   loadingText: {
-    color: "rgba(159,212,255,0.8)",
     fontFamily: "Inter_500Medium",
     fontSize: 12,
   },
@@ -870,58 +585,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 999,
-    backgroundColor: "rgba(10,24,48,0.55)",
+    borderWidth: StyleSheet.hairlineWidth,
   },
   hintText: {
-    color: "rgba(159,212,255,0.7)",
     fontFamily: "Inter_500Medium",
     fontSize: 11,
   },
-  callout: {
-    marginTop: 12,
-    borderRadius: 20,
-    padding: 16,
-    backgroundColor: "#0a1830",
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: "rgba(159,212,255,0.25)",
-  },
-  calloutHead: { flexDirection: "row", alignItems: "center", gap: 10 },
-  calloutTitle: {
-    color: "#eaf2ff",
-    fontFamily: "Inter_700Bold",
-    fontSize: 16,
-    flex: 1,
-  },
-  calloutScorePill: {
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 999,
-    backgroundColor: "rgba(159,212,255,0.15)",
-  },
-  calloutScore: { color: "#9fd4ff", fontFamily: "Inter_700Bold", fontSize: 14 },
-  calloutClose: { padding: 2 },
-  calloutState: {
-    color: "#9fd4ff",
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 12,
-    marginTop: 10,
-  },
-  calloutInfluence: {
-    color: "rgba(220,232,250,0.78)",
-    fontFamily: "Inter_400Regular",
-    fontSize: 13,
-    lineHeight: 19,
-    marginTop: 4,
-  },
-  calloutAction: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    marginTop: 14,
-    paddingVertical: 11,
-    borderRadius: 14,
-    backgroundColor: "#9fd4ff",
-  },
-  calloutActionText: { color: "#0a1830", fontFamily: "Inter_700Bold", fontSize: 14 },
 });

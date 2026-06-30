@@ -1,20 +1,20 @@
-// FoodLoop — Digital Twin Body (Zwilling tab centerpiece).
+// FoodLoop — Digital Twin Body (2D fallback).
 //
 // A premium, REALISTIC translucent-blue human body rendered as a medical
-// hologram. The body sits cleanly on the app's light surface (no dark stage),
-// DATA-DRIVEN (height / weight / body-fat / gender), with a calm breathing
-// motion. It only VISUALIZES the Biological Score; it NEVER recomputes it.
+// hologram on the app's clean light surface (no dark stage), DATA-DRIVEN
+// (height / weight / body-fat / gender), with a calm breathing motion. It only
+// VISUALIZES the Biological Score; it NEVER recomputes it.
 //
-// ROTATION: drag the body horizontally to turn it a full 360°. Only ONE holo
-// frame exists per gender, so the figure renders the SAME image twice — a
-// normal FRONT and a mirrored BACK (the body is faceless / symmetric, so the
-// mirror reads convincingly as the back). The two crossfade at the edge-on
-// moment (~90°/270°) so the flat plane is never seen edge-on. The front-anchored
-// scan HUD fades out while rotating. A "drehen" hint fades on the first gesture.
+// This is the lightweight FALLBACK for <DigitalTwinBody3D> (the real WebGL 3D
+// body). When GL is unavailable it renders this rotatable PNG figure instead, so
+// the screen never breaks. The four pillar readouts live in <PillarInfluenceCards>
+// BELOW the body — they are NOT part of this component.
 //
-// PILLARS OFF THE BODY: the four pillar readouts no longer sit ON the anatomy.
-// They live in small influence cards BESIDE the body, each explaining what is
-// currently influencing the body and deep-linking into its pillar.
+// ROTATION: drag the body horizontally to turn it. Only ONE holo frame exists
+// per gender, so the figure renders the SAME image twice — a normal FRONT and a
+// mirrored BACK (the body is faceless / symmetric, so the mirror reads as the
+// back). The two crossfade at the edge-on moment (~90°/270°) so the flat plane is
+// never seen edge-on. A "drehen" hint fades on the first gesture.
 //
 // SCOPED COLOR OVERRIDE: the rest of FoodLoop is strictly monochrome. The blue
 // medical-hologram look is approved for THIS twin body only — the accent tokens
@@ -26,11 +26,8 @@
 
 import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import { router } from "expo-router";
 import React, { useEffect, useId, useMemo } from "react";
 import {
-  Image,
-  Pressable,
   StyleSheet,
   Text,
   View,
@@ -41,9 +38,7 @@ import Animated, {
   cancelAnimation,
   Easing,
   Extrapolation,
-  FadeIn,
   interpolate,
-  runOnJS,
   useAnimatedProps,
   useAnimatedStyle,
   useReducedMotion,
@@ -55,8 +50,7 @@ import Animated, {
 import Svg, { Circle, Defs, Ellipse, RadialGradient, Stop } from "react-native-svg";
 
 import { useColors } from "@/hooks/useColors";
-import type { Gender, PillarKey } from "@/lib/types";
-import { tapFeedback } from "./ui";
+import type { Gender } from "@/lib/types";
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
@@ -74,20 +68,9 @@ const IMG_ASPECT = 896 / 1280;
 const TWIN = {
   blue: "#5BA8FF",
   core: "#BFE2FF",
-  // FoodLoop-orange — limiting-pillar accent (used sparingly).
-  orange: "#FF7A30",
   // Hot warm tone — overload warning only.
   warn: "#FF5A4D",
 } as const;
-
-const ZONE_ICON: Record<PillarKey, keyof typeof Feather.glyphMap> = {
-  mind: "zap",
-  recover: "moon",
-  fuel: "coffee",
-  move: "activity",
-};
-
-const ORDERED: PillarKey[] = ["recover", "move", "fuel", "mind"];
 
 function clamp(n: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, n));
@@ -133,34 +116,14 @@ function pickBodyImage(gender?: Gender) {
   return gender === "weiblich" ? FEMALE_IMG : MALE_IMG;
 }
 
-export interface TwinZoneDetail {
-  pillar: PillarKey;
-  label: string;
-  score: number;
-  state: string;
-  influence: string;
-  action: string;
-  route: string;
-}
-
 export interface DigitalTwinBodyProps {
   score: number;
-  pillarScores: Record<PillarKey, number>;
-  limitingPillar: PillarKey;
   warning: boolean;
-  zones: Record<PillarKey, TwinZoneDetail>;
   /** User body data — drives the silhouette proportions + gender. */
   body?: TwinBodyParams;
 }
 
-export function DigitalTwinBody({
-  score,
-  pillarScores,
-  limitingPillar,
-  warning,
-  zones,
-  body,
-}: DigitalTwinBodyProps) {
+export function DigitalTwinBody({ score, warning, body }: DigitalTwinBodyProps) {
   const c = useColors();
   const reduce = useReducedMotion();
   const { width } = useWindowDimensions();
@@ -168,13 +131,10 @@ export function DigitalTwinBody({
   const coreId = `twinCore-${uid}`;
   const feetId = `twinFeet-${uid}`;
 
-  // Side-by-side layout: the rotatable body sits on the LEFT, the pillar
-  // influence cards in a column on the RIGHT. Size the body off the available
-  // row width so the cards always have room beside it.
-  const rowW = Math.min(width - 32, 520);
-  const FIG_W = Math.round(clamp(rowW * 0.42, 116, 168));
+  // Centred hero body, sized off the available width.
+  const FIG_W = Math.round(clamp(Math.min(width - 32, 420) * 0.62, 150, 280));
   const FIG_H = Math.round(FIG_W / IMG_ASPECT);
-  const STAGE_H = FIG_H + 30;
+  const STAGE_H = FIG_H + 24;
 
   const bodyImg = pickBodyImage(body?.gender);
   const { sx, sy } = useMemo(() => computeBodyScale(body), [body]);
@@ -303,223 +263,124 @@ export function DigitalTwinBody({
 
   return (
     <View style={styles.wrap}>
-      <View style={styles.heroRow}>
-        {/* ── LEFT: rotatable holo body ── */}
-        <GestureDetector gesture={pan}>
-          <View style={[styles.stage, { width: FIG_W, height: STAGE_H }]}>
-            <View style={{ width: FIG_W, height: FIG_H }}>
-              {/* Soft glow behind the body (core + feet contact) */}
-              <Svg
-                width={FIG_W}
-                height={FIG_H}
-                style={StyleSheet.absoluteFill}
-                pointerEvents="none"
-              >
-                <Defs>
-                  <RadialGradient id={coreId} cx="50%" cy="50%" r="50%">
-                    <Stop offset="0%" stopColor={TWIN.core} stopOpacity={0.85} />
-                    <Stop offset="45%" stopColor={TWIN.blue} stopOpacity={0.4} />
-                    <Stop offset="100%" stopColor={TWIN.blue} stopOpacity={0} />
-                  </RadialGradient>
-                  <RadialGradient id={feetId} cx="50%" cy="50%" r="50%">
-                    <Stop
-                      offset="0%"
-                      stopColor={warmFeet ? TWIN.warn : TWIN.blue}
-                      stopOpacity={0.34}
-                    />
-                    <Stop
-                      offset="100%"
-                      stopColor={warmFeet ? TWIN.warn : TWIN.blue}
-                      stopOpacity={0}
-                    />
-                  </RadialGradient>
-                </Defs>
-
-                {/* Core glow behind the chest — score-driven */}
-                <AnimatedCircle
-                  cx={FIG_W / 2}
-                  cy={FIG_H * 0.33}
-                  r={FIG_W * 0.46}
-                  fill={`url(#${coreId})`}
-                  animatedProps={coreProps}
-                />
-
-                {/* Feet contact glow */}
-                <Ellipse
-                  cx={FIG_W / 2}
-                  cy={FIG_H * 0.985}
-                  rx={FIG_W * 0.3}
-                  ry={FIG_H * 0.03}
-                  fill={`url(#${feetId})`}
-                />
-              </Svg>
-
-              {/* Rotating body — front + mirrored back, crossfaded at edges */}
-              <Animated.View style={[StyleSheet.absoluteFill, figureStyle]} pointerEvents="none">
-                <Animated.Image
-                  source={bodyImg}
-                  style={[
-                    StyleSheet.absoluteFill,
-                    { width: FIG_W, height: FIG_H, transform: [{ scaleX: -1 }] },
-                    backImgStyle,
-                  ]}
-                  resizeMode="contain"
-                  accessibilityIgnoresInvertColors
-                />
-                <Animated.Image
-                  source={bodyImg}
-                  style={[StyleSheet.absoluteFill, { width: FIG_W, height: FIG_H }, frontImgStyle]}
-                  resizeMode="contain"
-                  accessibilityIgnoresInvertColors
-                />
-              </Animated.View>
-
-              {/* Scan line sweep (front-anchored, fades while rotating) */}
-              <Animated.View
-                pointerEvents="none"
-                style={[
-                  {
-                    position: "absolute",
-                    left: FIG_W * 0.14,
-                    width: FIG_W * 0.72,
-                    height: 2,
-                  },
-                  scanStyle,
-                ]}
-              >
-                <LinearGradient
-                  colors={["transparent", "rgba(91,168,255,0.85)", "transparent"]}
-                  start={{ x: 0, y: 0.5 }}
-                  end={{ x: 1, y: 0.5 }}
-                  style={{ flex: 1, borderRadius: 2 }}
-                />
-              </Animated.View>
-            </View>
-
-            {/* Top-corner live tag (medical-HUD touch) */}
-            <View
-              style={[styles.liveTag, { backgroundColor: c.surface, borderColor: c.border }]}
+      <GestureDetector gesture={pan}>
+        <View style={[styles.stage, { width: FIG_W, height: STAGE_H }]}>
+          <View style={{ width: FIG_W, height: FIG_H }}>
+            {/* Soft glow behind the body (core + feet contact) */}
+            <Svg
+              width={FIG_W}
+              height={FIG_H}
+              style={StyleSheet.absoluteFill}
               pointerEvents="none"
             >
-              <View style={styles.liveDot} />
-              <Text style={[styles.liveText, { color: c.secondary }]}>LIVE</Text>
-            </View>
+              <Defs>
+                <RadialGradient id={coreId} cx="50%" cy="50%" r="50%">
+                  <Stop offset="0%" stopColor={TWIN.core} stopOpacity={0.85} />
+                  <Stop offset="45%" stopColor={TWIN.blue} stopOpacity={0.4} />
+                  <Stop offset="100%" stopColor={TWIN.blue} stopOpacity={0} />
+                </RadialGradient>
+                <RadialGradient id={feetId} cx="50%" cy="50%" r="50%">
+                  <Stop
+                    offset="0%"
+                    stopColor={warmFeet ? TWIN.warn : TWIN.blue}
+                    stopOpacity={0.34}
+                  />
+                  <Stop
+                    offset="100%"
+                    stopColor={warmFeet ? TWIN.warn : TWIN.blue}
+                    stopOpacity={0}
+                  />
+                </RadialGradient>
+              </Defs>
 
-            {/* Drag-to-rotate hint — fades on first gesture */}
-            <Animated.View style={[styles.rotateHint, hintStyle]} pointerEvents="none">
-              <Feather name="chevron-left" size={11} color={TWIN.blue} />
-              <Text style={styles.rotateHintText}>drehen</Text>
-              <Feather name="chevron-right" size={11} color={TWIN.blue} />
+              {/* Core glow behind the chest — score-driven */}
+              <AnimatedCircle
+                cx={FIG_W / 2}
+                cy={FIG_H * 0.33}
+                r={FIG_W * 0.46}
+                fill={`url(#${coreId})`}
+                animatedProps={coreProps}
+              />
+
+              {/* Feet contact glow */}
+              <Ellipse
+                cx={FIG_W / 2}
+                cy={FIG_H * 0.985}
+                rx={FIG_W * 0.3}
+                ry={FIG_H * 0.03}
+                fill={`url(#${feetId})`}
+              />
+            </Svg>
+
+            {/* Rotating body — front + mirrored back, crossfaded at edges */}
+            <Animated.View style={[StyleSheet.absoluteFill, figureStyle]} pointerEvents="none">
+              <Animated.Image
+                source={bodyImg}
+                style={[
+                  StyleSheet.absoluteFill,
+                  { width: FIG_W, height: FIG_H, transform: [{ scaleX: -1 }] },
+                  backImgStyle,
+                ]}
+                resizeMode="contain"
+                accessibilityIgnoresInvertColors
+              />
+              <Animated.Image
+                source={bodyImg}
+                style={[StyleSheet.absoluteFill, { width: FIG_W, height: FIG_H }, frontImgStyle]}
+                resizeMode="contain"
+                accessibilityIgnoresInvertColors
+              />
+            </Animated.View>
+
+            {/* Scan line sweep (front-anchored, fades while rotating) */}
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                {
+                  position: "absolute",
+                  left: FIG_W * 0.14,
+                  width: FIG_W * 0.72,
+                  height: 2,
+                },
+                scanStyle,
+              ]}
+            >
+              <LinearGradient
+                colors={["transparent", "rgba(91,168,255,0.85)", "transparent"]}
+                start={{ x: 0, y: 0.5 }}
+                end={{ x: 1, y: 0.5 }}
+                style={{ flex: 1, borderRadius: 2 }}
+              />
             </Animated.View>
           </View>
-        </GestureDetector>
 
-        {/* ── RIGHT: pillar influence cards (what's affecting the body now) ── */}
-        <View style={styles.cardsCol}>
-          <Text style={[styles.cardsEyebrow, { color: c.tertiary }]}>WAS WIRKT GERADE</Text>
-          {ORDERED.map((pk, i) => (
-            <InfluenceCard
-              key={pk}
-              zone={zones[pk]}
-              score={pillarScores[pk] ?? 0}
-              isLimiting={limitingPillar === pk}
-              isWarn={warning && limitingPillar === pk}
-              reduce={reduce}
-              index={i}
-            />
-          ))}
-        </View>
-      </View>
-    </View>
-  );
-}
-
-// ──────────────────────────────────────────────────────────────────────────
-// Influence card — a small field beside the body explaining one pillar's
-// current influence. Monochrome by default; the limiting / overload pillar
-// carries a single scoped accent dot + hairline.
-// ──────────────────────────────────────────────────────────────────────────
-function InfluenceCard({
-  zone,
-  score,
-  isLimiting,
-  isWarn,
-  reduce,
-  index,
-}: {
-  zone: TwinZoneDetail;
-  score: number;
-  isLimiting: boolean;
-  isWarn: boolean;
-  reduce: boolean;
-  index: number;
-}) {
-  const c = useColors();
-  const accent = isWarn ? TWIN.warn : isLimiting ? TWIN.orange : null;
-
-  return (
-    <Animated.View entering={reduce ? undefined : FadeIn.duration(360).delay(index * 60)}>
-      <Pressable
-        onPress={() => {
-          tapFeedback();
-          router.push(zone.route as never);
-        }}
-        onPressIn={tapFeedback}
-        accessibilityRole="button"
-        accessibilityLabel={`${zone.label} — ${Math.round(score)} von 100, öffnen`}
-        style={({ pressed }) => [
-          styles.card,
-          {
-            backgroundColor: c.surface,
-            borderColor: accent ? `${accent}66` : c.border,
-            opacity: pressed ? 0.82 : 1,
-          },
-        ]}
-      >
-        <View style={styles.cardHead}>
-          <View style={[styles.cardIcon, { backgroundColor: c.surfaceSunken }]}>
-            <Feather
-              name={ZONE_ICON[zone.pillar]}
-              size={12}
-              color={accent ?? c.secondary}
-            />
-          </View>
-          <Text style={[styles.cardLabel, { color: c.ink }]} numberOfLines={1}>
-            {zone.label}
-          </Text>
-          <Text style={[styles.cardScore, { color: accent ?? c.tertiary }]}>
-            {Math.round(score)}
-          </Text>
-        </View>
-
-        <View style={styles.cardStateRow}>
-          {accent ? <View style={[styles.cardDot, { backgroundColor: accent }]} /> : null}
-          <Text
-            style={[styles.cardState, { color: accent ?? c.secondary }]}
-            numberOfLines={1}
+          {/* Top-corner live tag (medical-HUD touch) */}
+          <View
+            style={[styles.liveTag, { backgroundColor: c.surface, borderColor: c.border }]}
+            pointerEvents="none"
           >
-            {zone.state}
-          </Text>
-        </View>
+            <View style={styles.liveDot} />
+            <Text style={[styles.liveText, { color: c.secondary }]}>LIVE</Text>
+          </View>
 
-        <Text style={[styles.cardInfluence, { color: c.tertiary }]} numberOfLines={2}>
-          {zone.influence}
-        </Text>
-      </Pressable>
-    </Animated.View>
+          {/* Drag-to-rotate hint — fades on first gesture */}
+          <Animated.View style={[styles.rotateHint, hintStyle]} pointerEvents="none">
+            <Feather name="chevron-left" size={11} color={TWIN.blue} />
+            <Text style={styles.rotateHintText}>drehen</Text>
+            <Feather name="chevron-right" size={11} color={TWIN.blue} />
+          </Animated.View>
+        </View>
+      </GestureDetector>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: {
     width: "100%",
+    alignItems: "center",
   },
-  heroRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 14,
-  },
-  // Clean transparent stage — body on the left, drag to rotate.
+  // Clean transparent stage — centred body, drag to rotate.
   stage: {
     alignItems: "center",
     justifyContent: "flex-start",
@@ -559,59 +420,5 @@ const styles = StyleSheet.create({
     fontSize: 10,
     letterSpacing: 0.6,
     color: TWIN.blue,
-  },
-  // ── Influence cards column ──
-  cardsCol: {
-    flex: 1,
-    gap: 8,
-  },
-  cardsEyebrow: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 9.5,
-    letterSpacing: 1.3,
-    marginBottom: 2,
-  },
-  card: {
-    borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 11,
-    paddingVertical: 9,
-    gap: 5,
-  },
-  cardHead: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 7,
-  },
-  cardIcon: {
-    width: 22,
-    height: 22,
-    borderRadius: 7,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  cardLabel: {
-    flex: 1,
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 13,
-  },
-  cardScore: {
-    fontFamily: "Inter_700Bold",
-    fontSize: 14,
-  },
-  cardStateRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-  },
-  cardDot: { width: 6, height: 6, borderRadius: 3 },
-  cardState: {
-    fontFamily: "Inter_500Medium",
-    fontSize: 11,
-  },
-  cardInfluence: {
-    fontFamily: "Inter_400Regular",
-    fontSize: 11.5,
-    lineHeight: 16,
   },
 });

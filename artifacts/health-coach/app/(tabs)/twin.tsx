@@ -35,7 +35,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AskYourTwinCard } from "@/components/twin/AskYourTwinCard";
 import { TwinCoachBottomSheet } from "@/components/twin/TwinCoachBottomSheet";
-import { DigitalTwinBody } from "@/components/DigitalTwinBody";
+import { PillarInfluenceCards } from "@/components/twin/PillarInfluenceCards";
+import { DigitalTwinBody3D } from "@/components/DigitalTwinBody3D";
 import { tapFeedback, withAlpha } from "@/components/ui";
 import { COACH_NAME } from "@/constants/coach";
 import { useFoodLoop } from "@/context/FoodLoopContext";
@@ -1055,14 +1056,11 @@ function HomeTab({
       showsVerticalScrollIndicator={false}
       contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 60, gap: 16 }}
     >
-      {/* Body showcase — the centered hero; nothing overlaps it */}
+      {/* Body showcase — the real 3D twin is the centered hero; nothing overlaps it */}
       <View style={{ width: "100%" }}>
-        <DigitalTwinBody
+        <DigitalTwinBody3D
           score={score.total}
-          pillarScores={pillarScores}
-          limitingPillar={limitingPillar}
           warning={status.key === "Overloaded"}
-          zones={twinZones}
           body={{
             heightCm: healthProfile.body.heightCm,
             weightKg: healthProfile.body.weightKg,
@@ -1071,6 +1069,14 @@ function HomeTab({
           }}
         />
       </View>
+
+      {/* Pillar influence readouts — sit directly UNDER the body */}
+      <PillarInfluenceCards
+        zones={twinZones}
+        pillarScores={pillarScores}
+        limitingPillar={limitingPillar}
+        warning={status.key === "Overloaded"}
+      />
 
       {/* AI Coach card — visual bridge between the body and the chat */}
       <AskYourTwinCard
