@@ -256,6 +256,10 @@ interface FoodLoopState {
   setLeaderboardOptIn: (v: boolean) => void;
   rpi: RpiBreakdown;
   checkin: DailyCheckin | null;
+  // Set briefly when a pending Apple Watch Quick Check-in is consumed, so the
+  // Today screen can confirm the wrist input landed and show the score delta.
+  watchCheckin: { at: number; scoreBefore: number; scoreDelta: number } | null;
+  clearWatchCheckin: () => void;
   loggedMeals: LoggedMeal[];
   foodLogs: FoodLog[];
   mealPlanLogs: MealPlanLog[];
@@ -554,6 +558,9 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   // All consumers must guard on status === "ready" before using the data.
   const weather = useWeather(weatherCoords);
   const [checkin, setCheckin] = useState<DailyCheckin | null>(null);
+  const [watchCheckin, setWatchCheckin] = useState<
+    { at: number; scoreBefore: number; scoreDelta: number } | null
+  >(null);
   const [loggedMeals, setLoggedMeals] = useState<LoggedMeal[]>([]);
   const [foodLogs, setFoodLogs] = useState<FoodLog[]>([]);
   const [mealPlanLogs, setMealPlanLogs] = useState<MealPlanLog[]>([]);
@@ -778,6 +785,30 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     () => computeScore(today, baseHistory.slice(0, -1), scoreImpact.perPillar),
     [today, baseHistory, scoreImpact],
   );
+
+  // Latest score total kept in a ref so applyPendingWatchCheckin can read the
+  // pre-check-in value without re-registering its AppState listener on every
+  // recompute.
+  const scoreTotalRef = useRef(score.total);
+  useEffect(() => {
+    scoreTotalRef.current = score.total;
+  }, [score.total]);
+
+  // After a Watch check-in is applied the score recomputes on the next render;
+  // fold the resulting delta into the watchCheckin flag so the Today screen can
+  // animate it. Frozen after a short window so unrelated later recomputes don't
+  // retroactively rewrite the wrist-input delta.
+  useEffect(() => {
+    setWatchCheckin((prev) => {
+      if (!prev) return prev;
+      if (Date.now() - prev.at > 8000) return prev;
+      const delta = Math.round(score.total - prev.scoreBefore);
+      if (delta === prev.scoreDelta) return prev;
+      return { ...prev, scoreDelta: delta };
+    });
+  }, [score.total]);
+
+  const clearWatchCheckin = useCallback(() => setWatchCheckin(null), []);
 
   // Dezente System-Rückmeldung: nach einem Recompute (Check-in, Logging,
   // abgeschlossenes Protokoll …) wird der neue Score kurz quittiert. Der erste
@@ -1305,6 +1336,10 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     const next = mergePendingWatchCheckin(pending, checkin, todayDate);
     setCheckin(next);
     persist({ checkin: next });
+    // Snapshot the pre-check-in score so the Today screen can confirm the wrist
+    // input landed and animate the resulting delta. The actual delta is folded
+    // in by the score-watching effect once the recompute settles.
+    setWatchCheckin({ at: next.at, scoreBefore: scoreTotalRef.current, scoreDelta: 0 });
     showToast({
       message: "Check-in von der Apple Watch übernommen",
       icon: "watch",
@@ -3035,6 +3070,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     setLeaderboardOptIn,
     rpi,
     checkin,
+    watchCheckin,
+    clearWatchCheckin,
     loggedMeals,
     foodLogs,
     mealPlanLogs,

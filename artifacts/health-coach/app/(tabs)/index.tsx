@@ -15,6 +15,7 @@ import { LogoMark } from "@/components/Logo";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { tapFeedback } from "@/components/ui";
 import { CoachMark } from "@/components/CoachMark";
+import { WatchCheckinBanner } from "@/components/WatchCheckinBanner";
 import { InfoIcon } from "@/components/GlossarySheet";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { getGlossaryEntry } from "@/lib/glossary";
@@ -338,6 +339,9 @@ export default function HomeScreen() {
             ))}
           </View>
         </Pressable>
+
+        {/* ── Apple-Watch-Check-in-Bestätigung (kurz, selbst ausblendend) ── */}
+        <WatchCheckinBanner />
 
         {/* ── Mini-Recap (shown once after first score is computed) ── */}
         <MiniRecap />
