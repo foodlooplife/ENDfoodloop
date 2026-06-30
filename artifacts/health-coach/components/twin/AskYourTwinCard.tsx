@@ -18,7 +18,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import Animated, { FadeIn } from "react-native-reanimated";
+import Animated, { FadeIn, useReducedMotion } from "react-native-reanimated";
 
 import { tapFeedback } from "@/components/ui";
 import type { PillarKey } from "@/lib/types";
@@ -93,6 +93,7 @@ export function AskYourTwinCard({
   onAsk,
 }: AskYourTwinCardProps) {
   const [input, setInput] = useState("");
+  const reduced = useReducedMotion();
 
   const questions = [
     ...BASE_Q,
@@ -112,7 +113,7 @@ export function AskYourTwinCard({
   }
 
   return (
-    <Animated.View entering={FadeIn.duration(500)} style={styles.card}>
+    <Animated.View entering={reduced ? undefined : FadeIn.duration(500)} style={styles.card}>
       {/* ── Header ── */}
       <View style={styles.header}>
         <View style={styles.dot} />

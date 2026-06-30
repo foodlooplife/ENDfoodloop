@@ -33,7 +33,11 @@ import Animated, {
   Easing,
   runOnJS,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
+  withDelay,
+  withRepeat,
+  withSequence,
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -328,22 +332,49 @@ function MsgBubble({
   );
 }
 
-// ── Typing indicator ──────────────────────────────────────────────────────
+// ── Typing indicator (animated pulse, respects useReducedMotion) ──────────
 function TypingDots() {
+  const reduced = useReducedMotion();
+  const d0 = useSharedValue(0.35);
+  const d1 = useSharedValue(0.35);
+  const d2 = useSharedValue(0.35);
+
+  React.useEffect(() => {
+    if (reduced) return;
+    const pulse = (sv: typeof d0, delay: number) => {
+      sv.value = withDelay(
+        delay,
+        withRepeat(
+          withSequence(
+            withTiming(1, { duration: 380, easing: Easing.out(Easing.quad) }),
+            withTiming(0.35, { duration: 380, easing: Easing.in(Easing.quad) }),
+          ),
+          -1,
+          false,
+        ),
+      );
+    };
+    pulse(d0, 0);
+    pulse(d1, 180);
+    pulse(d2, 360);
+  }, [reduced]);
+
+  const s0 = useAnimatedStyle(() => ({ opacity: d0.value }));
+  const s1 = useAnimatedStyle(() => ({ opacity: d1.value }));
+  const s2 = useAnimatedStyle(() => ({ opacity: d2.value }));
+
+  const dotBase = {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: G.blue,
+  } as const;
+
   return (
     <View style={{ flexDirection: "row", gap: 5, marginBottom: 7 }}>
-      {[0.42, 0.62, 0.82].map((op, i) => (
-        <View
-          key={i}
-          style={{
-            width: 6,
-            height: 6,
-            borderRadius: 3,
-            backgroundColor: G.blue,
-            opacity: op,
-          }}
-        />
-      ))}
+      <Animated.View style={[dotBase, reduced ? { opacity: 0.6 } : s0]} />
+      <Animated.View style={[dotBase, reduced ? { opacity: 0.6 } : s1]} />
+      <Animated.View style={[dotBase, reduced ? { opacity: 0.6 } : s2]} />
     </View>
   );
 }

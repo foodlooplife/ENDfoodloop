@@ -1150,10 +1150,10 @@ export default function DigitalTwinScreen() {
         <Pressable
           onPress={() => {
             tapFeedback();
-            router.push("/(tabs)/coach" as any);
+            setCoachQuestion("");
           }}
           accessibilityRole="button"
-          accessibilityLabel="AI Coach öffnen"
+          accessibilityLabel="Zwilling befragen"
           style={({ pressed }) => ({
             flexDirection: "row",
             alignItems: "center",
@@ -1167,7 +1167,7 @@ export default function DigitalTwinScreen() {
         >
           <Feather name="message-circle" size={14} color={c.surface} />
           <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: c.surface }}>
-            AI Coach
+            Frag deinen Zwilling
           </Text>
         </Pressable>
         {hasConsent && (
