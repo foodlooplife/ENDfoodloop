@@ -452,16 +452,26 @@ function MsgBubble({
   const confColor =
     conf?.level === "High" ? G.blue : conf?.level === "Medium" ? G.confidenceMid : G.confidenceLow;
 
+  // Brief gap: loading cleared but first token not yet painted
+  const isPreStream = msg.text.length === 0 && !msg.showFeedback;
+
   return (
     <View style={styles.coachRow}>
       <View style={[styles.bubble, styles.coachBubble]}>
         {/* Response name label */}
         <Text style={styles.coachName}>{COACH_NAME}</Text>
 
-        <Text style={styles.coachTxt}>
-          {msg.text}
-          {!msg.showFeedback && msg.text.length > 0 && <StreamingCursor />}
-        </Text>
+        {isPreStream ? (
+          <View style={styles.preStreamRow}>
+            <Text style={styles.preStreamTxt}>tippt</Text>
+            <StreamingCursor />
+          </View>
+        ) : (
+          <Text style={styles.coachTxt}>
+            {msg.text}
+            {!msg.showFeedback && msg.text.length > 0 && <StreamingCursor />}
+          </Text>
+        )}
 
         {/* Confidence line */}
         {conf && (
@@ -637,6 +647,13 @@ const styles = StyleSheet.create({
     lineHeight: 21,
   },
   loadTxt: { fontFamily: "Inter_400Regular", fontSize: 12, color: G.muted },
+  preStreamRow: { flexDirection: "row", alignItems: "center", gap: 3 },
+  preStreamTxt: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 13,
+    color: G.muted,
+    fontStyle: "italic",
+  },
   confidenceRow: {
     flexDirection: "row",
     alignItems: "center",
