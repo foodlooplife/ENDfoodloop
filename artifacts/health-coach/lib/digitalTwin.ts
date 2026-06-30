@@ -398,9 +398,106 @@ export interface SimulationResult {
   disclaimer: string;
 }
 
+// ── Evidence helpers for personal scenarios ──────────────────────────────────
+
+/** Average of an array, or null if empty. */
+function avg(xs: number[]): number | null {
+  return xs.length > 0 ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
+}
+
+/**
+ * For "better_sleep" scenario: find days where sleepDuration was ≥30 min above
+ * the user's own 28-day average and compute the observed avg HRV delta vs
+ * baseline on those days. Returns { nDays, avgHrvDelta } or null when < 5 days.
+ */
+function sleepEvidence(prior: DayMetrics[]): { nDays: number; avgHrvDelta: number } | null {
+  const window = prior.slice(-28);
+  if (window.length < 7) return null;
+  const baseSleep = (avg(window.map((d) => d.sleepDuration)) ?? 420);
+  const goodDays = prior.filter((d, i) => {
+    if (i === 0 || i >= prior.length - 1) return false;
+    return d.sleepDuration >= baseSleep + 30;
+  });
+  if (goodDays.length < 5) return null;
+  const baseHrv = avg(window.map((d) => d.hrv)) ?? 0;
+  const deltas = goodDays.map((d) => d.hrv - baseHrv);
+  const avgHrvDelta = avg(deltas) ?? 0;
+  return { nDays: goodDays.length, avgHrvDelta: round(avgHrvDelta, 1) };
+}
+
+/**
+ * For "more_zone2" scenario: find weeks where the user had ≥3 moderate-load
+ * training days (25th–65th percentile of non-zero loads) and observe avg
+ * recover score vs weeks without.
+ */
+function zone2Evidence(prior: DayMetrics[]): { nWeeks: number; recoverDelta: number } | null {
+  const nonZeroLoads = prior.map((d) => d.trainingLoad).filter((v) => v > 0).sort((a, b) => a - b);
+  if (nonZeroLoads.length < 10) return null;
+  const lo = nonZeroLoads[Math.floor(nonZeroLoads.length * 0.25)];
+  const hi = nonZeroLoads[Math.floor(nonZeroLoads.length * 0.65)];
+  const weeks: DayMetrics[][] = [];
+  for (let i = 0; i + 7 <= prior.length; i += 7) weeks.push(prior.slice(i, i + 7));
+  const goodWeeks = weeks.filter((w) => w.filter((d) => d.trainingLoad >= lo && d.trainingLoad <= hi).length >= 3);
+  const badWeeks = weeks.filter((w) => w.filter((d) => d.trainingLoad >= lo && d.trainingLoad <= hi).length < 2);
+  if (goodWeeks.length < 2 || badWeeks.length < 1) return null;
+  const goodHrv = avg(goodWeeks.flat().map((d) => d.hrv)) ?? 0;
+  const badHrv = avg(badWeeks.flat().map((d) => d.hrv)) ?? 0;
+  return { nWeeks: goodWeeks.length, recoverDelta: round(goodHrv - badHrv, 1) };
+}
+
+/**
+ * For "less_stress" scenario: find days where stress was ≤ personal 30th
+ * percentile and observe avg mind/mood score vs high-stress days.
+ */
+function stressEvidence(prior: DayMetrics[]): { nDays: number; moodDelta: number } | null {
+  const stressVals = [...prior.map((d) => d.stress)].sort((a, b) => a - b);
+  if (stressVals.length < 10) return null;
+  const lowThreshold = stressVals[Math.floor(stressVals.length * 0.30)];
+  const highThreshold = stressVals[Math.floor(stressVals.length * 0.70)];
+  const lowDays = prior.filter((d) => d.stress <= lowThreshold);
+  const highDays = prior.filter((d) => d.stress >= highThreshold);
+  if (lowDays.length < 5 || highDays.length < 5) return null;
+  const lowMood = avg(lowDays.map((d) => d.mood)) ?? 0;
+  const highMood = avg(highDays.map((d) => d.mood)) ?? 0;
+  return { nDays: lowDays.length, moodDelta: round(lowMood - highMood, 1) };
+}
+
+/**
+ * For "more_protein" scenario: compare soreness on high-protein vs low-protein
+ * days.
+ */
+function proteinEvidence(prior: DayMetrics[]): { nDays: number; sorenessDelta: number } | null {
+  const goodDays = prior.filter((d) => d.protein >= (d.proteinTarget ?? 130) * 0.9);
+  const badDays = prior.filter((d) => d.protein < (d.proteinTarget ?? 130) * 0.8);
+  if (goodDays.length < 5 || badDays.length < 3) return null;
+  const goodSoreness = avg(goodDays.map((d) => d.soreness)) ?? 0;
+  const badSoreness = avg(badDays.map((d) => d.soreness)) ?? 0;
+  return { nDays: goodDays.length, sorenessDelta: round(badSoreness - goodSoreness, 1) };
+}
+
+/**
+ * For "more_recovery" scenario: compare HRV on days following a low-load rest
+ * day (<= 20% of personal max load) vs days following high-load days.
+ */
+function recoveryEvidence(prior: DayMetrics[]): { nDays: number; hrvDelta: number } | null {
+  const maxLoad = Math.max(...prior.map((d) => d.trainingLoad), 1);
+  const restThreshold = maxLoad * 0.2;
+  const afterRest: number[] = [];
+  const afterHard: number[] = [];
+  for (let i = 1; i < prior.length - 1; i++) {
+    if (prior[i - 1].trainingLoad <= restThreshold) afterRest.push(prior[i].hrv);
+    if (prior[i - 1].trainingLoad > maxLoad * 0.7) afterHard.push(prior[i].hrv);
+  }
+  if (afterRest.length < 5 || afterHard.length < 3) return null;
+  const restHrv = avg(afterRest) ?? 0;
+  const hardHrv = avg(afterHard) ?? 0;
+  return { nDays: afterRest.length, hrvDelta: round(restHrv - hardHrv, 1) };
+}
+
 export function computeSimulation(
   scenario: SimulationScenario,
   score: ScoreResult,
+  hist?: DayMetrics[],
 ): SimulationResult {
   const recoverScore = score.pillars.recover.score;
   const moveScore = score.pillars.move.score;
@@ -414,6 +511,20 @@ export function computeSimulation(
     mind: clamp(100 - mindScore, 0, 55),
   };
 
+  // Prior history (today excluded per contract) used for evidence enrichment
+  const prior = hist && hist.length > 1 ? hist.slice(0, -1) : [];
+  const hasHistory = prior.length >= 14;
+
+  // ── Gather personal evidence ───────────────────────────────────────────────
+  const sleepEv = hasHistory ? sleepEvidence(prior) : null;
+  const zone2Ev = hasHistory ? zone2Evidence(prior) : null;
+  const stressEv = hasHistory ? stressEvidence(prior) : null;
+  const proteinEv = hasHistory ? proteinEvidence(prior) : null;
+  const recoveryEv = hasHistory ? recoveryEvidence(prior) : null;
+
+  const GENERIC_DISCLAIMER =
+    "Basierend auf deinen bisherigen Daten könnte diese Änderung deinen Score positiv beeinflussen — individuelle Effekte variieren.";
+
   const SCENARIOS: Record<SimulationScenario, Omit<SimulationResult, "scenario">> = {
     better_sleep: {
       label: "Besser schlafen +30 Min",
@@ -425,10 +536,12 @@ export function computeSimulation(
         fuel: 0,
         mind: round(clamp(deficit.mind * 0.14 + 1, 1, 7)),
       },
-      description:
-        "30 Minuten mehr Schlaf pro Nacht erhöhen über 7 Tage die HRV, senken den Ruhepuls und verbessern die kognitive Leistung messbar.",
-      disclaimer:
-        "Basierend auf deinen bisherigen Daten könnte diese Änderung deinen Score positiv beeinflussen — individuelle Effekte variieren.",
+      description: sleepEv && sleepEv.avgHrvDelta > 1
+        ? `An deinen ${sleepEv.nDays} Tagen mit ≥30 Min mehr Schlaf als üblich war deine HRV im Schnitt +${sleepEv.avgHrvDelta} ms höher — ein messbarer Erholungsgewinn aus deiner eigenen History.`
+        : "30 Minuten mehr Schlaf pro Nacht erhöhen über 7 Tage die HRV, senken den Ruhepuls und verbessern die kognitive Leistung messbar.",
+      disclaimer: sleepEv
+        ? `Prognose aus ${sleepEv.nDays} Vergleichstagen in deiner History — individuelle Effekte variieren.`
+        : GENERIC_DISCLAIMER,
     },
     more_zone2: {
       label: "Mehr Zone 2 (+3×/Woche)",
@@ -440,10 +553,12 @@ export function computeSimulation(
         fuel: round(clamp(deficit.fuel * 0.05, 0, 3)),
         mind: round(clamp(deficit.mind * 0.1, 0, 5)),
       },
-      description:
-        "Dreimal wöchentlich 35–45 Minuten Zone 2 verbessert die Fettoxidation, hebt die aerobe Basis und reduziert die Herzfrequenzvariabilität-Ruhepuls-Spannung.",
-      disclaimer:
-        "Basierend auf deinen bisherigen Daten könnte diese Änderung deinen Score positiv beeinflussen — individuelle Effekte variieren.",
+      description: zone2Ev && zone2Ev.recoverDelta > 1
+        ? `In deinen ${zone2Ev.nWeeks} Wochen mit ≥3 moderaten Trainingstagen war deine HRV im Schnitt +${zone2Ev.recoverDelta} ms höher als in wenig aktiven Wochen — aus deiner eigenen Datenbasis.`
+        : "Dreimal wöchentlich 35–45 Minuten Zone 2 verbessert die Fettoxidation, hebt die aerobe Basis und reduziert die Herzfrequenzvariabilität-Ruhepuls-Spannung.",
+      disclaimer: zone2Ev
+        ? `Prognose aus ${zone2Ev.nWeeks} Vergleichswochen in deiner History — individuelle Effekte variieren.`
+        : GENERIC_DISCLAIMER,
     },
     less_stress: {
       label: "Stress reduzieren",
@@ -455,10 +570,12 @@ export function computeSimulation(
         fuel: 0,
         mind: round(clamp(deficit.mind * 0.42 + 4, 4, 22)),
       },
-      description:
-        "Chronisch erhöhter Stress dämpft HRV, stört Schlafphasen und senkt Fokus. Tägliche 8-minütige Atemarbeit zeigt in Studien signifikante Kortisolreduktion.",
-      disclaimer:
-        "Basierend auf deinen bisherigen Daten könnte diese Änderung deinen Score positiv beeinflussen — individuelle Effekte variieren.",
+      description: stressEv && stressEv.moodDelta > 0.2
+        ? `An deinen ${stressEv.nDays} Low-Stress-Tagen war dein Mood-Score Ø +${stressEv.moodDelta} Punkte höher als an stressreichen Tagen — ein persönlicher Beleg aus deiner History.`
+        : "Chronisch erhöhter Stress dämpft HRV, stört Schlafphasen und senkt Fokus. Tägliche 8-minütige Atemarbeit zeigt in Studien signifikante Kortisolreduktion.",
+      disclaimer: stressEv
+        ? `Prognose aus ${stressEv.nDays} Vergleichstagen in deiner History — individuelle Effekte variieren.`
+        : GENERIC_DISCLAIMER,
     },
     more_protein: {
       label: "Mehr Protein (+20 g/Tag)",
@@ -470,10 +587,12 @@ export function computeSimulation(
         fuel: round(clamp(deficit.fuel * 0.30 + 3, 3, 16)),
         mind: 0,
       },
-      description:
-        "Ausreichend Protein (1,6–2,2 g/kg) beschleunigt die Muskelregeneration, verbessert den Schlaf und stabilisiert den Blutzucker über den Tag.",
-      disclaimer:
-        "Basierend auf deinen bisherigen Daten könnte diese Änderung deinen Score positiv beeinflussen — individuelle Effekte variieren.",
+      description: proteinEv && proteinEv.sorenessDelta > 0.2
+        ? `An deinen ${proteinEv.nDays} Tagen mit ausreichend Protein (≥90 % Ziel) war dein Muskelkater Ø ${proteinEv.sorenessDelta} Punkte niedriger als an eiweißarmen Tagen — aus deiner eigenen History.`
+        : "Ausreichend Protein (1,6–2,2 g/kg) beschleunigt die Muskelregeneration, verbessert den Schlaf und stabilisiert den Blutzucker über den Tag.",
+      disclaimer: proteinEv
+        ? `Prognose aus ${proteinEv.nDays} Vergleichstagen in deiner History — individuelle Effekte variieren.`
+        : GENERIC_DISCLAIMER,
     },
     more_recovery: {
       label: "Mehr aktive Erholung",
@@ -485,10 +604,12 @@ export function computeSimulation(
         fuel: 0,
         mind: round(clamp(deficit.mind * 0.12 + 1, 1, 6)),
       },
-      description:
-        "Ein dedizierter Erholungstag pro Woche (Sauna, Mobility, NSDR) baut Schlafschuld ab, hebt HRV und setzt die Trainingsadaptation in Gang.",
-      disclaimer:
-        "Basierend auf deinen bisherigen Daten könnte diese Änderung deinen Score positiv beeinflussen — individuelle Effekte variieren.",
+      description: recoveryEv && recoveryEv.hrvDelta > 1
+        ? `An den ${recoveryEv.nDays} Tagen nach einem Erholungstag in deiner History war deine HRV im Schnitt +${recoveryEv.hrvDelta} ms höher als nach intensiven Einheiten.`
+        : "Ein dedizierter Erholungstag pro Woche (Sauna, Mobility, NSDR) baut Schlafschuld ab, hebt HRV und setzt die Trainingsadaptation in Gang.",
+      disclaimer: recoveryEv
+        ? `Prognose aus ${recoveryEv.nDays} Vergleichstagen in deiner History — individuelle Effekte variieren.`
+        : GENERIC_DISCLAIMER,
     },
     longevity_routine: {
       label: "Longevity-Routine",
@@ -502,8 +623,9 @@ export function computeSimulation(
       },
       description:
         "Die Longevity-Routine kombiniert Kraft, Zone 2, Proteinstrategie, Schlafhygiene und tägliche Mindfulness zu einem ganzheitlichen Langzeitprogramm.",
-      disclaimer:
-        "Basierend auf deinen bisherigen Daten könnte diese Routine deinen Score über 4–6 Wochen positiv beeinflussen — individuelle Effekte variieren.",
+      disclaimer: hasHistory
+        ? `Schätzung aus ${prior.length} Tagen deiner History — individuelle Effekte über 4–6 Wochen variieren.`
+        : "Basierend auf deinen bisherigen Daten könnte diese Routine deinen Score über 4–6 Wochen positiv beeinflussen — individuelle Effekte variieren.",
     },
   };
 

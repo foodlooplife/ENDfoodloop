@@ -193,24 +193,79 @@ export async function incrementPatternNegative(
   return next;
 }
 
+// ── Per-pattern POSITIVE feedback (Memory tab "Stimmt") ──────────────────────
+//
+// Symmetric to the negative counter. Each tap on "Stimmt" on a pattern card
+// increments the positive counter. Confirmed patterns get source "user_confirmed"
+// and display with elevated confidence in the Memory tab.
+
+const PATTERN_POSITIVE_KEY = "loopy_pattern_pos_v1";
+
+export type PatternPositiveMap = Record<string, number>; // patternId → positive tap count
+
+export async function loadPatternPositiveCounts(
+  consents: ConsentBlock[],
+): Promise<PatternPositiveMap> {
+  if (!digitalTwinConsentGranted(consents)) return {};
+  try {
+    const raw = await AsyncStorage.getItem(PATTERN_POSITIVE_KEY);
+    if (!raw) return {};
+    return JSON.parse(raw) as PatternPositiveMap;
+  } catch {
+    return {};
+  }
+}
+
+export async function incrementPatternPositive(
+  patternId: string,
+  consents: ConsentBlock[],
+): Promise<PatternPositiveMap> {
+  if (!digitalTwinConsentGranted(consents)) return {};
+  const current = await loadPatternPositiveCounts(consents);
+  const next: PatternPositiveMap = { ...current, [patternId]: (current[patternId] ?? 0) + 1 };
+  try {
+    await AsyncStorage.setItem(PATTERN_POSITIVE_KEY, JSON.stringify(next));
+  } catch {
+    // silent fail
+  }
+  return next;
+}
+
 // ── Auto-generate memory items from patterns ─────────────────────────────────
 
 import type { TwinPattern } from "./twinPatterns";
 
 /**
  * Convert detected TwinPatterns into TwinMemoryItems.
- * These are labeled as "automatic" and represent what Loopy has learned.
- * Called when the Twin screen loads to refresh the memory list from patterns.
+ * Patterns confirmed by the user (positiveMap[id] >= 1) get source "user_confirmed"
+ * and their confidence is boosted to at least "Medium".
  */
-export function patternsToMemoryItems(patterns: TwinPattern[], today: string): TwinMemoryItem[] {
-  return patterns.map((p) => ({
-    id: `pattern-${p.id}`,
-    statement: p.description,
-    category: "pattern" as const,
-    confidence: p.confidence,
-    createdAt: p.first_detected_at,
-    updatedAt: today,
-    source: "automatic" as const,
-    pillars: p.related_pillars,
-  }));
+export function patternsToMemoryItems(
+  patterns: TwinPattern[],
+  today: string,
+  positiveMap: PatternPositiveMap = {},
+): TwinMemoryItem[] {
+  return patterns.map((p) => {
+    const memId = `pattern-${p.id}`;
+    const posCount = positiveMap[memId] ?? 0;
+    const isConfirmed = posCount >= 1;
+
+    // Boost confidence if user confirmed
+    let confidence = p.confidence;
+    if (isConfirmed) {
+      if (confidence === "Low") confidence = "Medium";
+      // Medium/High stay as-is (already reliable)
+    }
+
+    return {
+      id: memId,
+      statement: p.description,
+      category: "pattern" as const,
+      confidence,
+      createdAt: p.first_detected_at,
+      updatedAt: today,
+      source: isConfirmed ? ("user_confirmed" as const) : ("automatic" as const),
+      pillars: p.related_pillars,
+    };
+  });
 }

@@ -3,15 +3,23 @@
 // Deterministic, rule-based confidence scoring for Loopy responses.
 // Attaches a transparent confidence level + reason to every answer so the
 // user understands how well Loopy knows their body right now.
+//
+// The confidence level is also surfaced as a 3-dot monochrome visual signal
+// (see ConfidenceDots in twin.tsx). The 3 fill levels map 1:1 to Low/Medium/High.
 
 import type { TwinPattern, PatternConfidenceLevel } from "./twinPatterns";
 
 export type ConfidenceLevel = "Low" | "Medium" | "High";
 
+/** Number of filled dots (1–3) for a 3-step monochrome confidence display. */
+export type ConfidenceDotsCount = 1 | 2 | 3;
+
 export interface ResponseConfidence {
   level: ConfidenceLevel;
   reason: string; // German, short (≤ 70 chars)
   label: string; // German display label
+  /** How many of the 3 visual dots should be filled. */
+  dotsCount: ConfidenceDotsCount;
 }
 
 /**
@@ -32,6 +40,7 @@ export function getResponseConfidence(
       level: "High",
       label: "Hohe Konfidenz",
       reason: `${historyDays} Tage Verlauf, ${patterns.filter((p) => p.confidence === "High").length} gesicherte Muster`,
+      dotsCount: 3,
     };
   }
 
@@ -44,6 +53,7 @@ export function getResponseConfidence(
       reason: highPatterns > 0
         ? `${historyDays} Tage Verlauf, ${highPatterns} Muster erkannt`
         : `${historyDays} Tage Verlauf — mehr Daten verbessern die Genauigkeit`,
+      dotsCount: 2,
     };
   }
 
@@ -55,6 +65,7 @@ export function getResponseConfidence(
       historyDays < 14
         ? `Erst ${historyDays} Tage Verlauf — Loopy braucht mehr Zeit`
         : "Mehr Check-ins und Logging verbessern die Genauigkeit",
+    dotsCount: 1,
   };
 }
 
@@ -70,4 +81,20 @@ export function confidenceLevelLabel(level: ConfidenceLevel): string {
     case "Medium": return "Mittel";
     case "Low": return "Niedrig";
   }
+}
+
+/** Map a PatternConfidenceLevel to a ConfidenceDotsCount. */
+export function patternToDotsCount(level: PatternConfidenceLevel): ConfidenceDotsCount {
+  switch (level) {
+    case "High": return 3;
+    case "Medium": return 2;
+    case "Low": return 1;
+  }
+}
+
+/** Map a German display confidence label to a ConfidenceDotsCount. */
+export function displayLabelToDotsCount(label: string): ConfidenceDotsCount {
+  if (label === "Hoch") return 3;
+  if (label === "Mittel") return 2;
+  return 1;
 }

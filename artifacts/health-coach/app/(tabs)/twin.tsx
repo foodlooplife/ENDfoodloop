@@ -69,9 +69,12 @@ import {
   buildFeedbackSummary,
   loadPatternNegativeCounts,
   incrementPatternNegative,
+  loadPatternPositiveCounts,
+  incrementPatternPositive,
   type TwinMemoryItem,
   type LoopyFeedback,
   type PatternNegativeMap,
+  type PatternPositiveMap,
 } from "@/lib/twinMemory";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -126,6 +129,57 @@ const CONFIDENCE_COLOR = {
   Mittel: "g3",
   Niedrig: "g5",
 } as const;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Confidence Dots — 3-step monochrome visual signal.
+// Low = 1 filled dot, Medium = 2, High = 3. Strictly monochrome.
+// ─────────────────────────────────────────────────────────────────────────────
+function ConfidenceDots({
+  level,
+  label,
+}: {
+  level: "Low" | "Medium" | "High" | "Hoch" | "Mittel" | "Niedrig";
+  label?: string;
+}) {
+  const c = useColors();
+  const filled =
+    level === "High" || level === "Hoch" ? 3
+    : level === "Medium" || level === "Mittel" ? 2
+    : 1;
+  const displayLabel =
+    label ??
+    (level === "High" || level === "Hoch"
+      ? "Hoch"
+      : level === "Medium" || level === "Mittel"
+        ? "Mittel"
+        : "Niedrig");
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+      {[1, 2, 3].map((i) => (
+        <View
+          key={i}
+          style={{
+            width: 5,
+            height: 5,
+            borderRadius: 2.5,
+            backgroundColor: i <= filled ? c.g1 : c.border,
+          }}
+        />
+      ))}
+      <Text
+        style={{
+          fontFamily: "Inter_400Regular",
+          fontSize: 10,
+          color: c.tertiary,
+          marginLeft: 2,
+        }}
+        accessibilityLabel={`Konfidenz: ${displayLabel}`}
+      >
+        {displayLabel}
+      </Text>
+    </View>
+  );
+}
 
 const PILLAR_LABEL: Record<PillarKey, string> = {
   recover: "Recover",
@@ -438,6 +492,75 @@ function TwinAccuracySection({
         </Pressable>
       )}
 
+      {/* Stage Capabilities — unlocked vs. locked */}
+      <View style={{ gap: 6 }}>
+        <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 10, letterSpacing: 1, color: c.tertiary, marginBottom: 2 }}>
+          FREIGESCHALTETE FÄHIGKEITEN
+        </Text>
+        {accuracy.unlockedCapabilities.map((cap) => (
+          <View
+            key={cap.id}
+            style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}
+          >
+            <View style={{ marginTop: 2 }}>
+              <Feather name="check-circle" size={12} color={c.ink} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.ink }}>
+                {cap.label}
+              </Text>
+              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.secondary, lineHeight: 16 }}>
+                {cap.description}
+              </Text>
+            </View>
+          </View>
+        ))}
+        {accuracy.lockedCapabilities.length > 0 && (
+          <>
+            <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 10, letterSpacing: 1, color: c.g5, marginTop: 4, marginBottom: 2 }}>
+              NOCH GESPERRT
+            </Text>
+            {accuracy.lockedCapabilities.map((cap) => (
+              <View
+                key={cap.id}
+                style={{ flexDirection: "row", alignItems: "flex-start", gap: 8, opacity: 0.5 }}
+              >
+                <View style={{ marginTop: 2 }}>
+                  <Feather name="lock" size={12} color={c.g5} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.g4 }}>
+                    {cap.label}
+                  </Text>
+                  <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.g5, lineHeight: 16 }}>
+                    {cap.description}
+                  </Text>
+                </View>
+              </View>
+            ))}
+          </>
+        )}
+        {accuracy.stageMeta.nextStageHint && (
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 6,
+              paddingHorizontal: 10,
+              paddingVertical: 8,
+              backgroundColor: c.surfaceSunken,
+              borderRadius: 10,
+              marginTop: 4,
+            }}
+          >
+            <Feather name="arrow-up-circle" size={11} color={c.g4} />
+            <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.secondary, flex: 1, lineHeight: 16 }}>
+              {accuracy.stageMeta.nextStageHint}
+            </Text>
+          </View>
+        )}
+      </View>
+
       {/* Medical disclaimer */}
       <Text
         style={{
@@ -476,17 +599,24 @@ function MemoryTab({
   patterns,
   patternNeg,
   setPatternNeg,
+  patternPos,
+  setPatternPos,
 }: {
   onAsk: (q: string) => void;
   patterns: TwinPattern[];
   patternNeg: PatternNegativeMap;
   setPatternNeg: (m: PatternNegativeMap) => void;
+  patternPos: PatternPositiveMap;
+  setPatternPos: (m: PatternPositiveMap) => void;
 }) {
   const c = useColors();
   const { history, sources, consents } = useFoodLoop();
 
   const today = history.length > 0 ? history[history.length - 1].date : new Date().toISOString().split("T")[0];
-  const memoryItems = useMemo(() => patternsToMemoryItems(patterns, today), [patterns, today]);
+  const memoryItems = useMemo(
+    () => patternsToMemoryItems(patterns, today, patternPos),
+    [patterns, today, patternPos],
+  );
 
   // Dismissed ids persist across sessions so users can delete items
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(new Set());
@@ -514,6 +644,12 @@ function MemoryTab({
     tapFeedback();
     const next = await incrementPatternNegative(id, consents);
     setPatternNeg(next);
+  }
+
+  async function handlePatternPositive(id: string) {
+    tapFeedback();
+    const next = await incrementPatternPositive(id, consents);
+    setPatternPos(next);
   }
 
   async function clearAll() {
@@ -643,6 +779,27 @@ function MemoryTab({
                 opacity: isDisputed ? 0.45 : 1,
               }}
             >
+              {/* "Von dir bestätigt" badge when source is user_confirmed */}
+              {item.source === "user_confirmed" && !isDisputed && (
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 5,
+                    paddingHorizontal: 9,
+                    paddingVertical: 4,
+                    borderRadius: 8,
+                    backgroundColor: c.ink,
+                    alignSelf: "flex-start",
+                  }}
+                >
+                  <Feather name="check-circle" size={10} color="#fff" />
+                  <Text style={{ fontFamily: "Inter_500Medium", fontSize: 10, color: "#fff" }}>
+                    Von dir bestätigt
+                  </Text>
+                </View>
+              )}
+
               {/* "Loopy unsicher" badge when disputed */}
               {isDisputed && (
                 <View
@@ -679,20 +836,10 @@ function MemoryTab({
                   </Text>
                 </View>
                 <View style={{ flex: 1 }} />
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                  <View
-                    style={{
-                      width: 6,
-                      height: 6,
-                      borderRadius: 3,
-                      backgroundColor:
-                        item.confidence === "High" ? c.g1 : item.confidence === "Medium" ? c.g3 : c.g5,
-                    }}
-                  />
-                  <Text style={{ fontFamily: "Inter_400Regular", fontSize: 10, color: c.tertiary }}>
-                    Konfidenz: {CONF_LABEL[item.confidence] ?? item.confidence}
-                  </Text>
-                </View>
+                <ConfidenceDots
+                  level={item.confidence as "High" | "Medium" | "Low"}
+                  label={`Konfidenz: ${CONF_LABEL[item.confidence] ?? item.confidence}`}
+                />
                 <Pressable
                   onPress={() => dismissItem(item.id)}
                   accessibilityRole="button"
@@ -752,29 +899,68 @@ function MemoryTab({
                   </Text>
                 </Pressable>
 
-                {/* "Stimmt nicht" — increments per-pattern negative counter */}
-                <Pressable
-                  onPress={() => handlePatternNegative(item.id)}
-                  style={({ pressed }) => ({
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 4,
-                    paddingHorizontal: 9,
-                    paddingVertical: 4,
-                    borderRadius: 8,
-                    backgroundColor: isDisputed ? c.surfaceSunken : "transparent",
-                    borderWidth: 1,
-                    borderColor: isDisputed ? c.border : c.border,
-                    opacity: pressed ? 0.6 : 1,
-                  })}
-                  accessibilityRole="button"
-                  accessibilityLabel="Muster als unzutreffend markieren"
-                >
-                  <Feather name="thumbs-down" size={10} color={c.g5} />
-                  <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.g5 }}>
-                    Stimmt nicht{negCount > 0 ? ` (${negCount})` : ""}
-                  </Text>
-                </Pressable>
+                {/* Stimmt / Stimmt nicht — positive and negative confirmation */}
+                {(() => {
+                  const posCount = patternPos[item.id] ?? 0;
+                  const isConfirmed = posCount >= 1;
+                  return (
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                      {/* "Stimmt" — positive confirmation */}
+                      <Pressable
+                        onPress={() => handlePatternPositive(item.id)}
+                        style={({ pressed }) => ({
+                          flexDirection: "row",
+                          alignItems: "center",
+                          gap: 4,
+                          paddingHorizontal: 9,
+                          paddingVertical: 4,
+                          borderRadius: 8,
+                          backgroundColor: isConfirmed ? c.g1 : "transparent",
+                          borderWidth: 1,
+                          borderColor: isConfirmed ? c.g1 : c.border,
+                          opacity: pressed ? 0.6 : 1,
+                        })}
+                        accessibilityRole="button"
+                        accessibilityLabel="Muster bestätigen"
+                      >
+                        <Feather name="thumbs-up" size={10} color={isConfirmed ? "#fff" : c.g4} />
+                        <Text
+                          style={{
+                            fontFamily: "Inter_400Regular",
+                            fontSize: 11,
+                            color: isConfirmed ? "#fff" : c.g4,
+                          }}
+                        >
+                          Stimmt{posCount > 1 ? ` (${posCount})` : ""}
+                        </Text>
+                      </Pressable>
+
+                      {/* "Stimmt nicht" — negative counter */}
+                      <Pressable
+                        onPress={() => handlePatternNegative(item.id)}
+                        style={({ pressed }) => ({
+                          flexDirection: "row",
+                          alignItems: "center",
+                          gap: 4,
+                          paddingHorizontal: 9,
+                          paddingVertical: 4,
+                          borderRadius: 8,
+                          backgroundColor: isDisputed ? c.surfaceSunken : "transparent",
+                          borderWidth: 1,
+                          borderColor: c.border,
+                          opacity: pressed ? 0.6 : 1,
+                        })}
+                        accessibilityRole="button"
+                        accessibilityLabel="Muster als unzutreffend markieren"
+                      >
+                        <Feather name="thumbs-down" size={10} color={c.g5} />
+                        <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.g5 }}>
+                          Stimmt nicht{negCount > 0 ? ` (${negCount})` : ""}
+                        </Text>
+                      </Pressable>
+                    </View>
+                  );
+                })()}
               </View>
             </View>
           );
@@ -1510,16 +1696,19 @@ function ChangesTab() {
 // ─────────────────────────────────────────────────────────────────────────────
 function SimulationsTab() {
   const c = useColors();
-  const { score } = useFoodLoop();
+  const { score, history } = useFoodLoop();
   const [selected, setSelected] = useState<SimulationScenario | null>(null);
   const [result, setResult] = useState<SimulationResult | null>(null);
 
   function pick(sc: SimulationScenario) {
     setSelected(sc);
-    setResult(computeSimulation(sc, score));
+    setResult(computeSimulation(sc, score, history));
   }
 
-  const all = useMemo(() => ALL_SCENARIOS.map((sc) => computeSimulation(sc, score)), [score]);
+  const all = useMemo(
+    () => ALL_SCENARIOS.map((sc) => computeSimulation(sc, score, history)),
+    [score, history],
+  );
 
   return (
     <ScrollView
@@ -1717,6 +1906,12 @@ export default function DigitalTwinScreen() {
     loadPatternNegativeCounts(consents).then(setPatternNeg).catch(() => {});
   }, [consents]);
 
+  // Per-pattern positive feedback counts ("Stimmt" taps) — boosts confidence in MemoryTab
+  const [patternPos, setPatternPos] = useState<PatternPositiveMap>({});
+  useEffect(() => {
+    loadPatternPositiveCounts(consents).then(setPatternPos).catch(() => {});
+  }, [consents]);
+
   // Accuracy — computed once at root, passed to HomeTab and TwinCoachBottomSheet
   const [feedbackList, setFeedbackList] = useState<LoopyFeedback[]>([]);
   useEffect(() => {
@@ -1831,6 +2026,8 @@ export default function DigitalTwinScreen() {
                 patterns={patterns}
                 patternNeg={patternNeg}
                 setPatternNeg={setPatternNeg}
+                patternPos={patternPos}
+                setPatternPos={setPatternPos}
               />
             )}
           </View>

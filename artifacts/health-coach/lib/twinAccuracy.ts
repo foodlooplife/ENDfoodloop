@@ -23,10 +23,70 @@ import type { LoopyFeedback } from "./twinMemory";
 
 export type TwinStage = "Initial" | "Pattern" | "Adaptive" | "Predictive";
 
+export interface StageCapability {
+  id: string;
+  label: string; // German short label
+  description: string; // German, what this unlocks for the user
+  unlockedAt: TwinStage; // which stage unlocks this capability
+}
+
+/** All capabilities across stages, in display order. */
+export const STAGE_CAPABILITIES: StageCapability[] = [
+  {
+    id: "basic-status",
+    label: "Grundstatus",
+    description: "Biologischer Score, Pillar-Status und Tagesempfehlungen.",
+    unlockedAt: "Initial",
+  },
+  {
+    id: "cross-pillar",
+    label: "Pillar-Wechselwirkungen",
+    description: "Wie deine vier Säulen sich gegenseitig beeinflussen.",
+    unlockedAt: "Initial",
+  },
+  {
+    id: "what-changed",
+    label: "Was hat sich verändert",
+    description: "7/14-Tage-Vergleiche zeigen messbare Trends in deinen Metriken.",
+    unlockedAt: "Initial",
+  },
+  {
+    id: "personal-patterns",
+    label: "Persönliche Muster",
+    description: "Loopy erkennt deine persönlichen Korrelationen relativ zu deiner eigenen Baseline.",
+    unlockedAt: "Pattern",
+  },
+  {
+    id: "scenarios-generic",
+    label: "Szenarien (allgemein)",
+    description: "Was-wäre-wenn-Simulationen auf Basis deiner aktuellen Daten.",
+    unlockedAt: "Pattern",
+  },
+  {
+    id: "scenarios-personal",
+    label: "Szenarien aus deiner History",
+    description: "Prognosen aus deinen echten Vergleichstagen statt generischer Schätzung.",
+    unlockedAt: "Adaptive",
+  },
+  {
+    id: "personal-model",
+    label: "Dein persönliches Modell",
+    description: "Empfehlungen passen sich deinem einzigartigen Rhythmus und bestätigten Mustern an.",
+    unlockedAt: "Adaptive",
+  },
+  {
+    id: "tomorrow-outlook",
+    label: "Morgen-Ausblick",
+    description: "Loopy projiziert, wie sich aktuelle Trends auf morgen auswirken.",
+    unlockedAt: "Predictive",
+  },
+];
+
 export interface TwinStageMeta {
   stage: TwinStage;
   label: string; // German display label
   description: string;
+  nextStageHint: string | null; // German: what to do to reach next stage
 }
 
 export const TWIN_STAGES: Record<TwinStage, TwinStageMeta> = {
@@ -34,21 +94,25 @@ export const TWIN_STAGES: Record<TwinStage, TwinStageMeta> = {
     stage: "Initial",
     label: "Erster Kontakt",
     description: "Loopy lernt dich gerade kennen — täglich einchecken hilft.",
+    nextStageHint: "14 Tage Verlauf + Check-in-Konsistenz → Muster werden sichtbar.",
   },
   Pattern: {
     stage: "Pattern",
     label: "Muster werden sichtbar",
-    description: "Loopy erkennt erste Muster in deinen Daten.",
+    description: "Loopy erkennt erste Muster in deinen Daten, relativ zu deiner eigenen Baseline.",
+    nextStageHint: "30 Tage Verlauf + Ernährungslog + Wearable → persönliches Modell.",
   },
   Adaptive: {
     stage: "Adaptive",
     label: "Dein persönliches Modell",
-    description: "Loopy passt Empfehlungen an deinen einzigartigen Rhythmus an.",
+    description: "Loopy passt Empfehlungen und Szenarien an deinen einzigartigen Rhythmus an.",
+    nextStageHint: "60 Tage Verlauf + konstante Daten → vorausschauender Zwilling.",
   },
   Predictive: {
     stage: "Predictive",
     label: "Vorausschauender Zwilling",
-    description: "Loopy kann kommende Trends in deinen Daten frühzeitig erkennen.",
+    description: "Loopy kann kommende Trends frühzeitig erkennen und einen Morgen-Ausblick geben.",
+    nextStageHint: null,
   },
 };
 
@@ -74,6 +138,10 @@ export interface TwinAccuracy {
   completeness: DataCompleteness;
   missingSourceLabels: string[];
   patternsThisWeek: number;
+  /** Capabilities unlocked at or before the current stage. */
+  unlockedCapabilities: StageCapability[];
+  /** Capabilities locked to a future stage. */
+  lockedCapabilities: StageCapability[];
 }
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -82,6 +150,12 @@ function clamp(v: number, lo: number, hi: number): number {
 
 function mean(xs: number[]): number {
   return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0;
+}
+
+const STAGE_ORDER: TwinStage[] = ["Initial", "Pattern", "Adaptive", "Predictive"];
+
+function stageIndex(s: TwinStage): number {
+  return STAGE_ORDER.indexOf(s);
 }
 
 /**
@@ -215,9 +289,6 @@ export function computeTwinAccuracy(
   if (!hasWearable) missing.push("Wearable verbinden");
 
   // ── Patterns detected this week ──────────────────────────────────────────
-  // Based on the number of cross-pillar links with "Hoch" confidence
-  const week = history.slice(-7);
-  mean(week.map((d) => Math.abs(d.hrv - mean(week.map((x) => x.hrv)))));
   const patternsThisWeek = clamp(Math.floor(2 + (total / 100) * 5), 0, 7);
 
   // Feedback detail line
@@ -229,6 +300,15 @@ export function computeTwinAccuracy(
         : positiveCount > negativeCount
           ? `${totalCount} Rückmeldungen — überwiegend hilfreich`
           : `${totalCount} Rückmeldungen — ${negativeCount} negativ (senkt Gewichtung)`;
+
+  // ── Stage capabilities ────────────────────────────────────────────────────
+  const currentStageIdx = stageIndex(stage);
+  const unlockedCapabilities = STAGE_CAPABILITIES.filter(
+    (cap) => stageIndex(cap.unlockedAt) <= currentStageIdx,
+  );
+  const lockedCapabilities = STAGE_CAPABILITIES.filter(
+    (cap) => stageIndex(cap.unlockedAt) > currentStageIdx,
+  );
 
   return {
     score: total,
@@ -247,6 +327,8 @@ export function computeTwinAccuracy(
     completeness,
     missingSourceLabels: missing,
     patternsThisWeek,
+    unlockedCapabilities,
+    lockedCapabilities,
   };
 }
 
