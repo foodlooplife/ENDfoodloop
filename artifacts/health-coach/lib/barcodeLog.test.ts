@@ -26,9 +26,17 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 
-import { externalToFoodLog, scaleExternalFood } from "./barcodeLog.js";
+import {
+  externalToFoodLog,
+  photoToFoodLog,
+  scaleExternalFood,
+} from "./barcodeLog.js";
 import { applyActionsToDay } from "./feedbackLoop.js";
-import { lookupBarcode, type ExternalFood } from "./nutrition.js";
+import {
+  lookupBarcode,
+  type ExternalFood,
+  type PhotoFood,
+} from "./nutrition.js";
 import { computeEarnEntries, type RewardContext } from "./rewardsEngine.js";
 import { computeScore } from "./scoreEngine.js";
 import type { DayMetrics, FoodLog } from "./types.js";
@@ -52,6 +60,18 @@ const PRODUCT: ExternalFood = {
   fat: 0.2,
   fiber: 0,
   calories: 63,
+};
+
+// A meal as the photo-AI endpoint would identify it (macros for the portion).
+const PHOTO_MEAL: PhotoFood = {
+  name: "Hähnchenbrust mit Reis",
+  portion: "1 Teller",
+  protein: 45,
+  carbs: 60,
+  fat: 8,
+  fiber: 4,
+  calories: 520,
+  confidence: "high",
 };
 
 function baseDay(overrides: Partial<DayMetrics> = {}): DayMetrics {
@@ -256,6 +276,69 @@ describe("scanned barcode reaches the score & rewards (happy path)", () => {
     assert.ok(
       withLog.length > without.length,
       "logging a scan must add a reward entry that isn't there otherwise",
+    );
+  });
+});
+
+describe("photoToFoodLog — maps a photo-AI meal to a photo FoodLog", () => {
+  test("produces source 'photo' with the meal's macros unchanged", () => {
+    const payload = photoToFoodLog(PHOTO_MEAL);
+    assert.equal(payload.source, "photo");
+    assert.equal(payload.protein, 45);
+    assert.equal(payload.carbs, 60);
+    assert.equal(payload.fat, 8);
+    assert.equal(payload.fiber, 4);
+    assert.equal(payload.calories, 520);
+    assert.equal(payload.servings, 1);
+    assert.equal(payload.mealType, "Snack");
+    assert.equal(payload.name, "Hähnchenbrust mit Reis");
+  });
+});
+
+describe("photographed meal reaches the score & rewards (happy path)", () => {
+  test("the logged photo meal visibly raises the Biological Score (Fuel pillar)", () => {
+    const day = baseDay();
+    const hist = [baseDay({ date: "2026-06-27" }), day];
+    const before = computeScore(day, hist);
+
+    const log = asFoodLog(photoToFoodLog(PHOTO_MEAL));
+    const afterDay = applyActionsToDay(day, { foodLogs: [log] });
+    const afterScore = computeScore(afterDay, hist);
+
+    // The macros must actually flow into the day's Fuel inputs…
+    assert.equal(afterDay.protein, day.protein + log.protein);
+    assert.equal(afterDay.calories, day.calories + log.calories);
+    assert.equal(afterDay.fiber, day.fiber + log.fiber);
+    // …and visibly move the score (Fuel pillar up, overall up).
+    assert.ok(
+      afterScore.pillars.fuel.score > before.pillars.fuel.score,
+      `Fuel pillar should rise after a logged photo meal (was ${before.pillars.fuel.score}, now ${afterScore.pillars.fuel.score})`,
+    );
+    assert.ok(
+      afterScore.total > before.total,
+      `Total score should rise after a logged photo meal (was ${before.total}, now ${afterScore.total})`,
+    );
+  });
+
+  test("a photo FoodLog earns a 'meal' reward for the day", () => {
+    const log = asFoodLog(photoToFoodLog(PHOTO_MEAL));
+    const withLog = computeEarnEntries(rewardCtx([log]));
+    const without = computeEarnEntries(rewardCtx([]));
+
+    const mealEntries = withLog.filter((e) => e.ruleId === "meal");
+    assert.equal(
+      mealEntries.length,
+      1,
+      "a logged photo meal should produce exactly one 'meal' earn entry",
+    );
+    assert.equal(mealEntries[0]!.date, TODAY);
+    assert.ok(
+      mealEntries[0]!.points > 0,
+      "the meal reward must carry positive points",
+    );
+    assert.ok(
+      withLog.length > without.length,
+      "logging a photo meal must add a reward entry that isn't there otherwise",
     );
   });
 });

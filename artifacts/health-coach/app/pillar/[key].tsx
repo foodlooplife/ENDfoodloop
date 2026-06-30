@@ -43,7 +43,7 @@ import { ProtocolPlayer } from "@/components/ProtocolPlayer";
 import { BarcodeScanner } from "@/components/BarcodeScanner";
 import { PhotoFoodLogger } from "@/components/PhotoFoodLogger";
 import { useAuth } from "@clerk/expo";
-import { externalToFoodLog } from "@/lib/barcodeLog";
+import { externalToFoodLog, photoToFoodLog } from "@/lib/barcodeLog";
 import {
   lookupBarcode,
   searchExternalFoods,
@@ -2644,15 +2644,7 @@ function PhotoBarcodeLogger() {
     (food: PhotoFood, photoUris: string[]) => {
       tapFeedback();
       addFoodLog({
-        name: food.name,
-        mealType: "Snack",
-        servings: 1,
-        protein: food.protein,
-        carbs: food.carbs,
-        fat: food.fat,
-        fiber: food.fiber,
-        calories: food.calories,
-        source: "photo",
+        ...photoToFoodLog(food),
         photoUris: photoUris.length ? photoUris : undefined,
       });
     },

@@ -1,19 +1,21 @@
-// FoodLoop barcode → food-log mapping (pure, no React Native imports).
+// FoodLoop photo/barcode → food-log mapping (pure, no React Native imports).
 //
-// The unified camera's barcode path turns a scanned product (ExternalFood) into
-// a FoodLog through the SAME context logger the Biological Score and rewards
-// depend on. The two pure steps below are the heart of that flow:
+// The "Foto-Logging" entry points (PhotoBarcodeLogger) turn a photographed meal
+// (PhotoFood) or a scanned product (ExternalFood) into a FoodLog through the
+// SAME context logger the Biological Score and rewards depend on. The pure
+// steps below are the heart of that flow:
 //
 //   scaleExternalFood(food, portion)  — portion multiplier applied to macros
 //   externalToFoodLog(food, source)   — ExternalFood → addFoodLog payload
+//   photoToFoodLog(food)              — PhotoFood   → addFoodLog payload
 //
 // They live here (free of `react-native` / `expo-*` imports) so the regression
 // tests can exercise the real production logic under `node --test`, instead of
-// re-implementing it. PhotoFoodLogger (barcode confirm) and the Fuel screen's
-// `logExternal` both delegate to these — a single source of truth so a logged
-// scan can never silently drop or mis-scale before it reaches the score.
+// re-implementing it. The photo callback, the barcode confirm, and the Fuel
+// screen's `logExternal` all delegate to these — a single source of truth so a
+// logged photo/scan can never silently drop or mis-scale before the score.
 
-import type { ExternalFood } from "./nutrition";
+import type { ExternalFood, PhotoFood } from "./nutrition";
 import type { FoodLog, FoodLogSource } from "./types";
 
 /** A FoodLog payload before the context assigns id / date / timestamp. */
@@ -54,5 +56,27 @@ export function externalToFoodLog(
     fiber: f.fiber,
     calories: f.calories,
     source,
+  };
+}
+
+/**
+ * Map a photo-AI-identified item (PhotoFood) onto the addFoodLog payload.
+ * The PhotoFood already carries macros for the shown portion, so it is logged
+ * as a single "Snack" serving — exactly like the barcode path — and the macros
+ * flow straight into today's Fuel metrics. The component layers `photoUris`
+ * (UI-only) on top; the macro mapping that the Biological Score depends on
+ * lives here so a photographed meal can never silently drop before the score.
+ */
+export function photoToFoodLog(f: PhotoFood): FoodLogInput {
+  return {
+    name: f.name,
+    mealType: "Snack",
+    servings: 1,
+    protein: f.protein,
+    carbs: f.carbs,
+    fat: f.fat,
+    fiber: f.fiber,
+    calories: f.calories,
+    source: "photo",
   };
 }
