@@ -145,8 +145,10 @@ import {
   volumeIndex,
   weeksRemaining,
   adaptPeriodizedSessions,
+  plannedTrainingForDate,
   SPORT_GOALS,
 } from "@/lib/periodizationEngine";
+import type { PlannedTrainingDay } from "@/lib/periodizationEngine";
 import type { MoveGoal, PeriodizedPlan, SportType, CyclePhase } from "@/lib/types";
 import { pillarProtocol } from "@/lib/protocols";
 import { PROTOCOL_LIBRARY } from "@/lib/data/protocols";
@@ -808,6 +810,13 @@ function currentPlanWeek(startDate: string, todayIso: string): number {
   const now = Date.parse(`${todayIso}T00:00:00Z`);
   if (Number.isNaN(ms) || Number.isNaN(now)) return 1;
   return Math.max(1, Math.floor((now - ms) / (7 * 86_400_000)) + 1);
+}
+
+/** Add `n` days to a YYYY-MM-DD date (UTC-stable), returning YYYY-MM-DD. */
+function addDaysIso(iso: string, n: number): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
 }
 
 function MoveFeatures({
@@ -2295,10 +2304,23 @@ function FuelFeatures({
   score: ScoreResult;
 }) {
   const c = useColors();
-  const { loggedMeals, logMeal, removeMeal, profile } = useFoodLoop();
+  const { loggedMeals, logMeal, removeMeal, profile, periodizedPlan } = useFoodLoop();
   const macro = macroSplit(today);
   const metabolism = metabolismFingerprint(history, profile.primaryGoal);
   const fuelFrame = adaptiveFuelFrame(history, profile.primaryGoal);
+
+  // --- forward-looking: tomorrow's frame around the next planned session ---
+  const [frameDay, setFrameDay] = useState<"heute" | "morgen">("heute");
+  const tomorrowIso = addDaysIso(today.date, 1);
+  const plannedTomorrow: PlannedTrainingDay | null = periodizedPlan
+    ? plannedTrainingForDate(periodizedPlan, tomorrowIso)
+    : null;
+  const fuelFrameTomorrow = plannedTomorrow
+    ? adaptiveFuelFrame(history, profile.primaryGoal, { plannedLoad: plannedTomorrow.load })
+    : null;
+  const showTomorrow = frameDay === "morgen" && !!fuelFrameTomorrow;
+  const activeFrame = showTomorrow && fuelFrameTomorrow ? fuelFrameTomorrow : fuelFrame;
+  const activePlanDate = showTomorrow ? tomorrowIso : today.date;
   const micro = micronutrients(today);
   const supps = supplementIntelligence(today, micro);
   const chrono = chronoNutrition(today);
@@ -2420,9 +2442,14 @@ function FuelFeatures({
 
       {plan && (
       <>
-      <PredictiveMealFrame frame={fuelFrame} />
+      <PredictiveMealFrame
+        frame={activeFrame}
+        frameDay={frameDay}
+        onChangeDay={fuelFrameTomorrow ? setFrameDay : undefined}
+        plannedTomorrow={plannedTomorrow}
+      />
 
-      <MealPlanner today={today} profile={profile} weakPillar={weakPillar} frame={fuelFrame} />
+      <MealPlanner today={today} profile={profile} weakPillar={weakPillar} frame={activeFrame} planDate={activePlanDate} planDayLabel={showTomorrow ? "morgen" : "heute"} />
 
       <FeatureSection
         icon="trending-down"
@@ -3431,10 +3458,21 @@ function GutBrainInsightSection({ history }: { history: DayMetrics[] }) {
   );
 }
 
-function PredictiveMealFrame({ frame }: { frame: AdaptiveFuelFrame }) {
+function PredictiveMealFrame({
+  frame,
+  frameDay = "heute",
+  onChangeDay,
+  plannedTomorrow,
+}: {
+  frame: AdaptiveFuelFrame;
+  frameDay?: "heute" | "morgen";
+  onChangeDay?: (day: "heute" | "morgen") => void;
+  plannedTomorrow?: PlannedTrainingDay | null;
+}) {
   const c = useColors();
   const delta = (v: number, unit: string) =>
     v === 0 ? "" : ` (${v > 0 ? "+" : ""}${v}${unit})`;
+  const isTomorrow = frameDay === "morgen";
   return (
     <FeatureSection
       icon="calendar"
@@ -3444,6 +3482,39 @@ function PredictiveMealFrame({ frame }: { frame: AdaptiveFuelFrame }) {
       defaultOpen
     >
       <View style={{ gap: 14 }}>
+        {onChangeDay ? (
+          <View style={{ gap: 8 }}>
+            <SegmentedTabs
+              tabs={[
+                { key: "heute", label: "Heute" },
+                { key: "morgen", label: "Morgen" },
+              ]}
+              active={frameDay}
+              onChange={(k) => onChangeDay(k as "heute" | "morgen")}
+            />
+            {isTomorrow && plannedTomorrow ? (
+              <View style={[styles.protoRow, { borderColor: c.border }]}>
+                <Feather
+                  name={plannedTomorrow.hasSession ? "activity" : "moon"}
+                  size={16}
+                  color={c.ink}
+                  style={{ marginRight: 10, marginTop: 1 }}
+                />
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.protoName, { color: c.ink }]}>
+                    Morgen geplant: {plannedTomorrow.title}
+                  </Text>
+                  <Text style={[styles.protoDetail, { color: c.secondary }]}>
+                    {plannedTomorrow.hasSession
+                      ? `${plannedTomorrow.intensityLabel} · geschätzte Last ${plannedTomorrow.load} — der Tagesrahmen unten ist darauf ausgerichtet.`
+                      : "Kein Training im Plan — leichterer Tagesrahmen unten."}
+                  </Text>
+                </View>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+
         <Text style={[styles.bodyText, { color: c.secondary }]}>{frame.headline}</Text>
 
         <View style={styles.f2rRow}>
@@ -3504,15 +3575,20 @@ function MealPlanner({
   profile,
   weakPillar,
   frame,
+  planDate,
+  planDayLabel = "heute",
 }: {
   today: DayMetrics;
   profile: { dietaryStyle: string; primaryGoal: string };
   weakPillar: PillarKey;
   frame?: AdaptiveFuelFrame;
+  planDate?: string;
+  planDayLabel?: "heute" | "morgen";
 }) {
   const c = useColors();
   const { logMeal, addMealPlanLog, mealFavorites, logMealFavorite, removeMealFavorite } = useFoodLoop();
   const [mode, setMode] = useState("tag");
+  const dayDate = planDate ?? today.date;
   // Adopting a plan meal: keep the existing logMeal (score input) AND record a
   // MealPlanLog so the Fuel Verlauf can explain it came from the plan. The
   // MealPlanLog never feeds the score, so there is no double-count.
@@ -3535,9 +3611,10 @@ function MealPlanner({
     proteinBias: frame?.proteinBias,
     carbBias: frame?.carbBias,
   };
-  const dayPlan = buildDayMealPlan(today.date, opts);
+  const dayPlan = buildDayMealPlan(dayDate, opts);
   const week = buildWeekMealPlan(today.date, opts);
   const shopping = buildShoppingList(week.map((w) => w.plan));
+  const dayPrefix = planDayLabel === "morgen" ? "Morgen · " : "";
 
   return (
     <>
@@ -3547,8 +3624,8 @@ function MealPlanner({
       tag="GENERIERT"
       summary={
         frame
-          ? `${opts.diet} · auf den adaptiven Rahmen (${frame.intensityLabel.toLowerCase()}, Erholung ${frame.recoveryBand}) & ${dayPlan.protein} g Protein/Tag abgestimmt.`
-          : `${opts.diet} · auf ${weakPillar} & ${dayPlan.protein} g Protein/Tag abgestimmt.`
+          ? `${dayPrefix}${opts.diet} · auf den adaptiven Rahmen (${frame.intensityLabel.toLowerCase()}, Erholung ${frame.recoveryBand}) & ${dayPlan.protein} g Protein/Tag abgestimmt.`
+          : `${dayPrefix}${opts.diet} · auf ${weakPillar} & ${dayPlan.protein} g Protein/Tag abgestimmt.`
       }
       defaultOpen
     >

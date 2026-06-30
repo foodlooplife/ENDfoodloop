@@ -836,6 +836,98 @@ export function volumeIndex(volPct: number): number {
   return clamp(volPct / 100, 0, 1);
 }
 
+// ============================================================
+// PLANNED-LOAD ESTIMATION (forward-looking Fuel framing)
+// ============================================================
+
+/** ISO weekday 1–7 (Mon–Sun) for a YYYY-MM-DD date. */
+function isoWeekday(dateIso: string): number {
+  const d = new Date(`${dateIso}T00:00:00Z`).getUTCDay(); // 0=Sun … 6=Sat
+  return d === 0 ? 7 : d;
+}
+
+/**
+ * TRIMP-like training-load estimate on the same 0–220 scale that
+ * `DayMetrics.trainingLoad` (and therefore `adaptiveFuelFrame`) uses. It is a
+ * deterministic mapping of a session's own duration × intensity onto that
+ * scale — no new metric is introduced, it only re-expresses the plan's existing
+ * prescription as a load number the Fuel frame can consume.
+ *
+ * @param durationMin Session duration in minutes.
+ * @param intensity   Free-text intensity descriptor (zone label + kind).
+ */
+export function estimateSessionLoad(durationMin: number, intensity: string): number {
+  const t = intensity.toLowerCase();
+  let factor: number;
+  if (
+    /z4|z5|zone\s*4|zone\s*5|4–5|4-5|intervall|vo2max|sprint|tabata|maximalkraft|explosiv|hf z4/.test(t)
+  ) {
+    factor = 4.0;
+  } else if (/z3|zone\s*3|3–4|3-4|tempo|threshold|schwelle|css|hiit/.test(t)) {
+    factor = 2.6;
+  } else if (
+    /z2|zone\s*2|2–3|2-3|long|lang|endurance|hypertroph|kraft|circuit|functional|push|pull|leg|upper|fullbody|ftp/.test(
+      t,
+    )
+  ) {
+    factor = 1.7;
+  } else if (
+    /z1|zone\s*1|easy|recovery|erholung|locker|sehr leicht|mobil|yoga|technik|technique/.test(t)
+  ) {
+    factor = 1.0;
+  } else {
+    factor = 1.6;
+  }
+  return clamp(Math.round(durationMin * factor), 0, 220);
+}
+
+/** The training planned for a specific calendar date, derived from a plan. */
+export interface PlannedTrainingDay {
+  date: string; // ISO YYYY-MM-DD of the planned day
+  weekday: number; // 1–7 (Mon–Sun)
+  hasSession: boolean;
+  title: string; // session title, or "Rest-Tag" when none
+  intensityLabel: string;
+  load: number; // estimated training load (0 on a rest day)
+}
+
+/**
+ * Look up the planned training for a specific calendar date inside a periodized
+ * plan and express it as an estimated training load. Used to feed the
+ * forward-looking ("vorausschauende") Fuel frame: it reads the plan the user
+ * already has and never recomputes the Biological Score.
+ *
+ * Returns a rest-day frame (load 0) when the date has no scheduled session or
+ * falls outside the plan's week range.
+ */
+export function plannedTrainingForDate(
+  plan: PeriodizedPlan,
+  dateIso: string,
+): PlannedTrainingDay {
+  const weekday = isoWeekday(dateIso);
+  const weekNum = currentPlanWeekNumber(plan, dateIso);
+  const week = plan.weeks.find((w) => w.week === weekNum) ?? null;
+  const session = week?.sessions.find((s) => s.day === weekday) ?? null;
+  if (!session) {
+    return {
+      date: dateIso,
+      weekday,
+      hasSession: false,
+      title: "Rest-Tag",
+      intensityLabel: "Ruhetag",
+      load: 0,
+    };
+  }
+  return {
+    date: dateIso,
+    weekday,
+    hasSession: true,
+    title: session.title,
+    intensityLabel: session.intensityLabel,
+    load: estimateSessionLoad(session.durationMin, `${session.intensityLabel} ${session.kind}`),
+  };
+}
+
 /** All available sport goals, keyed by sport type. */
 export const SPORT_GOALS: Record<SportType, Array<{ id: string; label: string }>> = {
   laufen: [

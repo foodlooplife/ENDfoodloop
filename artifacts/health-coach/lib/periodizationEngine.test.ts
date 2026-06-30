@@ -17,7 +17,10 @@ import {
   volumeIndex,
   weeksRemaining,
   adaptPeriodizedSessions,
+  estimateSessionLoad,
+  plannedTrainingForDate,
 } from "./periodizationEngine";
+import type { PlannedTrainingDay } from "./periodizationEngine";
 import type { DayMetrics, MoveGoal, SportType } from "./types";
 
 // ---- minimal DayMetrics stub for tests ----
@@ -556,5 +559,74 @@ describe("adaptPeriodizedSessions: recovery calibration", () => {
   it("sessions count is preserved after calibration", () => {
     const out = adaptPeriodizedSessions(activeWeek.sessions, "reduce", 20);
     assert.equal(out.length, activeWeek.sessions.length);
+  });
+});
+
+// ============================================================
+// Planned-load estimation (forward-looking Fuel framing)
+// ============================================================
+
+describe("estimateSessionLoad", () => {
+  it("hard intensity (Zone 4–5 / intervals) scores high per minute", () => {
+    const hard = estimateSessionLoad(40, "Zone 4–5 intervall");
+    const easy = estimateSessionLoad(40, "Zone 1–2 easy");
+    assert.ok(hard > easy, `expected hard (${hard}) > easy (${easy})`);
+    assert.ok(hard >= 120, `expected hard >= 120, got ${hard}`);
+  });
+
+  it("rest/recovery work scores in the light band", () => {
+    const rec = estimateSessionLoad(30, "Z1 recovery");
+    assert.ok(rec < 70, `expected recovery < 70, got ${rec}`);
+  });
+
+  it("maximalkraft is treated as high intensity (not generic kraft)", () => {
+    const max = estimateSessionLoad(50, "Maximalkraft (88–95 % 1RM) legs");
+    const hyp = estimateSessionLoad(50, "Hypertrophie (70–80 % 1RM) push");
+    assert.ok(max > hyp, `expected max (${max}) > hypertrophy (${hyp})`);
+  });
+
+  it("is deterministic and clamped to 0–220", () => {
+    const a = estimateSessionLoad(120, "Zone 5 sprint");
+    const b = estimateSessionLoad(120, "Zone 5 sprint");
+    assert.equal(a, b);
+    assert.ok(a <= 220, `expected <= 220, got ${a}`);
+    assert.equal(estimateSessionLoad(0, "Zone 4–5"), 0);
+  });
+});
+
+describe("plannedTrainingForDate", () => {
+  const hist = makeHistory(30);
+  const plan = buildPeriodizedPlan("laufen", "10k", "2026-07-01", hist, {
+    level: "Fortgeschritten",
+    daysPerWeek: 5,
+  });
+
+  it("returns a session with a positive load on a scheduled training day", () => {
+    // Find a date in week 1 that has a session.
+    let found: PlannedTrainingDay | null = null;
+    for (let d = 0; d < 7; d++) {
+      const iso = `2026-07-0${d + 1}`;
+      const res = plannedTrainingForDate(plan, iso);
+      if (res.hasSession) {
+        found = res;
+        break;
+      }
+    }
+    assert.ok(found, "expected at least one scheduled session in week 1");
+    assert.ok(found!.hasSession);
+    assert.ok(found!.load > 0, `expected load > 0, got ${found!.load}`);
+  });
+
+  it("returns a rest day (load 0) for dates outside the plan range", () => {
+    const res = plannedTrainingForDate(plan, "2026-06-25"); // before start
+    assert.equal(res.hasSession, false);
+    assert.equal(res.load, 0);
+    assert.equal(res.title, "Rest-Tag");
+  });
+
+  it("is deterministic for the same date", () => {
+    const a = plannedTrainingForDate(plan, "2026-07-02");
+    const b = plannedTrainingForDate(plan, "2026-07-02");
+    assert.deepEqual(a, b);
   });
 });
