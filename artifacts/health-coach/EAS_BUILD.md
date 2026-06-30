@@ -366,6 +366,39 @@ All `CLKComplicationFamily` variants are handled:
 Tapping any widget opens the app at `foodloop://score-detail` (Score-Detail screen).
 The `scheme: "foodloop"` is already configured in `app.json`.
 
+### Troubleshooting — widget shows a stale score mid-day
+
+The snapshot is written on **every** score recompute. The trigger is a single
+effect in `context/FoodLoopContext.tsx` keyed on the memoised `score` object:
+because `score` is derived from all inputs, any check-in, food log, workout,
+protocol completion, Watch sync, or autopilot confirm that moves the score also
+re-runs the effect and calls `writeWidgetSnapshot(buildWidgetSnapshot(score))`.
+So if the *in-app* score changed but the widget did not, the break is on the
+native write/reload path, not in JS. Check, in order:
+
+1. **Is the native module even compiled?** `writeWidgetSnapshot` is a silent
+   no-op unless `NativeModules.WidgetBridgeModule` exists. That requires
+   `modules/WidgetBridge/ios/WidgetBridgeModule.swift` **and** `.m` to be present
+   *before* prebuild — `plugins/withWidgetBridgeModule.ts` only `console.warn`s if
+   a source file is missing, so a missing file is invisible until you read the
+   prebuild log. Confirm both files exist and the prebuild log has no
+   `[withWidgetBridgeModule] Source not found`.
+2. **Is `withFoodLoopWidgets` in `app.json` → `expo.plugins`?** If it is missing,
+   the whole native chain (App Group, widget, Watch, bridge) is never applied.
+3. **App Group entitlement present on the main app target?** Without it
+   `UserDefaults(suiteName:)` returns `nil`. The native module now logs
+   `App Group … unavailable` via `os_log` (subsystem `life.foodloop.app`,
+   category `WidgetBridge`) and rejects the JS promise — visible in **Console.app
+   / device logs even in Release builds**. Open Console.app, filter on
+   `WidgetBridge`, and trigger a check-in.
+4. **Widget extension reading the same suite + key?** `targets/FoodLoopWidget`
+   must read `UserDefaults(suiteName: "group.life.foodloop.app")` /
+   `foodloop_widget_snapshot` — the exact pair the bridge writes.
+
+The native `writeSnapshot` no longer swallows errors: App Group failure and JSON
+encoding failure both `os_log(.error)` and reject the promise. A successful write
+always calls `WidgetCenter.shared.reloadAllTimelines()` for an immediate refresh.
+
 ## Database migrations in production
 
 Schema migrations run **automatically on every server startup** via

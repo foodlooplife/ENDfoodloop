@@ -293,3 +293,55 @@ test("score is always an integer (Math.round applied)", () => {
     assert.equal(snap.score, Math.round(total), `score for total=${total}`);
   }
 });
+
+// ---------------------------------------------------------------------------
+// Mid-day score change → snapshot reflects the new score immediately
+// ---------------------------------------------------------------------------
+// Guards the widget-refresh contract: whenever the deterministic score moves
+// during the day (check-in, food log, Watch sync, autopilot confirm …) the
+// derived snapshot must carry the NEW values, not the old ones. The native
+// WidgetBridgeModule then writes this snapshot and calls reloadAllTimelines();
+// this test pins the JS half — that a changed score always yields a changed
+// snapshot — so a stale-widget regression surfaces here, not on a device.
+
+test("snapshot reflects a mid-day score increase (total + category + updatedAt)", () => {
+  const morning = buildWidgetSnapshot(
+    makeScore({ total: 61.2, category: "Balanced" }),
+  );
+  const afternoon = buildWidgetSnapshot(
+    makeScore({ total: 78.6, category: "Strong" }),
+  );
+  assert.equal(morning.score, 61);
+  assert.equal(afternoon.score, 79);
+  assert.notEqual(afternoon.score, morning.score);
+  assert.equal(afternoon.category, "Strong");
+  assert.ok(
+    afternoon.updatedAt >= morning.updatedAt,
+    "updatedAt must advance (or hold) across a recompute, never go backwards",
+  );
+});
+
+test("snapshot tracks a mid-day shift in the limiting pillar + best action", () => {
+  // Morning: recover is the weakest pillar.
+  const morning = buildWidgetSnapshot(
+    makeScore({
+      pillarScores: { recover: 35, move: 70, fuel: 80, mind: 75 },
+      drivers: [
+        driver("recover", "negative", { recommendedAction: "Früher ins Bett" }),
+      ],
+    }),
+  );
+  // Afternoon: after a nap recover recovers, now move is weakest.
+  const afternoon = buildWidgetSnapshot(
+    makeScore({
+      pillarScores: { recover: 78, move: 30, fuel: 80, mind: 75 },
+      drivers: [
+        driver("move", "negative", { recommendedAction: "Kurzer Spaziergang" }),
+      ],
+    }),
+  );
+  assert.equal(morning.limitingPillar, "recover");
+  assert.equal(morning.bestAction, "Früher ins Bett");
+  assert.equal(afternoon.limitingPillar, "move");
+  assert.equal(afternoon.bestAction, "Kurzer Spaziergang");
+});

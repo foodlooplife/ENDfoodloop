@@ -21,3 +21,13 @@ all activated by ONE master config plugin `plugins/withFoodLoopWidgets.ts`
 
 **Why:** these are prebuild-time config plugins; failures are invisible until you
 actually run a native EAS build, which the web preview never does.
+
+3. The RN bridge `WidgetBridgeModule.swift` + `.m` must physically exist under
+   `modules/WidgetBridge/ios/` BEFORE prebuild. `withWidgetBridgeModule.ts` only
+   `console.warn`s ("Source not found") when a file is missing — it does not fail
+   the build. A missing native file ⇒ `NativeModules.WidgetBridgeModule` is
+   undefined ⇒ `writeWidgetSnapshot` is a permanent silent no-op ⇒ the Home/Lock
+   Screen widget shows a stale score all day, with nothing in JS to point at it.
+   The native module logs failures via `os_log` (subsystem `life.foodloop.app`,
+   category `WidgetBridge`) visible in Console.app even in Release — that is the
+   intended diagnostic path, not the JS `__DEV__`-only warn.
