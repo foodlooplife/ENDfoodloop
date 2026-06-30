@@ -81,7 +81,9 @@ function recordingLogger(): Record<string, unknown> {
 
 function makeApp() {
   const app = express();
-  app.use(express.json({ limit: "10mb" }));
+  // Generous body limit so only the route's own 25 MB check fires on the
+  // oversized-payload test (express itself must not reject first).
+  app.use(express.json({ limit: "50mb" }));
   app.use((req: Request, _res: Response, next: NextFunction) => {
     (req as unknown as { log: unknown }).log = recordingLogger();
     next();
@@ -143,15 +145,19 @@ describe("/nutrition/photo-analyze — no raw image in logs", () => {
     assertNoImageLeak();
   });
 
-  it("rejects an oversized image without logging it", async () => {
+  it("rejects an oversized payload without logging it", async () => {
+    // The route rejects when the SUM of all image lengths exceeds
+    // 5_000_000 * 5 = 25_000_000 bytes.  A single 5 MB image does NOT trigger
+    // the cap; we need at least 5 images of 5_000_001 chars each (total
+    // 25_000_005 > 25_000_000) to reliably get a 413.
     const huge = "A".repeat(5_000_001);
     const res = await supertest(makeApp())
       .post("/nutrition/photo-analyze")
-      .send({ image: huge });
+      .send({ images: [huge, huge, huge, huge, huge] });
 
     expect(res.status).toBe(413);
-    // The handler returns before reaching OpenAI; nothing about the payload
-    // should be logged.
+    // The handler returns before reaching OpenAI; the raw payload must not
+    // appear anywhere in the logs.
     expect(logged.join("\n")).not.toContain("A".repeat(100));
   });
 });
