@@ -2375,9 +2375,15 @@ function FuelFeatures({
 
       <WeightTracker today={today} />
 
-      <FeatureSection icon="camera" title="Foto-Logging" tag="INTERAKTIV" summary="Mahlzeit erkennen oder selbst eingeben — Makros fließen live in deinen Score." defaultOpen>
+      <FeatureSection icon="camera" title="Foto-Logging" tag="INTERAKTIV" summary="Mahlzeit fotografieren, Barcode scannen oder selbst eingeben — Makros fließen live in deinen Score." defaultOpen>
         <Text style={[styles.bodyText, { color: c.secondary }]}>
-          Wähle eine erkannte Mahlzeit (Demo) oder gib eine eigene ein. Protein & Ballaststoffe erhöhen Fuel und damit den Biological Score.
+          Fotografiere deine Mahlzeit für eine KI-Nährstoffschätzung oder scanne einen Produkt-Barcode. Erkannte Lebensmittel fließen direkt in den Fuel-Log und damit in den Biological Score.
+        </Text>
+
+        <PhotoBarcodeLogger />
+
+        <Text style={[styles.bodyText, { color: c.secondary, marginTop: 4 }]}>
+          Oder wähle eine Mahlzeit aus der Bibliothek (Demo) bzw. gib eine eigene ein. Protein & Ballaststoffe erhöhen Fuel und damit den Biological Score.
         </Text>
         <View style={styles.mealChips}>
           {MEAL_LIBRARY.map((m) => (
@@ -2611,25 +2617,21 @@ function FuelFeatures({
   );
 }
 
-// Food search & add. Combines the internal FOOD_LIBRARY (foodProvider) with
-// real external foods (Open Food Facts products + USDA generic foods) and a
-// real camera barcode scanner — all external calls go through the server proxy
-// (lib/nutrition), so no API keys ever live in the app.
-function FoodSearchAdd() {
+// Photo-AI + barcode logging entry. Lives in the Fuel → Track "Foto-Logging"
+// section and opens the existing PhotoFoodLogger (photo AI + integrated barcode
+// toggle) and the standalone BarcodeScanner. Recognized items go through
+// addFoodLog — exactly like FoodSearchAdd — so they flow into the Fuel log and
+// the Biological Score. Degrades cleanly on web via the components' own
+// fallbacks (no live viewfinder, manual entry / file picker instead).
+function PhotoBarcodeLogger() {
   const c = useColors();
-  const { addFoodLog, foodLogs, today } = useFoodLoop();
+  const { addFoodLog } = useFoodLoop();
   const { getToken } = useAuth();
-  const [search, setSearch] = useState("");
-  const [phNote, setPhNote] = useState<string | null>(null);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
   const [photoToken, setPhotoToken] = useState<string | null>(null);
   const [scanState, setScanState] = useState<"idle" | "looking" | "notfound" | "error">("idle");
   const [scanned, setScanned] = useState<ExternalFood | null>(null);
-  const [external, setExternal] = useState<ExternalFood[]>([]);
-  const [extLoading, setExtLoading] = useState(false);
-  const [extError, setExtError] = useState(false);
-  const [lastSearch, setLastSearch] = useState("");
 
   const openPhotoLogger = useCallback(async () => {
     tapFeedback();
@@ -2656,6 +2658,119 @@ function FoodSearchAdd() {
     },
     [addFoodLog],
   );
+
+  const logExternal = useCallback(
+    (f: ExternalFood, source: "barcode" | "search" = "barcode") => {
+      tapFeedback();
+      addFoodLog(externalToFoodLog(f, source));
+    },
+    [addFoodLog],
+  );
+
+  const handleScanned = useCallback(async (code: string) => {
+    setScannerOpen(false);
+    setScanState("looking");
+    setScanned(null);
+    const res = await lookupBarcode(code);
+    if (res.status === "found") {
+      setScanned(res.food);
+      setScanState("idle");
+    } else {
+      setScanState(res.status === "not_found" ? "notfound" : "error");
+    }
+  }, []);
+
+  return (
+    <View style={{ gap: 10 }}>
+      <Pressable
+        onPress={() => void openPhotoLogger()}
+        style={({ pressed }) => [styles.photoCta, { backgroundColor: c.ink, opacity: pressed ? 0.85 : 1 }]}
+      >
+        <View style={styles.photoCtaIcon}>
+          <Feather name="camera" size={20} color="#fff" />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.photoCtaTitle}>Mahlzeit fotografieren</Text>
+          <Text style={styles.photoCtaSub}>KI-Nährstoffschätzung aus mehreren Fotos</Text>
+        </View>
+        <Feather name="chevron-right" size={18} color="rgba(255,255,255,0.6)" />
+      </Pressable>
+
+      <Pressable
+        onPress={() => {
+          tapFeedback();
+          setScanState("idle");
+          setScannerOpen(true);
+        }}
+        style={({ pressed }) => [styles.placeholderBtn, { borderColor: c.borderStrong, opacity: pressed ? 0.6 : 1, alignSelf: "flex-start" }]}
+      >
+        <Feather name="maximize" size={14} color={c.ink} />
+        <Text style={[styles.placeholderText, { color: c.ink }]}>Barcode scannen</Text>
+      </Pressable>
+
+      {scanState === "looking" ? <Callout icon="search" text="Produkt wird gesucht…" /> : null}
+      {scanState === "notfound" ? <Callout icon="info" text="Produkt nicht in der Datenbank gefunden. Versuche die Textsuche unter „Lebensmittel suchen“." /> : null}
+      {scanState === "error" ? (
+        <ErrorState
+          compact
+          title="Barcode-Suche fehlgeschlagen"
+          message="Server nicht erreichbar. Bitte Verbindung prüfen."
+          retryLabel="Erneut scannen"
+          onRetry={() => {
+            setScanState("idle");
+            setScannerOpen(true);
+          }}
+        />
+      ) : null}
+
+      {scanned ? (
+        <View style={{ marginTop: 2, gap: 6 }}>
+          <Text style={[styles.scanLabel, { color: c.tertiary }]}>GESCANNTES PRODUKT</Text>
+          <ExternalFoodRow food={scanned} onAdd={() => { logExternal(scanned, "barcode"); setScanned(null); }} />
+        </View>
+      ) : null}
+
+      <Modal
+        visible={scannerOpen}
+        animationType="slide"
+        presentationStyle="fullScreen"
+        onRequestClose={() => setScannerOpen(false)}
+      >
+        <BarcodeScanner
+          onClose={() => setScannerOpen(false)}
+          onScanned={(code) => { void handleScanned(code); }}
+        />
+      </Modal>
+
+      <Modal
+        visible={photoOpen}
+        animationType="slide"
+        presentationStyle="fullScreen"
+        onRequestClose={() => setPhotoOpen(false)}
+      >
+        <PhotoFoodLogger
+          onClose={() => setPhotoOpen(false)}
+          onLog={handlePhotoLog}
+          onLogBarcode={(food) => logExternal(food, "barcode")}
+          authToken={photoToken}
+        />
+      </Modal>
+    </View>
+  );
+}
+
+// Text search of the internal FOOD_LIBRARY (foodProvider) plus real external
+// foods (Open Food Facts + USDA) via the server proxy. Camera & barcode entry
+// live in the "Foto-Logging" section (PhotoBarcodeLogger) — not here — so there
+// is exactly one obvious camera entry point.
+function FoodSearchAdd() {
+  const c = useColors();
+  const { addFoodLog, foodLogs, today } = useFoodLoop();
+  const [search, setSearch] = useState("");
+  const [external, setExternal] = useState<ExternalFood[]>([]);
+  const [extLoading, setExtLoading] = useState(false);
+  const [extError, setExtError] = useState(false);
+  const [lastSearch, setLastSearch] = useState("");
 
   const internalResults = search.trim().length
     ? foodProvider.list({ search }).slice(0, 6)
@@ -2703,40 +2818,16 @@ function FoodSearchAdd() {
     [addFoodLog],
   );
 
-  const handleScanned = useCallback(async (code: string) => {
-    setScannerOpen(false);
-    setScanState("looking");
-    setScanned(null);
-    const res = await lookupBarcode(code);
-    if (res.status === "found") {
-      setScanned(res.food);
-      setScanState("idle");
-      setPhNote(null);
-    } else {
-      setScanState(res.status === "not_found" ? "notfound" : "error");
-    }
-  }, []);
-
   return (
     <FeatureSection
       icon="search"
       title="Lebensmittel suchen"
       tag="LIVE-DATENBANK"
-      summary="Echte Produkte & Lebensmittel suchen oder Barcode scannen — mit korrekten Makros."
+      summary="Echte Produkte & Lebensmittel per Textsuche finden — mit korrekten Makros."
     >
-      <Pressable
-        onPress={() => void openPhotoLogger()}
-        style={({ pressed }) => [styles.photoCta, { backgroundColor: c.ink, opacity: pressed ? 0.85 : 1 }]}
-      >
-        <View style={styles.photoCtaIcon}>
-          <Feather name="camera" size={20} color="#fff" />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.photoCtaTitle}>Mahlzeit fotografieren</Text>
-          <Text style={styles.photoCtaSub}>KI-Nährstoffschätzung aus mehreren Fotos</Text>
-        </View>
-        <Feather name="chevron-right" size={18} color="rgba(255,255,255,0.6)" />
-      </Pressable>
+      <Text style={[styles.bodyText, { color: c.secondary }]}>
+        Tippe ein Lebensmittel ein, um es in der Live-Datenbank zu finden. Kamera & Barcode-Scan findest du oben unter „Foto-Logging“.
+      </Text>
 
       <View style={[styles.searchBox, { backgroundColor: c.surface, borderColor: c.border }]}>
         <Feather name="search" size={16} color={c.tertiary} />
@@ -2749,34 +2840,6 @@ function FoodSearchAdd() {
         />
       </View>
 
-      <View style={styles.placeholderRow}>
-        <Pressable
-          onPress={() => {
-            tapFeedback();
-            setScanState("idle");
-            setScannerOpen(true);
-          }}
-          style={({ pressed }) => [styles.placeholderBtn, { borderColor: c.borderStrong, opacity: pressed ? 0.6 : 1 }]}
-        >
-          <Feather name="maximize" size={14} color={c.ink} />
-          <Text style={[styles.placeholderText, { color: c.ink }]}>Barcode scannen</Text>
-        </Pressable>
-      </View>
-      {phNote ? <Callout icon="info" text={phNote} /> : null}
-      {scanState === "looking" ? <Callout icon="search" text="Produkt wird gesucht…" /> : null}
-      {scanState === "notfound" ? <Callout icon="info" text="Produkt nicht in der Datenbank gefunden. Versuche die Textsuche." /> : null}
-      {scanState === "error" ? (
-        <ErrorState
-          compact
-          title="Barcode-Suche fehlgeschlagen"
-          message="Server nicht erreichbar. Bitte Verbindung prüfen."
-          retryLabel="Erneut scannen"
-          onRetry={() => {
-            setScanState("idle");
-            setScannerOpen(true);
-          }}
-        />
-      ) : null}
       {extError ? (
         <ErrorState
           compact
@@ -2787,13 +2850,6 @@ function FoodSearchAdd() {
             if (lastSearch.length >= 2) runExternalSearch(lastSearch);
           }}
         />
-      ) : null}
-
-      {scanned ? (
-        <View style={{ marginTop: 6, gap: 6 }}>
-          <Text style={[styles.scanLabel, { color: c.tertiary }]}>GESCANNTES PRODUKT</Text>
-          <ExternalFoodRow food={scanned} onAdd={() => { logExternal(scanned, "barcode"); setScanned(null); }} />
-        </View>
       ) : null}
 
       <View style={{ gap: 8, marginTop: 8 }}>
@@ -2873,32 +2929,6 @@ function FoodSearchAdd() {
       {loggedToday.length ? (
         <Callout icon="zap" text={`${loggedToday.length} Lebensmittel heute geloggt · +${loggedToday.reduce((s, f) => s + f.protein, 0)}g Protein — im Score verrechnet. Verwalten im Verlauf.`} />
       ) : null}
-
-      <Modal
-        visible={scannerOpen}
-        animationType="slide"
-        presentationStyle="fullScreen"
-        onRequestClose={() => setScannerOpen(false)}
-      >
-        <BarcodeScanner
-          onClose={() => setScannerOpen(false)}
-          onScanned={(code) => { void handleScanned(code); }}
-        />
-      </Modal>
-
-      <Modal
-        visible={photoOpen}
-        animationType="slide"
-        presentationStyle="fullScreen"
-        onRequestClose={() => setPhotoOpen(false)}
-      >
-        <PhotoFoodLogger
-          onClose={() => setPhotoOpen(false)}
-          onLog={handlePhotoLog}
-          onLogBarcode={(food) => logExternal(food, "barcode")}
-          authToken={photoToken}
-        />
-      </Modal>
     </FeatureSection>
   );
 }
