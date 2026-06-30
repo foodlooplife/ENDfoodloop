@@ -3,7 +3,12 @@
 // A premium half-screen chat that slides up over the Digital Twin screen.
 // The coach identity in the Twin area is "Loopy" — defined in constants/coach.ts.
 //
-// Changes vs. original:
+// Clean monochrome Apple style (the scoped blue is reserved for the twin BODY
+// only). Loopy can also SPEAK its answers aloud (TTS via expo-speech):
+//  • A speaker toggle in the header auto-reads completed responses (default off)
+//  • Each Loopy response has a play/stop button to hear it on demand
+//  • Only the FINAL response text is spoken — never placeholders or deltas
+//
 //  • Header & loading text use COACH_NAME ("Loopy")
 //  • Each Loopy response gets a confidence line (from lib/coachConfidence.ts)
 //  • After each Loopy response a LoopyFeedbackBar appears
@@ -42,6 +47,9 @@ import { useAuth } from "@clerk/expo";
 import { tapFeedback } from "@/components/ui";
 import { COACH_NAME } from "@/constants/coach";
 import { demoPartners } from "@/context/FoodLoopContext";
+import { useColors } from "@/hooks/useColors";
+import { useSpeech } from "@/hooks/useSpeech";
+import { useSpeechSettings } from "@/hooks/useSpeechSettings";
 import { generateCoachResponse } from "@/lib/coach";
 import { getResponseConfidence, formatConfidenceLine } from "@/lib/coachConfidence";
 import { streamLoopyResponse, type ConversationTurn } from "@/lib/coachStream";
@@ -55,29 +63,6 @@ import {
 import { computeTwinPatterns } from "@/lib/twinPatterns";
 import type { CoachChip, ConsentBlock, DayMetrics, ScoreResult } from "@/lib/types";
 import { LoopyFeedbackBar } from "./LoopyFeedbackBar";
-
-// ── Scoped dark-glass tokens ──────────────────────────────────────────────
-const G = {
-  sheet: "#0D1117",
-  overlay: "rgba(0,0,0,0.56)",
-  border: "rgba(91,168,255,0.18)",
-  handle: "rgba(255,255,255,0.18)",
-  blue: "#5BA8FF",
-  text: "#FFFFFF",
-  muted: "rgba(255,255,255,0.50)",
-  userBg: "rgba(255,255,255,0.11)",
-  coachBg: "rgba(91,168,255,0.10)",
-  coachBorder: "rgba(91,168,255,0.18)",
-  inputBg: "rgba(255,255,255,0.07)",
-  inputBorder: "rgba(91,168,255,0.24)",
-  chip: "rgba(255,255,255,0.09)",
-  chipBorder: "rgba(255,255,255,0.15)",
-  confidenceLow: "rgba(255,255,255,0.35)",
-  confidenceMid: "rgba(91,168,255,0.70)",
-  confidenceHigh: G_blue_placeholder(),
-} as const;
-
-function G_blue_placeholder() { return "#5BA8FF"; }
 
 // ── Message types ─────────────────────────────────────────────────────────
 interface Msg {
@@ -95,6 +80,15 @@ interface Msg {
 let seq = 0;
 function uid() {
   return `tcm-${++seq}`;
+}
+
+// Strip light markdown so the spoken text stays natural (TTS reads symbols).
+function stripForSpeech(text: string): string {
+  return text
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/[*_`#>]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 // ── Props ─────────────────────────────────────────────────────────────────
@@ -116,10 +110,23 @@ export function TwinCoachBottomSheet({
   history = [],
   accuracyScore = 0,
 }: TwinCoachBottomSheetProps) {
+  const c = useColors();
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { getToken } = useAuth();
   const scrollRef = useRef<ScrollView>(null);
+
+  // ── Voice output (TTS) ────────────────────────────────────────────────
+  const { settings } = useSpeechSettings();
+  const { available: speechAvailable, speakingId, speak, stop: stopSpeech } = useSpeech({
+    rate: settings.rate,
+    voice: settings.voice,
+  });
+  const [autoSpeak, setAutoSpeak] = useState(false);
+  const autoSpeakRef = useRef(autoSpeak);
+  useEffect(() => {
+    autoSpeakRef.current = autoSpeak;
+  }, [autoSpeak]);
 
   const SHEET_H = Math.round(height * 0.68);
 
@@ -156,6 +163,7 @@ export function TwinCoachBottomSheet({
   }));
 
   function dismiss() {
+    stopSpeech();
     ty.value = withTiming(
       SHEET_H,
       { duration: 280, easing: Easing.in(Easing.cubic) },
@@ -165,12 +173,19 @@ export function TwinCoachBottomSheet({
     );
   }
 
+  function speakMessage(id: string, text: string) {
+    const clean = stripForSpeech(text);
+    if (!clean) return;
+    speak(id, clean);
+  }
+
   // ── Send a message ────────────────────────────────────────────────────
   const send = useCallback(
     async (question: string) => {
       const q = question.trim();
       if (!q || busy) return;
       setBusy(true);
+      stopSpeech();
       tapFeedback();
 
       const coachId = uid();
@@ -233,8 +248,10 @@ export function TwinCoachBottomSheet({
         },
       });
 
+      let finalText = "";
       if (result.ok) {
         // LLM stream completed — attach confidence + feedback bar; no deterministic chips
+        finalText = result.text;
         setMessages((prev) =>
           prev.map((m) =>
             m.id === coachId
@@ -246,6 +263,7 @@ export function TwinCoachBottomSheet({
         // ── Mid-stream drop: partial text already visible ─────────────────
         // Keep the streamed partial text; just hide the cursor and mark as aborted.
         // Only show the "interrupted" label for network/timeout drops, not safety overrides.
+        finalText = result.text;
         const wasNetworkDrop = result.reason === "network";
         setMessages((prev) =>
           prev.map((m) =>
@@ -273,6 +291,7 @@ export function TwinCoachBottomSheet({
           null,
           consents,
         );
+        finalText = res.text;
         setMessages((prev) =>
           prev.map((m) =>
             m.id === coachId
@@ -289,10 +308,16 @@ export function TwinCoachBottomSheet({
         );
       }
 
+      // Speak the completed response aloud when auto-speak is enabled.
+      if (autoSpeakRef.current && speechAvailable) {
+        speakMessage(coachId, finalText);
+      }
+
       setBusy(false);
       setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 80);
     },
-    [busy, score, consents, patterns, history.length, feedbackSummary, accuracyScore, getToken],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [busy, score, consents, patterns, history.length, feedbackSummary, accuracyScore, getToken, speechAvailable],
   );
 
   useEffect(() => {
@@ -337,10 +362,19 @@ export function TwinCoachBottomSheet({
     send(`Erkläre das genauer: ${previousQuestion}`);
   }
 
+  function toggleAutoSpeak() {
+    tapFeedback();
+    setAutoSpeak((prev) => {
+      // Turning auto-speak off stops any in-progress playback.
+      if (prev) stopSpeech();
+      return !prev;
+    });
+  }
+
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <Pressable
-        style={[StyleSheet.absoluteFill, { backgroundColor: G.overlay }]}
+        style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(0,0,0,0.40)" }]}
         onPress={dismiss}
         accessibilityRole="button"
         accessibilityLabel="Chat schließen"
@@ -350,29 +384,63 @@ export function TwinCoachBottomSheet({
         style={[
           styles.sheet,
           sheetStyle,
-          { height: SHEET_H, paddingBottom: Math.max(insets.bottom, 8) },
+          {
+            height: SHEET_H,
+            paddingBottom: Math.max(insets.bottom, 8),
+            backgroundColor: c.surface,
+            borderColor: c.border,
+          },
         ]}
       >
         {/* Drag handle */}
         <View style={styles.handleRow}>
-          <View style={styles.handle} />
+          <View style={[styles.handle, { backgroundColor: c.border }]} />
         </View>
 
         {/* Sheet header — Loopy branding */}
-        <View style={styles.sheetHead}>
+        <View style={[styles.sheetHead, { borderBottomColor: c.border }]}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <View style={styles.blueDot} />
-            <Text style={styles.sheetTitle}>{COACH_NAME}</Text>
-            <Text style={styles.sheetSubtitle}>· Dein Digitaler Zwilling</Text>
+            <View style={[styles.dot, { backgroundColor: c.ink }]} />
+            <Text style={[styles.sheetTitle, { color: c.ink }]}>{COACH_NAME}</Text>
+            <Text style={[styles.sheetSubtitle, { color: c.tertiary }]}>
+              · Dein Digitaler Zwilling
+            </Text>
           </View>
-          <Pressable
-            onPress={dismiss}
-            hitSlop={14}
-            accessibilityRole="button"
-            accessibilityLabel="Schließen"
-          >
-            <Feather name="x" size={18} color={G.muted} />
-          </Pressable>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            {speechAvailable && (
+              <Pressable
+                onPress={toggleAutoSpeak}
+                hitSlop={12}
+                accessibilityRole="switch"
+                accessibilityState={{ checked: autoSpeak }}
+                accessibilityLabel={
+                  autoSpeak ? "Sprachausgabe ausschalten" : "Sprachausgabe einschalten"
+                }
+                style={({ pressed }) => [
+                  styles.voiceToggle,
+                  {
+                    backgroundColor: autoSpeak ? c.ink : c.surfaceSunken,
+                    borderColor: autoSpeak ? c.ink : c.border,
+                    opacity: pressed ? 0.8 : 1,
+                  },
+                ]}
+              >
+                <Feather
+                  name={autoSpeak ? "volume-2" : "volume-x"}
+                  size={13}
+                  color={autoSpeak ? c.surface : c.secondary}
+                />
+              </Pressable>
+            )}
+            <Pressable
+              onPress={dismiss}
+              hitSlop={14}
+              accessibilityRole="button"
+              accessibilityLabel="Schließen"
+            >
+              <Feather name="x" size={18} color={c.tertiary} />
+            </Pressable>
+          </View>
         </View>
 
         <KeyboardAvoidingView
@@ -399,21 +467,29 @@ export function TwinCoachBottomSheet({
                   onExplainMore={() =>
                     handleExplainMore(prevUserMsg?.text ?? "die letzte Antwort")
                   }
+                  speechAvailable={speechAvailable}
+                  isSpeaking={speakingId === m.id}
+                  onSpeak={() => speakMessage(m.id, m.text)}
                 />
               );
             })}
           </ScrollView>
 
-          <View style={styles.inputRow}>
+          <View
+            style={[
+              styles.inputRow,
+              { backgroundColor: c.surfaceSunken, borderColor: c.border },
+            ]}
+          >
             <TextInput
               value={input}
               onChangeText={setInput}
               onSubmitEditing={handleSend}
               returnKeyType="send"
               placeholder={`Frage an ${COACH_NAME}…`}
-              placeholderTextColor={G.muted}
-              style={styles.input}
-              selectionColor={G.blue}
+              placeholderTextColor={c.tertiary}
+              style={[styles.input, { color: c.ink }]}
+              selectionColor={c.ink}
               editable={!busy}
               accessibilityLabel={`Frage an ${COACH_NAME}`}
             />
@@ -421,12 +497,15 @@ export function TwinCoachBottomSheet({
               onPress={handleSend}
               style={({ pressed }) => [
                 styles.sendBtn,
-                { opacity: input.trim() && !busy ? (pressed ? 0.7 : 1) : 0.28 },
+                {
+                  backgroundColor: c.ink,
+                  opacity: input.trim() && !busy ? (pressed ? 0.7 : 1) : 0.25,
+                },
               ]}
               accessibilityRole="button"
               accessibilityLabel="Senden"
             >
-              <Feather name="arrow-up" size={15} color={G.sheet} />
+              <Feather name="arrow-up" size={15} color={c.surface} />
             </Pressable>
           </View>
         </KeyboardAvoidingView>
@@ -441,18 +520,34 @@ function MsgBubble({
   onChip,
   onFeedback,
   onExplainMore,
+  speechAvailable,
+  isSpeaking,
+  onSpeak,
 }: {
   msg: Msg;
   onChip: (c: CoachChip) => void;
   onFeedback: (kind: LoopyFeedbackKind, messageId: string) => void;
   onExplainMore: () => void;
+  speechAvailable: boolean;
+  isSpeaking: boolean;
+  onSpeak: () => void;
 }) {
+  const c = useColors();
+
   if (msg.loading) {
     return (
       <View style={styles.coachRow}>
-        <View style={[styles.bubble, styles.coachBubble]}>
+        <View
+          style={[
+            styles.bubble,
+            styles.coachBubble,
+            { backgroundColor: c.surfaceSunken, borderColor: c.border },
+          ]}
+        >
           <TypingDots />
-          <Text style={styles.loadTxt}>{COACH_NAME} liest deine Daten…</Text>
+          <Text style={[styles.loadTxt, { color: c.tertiary }]}>
+            {COACH_NAME} liest deine Daten…
+          </Text>
         </View>
       </View>
     );
@@ -461,8 +556,8 @@ function MsgBubble({
   if (msg.role === "user") {
     return (
       <View style={styles.userRow}>
-        <View style={[styles.bubble, styles.userBubble]}>
-          <Text style={styles.userTxt}>{msg.text}</Text>
+        <View style={[styles.bubble, styles.userBubble, { backgroundColor: c.ink }]}>
+          <Text style={[styles.userTxt, { color: c.surface }]}>{msg.text}</Text>
         </View>
       </View>
     );
@@ -470,24 +565,54 @@ function MsgBubble({
 
   const conf = msg.confidence;
   const confColor =
-    conf?.level === "High" ? G.blue : conf?.level === "Medium" ? G.confidenceMid : G.confidenceLow;
+    conf?.level === "High" ? c.secondary : conf?.level === "Medium" ? c.tertiary : c.tertiary;
 
   // Brief gap: loading cleared but first token not yet painted
   const isPreStream = msg.text.length === 0 && !msg.showFeedback;
+  const canSpeak = speechAvailable && msg.showFeedback && msg.text.trim().length > 0;
 
   return (
     <View style={styles.coachRow}>
-      <View style={[styles.bubble, styles.coachBubble]}>
-        {/* Response name label */}
-        <Text style={styles.coachName}>{COACH_NAME}</Text>
+      <View
+        style={[
+          styles.bubble,
+          styles.coachBubble,
+          { backgroundColor: c.surfaceSunken, borderColor: c.border },
+        ]}
+      >
+        {/* Response name label + speak button */}
+        <View style={styles.coachNameRow}>
+          <Text style={[styles.coachName, { color: c.tertiary }]}>{COACH_NAME}</Text>
+          {canSpeak && (
+            <Pressable
+              onPress={() => {
+                tapFeedback();
+                onSpeak();
+              }}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel={isSpeaking ? "Vorlesen stoppen" : "Antwort vorlesen"}
+              style={({ pressed }) => [
+                styles.speakBtn,
+                { backgroundColor: c.surface, borderColor: c.border, opacity: pressed ? 0.7 : 1 },
+              ]}
+            >
+              <Feather
+                name={isSpeaking ? "square" : "volume-2"}
+                size={11}
+                color={isSpeaking ? c.ink : c.secondary}
+              />
+            </Pressable>
+          )}
+        </View>
 
         {isPreStream ? (
           <View style={styles.preStreamRow}>
-            <Text style={styles.preStreamTxt}>tippt</Text>
+            <Text style={[styles.preStreamTxt, { color: c.tertiary }]}>tippt</Text>
             <StreamingCursor />
           </View>
         ) : (
-          <Text style={styles.coachTxt}>
+          <Text style={[styles.coachTxt, { color: c.ink }]}>
             {msg.text}
             {!msg.showFeedback && msg.text.length > 0 && <StreamingCursor />}
           </Text>
@@ -496,14 +621,14 @@ function MsgBubble({
         {/* Subtle "interrupted" notice — shown only for network drops mid-stream */}
         {msg.aborted && (
           <View style={styles.abortedRow}>
-            <Feather name="wifi-off" size={10} color={G.muted} />
-            <Text style={styles.abortedTxt}>Antwort unterbrochen</Text>
+            <Feather name="wifi-off" size={10} color={c.tertiary} />
+            <Text style={[styles.abortedTxt, { color: c.tertiary }]}>Antwort unterbrochen</Text>
           </View>
         )}
 
         {/* Confidence line */}
         {conf && (
-          <View style={styles.confidenceRow}>
+          <View style={[styles.confidenceRow, { borderTopColor: c.border }]}>
             <Feather name="activity" size={10} color={confColor} />
             <Text style={[styles.confidenceTxt, { color: confColor }]}>
               {formatConfidenceLine(conf)}
@@ -517,11 +642,14 @@ function MsgBubble({
               <Pressable
                 key={chip.id}
                 onPress={() => onChip(chip)}
-                style={({ pressed }) => [styles.chip, { opacity: pressed ? 0.7 : 1 }]}
+                style={({ pressed }) => [
+                  styles.chip,
+                  { backgroundColor: c.surface, borderColor: c.border, opacity: pressed ? 0.7 : 1 },
+                ]}
                 accessibilityRole="button"
               >
-                <Feather name={chip.icon as any} size={11} color={G.blue} />
-                <Text style={styles.chipTxt}>{chip.label}</Text>
+                <Feather name={chip.icon as any} size={11} color={c.secondary} />
+                <Text style={[styles.chipTxt, { color: c.ink }]}>{chip.label}</Text>
               </Pressable>
             ))}
           </View>
@@ -542,6 +670,7 @@ function MsgBubble({
 
 // ── Streaming cursor ──────────────────────────────────────────────────────
 function StreamingCursor() {
+  const c = useColors();
   const reduced = useReducedMotion();
   const opacity = useSharedValue(1);
 
@@ -563,16 +692,17 @@ function StreamingCursor() {
   const animStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
 
   if (reduced) {
-    return <Text style={styles.cursorStatic}>_</Text>;
+    return <Text style={[styles.cursorStatic, { color: c.tertiary }]}>_</Text>;
   }
 
   return (
-    <Animated.Text style={[styles.cursorBlink, animStyle]}>|</Animated.Text>
+    <Animated.Text style={[styles.cursorBlink, { color: c.ink }, animStyle]}>|</Animated.Text>
   );
 }
 
 // ── Typing indicator ──────────────────────────────────────────────────────
 function TypingDots() {
+  const c = useColors();
   const reduced = useReducedMotion();
   const d0 = useSharedValue(0.35);
   const d1 = useSharedValue(0.35);
@@ -602,7 +732,7 @@ function TypingDots() {
   const s1 = useAnimatedStyle(() => ({ opacity: d1.value }));
   const s2 = useAnimatedStyle(() => ({ opacity: d2.value }));
 
-  const dotBase = { width: 6, height: 6, borderRadius: 3, backgroundColor: G.blue } as const;
+  const dotBase = { width: 6, height: 6, borderRadius: 3, backgroundColor: c.tertiary } as const;
 
   return (
     <View style={{ flexDirection: "row", gap: 5, marginBottom: 7 }}>
@@ -614,29 +744,23 @@ function TypingDots() {
 }
 
 // ── Styles ────────────────────────────────────────────────────────────────
-const G_blue = "#5BA8FF";
-const G_confidenceMid = "rgba(91,168,255,0.70)";
-const G_confidenceLow = "rgba(255,255,255,0.35)";
-
 const styles = StyleSheet.create({
   sheet: {
     position: "absolute",
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: G.sheet,
     borderTopLeftRadius: 26,
     borderTopRightRadius: 26,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderBottomWidth: 0,
-    borderColor: G.border,
-    shadowColor: G.blue,
-    shadowOpacity: 0.14,
+    shadowColor: "#000",
+    shadowOpacity: 0.16,
     shadowRadius: 30,
     shadowOffset: { width: 0, height: -8 },
   },
   handleRow: { alignItems: "center", paddingTop: 10, paddingBottom: 6 },
-  handle: { width: 38, height: 4, borderRadius: 2, backgroundColor: G.handle },
+  handle: { width: 38, height: 4, borderRadius: 2 },
   sheetHead: {
     flexDirection: "row",
     alignItems: "center",
@@ -644,42 +768,57 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: G.border,
   },
-  blueDot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: G.blue },
-  sheetTitle: { fontFamily: "Inter_700Bold", fontSize: 15, color: G.text },
-  sheetSubtitle: { fontFamily: "Inter_400Regular", fontSize: 12, color: G.muted },
+  dot: { width: 7, height: 7, borderRadius: 3.5 },
+  sheetTitle: { fontFamily: "Inter_700Bold", fontSize: 15 },
+  sheetSubtitle: { fontFamily: "Inter_400Regular", fontSize: 12 },
+  voiceToggle: {
+    width: 30,
+    height: 30,
+    borderRadius: 9,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   msgs: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 12, gap: 12 },
   userRow: { alignItems: "flex-end" },
   coachRow: { alignItems: "flex-start" },
   bubble: { maxWidth: "88%", borderRadius: 18, padding: 14 },
-  userBubble: { backgroundColor: G.userBg, borderTopRightRadius: 5 },
+  userBubble: { borderTopRightRadius: 5 },
   coachBubble: {
-    backgroundColor: G.coachBg,
     borderTopLeftRadius: 5,
-    borderWidth: 1,
-    borderColor: G.coachBorder,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  coachNameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 6,
   },
   coachName: {
     fontFamily: "Inter_600SemiBold",
     fontSize: 11,
-    color: G.blue,
     letterSpacing: 0.5,
-    marginBottom: 6,
   },
-  userTxt: { fontFamily: "Inter_400Regular", fontSize: 14, color: G.text, lineHeight: 21 },
+  speakBtn: {
+    width: 24,
+    height: 24,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  userTxt: { fontFamily: "Inter_400Regular", fontSize: 14, lineHeight: 21 },
   coachTxt: {
     fontFamily: "Inter_400Regular",
     fontSize: 14,
-    color: "rgba(255,255,255,0.88)",
     lineHeight: 21,
   },
-  loadTxt: { fontFamily: "Inter_400Regular", fontSize: 12, color: G.muted },
+  loadTxt: { fontFamily: "Inter_400Regular", fontSize: 12 },
   preStreamRow: { flexDirection: "row", alignItems: "center", gap: 3 },
   preStreamTxt: {
     fontFamily: "Inter_400Regular",
     fontSize: 13,
-    color: G.muted,
     fontStyle: "italic",
   },
   abortedRow: {
@@ -691,7 +830,6 @@ const styles = StyleSheet.create({
   abortedTxt: {
     fontFamily: "Inter_400Regular",
     fontSize: 11,
-    color: G.muted,
     fontStyle: "italic",
   },
   confidenceRow: {
@@ -701,7 +839,6 @@ const styles = StyleSheet.create({
     marginTop: 10,
     paddingTop: 8,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: "rgba(255,255,255,0.10)",
   },
   confidenceTxt: {
     fontFamily: "Inter_400Regular",
@@ -714,22 +851,18 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    backgroundColor: G.chip,
-    borderWidth: 1,
-    borderColor: G.chipBorder,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 5,
   },
-  chipTxt: { fontFamily: "Inter_500Medium", fontSize: 11, color: G.text },
+  chipTxt: { fontFamily: "Inter_500Medium", fontSize: 11 },
   inputRow: {
     flexDirection: "row",
     alignItems: "center",
     marginHorizontal: 16,
     marginTop: 8,
-    backgroundColor: G.inputBg,
-    borderWidth: 1,
-    borderColor: G.inputBorder,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: 14,
     paddingLeft: 14,
     paddingRight: 6,
@@ -739,14 +872,12 @@ const styles = StyleSheet.create({
     flex: 1,
     fontFamily: "Inter_400Regular",
     fontSize: 14,
-    color: G.text,
     paddingVertical: 12,
   },
   sendBtn: {
     width: 34,
     height: 34,
     borderRadius: 10,
-    backgroundColor: G.blue,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -754,12 +885,10 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_400Regular",
     fontSize: 14,
     lineHeight: 21,
-    color: G.blue,
   },
   cursorStatic: {
     fontFamily: "Inter_400Regular",
     fontSize: 14,
     lineHeight: 21,
-    color: "rgba(91,168,255,0.55)",
   },
 });

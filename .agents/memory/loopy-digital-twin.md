@@ -14,7 +14,7 @@ description: Architecture of the Loopy branding + deterministic learning layer i
 - **`lib/twinPatterns.ts`** — `computeTwinPatterns(history)` → `TwinPattern[]`. 7 detectors. Needs ≥14 days.
 - **`lib/coachConfidence.ts`** — `getResponseConfidence(patterns, historyDays, accuracyScore)` → appended to each Loopy response.
 - **`lib/twinMemory.ts`** — AsyncStorage CRUD for `TwinMemoryItem` + `LoopyFeedback`. Consent-gated (block L). `patternsToMemoryItems()` converts detected patterns to memory items.
-- **`components/twin/LoopyFeedbackBar.tsx`** — Horizontal chip strip below each Loopy response. 6 chips. Scoped dark-glass tokens (NOT colors.ts).
+- **`components/twin/LoopyFeedbackBar.tsx`** — Horizontal chip strip below each Loopy response. 6 chips. Monochrome via `useColors()` (active chip = ink fill).
 - **`components/twin/TwinCoachBottomSheet.tsx`** — Takes `history` prop; computes patterns + confidence per response.
 - **`components/twin/AskYourTwinCard.tsx`** — 4 Loopy-specific chips always in the list: "Was hast du über mich gelernt?", "Wie genau ist mein Twin?", "Was fehlt noch?", "Warum ist die Empfehlung heute besser?".
 

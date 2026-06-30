@@ -1,13 +1,12 @@
 // FoodLoop — "Frag Loopy" card.
 //
 // Sits directly below the Digital Twin body as the visual bridge between
-// the body model and Loopy. Dark glass aesthetic (scoped to twin screen).
+// the body model and Loopy. Clean monochrome Apple style (matches the rest of
+// FoodLoop — the scoped blue is reserved for the twin BODY only).
 //
-// Changes vs. original:
-//  • Header label updated to use COACH_NAME ("Loopy")
-//  • New Loopy-specific chips: "Was hast du gelernt?", "Wie genau bist du?",
-//    "Was fehlt noch?", "Warum ist die Empfehlung heute besser?"
-//  • Tagline adapts to the limiting pillar / status as before
+//  • Header label uses COACH_NAME ("Loopy")
+//  • Loopy-specific chips: "Was hast du gelernt?", "Wie genau bist du?", …
+//  • Tagline adapts to the limiting pillar / status
 
 import { Feather } from "@expo/vector-icons";
 import React, { useState } from "react";
@@ -23,21 +22,8 @@ import Animated, { FadeIn, useReducedMotion } from "react-native-reanimated";
 
 import { tapFeedback } from "@/components/ui";
 import { COACH_NAME } from "@/constants/coach";
+import { useColors } from "@/hooks/useColors";
 import type { PillarKey } from "@/lib/types";
-
-// ── Scoped dark-glass tokens (NOT in colors.ts) ───────────────────────────
-const G = {
-  card: "#0D1117",
-  border: "rgba(91,168,255,0.22)",
-  glow: "#5BA8FF",
-  inputBg: "rgba(255,255,255,0.07)",
-  inputBorder: "rgba(91,168,255,0.26)",
-  text: "#FFFFFF",
-  muted: "rgba(255,255,255,0.50)",
-  chip: "rgba(255,255,255,0.08)",
-  chipBorder: "rgba(255,255,255,0.14)",
-  chipText: "rgba(255,255,255,0.80)",
-} as const;
 
 // ── Quick questions ────────────────────────────────────────────────────────
 // Loopy-specific learning questions always included
@@ -98,6 +84,7 @@ export function AskYourTwinCard({
   statusKey,
   onAsk,
 }: AskYourTwinCardProps) {
+  const c = useColors();
   const [input, setInput] = useState("");
   const reduced = useReducedMotion();
 
@@ -112,6 +99,7 @@ export function AskYourTwinCard({
     .slice(0, 7);
 
   const tagline = buildTagline(statusKey, limitingPillar);
+  const canSend = input.trim().length > 0;
 
   function submit() {
     const q = input.trim();
@@ -122,27 +110,37 @@ export function AskYourTwinCard({
   }
 
   return (
-    <Animated.View entering={reduced ? undefined : FadeIn.duration(500)} style={styles.card}>
+    <Animated.View
+      entering={reduced ? undefined : FadeIn.duration(500)}
+      style={[styles.card, { backgroundColor: c.surface, borderColor: c.border }]}
+    >
       {/* ── Header ── */}
       <View style={styles.header}>
-        <View style={styles.dot} />
-        <Text style={styles.eyebrow}>FRAG {COACH_NAME.toUpperCase()}</Text>
+        <View style={[styles.dot, { backgroundColor: c.ink }]} />
+        <Text style={[styles.eyebrow, { color: c.tertiary }]}>
+          FRAG {COACH_NAME.toUpperCase()}
+        </Text>
       </View>
 
       {/* ── Tagline ── */}
-      <Text style={styles.tagline}>{tagline}</Text>
+      <Text style={[styles.tagline, { color: c.secondary }]}>{tagline}</Text>
 
       {/* ── Input row ── */}
-      <View style={styles.inputRow}>
+      <View
+        style={[
+          styles.inputRow,
+          { backgroundColor: c.surfaceSunken, borderColor: c.border },
+        ]}
+      >
         <TextInput
           value={input}
           onChangeText={setInput}
           onSubmitEditing={submit}
           returnKeyType="send"
           placeholder={`Was braucht dein Körper heute…`}
-          placeholderTextColor={G.muted}
-          style={styles.input}
-          selectionColor={G.glow}
+          placeholderTextColor={c.tertiary}
+          style={[styles.input, { color: c.ink }]}
+          selectionColor={c.ink}
           accessibilityLabel={`Frage an ${COACH_NAME}`}
         />
         <Pressable
@@ -152,10 +150,10 @@ export function AskYourTwinCard({
           accessibilityLabel="Frage senden"
           style={({ pressed }) => [
             styles.sendBtn,
-            { opacity: input.trim() ? (pressed ? 0.7 : 1) : 0.3 },
+            { backgroundColor: c.ink, opacity: canSend ? (pressed ? 0.7 : 1) : 0.25 },
           ]}
         >
-          <Feather name="arrow-up" size={16} color={G.card} />
+          <Feather name="arrow-up" size={16} color={c.surface} />
         </Pressable>
       </View>
 
@@ -172,10 +170,13 @@ export function AskYourTwinCard({
               tapFeedback();
               onAsk(q);
             }}
-            style={({ pressed }) => [styles.chip, { opacity: pressed ? 0.7 : 1 }]}
+            style={({ pressed }) => [
+              styles.chip,
+              { backgroundColor: c.surfaceSunken, borderColor: c.border, opacity: pressed ? 0.7 : 1 },
+            ]}
             accessibilityRole="button"
           >
-            <Text style={styles.chipText}>{q}</Text>
+            <Text style={[styles.chipText, { color: c.secondary }]}>{q}</Text>
           </Pressable>
         ))}
       </ScrollView>
@@ -185,38 +186,27 @@ export function AskYourTwinCard({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: G.card,
     borderRadius: 22,
-    borderWidth: 1,
-    borderColor: G.border,
+    borderWidth: StyleSheet.hairlineWidth,
     padding: 18,
     gap: 14,
-    shadowColor: G.glow,
-    shadowOpacity: 0.16,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 0 },
-    elevation: 0,
   },
   header: { flexDirection: "row", alignItems: "center", gap: 8 },
-  dot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: G.glow },
+  dot: { width: 7, height: 7, borderRadius: 3.5 },
   eyebrow: {
     fontFamily: "Inter_600SemiBold",
     fontSize: 10,
     letterSpacing: 1.5,
-    color: G.glow,
   },
   tagline: {
     fontFamily: "Inter_400Regular",
     fontSize: 14,
-    color: G.muted,
     lineHeight: 21,
   },
   inputRow: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: G.inputBg,
-    borderWidth: 1,
-    borderColor: G.inputBorder,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: 14,
     paddingLeft: 14,
     paddingRight: 6,
@@ -226,22 +216,18 @@ const styles = StyleSheet.create({
     flex: 1,
     fontFamily: "Inter_400Regular",
     fontSize: 14,
-    color: G.text,
     paddingVertical: 12,
   },
   sendBtn: {
     width: 34,
     height: 34,
     borderRadius: 10,
-    backgroundColor: G.glow,
     alignItems: "center",
     justifyContent: "center",
   },
   chips: { gap: 8, paddingBottom: 2 },
   chip: {
-    backgroundColor: G.chip,
-    borderWidth: 1,
-    borderColor: G.chipBorder,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: 999,
     paddingHorizontal: 13,
     paddingVertical: 7,
@@ -249,6 +235,5 @@ const styles = StyleSheet.create({
   chipText: {
     fontFamily: "Inter_400Regular",
     fontSize: 12,
-    color: G.chipText,
   },
 });

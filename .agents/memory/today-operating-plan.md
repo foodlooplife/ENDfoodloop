@@ -16,18 +16,28 @@ description: The Digital Twin is its OWN centered bottom-tab (app/(tabs)/twin.ts
   This is the ACTIVE twin wired into `twin.tsx`. A photoreal translucent-blue anatomical body
   PNG (`assets/images/twin/body-holo-male.png` / `-female.png`, 896×1280, transparent bg,
   gender-picked) sits on the app's normal light surface (NO dark stage / NO starfield — the
-  user explicitly asked to "mach den Hintergrund weg"). Only SUBTLE blue effects remain: a
-  score-driven core glow + feet contact glow (within the body box) + a scan-line sweep, calm
-  breathing + a subtle ±3° sway, and DATA-DRIVEN proportions via `computeBodyScale`
-  (height→scaleY, BMI+bodyfat→scaleX, nulls=neutral 1.0). 4 tappable anatomical ZoneNodes
-  glued to the body via the shared transform. Takes `body={{heightCm,weightKg,bodyFatPct,
-  gender}}` from `healthProfile` plus the score/pillar visual props.
-- **Centering is FLEX, not absolute (durable bug fix).** The body off-screen-on-device bug
-  came from an absolute body box (`left=(stageW-FIG_W)/2` + onLayout-measured `stageW` +
-  `absoluteFill` <Image>). FIX: stage is a flex container (alignItems/justifyContent center),
-  the body box has explicit width/height, the <Image> has explicit width/height + resizeMode
-  contain, and FIG_W is CLAMPED to `min(windowWidth-48, 340)` so it can never overflow. Do
-  NOT reintroduce onLayout/stageW absolute positioning. `twin.tsx` wrapper is a plain
+  user explicitly asked to "mach den Hintergrund weg"). Subtle blue effects: score-driven
+  core glow + feet contact glow + scan-line sweep, calm breathing, and DATA-DRIVEN proportions
+  via `computeBodyScale` (height→scaleY, BMI+bodyfat→scaleX, nulls=neutral 1.0). Takes
+  `body={{heightCm,weightKg,bodyFatPct,gender}}` from `healthProfile` plus the score/pillar
+  visual props.
+- **Body is DRAG-ROTATABLE (durable decision).** User can spin the body (`Gesture.Pan` with
+  `activeOffsetX`/`failOffsetY` → `yaw` sharedValue → `withDecay` momentum, same pattern as
+  `DigitalTwinHero`). There is NO separate back asset: the single front PNG is rendered twice
+  (front normal + back `scaleX:-1` mirror) and crossfaded by normalized yaw bands. Ambient
+  ±3° sway was DROPPED in favor of user rotation; the scan HUD fades out when the body turns
+  away; a one-time "drehen" hint fades on the first gesture. Respect `useReducedMotion`.
+- **Per-pillar points live in influence CARDS BESIDE the body, NOT on it (durable decision).**
+  On-body `ZoneNodes` + the callout/selected-state were REMOVED. Layout is body LEFT (~42%
+  width) + a RIGHT column of 4 `InfluenceCard`s (icon, label, score/100, state, 1–2 line
+  influence text from the `zones` prop), each tappable → `router.push(zone.route)`. Limiting
+  pillar = `TWIN.orange` accent; overload (warning && limiting) = `TWIN.warn`; cards otherwise
+  monochrome via `useColors()`. Do NOT re-glue pillar markers onto the body.
+- **Body box uses explicit width/height, not absolute centering (durable bug fix).** The old
+  off-screen-on-device bug came from an absolute body box (`left=(stageW-FIG_W)/2` +
+  onLayout-measured `stageW` + `absoluteFill` <Image>). FIX: the <Image> has explicit
+  width/height + `resizeMode contain`, and FIG_W is CLAMPED so it can never overflow. Do NOT
+  reintroduce onLayout/stageW absolute positioning. `twin.tsx` wrapper stays a plain
   full-width View (no card/shadow — stage is transparent).
 - **`DigitalTwinBody3D` (expo-gl + three.js GLB body) is now ORPHANED but kept on purpose**
   (not deleted). It still imports `DigitalTwinBody` as its on-error fallback and now
@@ -35,10 +45,9 @@ description: The Digital Twin is its OWN centered bottom-tab (app/(tabs)/twin.ts
   below applies; while orphaned it is not rendered.
 - **Score is only visualized, never recomputed.** `DigitalTwinBody` takes
   `{score, pillarScores, limitingPillar, warning, zones}` and maps them to visuals only:
-  score → blue aura intensity; `pillarScores[pk]` → per-zone "vitality" halo (size +
-  opacity); `limitingPillar` → orange accent + attention pulse; `warning` (overload) →
-  red pulse. 4 tappable anatomical zones (mind=head, recover=chest, fuel=abdomen,
-  move=legs) open a callout (state/influence/recommended action → `router.push(route)`).
+  score → blue aura intensity; `limitingPillar` → orange accent + attention pulse;
+  `warning` (overload) → red pulse. The `zones` prop now drives the side `InfluenceCard`s
+  (see above), not on-body markers.
 
 ## Scoped color override (body only) — durable decision
 
@@ -55,16 +64,14 @@ description: The Digital Twin is its OWN centered bottom-tab (app/(tabs)/twin.ts
 
 - The CURRENT active body (`assets/images/twin/body-holo-*.png`) is a photoreal
   translucent-blue FRONT-view body with a SERENE face — intentional, since the user's
-  reference shows a face and the stage is front-only (light sway, no full turnaround).
+  reference shows a face. There is only ONE asset per gender: drag-rotation mirrors this
+  front PNG (`scaleX:-1`) for the "back", so NO separate back/turnaround asset is needed.
   Generate with transparent bg + removeBackground, body filling the frame head-to-toe.
   Current assets are 896×1280 (aspect 0.70); `IMG_ASPECT` in `DigitalTwinBody.tsx` MUST match
-  the real PNG dimensions, else `resizeMode contain` letterboxes and the ZoneNode overlay
-  fractions drift off the anatomy.
+  the real PNG dimensions, else `resizeMode contain` letterboxes the body.
 - Image-gen gotcha that still holds: a pure SIDE/profile pose RELIABLY renders a face no
-  matter the prompt, so a profile frame is unreliable — keep the twin FRONT-only. (An
-  EARLIER 2D turntable needed a FACELESS body via explicit positive "no eyes/nose/mouth,
-  blank head" prompting; that approach is no longer the active twin.) When regenerating,
-  keep the same asset path + 3:4 aspect so the ZoneNode overlay fractions still align.
+  matter the prompt, so a profile frame is unreliable — keep the twin a FRONT-view PNG and
+  mirror it for the back. When regenerating, keep the same asset path + 3:4 aspect.
 
 ## Home screen (durable)
 

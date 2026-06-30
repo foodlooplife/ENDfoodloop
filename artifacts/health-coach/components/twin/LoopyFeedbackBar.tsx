@@ -6,7 +6,7 @@
 //
 // "Explain more" auto-triggers a follow-up question via onExplainMore.
 // All other feedback is saved to AsyncStorage via twinMemory helpers.
-// Uses the same dark-glass scoped tokens as TwinCoachBottomSheet.
+// Monochrome Apple style (matches the rest of the Loopy chat surface).
 //
 // On the very first tap (selected === null) a brief "Danke" toast is shown
 // via the global showToast emitter.
@@ -16,18 +16,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { tapFeedback } from "@/components/ui";
 import { showToast } from "@/components/StatusToast";
+import { useColors } from "@/hooks/useColors";
 import type { LoopyFeedbackKind } from "@/lib/twinMemory";
-
-// Re-use the TwinCoachBottomSheet glass tokens (scoped to the twin screen).
-const G = {
-  blue: "#5BA8FF",
-  text: "#FFFFFF",
-  muted: "rgba(255,255,255,0.50)",
-  chip: "rgba(255,255,255,0.09)",
-  chipBorder: "rgba(255,255,255,0.15)",
-  chipActive: "rgba(91,168,255,0.25)",
-  chipActiveBorder: "rgba(91,168,255,0.60)",
-} as const;
 
 interface FeedbackChip {
   kind: LoopyFeedbackKind;
@@ -55,6 +45,7 @@ export function LoopyFeedbackBar({
   onFeedback,
   onExplainMore,
 }: LoopyFeedbackBarProps) {
+  const c = useColors();
   const [selected, setSelected] = useState<LoopyFeedbackKind | null>(null);
 
   function handlePress(kind: LoopyFeedbackKind) {
@@ -79,7 +70,7 @@ export function LoopyFeedbackBar({
 
   return (
     <View style={styles.wrap}>
-      <Text style={styles.label}>Loopy bewerten</Text>
+      <Text style={[styles.label, { color: c.tertiary }]}>Loopy bewerten</Text>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -93,8 +84,11 @@ export function LoopyFeedbackBar({
               onPress={() => handlePress(chip.kind)}
               style={({ pressed }) => [
                 styles.chip,
-                isActive && styles.chipActive,
-                { opacity: pressed ? 0.7 : 1 },
+                {
+                  backgroundColor: isActive ? c.ink : c.surface,
+                  borderColor: isActive ? c.ink : c.border,
+                  opacity: pressed ? 0.7 : 1,
+                },
               ]}
               accessibilityRole="button"
               accessibilityLabel={chip.label}
@@ -102,9 +96,17 @@ export function LoopyFeedbackBar({
               <Feather
                 name={chip.icon as any}
                 size={10}
-                color={isActive ? G.blue : G.muted}
+                color={isActive ? c.surface : c.secondary}
               />
-              <Text style={[styles.chipText, isActive && styles.chipTextActive]}>
+              <Text
+                style={[
+                  styles.chipText,
+                  {
+                    color: isActive ? c.surface : c.secondary,
+                    fontFamily: isActive ? "Inter_500Medium" : "Inter_400Regular",
+                  },
+                ]}
+              >
                 {chip.label}
               </Text>
             </Pressable>
@@ -124,7 +126,6 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_400Regular",
     fontSize: 10,
     letterSpacing: 0.8,
-    color: "rgba(255,255,255,0.30)",
     paddingLeft: 2,
   },
   row: {
@@ -135,24 +136,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: G.chip,
-    borderWidth: 1,
-    borderColor: G.chipBorder,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: 999,
     paddingHorizontal: 9,
     paddingVertical: 4,
   },
-  chipActive: {
-    backgroundColor: G.chipActive,
-    borderColor: G.chipActiveBorder,
-  },
   chipText: {
-    fontFamily: "Inter_400Regular",
     fontSize: 11,
-    color: G.muted,
-  },
-  chipTextActive: {
-    color: G.blue,
-    fontFamily: "Inter_500Medium",
   },
 });
