@@ -19,6 +19,7 @@ import React, {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import {
@@ -1012,6 +1013,16 @@ function MemoryTab({
 // ─────────────────────────────────────────────────────────────────────────────
 // Tab: Home
 // ─────────────────────────────────────────────────────────────────────────────
+// Zone → pillar insight data. Static strings — defined at module level to avoid
+// object recreation on every render.
+const BODY_ZONES: Record<string, { title: string; pillar: PillarKey; icon: keyof typeof Feather.glyphMap; text: string }> = {
+  head:  { title: "Kopf & Geist",    pillar: "mind",    icon: "zap",      text: "Mentale Klarheit, Stressreaktion und HRV — Loopy beobachtet deinen Geist-Rhythmus." },
+  chest: { title: "Herz & Atmung",   pillar: "recover", icon: "moon",     text: "Herzfrequenz und Atemqualität treiben deine Erholung direkt — hier beginnt Recover." },
+  torso: { title: "Rumpf & Energie", pillar: "fuel",    icon: "coffee",   text: "Energiehaushalt, Nährstoffe und Verdauung — dein Fuel-Status wirkt sich hier aus." },
+  hips:  { title: "Hüften & Kraft",  pillar: "move",    icon: "activity", text: "Bewegungsqualität, Kraft und aktive Energie — dein Move-Score zeigt es hier." },
+  legs:  { title: "Beine & Stand",   pillar: "recover", icon: "moon",     text: "Muskelermüdung, Schrittbelastung und Beinregeneration — Recover wird hier sichtbar." },
+};
+
 function HomeTab({
   onAsk,
   accuracy,
@@ -1084,6 +1095,21 @@ function HomeTab({
     return `Basierend auf ${low[0]}, ${low[1]}, Schlaf und HRV-Trend.`;
   }, [pillarScores]);
 
+  // ── Glow-pulse trigger: fires when score changes meaningfully after mount ──
+  const [pulseTrigger, setPulseTrigger] = useState(0);
+  const prevScore = useRef(score.total);
+  const mountedPulse = useRef(false);
+  useEffect(() => {
+    if (!mountedPulse.current) { mountedPulse.current = true; prevScore.current = score.total; return; }
+    if (Math.abs(score.total - prevScore.current) > 0.5) {
+      prevScore.current = score.total;
+      setPulseTrigger((p) => p + 1);
+    }
+  }, [score.total]);
+
+  // ── Body-zone hotspot state ──
+  const [activeZone, setActiveZone] = useState<string | null>(null);
+
   return (
     <ScrollView
       showsVerticalScrollIndicator={false}
@@ -1094,6 +1120,8 @@ function HomeTab({
         <DigitalTwinBody3D
           score={score.total}
           warning={status.key === "Overloaded"}
+          pulseTrigger={pulseTrigger}
+          onZoneTap={(zone) => setActiveZone((z) => (z === zone ? null : zone))}
           body={{
             heightCm: healthProfile.body.heightCm,
             weightKg: healthProfile.body.weightKg,
@@ -1103,6 +1131,90 @@ function HomeTab({
           }}
         />
       </View>
+
+      {/* 1a — Profile completeness hint: shown only when body data is sparse */}
+      {(healthProfile.body.bodyFatPct == null || healthProfile.body.muscleMassKg == null) && (
+        <Pressable
+          onPress={() => { tapFeedback(); router.push("/(tabs)/profile" as any); }}
+          style={({ pressed }) => ({
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 8,
+            paddingHorizontal: 14,
+            paddingVertical: 10,
+            backgroundColor: c.surfaceSunken,
+            borderRadius: 14,
+            borderWidth: StyleSheet.hairlineWidth,
+            borderColor: c.border,
+            opacity: pressed ? 0.75 : 1,
+            marginTop: -6,
+          })}
+        >
+          <Feather name="user" size={13} color={c.tertiary} />
+          <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12.5, color: c.secondary, flex: 1 }}>
+            Körpermodell unvollständig — Profil ergänzen für mehr Genauigkeit
+          </Text>
+          <Feather name="chevron-right" size={13} color={c.tertiary} />
+        </Pressable>
+      )}
+
+      {/* 1b — Body-zone insight card: appears when user taps a body region */}
+      {activeZone != null && BODY_ZONES[activeZone] && (() => {
+        const z = BODY_ZONES[activeZone]!;
+        const zScore = Math.round(pillarScores[z.pillar]);
+        return (
+          <Animated.View
+            entering={FadeIn.duration(220)}
+            style={{
+              backgroundColor: c.surface,
+              borderRadius: 20,
+              borderWidth: StyleSheet.hairlineWidth,
+              borderColor: c.border,
+              padding: 16,
+              gap: 10,
+              marginTop: -6,
+            }}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+              <View
+                style={{
+                  width: 36, height: 36, borderRadius: 11,
+                  backgroundColor: c.surfaceSunken,
+                  alignItems: "center", justifyContent: "center",
+                }}
+              >
+                <Feather name={z.icon as any} size={15} color={c.ink} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontFamily: "Inter_700Bold", fontSize: 14.5, color: c.ink, letterSpacing: -0.2 }}>
+                  {z.title}
+                </Text>
+                <Text style={{ fontFamily: "Inter_500Medium", fontSize: 11, color: c.secondary }}>
+                  {PILLAR_LABEL[z.pillar]} · {zScore}/100
+                </Text>
+              </View>
+              <Pressable onPress={() => { tapFeedback(); setActiveZone(null); }} hitSlop={12}>
+                <Feather name="x" size={16} color={c.tertiary} />
+              </Pressable>
+            </View>
+            <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary, lineHeight: 19 }}>
+              {z.text}
+            </Text>
+            <Pressable
+              onPress={() => { tapFeedback(); router.push(`/pillar/${z.pillar}` as any); }}
+              style={({ pressed }) => ({
+                flexDirection: "row", alignItems: "center", gap: 6,
+                opacity: pressed ? 0.7 : 1,
+              })}
+            >
+              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12.5, color: c.ink }}>
+                {PILLAR_LABEL[z.pillar]}-Details öffnen
+              </Text>
+              <Feather name="arrow-right" size={12} color={c.ink} />
+            </Pressable>
+          </Animated.View>
+        );
+      })()}
 
       {/* 2 — System status: sits directly under the body, clear + honest */}
       <View

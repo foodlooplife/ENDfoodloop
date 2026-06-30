@@ -71,6 +71,17 @@ export interface DigitalTwinBody3DProps {
   body?: TwinBodyParams;
   /** Stage height (px). */
   height?: number;
+  /**
+   * Increment this value to trigger a brief hologram glow-pulse (e.g. after
+   * the user tracks something). Geometry-only feedback — score is not touched.
+   * Ignored when reducedMotion is active.
+   */
+  pulseTrigger?: number;
+  /**
+   * Called when the user taps a body region (no drag). Receives a zone key:
+   * "head" | "chest" | "torso" | "hips" | "legs"
+   */
+  onZoneTap?: (zone: string) => void;
 }
 
 // ── Local, twin-only palette (scoped override — NOT in constants/colors.ts) ──
@@ -435,6 +446,8 @@ export function DigitalTwinBody3D({
   warning,
   body,
   height = 440,
+  pulseTrigger,
+  onZoneTap,
 }: DigitalTwinBody3DProps) {
   const c = useColors();
   const reducedMotion = useReducedMotion();
@@ -446,6 +459,19 @@ export function DigitalTwinBody3D({
   useEffect(() => {
     live.current = { score, warning, reducedMotion };
   }, [score, warning, reducedMotion]);
+
+  // Glow-pulse: record the wall-clock timestamp when pulseTrigger changes.
+  // The render loop reads this to compute a Gaussian envelope on uScore.
+  const pulseStartMs = useRef<number>(-99999);
+  useEffect(() => {
+    if (pulseTrigger != null && pulseTrigger > 0) {
+      pulseStartMs.current = Date.now();
+    }
+  }, [pulseTrigger]);
+
+  // Keep onZoneTap stable across renders (avoids stale-closure in gesture).
+  const onZoneTapRef = useRef(onZoneTap);
+  useEffect(() => { onZoneTapRef.current = onZoneTap; }, [onZoneTap]);
 
   // Rotation / inertia (Y axis only — the body spins in place).
   const rotY = useRef(0);
@@ -504,6 +530,23 @@ export function DigitalTwinBody3D({
       dragging.current = false;
     });
 
+  // Tap gesture: classify Y position into a body zone and call back.
+  // Uses Gesture.Exclusive so a short press fires the tap callback while a
+  // drag still rotates the body as before.
+  const tap = Gesture.Tap()
+    .runOnJS(true)
+    .maxDuration(300)
+    .onEnd((e, success) => {
+      if (!success || !onZoneTapRef.current) return;
+      const relY = e.y / height;
+      const zone =
+        relY < 0.15 ? "head" :
+        relY < 0.36 ? "chest" :
+        relY < 0.60 ? "torso" :
+        relY < 0.80 ? "hips" : "legs";
+      onZoneTapRef.current(zone);
+    });
+
   const onContextCreate = async (gl: ExpoWebGLRenderingContext) => {
     // Tear down any previous context (GLView re-create / body-param remount)
     // before building, and tag this build's generation so a stale loop can stop.
@@ -547,7 +590,12 @@ export function DigitalTwinBody3D({
         const t = clock.getElapsedTime();
         const L = live.current;
         const rm = L.reducedMotion;
-        const s = clamp(L.score, 0, 100) / 100;
+        const rawS = clamp(L.score, 0, 100) / 100;
+        // Glow-pulse envelope: brief brightness surge after tracking (Gaussian,
+        // ~2.5 s decay). No-ops when reducedMotion is on or before first pulse.
+        const pulseAge = (Date.now() - pulseStartMs.current) / 1000;
+        const pulse = L.reducedMotion || pulseAge > 2.5 ? 0 : Math.exp(-pulseAge * pulseAge * 2.5) * 0.45;
+        const s = Math.min(1, rawS + pulse);
         const body3d = bodyRef.current;
 
         if (body3d) {
@@ -671,7 +719,7 @@ export function DigitalTwinBody3D({
 
   return (
     <View style={{ width: "100%" }}>
-      <GestureDetector gesture={pan}>
+      <GestureDetector gesture={Gesture.Exclusive(tap, pan)}>
         <View
           style={[
             styles.stage,

@@ -89,6 +89,18 @@ via Reanimated `useAnimatedKeyboard()` in the existing `sheetStyle` transform
 `pointerEvents="none"`) used behind the Twin screen for the Apple-style "overflowing"
 backdrop. Keep it grayscale (palette tokens only) — never introduce a hue here.
 
+**Body-zone hotspot tap (durable):** overlay taps on the 3D body use
+`Gesture.Exclusive(tap, pan)` — tap fires on no-drag short press, pan fires on
+drag; both coexist cleanly. Zone is derived from `e.y / height` (relY). Keep
+`onZoneTap` stable via a ref to avoid stale-closure in the gesture callback.
+The tap gesture never changes the body geometry or score.
+
+**Glow-pulse after tracking (durable):** `pulseTrigger` prop increments from the
+parent when the user tracks something; the render loop adds a Gauss envelope
+`exp(-age²·K)·A` to `uScore` for ~2.5 s. This is VISUALIZATION only —
+`uScore` is clamped to 1 so the shader never exceeds its own range; score is
+untouched. Guard with reducedMotion check.
+
 **Invariants:**
 - The body only VISUALIZES the score (breathing rate + hologram glow/density via
   `uScore`; warning → warm edge via `uWarn`). It NEVER recomputes the score.
