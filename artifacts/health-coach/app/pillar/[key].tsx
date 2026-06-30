@@ -90,6 +90,8 @@ import {
   windDownPlan,
 } from "@/lib/pillarEngines";
 import {
+  AdaptiveFuelFrame,
+  adaptiveFuelFrame,
   buildDayMealPlan,
   buildShoppingList,
   buildWeekMealPlan,
@@ -2276,6 +2278,7 @@ function FuelFeatures({
   const { loggedMeals, logMeal, removeMeal, profile } = useFoodLoop();
   const macro = macroSplit(today);
   const metabolism = metabolismFingerprint(history, profile.primaryGoal);
+  const fuelFrame = adaptiveFuelFrame(history, profile.primaryGoal);
   const micro = micronutrients(today);
   const supps = supplementIntelligence(today, micro);
   const chrono = chronoNutrition(today);
@@ -2397,20 +2400,9 @@ function FuelFeatures({
 
       {plan && (
       <>
-      <MealPlanner today={today} profile={profile} weakPillar={weakPillar} />
+      <PredictiveMealFrame frame={fuelFrame} />
 
-      <FeatureSection
-        icon="calendar"
-        title="Vorausschauende Mahlzeitenplanung"
-        tag="Vorausschauend · Kein Konkurrent"
-        summary="Der Tagesplan wird anhand von HRV, Erholungsstatus und geplantem Training neu berechnet. Die Makroverteilung und die Mahlzeitenzeiten werden vorgeschrieben – nicht nur empfohlen."
-        defaultOpen
-      >
-        <Text style={[styles.bodyText, { color: c.secondary }]}>
-          Statt statischer Empfehlungen passt FoodLoop deinen Tagesplan dynamisch an: niedrige HRV oder ein hartes Training verschieben Makroverteilung und Mahlzeitenzeiten automatisch.
-        </Text>
-        <Callout icon="zap" text="Makros und Timing werden vorgeschrieben – nicht nur vorgeschlagen. Du folgst dem Plan, statt ihn selbst zu interpretieren." />
-      </FeatureSection>
+      <MealPlanner today={today} profile={profile} weakPillar={weakPillar} frame={fuelFrame} />
 
       <FeatureSection
         icon="trending-down"
@@ -3413,14 +3405,84 @@ function GutBrainInsightSection({ history }: { history: DayMetrics[] }) {
   );
 }
 
+function PredictiveMealFrame({ frame }: { frame: AdaptiveFuelFrame }) {
+  const c = useColors();
+  const delta = (v: number, unit: string) =>
+    v === 0 ? "" : ` (${v > 0 ? "+" : ""}${v}${unit})`;
+  return (
+    <FeatureSection
+      icon="calendar"
+      title="Vorausschauende Mahlzeitenplanung"
+      tag="ADAPTIV"
+      summary={frame.summary}
+      defaultOpen
+    >
+      <View style={{ gap: 14 }}>
+        <Text style={[styles.bodyText, { color: c.secondary }]}>{frame.headline}</Text>
+
+        <View style={styles.f2rRow}>
+          <View style={styles.f2rSignal}>
+            <StatusPill label={frame.intensityLabel} tone={frame.plannedLoad >= 70 ? "good" : "neutral"} />
+            <Text style={[styles.f2rLabel, { color: c.secondary }]}>Last {frame.plannedLoad}</Text>
+          </View>
+          <View style={styles.f2rSignal}>
+            <StatusPill
+              label={`Erholung ${frame.recoveryBand}`}
+              tone={frame.recoveryBand === "gut" ? "good" : frame.recoveryBand === "niedrig" ? "warn" : "neutral"}
+            />
+            <Text style={[styles.f2rLabel, { color: c.secondary }]}>{frame.goalLabel}</Text>
+          </View>
+        </View>
+
+        <Text style={[styles.captionText, { color: c.tertiary }]}>
+          Adaptiver Tagesrahmen (Soll) · abgeleitet, verändert den Score nicht
+        </Text>
+        <StatGrid
+          items={[
+            { label: "Kalorien", value: `${frame.calorieTarget} kcal${delta(frame.calorieDelta, "")}` },
+            { label: "Protein", value: `${frame.proteinTarget} g${delta(frame.proteinDelta, "")}` },
+            { label: "Kohlenhydrate", value: `${frame.carbsTarget} g${delta(frame.carbsDelta, "")}` },
+            { label: "Fett", value: `${frame.fatTarget} g${delta(frame.fatDelta, "")}` },
+          ]}
+        />
+
+        {frame.factors.length ? (
+          <View>
+            <Text style={[styles.captionText, { color: c.tertiary, marginBottom: 4 }]}>
+              Warum dieser Rahmen
+            </Text>
+            <View style={{ gap: 12 }}>
+              {frame.factors.map((f) => (
+                <View key={f.signal} style={[styles.protoRow, { borderColor: c.border }]}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.protoName, { color: c.ink }]}>{f.signal}</Text>
+                    <Text style={[styles.protoDetail, { color: c.ink, fontWeight: "600" }]}>
+                      → {f.effect}
+                    </Text>
+                    <Text style={[styles.protoDetail, { color: c.secondary }]}>{f.reason}</Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+          </View>
+        ) : null}
+
+        <Callout icon="clock" text={frame.timingNote} />
+      </View>
+    </FeatureSection>
+  );
+}
+
 function MealPlanner({
   today,
   profile,
   weakPillar,
+  frame,
 }: {
   today: DayMetrics;
   profile: { dietaryStyle: string; primaryGoal: string };
   weakPillar: PillarKey;
+  frame?: AdaptiveFuelFrame;
 }) {
   const c = useColors();
   const { logMeal, mealFavorites, logMealFavorite, removeMealFavorite } = useFoodLoop();
@@ -3429,6 +3491,8 @@ function MealPlanner({
     diet: dietTagFromStyle(profile.dietaryStyle),
     weakPillar,
     goal: profile.primaryGoal,
+    proteinBias: frame?.proteinBias,
+    carbBias: frame?.carbBias,
   };
   const dayPlan = buildDayMealPlan(today.date, opts);
   const week = buildWeekMealPlan(today.date, opts);
@@ -3440,7 +3504,11 @@ function MealPlanner({
       icon="calendar"
       title="Mahlzeitenplanung"
       tag="GENERIERT"
-      summary={`${opts.diet} · auf ${weakPillar} & ${dayPlan.protein} g Protein/Tag abgestimmt.`}
+      summary={
+        frame
+          ? `${opts.diet} · auf den adaptiven Rahmen (${frame.intensityLabel.toLowerCase()}, Erholung ${frame.recoveryBand}) & ${dayPlan.protein} g Protein/Tag abgestimmt.`
+          : `${opts.diet} · auf ${weakPillar} & ${dayPlan.protein} g Protein/Tag abgestimmt.`
+      }
       defaultOpen
     >
       <View style={{ marginBottom: 12 }}>
