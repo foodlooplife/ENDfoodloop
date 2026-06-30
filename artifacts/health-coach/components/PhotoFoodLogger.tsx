@@ -20,6 +20,7 @@ import { Feather } from "@expo/vector-icons";
 import {
   CameraView,
   useCameraPermissions,
+  type BarcodeScanningResult,
   type CameraView as CameraViewType,
 } from "expo-camera";
 import React, { useRef, useState } from "react";
@@ -42,7 +43,12 @@ import { useReducedMotion } from "react-native-reanimated";
 import { ErrorState, tapFeedback, withAlpha } from "@/components/ui";
 import { useColors } from "@/hooks/useColors";
 import { useVoiceRecorder } from "@/hooks/useVoiceRecorder";
-import { analyzePhoto, type PhotoFood } from "@/lib/nutrition";
+import {
+  analyzePhoto,
+  lookupBarcode,
+  type ExternalFood,
+  type PhotoFood,
+} from "@/lib/nutrition";
 
 // ─── Voice transcription helper ───────────────────────────────────────────────
 
@@ -77,6 +83,8 @@ async function transcribeAudio(
 // ─── Constants ──────────────────────────────────────────────────────────────
 
 const MAX_SHOTS = 5;
+
+const BARCODE_TYPES = ["ean13", "ean8", "upc_a", "upc_e"] as const;
 
 const HOW_TO_STEPS: { title: string; body: string }[] = [
   {
@@ -117,16 +125,25 @@ type Phase =
   | "error"        // something went wrong
   | "unavailable"; // AI not configured or no auth
 
+/** Which capture mode the unified viewfinder is in. */
+type Mode = "photo" | "barcode";
+
+/** Sub-state of the live barcode flow (only relevant when mode === "barcode"). */
+type BarcodeStatus = "scanning" | "looking" | "review" | "notfound" | "error";
+
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export function PhotoFoodLogger({
   onClose,
   onLog,
+  onLogBarcode,
   authToken,
 }: {
   onClose: () => void;
   /** Called for each food item the user confirms. */
   onLog: (food: PhotoFood) => void;
+  /** Called when the user confirms a scanned product (already portion-scaled). */
+  onLogBarcode?: (food: ExternalFood) => void;
   /** Clerk session token. Required for the server endpoint. */
   authToken: string | null;
 }) {
@@ -140,6 +157,15 @@ export function PhotoFoodLogger({
   const [shots, setShots] = useState<string[]>([]); // base64 JPEGs (no prefix)
   const [description, setDescription] = useState("");
   const [infoOpen, setInfoOpen] = useState(false);
+
+  // ── Unified capture mode (KI-Analyse ↔ Barcode) ──────────────────────────
+  const [mode, setMode] = useState<Mode>("photo");
+  const [barcodeStatus, setBarcodeStatus] = useState<BarcodeStatus>("scanning");
+  const [barcodeFood, setBarcodeFood] = useState<ExternalFood | null>(null);
+  const [barcodePortion, setBarcodePortion] = useState(1);
+  const [barcodeLogged, setBarcodeLogged] = useState(false);
+  // Guards against the same live barcode firing onBarcodeScanned repeatedly.
+  const barcodeHandled = useRef(false);
 
   const [foods, setFoods] = useState<PhotoFood[]>([]);
   const [logged, setLogged] = useState<Set<number>>(new Set());
@@ -170,6 +196,72 @@ export function PhotoFoodLogger({
     fat: Math.round(f.fat * mult),
     fiber: Math.round(f.fiber * mult),
   });
+
+  // ── Barcode mode ───────────────────────────────────────────────────────────
+
+  const scaledExternal = (f: ExternalFood, mult: number): ExternalFood => ({
+    ...f,
+    calories: Math.round(f.calories * mult),
+    protein: Math.round(f.protein * mult),
+    carbs: Math.round(f.carbs * mult),
+    fat: Math.round(f.fat * mult),
+    fiber: Math.round(f.fiber * mult),
+  });
+
+  const adjustBarcodePortion = (delta: number) => {
+    tapFeedback();
+    setBarcodePortion((p) =>
+      Math.min(10, Math.max(0.25, Math.round((p + delta) * 100) / 100)),
+    );
+  };
+
+  const switchMode = (next: Mode) => {
+    if (next === mode) return;
+    tapFeedback();
+    setMode(next);
+    // Re-arm the barcode scanner whenever we (re)enter barcode mode.
+    barcodeHandled.current = false;
+    setBarcodeStatus("scanning");
+    setBarcodeFood(null);
+    setBarcodeLogged(false);
+  };
+
+  const doBarcodeLookup = async (code: string) => {
+    setBarcodeStatus("looking");
+    const res = await lookupBarcode(code);
+    if (res.status === "found") {
+      setBarcodeFood(res.food);
+      setBarcodePortion(1);
+      setBarcodeLogged(false);
+      setBarcodeStatus("review");
+    } else {
+      setBarcodeStatus(res.status === "not_found" ? "notfound" : "error");
+    }
+  };
+
+  const onBarcode = (r: BarcodeScanningResult) => {
+    if (mode !== "barcode" || barcodeHandled.current) return;
+    const code = r.data?.trim();
+    if (!code || !/^\d{6,14}$/.test(code)) return;
+    barcodeHandled.current = true;
+    tapFeedback();
+    void doBarcodeLookup(code);
+  };
+
+  const rescanBarcode = () => {
+    tapFeedback();
+    barcodeHandled.current = false;
+    setBarcodeFood(null);
+    setBarcodeLogged(false);
+    setBarcodeStatus("scanning");
+  };
+
+  const logBarcodeItem = () => {
+    if (!barcodeFood) return;
+    tapFeedback();
+    onLogBarcode?.(scaledExternal(barcodeFood, barcodePortion));
+    setBarcodeLogged(true);
+  };
 
   // ── Capture ────────────────────────────────────────────────────────────────
 
@@ -687,7 +779,135 @@ export function PhotoFoodLogger({
     );
   }
 
+  // ── Barcode review sheet ───────────────────────────────────────────────────
+
+  if (mode === "barcode" && barcodeStatus === "review" && barcodeFood) {
+    const s = scaledExternal(barcodeFood, barcodePortion);
+    return (
+      <View style={[styles.fill, { backgroundColor: c.background }]}>
+        <CloseBar onClose={onClose} title="Gescanntes Produkt" light={false} c={c} />
+        <ScrollView contentContainerStyle={{ padding: 20, gap: 12 }} showsVerticalScrollIndicator={false}>
+          <Text style={[styles.hint, { color: c.tertiary }]}>
+            Echte Nährwerte aus Open Food Facts — passe die Portion an und tippe auf „+" um es zu loggen.
+          </Text>
+
+          <View
+            style={[
+              styles.foodCard,
+              {
+                backgroundColor: barcodeLogged ? c.surfaceSunken : c.surface,
+                borderColor: c.border,
+                opacity: barcodeLogged ? 0.6 : 1,
+              },
+            ]}
+          >
+            <View style={styles.foodTopRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.foodName, { color: c.ink }]}>
+                  {barcodeFood.name}{barcodeFood.brand ? ` · ${barcodeFood.brand}` : ""}
+                </Text>
+                <Text style={[styles.foodPortion, { color: c.secondary }]}>{barcodeFood.servingLabel}</Text>
+                <Text style={[styles.foodMacros, { color: c.tertiary }]}>
+                  {s.calories} kcal · {s.protein}g P · {s.carbs}g K · {s.fat}g F
+                  {s.fiber > 0 ? ` · ${s.fiber}g Ballast.` : ""}
+                </Text>
+                {barcodeFood.nutriScore ? (
+                  <View style={[styles.scanBadge, { borderColor: c.border }]}>
+                    <Text style={[styles.scanBadgeText, { color: c.tertiary }]}>
+                      Nutri-Score {barcodeFood.nutriScore.toUpperCase()}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+              {barcodeLogged ? (
+                <View style={[styles.loggedBadge, { backgroundColor: c.ink }]}>
+                  <Feather name="check" size={14} color="#fff" />
+                </View>
+              ) : (
+                <Pressable
+                  onPress={logBarcodeItem}
+                  hitSlop={8}
+                  style={({ pressed }) => [
+                    styles.addBtn,
+                    { backgroundColor: c.ink, opacity: pressed ? 0.75 : 1 },
+                  ]}
+                >
+                  <Feather name="plus" size={16} color="#fff" />
+                </Pressable>
+              )}
+            </View>
+
+            {!barcodeLogged && (
+              <View style={[styles.portionRow, { borderTopColor: c.border }]}>
+                <Text style={[styles.portionLabel, { color: c.tertiary }]}>Portion</Text>
+                <View style={styles.stepper}>
+                  <Pressable
+                    onPress={() => adjustBarcodePortion(-0.25)}
+                    disabled={barcodePortion <= 0.25}
+                    hitSlop={8}
+                    style={({ pressed }) => [
+                      styles.stepBtn,
+                      {
+                        borderColor: c.border,
+                        opacity: barcodePortion <= 0.25 ? 0.35 : pressed ? 0.6 : 1,
+                      },
+                    ]}
+                  >
+                    <Feather name="minus" size={16} color={c.ink} />
+                  </Pressable>
+                  <Text style={[styles.stepValue, { color: c.ink }]}>
+                    {barcodePortion.toFixed(2).replace(/\.?0+$/, "")}×
+                  </Text>
+                  <Pressable
+                    onPress={() => adjustBarcodePortion(0.25)}
+                    disabled={barcodePortion >= 10}
+                    hitSlop={8}
+                    style={({ pressed }) => [
+                      styles.stepBtn,
+                      {
+                        borderColor: c.border,
+                        opacity: barcodePortion >= 10 ? 0.35 : pressed ? 0.6 : 1,
+                      },
+                    ]}
+                  >
+                    <Feather name="plus" size={16} color={c.ink} />
+                  </Pressable>
+                </View>
+              </View>
+            )}
+          </View>
+
+          <Pressable
+            onPress={rescanBarcode}
+            style={({ pressed }) => [
+              styles.secondaryBtn,
+              { borderColor: c.border, opacity: pressed ? 0.7 : 1 },
+            ]}
+          >
+            <Feather name="maximize" size={14} color={c.ink} />
+            <Text style={[styles.secondaryBtnText, { color: c.ink }]}>Nächsten Barcode scannen</Text>
+          </Pressable>
+
+          {barcodeLogged ? (
+            <Pressable
+              onPress={() => { tapFeedback(); onClose(); }}
+              style={({ pressed }) => [
+                styles.primaryBtn,
+                { backgroundColor: c.ink, opacity: pressed ? 0.85 : 1 },
+              ]}
+            >
+              <Feather name="check" size={16} color="#fff" />
+              <Text style={styles.primaryBtnText}>Fertig</Text>
+            </Pressable>
+          ) : null}
+        </ScrollView>
+      </View>
+    );
+  }
+
   // ── Camera viewfinder + analyzing ─────────────────────────────────────────
+
+  const isBarcode = mode === "barcode";
 
   return (
     <View style={[styles.fill, { backgroundColor: "#000" }]}>
@@ -695,66 +915,135 @@ export function PhotoFoodLogger({
         ref={camRef}
         style={StyleSheet.absoluteFill}
         facing="back"
+        barcodeScannerSettings={isBarcode ? { barcodeTypes: [...BARCODE_TYPES] } : undefined}
+        onBarcodeScanned={isBarcode ? onBarcode : undefined}
       />
 
       {/* Overlay grid / targeting frame */}
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
-        <View style={styles.frame}>
-          <View style={[styles.corner, styles.cornerTL, { borderColor: "#fff" }]} />
-          <View style={[styles.corner, styles.cornerTR, { borderColor: "#fff" }]} />
-          <View style={[styles.corner, styles.cornerBL, { borderColor: "#fff" }]} />
-          <View style={[styles.corner, styles.cornerBR, { borderColor: "#fff" }]} />
-        </View>
+        {isBarcode ? (
+          <View style={styles.reticleWrap}>
+            <View style={styles.reticle} />
+          </View>
+        ) : (
+          <View style={styles.frame}>
+            <View style={[styles.corner, styles.cornerTL, { borderColor: "#fff" }]} />
+            <View style={[styles.corner, styles.cornerTR, { borderColor: "#fff" }]} />
+            <View style={[styles.corner, styles.cornerBL, { borderColor: "#fff" }]} />
+            <View style={[styles.corner, styles.cornerBR, { borderColor: "#fff" }]} />
+          </View>
+        )}
       </View>
 
       <CloseBar
         onClose={onClose}
-        title="Mahlzeit fotografieren"
+        title={isBarcode ? "Barcode scannen" : "Mahlzeit fotografieren"}
         light
         c={c}
-        onInfo={() => { tapFeedback(); setInfoOpen(true); }}
+        onInfo={isBarcode ? undefined : () => { tapFeedback(); setInfoOpen(true); }}
       />
 
-      {/* Bottom controls */}
-      <View style={styles.bottomBar} pointerEvents="box-none">
-        <Text style={styles.captureHint}>
-          {phase === "analyzing"
-            ? "KI analysiert deine Mahlzeit…"
-            : shots.length > 0
-              ? `${shots.length}/${MAX_SHOTS} aufgenommen — weitere Perspektive macht es genauer`
-              : "Halte die Kamera über dein Essen"}
-        </Text>
-
-        {phase === "analyzing" ? (
-          <View style={styles.captureRing}>
-            <ActivityIndicator size="large" color="#000" />
-          </View>
-        ) : (
-          <Pressable
-            onPress={() => void capture()}
-            style={({ pressed }) => [
-              styles.captureRing,
-              { opacity: pressed ? 0.8 : 1 },
-            ]}
-          >
-            <View style={styles.captureInner} />
-          </Pressable>
-        )}
-
-        {shots.length > 0 && phase !== "analyzing" ? (
-          <Pressable
-            onPress={() => { tapFeedback(); setPhase("multi"); }}
-            style={({ pressed }) => [styles.reviewShotsBtn, { opacity: pressed ? 0.7 : 1 }]}
-          >
-            <Text style={styles.reviewShotsText}>{shots.length} Fotos ansehen</Text>
-            <Feather name="arrow-right" size={14} color="#fff" />
-          </Pressable>
-        ) : (
-          <Text style={styles.captureHint}>
-            {phase === "analyzing" ? "" : "GPT-4o Vision · geschätzte Makros"}
-          </Text>
-        )}
+      {/* Mode toggle (KI-Analyse ↔ Barcode) */}
+      <View style={styles.modeToggleWrap} pointerEvents="box-none">
+        <View style={styles.modeToggle}>
+          {([
+            { key: "photo", label: "KI-Analyse", icon: "zap" },
+            { key: "barcode", label: "Barcode", icon: "maximize" },
+          ] as const).map((m) => {
+            const active = mode === m.key;
+            return (
+              <Pressable
+                key={m.key}
+                onPress={() => switchMode(m.key)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                style={[
+                  styles.modeSeg,
+                  active && styles.modeSegActive,
+                ]}
+              >
+                <Feather name={m.icon} size={14} color={active ? "#000" : "#fff"} />
+                <Text style={[styles.modeSegText, { color: active ? "#000" : "#fff" }]}>
+                  {m.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
+
+      {/* Bottom controls */}
+      {isBarcode ? (
+        <View style={styles.bottomBar} pointerEvents="box-none">
+          {barcodeStatus === "looking" ? (
+            <>
+              <ActivityIndicator size="large" color="#fff" />
+              <Text style={styles.captureHint}>Produkt wird gesucht…</Text>
+            </>
+          ) : barcodeStatus === "notfound" || barcodeStatus === "error" ? (
+            <>
+              <Feather name="alert-circle" size={28} color="#fff" />
+              <Text style={styles.captureHint}>
+                {barcodeStatus === "notfound"
+                  ? "Produkt nicht in der Datenbank gefunden. Versuche einen anderen Barcode oder die Textsuche."
+                  : "Barcode-Suche fehlgeschlagen. Bitte Verbindung prüfen."}
+              </Text>
+              <Pressable
+                onPress={rescanBarcode}
+                style={({ pressed }) => [styles.reviewShotsBtn, { opacity: pressed ? 0.7 : 1 }]}
+              >
+                <Feather name="rotate-ccw" size={14} color="#fff" />
+                <Text style={styles.reviewShotsText}>Erneut scannen</Text>
+              </Pressable>
+            </>
+          ) : (
+            <>
+              <Text style={styles.captureHint}>Barcode im Rahmen platzieren</Text>
+              <Text style={styles.captureHint}>Open Food Facts · echte Makros</Text>
+            </>
+          )}
+        </View>
+      ) : (
+        <View style={styles.bottomBar} pointerEvents="box-none">
+          <Text style={styles.captureHint}>
+            {phase === "analyzing"
+              ? "KI analysiert deine Mahlzeit…"
+              : shots.length > 0
+                ? `${shots.length}/${MAX_SHOTS} aufgenommen — weitere Perspektive macht es genauer`
+                : "Halte die Kamera über dein Essen"}
+          </Text>
+
+          {phase === "analyzing" ? (
+            <View style={styles.captureRing}>
+              <ActivityIndicator size="large" color="#000" />
+            </View>
+          ) : (
+            <Pressable
+              onPress={() => void capture()}
+              style={({ pressed }) => [
+                styles.captureRing,
+                { opacity: pressed ? 0.8 : 1 },
+              ]}
+            >
+              <View style={styles.captureInner} />
+            </Pressable>
+          )}
+
+          {shots.length > 0 && phase !== "analyzing" ? (
+            <Pressable
+              onPress={() => { tapFeedback(); setPhase("multi"); }}
+              style={({ pressed }) => [styles.reviewShotsBtn, { opacity: pressed ? 0.7 : 1 }]}
+            >
+              <Text style={styles.reviewShotsText}>{shots.length} Fotos ansehen</Text>
+              <Feather name="arrow-right" size={14} color="#fff" />
+            </Pressable>
+          ) : (
+            <Text style={styles.captureHint}>
+              {phase === "analyzing" ? "" : "GPT-4o Vision · geschätzte Makros"}
+            </Text>
+          )}
+        </View>
+      )}
 
       {/* How-to explanation sheet */}
       <Modal
@@ -1117,6 +1406,47 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255,255,255,0.18)",
   },
   reviewShotsText: { fontFamily: "Inter_600SemiBold", fontSize: 13, color: "#fff" },
+
+  // Mode toggle (KI-Analyse ↔ Barcode)
+  modeToggleWrap: { alignItems: "center", marginTop: 4 },
+  modeToggle: {
+    flexDirection: "row",
+    backgroundColor: "rgba(0,0,0,0.45)",
+    borderRadius: 99,
+    padding: 4,
+    gap: 4,
+  },
+  modeSeg: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: 99,
+  },
+  modeSegActive: { backgroundColor: "#fff" },
+  modeSegText: { fontFamily: "Inter_600SemiBold", fontSize: 13 },
+
+  // Barcode scanning reticle
+  reticleWrap: { flex: 1, alignItems: "center", justifyContent: "center" },
+  reticle: {
+    width: 260,
+    height: 150,
+    borderRadius: 18,
+    borderWidth: 2,
+    borderColor: "rgba(255,255,255,0.9)",
+  },
+
+  // Barcode review badge
+  scanBadge: {
+    alignSelf: "flex-start",
+    marginTop: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  scanBadgeText: { fontFamily: "Inter_500Medium", fontSize: 11 },
 
   // How-to sheet
   sheetBackdrop: {

@@ -2859,6 +2859,7 @@ function FoodSearchAdd() {
         <PhotoFoodLogger
           onClose={() => setPhotoOpen(false)}
           onLog={handlePhotoLog}
+          onLogBarcode={(food) => logExternal(food, "barcode")}
           authToken={photoToken}
         />
       </Modal>
