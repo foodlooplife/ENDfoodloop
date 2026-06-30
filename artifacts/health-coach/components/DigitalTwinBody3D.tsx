@@ -1,8 +1,9 @@
 // FoodLoop — Digital Twin Body 3D (real WebGL body).
 //
 // A real, finger-rotatable, light-blue anatomical HOLOGRAM of a human body
-// rendered with expo-gl + three from a rigged glTF mannequin (Mixamo X Bot — see
-// assets/models/twin/LICENSE.md). Because it is a genuine 3D mesh it looks like
+// rendered with expo-gl + three from a realistic, anatomically proportioned human
+// base mesh (see assets/models/twin/LICENSE.md). Because it is a genuine 3D mesh
+// it looks like
 // a body from EVERY angle (front, side, back) — not a flat 2D silhouette. It
 // rotates IN PLACE around its own vertical Y axis (the camera never moves) and
 // its SILHOUETTE adapts to the user's body data (height / weight / body-fat /
@@ -18,11 +19,11 @@
 // (a real body "from the outside") rather than a plastic toy. Background #FFFFFF.
 //
 // HOW IT WORKS (robustness):
-//  - The GLB is a *skinned* mesh. Custom shaders on skinned meshes are fragile,
-//    so we POSE the skeleton (bundled "idle" → natural standing) and then BAKE
-//    the skinned vertices into a plain static geometry via
-//    SkinnedMesh.applyBoneTransform. From then on it's an ordinary mesh: full
-//    control over the shell shader + the data-driven silhouette morph.
+//  - The GLB is a realistic STATIC (un-rigged) human mesh, baked into a plain
+//    static geometry in its authored standing pose. (The baker also accepts a
+//    rigged glTF: if one ships an "idle"/animation clip it poses the skeleton
+//    and bakes the skinned vertices via SkinnedMesh.applyBoneTransform.) From
+//    there it's an ordinary mesh: full control over the shell shader + morph.
 //  - Body data → a parametric vertex morph (sex shoulder/hip taper + body-fat
 //    belly/waist) plus a group scale (height = overall size, BMI = girth).
 //
@@ -59,7 +60,8 @@ import { useColors } from "@/hooks/useColors";
 
 export type { TwinBodyParams };
 
-// The faceless rigged mannequin (Mixamo X Bot via three.js examples).
+// Realistic neutral human base mesh (static, un-rigged) — see
+// assets/models/twin/LICENSE.md.
 const MODEL = require("../assets/models/twin/body.glb");
 
 export interface DigitalTwinBody3DProps {
@@ -155,8 +157,10 @@ async function loadGltf(): Promise<GLTF> {
   );
 }
 
-// Pose the skeleton (idle → natural standing) then bake the skinned vertices of
-// every SkinnedMesh into ONE plain static geometry in world space.
+// Bake the body into ONE plain static geometry in world space. Works for a
+// static (un-rigged) mesh — baked as-is in its authored standing pose — and for
+// a rigged glTF: if it ships an idle/animation clip we settle the skeleton into
+// it and bake the skinned vertices via SkinnedMesh.applyBoneTransform.
 function buildBakedGeometry(gltf: GLTF): THREE.BufferGeometry {
   const root = gltf.scene;
 
@@ -174,16 +178,20 @@ function buildBakedGeometry(gltf: GLTF): THREE.BufferGeometry {
   const baked: THREE.BufferGeometry[] = [];
   const v = new THREE.Vector3();
   root.traverse((obj) => {
-    const mesh = obj as THREE.SkinnedMesh;
-    if (!(mesh as THREE.Object3D & { isSkinnedMesh?: boolean }).isSkinnedMesh)
-      return;
+    const mesh = obj as THREE.Mesh & {
+      isMesh?: boolean;
+      isSkinnedMesh?: boolean;
+    };
+    if (!mesh.isMesh) return;
+    const skinned = mesh.isSkinnedMesh === true;
     const src = mesh.geometry;
-    const pos = src.attributes.position;
+    const pos = src.attributes.position as THREE.BufferAttribute | undefined;
+    if (!pos) return;
     const out = new Float32Array(pos.count * 3);
     mesh.updateMatrixWorld(true);
     for (let i = 0; i < pos.count; i++) {
       v.fromBufferAttribute(pos, i);
-      mesh.applyBoneTransform(i, v); // skin → mesh-local
+      if (skinned) (mesh as THREE.SkinnedMesh).applyBoneTransform(i, v); // skin → mesh-local
       v.applyMatrix4(mesh.matrixWorld); // → world
       out[i * 3] = v.x;
       out[i * 3 + 1] = v.y;
@@ -195,7 +203,7 @@ function buildBakedGeometry(gltf: GLTF): THREE.BufferGeometry {
     baked.push(g);
   });
 
-  if (baked.length === 0) throw new Error("no skinned mesh in model");
+  if (baked.length === 0) throw new Error("no renderable mesh in model");
   const merged =
     baked.length === 1 ? baked[0] : mergeGeometries(baked, false);
   if (!merged) throw new Error("geometry merge failed");
@@ -454,7 +462,7 @@ export function DigitalTwinBody3D({
       renderer.toneMapping = THREE.NoToneMapping;
 
       const scene = new THREE.Scene();
-      const camera = new THREE.PerspectiveCamera(36, width / drawH, 0.1, 100);
+      const camera = new THREE.PerspectiveCamera(36, width / drawH, 0.1, 1000);
       camera.position.set(0, 0, 7.4);
       camera.lookAt(0, 0, 0);
 
@@ -522,7 +530,11 @@ export function DigitalTwinBody3D({
 
       // ── Ground shadow — soft radial gradient circle beneath the feet ──
       // Grounds the figure on the white stage; does not rotate (circular, Y-flat).
-      const shadowGeo = track(new THREE.CircleGeometry(0.44, 48));
+      // Sized to the body's standing footprint (depth-based) so it works
+      // regardless of the source mesh's unit scale.
+      const gbb = geo.boundingBox!;
+      const footR = Math.max(0.2, ((gbb.max.z - gbb.min.z) / 2) * 1.6);
+      const shadowGeo = track(new THREE.CircleGeometry(footR, 48));
       shadowGeo.rotateX(-Math.PI / 2); // lay flat in the XZ plane
       const shadowMat = track(
         new THREE.ShaderMaterial({

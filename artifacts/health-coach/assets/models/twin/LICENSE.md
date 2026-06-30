@@ -1,19 +1,22 @@
 # Digital Twin body model — attribution & license
 
-`body.glb` is the **X Bot** rigged character mesh distributed with the
-[three.js](https://github.com/mrdoob/three.js) project
-(`examples/models/gltf/Xbot.glb`), originally created with Adobe
-[Mixamo](https://www.mixamo.com/).
+`body.glb` is a **realistic neutral human base mesh** ("FinalBaseMesh"),
+supplied by the project owner and converted from the original Wavefront `.obj`
+to binary glTF (`.glb`) for the app. It is a generic, anatomically proportioned
+human base mesh — **no real person is depicted**.
 
-- **Mesh / rig / animations:** Mixamo (Adobe). Mixamo assets are royalty-free for
-  use in personal and commercial projects per the
-  [Mixamo FAQ / Adobe General Terms](https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html).
-- **Distribution used here:** the copy bundled in the MIT-licensed three.js
-  repository.
+- **Source:** provided by the project owner (uploaded base mesh). The project
+  owner is responsible for ensuring the mesh is licensed for use in this app.
+- **Conversion:** OBJ → GLB via three.js `OBJLoader` + `GLTFExporter`, then
+  re-indexed with `mergeVertices` to keep the bundled asset small (~0.9 MB).
+- **Geometry:** static (un-rigged), Y-up, standing A-pose, faces +Z, ~24.5k
+  vertices. No textures or materials.
 
-The model is faceless and used purely as an anatomical mannequin for FoodLoop's
-"Digital Twin" hologram visualization. No real person is depicted.
+The mesh is used purely as an anatomical figure for FoodLoop's "Digital Twin"
+light-blue hologram visualization. The hologram look comes entirely from the
+in-app shader (see `components/DigitalTwinBody3D.tsx`); the mesh itself carries
+no textures or materials.
 
-If you ship this app commercially and want to be fully self-contained, you can
-swap in your own Mixamo export (any rigged humanoid with an `idle` clip) at this
-path — the loader bakes whatever skinned mesh it finds.
+To swap in a different body, drop any humanoid `.glb` at this path. The loader
+bakes whatever it finds — a static mesh is baked as-is, and a rigged mesh with
+an `idle`/animation clip is posed and skin-baked automatically.

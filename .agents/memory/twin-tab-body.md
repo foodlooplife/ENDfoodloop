@@ -15,8 +15,9 @@ rotatable around its own vertical Y axis (Pan gesture + inertia + gentle idle
 spin), with a soft radial ground shadow. Because it is a real 3D mesh it reads as
 a body from EVERY angle (front / side / back).
 **Why:** the user rejected the opaque skin-toned PBR body as looking like a
-"Spielfigur" (toy). The toy impression came mostly from the OPAQUE plastic skin
-material, not only the mesh. A translucent light-blue Fresnel hologram reads as a
+"Spielfigur" (toy). Switching to the translucent hologram fixed the material side,
+but the toy impression ultimately traced to the MESH (see "Mesh = realism lever"
+below). A translucent light-blue Fresnel hologram reads as a
 real body-scan and was the explicitly requested "hellblau, realistisch von
 aussen" look. (This is the look the project's 2D twin used before — re-applied in 3D.)
 
@@ -26,20 +27,33 @@ aussen" look. (This is the look the project's 2D twin used before — re-applied
 centre see-through (volumetric look); view-space lambert gives form; a `uScore`
 uniform drives glow/density and `uWarn` shifts the edge warm. There are NO
 three.js scene lights (the shader self-lights) and tone mapping is `NoToneMapping`.
-**Why ShaderMaterial works here:** the skinned GLB is BAKED into a plain static
-geometry first, so a custom shader on it is safe (custom shaders on skinned meshes
-are fragile). Colors are authored as sRGB `Vector3` 0..1 triplets passed straight
+**Why ShaderMaterial works here:** the GLB is BAKED into a plain static geometry
+first (`buildBakedGeometry` handles BOTH a static/un-rigged mesh and a rigged one),
+so a custom shader on it is safe (custom shaders on skinned meshes are fragile).
+Colors are authored as sRGB `Vector3` 0..1 triplets passed straight
 to the shader — ShaderMaterial does NOT auto-apply colorspace/tonemapping
 conversion, so authored values render as-is; do not wrap them in `THREE.Color`
 (color-management would darken them).
 
-**Realism ceiling (durable):** the GLB (`assets/models/twin/body.glb`) is a
-FACELESS Mixamo X Bot mannequin with stylized proportions, so even as a hologram
-the silhouette is a generic humanoid, not an anatomically detailed scan. The lever
-for more realism is swapping the GLB for a licensed realistic human model — but
-that risks the `buildBakedGeometry` / `morphSilhouette` pipeline, which is tuned
-to this rig (and realistic human GLBs are hard to source; web-search can't
-download media).
+**Mesh = realism lever (durable):** the GLB (`assets/models/twin/body.glb`) is now
+a realistic, anatomically proportioned, **STATIC (un-rigged)** human base mesh
+(user-provided "FinalBaseMesh", Y-up, standing A-pose, faces +Z, ~24.5k verts).
+**Why this matters:** the "Spielfigur"/toy impression came from the MESH (the
+faceless stylized X Bot mannequin), NOT the material — no shader fixes a stylized
+mannequin. Realistic license-clean human GLBs are hard to source (login-gated or
+viral-licensed), so the practical path was the user uploading their own mesh.
+`buildBakedGeometry` was generalized to bake static meshes too (skinned path only
+runs when `isSkinnedMesh`); shadow radius + camera DISTANCE derive from the mesh
+bbox (camera far was raised to a safe constant), so any unit scale frames
+correctly. Swapping in another humanoid `.glb` still works.
+
+**Uploaded OBJ/RAR → GLB recipe (durable):** RAR4 won't open in p7zip (no RAR
+codec) but `libarchive`'s `bsdtar -xf` extracts it. Convert OBJ→GLB with three's
+`OBJLoader` + `GLTFExporter({binary:true})` in a Node script — but Node has global
+`Blob` and NOT `FileReader`, so GLTFExporter's binary path throws "FileReader is
+not defined" until you shim a minimal `globalThis.FileReader` (readAsArrayBuffer via
+`blob.arrayBuffer()`). GLTFExporter DE-INDEXES geometry (~4× larger); run
+`mergeVertices` first to re-index (here 3.5MB→0.9MB).
 
 **Scoped color override (twin body only):** the light-blue `COL` tokens live in a
 local const inside `DigitalTwinBody3D.tsx` (the 2D fallback keeps its own local
