@@ -68,6 +68,11 @@ app.post(
 );
 
 app.use(cors({ credentials: true, origin: true }));
+// Photo-analyze ships up to 5 base64 JPEGs (~2 MB encoded), which blows past the
+// default 100 KB JSON limit. Parse the nutrition sub-tree with a generous 25 MB
+// limit BEFORE the global parser — express.json skips re-parsing once req.body is
+// set, so every other route keeps the default 100 KB limit.
+app.use("/api/nutrition", express.json({ limit: "25mb" }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
