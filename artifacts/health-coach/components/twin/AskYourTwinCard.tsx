@@ -37,6 +37,8 @@ const LOOPY_Q = [
 const BASE_Q = [
   "Warum ist mein Score so?",
   "Was sollte ich heute tun?",
+  "Was sollte ich heute vermeiden?",
+  "Wie verbessere ich morgen meinen Score?",
 ];
 
 const PILLAR_Q: Record<PillarKey, string[]> = {
@@ -137,7 +139,7 @@ export function AskYourTwinCard({
           onChangeText={setInput}
           onSubmitEditing={submit}
           returnKeyType="send"
-          placeholder={`Was braucht dein Körper heute…`}
+          placeholder={`Was braucht mein Körper heute?`}
           placeholderTextColor={c.tertiary}
           style={[styles.input, { color: c.ink }]}
           selectionColor={c.ink}

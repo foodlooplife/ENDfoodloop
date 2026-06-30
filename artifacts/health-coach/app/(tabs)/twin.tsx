@@ -314,6 +314,7 @@ function TwinAccuracySection({
   onAsk: (q: string) => void;
 }) {
   const c = useColors();
+  const [showCaps, setShowCaps] = React.useState(false);
   const STAGE_ORDER: TwinStage[] = ["Initial", "Pattern", "Adaptive", "Predictive"];
   const currentIdx = STAGE_ORDER.indexOf(accuracy.stage);
 
@@ -494,52 +495,73 @@ function TwinAccuracySection({
         </Pressable>
       )}
 
-      {/* Stage Capabilities — unlocked vs. locked */}
+      {/* Stage Capabilities — collapsible so the card stays compact */}
       <View style={{ gap: 6 }}>
-        <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 10, letterSpacing: 1, color: c.tertiary, marginBottom: 2 }}>
-          FREIGESCHALTETE FÄHIGKEITEN
-        </Text>
-        {accuracy.unlockedCapabilities.map((cap) => (
-          <View
-            key={cap.id}
-            style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}
-          >
-            <View style={{ marginTop: 2 }}>
-              <Feather name="check-circle" size={12} color={c.ink} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.ink }}>
-                {cap.label}
-              </Text>
-              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.secondary, lineHeight: 16 }}>
-                {cap.description}
-              </Text>
-            </View>
-          </View>
-        ))}
-        {accuracy.lockedCapabilities.length > 0 && (
+        <Pressable
+          onPress={() => {
+            tapFeedback();
+            setShowCaps((s) => !s);
+          }}
+          accessibilityRole="button"
+          style={({ pressed }) => ({
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 8,
+            opacity: pressed ? 0.7 : 1,
+          })}
+        >
+          <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 10, letterSpacing: 1, color: c.tertiary, flex: 1 }}>
+            FÄHIGKEITEN ({accuracy.unlockedCapabilities.length}/
+            {accuracy.unlockedCapabilities.length + accuracy.lockedCapabilities.length})
+          </Text>
+          <Feather name={showCaps ? "chevron-up" : "chevron-down"} size={14} color={c.tertiary} />
+        </Pressable>
+
+        {showCaps && (
           <>
-            <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 10, letterSpacing: 1, color: c.g5, marginTop: 4, marginBottom: 2 }}>
-              NOCH GESPERRT
-            </Text>
-            {accuracy.lockedCapabilities.map((cap) => (
+            {accuracy.unlockedCapabilities.map((cap) => (
               <View
                 key={cap.id}
-                style={{ flexDirection: "row", alignItems: "flex-start", gap: 8, opacity: 0.5 }}
+                style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}
               >
                 <View style={{ marginTop: 2 }}>
-                  <Feather name="lock" size={12} color={c.g5} />
+                  <Feather name="check-circle" size={12} color={c.ink} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.g4 }}>
+                  <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.ink }}>
                     {cap.label}
                   </Text>
-                  <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.g5, lineHeight: 16 }}>
+                  <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.secondary, lineHeight: 16 }}>
                     {cap.description}
                   </Text>
                 </View>
               </View>
             ))}
+            {accuracy.lockedCapabilities.length > 0 && (
+              <>
+                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 10, letterSpacing: 1, color: c.g5, marginTop: 4, marginBottom: 2 }}>
+                  NOCH GESPERRT
+                </Text>
+                {accuracy.lockedCapabilities.map((cap) => (
+                  <View
+                    key={cap.id}
+                    style={{ flexDirection: "row", alignItems: "flex-start", gap: 8, opacity: 0.5 }}
+                  >
+                    <View style={{ marginTop: 2 }}>
+                      <Feather name="lock" size={12} color={c.g5} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.g4 }}>
+                        {cap.label}
+                      </Text>
+                      <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.g5, lineHeight: 16 }}>
+                        {cap.description}
+                      </Text>
+                    </View>
+                  </View>
+                ))}
+              </>
+            )}
           </>
         )}
         {accuracy.stageMeta.nextStageHint && (
@@ -1052,12 +1074,22 @@ function HomeTab({
     };
   }, [recs, pillarScores]);
 
+  // "Basierend auf …" — name the two weakest pillars so the status reads honest.
+  const basisText = useMemo(() => {
+    const low = (["recover", "move", "fuel", "mind"] as PillarKey[])
+      .slice()
+      .sort((a, b) => pillarScores[a] - pillarScores[b])
+      .slice(0, 2)
+      .map((pk) => PILLAR_LABEL[pk]);
+    return `Basierend auf ${low[0]}, ${low[1]}, Schlaf und HRV-Trend.`;
+  }, [pillarScores]);
+
   return (
     <ScrollView
       showsVerticalScrollIndicator={false}
-      contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 60, gap: 16 }}
+      contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 120, gap: 16 }}
     >
-      {/* Body showcase — the realistic 3D twin body is the centered hero; nothing overlaps it */}
+      {/* 1 — 3D body hero: the realistic twin is the centred hero, nothing overlaps it */}
       <View style={{ width: "100%" }}>
         <DigitalTwinBody3D
           score={score.total}
@@ -1072,7 +1104,46 @@ function HomeTab({
         />
       </View>
 
-      {/* Pillar influence readouts — sit directly UNDER the body */}
+      {/* 2 — System status: sits directly under the body, clear + honest */}
+      <View
+        style={{
+          backgroundColor: c.surface,
+          borderRadius: 22,
+          borderWidth: StyleSheet.hairlineWidth,
+          borderColor: c.border,
+          padding: 18,
+          gap: 10,
+        }}
+      >
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <View
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: 11,
+              backgroundColor: c.surfaceSunken,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Feather name={STATUS_ICON[status.key] as any} size={16} color={c.ink} />
+          </View>
+          <Text style={{ fontFamily: "Inter_700Bold", fontSize: 16, color: c.ink, flex: 1, letterSpacing: -0.2 }}>
+            {status.label}
+          </Text>
+        </View>
+        <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13.5, color: c.secondary, lineHeight: 20 }}>
+          {status.description}
+        </Text>
+        <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11.5, color: c.tertiary }}>
+          {basisText}
+        </Text>
+        <Text style={{ fontFamily: "Inter_400Regular", fontSize: 10, color: c.g6, lineHeight: 15 }}>
+          Rein rechnerisch aus deinen lokalen Daten — kein medizinischer Anspruch.
+        </Text>
+      </View>
+
+      {/* 3 — Four pillar cards: what is influencing each pillar right now */}
       <PillarInfluenceCards
         zones={twinZones}
         pillarScores={pillarScores}
@@ -1080,104 +1151,12 @@ function HomeTab({
         warning={status.key === "Overloaded"}
       />
 
-      {/* AI Coach card — visual bridge between the body and the chat */}
-      <AskYourTwinCard
-        limitingPillar={limitingPillar}
-        statusKey={status.key}
-        onAsk={onAsk}
-      />
-
-      {/* Twin Accuracy — how well Loopy knows you */}
-      <TwinAccuracySection accuracy={accuracy} onAsk={onAsk} />
-
-      {/* Status card — sits clearly below the body, never over it */}
-      <View
-        style={{
-          backgroundColor: c.surface,
-          borderRadius: 20,
-          borderWidth: StyleSheet.hairlineWidth,
-          borderColor: c.border,
-          padding: 18,
-          alignItems: "center",
-        }}
-      >
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 8,
-            paddingHorizontal: 14,
-            paddingVertical: 8,
-            borderRadius: 999,
-            backgroundColor: c.surfaceSunken,
-            alignSelf: "center",
-          }}
-        >
-          <Feather name={STATUS_ICON[status.key] as any} size={14} color={c.ink} />
-          <Text style={{ fontFamily: "Inter_700Bold", fontSize: 14, color: c.ink }}>
-            {status.label}
-          </Text>
-        </View>
-        <Text
-          style={{
-            fontFamily: "Inter_400Regular",
-            fontSize: 13,
-            color: c.secondary,
-            textAlign: "center",
-            lineHeight: 19,
-            marginTop: 8,
-          }}
-        >
-          {status.description}
-        </Text>
-      </View>
-
-      {/* Pillar bars */}
-      <View
-        style={{
-          backgroundColor: c.surface,
-          borderRadius: 20,
-          borderWidth: StyleSheet.hairlineWidth,
-          borderColor: c.border,
-          padding: 18,
-        }}
-      >
-        <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 11, letterSpacing: 1.2, color: c.tertiary, marginBottom: 14 }}>
-          PILLAR-STATUS
-        </Text>
-        {(["recover", "move", "fuel", "mind"] as PillarKey[]).map((pk) => {
-          const v = pillarScores[pk];
-          return (
-            <View key={pk} style={{ marginBottom: 12 }}>
-              <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 5 }}>
-                <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.ink }}>
-                  {PILLAR_LABEL[pk]}
-                </Text>
-                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.ink }}>
-                  {Math.round(v)}
-                </Text>
-              </View>
-              <View style={{ height: 6, borderRadius: 3, backgroundColor: c.surfaceSunken }}>
-                <View
-                  style={{
-                    height: 6,
-                    borderRadius: 3,
-                    backgroundColor: c.ink,
-                    width: `${v}%`,
-                  }}
-                />
-              </View>
-            </View>
-          );
-        })}
-      </View>
-
-      {/* Top Recommendations */}
+      {/* 4 — Deine Hebel heute: prioritised action cards, strongest lever on top */}
       <View>
         <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 11, letterSpacing: 1.2, color: c.tertiary, marginBottom: 10 }}>
           DEINE HEBEL HEUTE
         </Text>
-        {recs.map((rec) => (
+        {recs.map((rec, idx) => (
           <Pressable
             key={rec.id}
             onPress={() => router.push(rec.route as any)}
@@ -1186,7 +1165,7 @@ function HomeTab({
               backgroundColor: c.surface,
               borderRadius: 16,
               borderWidth: StyleSheet.hairlineWidth,
-              borderColor: c.border,
+              borderColor: idx === 0 ? c.g4 : c.border,
               padding: 16,
               flexDirection: "row",
               alignItems: "center",
@@ -1200,14 +1179,19 @@ function HomeTab({
                 width: 38,
                 height: 38,
                 borderRadius: 12,
-                backgroundColor: c.surfaceSunken,
+                backgroundColor: idx === 0 ? c.ink : c.surfaceSunken,
                 alignItems: "center",
                 justifyContent: "center",
               }}
             >
-              <Feather name={rec.icon as any} size={16} color={c.ink} />
+              <Feather name={rec.icon as any} size={16} color={idx === 0 ? c.surface : c.ink} />
             </View>
             <View style={{ flex: 1 }}>
+              {idx === 0 ? (
+                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 9.5, letterSpacing: 1, color: c.tertiary, marginBottom: 3 }}>
+                  TOP-HEBEL HEUTE
+                </Text>
+              ) : null}
               <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: c.ink, marginBottom: 2 }}>
                 {rec.label}
               </Text>
@@ -1219,6 +1203,16 @@ function HomeTab({
           </Pressable>
         ))}
       </View>
+
+      {/* 5 — Frag Loopy: the direct line to the twin */}
+      <AskYourTwinCard
+        limitingPillar={limitingPillar}
+        statusKey={status.key}
+        onAsk={onAsk}
+      />
+
+      {/* 6 — Loopy lernt dich kennen: model accuracy + unlocked capabilities */}
+      <TwinAccuracySection accuracy={accuracy} onAsk={onAsk} />
     </ScrollView>
   );
 }

@@ -261,9 +261,46 @@ function morphSilhouette(geo: THREE.BufferGeometry, body?: TwinBodyParams) {
   }
 
   const v = new THREE.Vector3();
+
+  // ── Hands (A-pose: they dangle at the outer-lower edge of the silhouette) ──
+  // The hand fix is GEOMETRY-ONLY so the hologram shader, transparency, Fresnel
+  // and scanlines stay byte-for-byte identical to the rest of the body. We (a)
+  // fade the whole-body weight-spread out toward the extremities so heavier
+  // bodies never get balloon hands, and (b) gently pull each hand's vertices
+  // toward their own per-side centroid so the cluster reads slim and the
+  // translucent double-sided fingers stop visually fanning out into "extra"
+  // fingers. axN = horizontal distance from the body's vertical axis (0 centre,
+  // 1 fingertip); the hand sits high-axN + lower-mid-ny.
+  const handMaskOf = (ny: number, axN: number) => {
+    const horiz = smoothstep(0.58, 0.74, axN);
+    const vert = smoothstep(0.3, 0.37, ny) * (1 - smoothstep(0.5, 0.57, ny));
+    return clamp(horiz * vert, 0, 1);
+  };
+
+  // Pass 1 — weighted per-side hand centroids on the ORIGINAL mesh.
+  let sumLx = 0, sumLz = 0, wL = 0;
+  let sumRx = 0, sumRz = 0, wR = 0;
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    const ny = (v.y - minY) / h;
+    const m = handMaskOf(ny, Math.abs(v.x) / halfW);
+    if (m <= 0) continue;
+    if (v.x >= 0) { sumRx += v.x * m; sumRz += v.z * m; wR += m; }
+    else { sumLx += v.x * m; sumLz += v.z * m; wL += m; }
+  }
+  const cRx = wR > 0 ? sumRx / wR : 0;
+  const cRz = wR > 0 ? sumRz / wR : 0;
+  const cLx = wL > 0 ? sumLx / wL : 0;
+  const cLz = wL > 0 ? sumLz / wL : 0;
+
+  // Pass 2 — apply the silhouette morph + the hand slim.
   for (let i = 0; i < pos.count; i++) {
     v.fromBufferAttribute(pos, i);
     const ny = (v.y - minY) / h; // 0 feet … 1 head
+    const axN = Math.abs(v.x) / halfW; // 0 centre … 1 fingertip
+    // Weight-spread stays on the torso/limbs but fades to zero at the
+    // extremities so the hands/forearms are never inflated by it.
+    const coreMask = 1 - smoothstep(0.5, 0.72, axN);
 
     // Vertical region weights (Gaussian/smoothstep bells along the body).
     const shoulderW = smoothstep(0.52, 0.78, ny) * (1 - smoothstep(0.86, 0.98, ny));
@@ -273,26 +310,42 @@ function morphSilhouette(geo: THREE.BufferGeometry, body?: TwinBodyParams) {
     const thighBand = Math.exp(-Math.pow((ny - 0.3) / 0.12, 2)); // glutes + thighs
     const neckBand = Math.exp(-Math.pow((ny - 0.88) / 0.05, 2)); // neck / lower face
 
-    // Width (X): sex taper + lean upper-body tone + fat spread across the frame.
-    const xScale =
-      1 +
+    // Width (X): sex taper + lean upper-body tone + fat spread across the frame,
+    // all gated by coreMask so it only shapes the trunk, never the hands.
+    const widthAdd =
       shoulder * shoulderW +
       hip * hipBand +
       muscleN * (0.1 * shoulderW + 0.04 * chestBand) +
       fullness *
         (0.16 * waistBand + 0.09 * hipBand + 0.12 * thighBand + 0.05 * neckBand);
-    v.x = v.x * xScale;
+    v.x = v.x * (1 + widthAdd * coreMask);
 
     // Depth (Z): the front (z>0) carries belly + a little chest/thigh/neck; the
     // back (z<0) fills a touch too, so weight reads as real volume from the side.
     if (v.z > 0) {
       const front =
-        fullness * (0.4 * waistBand + 0.14 * thighBand + 0.1 * neckBand) +
-        muscleN * 0.1 * chestBand;
-      v.z = v.z * (1 + front) + fullness * 0.25 * halfW * waistBand;
+        (fullness * (0.4 * waistBand + 0.14 * thighBand + 0.1 * neckBand) +
+          muscleN * 0.1 * chestBand) * coreMask;
+      v.z = v.z * (1 + front) + fullness * 0.25 * halfW * waistBand * coreMask;
     } else {
-      const back = fullness * (0.1 * waistBand + 0.08 * thighBand);
+      const back = fullness * (0.1 * waistBand + 0.08 * thighBand) * coreMask;
       v.z = v.z * (1 + back);
+    }
+
+    // Slim the hands toward their own per-side centroid (up to ~28% tighter in
+    // the hand core, feathered into the wrist). Pulls fingers together → fewer
+    // overlapping translucent edges → no more "8-finger" ghosting; coreMask is
+    // ~0 here so the width morph above already left the hands untouched.
+    const hm = handMaskOf(ny, axN);
+    if (hm > 0) {
+      const slim = 1 - 0.28 * hm;
+      if (v.x >= 0) {
+        v.x = cRx + (v.x - cRx) * slim;
+        v.z = cRz + (v.z - cRz) * slim;
+      } else {
+        v.x = cLx + (v.x - cLx) * slim;
+        v.z = cLz + (v.z - cLz) * slim;
+      }
     }
 
     pos.setXYZ(i, v.x, v.y, v.z);
@@ -594,7 +647,7 @@ export function DigitalTwinBody3D({
       const size = new THREE.Vector3();
       box.getSize(size);
       const fov = (camera.fov * Math.PI) / 180;
-      const dist = (size.y / 2 / Math.tan(fov / 2)) * 1.45;
+      const dist = (size.y / 2 / Math.tan(fov / 2)) * 1.55;
       camera.position.set(0, 0, Math.max(4, dist));
       // Look slightly above absolute center so the full figure is well-framed
       // (more head-room, less dead space above the head).
@@ -639,13 +692,23 @@ export function DigitalTwinBody3D({
               </Text>
             </View>
           ) : null}
-          {/* Drag-to-rotate hint pill — always visible (Apple SF-style) */}
+          {/* Live-model status chip — top-left, subtle */}
+          {ready ? (
+            <View
+              pointerEvents="none"
+              style={[styles.liveChip, { backgroundColor: c.surface, borderColor: c.border }]}
+            >
+              <View style={{ width: 5, height: 5, borderRadius: 2.5, backgroundColor: c.ink }} />
+              <Text style={[styles.liveText, { color: c.secondary }]}>Live-Modell aktiv</Text>
+            </View>
+          ) : null}
+          {/* Drag-to-rotate hint — small + understated */}
           <View
             pointerEvents="none"
             style={[styles.hint, { backgroundColor: c.surface, borderColor: c.border }]}
           >
-            <Feather name="rotate-cw" size={12} color={c.secondary} />
-            <Text style={[styles.hintText, { color: c.secondary }]}>
+            <Feather name="rotate-cw" size={10} color={c.tertiary} />
+            <Text style={[styles.hintText, { color: c.tertiary }]}>
               ziehen zum Drehen
             </Text>
           </View>
@@ -676,18 +739,35 @@ const styles = StyleSheet.create({
   },
   hint: {
     position: "absolute",
-    bottom: 12,
+    bottom: 10,
     alignSelf: "center",
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
     borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
+    opacity: 0.9,
   },
   hintText: {
     fontFamily: "Inter_500Medium",
-    fontSize: 11,
+    fontSize: 10,
+  },
+  liveChip: {
+    position: "absolute",
+    top: 12,
+    left: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  liveText: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 10.5,
   },
 });

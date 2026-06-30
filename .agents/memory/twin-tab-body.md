@@ -68,6 +68,16 @@ builds the upper body (shoulders/chest). All factors are `clamp`-bounded so the
 figure never turns grotesque. `TwinBodyParams.muscleMassKg` is wired from
 `healthProfile.body` in `twin.tsx`. This is VISUALIZATION only — never feeds the score.
 
+**Hand/extremity mitigation (durable):** the base mesh's hands read too thick and
+balloon under high `fullness`. The fix is GEOMETRY-ONLY (never touch the shader):
+`fullness` width/depth additions are gated by a `coreMask` (≈ `1 - smoothstep` on
+distance from the vertical axis) so fullness lands on the torso/core and never
+inflates arms/hands; a separate two-pass step computes per-side hand centroids
+first, then slims hand-cluster verts toward them. **Why:** any attempt to fix
+hands via the material/transparency leaves the silhouette fat — the balloon is a
+mesh-width problem. Keep all hand tuning in `morphSilhouette`; shader, scanlines,
+transparency and `DoubleSide` stay untouched.
+
 **Loopy sheet keyboard (durable):** the Loopy `TwinCoachBottomSheet` is a fixed
 `position:absolute; bottom:0` sheet, so an inner `KeyboardAvoidingView` does NOT
 work (the sheet never moves → keyboard covers the composer). Lift the WHOLE sheet

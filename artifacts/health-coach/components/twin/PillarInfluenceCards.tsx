@@ -150,6 +150,18 @@ function InfluenceCard({
           </Text>
         </View>
 
+        {/* Subtle score progress — monochrome, scoped accent only when limiting */}
+        <View style={[styles.track, { backgroundColor: c.surfaceSunken }]}>
+          <View
+            style={{
+              height: 4,
+              borderRadius: 2,
+              width: `${Math.max(2, Math.min(100, score))}%`,
+              backgroundColor: accent ?? c.ink,
+            }}
+          />
+        </View>
+
         <Text style={[styles.cardInfluence, { color: c.tertiary }]} numberOfLines={2}>
           {zone.influence}
         </Text>
@@ -216,6 +228,11 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_500Medium",
     fontSize: 11,
     flex: 1,
+  },
+  track: {
+    height: 4,
+    borderRadius: 2,
+    overflow: "hidden",
   },
   cardInfluence: {
     fontFamily: "Inter_400Regular",
