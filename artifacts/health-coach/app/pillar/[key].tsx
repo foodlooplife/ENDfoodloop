@@ -2310,18 +2310,27 @@ function FuelFeatures({
   const metabolism = metabolismFingerprint(history, profile.primaryGoal);
   const fuelFrame = adaptiveFuelFrame(history, profile.primaryGoal);
 
-  // --- forward-looking: tomorrow's frame around the next planned session ---
-  const [frameDay, setFrameDay] = useState<"heute" | "morgen">("heute");
-  const tomorrowIso = addDaysIso(today.date, 1);
-  const plannedTomorrow: PlannedTrainingDay | null = periodizedPlan
-    ? plannedTrainingForDate(periodizedPlan, tomorrowIso)
-    : null;
-  const fuelFrameTomorrow = plannedTomorrow
-    ? adaptiveFuelFrame(history, profile.primaryGoal, { plannedLoad: plannedTomorrow.load })
-    : null;
-  const showTomorrow = frameDay === "morgen" && !!fuelFrameTomorrow;
-  const activeFrame = showTomorrow && fuelFrameTomorrow ? fuelFrameTomorrow : fuelFrame;
-  const activePlanDate = showTomorrow ? tomorrowIso : today.date;
+  // --- forward-looking: 7-day fuel strip ---
+  const [selectedOffset, setSelectedOffset] = useState(0);
+  const DE_SHORT_DAYS = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+  const weekFuelDays = Array.from({ length: 7 }, (_, offset) => {
+    const isoDate = addDaysIso(today.date, offset);
+    const shortLabel =
+      offset === 0
+        ? "Heute"
+        : offset === 1
+          ? "Morgen"
+          : DE_SHORT_DAYS[new Date(`${isoDate}T00:00:00Z`).getUTCDay()];
+    const planned = periodizedPlan ? plannedTrainingForDate(periodizedPlan, isoDate) : null;
+    const frame =
+      planned && planned.hasSession
+        ? adaptiveFuelFrame(history, profile.primaryGoal, { plannedLoad: planned.load })
+        : adaptiveFuelFrame(history, profile.primaryGoal);
+    return { offset, isoDate, shortLabel, planned, frame };
+  });
+  const activeDay = weekFuelDays[selectedOffset] ?? weekFuelDays[0];
+  const activeFrame = activeDay.frame;
+  const activePlanDate = activeDay.isoDate;
   const micro = micronutrients(today);
   const supps = supplementIntelligence(today, micro);
   const chrono = chronoNutrition(today);
@@ -2445,12 +2454,12 @@ function FuelFeatures({
       <>
       <PredictiveMealFrame
         frame={activeFrame}
-        frameDay={frameDay}
-        onChangeDay={fuelFrameTomorrow ? setFrameDay : undefined}
-        plannedTomorrow={plannedTomorrow}
+        weekDays={weekFuelDays}
+        selectedOffset={selectedOffset}
+        onSelectOffset={setSelectedOffset}
       />
 
-      <MealPlanner today={today} profile={profile} weakPillar={weakPillar} frame={activeFrame} planDate={activePlanDate} planDayLabel={showTomorrow ? "morgen" : "heute"} />
+      <MealPlanner today={today} profile={profile} weakPillar={weakPillar} frame={activeFrame} planDate={activePlanDate} planDayLabel={activeDay.shortLabel} />
 
       <FeatureSection
         icon="trending-down"
@@ -3451,19 +3460,20 @@ function GutBrainInsightSection({ history }: { history: DayMetrics[] }) {
 
 function PredictiveMealFrame({
   frame,
-  frameDay = "heute",
-  onChangeDay,
-  plannedTomorrow,
+  weekDays,
+  selectedOffset,
+  onSelectOffset,
 }: {
   frame: AdaptiveFuelFrame;
-  frameDay?: "heute" | "morgen";
-  onChangeDay?: (day: "heute" | "morgen") => void;
-  plannedTomorrow?: PlannedTrainingDay | null;
+  weekDays: { offset: number; shortLabel: string; planned: PlannedTrainingDay | null; frame: AdaptiveFuelFrame }[];
+  selectedOffset: number;
+  onSelectOffset: (offset: number) => void;
 }) {
   const c = useColors();
   const delta = (v: number, unit: string) =>
     v === 0 ? "" : ` (${v > 0 ? "+" : ""}${v}${unit})`;
-  const isTomorrow = frameDay === "morgen";
+  const activeDay = weekDays[selectedOffset] ?? weekDays[0];
+  const planned = activeDay?.planned ?? null;
   return (
     <FeatureSection
       icon="calendar"
@@ -3473,36 +3483,58 @@ function PredictiveMealFrame({
       defaultOpen
     >
       <View style={{ gap: 14 }}>
-        {onChangeDay ? (
-          <View style={{ gap: 8 }}>
-            <SegmentedTabs
-              tabs={[
-                { key: "heute", label: "Heute" },
-                { key: "morgen", label: "Morgen" },
-              ]}
-              active={frameDay}
-              onChange={(k) => onChangeDay(k as "heute" | "morgen")}
-            />
-            {isTomorrow && plannedTomorrow ? (
-              <View style={[styles.protoRow, { borderColor: c.border }]}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 8, paddingVertical: 2 }}
+        >
+          {weekDays.map((d) => {
+            const isSelected = d.offset === selectedOffset;
+            const hasSession = d.planned?.hasSession ?? false;
+            return (
+              <Pressable
+                key={d.offset}
+                onPress={() => { tapFeedback(); onSelectOffset(d.offset); }}
+                style={({ pressed }) => [
+                  styles.dayChip,
+                  {
+                    backgroundColor: isSelected ? c.ink : c.surfaceSunken,
+                    borderColor: isSelected ? c.ink : c.border,
+                    opacity: pressed ? 0.75 : 1,
+                  },
+                ]}
+              >
+                <Text style={[styles.dayChipLabel, { color: isSelected ? "#fff" : c.secondary }]}>
+                  {d.shortLabel}
+                </Text>
                 <Feather
-                  name={plannedTomorrow.hasSession ? "activity" : "moon"}
-                  size={16}
-                  color={c.ink}
-                  style={{ marginRight: 10, marginTop: 1 }}
+                  name={hasSession ? "activity" : "moon"}
+                  size={11}
+                  color={isSelected ? "#fff" : c.tertiary}
                 />
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.protoName, { color: c.ink }]}>
-                    Morgen geplant: {plannedTomorrow.title}
-                  </Text>
-                  <Text style={[styles.protoDetail, { color: c.secondary }]}>
-                    {plannedTomorrow.hasSession
-                      ? `${plannedTomorrow.intensityLabel} · geschätzte Last ${plannedTomorrow.load} — der Tagesrahmen unten ist darauf ausgerichtet.`
-                      : "Kein Training im Plan — leichterer Tagesrahmen unten."}
-                  </Text>
-                </View>
-              </View>
-            ) : null}
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+
+        {planned ? (
+          <View style={[styles.protoRow, { borderColor: c.border }]}>
+            <Feather
+              name={planned.hasSession ? "activity" : "moon"}
+              size={16}
+              color={c.ink}
+              style={{ marginRight: 10, marginTop: 1 }}
+            />
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.protoName, { color: c.ink }]}>
+                {activeDay.shortLabel} geplant: {planned.title}
+              </Text>
+              <Text style={[styles.protoDetail, { color: c.secondary }]}>
+                {planned.hasSession
+                  ? `${planned.intensityLabel} · geschätzte Last ${planned.load} — der Tagesrahmen unten ist darauf ausgerichtet.`
+                  : "Kein Training im Plan — leichterer Tagesrahmen unten."}
+              </Text>
+            </View>
           </View>
         ) : null}
 
@@ -3574,7 +3606,7 @@ function MealPlanner({
   weakPillar: PillarKey;
   frame?: AdaptiveFuelFrame;
   planDate?: string;
-  planDayLabel?: "heute" | "morgen";
+  planDayLabel?: string;
 }) {
   const c = useColors();
   const { logMeal, addMealPlanLog, mealFavorites, logMealFavorite, removeMealFavorite } = useFoodLoop();
@@ -3605,7 +3637,8 @@ function MealPlanner({
   const dayPlan = buildDayMealPlan(dayDate, opts);
   const week = buildWeekMealPlan(today.date, opts);
   const shopping = buildShoppingList(week.map((w) => w.plan));
-  const dayPrefix = planDayLabel === "morgen" ? "Morgen · " : "";
+  const normalizedLabel = (planDayLabel ?? "heute").toLowerCase();
+  const dayPrefix = normalizedLabel === "heute" ? "" : `${planDayLabel} · `;
 
   return (
     <>
@@ -5375,6 +5408,18 @@ const styles = StyleSheet.create({
   gutCompareBox: { borderRadius: 10, padding: 10, alignItems: "center", gap: 4 },
   volTrack: { height: 6, borderRadius: 3, marginTop: 5, overflow: "hidden" },
   volFill: { height: 6, borderRadius: 3 },
+
+  dayChip: {
+    flexDirection: "column",
+    alignItems: "center",
+    gap: 3,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    minWidth: 54,
+  },
+  dayChipLabel: { fontFamily: "Inter_600SemiBold", fontSize: 12 },
 
   mealChips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   mealChip: {
