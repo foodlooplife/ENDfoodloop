@@ -37,7 +37,7 @@ import { AskYourTwinCard } from "@/components/twin/AskYourTwinCard";
 import { TwinCoachBottomSheet } from "@/components/twin/TwinCoachBottomSheet";
 import { CoachMark } from "@/components/CoachMark";
 import { PillarInfluenceCards } from "@/components/twin/PillarInfluenceCards";
-import { DigitalTwinBody } from "@/components/DigitalTwinBody";
+import { DigitalTwinBody3D } from "@/components/DigitalTwinBody3D";
 import { tapFeedback, withAlpha } from "@/components/ui";
 import { COACH_NAME } from "@/constants/coach";
 import { useFoodLoop } from "@/context/FoodLoopContext";
@@ -1057,9 +1057,9 @@ function HomeTab({
       showsVerticalScrollIndicator={false}
       contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 60, gap: 16 }}
     >
-      {/* Body showcase — the realistic twin body is the centered hero; nothing overlaps it */}
+      {/* Body showcase — the realistic 3D twin body is the centered hero; nothing overlaps it */}
       <View style={{ width: "100%" }}>
-        <DigitalTwinBody
+        <DigitalTwinBody3D
           score={score.total}
           warning={status.key === "Overloaded"}
           body={{

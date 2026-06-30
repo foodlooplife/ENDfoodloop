@@ -1,7 +1,7 @@
 // FoodLoop — Digital Twin Body 3D (real WebGL body).
 //
-// A real, finger-rotatable, solid-blue human body rendered with expo-gl +
-// three from a rigged glTF mannequin (Mixamo X Bot, faceless — see
+// A real, finger-rotatable, realistic skin-toned human body rendered with
+// expo-gl + three from a rigged glTF mannequin (Mixamo X Bot, faceless — see
 // assets/models/twin/LICENSE.md). Because it is a genuine 3D mesh it looks like
 // a body from EVERY angle (front, side, back) — not a flat 2D silhouette. It
 // rotates IN PLACE around its own vertical Y axis (the camera never moves) and
@@ -13,9 +13,9 @@
 // <PillarInfluenceCards> BELOW the body, not on the anatomy.
 //
 // LIGHT SURFACE: the figure sits on a crisp white card (no dark stage). The
-// shell uses a solid, fully-opaque Lambertian + Blinn-Phong + subtle Fresnel rim
-// shader with a 3-point lighting rig: warm key (upper-left), cool fill (right),
-// and a score-reactive Fresnel rim highlight. Background is #FFFFFF.
+// body uses a physically-based skin material lit by a real three.js studio rig:
+// soft hemisphere ambient, a warm key (upper-left), a cool fill (right), and a
+// score-reactive rim back-light. Filmic tone mapping. Background is #FFFFFF.
 //
 // HOW IT WORKS (robustness):
 //  - The GLB is a *skinned* mesh. Custom shaders on skinned meshes are fragile,
@@ -26,9 +26,9 @@
 //  - Body data → a parametric vertex morph (sex shoulder/hip taper + body-fat
 //    belly/waist) plus a group scale (height = overall size, BMI = girth).
 //
-// SCOPED COLOR OVERRIDE: the blue is approved for THIS twin body only — every
-// blue/warn token lives locally in this file and constants/colors.ts is never
-// touched. The HUD chrome (hint/loading) stays monochrome.
+// SCOPED COLOR OVERRIDE: the skin tone is approved for THIS twin body only —
+// every skin/rim token lives locally in this file and constants/colors.ts is
+// never touched. The HUD chrome (hint/loading) stays monochrome.
 //
 // Graceful fallback: on any asset / GL / parse error it renders the existing
 // <DigitalTwinBody> (the SVG/PNG twin) with the same props, so the screen never
@@ -72,12 +72,14 @@ export interface DigitalTwinBody3DProps {
 }
 
 // ── Local, twin-only palette (scoped override — NOT in constants/colors.ts) ──
-// Solid realistic blue — reads as a tangible, lit human figure on a white card.
+// Realistic warm skin — reads as a tangible, lit human figure on a white card.
+// The user explicitly asked for a real, realistic human body; skin tone is the
+// sanctioned twin-only color exception and stays LOCAL to this file.
 const COL = {
-  bodyBase: 0x3b7dd8,   // lit-face blue
-  bodyShadow: 0x1a4fa0, // shadow-side blue
-  rimCore: 0x6faeff,    // Fresnel rim highlight (score-driven)
-  warnRim: 0xff5a4d,    // overload warning rim
+  skin: 0xcf9f80,     // warm mid skin tone (lit, diffuse base)
+  skinDeep: 0x5a2a1c, // deep warm — faint subsurface emissive in shadow
+  rimCool: 0xe2e9ff,  // subtle cool rim highlight (score-driven, high score)
+  rimWarn: 0xffb38a,  // subtle warm rim on overload warning
 };
 // Pure white stage — the GL canvas blends seamlessly into the surrounding card.
 const STAGE_HEX = "#FFFFFF";
@@ -278,80 +280,17 @@ function morphSilhouette(geo: THREE.BufferGeometry, body?: TwinBodyParams) {
   return { overall, girth };
 }
 
-// Solid realistic blue body shader — Lambertian diffuse + Blinn-Phong specular
-// + subtle Fresnel rim highlight, fully opaque (alpha = 1.0). Reads as a
-// tangible human figure on the clean white stage.
-//
-// 3-point lighting encoded as uniforms (custom shader; Three.js lights are not
-// wired to ShaderMaterial, so we carry the rig ourselves):
-//   Key  — warm white from upper-left  → uKeyDir
-//   Fill — cool white from right       → uFillDir
-//   Rim  — score-reactive blue/orange  → Fresnel in uRimCol / uRimIntensity
-function makeShellMaterial(): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
-    uniforms: {
-      uBase: { value: new THREE.Color(COL.bodyBase) },
-      uShadow: { value: new THREE.Color(COL.bodyShadow) },
-      uRimCol: { value: new THREE.Color(COL.rimCore) },
-      uRimIntensity: { value: 0.75 }, // score-driven: 0.5 → 1.0
-      // Key light direction (upper-left, slightly forward): warm white
-      uKeyDir: { value: new THREE.Vector3(-1.0, 1.5, 0.8).normalize() },
-      // Fill light direction (right, elevated): cool complement
-      uFillDir: { value: new THREE.Vector3(1.0, 0.7, 0.4).normalize() },
-    },
-    vertexShader: `
-      varying vec3 vN;
-      varying vec3 vP;
-      void main() {
-        vN = normalize(normalMatrix * normal);
-        vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        vP = mv.xyz;
-        gl_Position = projectionMatrix * mv;
-      }
-    `,
-    fragmentShader: `
-      uniform vec3 uBase;
-      uniform vec3 uShadow;
-      uniform vec3 uRimCol;
-      uniform float uRimIntensity;
-      uniform vec3 uKeyDir;
-      uniform vec3 uFillDir;
-      varying vec3 vN;
-      varying vec3 vP;
-
-      void main() {
-        vec3 N = normalize(vN);
-        vec3 V = normalize(-vP);
-
-        // Key light — primary Lambertian diffuse (warm, upper-left)
-        float diff = max(dot(N, uKeyDir), 0.0);
-
-        // Fill light — softer cool fill from the right
-        float fill = max(dot(N, uFillDir), 0.0) * 0.28;
-
-        // Ambient — minimum light so shadow side stays visible, not black
-        float amb = 0.20;
-
-        // Base color: blend shadow→lit color based on key-light diffuse
-        vec3 col = mix(uShadow, uBase, clamp(diff * 0.9 + 0.15, 0.0, 1.0));
-
-        // Apply lighting intensity (key + fill + ambient)
-        float lit = amb + diff * 0.72 + fill;
-        col *= lit;
-
-        // Blinn-Phong specular — small, tight highlight for material depth
-        vec3 H = normalize(uKeyDir + V);
-        float spec = pow(max(dot(N, H), 0.0), 72.0) * 0.55;
-        col += vec3(spec * 0.92, spec * 0.96, spec); // slightly cool-tinted spec
-
-        // Fresnel rim — score-reactive glow (blue or warning orange/red)
-        float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.5);
-        col += uRimCol * fresnel * uRimIntensity * 0.50;
-
-        gl_FragColor = vec4(col, 1.0);
-      }
-    `,
-    transparent: false,
+// Realistic skin material — physically-based (PBR) so the faceless anatomical
+// mannequin reads as warm, matte human skin under the studio light rig added in
+// onContextCreate. A faint warm emissive fakes subsurface scatter so the shadow
+// side never goes dead-gray. Fully opaque, front-facing.
+function makeBodyMaterial(): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({
+    color: new THREE.Color(COL.skin),
+    roughness: 0.62,
+    metalness: 0.0,
+    emissive: new THREE.Color(COL.skinDeep),
+    emissiveIntensity: 0.16,
     side: THREE.FrontSide,
   });
 }
@@ -387,7 +326,8 @@ export function DigitalTwinBody3D({
   const baseScale = useRef({ x: 1, y: 1, z: 1 });
 
   const bodyRef = useRef<THREE.Group | null>(null);
-  const shellRef = useRef<THREE.ShaderMaterial | null>(null);
+  const shellRef = useRef<THREE.MeshStandardMaterial | null>(null);
+  const rimLightRef = useRef<THREE.DirectionalLight | null>(null);
   const rafRef = useRef<number | null>(null);
   const rendererRef = useRef<Renderer | null>(null);
   // Bumped on every teardown so any still-scheduled render loop from a previous
@@ -412,6 +352,7 @@ export function DigitalTwinBody3D({
     rendererRef.current = null;
     bodyRef.current = null;
     shellRef.current = null;
+    rimLightRef.current = null;
   }, []);
 
   useEffect(() => cleanupGl, [cleanupGl]);
@@ -456,11 +397,34 @@ export function DigitalTwinBody3D({
       rendererRef.current = renderer;
       renderer.setSize(width, drawH);
       renderer.setClearColor(STAGE_CLEAR, 1);
+      // Premium, photographic look: sRGB output + filmic tone mapping so the
+      // lit skin never blows out to plastic on the bright white stage.
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.02;
 
       const scene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(36, width / drawH, 0.1, 100);
       camera.position.set(0, 0, 7.4);
       camera.lookAt(0, 0, 0);
+
+      // ── Studio light rig (real three.js lights → realistic PBR shading) ──
+      // Soft sky/ground hemisphere ambient (carries the shadow side; no separate
+      // AmbientLight, which would flatten the form), a strong warm key from the
+      // upper-left that sculpts the body, a gentle cool fill from the right, and
+      // a score-reactive rim from behind. Tuned for r166 physical lighting.
+      const hemi = new THREE.HemisphereLight(0xffffff, 0xb7a89a, 0.9);
+      scene.add(hemi);
+      const keyLight = new THREE.DirectionalLight(0xfff2e2, 2.9);
+      keyLight.position.set(-3.2, 4.2, 4.0);
+      scene.add(keyLight);
+      const fillLight = new THREE.DirectionalLight(0xeaf0ff, 0.6);
+      fillLight.position.set(4.0, 1.4, 2.6);
+      scene.add(fillLight);
+      const rimLight = new THREE.DirectionalLight(COL.rimCool, 0.55);
+      rimLight.position.set(0.0, 3.0, -4.2);
+      scene.add(rimLight);
+      rimLightRef.current = rimLight;
 
       // Start rendering immediately (clean white stage) while the model loads.
       const clock = new THREE.Clock();
@@ -490,11 +454,13 @@ export function DigitalTwinBody3D({
             baseScale.current.z * breathe,
           );
 
-          if (shellRef.current) {
-            // Score-reactive rim intensity: calmer at low score, vivid at high
-            shellRef.current.uniforms.uRimIntensity.value = 0.5 + s * 0.5;
-            (shellRef.current.uniforms.uRimCol.value as THREE.Color).setHex(
-              L.warning ? COL.warnRim : COL.rimCore,
+          if (rimLightRef.current) {
+            // Score-reactive rim: a calm back-light that brightens with the
+            // score and shifts faintly warm on overload — the body only ever
+            // VISUALIZES the score, it never recomputes it.
+            rimLightRef.current.intensity = 0.35 + s * 0.6;
+            rimLightRef.current.color.setHex(
+              L.warning ? COL.rimWarn : COL.rimCool,
             );
           }
         }
@@ -512,7 +478,7 @@ export function DigitalTwinBody3D({
       const geo = track(buildBakedGeometry(gltf));
       const { overall, girth } = morphSilhouette(geo, body);
 
-      const shell = track(makeShellMaterial());
+      const shell = track(makeBodyMaterial());
       shellRef.current = shell;
       const bodyMesh = new THREE.Mesh(geo, shell);
 
