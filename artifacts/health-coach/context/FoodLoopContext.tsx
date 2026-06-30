@@ -24,6 +24,7 @@ import {
   mergePendingWatchCheckin,
   foldWatchCheckinDelta,
 } from "@/lib/watchCheckinUtils";
+import { ScoreToastController } from "@/lib/scoreToast";
 import {
   analyticsConsentGranted,
   toggleConsentBlock,
@@ -811,28 +812,21 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   // abgeschlossenes Protokoll …) wird der neue Score kurz quittiert. Der erste
   // Wert nach der Hydration wird übersprungen, schnelle Folgeänderungen werden
   // zu EINER Quittung entprellt, damit es ruhig statt aufdringlich bleibt.
-  const prevScoreRef = useRef<number | null>(null);
-  const scoreToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scoreToastRef = useRef<ScoreToastController | null>(null);
+  if (scoreToastRef.current === null) {
+    scoreToastRef.current = new ScoreToastController({
+      emit: ({ total }) =>
+        showToast({
+          message: "Score neu berechnet",
+          detail: `Biological Score ${total}`,
+          icon: "refresh-cw",
+        }),
+    });
+  }
   useEffect(() => {
-    if (!hydrated) return;
-    const total = score.total;
-    if (prevScoreRef.current === null) {
-      prevScoreRef.current = total;
-      return;
-    }
-    if (prevScoreRef.current === total) return;
-    prevScoreRef.current = total;
-    if (scoreToastTimer.current) clearTimeout(scoreToastTimer.current);
-    scoreToastTimer.current = setTimeout(() => {
-      showToast({
-        message: "Score neu berechnet",
-        detail: `Biological Score ${total}`,
-        icon: "refresh-cw",
-      });
-    }, 420);
-    return () => {
-      if (scoreToastTimer.current) clearTimeout(scoreToastTimer.current);
-    };
+    const controller = scoreToastRef.current!;
+    controller.push(hydrated, score.total);
+    return () => controller.cancel();
   }, [hydrated, score.total]);
 
   // ---- Loopy New-Pattern Badge -----------------------------------------------
