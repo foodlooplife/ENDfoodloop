@@ -22,9 +22,13 @@ import {
   VOICE_ERROR_NO_TEXT,
   VOICE_ERROR_PROCESS,
   VOICE_ERROR_TOO_SHORT,
+  VOICE_HINT_PERMISSION,
+  VOICE_HINT_SERVER,
+  VOICE_HINT_WEB,
   buildTranscribeUrl,
   resolveVoiceCapture,
   transcribeAudio,
+  voiceDisabledHint,
   type TranscribeOutcome,
 } from "./voiceTranscribe.js";
 
@@ -160,6 +164,26 @@ describe("transcribeAudio — partial-transcript guard", () => {
       new FormData(),
     );
     assert.deepEqual(out, { kind: "transcript", text: "Wie ist mein Schlaf heute" });
+  });
+});
+
+describe("voiceDisabledHint — every non-recordable state has a friendly reason", () => {
+  test("web maps to the on-device availability hint", () => {
+    assert.equal(voiceDisabledHint("web"), VOICE_HINT_WEB);
+  });
+
+  test("permission maps to the settings hint", () => {
+    assert.equal(voiceDisabledHint("permission"), VOICE_HINT_PERMISSION);
+  });
+
+  test("server maps to the not-available hint", () => {
+    assert.equal(voiceDisabledHint("server"), VOICE_HINT_SERVER);
+  });
+
+  test("each hint is non-empty so the mic is never silently disabled", () => {
+    for (const reason of ["web", "permission", "server"] as const) {
+      assert.ok(voiceDisabledHint(reason).trim().length > 0, `${reason} hint must be non-empty`);
+    }
   });
 });
 

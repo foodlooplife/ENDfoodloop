@@ -27,6 +27,32 @@ export function buildTranscribeUrl(domain: string): string {
   return "/api/coach/transcribe";
 }
 
+/**
+ * Reasons the mic cannot record on this platform / right now. Surfaced as a
+ * muted (mic-off) affordance with a friendly hint — NEVER a silently removed
+ * button, so the user always understands voice is available on the device.
+ */
+export type VoiceDisabledReason = "web" | "permission" | "server";
+
+/** Web has no expo-av recording — voice works in the native app instead. */
+export const VOICE_HINT_WEB = "Spracheingabe gibt es in der FoodLoop-App auf deinem iPhone";
+/** Microphone permission was denied — point the user to Settings. */
+export const VOICE_HINT_PERMISSION = "Erlaube den Mikrofon-Zugriff in den Einstellungen für die Spracheingabe";
+/** Server has no transcription key configured (503). */
+export const VOICE_HINT_SERVER = "Spracheingabe ist gerade nicht verfügbar — versuche es später erneut";
+
+/** Maps a disabled reason to a friendly, user-facing German hint. */
+export function voiceDisabledHint(reason: VoiceDisabledReason): string {
+  switch (reason) {
+    case "web":
+      return VOICE_HINT_WEB;
+    case "permission":
+      return VOICE_HINT_PERMISSION;
+    case "server":
+      return VOICE_HINT_SERVER;
+  }
+}
+
 export type TranscribeOutcome =
   | { kind: "unavailable" }
   | { kind: "error"; message: string }

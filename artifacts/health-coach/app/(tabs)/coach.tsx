@@ -838,6 +838,15 @@ export default function CoachScreen() {
           ))}
         </ScrollView>
 
+        {isAtLimit ? (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 8, paddingHorizontal: 2 }}>
+            <Feather name="clock" size={12} color={c.tertiary} />
+            <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.tertiary, flex: 1 }}>
+              Tageslimit erreicht — morgen früh wird es zurückgesetzt.
+            </Text>
+          </View>
+        ) : null}
+
         <View style={styles.inputRow}>
           <VoiceCaptureBar onTranscript={onTranscript} autoStart={voiceAutoStart} />
           <View style={[styles.inputWrap, { backgroundColor: c.surface, borderColor: c.border, flex: 1 }]}>

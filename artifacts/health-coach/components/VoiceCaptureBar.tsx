@@ -26,6 +26,8 @@ import {
   buildTranscribeUrl,
   resolveVoiceCapture,
   transcribeAudio,
+  voiceDisabledHint,
+  type VoiceDisabledReason,
 } from "@/lib/voiceTranscribe";
 
 const DISCLAIMER_KEY = "foodloop_voice_disclaimer_shown";
@@ -49,10 +51,12 @@ interface Props {
  * On error: shows a brief inline error message.
  * Cancel during recording: discards audio, no transcript, no chat bubble.
  *
- * Gracefully hidden when:
- * - OPENAI_API_KEY is not configured on the server (detected after first attempt)
- * - Microphone permission is denied
- * - Running on web (expo-av recording is not supported)
+ * Never silently removed. When recording isn't possible it shows a muted
+ * mic-off affordance that, on tap, explains why and that voice is available on
+ * the device:
+ * - Running on web (expo-av recording is not supported) → reason "web"
+ * - Microphone permission denied → reason "permission"
+ * - OPENAI_API_KEY not configured on the server (503 after first attempt) → reason "server"
  */
 export function VoiceCaptureBar({ onTranscript, autoStart = false }: Props) {
   const c = useColors();
@@ -60,9 +64,14 @@ export function VoiceCaptureBar({ onTranscript, autoStart = false }: Props) {
     useVoiceRecorder();
 
   const [processing, setProcessing] = useState(false);
-  const [hidden, setHidden] = useState(Platform.OS === "web");
+  // Why the mic can't record right now. `null` = recordable. On web (no expo-av
+  // recording), a denied permission, or a server without a transcription key we
+  // show a muted mic-off affordance with a friendly hint — never a silently
+  // removed button, so voice stays discoverable and its availability is clear.
+  const [disabledReason, setDisabledReason] = useState<VoiceDisabledReason | null>(
+    Platform.OS === "web" ? "web" : null,
+  );
   const [showDisclaimer, setShowDisclaimer] = useState(false);
-  const [unavailable, setUnavailable] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const errorTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autoStartHandled = useRef(false);
@@ -70,7 +79,7 @@ export function VoiceCaptureBar({ onTranscript, autoStart = false }: Props) {
   const elapsed = Math.floor(elapsedMs / 1000);
 
   useEffect(() => {
-    if (permissionGranted === false) setHidden(true);
+    if (permissionGranted === false) setDisabledReason("permission");
   }, [permissionGranted]);
 
   const showError = useCallback((msg: string) => {
@@ -130,11 +139,9 @@ export function VoiceCaptureBar({ onTranscript, autoStart = false }: Props) {
       if (!outcome) return; // cancelled or no audio — discard silently.
 
       if (outcome.kind === "unavailable") {
-        setUnavailable(true);
-        setTimeout(() => {
-          setUnavailable(false);
-          setHidden(true);
-        }, 2000);
+        // Server has no transcription key (503). Keep a muted, persistent mic-off
+        // affordance with a hint instead of removing the button — never silent.
+        setDisabledReason("server");
         return;
       }
 
@@ -153,22 +160,26 @@ export function VoiceCaptureBar({ onTranscript, autoStart = false }: Props) {
   const handleStop = useCallback(() => runCapture("stop"), [runCapture]);
 
   const handleToggle = useCallback(() => {
+    // When the mic isn't recordable, a tap surfaces the friendly reason rather
+    // than doing nothing — the affordance is always discoverable.
+    if (disabledReason) {
+      showError(voiceDisabledHint(disabledReason));
+      return;
+    }
     if (isRecording) {
       handleStop();
     } else {
       handleStart();
     }
-  }, [isRecording, handleStop, handleStart]);
+  }, [disabledReason, isRecording, handleStop, handleStart, showError]);
 
   useEffect(() => {
-    if (autoStart && !autoStartHandled.current && !hidden) {
+    if (autoStart && !autoStartHandled.current && !disabledReason) {
       autoStartHandled.current = true;
       const t = setTimeout(() => handleStart(), 300);
       return () => clearTimeout(t);
     }
-  }, [autoStart, hidden, handleStart]);
-
-  if (hidden) return null;
+  }, [autoStart, disabledReason, handleStart]);
 
   return (
     <>
@@ -178,14 +189,7 @@ export function VoiceCaptureBar({ onTranscript, autoStart = false }: Props) {
         onDismiss={() => setShowDisclaimer(false)}
       />
 
-      {unavailable ? (
-        <View style={[styles.processingRow, { backgroundColor: c.surfaceSunken, borderRadius: c.radius }]}>
-          <Feather name="mic-off" size={14} color={c.secondary} />
-          <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary }}>
-            Sprachsteuerung nicht verfügbar
-          </Text>
-        </View>
-      ) : errorMsg ? (
+      {errorMsg ? (
         <View style={[styles.processingRow, { backgroundColor: c.surfaceSunken, borderRadius: c.radius }]}>
           <Feather name="alert-circle" size={14} color={c.secondary} />
           <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary, flex: 1 }}>
@@ -220,6 +224,19 @@ export function VoiceCaptureBar({ onTranscript, autoStart = false }: Props) {
             </Text>
           </Pressable>
         </View>
+      ) : disabledReason ? (
+        <Pressable
+          onPress={handleToggle}
+          style={({ pressed }) => [
+            styles.micBtn,
+            { backgroundColor: c.surfaceSunken, borderColor: c.border },
+            pressed && { opacity: 0.7 },
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel={voiceDisabledHint(disabledReason)}
+        >
+          <Feather name="mic-off" size={18} color={c.tertiary} />
+        </Pressable>
       ) : (
         <Pressable
           onPress={handleToggle}
