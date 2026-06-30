@@ -6,6 +6,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { LogoMark } from "@/components/Logo";
 import { EntryView, ProgressBar, withAlpha } from "@/components/ui";
+import { CoachMark } from "@/components/CoachMark";
+import { InfoIcon } from "@/components/GlossarySheet";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { PILLAR_META } from "@/lib/scoreEngine";
@@ -73,9 +75,11 @@ export default function PillarsScreen() {
             Pillars
           </Text>
         </View>
-        <Text style={{ fontFamily: "Inter_400Regular", fontSize: 15, color: c.tertiary, marginBottom: 22 }}>
+        <Text style={{ fontFamily: "Inter_400Regular", fontSize: 15, color: c.tertiary, marginBottom: 16 }}>
           Vier Dimensionen deiner Gesundheit
         </Text>
+
+        <CoachMark guidanceId="tour:pillars" />
 
         <View style={{ gap: 16 }}>
           {pillarKeys.map((k, idx) => {

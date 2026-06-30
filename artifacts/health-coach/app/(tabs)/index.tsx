@@ -14,7 +14,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LogoMark } from "@/components/Logo";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { tapFeedback } from "@/components/ui";
+import { CoachMark } from "@/components/CoachMark";
+import { InfoIcon } from "@/components/GlossarySheet";
 import { useFoodLoop } from "@/context/FoodLoopContext";
+import { getGlossaryEntry } from "@/lib/glossary";
 import { useColors } from "@/hooks/useColors";
 import { useServerScore } from "@/hooks/useServerScore";
 import { buildDailyOperatingPlan } from "@/lib/dailyPlan";
@@ -63,6 +66,74 @@ const QUICK_ACTIONS: QuickAction[] = [
   { id: "run", icon: "activity", label: "Lauf", route: "/move/run" },
   { id: "checkin", icon: "sun", label: "Check-in", route: "/checkin" },
 ];
+
+// ─────────────────────────────────────────────────────────────────────────────
+// MiniRecap — shown exactly once after onboarding completes at first score
+// Sources title/body from the central glossary (recap:first_score entry).
+// ─────────────────────────────────────────────────────────────────────────────
+function MiniRecap() {
+  const c = useColors();
+  const { seenGuidance, markGuidanceSeen, onboarded } = useFoodLoop();
+  const RECAP_ID = "recap:first_score";
+  const seen = seenGuidance.includes(RECAP_ID);
+  // Only show after onboarding is fully complete and not yet dismissed
+  if (!onboarded || seen) return null;
+  const entry = getGlossaryEntry(RECAP_ID);
+  if (!entry) return null;
+  return (
+    <View
+      style={{
+        borderRadius: 14,
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: c.border,
+        backgroundColor: c.ink,
+        padding: 16,
+        gap: 6,
+        marginBottom: 12,
+      }}
+    >
+      <Text
+        style={{
+          fontFamily: "Inter_700Bold",
+          fontSize: 13,
+          color: c.background,
+          letterSpacing: 0.2,
+        }}
+      >
+        {entry.title}
+      </Text>
+      <Text
+        style={{
+          fontFamily: "Inter_400Regular",
+          fontSize: 13,
+          color: "rgba(255,255,255,0.72)",
+          lineHeight: 19,
+        }}
+      >
+        {entry.body}
+      </Text>
+      <Pressable
+        onPress={() => markGuidanceSeen(RECAP_ID)}
+        style={({ pressed }) => ({
+          alignSelf: "flex-start",
+          marginTop: 4,
+          opacity: pressed ? 0.6 : 1,
+        })}
+      >
+        <Text
+          style={{
+            fontFamily: "Inter_600SemiBold",
+            fontSize: 12,
+            color: "rgba(255,255,255,0.55)",
+            letterSpacing: 0.3,
+          }}
+        >
+          Verstanden ✕
+        </Text>
+      </Pressable>
+    </View>
+  );
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Screen
@@ -210,6 +281,9 @@ export default function HomeScreen() {
         {/* ── Greeting (compact, single line) ── */}
         <Text style={[s.greeting, { color: c.ink }]}>{greetingLabel(displayName)}</Text>
 
+        {/* ── Coach Mark (shown only on first visit) ── */}
+        <CoachMark guidanceId="tour:home" />
+
         {/* ── Biological Score (compact summary card) ── */}
         <Pressable
           onPress={() => navigate("/score-detail")}
@@ -222,7 +296,10 @@ export default function HomeScreen() {
         >
           <View style={s.scoreTopRow}>
             <View style={{ flex: 1 }}>
-              <Text style={[s.cardEyebrow, { color: c.tertiary }]}>BIOLOGISCHER SCORE</Text>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                <Text style={[s.cardEyebrow, { color: c.tertiary }]}>BIOLOGISCHER SCORE</Text>
+                <InfoIcon glossaryId="biological_score" size={11} />
+              </View>
               <View style={s.scoreNumRow}>
                 <Text style={[s.scoreNum, { color: c.ink }]}>{Math.round(score.total)}</Text>
                 <Text style={[s.scoreMax, { color: c.tertiary }]}>/100</Text>
@@ -257,6 +334,9 @@ export default function HomeScreen() {
             ))}
           </View>
         </Pressable>
+
+        {/* ── Mini-Recap (shown once after first score is computed) ── */}
+        <MiniRecap />
 
         {/* ── Beste Aktion heute (most actionable — first) ── */}
         {bestAction ? (

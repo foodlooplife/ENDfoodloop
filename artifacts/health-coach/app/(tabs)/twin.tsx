@@ -35,6 +35,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AskYourTwinCard } from "@/components/twin/AskYourTwinCard";
 import { TwinCoachBottomSheet } from "@/components/twin/TwinCoachBottomSheet";
+import { CoachMark } from "@/components/CoachMark";
 import { PillarInfluenceCards } from "@/components/twin/PillarInfluenceCards";
 import { DigitalTwinBody } from "@/components/DigitalTwinBody";
 import { tapFeedback, withAlpha } from "@/components/ui";
@@ -2013,6 +2014,7 @@ export default function DigitalTwinScreen() {
       ) : (
         <>
           <SubTabBar active={tab} onChange={setTab} />
+          <CoachMark guidanceId="tour:twin" />
           <View style={{ flex: 1 }}>
             {tab === "home" && (
               <HomeTab

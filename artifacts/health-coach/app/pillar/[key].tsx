@@ -31,6 +31,7 @@ import {
 } from "@/components/pillars/parts";
 import { MetricCorridor, TargetBand, ZoneScale } from "@/components/viz";
 import { ErrorState, ProgressBar, Skeleton, tapFeedback, withAlpha } from "@/components/ui";
+import { InfoIcon } from "@/components/GlossarySheet";
 import { ProtocolPlayer } from "@/components/ProtocolPlayer";
 import { BarcodeScanner } from "@/components/BarcodeScanner";
 import { PhotoFoodLogger } from "@/components/PhotoFoodLogger";
@@ -551,7 +552,10 @@ function RecoverFeatures({
         <Text style={[styles.bodyText, { color: c.secondary }]}>{readiness.different}</Text>
         <Text style={[styles.captionText, { color: c.tertiary, marginTop: 10 }]}>Was du morgen früh misst</Text>
         <Text style={[styles.bodyText, { color: c.secondary }]}>{readiness.measureTomorrow}</Text>
-        <Text style={[styles.captionText, { color: c.tertiary, marginTop: 14 }]}>Ruhepuls · 14 Tage</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 14 }}>
+          <Text style={[styles.captionText, { color: c.tertiary }]}>Ruhepuls · 14 Tage</Text>
+          <InfoIcon glossaryId="resting_hr" size={11} />
+        </View>
         <MetricCorridor data={history.slice(-14).map((d) => d.restingHR)} unit="bpm" />
       </FeatureSection>
 
@@ -626,6 +630,10 @@ function RecoverFeatures({
 
       <FeatureSection icon="activity" title="HRV-Fingerabdruck" summary={hrv.note} featureKey="recover_hrv_fingerprint">
         <LockedFeatureCard featureKey="recover_hrv_fingerprint" minHeight={160}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginBottom: 6 }}>
+            <Text style={[styles.captionText, { color: c.tertiary }]}>HRV (Herzratenvariabilität)</Text>
+            <InfoIcon glossaryId="hrv" size={11} />
+          </View>
           <MetricCorridor data={hrv.series} unit="ms" />
           <StatGrid
             items={[
@@ -2112,6 +2120,10 @@ function MoveFeatures({
       {/* ---- Belastungssteuerung ACWR ---- */}
       {track && (
       <FeatureSection icon="trending-up" title="Belastungssteuerung" tag="ACWR" summary={load.note} defaultOpen>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginBottom: 6 }}>
+          <Text style={[styles.captionText, { color: c.tertiary }]}>ACWR (Akut-/Chronik-Belastungsverhältnis)</Text>
+          <InfoIcon glossaryId="acwr" size={11} />
+        </View>
         <MetricCorridor data={load.series} caption="Last · 14 Tage (Korridor = Normalbereich)" />
         <StatGrid
           items={[
@@ -3877,6 +3889,10 @@ function MindFeatures({
 
       <FeatureSection icon="alert-octagon" title="Burnout-Früherkennung" summary={burn.note} featureKey="mind_burnout_risk">
         <LockedFeatureCard featureKey="mind_burnout_risk" minHeight={120}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginBottom: 8 }}>
+            <Text style={[styles.captionText, { color: c.tertiary }]}>Burnout-Risiko</Text>
+            <InfoIcon glossaryId="burnout_risk" size={11} />
+          </View>
           <View style={styles.rowBetween}>
             <Text style={[styles.bigPct, { color: c.ink }]}>{burn.pct}%</Text>
             <StatusPill label={burn.level} tone={burn.level === "niedrig" ? "good" : "warn"} />

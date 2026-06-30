@@ -30,6 +30,7 @@ import { UpgradeGate } from "@/components/UpgradeGate";
 import { LogoMark } from "@/components/Logo";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { EntryView, ErrorState, tapFeedback } from "@/components/ui";
+import { CoachMark } from "@/components/CoachMark";
 import { demoPartners, useFoodLoop } from "@/context/FoodLoopContext";
 import { buildDailyOperatingPlan } from "@/lib/dailyPlan";
 import { PILLAR_META } from "@/lib/scoreEngine";
@@ -628,6 +629,8 @@ export default function CoachScreen() {
           setCoachRole={setCoachRole}
           role={role}
         />
+
+        <CoachMark guidanceId="tour:coach" />
 
         {empty ? (
           <>

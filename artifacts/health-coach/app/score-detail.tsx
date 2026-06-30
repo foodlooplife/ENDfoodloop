@@ -14,6 +14,7 @@ import {
 
 import { DriverCard } from "@/components/DriverCard";
 import { HealthGraphConstellation } from "@/components/HealthGraphConstellation";
+import { InfoIcon } from "@/components/GlossarySheet";
 import { ScoreRing } from "@/components/ScoreRing";
 import { ScoreTrend } from "@/components/ScoreTrend";
 import { ProgressBar, Skeleton, withAlpha } from "@/components/ui";
@@ -292,17 +293,19 @@ export default function ScoreDetailScreen() {
           },
         ]}
       >
-        <Text
-          style={{
-            fontFamily: "Inter_600SemiBold",
-            fontSize: 11,
-            letterSpacing: 1.6,
-            color: c.tertiary,
-            marginBottom: 8,
-          }}
-        >
-          FOODLOOP LIFE SCORE
-        </Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 8 }}>
+          <Text
+            style={{
+              fontFamily: "Inter_600SemiBold",
+              fontSize: 11,
+              letterSpacing: 1.6,
+              color: c.tertiary,
+            }}
+          >
+            FOODLOOP LIFE SCORE
+          </Text>
+          <InfoIcon glossaryId="life_score" size={11} />
+        </View>
         <ScoreRing value={lifeScore.total} category={lifeScore.category} size={200} />
         <Text
           style={{

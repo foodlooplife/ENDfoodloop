@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LogoMark } from "@/components/Logo";
 import { PillarLoopCard } from "@/components/PillarLoopCard";
 import { EntryView, tapFeedback } from "@/components/ui";
+import { CoachMark } from "@/components/CoachMark";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import {
@@ -81,6 +82,7 @@ export default function LoopScreen() {
           paddingTop: topPad + 12,
           paddingBottom: insets.bottom + 110,
           paddingHorizontal: 20,
+
         }}
         showsVerticalScrollIndicator={false}
       >
@@ -90,9 +92,11 @@ export default function LoopScreen() {
             Loop
           </Text>
         </View>
-        <Text style={{ fontFamily: "Inter_400Regular", fontSize: 15, color: c.tertiary, marginBottom: 22 }}>
+        <Text style={{ fontFamily: "Inter_400Regular", fontSize: 15, color: c.tertiary, marginBottom: 16 }}>
           Deine vier Gesundheitsbereiche
         </Text>
+
+        <CoachMark guidanceId="tour:loop" />
 
         <View style={{ gap: 14 }}>
           {pillarKeys.map((k, idx) => {

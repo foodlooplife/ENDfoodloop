@@ -21,6 +21,7 @@ import Animated, { FadeIn, useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { LogoMark } from "@/components/Logo";
+import { CoachMark } from "@/components/CoachMark";
 import { Empfehlen } from "@/components/connect/Empfehlen";
 import { Gebucht } from "@/components/connect/Gebucht";
 import { PartnerMap } from "@/components/connect/PartnerMap";
@@ -210,6 +211,8 @@ export default function ConnectScreen() {
         </View>
       </View>
 
+      <CoachMark guidanceId="tour:discover" />
+
       {/* ── Tab strip ─────────────────────────────────────────────────── */}
       <View style={[styles.tabStrip, { backgroundColor: c.surface, borderBottomColor: c.border }]}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabScrollContent}>
@@ -368,7 +371,11 @@ function FeedTab({ posts, tab, store, displayName, showToast, bottomPad }: FeedT
           </View>
           {tab === "following" && posts.length === 0 && (
             <View style={{ padding: 20 }}>
-              <EmptyState icon="user-plus" title="Niemanden gefolgt" message="Folge Nutzern im Entdecken-Tab, um ihren Feed zu sehen." />
+              <EmptyState
+                icon="user-plus"
+                title="Noch niemanden gefolgt"
+                message="Wechsle zum Entdecken-Tab und folge anderen Nutzern — ihre Beiträge erscheinen dann hier."
+              />
             </View>
           )}
         </View>
@@ -437,7 +444,11 @@ function ClubsTab({ clubs, store, displayName, allPosts, showToast, bottomPad }:
         />
       ))}
       {filteredClubs.length === 0 && (
-        <EmptyState icon="users" title="Keine Clubs" message="Keine Clubs in dieser Kategorie." />
+        <EmptyState
+          icon="users"
+          title="Keine Clubs"
+          message="In dieser Kategorie gibt es noch keine Clubs. Wechsle die Kategorie oder komm später wieder."
+        />
       )}
     </ScrollView>
   );
@@ -515,7 +526,11 @@ function EventsTab({ events, store, showToast, bottomPad }: EventsTabProps) {
         </>
       )}
       {filtered.length === 0 && (
-        <EmptyState icon="calendar" title="Keine Events" message="Keine Events in dieser Kategorie." />
+        <EmptyState
+          icon="calendar"
+          title="Keine Events"
+          message="In dieser Kategorie sind noch keine Events geplant. Schau später wieder vorbei."
+        />
       )}
     </ScrollView>
   );
@@ -638,7 +653,11 @@ function PartnerPanelModal({
               ))}
 
               {filtered.length === 0 && (
-                <EmptyState icon="map-pin" title="Keine Partner" message="Keine Partner in dieser Kategorie." />
+                <EmptyState
+                  icon="map-pin"
+                  title="Keine Partner"
+                  message="Keine Partner in dieser Kategorie. Ändere die Kategorie oder den Sortierfilter, um passende Studios zu finden."
+                />
               )}
             </ScrollView>
           )

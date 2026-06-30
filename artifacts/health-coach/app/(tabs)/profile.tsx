@@ -21,6 +21,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LogoMark } from "@/components/Logo";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { tapFeedback, withAlpha } from "@/components/ui";
+import { showToast } from "@/components/StatusToast";
+import { CoachMark } from "@/components/CoachMark";
 import { LEGAL_URLS, openLegalUrl } from "@/constants/legal";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { usePrivacyCenter } from "@/hooks/usePrivacyCenter";
@@ -134,6 +136,7 @@ export default function ProfileScreen() {
     updateHealthProfile,
     reseed,
     resetOnboarding,
+    resetGuidance,
   } = useFoodLoop();
   const {
     consents,
@@ -292,6 +295,8 @@ export default function ProfileScreen() {
             Profil
           </Text>
         </View>
+
+        <CoachMark guidanceId="tour:profile" />
 
         <PaymentFailureBanner />
 
@@ -707,6 +712,15 @@ export default function ProfileScreen() {
             label="Onboarding erneut starten"
             color={c.blue}
             onPress={resetOnboarding}
+          />
+          <ControlRow
+            icon="eye-off"
+            label="Hinweise zurücksetzen"
+            color={c.ink}
+            onPress={() => {
+              resetGuidance();
+              showToast({ message: "Hinweise zurückgesetzt", icon: "eye-off" });
+            }}
           />
         </View>
 

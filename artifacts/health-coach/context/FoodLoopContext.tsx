@@ -422,6 +422,14 @@ interface FoodLoopState {
   startResilienzProgram: () => void;
   resetResilienzProgram: () => void;
 
+  // ---- Guidance System -------------------------------------------------------
+  /** IDs of all guidance items (tour steps, tips, recap) the user has seen. */
+  seenGuidance: string[];
+  /** Mark a guidance item as seen (persisted, never shown again). */
+  markGuidanceSeen: (id: string) => void;
+  /** Reset all guidance so the user sees the tour again from scratch. */
+  resetGuidance: () => void;
+
   selectedTier: EntitlementTier;
   subscriptionStatus: SubscriptionStatus;
   isTestPlan: boolean;
@@ -519,6 +527,7 @@ interface Persisted {
   isTestPlan: boolean;
   labEntries?: LabEntry[];
   resilienzStartDate: string | null;
+  seenGuidance?: string[];
 }
 
 // München city centre — fallback used for the Connect map, partner data, and
@@ -582,6 +591,9 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     AutopilotDecision[]
   >([]);
   const [resilienzStartDate, setResilienzStartDate] = useState<string | null>(null);
+
+  // ---- Guidance System --------------------------------------------------------
+  const [seenGuidance, setSeenGuidance] = useState<string[]>([]);
 
   // Real tandem buddies — stored under a separate key so they survive demo resets.
   const [myInviteCode, setMyInviteCode] = useState<string>(() => generateInviteCode());
@@ -1102,6 +1114,9 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
               prev.map((a) => ({ ...a, done: p.completedPlan.includes(a.id) })),
             );
           }
+          // Merge seenGuidance: keep what was seen, but don't lose any entry.
+          // New guidance IDs (added in later releases) start as unseen for all users.
+          if (p.seenGuidance?.length) setSeenGuidance(p.seenGuidance);
         } catch {
           // ignore corrupt cache — keep defaults
         }
@@ -1232,6 +1247,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         subscriptionStatus,
         isTestPlan,
         resilienzStartDate,
+        seenGuidance,
         ...patch,
       };
       const now = Date.now();
@@ -1241,7 +1257,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ ...data, _localUpdatedAt: now })).catch(() => {});
       setLastPersistAt(now);
     },
-    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealFavorites, fuelIntakes, weightLogs, workoutSessions, runSessions, labEntries, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, selectedTier, subscriptionStatus, isTestPlan, resilienzStartDate],
+    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealFavorites, fuelIntakes, weightLogs, workoutSessions, runSessions, labEntries, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, selectedTier, subscriptionStatus, isTestPlan, resilienzStartDate, seenGuidance],
   );
 
   const submitCheckin = useCallback(
@@ -2843,6 +2859,25 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     persist({ resilienzStartDate: null });
   }, [persist]);
 
+  // ---- Guidance System actions ------------------------------------------------
+
+  const markGuidanceSeen = useCallback(
+    (id: string) => {
+      setSeenGuidance((prev) => {
+        if (prev.includes(id)) return prev;
+        const next = [...prev, id];
+        persist({ seenGuidance: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  const resetGuidance = useCallback(() => {
+    setSeenGuidance([]);
+    persist({ seenGuidance: [] });
+  }, [persist]);
+
   // ---- Widget Board actions ---------------------------------------------------
 
   const reorderWidgets = useCallback((ids: WidgetId[]) => {
@@ -3050,6 +3085,9 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     resilienzStartDate,
     startResilienzProgram,
     resetResilienzProgram,
+    seenGuidance,
+    markGuidanceSeen,
+    resetGuidance,
     selectedTier,
     subscriptionStatus,
     isTestPlan,

@@ -61,7 +61,7 @@ function mkScore(total = 72): ScoreResult {
 }
 
 function consent(id: string, enabled: boolean): ConsentBlock {
-  return { id, enabled, label: id, description: "", required: false, category: "performance" };
+  return { id, enabled, title: id, purpose: "" };
 }
 
 /** consents with block J (ai_processing) ON */
