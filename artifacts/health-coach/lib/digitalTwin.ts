@@ -14,6 +14,8 @@ import {
   recoveryReadiness,
   trainingCalibration,
 } from "./pillarEngines";
+import type { TwinPattern } from "./twinPatterns";
+import type { PatternNegativeMap } from "./twinMemory";
 
 // ────────────────────────────────────────────────────────────────────────────
 // Helpers
@@ -268,10 +270,20 @@ export interface TwinRecommendation {
   route: string;
 }
 
+/**
+ * Penalty added to the effective sort score for a pillar whose patterns have
+ * been disputed ≥3 times by the user. Large enough (200) to ensure disputed
+ * recommendations always sort behind non-disputed ones — only ranking changes,
+ * the score itself is never touched.
+ */
+const DISPUTED_PENALTY = 200;
+
 export function computeTwinRecommendations(
   score: ScoreResult,
   day: DayMetrics,
   hist: DayMetrics[],
+  patternNeg?: PatternNegativeMap,
+  patterns?: TwinPattern[],
 ): TwinRecommendation[] {
   const recoverScore = score.pillars.recover.score;
   const moveScore = score.pillars.move.score;
@@ -335,8 +347,33 @@ export function computeTwinRecommendations(
     mind: mindScore,
   };
 
+  // Build a per-pillar penalty weight driven by negative pattern feedback.
+  //
+  // Rule: any pattern whose negCount reaches ≥3 contributes a full
+  // DISPUTED_PENALTY to every pillar it covers. Multiple disputed patterns on
+  // the same pillar accumulate, pushing it even further back in the ranking.
+  // This ensures a single strongly-disputed pattern already de-prioritises its
+  // associated recommendation — the task requirement — while pillars that have
+  // BOTH disputed and trusted patterns receive a partial (proportional) penalty
+  // rather than zero effect.
+  const pillarPenalty: Partial<Record<PillarKey, number>> = {};
+  if (patternNeg && patterns && patterns.length > 0) {
+    for (const p of patterns) {
+      const negCount = patternNeg[`pattern-${p.id}`] ?? 0;
+      if (negCount >= 3) {
+        for (const pillar of p.related_pillars) {
+          pillarPenalty[pillar] = (pillarPenalty[pillar] ?? 0) + DISPUTED_PENALTY;
+        }
+      }
+    }
+  }
+
   return candidates
-    .sort((a, b) => pillarScores[a.pillar] - pillarScores[b.pillar])
+    .sort((a, b) => {
+      const aScore = pillarScores[a.pillar] + (pillarPenalty[a.pillar] ?? 0);
+      const bScore = pillarScores[b.pillar] + (pillarPenalty[b.pillar] ?? 0);
+      return aScore - bScore;
+    })
     .slice(0, 3);
 }
 

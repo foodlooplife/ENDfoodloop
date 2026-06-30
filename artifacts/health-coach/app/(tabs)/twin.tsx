@@ -471,11 +471,20 @@ function describeArc(cx: number, cy: number, r: number, startDeg: number, endDeg
 // ─────────────────────────────────────────────────────────────────────────────
 const MEMORY_DISMISSED_KEY = "@twinMemory/dismissed";
 
-function MemoryTab({ onAsk }: { onAsk: (q: string) => void }) {
+function MemoryTab({
+  onAsk,
+  patterns,
+  patternNeg,
+  setPatternNeg,
+}: {
+  onAsk: (q: string) => void;
+  patterns: TwinPattern[];
+  patternNeg: PatternNegativeMap;
+  setPatternNeg: (m: PatternNegativeMap) => void;
+}) {
   const c = useColors();
   const { history, sources, consents } = useFoodLoop();
 
-  const patterns = useMemo(() => computeTwinPatterns(history), [history]);
   const today = history.length > 0 ? history[history.length - 1].date : new Date().toISOString().split("T")[0];
   const memoryItems = useMemo(() => patternsToMemoryItems(patterns, today), [patterns, today]);
 
@@ -488,14 +497,6 @@ function MemoryTab({ onAsk }: { onAsk: (q: string) => void }) {
       })
       .catch(() => {});
   }, []);
-
-  // Per-pattern negative feedback counts ("Stimmt nicht" taps)
-  const [patternNeg, setPatternNeg] = useState<PatternNegativeMap>({});
-  useEffect(() => {
-    loadPatternNegativeCounts(consents)
-      .then(setPatternNeg)
-      .catch(() => {});
-  }, [consents]);
 
   const visibleItems = useMemo(
     () => memoryItems.filter((item) => !dismissedIds.has(item.id)),
@@ -801,12 +802,25 @@ function MemoryTab({ onAsk }: { onAsk: (q: string) => void }) {
 // ─────────────────────────────────────────────────────────────────────────────
 // Tab: Home
 // ─────────────────────────────────────────────────────────────────────────────
-function HomeTab({ onAsk, accuracy }: { onAsk: (q: string) => void; accuracy: TwinAccuracy }) {
+function HomeTab({
+  onAsk,
+  accuracy,
+  patternNeg,
+  patterns,
+}: {
+  onAsk: (q: string) => void;
+  accuracy: TwinAccuracy;
+  patternNeg: PatternNegativeMap;
+  patterns: TwinPattern[];
+}) {
   const c = useColors();
   const { today, history, score, healthProfile } = useFoodLoop();
 
   const status = useMemo(() => computeDigitalTwinStatus(score, today, history), [score, today, history]);
-  const recs = useMemo(() => computeTwinRecommendations(score, today, history), [score, today, history]);
+  const recs = useMemo(
+    () => computeTwinRecommendations(score, today, history, patternNeg, patterns),
+    [score, today, history, patternNeg, patterns],
+  );
 
   const pillarScores = useMemo(
     () => ({
@@ -1693,6 +1707,16 @@ export default function DigitalTwinScreen() {
   const { consents, toggleConsent, score, history, sources, clearLoopyBadge } = useFoodLoop();
   const hasConsent = useMemo(() => digitalTwinConsentGranted(consents), [consents]);
 
+  // Patterns — computed once at root, shared across HomeTab (for rec ranking) and MemoryTab (for display)
+  const patterns = useMemo(() => computeTwinPatterns(history), [history]);
+
+  // Per-pattern negative feedback counts ("Stimmt nicht" taps) — lifted to root so
+  // HomeTab can use them to deprioritise disputed recommendations in real time.
+  const [patternNeg, setPatternNeg] = useState<PatternNegativeMap>({});
+  useEffect(() => {
+    loadPatternNegativeCounts(consents).then(setPatternNeg).catch(() => {});
+  }, [consents]);
+
   // Accuracy — computed once at root, passed to HomeTab and TwinCoachBottomSheet
   const [feedbackList, setFeedbackList] = useState<LoopyFeedback[]>([]);
   useEffect(() => {
@@ -1789,12 +1813,26 @@ export default function DigitalTwinScreen() {
         <>
           <SubTabBar active={tab} onChange={setTab} />
           <View style={{ flex: 1 }}>
-            {tab === "home" && <HomeTab onAsk={(q) => setCoachQuestion(q)} accuracy={accuracy} />}
+            {tab === "home" && (
+              <HomeTab
+                onAsk={(q) => setCoachQuestion(q)}
+                accuracy={accuracy}
+                patternNeg={patternNeg}
+                patterns={patterns}
+              />
+            )}
             {tab === "system" && <SystemTab />}
             {tab === "timeline" && <TimelineTab />}
             {tab === "changes" && <ChangesTab />}
             {tab === "simulations" && <SimulationsTab />}
-            {tab === "memory" && <MemoryTab onAsk={(q) => setCoachQuestion(q)} />}
+            {tab === "memory" && (
+              <MemoryTab
+                onAsk={(q) => setCoachQuestion(q)}
+                patterns={patterns}
+                patternNeg={patternNeg}
+                setPatternNeg={setPatternNeg}
+              />
+            )}
           </View>
         </>
       )}
