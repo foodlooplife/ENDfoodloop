@@ -88,6 +88,8 @@ interface Msg {
   loading?: boolean;
   confidence?: ReturnType<typeof getResponseConfidence>;
   showFeedback?: boolean;
+  /** True when the LLM stream was interrupted mid-response (network drop / timeout). */
+  aborted?: boolean;
 }
 
 let seq = 0;
@@ -240,8 +242,26 @@ export function TwinCoachBottomSheet({
               : m,
           ),
         );
+      } else if (result.text.length > 0) {
+        // ── Mid-stream drop: partial text already visible ─────────────────
+        // Keep the streamed partial text; just hide the cursor and mark as aborted.
+        // Only show the "interrupted" label for network/timeout drops, not safety overrides.
+        const wasNetworkDrop = result.reason === "network";
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === coachId
+              ? {
+                  ...m,
+                  loading: false,
+                  confidence,
+                  showFeedback: true,
+                  aborted: wasNetworkDrop,
+                }
+              : m,
+          ),
+        );
       } else {
-        // ── Fallback: deterministic response ─────────────────────────────
+        // ── Fallback: deterministic response (no streamed text at all) ────
         const res = generateCoachResponse(
           contextualQ,
           score,
@@ -473,6 +493,14 @@ function MsgBubble({
           </Text>
         )}
 
+        {/* Subtle "interrupted" notice — shown only for network drops mid-stream */}
+        {msg.aborted && (
+          <View style={styles.abortedRow}>
+            <Feather name="wifi-off" size={10} color={G.muted} />
+            <Text style={styles.abortedTxt}>Antwort unterbrochen</Text>
+          </View>
+        )}
+
         {/* Confidence line */}
         {conf && (
           <View style={styles.confidenceRow}>
@@ -651,6 +679,18 @@ const styles = StyleSheet.create({
   preStreamTxt: {
     fontFamily: "Inter_400Regular",
     fontSize: 13,
+    color: G.muted,
+    fontStyle: "italic",
+  },
+  abortedRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    marginTop: 8,
+  },
+  abortedTxt: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 11,
     color: G.muted,
     fontStyle: "italic",
   },
