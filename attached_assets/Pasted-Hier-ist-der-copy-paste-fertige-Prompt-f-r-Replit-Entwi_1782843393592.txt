@@ -1,0 +1,263 @@
+Hier ist der copy-paste-fertige Prompt für Replit / Entwickler:
+
+⸻
+
+Prompt: Digital Twin Screen überarbeiten + Hände des 3D-Bodys korrigieren
+
+Überarbeite die bestehende Digitaler Zwilling-Seite in FoodLoop so, dass sie deutlich hochwertiger, moderner, sauberer und nutzerfreundlicher wirkt. Der aktuelle 3D-Body ist grundsätzlich richtig und soll in seiner Körperform, Pose, Materialität, Transparenz und holografischen Optik beibehalten werden. Es darf kein komplett neuer Körper erstellt werden.
+
+1. Wichtigste Korrektur: Hände des Digital Twins
+
+Der aktuelle Body hat einen Darstellungsfehler an den Händen. Die Hände wirken zu dick, unnatürlich breit und zeigen teilweise zu viele Finger bzw. fingerähnliche Formen, fast wie 8 Finger pro Seite.
+
+Bitte korrigiere ausschließlich die Hände:
+
+* Jede Hand muss anatomisch korrekt aussehen.
+* Pro Hand exakt 5 Finger: Daumen, Zeigefinger, Mittelfinger, Ringfinger, kleiner Finger.
+* Finger sollen schlank, natürlich proportioniert und leicht entspannt sein.
+* Keine doppelten Finger, keine verschmolzenen Finger, keine zusätzlichen Finger.
+* Hände dürfen nicht klobig, aufgeblasen oder zu groß wirken.
+* Handgelenke natürlich an die Unterarme anbinden.
+* Die bisherige halbtransparente, blau-weiße holografische Optik des Körpers beibehalten.
+* Die Hände müssen denselben Shader, dieselbe Transparenz, dieselben Lichtreflexe und dieselbe Scanline-Optik wie der restliche Body haben.
+* Der Körper selbst bleibt ansonsten unverändert.
+
+2. Digital Twin Visual Card verbessern
+
+Die große Body-Card soll hochwertiger und ruhiger wirken:
+
+* Body stärker zentrieren und sauber skalieren.
+* Mehr Premium-Abstand nach oben und unten.
+* Kein abgeschnittener Körper.
+* Weicher Schatten unter den Füßen.
+* Subtile 3D-Tiefe, aber kein überladener Effekt.
+* Hintergrund der Card in sehr hellem Weiß/Grau mit minimalem Glow.
+* Die Card soll wie ein hochwertiges Apple-Health-Feature wirken.
+* Der Hinweis „ziehen zum Drehen“ soll kleiner, eleganter und weniger dominant wirken.
+* Optional: kleine dezente Statusanzeige wie „Live-Modell aktiv“ oder „Synchronisiert vor 2 Min.“
+
+3. Screen-Struktur nutzerfreundlicher machen
+
+Die Seite soll klarer aufgebaut werden. Aktuell wirkt sie etwas lang, überladen und teilweise schwer erfassbar. Ziel ist: Der User versteht in 3 Sekunden:
+
+1. Wie geht es meinem Körper gerade?
+2. Warum ist das so?
+3. Was soll ich heute tun?
+4. Was hat Loopy über mich gelernt?
+
+Neue empfohlene Reihenfolge:
+
+1. Header: „Digitaler Zwilling“
+2. Button: „Frag deinen Zwilling“
+3. Status-Chip: „Aktiv“
+4. Tabs: Übersicht, System, Timeline, Änderungen, Szenarien
+5. Große 3D-Digital-Twin-Card
+6. Kurzer Systemstatus
+7. Vier Pillar-Karten
+8. „Deine Hebel heute“
+9. „Frag Loopy“
+10. „Loopy lernt dich kennen“
+
+4. Header und Navigation optimieren
+
+Der obere Bereich soll moderner und sauberer werden:
+
+* Titel „Digitaler Zwilling“ links groß, aber nicht zu viel Höhe verbrauchen.
+* Button „Frag deinen Zwilling“ prominent, aber kompakt.
+* „Aktiv“-Status als kleiner, hochwertiger Chip.
+* Tabs horizontal scrollbar, aber mit sauberem Padding.
+* Aktiver Tab schwarz, inaktive Tabs hellgrau.
+* Kein abgeschnittener Text bei Tabs wie „Szenarien“.
+* Safe-Area sauber beachten.
+
+5. Pillar-Karten verbessern
+
+Die vier Pillar-Karten Recover, Move, Fuel und Mind sollen hochwertiger und leichter verständlich werden.
+
+Jede Karte braucht:
+
+* Icon links oben
+* Pillar-Name
+* Score rechts oben
+* Statuslabel
+* Kurzer erklärender Satz
+* Optional kleiner Fortschrittsbalken
+* Farblogik sehr dezent, nicht bunt überladen
+
+Beispiel:
+
+Recover
+41
+Belastet
+„Erholung niedrig — heute Regeneration priorisieren.“
+
+Move
+63
+Stabil
+„Belastung im normalen Bereich.“
+
+Fuel
+76
+Stark
+„Ernährung heute im grünen Bereich.“
+
+Mind
+50
+Beobachten
+„Stress erhöht — Fokusfenster bewusst planen.“
+
+Recover darf bei schlechtem Wert leicht rot markiert sein, aber nur subtil und hochwertig. Der Rest bleibt im Schwarz-Weiß/Apple-Stil.
+
+6. Systemstatus klarer machen
+
+Der Bereich „Überlastet“ soll prominenter und verständlicher werden:
+
+* Nutze eine elegante Status-Card direkt unter dem Body oder unter den Pillars.
+* Text klar formulieren:
+    „Dein System zeigt heute Zeichen von Überlastung. Regeneration hat Priorität.“
+* Kein medizinischer Claim.
+* Darunter optional:
+    „Basierend auf Recover, Mind, Schlaf und HRV-Trend.“
+* Disclaimer klein:
+    „Rein rechnerisch aus deinen lokalen Daten — kein medizinischer Anspruch.“
+
+7. „Deine Hebel heute“ verbessern
+
+Die Handlungsempfehlungen sollen wie hochwertige Action Cards aussehen:
+
+* „Schlafschuld abbauen — heute 30 Min früher ins Bett“
+* „Fokus-Fenster einplanen“
+* „Zone-2-Einheit einplanen“
+* „Leichte Mahlzeit am Abend“
+
+Jede Empfehlung:
+
+* Icon links
+* Titel fett
+* Einzeiliger Grund darunter
+* Pfeil rechts
+* Tap führt zur passenden Detailseite oder erstellt direkt eine Aufgabe
+
+Die Empfehlungen sollen priorisiert werden. Der stärkste Hebel steht immer oben.
+
+8. „Frag Loopy“ besser integrieren
+
+Der Chatbereich soll nicht wie ein normales Textfeld wirken, sondern wie die direkte Verbindung zum Digital Twin.
+
+Text:
+
+„Frag Loopy, warum dein Körper heute überlastet wirkt.“
+
+Input Placeholder:
+
+„Was braucht mein Körper heute?“
+
+Quick Prompts:
+
+* „Was hast du über mich gelernt?“
+* „Warum ist Recover niedrig?“
+* „Was sollte ich heute vermeiden?“
+* „Wie verbessere ich morgen meinen Score?“
+
+Der Button muss modern, rund und klar klickbar sein. Loopy ist das Sprachrohr des Digital Twins.
+
+9. „Loopy lernt dich kennen“ vereinfachen
+
+Dieser Bereich soll kompakter und verständlicher werden.
+
+Statt zu viele Texte auf einmal zu zeigen, nutze eine elegante Progress-Card:
+
+Titel:
+„Loopy lernt dich kennen“
+
+Score:
+„85/100 Modellgenauigkeit“
+
+Untertitel:
+„Je mehr du FoodLoop nutzt, desto genauer erkennt Loopy deine Muster.“
+
+Zeige darunter Datenquellen als Chips:
+
+* Check-in
+* Ernährung
+* Schlaf
+* HRV
+* Wearable
+* Training
+* Stimmung
+
+Dazu ein kleiner Hinweis:
+
+„6 neue Muster diese Woche erkannt“
+
+Freigeschaltete Fähigkeiten sollen in einem aufklappbaren Bereich erscheinen, nicht dauerhaft den Screen überladen.
+
+10. Bottom Navigation und Floating Button
+
+Die Bottom Navigation soll sauber, modern und nicht überladen wirken:
+
+* Aktiver Tab „Zwilling“ klar markiert.
+* Badges sauber positionieren.
+* Keine Elemente dürfen durch die Navigation verdeckt werden.
+* Floating Plus Button rechts unten beibehalten, aber sicherstellen, dass er keine Inhalte blockiert.
+* Genug Bottom Padding einbauen.
+
+Der Plus Button öffnet ein Quick Action Sheet mit:
+
+* Food loggen
+* Check-in machen
+* Training starten
+* Loopy fragen
+* Messwert hinzufügen
+
+11. Designrichtung
+
+Die komplette Seite soll im hochwertigen Apple-Style umgesetzt werden:
+
+* Schwarz-Weiß-Grunddesign
+* sehr helle graue Hintergründe
+* große weiche Cards
+* klare Typografie
+* viel Weißraum
+* dezente Schatten
+* runde Ecken
+* keine überladenen Farben
+* keine billigen Gradients
+* keine Comic-Optik
+* keine medizinisch wirkenden Krankenhausfarben
+
+Der Screen soll sich anfühlen wie eine Mischung aus:
+
+* Apple Health
+* Whoop
+* Bevel
+* futuristischem Digital Twin Interface
+* hochwertiger KI-Gesundheits-App
+
+12. Technische Anforderungen
+
+* Der bestehende Digital-Twin-Body bleibt erhalten.
+* Nur die Hand-Geometrie bzw. das Hand-Mesh korrigieren.
+* Falls der Body aus einem 3D-Modell geladen wird, muss das Mesh der Hände bereinigt oder ersetzt werden.
+* Falls der Body generativ gerendert wird, muss die Prompt-/Shader-/Model-Logik so angepasst werden, dass anatomisch korrekte Hände entstehen.
+* Performance auf iPhone muss flüssig bleiben.
+* 60 FPS Ziel bei Rotation.
+* Keine langen Ladezeiten.
+* Body Card lazy-loaden, aber ohne sichtbares Ruckeln.
+* Fallback anzeigen, falls 3D-Modell noch lädt.
+* Dark-Mode später möglich machen, aber aktuelle Version bleibt hell.
+
+13. Zielzustand
+
+Am Ende soll die Digital-Twin-Seite so wirken:
+
+* Premium
+* ruhig
+* intelligent
+* personalisiert
+* medizinisch seriös, aber nicht klinisch
+* einfach verständlich
+* stark auf Loopy und den Körperzustand fokussiert
+* der Body bleibt gleich, aber die Hände sind anatomisch korrekt und hochwertig
+
+Wichtig: Der Körper darf nicht neu designt werden. Nur die Hände korrigieren und die gesamte Seite visuell sowie UX-seitig deutlich verbessern.
