@@ -19,7 +19,7 @@ Premium native Expo (iOS) AI Health Super App. Tägliche Gesundheitsmetriken →
 ## Schlüssel-Architektur-Entscheidungen
 
 - **Score ist deterministisch.** `lib/scoreEngine.ts` → Rohdaten → 28-Tage-Baseline-Normalisierung → gewichtete Säulen. Der Coach *erklärt* nur; er berechnet nie neu. Der Zwilling *visualisiert* nur.
-- **Streng monochrom.** `constants/colors.ts` ist vollständig grauskalig (g1–g7). Keine Farbtöne irgendwo — auch nicht in Datenwerten (z. B. `demoData.ts`). Einzige Ausnahme: **scoped Hautton/Rim im Zwilling-Body** (aktiver 3D-Body `DigitalTwinBody3D.tsx`; 2D-Fallback `DigitalTwinBody.tsx`), Tokens nur lokal, niemals in `colors.ts`.
+- **Streng monochrom.** `constants/colors.ts` ist vollständig grauskalig (g1–g7). Keine Farbtöne irgendwo — auch nicht in Datenwerten (z. B. `demoData.ts`). Einzige Ausnahme: **scoped Hellblau-Hologramm im Zwilling-Body** (aktiver 3D-Body `DigitalTwinBody3D.tsx` rendert einen transluzenten hellblauen anatomischen Hologramm-Körper; 2D-Fallback `DigitalTwinBody.tsx`), Tokens nur lokal, niemals in `colors.ts`.
 - **Light-only.** `useColors()` gibt immer die helle Palette zurück — kein Dark Mode.
 - **Coach LLM ist offline-sicher.** Echter LLM (Replit AI Integrations OpenAI-Proxy) im api-server, SSE-gestreamt via XHR (RN `fetch` hat kein `response.body`). Safety-Layer läuft vor und nach dem Modell. Fällt auf den deterministischen Generator (`lib/coach.ts`) zurück bei fehlendem Consent / Netz / Fehler.
 - **Analytics: keine Vendor-SDKs.** PostHog + Sentry via plain `fetch` — kein `@sentry/node` (dessen OTEL bricht `@workspace/db`-Typing). Consent-gegated, health-scrubbed, no-op ohne Keys.

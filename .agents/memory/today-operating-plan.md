@@ -1,6 +1,6 @@
 ---
 name: Digital Twin tab & Home screen design
-description: Twin is its OWN centered bottom-tab (app/(tabs)/twin.tsx). The ACTIVE body is the GL 3D body (DigitalTwinBody3D, realistic skin PBR, rotatable, white stage); the 2D image body (DigitalTwinBody) is the fallback. Twin is NOT on Home. Home leads with a compact Biological Score card. Score is only visualized, never recomputed.
+description: Twin is its OWN centered bottom-tab (app/(tabs)/twin.tsx). The ACTIVE body is the GL 3D body (DigitalTwinBody3D, translucent light-blue hologram, rotatable, white stage); the 2D image body (DigitalTwinBody) is the fallback. Twin is NOT on Home. Home leads with a compact Biological Score card. Score is only visualized, never recomputed.
 ---
 
 ## Tab structure (durable)
@@ -14,20 +14,22 @@ description: Twin is its OWN centered bottom-tab (app/(tabs)/twin.tsx). The ACTI
 
 ## Twin body (durable) — detail in `twin-tab-body.md`
 
-- The ACTIVE hero is the GL **3D** body `components/DigitalTwinBody3D.tsx`
-  (realistic skin PBR, real three.js lights, white stage, rotatable around its own
-  Y axis). The 2D `DigitalTwinBody.tsx` is the on-error FALLBACK only.
+- The ACTIVE hero is the GL **3D** body `components/DigitalTwinBody3D.tsx` (a
+  translucent light-blue anatomical HOLOGRAM via a self-lit ShaderMaterial — no
+  scene lights, white stage, rotatable around its own Y axis). The 2D
+  `DigitalTwinBody.tsx` is the on-error FALLBACK only. Detail: `twin-tab-body.md`.
 - Pillar readouts live in `components/twin/PillarInfluenceCards.tsx` BELOW the
   body, never beside/inside it. Do NOT glue pillar markers onto the body.
-- Score is only visualized, never recomputed (breathing + rim light react to
-  score/warning; the engine stays in lib/scoreEngine via context).
+- Score is only visualized, never recomputed (breathing + hologram glow/density
+  via the uScore uniform react to score/warning; engine stays in lib/scoreEngine).
 
 ## Scoped color override (twin body only) — durable
 
-- The app is strictly monochrome, but a realistic SKIN tone is approved for the
-  Twin body ONLY (it replaced the earlier blue look). Skin/rim tokens live in a
-  local `COL` const inside the twin body file(s). **Do not** add them to
-  `constants/colors.ts`; keep the `twin.tsx` wrapper + all other chrome monochrome.
+- The app is strictly monochrome, but a light-blue HOLOGRAM is approved for the
+  Twin body ONLY (translucent body-scan look; replaced the rejected skin-toned
+  PBR body). The blue `COL` tokens live in a local const inside the twin body
+  file(s). **Do not** add them to `constants/colors.ts`; keep the `twin.tsx`
+  wrapper + all other chrome monochrome.
 
 ## Home screen (durable)
 

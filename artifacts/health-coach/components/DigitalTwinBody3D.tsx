@@ -1,7 +1,7 @@
 // FoodLoop — Digital Twin Body 3D (real WebGL body).
 //
-// A real, finger-rotatable, realistic skin-toned human body rendered with
-// expo-gl + three from a rigged glTF mannequin (Mixamo X Bot, faceless — see
+// A real, finger-rotatable, light-blue anatomical HOLOGRAM of a human body
+// rendered with expo-gl + three from a rigged glTF mannequin (Mixamo X Bot — see
 // assets/models/twin/LICENSE.md). Because it is a genuine 3D mesh it looks like
 // a body from EVERY angle (front, side, back) — not a flat 2D silhouette. It
 // rotates IN PLACE around its own vertical Y axis (the camera never moves) and
@@ -12,10 +12,10 @@
 // stays in lib/scoreEngine via the context). The four pillar readouts live in
 // <PillarInfluenceCards> BELOW the body, not on the anatomy.
 //
-// LIGHT SURFACE: the figure sits on a crisp white card (no dark stage). The
-// body uses a physically-based skin material lit by a real three.js studio rig:
-// soft hemisphere ambient, a warm key (upper-left), a cool fill (right), and a
-// score-reactive rim back-light. Filmic tone mapping. Background is #FFFFFF.
+// LIGHT SURFACE: the figure sits on a crisp white card (no dark stage). The body
+// uses a self-lit light-blue HOLOGRAM shader — Fresnel edge glow + view-space
+// form shading + a see-through centre, so it reads as a translucent body-scan
+// (a real body "from the outside") rather than a plastic toy. Background #FFFFFF.
 //
 // HOW IT WORKS (robustness):
 //  - The GLB is a *skinned* mesh. Custom shaders on skinned meshes are fragile,
@@ -26,8 +26,8 @@
 //  - Body data → a parametric vertex morph (sex shoulder/hip taper + body-fat
 //    belly/waist) plus a group scale (height = overall size, BMI = girth).
 //
-// SCOPED COLOR OVERRIDE: the skin tone is approved for THIS twin body only —
-// every skin/rim token lives locally in this file and constants/colors.ts is
+// SCOPED COLOR OVERRIDE: the light-blue hologram is approved for THIS twin body
+// only — every color token lives locally in this file and constants/colors.ts is
 // never touched. The HUD chrome (hint/loading) stays monochrome.
 //
 // Graceful fallback: on any asset / GL / parse error it renders the existing
@@ -72,14 +72,16 @@ export interface DigitalTwinBody3DProps {
 }
 
 // ── Local, twin-only palette (scoped override — NOT in constants/colors.ts) ──
-// Realistic warm skin — reads as a tangible, lit human figure on a white card.
-// The user explicitly asked for a real, realistic human body; skin tone is the
-// sanctioned twin-only color exception and stays LOCAL to this file.
+// Light-blue anatomical HOLOGRAM. The user asked for a realistic body "from the
+// outside" in light blue; a translucent blue scan (not opaque skin) is the look.
+// These are sRGB 0..1 triplets fed straight to the shader (no color-management
+// round-trip), so what is authored here is what renders on the white stage. This
+// is the sanctioned twin-only color exception and stays LOCAL to this file.
 const COL = {
-  skin: 0xcf9f80,     // warm mid skin tone (lit, diffuse base)
-  skinDeep: 0x5a2a1c, // deep warm — faint subsurface emissive in shadow
-  rimCool: 0xe2e9ff,  // subtle cool rim highlight (score-driven, high score)
-  rimWarn: 0xffb38a,  // subtle warm rim on overload warning
+  core: [0.749, 0.878, 1.0] as const,     // #BFE0FF  light hologram blue (lit)
+  edge: [0.914, 0.965, 1.0] as const,     // #E9F6FF  bright cyan-white rim glow
+  deep: [0.32, 0.53, 0.78] as const,      // #5288C7  shaded form blue (depth)
+  warnEdge: [1.0, 0.831, 0.643] as const, // #FFD4A4  warm rim on overload
 };
 // Pure white stage — the GL canvas blends seamlessly into the surrounding card.
 const STAGE_HEX = "#FFFFFF";
@@ -280,18 +282,69 @@ function morphSilhouette(geo: THREE.BufferGeometry, body?: TwinBodyParams) {
   return { overall, girth };
 }
 
-// Realistic skin material — physically-based (PBR) so the faceless anatomical
-// mannequin reads as warm, matte human skin under the studio light rig added in
-// onContextCreate. A faint warm emissive fakes subsurface scatter so the shadow
-// side never goes dead-gray. Fully opaque, front-facing.
-function makeBodyMaterial(): THREE.MeshStandardMaterial {
-  return new THREE.MeshStandardMaterial({
-    color: new THREE.Color(COL.skin),
-    roughness: 0.62,
-    metalness: 0.0,
-    emissive: new THREE.Color(COL.skinDeep),
-    emissiveIntensity: 0.16,
-    side: THREE.FrontSide,
+// Light-blue anatomical HOLOGRAM material — a self-lit custom shader so the body
+// reads as a translucent medical body-scan (a real body seen "from the outside"),
+// not an opaque plastic mannequin. Fresnel makes the silhouette/anatomy edges
+// glow and turns the figure see-through toward its centre, so it looks like a
+// volumetric scan on the white stage. It self-lights (view-space form shading),
+// needs no scene lights, and only the score uniform animates it (never recompute).
+function makeHologramMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uScore: { value: 0.7 },
+      uWarn: { value: 0 },
+      uTime: { value: 0 },
+      uCore: { value: new THREE.Vector3(...COL.core) },
+      uEdge: { value: new THREE.Vector3(...COL.edge) },
+      uDeep: { value: new THREE.Vector3(...COL.deep) },
+      uWarnEdge: { value: new THREE.Vector3(...COL.warnEdge) },
+    },
+    vertexShader: `
+      varying vec3 vNormalV;
+      varying vec3 vPosV;
+      varying float vY;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vPosV = mv.xyz;
+        vNormalV = normalize(normalMatrix * normal);
+        vY = position.y;
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: `
+      uniform float uScore;
+      uniform float uWarn;
+      uniform float uTime;
+      uniform vec3 uCore;
+      uniform vec3 uEdge;
+      uniform vec3 uDeep;
+      uniform vec3 uWarnEdge;
+      varying vec3 vNormalV;
+      varying vec3 vPosV;
+      varying float vY;
+      void main() {
+        vec3 n = normalize(vNormalV);
+        if (!gl_FrontFacing) n = -n;        // two-sided volume
+        vec3 v = normalize(-vPosV);
+        float ndv = max(dot(n, v), 0.0);
+        float fres = pow(1.0 - ndv, 2.4);   // bright grazing edges
+        // Soft form shading from an upper-left key (view space) for roundness.
+        vec3 keyDir = normalize(vec3(-0.5, 0.8, 0.7));
+        float diff = clamp(dot(n, keyDir) * 0.5 + 0.5, 0.0, 1.0);
+        vec3 base = mix(uDeep, uCore, diff);
+        vec3 edgeCol = mix(uEdge, uWarnEdge, clamp(uWarn, 0.0, 1.0));
+        vec3 col = mix(base, edgeCol, fres);
+        col += uCore * (uScore * 0.12);     // faint score glow
+        col += 0.035 * sin(vY * 26.0 - uTime * 1.6); // subtle scan shimmer
+        // See-through centre, solid glowing edges → volumetric scan on white.
+        float aCenter = 0.30 + uScore * 0.12;
+        float a = clamp(mix(aCenter, 0.96, fres), 0.0, 1.0);
+        gl_FragColor = vec4(col, a);
+      }
+    `,
   });
 }
 
@@ -326,8 +379,7 @@ export function DigitalTwinBody3D({
   const baseScale = useRef({ x: 1, y: 1, z: 1 });
 
   const bodyRef = useRef<THREE.Group | null>(null);
-  const shellRef = useRef<THREE.MeshStandardMaterial | null>(null);
-  const rimLightRef = useRef<THREE.DirectionalLight | null>(null);
+  const shellRef = useRef<THREE.ShaderMaterial | null>(null);
   const rafRef = useRef<number | null>(null);
   const rendererRef = useRef<Renderer | null>(null);
   // Bumped on every teardown so any still-scheduled render loop from a previous
@@ -352,7 +404,6 @@ export function DigitalTwinBody3D({
     rendererRef.current = null;
     bodyRef.current = null;
     shellRef.current = null;
-    rimLightRef.current = null;
   }, []);
 
   useEffect(() => cleanupGl, [cleanupGl]);
@@ -397,34 +448,18 @@ export function DigitalTwinBody3D({
       rendererRef.current = renderer;
       renderer.setSize(width, drawH);
       renderer.setClearColor(STAGE_CLEAR, 1);
-      // Premium, photographic look: sRGB output + filmic tone mapping so the
-      // lit skin never blows out to plastic on the bright white stage.
+      // The hologram body + ground shadow are custom shaders that author their
+      // own sRGB colors, so tone mapping is OFF (it would only shift the blue).
       renderer.outputColorSpace = THREE.SRGBColorSpace;
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.02;
+      renderer.toneMapping = THREE.NoToneMapping;
 
       const scene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(36, width / drawH, 0.1, 100);
       camera.position.set(0, 0, 7.4);
       camera.lookAt(0, 0, 0);
 
-      // ── Studio light rig (real three.js lights → realistic PBR shading) ──
-      // Soft sky/ground hemisphere ambient (carries the shadow side; no separate
-      // AmbientLight, which would flatten the form), a strong warm key from the
-      // upper-left that sculpts the body, a gentle cool fill from the right, and
-      // a score-reactive rim from behind. Tuned for r166 physical lighting.
-      const hemi = new THREE.HemisphereLight(0xffffff, 0xb7a89a, 0.9);
-      scene.add(hemi);
-      const keyLight = new THREE.DirectionalLight(0xfff2e2, 2.9);
-      keyLight.position.set(-3.2, 4.2, 4.0);
-      scene.add(keyLight);
-      const fillLight = new THREE.DirectionalLight(0xeaf0ff, 0.6);
-      fillLight.position.set(4.0, 1.4, 2.6);
-      scene.add(fillLight);
-      const rimLight = new THREE.DirectionalLight(COL.rimCool, 0.55);
-      rimLight.position.set(0.0, 3.0, -4.2);
-      scene.add(rimLight);
-      rimLightRef.current = rimLight;
+      // The hologram body shader self-lights (Fresnel + view-space form shading)
+      // and the ground shadow is its own shader, so the scene needs no lights.
 
       // Start rendering immediately (clean white stage) while the model loads.
       const clock = new THREE.Clock();
@@ -454,14 +489,14 @@ export function DigitalTwinBody3D({
             baseScale.current.z * breathe,
           );
 
-          if (rimLightRef.current) {
-            // Score-reactive rim: a calm back-light that brightens with the
-            // score and shifts faintly warm on overload — the body only ever
-            // VISUALIZES the score, it never recomputes it.
-            rimLightRef.current.intensity = 0.35 + s * 0.6;
-            rimLightRef.current.color.setHex(
-              L.warning ? COL.rimWarn : COL.rimCool,
-            );
+          const shell = shellRef.current;
+          if (shell) {
+            // Score-reactive hologram: denser/brighter with a higher score, a
+            // faint warm edge on overload — the body only ever VISUALIZES the
+            // score, it never recomputes it.
+            shell.uniforms.uScore.value = s;
+            shell.uniforms.uWarn.value = L.warning ? 1 : 0;
+            shell.uniforms.uTime.value = rm ? 0 : t;
           }
         }
 
@@ -478,7 +513,7 @@ export function DigitalTwinBody3D({
       const geo = track(buildBakedGeometry(gltf));
       const { overall, girth } = morphSilhouette(geo, body);
 
-      const shell = track(makeBodyMaterial());
+      const shell = track(makeHologramMaterial());
       shellRef.current = shell;
       const bodyMesh = new THREE.Mesh(geo, shell);
 
