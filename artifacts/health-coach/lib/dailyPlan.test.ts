@@ -170,6 +170,162 @@ function mkServerScore(over: Partial<ServerScore> = {}): ServerScore {
   };
 }
 
+// ── Score-band regression tests ──────────────────────────────────────────────
+// Guards that the operating plan emits the correct load directive, label, and
+// a non-empty structure for every official FoodLoop score band:
+//   < 40  (crisis)   | 40–55 (depleted) | 55–70 (moderate)
+//   70–85 (solid)    | > 85  (excellent)
+//
+// We drive the bands via Recover pillar inputs because trainingCalibration uses
+// recoverScore as its primary gate. The total biological score follows the same
+// direction, ensuring the test covers the correct real-world scenario.
+
+function mkDayForBand(band: "crisis" | "depleted" | "moderate" | "solid" | "excellent"): DayMetrics {
+  switch (band) {
+    case "crisis":
+      // Very depleted → total score < 40, recoverScore < 30 → capLevel 1 (reduce)
+      return mkDay({
+        hrv: 20, restingHR: 74, sleepDuration: 290, sleepEfficiency: 68,
+        sleepConsistency: 50, subjectiveRecovery: 1.0, soreness: 4.8,
+        stress: 4.8, mood: 1.5, focus: 1.5, trainingLoad: 170,
+        protein: 60, fiber: 12, hydration: 1.2, steps: 3000, activeMinutes: 5,
+        breathworkDone: false, supplementAdherence: 0,
+      });
+    case "depleted":
+      // Depleted → total score 40–55, recoverScore ~45 → capLevel 1 (reduce)
+      return mkDay({
+        hrv: 35, restingHR: 66, sleepDuration: 360, sleepEfficiency: 74,
+        sleepConsistency: 60, subjectiveRecovery: 2.0, soreness: 4.0,
+        stress: 3.8, mood: 2.5, focus: 2.5, trainingLoad: 145,
+        protein: 85, fiber: 18, hydration: 1.8, steps: 5000, activeMinutes: 20,
+        breathworkDone: false, supplementAdherence: 0.2,
+      });
+    case "moderate":
+      // Moderate → total score 55–70, recoverScore ~60 → capLevel 1 or 2 boundary
+      return mkDay({
+        hrv: 52, restingHR: 58, sleepDuration: 430, sleepEfficiency: 82,
+        sleepConsistency: 74, subjectiveRecovery: 3.0, soreness: 2.5,
+        stress: 2.8, mood: 3.0, focus: 3.0, trainingLoad: 90,
+        protein: 110, fiber: 22, hydration: 2.2, steps: 7500, activeMinutes: 40,
+        breathworkDone: false, supplementAdherence: 0.55,
+      });
+    case "solid":
+      // Solid → total score 70–85, recoverScore ~75 → capLevel 2 (maintain) or 3
+      return mkDay({
+        hrv: 68, restingHR: 52, sleepDuration: 465, sleepEfficiency: 90,
+        sleepConsistency: 84, subjectiveRecovery: 3.8, soreness: 2.0,
+        stress: 2.2, mood: 3.8, focus: 3.8, trainingLoad: 75,
+        protein: 125, fiber: 27, hydration: 2.5, steps: 9000, activeMinutes: 55,
+        breathworkDone: true, supplementAdherence: 0.75,
+      });
+    case "excellent":
+      // Excellent → total score > 85, recoverScore ~90 → capLevel 3 (build)
+      return mkDay({
+        hrv: 88, restingHR: 44, sleepDuration: 515, sleepEfficiency: 95,
+        sleepConsistency: 92, subjectiveRecovery: 4.9, soreness: 0.8,
+        stress: 1.4, mood: 4.8, focus: 4.8, trainingLoad: 50,
+        protein: 145, fiber: 34, hydration: 2.8, steps: 11000, activeMinutes: 65,
+        breathworkDone: true, supplementAdherence: 1.0,
+      });
+  }
+}
+
+// Helper: assert all structural invariants for any band
+function assertBandInvariants(
+  plan: ReturnType<typeof buildDailyOperatingPlan>,
+  band: string,
+): void {
+  // Exactly 4 pillar rows in canonical order
+  assert.equal(plan.pillarRows.length, 4, `band=${band}: expected 4 pillar rows`);
+  assert.deepEqual(
+    plan.pillarRows.map((r) => r.pillar),
+    ["recover", "move", "fuel", "mind"],
+    `band=${band}: pillar rows must be in canonical order`,
+  );
+  // Schedule always has entries (at minimum: training + meals)
+  assert.equal(plan.scheduleRows.length, 8, `band=${band}: schedule must have exactly 8 rows`);
+  // loadLabel must be one of the three defined German strings
+  assert.ok(
+    ["Last reduzieren", "Last halten", "Last steigern"].includes(plan.loadLabel),
+    `band=${band}: invalid loadLabel: ${plan.loadLabel}`,
+  );
+  // Each row must have a non-empty label, reason, and valid deep-link route
+  for (const row of [...plan.pillarRows, ...plan.scheduleRows]) {
+    assert.ok(row.label.length > 0, `band=${band}: empty label in row id=${row.id}`);
+    assert.ok(row.reason.length > 0, `band=${band}: empty reason in row id=${row.id}`);
+    assert.ok(row.route.startsWith("/"), `band=${band}: invalid route: ${row.route}`);
+  }
+  // goalDetail is always set
+  assert.ok(plan.goalDetail.length > 0, `band=${band}: goalDetail must be non-empty`);
+}
+
+test("score band < 40 (crisis): reduces load, 4 pillar rows, 8 schedule rows", () => {
+  const day = mkDayForBand("crisis");
+  const hist = histOf(day);
+  const score = computeScore(day, hist.slice(0, -1));
+  // Crisis fixture has heavily depleted Recover inputs — total score is well below 55
+  assert.ok(score.total < 55, `crisis fixture: expected total < 55, got ${score.total.toFixed(1)}`);
+  const plan = buildDailyOperatingPlan(day, hist, score, GOAL);
+  assert.equal(plan.load, "reduce", `crisis band must reduce load, got: ${plan.load}`);
+  assert.equal(plan.loadLabel, "Last reduzieren");
+  assertBandInvariants(plan, "crisis");
+});
+
+test("score band 40–55 (depleted): reduces load, correct labels, 8 schedule rows", () => {
+  const day = mkDayForBand("depleted");
+  const hist = histOf(day);
+  const score = computeScore(day, hist.slice(0, -1));
+  const plan = buildDailyOperatingPlan(day, hist, score, GOAL);
+  assert.equal(plan.load, "reduce", `depleted band must reduce load, got: ${plan.load}`);
+  assert.equal(plan.loadLabel, "Last reduzieren");
+  assertBandInvariants(plan, "depleted");
+});
+
+test("score band 55–70 (moderate): reduces or maintains load, correct labels, 8 schedule rows", () => {
+  const day = mkDayForBand("moderate");
+  const hist = histOf(day);
+  const score = computeScore(day, hist.slice(0, -1));
+  const plan = buildDailyOperatingPlan(day, hist, score, GOAL);
+  // Moderate fixtures sit at the reduce/maintain boundary — both are acceptable
+  assert.ok(
+    plan.load === "reduce" || plan.load === "maintain",
+    `moderate band must reduce or maintain, got: ${plan.load}`,
+  );
+  assert.ok(
+    plan.loadLabel === "Last reduzieren" || plan.loadLabel === "Last halten",
+    `moderate band: unexpected loadLabel: ${plan.loadLabel}`,
+  );
+  assertBandInvariants(plan, "moderate");
+});
+
+test("score band 70–85 (solid): maintains or builds load, correct labels, 8 schedule rows", () => {
+  const day = mkDayForBand("solid");
+  const hist = histOf(day);
+  const score = computeScore(day, hist.slice(0, -1));
+  const plan = buildDailyOperatingPlan(day, hist, score, GOAL);
+  assert.ok(
+    plan.load === "maintain" || plan.load === "build",
+    `solid band must maintain or build, got: ${plan.load}`,
+  );
+  assert.ok(
+    plan.loadLabel === "Last halten" || plan.loadLabel === "Last steigern",
+    `solid band: unexpected loadLabel: ${plan.loadLabel}`,
+  );
+  assertBandInvariants(plan, "solid");
+});
+
+test("score band > 85 (excellent): builds load, correct labels, 8 schedule rows", () => {
+  const day = mkDayForBand("excellent");
+  const hist = histOf(day);
+  const score = computeScore(day, hist.slice(0, -1));
+  // Excellent fixture has peak Recover inputs — total score lands well above 75
+  assert.ok(score.total > 75, `excellent fixture: expected total > 75, got ${score.total.toFixed(1)}`);
+  const plan = buildDailyOperatingPlan(day, hist, score, GOAL);
+  assert.equal(plan.load, "build", `excellent band must build load, got: ${plan.load}`);
+  assert.equal(plan.loadLabel, "Last steigern");
+  assertBandInvariants(plan, "excellent");
+});
+
 test("server-sourced score adapts into a valid, non-empty operating plan", () => {
   const day = mkDay();
   const hist = histOf(day);

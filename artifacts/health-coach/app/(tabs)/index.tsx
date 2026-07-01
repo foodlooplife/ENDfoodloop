@@ -1,8 +1,11 @@
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import {
+  Animated,
+  Linking,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -21,6 +24,7 @@ import { useFoodLoop } from "@/context/FoodLoopContext";
 import { getGlossaryEntry } from "@/lib/glossary";
 import { useColors } from "@/hooks/useColors";
 import { useServerScore } from "@/hooks/useServerScore";
+import { useFeedbackNudge } from "@/hooks/useFeedbackNudge";
 import { buildDailyOperatingPlan } from "@/lib/dailyPlan";
 import { coachRole as resolveCoachRole, COACH_ROLE_ORDER, COACH_ROLES } from "@/lib/coach";
 import { rehabDailyRecommendation, latestEntry as rehabLatestEntry, shouldShowRehabCard } from "@/lib/rehabEngine";
@@ -30,8 +34,19 @@ import {
 } from "@/lib/digitalTwin";
 import { PILLAR_META } from "@/lib/scoreEngine";
 import { serverScoreToScoreResult } from "@/lib/serverScoreAdapter";
-import { PillarKey } from "@/lib/types";
+import { buildPreventionMatches } from "@/lib/preventionHub";
+import { demoPreventionOffers } from "@/lib/demoData";
+import { ActionMetricEffect, PillarKey } from "@/lib/types";
 import { toWeatherContext } from "@/lib/weatherUtils";
+
+// Minimal deterministic metric effect for each pillar when a plan item is checked off.
+// Keeps the feedback loop consistent (same pillar always moves the same metric family).
+const PLAN_ITEM_EFFECTS: Record<PillarKey, ActionMetricEffect> = {
+  recover: { breathworkDone: true },
+  move: { activeMinutes: 20, trainingLoad: 2 },
+  fuel: { protein: 8 },
+  mind: { breathworkDone: true },
+};
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Helpers
@@ -45,7 +60,13 @@ function greetingLabel(name: string): string {
 }
 
 function initialsFrom(displayName: string) {
-  return displayName.trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+  return displayName
+    .trim()
+    .split(/\s+/)
+    .map((w) => w[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
 }
 
 function eyebrowLabel() {
@@ -61,23 +82,29 @@ interface QuickAction {
   route: string;
 }
 
-const QUICK_ACTIONS: QuickAction[] = [
+const QUICK_LOOP_ACTIONS: QuickAction[] = [
   { id: "coach", icon: "message-circle", label: "Coach", route: "/(tabs)/coach?intent=ask" },
   { id: "food", icon: "coffee", label: "Essen", route: "/pillar/fuel?tab=track" },
   { id: "run", icon: "activity", label: "Lauf", route: "/move/run" },
   { id: "checkin", icon: "sun", label: "Check-in", route: "/checkin" },
+  { id: "workout", icon: "zap", label: "Workout", route: "/move/workout" },
+  { id: "breath", icon: "wind", label: "Atemübung", route: "/pillar/mind?tab=track" },
+  { id: "sleep", icon: "moon", label: "Schlaf", route: "/pillar/recover?tab=track" },
+  { id: "water", icon: "droplet", label: "Wasser", route: "/pillar/fuel?tab=track" },
+  { id: "weight", icon: "bar-chart-2", label: "Gewicht", route: "/pillar/recover?tab=track" },
+  { id: "supps", icon: "plus-circle", label: "Supplement", route: "/pillar/fuel?tab=library" },
+  { id: "community", icon: "users", label: "Community", route: "/(tabs)/discover" },
+  { id: "goals", icon: "target", label: "Ziele", route: "/(tabs)/profile" },
 ];
 
 // ─────────────────────────────────────────────────────────────────────────────
 // MiniRecap — shown exactly once after onboarding completes at first score
-// Sources title/body from the central glossary (recap:first_score entry).
 // ─────────────────────────────────────────────────────────────────────────────
 function MiniRecap() {
   const c = useColors();
   const { seenGuidance, markGuidanceSeen, onboarded } = useFoodLoop();
   const RECAP_ID = "recap:first_score";
   const seen = seenGuidance.includes(RECAP_ID);
-  // Only show after onboarding is fully complete and not yet dismissed
   if (!onboarded || seen) return null;
   const entry = getGlossaryEntry(RECAP_ID);
   if (!entry) return null;
@@ -93,45 +120,173 @@ function MiniRecap() {
         marginBottom: 12,
       }}
     >
-      <Text
-        style={{
-          fontFamily: "Inter_700Bold",
-          fontSize: 13,
-          color: c.background,
-          letterSpacing: 0.2,
-        }}
-      >
+      <Text style={{ fontFamily: "Inter_700Bold", fontSize: 13, color: c.background, letterSpacing: 0.2 }}>
         {entry.title}
       </Text>
-      <Text
-        style={{
-          fontFamily: "Inter_400Regular",
-          fontSize: 13,
-          color: "rgba(255,255,255,0.72)",
-          lineHeight: 19,
-        }}
-      >
+      <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: "rgba(255,255,255,0.72)", lineHeight: 19 }}>
         {entry.body}
       </Text>
       <Pressable
         onPress={() => markGuidanceSeen(RECAP_ID)}
-        style={({ pressed }) => ({
-          alignSelf: "flex-start",
-          marginTop: 4,
-          opacity: pressed ? 0.6 : 1,
-        })}
+        style={({ pressed }) => ({ alignSelf: "flex-start", marginTop: 4, opacity: pressed ? 0.6 : 1 })}
       >
-        <Text
-          style={{
-            fontFamily: "Inter_600SemiBold",
-            fontSize: 12,
-            color: "rgba(255,255,255,0.55)",
-            letterSpacing: 0.3,
-          }}
-        >
+        <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: "rgba(255,255,255,0.55)", letterSpacing: 0.3 }}>
           Verstanden ✕
         </Text>
       </Pressable>
+    </View>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// LifeScoreGlance — compact row: Life Score total + 3 sub-score pills
+// ─────────────────────────────────────────────────────────────────────────────
+function LifeScoreGlance({
+  onPress,
+}: {
+  onPress: () => void;
+}) {
+  const c = useColors();
+  const { lifeScore } = useFoodLoop();
+
+  const pills = [
+    { key: "consistency", label: "Consistency", score: lifeScore.consistency.score },
+    { key: "lifestyle", label: "Lifestyle", score: lifeScore.lifestyle.score },
+    { key: "social", label: "Social", score: lifeScore.social.score },
+  ] as const;
+
+  return (
+    <Pressable
+      onPress={onPress}
+      onPressIn={tapFeedback}
+      accessibilityRole="button"
+      accessibilityLabel="Life Score öffnen"
+      style={({ pressed }) => [
+        s.lifeGlanceRow,
+        { borderColor: c.border, backgroundColor: c.surface },
+        pressed && { opacity: 0.8 },
+      ]}
+    >
+      <View style={s.lifeGlanceLeft}>
+        <Text style={[s.lifeGlanceEyebrow, { color: c.tertiary }]}>LIFE SCORE</Text>
+        <Text style={[s.lifeGlanceTotal, { color: c.ink }]}>{lifeScore.total}</Text>
+      </View>
+      <View style={s.lifeGlancePills}>
+        {pills.map((p) => (
+          <View key={p.key} style={[s.lifeGlancePill, { backgroundColor: c.surfaceSunken }]}>
+            <Text style={[s.lifeGlancePillLabel, { color: c.tertiary }]}>{p.label}</Text>
+            <Text style={[s.lifeGlancePillScore, { color: c.secondary }]}>{p.score}</Text>
+          </View>
+        ))}
+      </View>
+      <Feather name="chevron-right" size={15} color={c.tertiary} />
+    </Pressable>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PlanItemRow — single checkable plan action
+// ─────────────────────────────────────────────────────────────────────────────
+function PlanItemRow({
+  item,
+  onToggle,
+}: {
+  item: { id: string; slot: string; title: string; detail: string; pillar: PillarKey; done: boolean };
+  onToggle: (id: string) => void;
+}) {
+  const c = useColors();
+  const scaleRef = useRef(new Animated.Value(1)).current;
+
+  const handlePress = useCallback(() => {
+    tapFeedback();
+    Animated.sequence([
+      Animated.timing(scaleRef, { toValue: 0.92, duration: 80, useNativeDriver: true }),
+      Animated.spring(scaleRef, { toValue: 1, useNativeDriver: true }),
+    ]).start();
+    onToggle(item.id);
+  }, [item.id, onToggle, scaleRef]);
+
+  return (
+    <Pressable onPress={handlePress} style={s.planItemRow} accessibilityRole="checkbox" accessibilityState={{ checked: item.done }}>
+      <Animated.View
+        style={[
+          s.planCheckbox,
+          {
+            backgroundColor: item.done ? c.ink : "transparent",
+            borderColor: item.done ? c.ink : c.border,
+          },
+          { transform: [{ scale: scaleRef }] },
+        ]}
+      >
+        {item.done ? <Feather name="check" size={11} color={c.background} /> : null}
+      </Animated.View>
+      <View style={{ flex: 1 }}>
+        <Text
+          style={[
+            s.planItemTitle,
+            { color: item.done ? c.tertiary : c.ink },
+            item.done && { textDecorationLine: "line-through" },
+          ]}
+          numberOfLines={1}
+        >
+          {item.title}
+        </Text>
+        <Text style={[s.planItemSlot, { color: c.tertiary }]}>{item.slot}</Text>
+      </View>
+      <View style={[s.planPillarTag, { backgroundColor: c.surfaceSunken }]}>
+        <Feather
+          name={PILLAR_META[item.pillar].icon as keyof typeof Feather.glyphMap}
+          size={10}
+          color={c.secondary}
+        />
+      </View>
+    </Pressable>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// FeedbackNudgeBanner — dismissible App Store feedback nudge
+// ─────────────────────────────────────────────────────────────────────────────
+function FeedbackNudgeBanner({ onDismiss }: { onDismiss: () => void }) {
+  const c = useColors();
+  return (
+    <View style={[s.nudgeBanner, { backgroundColor: c.surface, borderColor: c.border }]}>
+      <View style={{ flex: 1 }}>
+        <Text style={[s.nudgeTitle, { color: c.ink }]}>Gefällt dir FoodLoop?</Text>
+        <Text style={[s.nudgeSub, { color: c.secondary }]}>
+          Eine kurze Bewertung hilft uns sehr — dauert unter 30 Sekunden.
+        </Text>
+      </View>
+      <View style={s.nudgeActions}>
+        <Pressable
+          onPress={() => {
+            tapFeedback();
+            const url =
+              Platform.OS === "android"
+                ? "market://details?id=life.foodloop.app"
+                : "https://apps.apple.com/app/foodloop/id6740302059";
+            Linking.openURL(url).catch(() => {
+              Linking.openURL("https://foodloop.life");
+            });
+            onDismiss();
+          }}
+          style={({ pressed }) => [
+            s.nudgeBtn,
+            { backgroundColor: c.ink },
+            pressed && { opacity: 0.75 },
+          ]}
+        >
+          <Text style={[s.nudgeBtnTxt, { color: c.background }]}>Bewerten</Text>
+        </Pressable>
+        <Pressable
+          onPress={onDismiss}
+          onPressIn={tapFeedback}
+          style={({ pressed }) => [s.nudgeDismiss, pressed && { opacity: 0.6 }]}
+          accessibilityLabel="Hinweis schließen"
+        >
+          <Feather name="x" size={15} color={c.tertiary} />
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -143,6 +298,7 @@ export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const c = useColors();
+  const { shouldShow: showNudge, dismiss: dismissNudge } = useFeedbackNudge();
 
   const {
     today,
@@ -157,9 +313,15 @@ export default function HomeScreen() {
     rehabEntries,
     addRehabEntry,
     checkin,
+    plan: planActions,
+    togglePlanAction,
+    completeProtocol,
+    removeProtocolCompletion,
+    protocolCompletions,
+    rewardsPoints,
+    lifeScore,
   } = useFoodLoop();
 
-  // The Mind Check-in is "done" only when an entry exists for today's date.
   const checkinToday = !!checkin && checkin.date === today.date;
 
   const serverScoreRaw = useServerScore();
@@ -220,7 +382,58 @@ export default function HomeScreen() {
 
   const activeRole = useMemo(() => resolveCoachRole(coachRoleId ?? "balanced"), [coachRoleId]);
 
+  // Score badge animation — springs when the Biological Score total changes.
+  const scoreAnim = useRef(new Animated.Value(1)).current;
+  const prevScoreRef = useRef(score.total);
+  React.useEffect(() => {
+    if (prevScoreRef.current !== score.total) {
+      prevScoreRef.current = score.total;
+      Animated.sequence([
+        Animated.spring(scoreAnim, { toValue: 1.06, useNativeDriver: true }),
+        Animated.spring(scoreAnim, { toValue: 1, useNativeDriver: true }),
+      ]).start();
+    }
+  }, [score.total, scoreAnim]);
+
   const [rolePickerOpen, setRolePickerOpen] = useState(false);
+  const [quickLoopOpen, setQuickLoopOpen] = useState(false);
+  const [expandedPillar, setExpandedPillar] = useState<PillarKey | null>(null);
+
+  // Toggle plan item: marks done in plan state AND applies the deterministic
+  // metric effect via completeProtocol so the Biological Score responds.
+  //
+  // Idempotent: uses a date-scoped stable protocolId so re-checking the same
+  // item never stacks effects. Unchecking removes the completion (score reverts).
+  const handleTogglePlanItem = useCallback(
+    (id: string) => {
+      const item = planActions.find((a) => a.id === id);
+      if (!item) return;
+      const stableProtocolId = `plan-${today.date}-${id}`;
+      togglePlanAction(id);
+      if (!item.done) {
+        // Marking done → add completion only if none exists for this item today
+        const alreadyDone = protocolCompletions.some(
+          (c) => c.protocolId === stableProtocolId,
+        );
+        if (!alreadyDone) {
+          completeProtocol({
+            protocolId: stableProtocolId,
+            pillar: item.pillar,
+            title: item.title,
+            effect: PLAN_ITEM_EFFECTS[item.pillar],
+          });
+        }
+      } else {
+        // Marking undone → remove the corresponding completion to revert score
+        const existing = protocolCompletions.find(
+          (c) => c.protocolId === stableProtocolId,
+        );
+        if (existing) removeProtocolCompletion(existing.id);
+      }
+    },
+    [planActions, today.date, togglePlanAction, completeProtocol,
+      removeProtocolCompletion, protocolCompletions],
+  );
 
   const rehabSnap = useMemo(() => {
     if (!rehabCase?.active) return null;
@@ -232,6 +445,11 @@ export default function HomeScreen() {
     });
   }, [rehabCase, rehabEntries, score.date, score.pillars.recover.score]);
 
+  const preventionMatches = useMemo(
+    () => buildPreventionMatches(score, profile, demoPreventionOffers).slice(0, 3),
+    [score, profile],
+  );
+
   const navigate = useCallback(
     (route: string) => {
       router.push(route as any);
@@ -239,13 +457,16 @@ export default function HomeScreen() {
     [router],
   );
 
+  const donePlan = planActions.filter((a) => a.done).length;
+  const totalPlan = planActions.length;
+
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{
           paddingTop: insets.top + 12,
-          paddingBottom: insets.bottom + 100,
+          paddingBottom: insets.bottom + 140,
           paddingHorizontal: 20,
         }}
       >
@@ -284,13 +505,16 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        {/* ── Greeting (compact, single line) ── */}
+        {/* ── Greeting ── */}
         <Text style={[s.greeting, { color: c.ink }]}>{greetingLabel(displayName)}</Text>
 
-        {/* ── Coach Mark (shown only on first visit) ── */}
+        {/* ── Life Score Glance ── */}
+        <LifeScoreGlance onPress={() => navigate("/score-detail")} />
+
+        {/* ── Coach Mark ── */}
         <CoachMark guidanceId="tour:home" />
 
-        {/* ── Biological Score (compact summary card) ── */}
+        {/* ── Biological Score Card (with pillar inline preview) ── */}
         <Pressable
           onPress={() => navigate("/score-detail")}
           onPressIn={tapFeedback}
@@ -307,47 +531,102 @@ export default function HomeScreen() {
                 <InfoIcon glossaryId="biological_score" size={11} />
               </View>
               <View style={s.scoreNumRow}>
-                <Text style={[s.scoreNum, { color: c.ink }]}>{Math.round(score.total)}</Text>
+                <Animated.Text
+                  style={[s.scoreNum, { color: c.ink, transform: [{ scale: scoreAnim }] }]}
+                >
+                  {Math.round(score.total)}
+                </Animated.Text>
                 <Text style={[s.scoreMax, { color: c.tertiary }]}>/100</Text>
               </View>
               <Text style={[s.scoreStatus, { color: c.secondary }]}>{twinStatus.label}</Text>
             </View>
             <Feather name="chevron-right" size={18} color={c.tertiary} />
           </View>
+
+          {/* Pillar bars — tapping expands inline preview instead of navigating */}
           <View style={s.scorePillarsRow}>
-            {(["recover", "move", "fuel", "mind"] as PillarKey[]).map((pk) => (
-              <Pressable
-                key={pk}
-                onPress={() => navigate(`/pillar/${pk}`)}
-                onPressIn={tapFeedback}
-                style={s.scorePillarCol}
-              >
-                <View style={[s.scorePillarTrack, { backgroundColor: c.surfaceSunken }]}>
-                  <View
-                    style={[
-                      s.scorePillarFill,
-                      {
-                        backgroundColor: pk === limitingPillar ? c.ink : c.secondary,
-                        width: `${Math.max(4, Math.min(100, pillarScores[pk]))}%`,
-                      },
-                    ]}
+            {(["recover", "move", "fuel", "mind"] as PillarKey[]).map((pk) => {
+              const isExpanded = expandedPillar === pk;
+              return (
+                <Pressable
+                  key={pk}
+                  onPress={(e) => {
+                    e.stopPropagation();
+                    tapFeedback();
+                    setExpandedPillar(isExpanded ? null : pk);
+                  }}
+                  style={s.scorePillarCol}
+                >
+                  <View style={[s.scorePillarTrack, { backgroundColor: c.surfaceSunken }]}>
+                    <View
+                      style={[
+                        s.scorePillarFill,
+                        {
+                          backgroundColor: pk === limitingPillar ? c.ink : (isExpanded ? c.secondary : c.secondary),
+                          width: `${Math.max(4, Math.min(100, pillarScores[pk]))}%`,
+                          opacity: isExpanded ? 1 : 0.7,
+                        },
+                      ]}
+                    />
+                  </View>
+                  <Text style={[s.scorePillarLabel, { color: isExpanded ? c.ink : c.tertiary, fontFamily: isExpanded ? "Inter_600SemiBold" : "Inter_500Medium" }]}>
+                    {PILLAR_META[pk].label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {/* Inline pillar preview (accordion) */}
+          {expandedPillar ? (
+            <View style={[s.pillarPreview, { borderTopColor: c.border }]}>
+              <View style={s.pillarPreviewTop}>
+                <View style={[s.pillarPreviewIconWrap, { backgroundColor: c.surfaceSunken }]}>
+                  <Feather
+                    name={PILLAR_META[expandedPillar].icon as keyof typeof Feather.glyphMap}
+                    size={16}
+                    color={c.ink}
                   />
                 </View>
-                <Text style={[s.scorePillarLabel, { color: c.tertiary }]}>
-                  {PILLAR_META[pk].label}
-                </Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={[s.pillarPreviewLabel, { color: c.tertiary }]}>
+                    {PILLAR_META[expandedPillar].label.toUpperCase()}
+                  </Text>
+                  <Text style={[s.pillarPreviewScore, { color: c.ink }]}>
+                    {Math.round(pillarScores[expandedPillar])}{" "}
+                    <Text style={[s.pillarPreviewScoreMax, { color: c.tertiary }]}>/100</Text>
+                  </Text>
+                </View>
+              </View>
+              {(() => {
+                const row = plan.pillarRows.find((r) => r.pillar === expandedPillar);
+                return row ? (
+                  <Text style={[s.pillarPreviewAction, { color: c.secondary }]} numberOfLines={2}>
+                    {row.label}
+                  </Text>
+                ) : null;
+              })()}
+              <Pressable
+                onPress={(e) => {
+                  e.stopPropagation();
+                  tapFeedback();
+                  navigate(`/pillar/${expandedPillar}`);
+                }}
+                style={({ pressed }) => [s.pillarPreviewBtn, { borderColor: c.border }, pressed && { opacity: 0.7 }]}
+              >
+                <Text style={[s.pillarPreviewBtnTxt, { color: c.ink }]}>Mehr →</Text>
               </Pressable>
-            ))}
-          </View>
+            </View>
+          ) : null}
         </Pressable>
 
-        {/* ── Apple-Watch-Check-in-Bestätigung (kurz, selbst ausblendend) ── */}
+        {/* ── Apple-Watch-Check-in-Bestätigung ── */}
         <WatchCheckinBanner />
 
-        {/* ── Mini-Recap (shown once after first score is computed) ── */}
+        {/* ── Mini-Recap ── */}
         <MiniRecap />
 
-        {/* ── Nächste Aktion: Mind Check-in (only until today's check-in is done) ── */}
+        {/* ── Nächste Aktion: Mind Check-in ── */}
         {!checkinToday ? (
           <Pressable
             onPress={() => navigate("/checkin")}
@@ -376,7 +655,7 @@ export default function HomeScreen() {
           </Pressable>
         ) : null}
 
-        {/* ── Beste Aktion heute (most actionable — first) ── */}
+        {/* ── Beste Aktion heute ── */}
         {bestAction ? (
           <Pressable
             onPress={() => navigate(bestAction.route)}
@@ -434,14 +713,34 @@ export default function HomeScreen() {
           </Text>
         </Pressable>
 
-        {/* ── Quick Actions ── */}
+        {/* ── Tagesplan — checkable plan items ── */}
+        {planActions.length > 0 ? (
+          <View style={[s.card, { backgroundColor: c.surface, borderColor: c.border }]}>
+            <View style={s.cardHeader}>
+              <Text style={[s.cardEyebrow, { color: c.tertiary }]}>TAGESPLAN</Text>
+              <Text style={[s.planProgress, { color: c.secondary }]}>
+                {donePlan}/{totalPlan}
+              </Text>
+            </View>
+            {planActions.map((item, idx) => (
+              <View key={item.id}>
+                {idx > 0 ? (
+                  <View style={[s.planDivider, { backgroundColor: c.border }]} />
+                ) : null}
+                <PlanItemRow item={item} onToggle={handleTogglePlanItem} />
+              </View>
+            ))}
+          </View>
+        ) : null}
+
+        {/* ── Quick Loop strip (horizontal scroll, visible actions) ── */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={s.quickRow}
           style={{ marginHorizontal: -20, marginBottom: 6 }}
         >
-          {QUICK_ACTIONS.map((qa) => (
+          {QUICK_LOOP_ACTIONS.slice(0, 6).map((qa) => (
             <Pressable
               key={qa.id}
               onPress={() => navigate(qa.route)}
@@ -456,6 +755,18 @@ export default function HomeScreen() {
               <Text style={[s.quickLabel, { color: c.secondary }]}>{qa.label}</Text>
             </Pressable>
           ))}
+          <Pressable
+            onPress={() => setQuickLoopOpen(true)}
+            onPressIn={tapFeedback}
+            accessibilityRole="button"
+            accessibilityLabel="Alle Quick-Loop-Aktionen"
+            style={({ pressed }) => [s.quickItem, pressed && { opacity: 0.7 }]}
+          >
+            <View style={[s.quickCircle, { backgroundColor: c.surface, borderColor: c.border }]}>
+              <Feather name="grid" size={20} color={c.ink} />
+            </View>
+            <Text style={[s.quickLabel, { color: c.secondary }]}>Mehr</Text>
+          </Pressable>
         </ScrollView>
 
         {/* ── Rehab Coach card — only when a case is active and persisted ── */}
@@ -494,7 +805,53 @@ export default function HomeScreen() {
           </View>
         ) : null}
 
-        {/* ── Coach Card ── */}
+        {/* ── Prävention für dich ── */}
+        {preventionMatches.length > 0 ? (
+          <View>
+            <Text style={[s.sectionLabel, { color: c.tertiary }]}>PRÄVENTION FÜR DICH</Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 12, paddingRight: 4 }}
+              style={{ marginHorizontal: -20, paddingHorizontal: 20, marginBottom: 6 }}
+            >
+              {preventionMatches.map((m) => (
+                <Pressable
+                  key={m.offer.id}
+                  onPress={() => navigate("/prevention")}
+                  onPressIn={tapFeedback}
+                  style={({ pressed }) => [
+                    s.preventionCard,
+                    { backgroundColor: c.surface, borderColor: c.border },
+                    pressed && { opacity: 0.85 },
+                  ]}
+                >
+                  <View style={[s.preventionIcon, { backgroundColor: c.surfaceSunken }]}>
+                    <Feather name="shield" size={14} color={c.secondary} />
+                  </View>
+                  <Text style={[s.preventionTitle, { color: c.ink }]} numberOfLines={2}>
+                    {m.offer.title}
+                  </Text>
+                  <Text style={[s.preventionProvider, { color: c.tertiary }]} numberOfLines={1}>
+                    {m.offer.provider}
+                  </Text>
+                  {m.offer.subsidyCents > 0 ? (
+                    <View style={[s.preventionBadge, { backgroundColor: c.surfaceSunken }]}>
+                      <Text style={[s.preventionBadgeTxt, { color: c.secondary }]}>
+                        {m.offer.subsidyLabel}
+                      </Text>
+                    </View>
+                  ) : null}
+                  <Text style={[s.preventionAction, { color: c.ink }]}>
+                    {m.offer.actionLabel} →
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        ) : null}
+
+        {/* ── Coach Card (with reward points mini-line) ── */}
         <Pressable
           onPress={() => navigate("/(tabs)/coach")}
           onPressIn={tapFeedback}
@@ -526,10 +883,80 @@ export default function HomeScreen() {
                 ? `Warum limitiert ${PILLAR_META[limitingPillar].label} meinen Score heute?`
                 : "Was soll ich heute als Erstes tun?"}
             </Text>
+            {rewardsPoints > 0 ? (
+              <Text style={s.coachPoints}>
+                ✦ {rewardsPoints} Punkte gesammelt
+              </Text>
+            ) : null}
           </View>
           <Feather name="arrow-right" size={16} color="rgba(255,255,255,0.7)" />
         </Pressable>
       </ScrollView>
+
+      {/* ── FAB — Quick Loop (all 12 actions) ── */}
+      <Pressable
+        onPress={() => { tapFeedback(); setQuickLoopOpen(true); }}
+        accessibilityRole="button"
+        accessibilityLabel="Quick Loop öffnen"
+        style={[
+          s.fab,
+          {
+            backgroundColor: c.ink,
+            bottom: insets.bottom + 76,
+          },
+        ]}
+      >
+        <Feather name="plus" size={22} color={c.background} />
+      </Pressable>
+
+      {/* ── Feedback nudge banner ── */}
+      {showNudge ? (
+        <View style={{ position: "absolute", bottom: insets.bottom + 76, left: 16, right: 16 }}>
+          <FeedbackNudgeBanner onDismiss={dismissNudge} />
+        </View>
+      ) : null}
+
+      {/* ── Quick Loop Sheet ── */}
+      <Modal
+        visible={quickLoopOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setQuickLoopOpen(false)}
+      >
+        <Pressable style={s.pickerOverlay} onPress={() => setQuickLoopOpen(false)}>
+          <Pressable style={[s.pickerSheet, { backgroundColor: c.surface }]} onPress={() => {}}>
+            <View style={[s.pickerHandle, { backgroundColor: c.border }]} />
+            <Text style={[s.pickerTitle, { color: c.ink }]}>Quick Loop</Text>
+            <Text style={[s.pickerSub, { color: c.secondary }]}>
+              Direkt zu einer Aktion springen.
+            </Text>
+            <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 420 }}>
+              <View style={s.quickLoopGrid}>
+                {QUICK_LOOP_ACTIONS.map((qa) => (
+                  <Pressable
+                    key={qa.id}
+                    onPress={() => {
+                      tapFeedback();
+                      setQuickLoopOpen(false);
+                      navigate(qa.route);
+                    }}
+                    style={({ pressed }) => [
+                      s.quickLoopCell,
+                      { backgroundColor: c.surfaceSunken, borderColor: c.border },
+                      pressed && { opacity: 0.7 },
+                    ]}
+                  >
+                    <View style={[s.quickLoopIcon, { backgroundColor: c.surface }]}>
+                      <Feather name={qa.icon} size={20} color={c.ink} />
+                    </View>
+                    <Text style={[s.quickLoopLabel, { color: c.ink }]}>{qa.label}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       {/* ── Coach Mode Picker Modal ── */}
       <Modal
@@ -736,13 +1163,60 @@ const s = StyleSheet.create({
     fontSize: 11,
     letterSpacing: 1.2,
   },
-
   greeting: {
     fontFamily: "Inter_700Bold",
     fontSize: 24,
     letterSpacing: -0.5,
     marginTop: 16,
     marginBottom: 12,
+  },
+
+  lifeGlanceRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 12,
+    marginBottom: 10,
+    gap: 10,
+  },
+  lifeGlanceLeft: {
+    alignItems: "flex-start",
+    minWidth: 52,
+  },
+  lifeGlanceEyebrow: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 9,
+    letterSpacing: 1,
+  },
+  lifeGlanceTotal: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 22,
+    letterSpacing: -0.5,
+    marginTop: 1,
+  },
+  lifeGlancePills: {
+    flex: 1,
+    flexDirection: "row",
+    gap: 6,
+    flexWrap: "wrap",
+  },
+  lifeGlancePill: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+    alignItems: "center",
+  },
+  lifeGlancePillLabel: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 9,
+    letterSpacing: 0.3,
+  },
+  lifeGlancePillScore: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 13,
+    letterSpacing: -0.3,
+    marginTop: 1,
   },
 
   scoreTopRow: {
@@ -790,8 +1264,58 @@ const s = StyleSheet.create({
     borderRadius: 3,
   },
   scorePillarLabel: {
-    fontFamily: "Inter_500Medium",
     fontSize: 11,
+  },
+
+  pillarPreview: {
+    marginTop: 16,
+    paddingTop: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 8,
+  },
+  pillarPreviewTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  pillarPreviewIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pillarPreviewLabel: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 10,
+    letterSpacing: 1,
+  },
+  pillarPreviewScore: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 20,
+    letterSpacing: -0.5,
+    marginTop: 1,
+  },
+  pillarPreviewScoreMax: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 13,
+  },
+  pillarPreviewAction: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  pillarPreviewBtn: {
+    alignSelf: "flex-start",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    marginTop: 2,
+  },
+  pillarPreviewBtnTxt: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 12.5,
   },
 
   card: {
@@ -857,6 +1381,95 @@ const s = StyleSheet.create({
     marginTop: 3,
   },
 
+  planProgress: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 12,
+  },
+  planItemRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 10,
+  },
+  planCheckbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  planItemTitle: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 14,
+    letterSpacing: -0.1,
+  },
+  planItemSlot: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 11.5,
+    marginTop: 2,
+  },
+  planPillarTag: {
+    width: 24,
+    height: 24,
+    borderRadius: 7,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  planDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginLeft: 34,
+  },
+
+  sectionLabel: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 11,
+    letterSpacing: 1.2,
+    marginTop: 18,
+    marginBottom: 10,
+  },
+
+  preventionCard: {
+    width: 180,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 14,
+    gap: 6,
+  },
+  preventionIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  preventionTitle: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 13.5,
+    letterSpacing: -0.1,
+    lineHeight: 18,
+  },
+  preventionProvider: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 11.5,
+    lineHeight: 15,
+  },
+  preventionBadge: {
+    alignSelf: "flex-start",
+    borderRadius: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+  },
+  preventionBadgeTxt: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 10.5,
+  },
+  preventionAction: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 12,
+    marginTop: 2,
+  },
+
   quickRow: {
     flexDirection: "row",
     gap: 14,
@@ -877,6 +1490,49 @@ const s = StyleSheet.create({
   quickLabel: {
     fontFamily: "Inter_500Medium",
     fontSize: 11.5,
+  },
+
+  fab: {
+    position: "absolute",
+    right: 20,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
+    shadowOpacity: 0.2,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
+  },
+
+  quickLoopGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+    paddingBottom: 12,
+  },
+  quickLoopCell: {
+    width: "30%",
+    flexGrow: 1,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 12,
+    alignItems: "center",
+    gap: 8,
+  },
+  quickLoopIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  quickLoopLabel: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 12,
+    textAlign: "center",
   },
 
   coachCard: {
@@ -915,6 +1571,62 @@ const s = StyleSheet.create({
     fontSize: 10.5,
     color: "rgba(255,255,255,0.7)",
   },
+  coachSub: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 13,
+    color: "rgba(255,255,255,0.7)",
+    marginTop: 3,
+    lineHeight: 18,
+  },
+  coachPoints: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 11.5,
+    color: "rgba(255,255,255,0.55)",
+    marginTop: 4,
+  },
+
+  nudgeBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 14,
+    shadowColor: "#000",
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
+  },
+  nudgeTitle: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 13.5,
+    letterSpacing: -0.1,
+  },
+  nudgeSub: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 2,
+  },
+  nudgeActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  nudgeBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
+  },
+  nudgeBtnTxt: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 12.5,
+  },
+  nudgeDismiss: {
+    padding: 4,
+  },
+
   pickerOverlay: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.4)",
@@ -972,12 +1684,5 @@ const s = StyleSheet.create({
     fontFamily: "Inter_400Regular",
     fontSize: 12.5,
     marginTop: 1,
-  },
-  coachSub: {
-    fontFamily: "Inter_400Regular",
-    fontSize: 13,
-    color: "rgba(255,255,255,0.7)",
-    marginTop: 3,
-    lineHeight: 18,
   },
 });
