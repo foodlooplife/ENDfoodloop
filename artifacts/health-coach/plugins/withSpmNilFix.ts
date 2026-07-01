@@ -102,7 +102,10 @@ const withSpmNilFix: ConfigPlugin = (config) => {
         return modConfig;
       }
 
-      const injection = `    )\n    ${MARKER}\n    # Ensures ClerkExpo module is findable; spm.rb skips vendored-framework targets.\n    installer.pods_project.targets.each do |t|\n      t.build_configurations.each do |c|\n        c.build_settings['SWIFT_INCLUDE_PATHS'] ||= ['$(inherited)']\n        sp = '\${SYMROOT}/\${CONFIGURATION}\${EFFECTIVE_PLATFORM_NAME}/'\n        c.build_settings['SWIFT_INCLUDE_PATHS'] << sp unless c.build_settings['SWIFT_INCLUDE_PATHS'].include?(sp)\n      end\n    end\n  end\nend`;
+      // Set SWIFT_INCLUDE_PATHS as a plain string (not array) — Xcode expects a
+      // space-separated string. Both build dirs are included so ClerkExpo.swiftmodule
+      // is found regardless of where CocoaPods places the compiled artifact.
+      const injection = `    )\n    ${MARKER}\n    # Ensures ClerkExpo Swift module (from @clerk/expo SPM integration) is found.\n    # spm.rb skips SWIFT_INCLUDE_PATHS setup for vendored-xcframework targets (nil).\n    installer.pods_project.targets.each do |t|\n      t.build_configurations.each do |c|\n        c.build_settings['SWIFT_INCLUDE_PATHS'] = '$(inherited) \${SYMROOT}/\${CONFIGURATION}\${EFFECTIVE_PLATFORM_NAME}/ $(BUILT_PRODUCTS_DIR)'\n      end\n    end\n  end\nend`;
 
       podfile = podfile.replace(INJECT_AFTER, injection);
       fs.writeFileSync(podfilePath, podfile, "utf-8");
