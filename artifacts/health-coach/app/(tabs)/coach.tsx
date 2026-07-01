@@ -767,7 +767,7 @@ export default function CoachScreen() {
                   Im kostenlosen Plan kannst du täglich 3 Nachrichten mit dem Coach austauschen. Upgrade auf Athlete für unbegrenzte Anfragen, Coaching-Rollen und wöchentliche Reviews.
                 </Text>
                 <Pressable
-                  onPress={() => { tapFeedback(); router.push("/profile" as any); }}
+                  onPress={() => { tapFeedback(); router.push("/(tabs)/profile" as any); }}
                   style={({ pressed }) => [{
                     marginTop: 4,
                     backgroundColor: c.ink,

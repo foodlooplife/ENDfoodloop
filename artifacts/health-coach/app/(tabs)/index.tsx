@@ -269,7 +269,7 @@ export default function HomeScreen() {
               <Feather name="message-circle" size={17} color={c.ink} />
             </Pressable>
             <Pressable
-              onPress={() => navigate("/profile")}
+              onPress={() => navigate("/(tabs)/profile")}
               onPressIn={tapFeedback}
               accessibilityRole="button"
               accessibilityLabel="Profil öffnen"
