@@ -292,6 +292,81 @@ const MIGRATIONS: Array<{ id: string; sql: string }> = [
         ON "bookings" ("partner_id", "session_date");
     `,
   },
+  {
+    id: "0018_shop",
+    sql: `
+      CREATE TABLE IF NOT EXISTS "shop_products" (
+        "id"                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        "name"                TEXT NOT NULL,
+        "brand"               TEXT NOT NULL DEFAULT '',
+        "description"         TEXT,
+        "blurb"               TEXT,
+        "reason"              TEXT,
+        "usage_instructions"  TEXT,
+        "safety_notes"        TEXT,
+        "category"            TEXT NOT NULL,
+        "pillar"              TEXT NOT NULL,
+        "pillar_tags"         JSONB NOT NULL DEFAULT '[]',
+        "trigger_tags"        JSONB NOT NULL DEFAULT '[]',
+        "evidence_tier"       INTEGER NOT NULL DEFAULT 3,
+        "price_cents"         INTEGER NOT NULL DEFAULT 0,
+        "currency"            TEXT NOT NULL DEFAULT 'eur',
+        "image_url"           TEXT,
+        "is_service"          BOOLEAN NOT NULL DEFAULT false,
+        "active"              BOOLEAN NOT NULL DEFAULT true,
+        "placeholder"         BOOLEAN NOT NULL DEFAULT false,
+        "requires_consent"    BOOLEAN NOT NULL DEFAULT false,
+        "tier_access"         TEXT NOT NULL DEFAULT 'free',
+        "refill_after_days"   INTEGER,
+        "partner_id"          TEXT,
+        "created_at"          TIMESTAMPTZ NOT NULL DEFAULT now(),
+        "updated_at"          TIMESTAMPTZ NOT NULL DEFAULT now()
+      );
+
+      CREATE INDEX IF NOT EXISTS "shop_products_pillar_idx"
+        ON "shop_products" ("pillar");
+      CREATE INDEX IF NOT EXISTS "shop_products_active_idx"
+        ON "shop_products" ("active");
+
+      CREATE TABLE IF NOT EXISTS "shop_orders" (
+        "id"                   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        "user_id"              UUID NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "address_line"         TEXT,
+        "payment_method"       TEXT NOT NULL DEFAULT 'card',
+        "status"               TEXT NOT NULL DEFAULT 'confirmed',
+        "total_cents"          INTEGER NOT NULL DEFAULT 0,
+        "wallet_credit_cents"  INTEGER NOT NULL DEFAULT 0,
+        "discount_cents"       INTEGER NOT NULL DEFAULT 0,
+        "code_applied"         TEXT,
+        "confirmation_code"    TEXT NOT NULL,
+        "created_at"           TIMESTAMPTZ NOT NULL DEFAULT now()
+      );
+
+      CREATE INDEX IF NOT EXISTS "shop_orders_user_idx"
+        ON "shop_orders" ("user_id");
+
+      CREATE TABLE IF NOT EXISTS "shop_order_items" (
+        "id"               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        "order_id"         UUID NOT NULL REFERENCES "shop_orders"("id") ON DELETE CASCADE,
+        "product_id"       UUID NOT NULL,
+        "product_name"     TEXT NOT NULL,
+        "qty"              INTEGER NOT NULL DEFAULT 1,
+        "unit_price_cents" INTEGER NOT NULL DEFAULT 0,
+        "created_at"       TIMESTAMPTZ NOT NULL DEFAULT now()
+      );
+
+      CREATE INDEX IF NOT EXISTS "shop_order_items_order_idx"
+        ON "shop_order_items" ("order_id");
+>>>>>>> 386956e (Shop: Echte Produktdatenbank & Order-Backend (Task #763))
+    `,
+  },
+  {
+    id: "0019_shop_unique",
+    sql: `
+      CREATE UNIQUE INDEX IF NOT EXISTS "shop_products_name_brand_uniq"
+        ON "shop_products" ("name", "brand");
+    `,
+  },
 ];
 
 const BOOTSTRAP_SQL = `

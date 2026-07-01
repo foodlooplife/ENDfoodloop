@@ -2978,6 +2978,205 @@ paths:
         "404":
           description: Post not found
 
+  /shop/products:
+    get:
+      operationId: listShopProducts
+      tags: [shop]
+      summary: List active shop products
+      description: Returns active products from the database, optionally filtered by pillar.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: pillar
+          in: query
+          schema: { type: string }
+          description: Filter by pillar key (fuel/move/recover/mind)
+        - name: category
+          in: query
+          schema: { type: string }
+          description: Filter by category
+      responses:
+        "200":
+          description: List of active shop products
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  products:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ShopProductItem"
+                required: [products]
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /shop/orders:
+    post:
+      operationId: createShopOrder
+      tags: [shop]
+      summary: Create a shop order
+      description: Records a confirmed order in the database and returns the order ID and confirmation code.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateShopOrderInput"
+      responses:
+        "201":
+          description: Order created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopOrderResponse"
+        "400":
+          description: Invalid order payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/shop/products:
+    get:
+      operationId: listAdminShopProducts
+      tags: [shop]
+      summary: Admin — list all shop products (including inactive)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: pillar
+          in: query
+          schema: { type: string }
+        - name: active
+          in: query
+          schema: { type: string }
+          description: Filter by active status ("true" or "false")
+      responses:
+        "200":
+          description: All shop products
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  products:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ShopProductItem"
+                required: [products]
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    post:
+      operationId: createAdminShopProduct
+      tags: [shop]
+      summary: Admin — create a new shop product
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpsertShopProductInput"
+      responses:
+        "201":
+          description: Created product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopProductItem"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/shop/products/{id}:
+    patch:
+      operationId: updateAdminShopProduct
+      tags: [shop]
+      summary: Admin — update an existing shop product
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpsertShopProductInput"
+      responses:
+        "200":
+          description: Updated product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopProductItem"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Product not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -5834,3 +6033,221 @@ components:
       required:
         - payload
         - clientUpdatedAt
+
+    ShopProductItem:
+      type: object
+      description: A single shop product record from the database.
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        brand:
+          type: string
+        description:
+          type: string
+          nullable: true
+        blurb:
+          type: string
+          nullable: true
+        reason:
+          type: string
+          nullable: true
+        usageInstructions:
+          type: string
+          nullable: true
+        safetyNotes:
+          type: string
+          nullable: true
+        category:
+          type: string
+        pillar:
+          type: string
+        pillarTags:
+          type: array
+          items:
+            type: string
+        triggerTags:
+          type: array
+          items:
+            type: string
+        evidenceTier:
+          type: integer
+        priceCents:
+          type: integer
+        currency:
+          type: string
+        imageUrl:
+          type: string
+          nullable: true
+        isService:
+          type: boolean
+        active:
+          type: boolean
+        placeholder:
+          type: boolean
+        requiresConsent:
+          type: boolean
+        tierAccess:
+          type: string
+        refillAfterDays:
+          type: integer
+          nullable: true
+        partnerId:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - brand
+        - category
+        - pillar
+        - pillarTags
+        - triggerTags
+        - evidenceTier
+        - priceCents
+        - currency
+        - isService
+        - active
+        - placeholder
+        - requiresConsent
+        - tierAccess
+        - createdAt
+        - updatedAt
+
+    UpsertShopProductInput:
+      type: object
+      properties:
+        name:
+          type: string
+        brand:
+          type: string
+        description:
+          type: string
+        blurb:
+          type: string
+        reason:
+          type: string
+        usageInstructions:
+          type: string
+        safetyNotes:
+          type: string
+        category:
+          type: string
+        pillar:
+          type: string
+        pillarTags:
+          type: array
+          items:
+            type: string
+        triggerTags:
+          type: array
+          items:
+            type: string
+        evidenceTier:
+          type: integer
+          minimum: 1
+          maximum: 4
+        priceCents:
+          type: integer
+          minimum: 0
+        currency:
+          type: string
+        imageUrl:
+          type: string
+        isService:
+          type: boolean
+        active:
+          type: boolean
+        placeholder:
+          type: boolean
+        requiresConsent:
+          type: boolean
+        tierAccess:
+          type: string
+        refillAfterDays:
+          type: integer
+          nullable: true
+        partnerId:
+          type: string
+          nullable: true
+      required:
+        - name
+        - category
+        - pillar
+        - priceCents
+
+    CreateShopOrderInput:
+      type: object
+      properties:
+        items:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            properties:
+              productId:
+                type: string
+                format: uuid
+              productName:
+                type: string
+              qty:
+                type: integer
+                minimum: 1
+              unitPriceCents:
+                type: integer
+                minimum: 0
+            required:
+              - productId
+              - productName
+              - qty
+              - unitPriceCents
+        addressLine:
+          type: string
+          nullable: true
+        paymentMethod:
+          type: string
+        totalCents:
+          type: integer
+          minimum: 0
+        walletCreditCents:
+          type: integer
+          minimum: 0
+        discountCents:
+          type: integer
+          minimum: 0
+        codeApplied:
+          type: string
+          nullable: true
+      required:
+        - items
+        - totalCents
+
+    ShopOrderResponse:
+      type: object
+      properties:
+        orderId:
+          type: string
+          format: uuid
+        confirmationCode:
+          type: string
+        status:
+          type: string
+        totalCents:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - orderId
+        - confirmationCode
+        - status
+        - totalCents
+        - createdAt

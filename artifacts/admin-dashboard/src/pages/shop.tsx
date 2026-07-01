@@ -2,11 +2,12 @@ import {
   ShoppingBag,
   Package,
   TrendingUp,
-  Star,
-  AlertTriangle,
-  CheckCircle,
   RefreshCw,
   Tag,
+  Plus,
+  Edit,
+  X,
+  Check,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -18,259 +19,546 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  useListAdminShopProducts,
+  useCreateAdminShopProduct,
+  useUpdateAdminShopProduct,
+} from "@workspace/api-client-react";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 
-const KPI_CARDS = [
-  { label: "Bestellungen (30d)", value: "1 243", icon: ShoppingBag, delta: "+12 %" },
-  { label: "Umsatz (30d)", value: "€ 42 180", icon: TrendingUp, delta: "+8 %" },
-  { label: "Ø Warenkorb", value: "€ 33,94", icon: Tag, delta: "+3 %" },
-  { label: "Nachbestellrate", value: "38 %", icon: RefreshCw, delta: "+5 pp" },
-  { label: "Produkte aktiv", value: "34", icon: Package, delta: "" },
-  { label: "Bundles aktiv", value: "5", icon: Star, delta: "" },
+const PILLAR_OPTIONS = ["fuel", "move", "recover", "mind"];
+const CATEGORY_OPTIONS = [
+  "fuel",
+  "move",
+  "recover",
+  "mind",
+  "programs",
+  "hardware",
 ];
 
-const TOP_PRODUCTS = [
-  { name: "Omega-3 Ultra", brand: "NordOil", pillar: "Fuel", tier: 1, orders30d: 312, revCents: 1154000, rating: 4.8, safetyOk: true },
-  { name: "Magnesium Bisglycinat", brand: "PureLab", pillar: "Recover", tier: 1, orders30d: 285, revCents: 712500, rating: 4.7, safetyOk: true },
-  { name: "D3+K2 MK-7", brand: "NordOil", pillar: "Fuel", tier: 1, orders30d: 230, revCents: 804200, rating: 4.6, safetyOk: true },
-  { name: "Kreatin Monohydrat", brand: "PureLab", pillar: "Move", tier: 1, orders30d: 198, revCents: 534600, rating: 4.9, safetyOk: true },
-  { name: "Whey Protein", brand: "AlphaWhey", pillar: "Fuel", tier: 2, orders30d: 176, revCents: 616000, rating: 4.5, safetyOk: true },
-  { name: "Ashwagandha KSM-66", brand: "AyurLab", pillar: "Mind", tier: 2, orders30d: 143, revCents: 358600, rating: 4.4, safetyOk: true },
-  { name: "Peri-Workout Elektrolyte", brand: "HydraLab", pillar: "Move", tier: 2, orders30d: 134, revCents: 267200, rating: 4.6, safetyOk: true },
-  { name: "Melatonin 0.5 mg", brand: "Circadia", pillar: "Recover", tier: 2, orders30d: 121, revCents: 205200, rating: 4.3, safetyOk: true },
-];
-
-const BUNDLES = [
-  { name: "Runner Recovery Bundle", tier: "free", orders30d: 87, revCents: 869130, discount: "−20 %" },
-  { name: "Sleep Support Bundle", tier: "free", orders30d: 79, revCents: 631210, discount: "−23 %" },
-  { name: "Gym Performance Bundle", tier: "athlete", orders30d: 54, revCents: 647460, discount: "−19 %" },
-  { name: "Mind Reset Bundle", tier: "free", orders30d: 48, revCents: 671520, discount: "−21 %" },
-  { name: "Longevity Starter Bundle", tier: "longevity", orders30d: 31, revCents: 278690, discount: "" },
-];
-
-const SAFETY_FLAGS = [
-  { product: "Melatonin 0.5 mg", reason: "Heilversprechen-Regex: 'verbessert Ihren Schlaf garantiert'", severity: "warning" as const, resolved: false },
-  { product: "Ashwagandha KSM-66", reason: "Heilversprechen-Regex: 'heilt Stresserkrankungen'", severity: "error" as const, resolved: false },
-  { product: "Omega-3 Ultra", reason: "Claim überprüft — konformer Wortlaut", severity: "warning" as const, resolved: true },
-];
-
-function fmt(cents: number) {
-  return `€ ${(cents / 100).toLocaleString("de-DE", { minimumFractionDigits: 0 })}`;
-}
-
-const PILLAR_STYLE: Record<string, string> = {
-  Fuel: "bg-foreground text-background",
-  Recover: "bg-muted text-foreground",
-  Move: "bg-muted text-foreground",
-  Mind: "bg-muted text-foreground",
+type FormData = {
+  name: string;
+  brand: string;
+  blurb: string;
+  reason: string;
+  category: string;
+  pillar: string;
+  pillarTags: string;
+  triggerTags: string;
+  imageUrl: string;
+  evidenceTier: number;
+  priceCents: number;
+  isService: boolean;
+  active: boolean;
+  placeholder: boolean;
 };
 
-const TIER_LABEL: Record<string, string> = {
-  free: "Free",
-  athlete: "Athlete",
-  longevity: "Longevity",
+const EMPTY_FORM: FormData = {
+  name: "",
+  brand: "",
+  blurb: "",
+  reason: "",
+  category: "fuel",
+  pillar: "fuel",
+  pillarTags: "",
+  triggerTags: "",
+  imageUrl: "",
+  evidenceTier: 3,
+  priceCents: 0,
+  isService: false,
+  active: true,
+  placeholder: false,
+};
+
+function formatEur(cents: number) {
+  return `€ ${(cents / 100).toFixed(2).replace(".", ",")}`;
+}
+
+const EVIDENCE_LABEL: Record<number, string> = {
+  1: "★★★★ Stark",
+  2: "★★★ Gut",
+  3: "★★ Mäßig",
+  4: "★ Gering",
 };
 
 export default function ShopAdminPage() {
+  const { data, isLoading, refetch } = useListAdminShopProducts(
+    {},
+    { query: { queryKey: ["admin-shop-products"] } },
+  );
+
+  const createProduct = useCreateAdminShopProduct();
+  const updateProduct = useUpdateAdminShopProduct();
+
+  const [showForm, setShowForm] = useState(false);
+  const [editId, setEditId] = useState<string | null>(null);
+  const [form, setForm] = useState<FormData>(EMPTY_FORM);
+  const [saving, setSaving] = useState(false);
+  const [pillarFilter, setPillarFilter] = useState<string>("all");
+
+  const products = data?.products ?? [];
+  const filtered =
+    pillarFilter === "all"
+      ? products
+      : products.filter((p) => p.pillar === pillarFilter);
+
+  const activeCount = products.filter((p) => p.active && !p.placeholder).length;
+  const placeholderCount = products.filter((p) => p.placeholder).length;
+
+  function openCreate() {
+    setEditId(null);
+    setForm(EMPTY_FORM);
+    setShowForm(true);
+  }
+
+  function parseTags(raw: string): string[] {
+    return raw
+      .split(/[,\n]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+
+  function openEdit(p: (typeof products)[number]) {
+    setEditId(p.id);
+    setForm({
+      name: p.name,
+      brand: p.brand,
+      blurb: p.blurb ?? "",
+      reason: p.reason ?? "",
+      category: p.category,
+      pillar: p.pillar,
+      pillarTags: (p.pillarTags ?? []).join(", "),
+      triggerTags: (p.triggerTags ?? []).join(", "),
+      imageUrl: p.imageUrl ?? "",
+      evidenceTier: p.evidenceTier,
+      priceCents: p.priceCents,
+      isService: p.isService,
+      active: p.active,
+      placeholder: p.placeholder,
+    });
+    setShowForm(true);
+  }
+
+  async function handleSave() {
+    if (!form.name || !form.category || !form.pillar) return;
+    setSaving(true);
+    try {
+      const body = {
+        name: form.name,
+        brand: form.brand,
+        blurb: form.blurb || undefined,
+        reason: form.reason || undefined,
+        category: form.category,
+        pillar: form.pillar,
+        pillarTags: parseTags(form.pillarTags),
+        triggerTags: parseTags(form.triggerTags),
+        imageUrl: form.imageUrl || undefined,
+        evidenceTier: form.evidenceTier,
+        priceCents: form.priceCents,
+        isService: form.isService,
+        active: form.active,
+        placeholder: form.placeholder,
+      };
+      if (editId) {
+        await updateProduct.mutateAsync({ id: editId, data: body });
+      } else {
+        await createProduct.mutateAsync({ data: body });
+      }
+      await refetch();
+      setShowForm(false);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function toggleActive(p: (typeof products)[number]) {
+    await updateProduct.mutateAsync({
+      id: p.id,
+      data: {
+        name: p.name,
+        category: p.category,
+        pillar: p.pillar,
+        priceCents: p.priceCents,
+        active: !p.active,
+      },
+    });
+    await refetch();
+  }
+
   return (
-    <div className="p-6 space-y-8 max-w-6xl">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Shop</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Produkte, Bundles, Nachbestellraten und Legal-Safety-Flags (Demo-Daten).
-        </p>
+    <div className="p-8 space-y-8">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold">Shop-Produkte</h1>
+          <p className="text-muted-foreground mt-1">Produktkatalog verwalten</p>
+        </div>
+        <Button onClick={openCreate} className="flex items-center gap-2">
+          <Plus className="w-4 h-4" /> Neues Produkt
+        </Button>
       </div>
 
-      {/* KPI grid */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-        {KPI_CARDS.map(({ label, value, icon: Icon, delta }) => (
+      {/* KPIs */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        {[
+          { label: "Produkte gesamt", value: products.length, icon: Package },
+          { label: "Aktiv", value: activeCount, icon: ShoppingBag },
+          { label: "Platzhalter", value: placeholderCount, icon: Tag },
+          {
+            label: "Services",
+            value: products.filter((p) => p.isService).length,
+            icon: TrendingUp,
+          },
+        ].map(({ label, value, icon: Icon }) => (
           <Card key={label}>
-            <CardContent className="pt-4 pb-3 px-4">
-              <div className="flex items-center gap-2 mb-2">
-                <Icon className="h-4 w-4 text-muted-foreground shrink-0" />
-                <span className="text-xs text-muted-foreground truncate">{label}</span>
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardTitle className="text-sm font-medium text-muted-foreground">
+                {label}
+              </CardTitle>
+              <Icon className="w-4 h-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">
+                {isLoading ? "…" : value}
               </div>
-              <div className="text-xl font-bold tracking-tight">{value}</div>
-              {delta ? (
-                <div className="text-xs text-muted-foreground mt-0.5">{delta} ggü. Vormonat</div>
-              ) : null}
             </CardContent>
           </Card>
         ))}
       </div>
 
-      {/* Top products table */}
+      {/* Pillar filter */}
+      <div className="flex gap-2 flex-wrap">
+        {["all", ...PILLAR_OPTIONS].map((p) => (
+          <Button
+            key={p}
+            size="sm"
+            variant={pillarFilter === p ? "default" : "outline"}
+            onClick={() => setPillarFilter(p)}
+          >
+            {p === "all" ? "Alle" : p.charAt(0).toUpperCase() + p.slice(1)}
+          </Button>
+        ))}
+      </div>
+
+      {/* Product table */}
       <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base flex items-center gap-2">
-            <Package className="h-4 w-4" />
-            Top-Produkte (30 Tage)
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Package className="w-5 h-5" /> Produkte ({filtered.length})
           </CardTitle>
         </CardHeader>
-        <CardContent className="p-0">
-          <div className="overflow-x-auto">
+        <CardContent>
+          {isLoading ? (
+            <div className="flex items-center gap-2 py-8 text-muted-foreground">
+              <RefreshCw className="w-4 h-4 animate-spin" /> Lade…
+            </div>
+          ) : (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Produkt</TableHead>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Marke</TableHead>
                   <TableHead>Pillar</TableHead>
-                  <TableHead>Evidence</TableHead>
-                  <TableHead className="text-right">Bestellungen</TableHead>
-                  <TableHead className="text-right">Umsatz</TableHead>
-                  <TableHead className="text-right">Rating</TableHead>
-                  <TableHead>Safety</TableHead>
+                  <TableHead>Kategorie</TableHead>
+                  <TableHead>Evidenz</TableHead>
+                  <TableHead>Preis</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead />
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {TOP_PRODUCTS.map((p) => (
-                  <TableRow key={p.name}>
-                    <TableCell>
-                      <div className="font-medium text-sm">{p.name}</div>
-                      <div className="text-xs text-muted-foreground">{p.brand}</div>
+                {filtered.map((p) => (
+                  <TableRow key={p.id}>
+                    <TableCell className="font-medium max-w-[200px] truncate">
+                      {p.name}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {p.brand || "—"}
                     </TableCell>
                     <TableCell>
-                      <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ${PILLAR_STYLE[p.pillar] ?? "bg-muted text-foreground"}`}>
-                        {p.pillar}
-                      </span>
+                      <Badge variant="outline">{p.pillar}</Badge>
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {p.category}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground text-xs">
+                      {EVIDENCE_LABEL[p.evidenceTier] ?? String(p.evidenceTier)}
+                    </TableCell>
+                    <TableCell className="font-mono">
+                      {formatEur(p.priceCents)}
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline" className="text-xs">
-                        Tier {p.tier}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums text-sm">{p.orders30d}</TableCell>
-                    <TableCell className="text-right tabular-nums text-sm">{fmt(p.revCents)}</TableCell>
-                    <TableCell className="text-right tabular-nums text-sm">
-                      <span className="flex items-center justify-end gap-1">
-                        <Star className="h-3 w-3 fill-foreground text-foreground" />
-                        {p.rating}
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      {p.safetyOk ? (
-                        <CheckCircle className="h-4 w-4 text-foreground" />
+                      {p.placeholder ? (
+                        <Badge variant="secondary">Kommt später</Badge>
+                      ) : p.active ? (
+                        <Badge className="bg-black text-white">Aktiv</Badge>
                       ) : (
-                        <AlertTriangle className="h-4 w-4 text-muted-foreground" />
+                        <Badge variant="outline">Inaktiv</Badge>
+                      )}
+                      {p.isService && (
+                        <Badge variant="outline" className="ml-1">
+                          Service
+                        </Badge>
                       )}
                     </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Bundles table */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base flex items-center gap-2">
-            <Star className="h-4 w-4" />
-            Bundles
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Bundle</TableHead>
-                  <TableHead>Tier</TableHead>
-                  <TableHead>Rabatt</TableHead>
-                  <TableHead className="text-right">Bestellungen (30d)</TableHead>
-                  <TableHead className="text-right">Umsatz (30d)</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {BUNDLES.map((b) => (
-                  <TableRow key={b.name}>
-                    <TableCell className="font-medium text-sm">{b.name}</TableCell>
                     <TableCell>
-                      <Badge variant="outline" className="text-xs capitalize">
-                        {TIER_LABEL[b.tier] ?? b.tier}
-                      </Badge>
+                      <div className="flex gap-1">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => openEdit(p)}
+                        >
+                          <Edit className="w-4 h-4" />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => void toggleActive(p)}
+                          title={p.active ? "Deaktivieren" : "Aktivieren"}
+                        >
+                          {p.active ? (
+                            <X className="w-4 h-4" />
+                          ) : (
+                            <Check className="w-4 h-4" />
+                          )}
+                        </Button>
+                      </div>
                     </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">{b.discount || "—"}</TableCell>
-                    <TableCell className="text-right tabular-nums text-sm">{b.orders30d}</TableCell>
-                    <TableCell className="text-right tabular-nums text-sm">{fmt(b.revCents)}</TableCell>
                   </TableRow>
                 ))}
+                {filtered.length === 0 && (
+                  <TableRow>
+                    <TableCell
+                      colSpan={8}
+                      className="text-center text-muted-foreground py-8"
+                    >
+                      Keine Produkte
+                    </TableCell>
+                  </TableRow>
+                )}
               </TableBody>
             </Table>
-          </div>
+          )}
         </CardContent>
       </Card>
 
-      {/* Safety flags */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base flex items-center gap-2">
-            <AlertTriangle className="h-4 w-4" />
-            Legal Safety Flags
-            <Badge variant="outline" className="ml-auto text-xs">
-              {SAFETY_FLAGS.filter((f) => !f.resolved).length} offen
-            </Badge>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {SAFETY_FLAGS.map((f) => (
-            <div
-              key={f.product + f.reason}
-              className={`flex items-start gap-3 rounded-lg border p-3 ${
-                f.resolved ? "opacity-50" : ""
-              }`}
-            >
-              {f.resolved ? (
-                <CheckCircle className="h-4 w-4 text-foreground mt-0.5 shrink-0" />
-              ) : (
-                <AlertTriangle className={`h-4 w-4 mt-0.5 shrink-0 ${f.severity === "error" ? "text-foreground" : "text-muted-foreground"}`} />
-              )}
-              <div className="min-w-0">
-                <div className="text-sm font-medium">{f.product}</div>
-                <div className="text-xs text-muted-foreground mt-0.5 break-words">{f.reason}</div>
+      {/* Product form modal */}
+      {showForm && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+            <div className="p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-xl font-bold">
+                  {editId ? "Produkt bearbeiten" : "Neues Produkt"}
+                </h2>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setShowForm(false)}
+                >
+                  <X className="w-4 h-4" />
+                </Button>
               </div>
-              {f.resolved ? (
-                <Badge variant="outline" className="ml-auto text-xs shrink-0">Gelöst</Badge>
-              ) : (
-                <Badge variant="outline" className={`ml-auto text-xs shrink-0 ${f.severity === "error" ? "border-foreground" : ""}`}>
-                  {f.severity === "error" ? "Kritisch" : "Warnung"}
-                </Badge>
-              )}
-            </div>
-          ))}
-          <p className="text-xs text-muted-foreground pt-1">
-            Heilversprechen-Scan läuft automatisch bei jeder Produktanlage und -änderung.
-          </p>
-        </CardContent>
-      </Card>
 
-      {/* Refill reminder stats */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base flex items-center gap-2">
-            <RefreshCw className="h-4 w-4" />
-            Nachbestellerinnerungen (Demo)
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-3 gap-4">
-            <div className="rounded-lg border p-4 text-center">
-              <div className="text-2xl font-bold">847</div>
-              <div className="text-xs text-muted-foreground mt-1">Aktive Erinnerungen</div>
-            </div>
-            <div className="rounded-lg border p-4 text-center">
-              <div className="text-2xl font-bold">62 %</div>
-              <div className="text-xs text-muted-foreground mt-1">Conversion-Rate</div>
-            </div>
-            <div className="rounded-lg border p-4 text-center">
-              <div className="text-2xl font-bold">24 d</div>
-              <div className="text-xs text-muted-foreground mt-1">Ø Tage bis Nachbestellung</div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="col-span-2 space-y-1">
+                  <Label>Name *</Label>
+                  <Input
+                    value={form.name}
+                    onChange={(e) => setForm({ ...form, name: e.target.value })}
+                    placeholder="Produktname"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label>Marke</Label>
+                  <Input
+                    value={form.brand}
+                    onChange={(e) =>
+                      setForm({ ...form, brand: e.target.value })
+                    }
+                    placeholder="Marke"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label>Preis (Cent)</Label>
+                  <Input
+                    type="number"
+                    value={form.priceCents}
+                    onChange={(e) =>
+                      setForm({ ...form, priceCents: Number(e.target.value) })
+                    }
+                    min={0}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label>Pillar *</Label>
+                  <Select
+                    value={form.pillar}
+                    onValueChange={(v) => setForm({ ...form, pillar: v })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {PILLAR_OPTIONS.map((p) => (
+                        <SelectItem key={p} value={p}>
+                          {p}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label>Kategorie *</Label>
+                  <Select
+                    value={form.category}
+                    onValueChange={(v) => setForm({ ...form, category: v })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {CATEGORY_OPTIONS.map((c) => (
+                        <SelectItem key={c} value={c}>
+                          {c}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label>Evidenz-Tier</Label>
+                  <Select
+                    value={String(form.evidenceTier)}
+                    onValueChange={(v) =>
+                      setForm({ ...form, evidenceTier: Number(v) })
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {[1, 2, 3, 4].map((n) => (
+                        <SelectItem key={n} value={String(n)}>
+                          {EVIDENCE_LABEL[n]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="col-span-2 space-y-1">
+                  <Label>Kurztext (Blurb)</Label>
+                  <Input
+                    value={form.blurb}
+                    onChange={(e) =>
+                      setForm({ ...form, blurb: e.target.value })
+                    }
+                    placeholder="z. B. 27 g Protein pro Portion"
+                  />
+                </div>
+                <div className="col-span-2 space-y-1">
+                  <Label>Begründung (Reason)</Label>
+                  <Textarea
+                    value={form.reason}
+                    onChange={(e) =>
+                      setForm({ ...form, reason: e.target.value })
+                    }
+                    rows={2}
+                    placeholder="Warum empfehlen wir dieses Produkt?"
+                  />
+                </div>
+                <div className="col-span-2 space-y-1">
+                  <Label>Pillar-Tags</Label>
+                  <Input
+                    value={form.pillarTags}
+                    onChange={(e) =>
+                      setForm({ ...form, pillarTags: e.target.value })
+                    }
+                    placeholder="z. B. fuel, recover (kommagetrennt)"
+                  />
+                </div>
+                <div className="col-span-2 space-y-1">
+                  <Label>Trigger-Tags</Label>
+                  <Input
+                    value={form.triggerTags}
+                    onChange={(e) =>
+                      setForm({ ...form, triggerTags: e.target.value })
+                    }
+                    placeholder="z. B. low_sleep, high_stress (kommagetrennt)"
+                  />
+                </div>
+                <div className="col-span-2 space-y-1">
+                  <Label>Bild-URL</Label>
+                  <Input
+                    value={form.imageUrl}
+                    onChange={(e) =>
+                      setForm({ ...form, imageUrl: e.target.value })
+                    }
+                    placeholder="https://…"
+                    type="url"
+                  />
+                </div>
+                <div className="flex items-center gap-2">
+                  <Checkbox
+                    checked={form.active}
+                    onCheckedChange={(v) =>
+                      setForm({ ...form, active: Boolean(v) })
+                    }
+                    id="active"
+                  />
+                  <Label htmlFor="active">Aktiv</Label>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Checkbox
+                    checked={form.isService}
+                    onCheckedChange={(v) =>
+                      setForm({ ...form, isService: Boolean(v) })
+                    }
+                    id="isService"
+                  />
+                  <Label htmlFor="isService">Service</Label>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Checkbox
+                    checked={form.placeholder}
+                    onCheckedChange={(v) =>
+                      setForm({ ...form, placeholder: Boolean(v) })
+                    }
+                    id="placeholder"
+                  />
+                  <Label htmlFor="placeholder">Platzhalter</Label>
+                </div>
+              </div>
+
+              <div className="flex gap-2 justify-end pt-2">
+                <Button variant="outline" onClick={() => setShowForm(false)}>
+                  Abbrechen
+                </Button>
+                <Button
+                  onClick={() => void handleSave()}
+                  disabled={saving || !form.name}
+                >
+                  {saving ? (
+                    <RefreshCw className="w-4 h-4 animate-spin mr-2" />
+                  ) : null}
+                  {editId ? "Speichern" : "Erstellen"}
+                </Button>
+              </div>
             </div>
           </div>
-          <p className="text-xs text-muted-foreground">
-            Erinnerungen werden aus Kaufdaten + Produktlaufzeit abgeleitet — keine separaten Push-Nachrichten ohne Consent I.
-          </p>
-        </CardContent>
-      </Card>
+        </div>
+      )}
     </div>
   );
 }

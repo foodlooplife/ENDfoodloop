@@ -14,6 +14,10 @@ pnpm install --no-frozen-lockfile
 # non-interactive and additive-only (IF NOT EXISTS), so it is safe to re-run.
 pnpm --filter @workspace/db run migrate
 
+# Seed the shop product catalogue (idempotent — ON CONFLICT DO NOTHING).
+# Runs after migration so the shop_products table is guaranteed to exist.
+pnpm --filter @workspace/scripts run seed-shop-products
+
 # --- GitHub Sync ---
 # Pushes the current branch to beneebraun/FOODLOOP26 on GitHub.
 # Requires the GITHUB_PAT secret (Classic token, repo + workflow scopes).

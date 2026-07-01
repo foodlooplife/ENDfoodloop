@@ -19,6 +19,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useAuth } from "@clerk/expo";
 import { tapFeedback, withAlpha } from "@/components/ui";
 import { formatEuro } from "@/components/shop/parts";
 import { useFoodLoop } from "@/context/FoodLoopContext";
@@ -26,6 +27,64 @@ import { useColors } from "@/hooks/useColors";
 import { getProduct } from "@/lib/shopServices";
 import { getActiveRefillReminders } from "@/lib/refillEngine";
 import { demoProducts } from "@/context/FoodLoopContext";
+
+const API_BASE = (process.env["EXPO_PUBLIC_API_BASE_URL"] ?? "").replace(/\/$/, "");
+
+async function postRealOrder(args: {
+  cart: { productId: string; qty: number }[];
+  getProduct: (id: string) => { name: string; priceCents: number } | undefined;
+  params: {
+    totalCents: string;
+    creditCents: string;
+    discountCents: string;
+    codeApplied: string;
+    addressLine: string;
+    paymentMethod: string;
+    useCredit: string;
+  };
+  token: string | null;
+}): Promise<{ orderId: string; confirmationCode: string } | null> {
+  const { cart, getProduct: gp, params, token } = args;
+  const items = cart
+    .map((l) => {
+      const p = gp(l.productId);
+      if (!p) return null;
+      return {
+        productId: l.productId,
+        productName: p.name,
+        qty: l.qty,
+        unitPriceCents: p.priceCents,
+      };
+    })
+    .filter(Boolean) as { productId: string; productName: string; qty: number; unitPriceCents: number }[];
+
+  if (!items.length) return null;
+
+  try {
+    const res = await fetch(`${API_BASE}/api/shop/orders`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({
+        items,
+        paymentMethod: params.paymentMethod ?? "card",
+        walletCreditCents: parseInt(params.creditCents ?? "0", 10),
+        discountCents: parseInt(params.discountCents ?? "0", 10),
+        codeApplied: params.codeApplied || undefined,
+      }),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { orderId?: string; confirmationCode?: string };
+    if (data.orderId && data.confirmationCode) {
+      return { orderId: data.orderId, confirmationCode: data.confirmationCode };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 type Params = {
   subtotalCents: string;
@@ -55,9 +114,10 @@ export default function CheckoutConfirmationScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<Params>();
   const { cart, checkout, purchases, today } = useFoodLoop();
+  const { getToken } = useAuth();
   const reduced = useReducedMotion();
   const checkedOut = useRef(false);
-  const [orderNumber] = useState(randomOrderNumber);
+  const [orderNumber, setOrderNumber] = useState(randomOrderNumber);
 
   const scale = useSharedValue(reduced ? 1 : 0.6);
   const opacity = useSharedValue(reduced ? 1 : 0);
@@ -66,6 +126,19 @@ export default function CheckoutConfirmationScreen() {
     if (!checkedOut.current && cart.length > 0) {
       checkedOut.current = true;
       checkout(params.useCredit === "1", parseInt(params.pointsCents ?? "0", 10));
+      // Fire-and-forget: persist the real order to the backend.
+      // On success, show the server-generated order ID; on failure
+      // silently fall back to the local random number (already displayed).
+      void (async () => {
+        const token = await getToken().catch(() => null);
+        const result = await postRealOrder({
+          cart,
+          getProduct,
+          params,
+          token,
+        });
+        if (result) setOrderNumber("FL-" + result.orderId.slice(0, 8).toUpperCase());
+      })();
     }
     scale.value = withDelay(100, withSpring(1, { damping: 16, stiffness: 160 }));
     opacity.value = withDelay(80, withSpring(1));

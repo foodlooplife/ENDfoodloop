@@ -24,3 +24,5 @@ export * from "./appStateSnapshots";
 export * from "./wrappedSnapshots";
 export * from "./community";
 export * from "./bookings";
+export * from "./shopProducts";
+export * from "./shopOrders";

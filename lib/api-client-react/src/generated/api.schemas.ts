@@ -1478,6 +1478,98 @@ export interface PutSyncStateRequest {
   clientUpdatedAt: string;
 }
 
+/**
+ * A single shop product record from the database.
+ */
+export interface ShopProductItem {
+  id: string;
+  name: string;
+  brand: string;
+  description?: string | null;
+  blurb?: string | null;
+  reason?: string | null;
+  usageInstructions?: string | null;
+  safetyNotes?: string | null;
+  category: string;
+  pillar: string;
+  pillarTags: string[];
+  triggerTags: string[];
+  evidenceTier: number;
+  priceCents: number;
+  currency: string;
+  imageUrl?: string | null;
+  isService: boolean;
+  active: boolean;
+  placeholder: boolean;
+  requiresConsent: boolean;
+  tierAccess: string;
+  refillAfterDays?: number | null;
+  partnerId?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface UpsertShopProductInput {
+  name: string;
+  brand?: string;
+  description?: string;
+  blurb?: string;
+  reason?: string;
+  usageInstructions?: string;
+  safetyNotes?: string;
+  category: string;
+  pillar: string;
+  pillarTags?: string[];
+  triggerTags?: string[];
+  /**
+     * @minimum 1
+     * @maximum 4
+     */
+  evidenceTier?: number;
+  /** @minimum 0 */
+  priceCents: number;
+  currency?: string;
+  imageUrl?: string;
+  isService?: boolean;
+  active?: boolean;
+  placeholder?: boolean;
+  requiresConsent?: boolean;
+  tierAccess?: string;
+  refillAfterDays?: number | null;
+  partnerId?: string | null;
+}
+
+export type CreateShopOrderInputItemsItem = {
+  productId: string;
+  productName: string;
+  /** @minimum 1 */
+  qty: number;
+  /** @minimum 0 */
+  unitPriceCents: number;
+};
+
+export interface CreateShopOrderInput {
+  /** @minItems 1 */
+  items: CreateShopOrderInputItemsItem[];
+  addressLine?: string | null;
+  paymentMethod?: string;
+  /** @minimum 0 */
+  totalCents: number;
+  /** @minimum 0 */
+  walletCreditCents?: number;
+  /** @minimum 0 */
+  discountCents?: number;
+  codeApplied?: string | null;
+}
+
+export interface ShopOrderResponse {
+  orderId: string;
+  confirmationCode: string;
+  status: string;
+  totalCents: number;
+  createdAt: string;
+}
+
 export type ListContentReportsParams = {
 status?: ListContentReportsStatus;
 };
@@ -1656,5 +1748,32 @@ export type AddCommunityCommentBody = {
 
 export type ReportCommunityPostBody = {
   reason: string;
+};
+
+export type ListShopProductsParams = {
+/**
+ * Filter by pillar key (fuel/move/recover/mind)
+ */
+pillar?: string;
+/**
+ * Filter by category
+ */
+category?: string;
+};
+
+export type ListShopProducts200 = {
+  products: ShopProductItem[];
+};
+
+export type ListAdminShopProductsParams = {
+pillar?: string;
+/**
+ * Filter by active status ("true" or "false")
+ */
+active?: string;
+};
+
+export type ListAdminShopProducts200 = {
+  products: ShopProductItem[];
 };
 

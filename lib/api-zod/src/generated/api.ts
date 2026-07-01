@@ -2400,3 +2400,252 @@ export const ReportCommunityPostBody = zod.object({
 export const ReportCommunityPostResponse = zod.void()
 
 
+/**
+ * Returns active products from the database, optionally filtered by pillar.
+ * @summary List active shop products
+ */
+export const ListShopProductsQueryParams = zod.object({
+  "pillar": zod.coerce.string().optional().describe('Filter by pillar key (fuel\/move\/recover\/mind)'),
+  "category": zod.coerce.string().optional().describe('Filter by category')
+})
+
+export const ListShopProductsResponse = zod.object({
+  "products": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string(),
+  "brand": zod.string(),
+  "description": zod.string().nullish(),
+  "blurb": zod.string().nullish(),
+  "reason": zod.string().nullish(),
+  "usageInstructions": zod.string().nullish(),
+  "safetyNotes": zod.string().nullish(),
+  "category": zod.string(),
+  "pillar": zod.string(),
+  "pillarTags": zod.array(zod.string()),
+  "triggerTags": zod.array(zod.string()),
+  "evidenceTier": zod.number(),
+  "priceCents": zod.number(),
+  "currency": zod.string(),
+  "imageUrl": zod.string().nullish(),
+  "isService": zod.boolean(),
+  "active": zod.boolean(),
+  "placeholder": zod.boolean(),
+  "requiresConsent": zod.boolean(),
+  "tierAccess": zod.string(),
+  "refillAfterDays": zod.number().nullish(),
+  "partnerId": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A single shop product record from the database.'))
+})
+
+
+/**
+ * Records a confirmed order in the database and returns the order ID and confirmation code.
+ * @summary Create a shop order
+ */
+
+export const createShopOrderBodyItemsItemUnitPriceCentsMin = 0;
+
+
+export const createShopOrderBodyTotalCentsMin = 0;
+
+export const createShopOrderBodyWalletCreditCentsMin = 0;
+
+export const createShopOrderBodyDiscountCentsMin = 0;
+
+
+
+export const CreateShopOrderBody = zod.object({
+  "items": zod.array(zod.object({
+  "productId": zod.string().uuid(),
+  "productName": zod.string(),
+  "qty": zod.number().min(1),
+  "unitPriceCents": zod.number().min(createShopOrderBodyItemsItemUnitPriceCentsMin)
+})).min(1),
+  "addressLine": zod.string().nullish(),
+  "paymentMethod": zod.string().optional(),
+  "totalCents": zod.number().min(createShopOrderBodyTotalCentsMin),
+  "walletCreditCents": zod.number().min(createShopOrderBodyWalletCreditCentsMin).optional(),
+  "discountCents": zod.number().min(createShopOrderBodyDiscountCentsMin).optional(),
+  "codeApplied": zod.string().nullish()
+})
+
+export const CreateShopOrderResponse = zod.object({
+  "orderId": zod.string().uuid(),
+  "confirmationCode": zod.string(),
+  "status": zod.string(),
+  "totalCents": zod.number(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Admin — list all shop products (including inactive)
+ */
+export const ListAdminShopProductsQueryParams = zod.object({
+  "pillar": zod.coerce.string().optional(),
+  "active": zod.coerce.string().optional().describe('Filter by active status (\"true\" or \"false\")')
+})
+
+export const ListAdminShopProductsResponse = zod.object({
+  "products": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string(),
+  "brand": zod.string(),
+  "description": zod.string().nullish(),
+  "blurb": zod.string().nullish(),
+  "reason": zod.string().nullish(),
+  "usageInstructions": zod.string().nullish(),
+  "safetyNotes": zod.string().nullish(),
+  "category": zod.string(),
+  "pillar": zod.string(),
+  "pillarTags": zod.array(zod.string()),
+  "triggerTags": zod.array(zod.string()),
+  "evidenceTier": zod.number(),
+  "priceCents": zod.number(),
+  "currency": zod.string(),
+  "imageUrl": zod.string().nullish(),
+  "isService": zod.boolean(),
+  "active": zod.boolean(),
+  "placeholder": zod.boolean(),
+  "requiresConsent": zod.boolean(),
+  "tierAccess": zod.string(),
+  "refillAfterDays": zod.number().nullish(),
+  "partnerId": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A single shop product record from the database.'))
+})
+
+
+/**
+ * @summary Admin — create a new shop product
+ */
+export const createAdminShopProductBodyEvidenceTierMax = 4;
+
+export const createAdminShopProductBodyPriceCentsMin = 0;
+
+
+
+export const CreateAdminShopProductBody = zod.object({
+  "name": zod.string(),
+  "brand": zod.string().optional(),
+  "description": zod.string().optional(),
+  "blurb": zod.string().optional(),
+  "reason": zod.string().optional(),
+  "usageInstructions": zod.string().optional(),
+  "safetyNotes": zod.string().optional(),
+  "category": zod.string(),
+  "pillar": zod.string(),
+  "pillarTags": zod.array(zod.string()).optional(),
+  "triggerTags": zod.array(zod.string()).optional(),
+  "evidenceTier": zod.number().min(1).max(createAdminShopProductBodyEvidenceTierMax).optional(),
+  "priceCents": zod.number().min(createAdminShopProductBodyPriceCentsMin),
+  "currency": zod.string().optional(),
+  "imageUrl": zod.string().optional(),
+  "isService": zod.boolean().optional(),
+  "active": zod.boolean().optional(),
+  "placeholder": zod.boolean().optional(),
+  "requiresConsent": zod.boolean().optional(),
+  "tierAccess": zod.string().optional(),
+  "refillAfterDays": zod.number().nullish(),
+  "partnerId": zod.string().nullish()
+})
+
+export const CreateAdminShopProductResponse = zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string(),
+  "brand": zod.string(),
+  "description": zod.string().nullish(),
+  "blurb": zod.string().nullish(),
+  "reason": zod.string().nullish(),
+  "usageInstructions": zod.string().nullish(),
+  "safetyNotes": zod.string().nullish(),
+  "category": zod.string(),
+  "pillar": zod.string(),
+  "pillarTags": zod.array(zod.string()),
+  "triggerTags": zod.array(zod.string()),
+  "evidenceTier": zod.number(),
+  "priceCents": zod.number(),
+  "currency": zod.string(),
+  "imageUrl": zod.string().nullish(),
+  "isService": zod.boolean(),
+  "active": zod.boolean(),
+  "placeholder": zod.boolean(),
+  "requiresConsent": zod.boolean(),
+  "tierAccess": zod.string(),
+  "refillAfterDays": zod.number().nullish(),
+  "partnerId": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A single shop product record from the database.')
+
+
+/**
+ * @summary Admin — update an existing shop product
+ */
+export const UpdateAdminShopProductParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const updateAdminShopProductBodyEvidenceTierMax = 4;
+
+export const updateAdminShopProductBodyPriceCentsMin = 0;
+
+
+
+export const UpdateAdminShopProductBody = zod.object({
+  "name": zod.string(),
+  "brand": zod.string().optional(),
+  "description": zod.string().optional(),
+  "blurb": zod.string().optional(),
+  "reason": zod.string().optional(),
+  "usageInstructions": zod.string().optional(),
+  "safetyNotes": zod.string().optional(),
+  "category": zod.string(),
+  "pillar": zod.string(),
+  "pillarTags": zod.array(zod.string()).optional(),
+  "triggerTags": zod.array(zod.string()).optional(),
+  "evidenceTier": zod.number().min(1).max(updateAdminShopProductBodyEvidenceTierMax).optional(),
+  "priceCents": zod.number().min(updateAdminShopProductBodyPriceCentsMin),
+  "currency": zod.string().optional(),
+  "imageUrl": zod.string().optional(),
+  "isService": zod.boolean().optional(),
+  "active": zod.boolean().optional(),
+  "placeholder": zod.boolean().optional(),
+  "requiresConsent": zod.boolean().optional(),
+  "tierAccess": zod.string().optional(),
+  "refillAfterDays": zod.number().nullish(),
+  "partnerId": zod.string().nullish()
+})
+
+export const UpdateAdminShopProductResponse = zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string(),
+  "brand": zod.string(),
+  "description": zod.string().nullish(),
+  "blurb": zod.string().nullish(),
+  "reason": zod.string().nullish(),
+  "usageInstructions": zod.string().nullish(),
+  "safetyNotes": zod.string().nullish(),
+  "category": zod.string(),
+  "pillar": zod.string(),
+  "pillarTags": zod.array(zod.string()),
+  "triggerTags": zod.array(zod.string()),
+  "evidenceTier": zod.number(),
+  "priceCents": zod.number(),
+  "currency": zod.string(),
+  "imageUrl": zod.string().nullish(),
+  "isService": zod.boolean(),
+  "active": zod.boolean(),
+  "placeholder": zod.boolean(),
+  "requiresConsent": zod.boolean(),
+  "tierAccess": zod.string(),
+  "refillAfterDays": zod.number().nullish(),
+  "partnerId": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A single shop product record from the database.')
+
+

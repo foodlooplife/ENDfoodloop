@@ -51,6 +51,7 @@ import type {
   ContentReport,
   CreateCommunityPostInput,
   CreateConnectBookingInput,
+  CreateShopOrderInput,
   DailyHealthSummary,
   ErrorResponse,
   FeatureFlag,
@@ -71,6 +72,8 @@ import type {
   HealthStatus,
   HealthSyncInput,
   HealthSyncResult,
+  ListAdminShopProducts200,
+  ListAdminShopProductsParams,
   ListArticles200,
   ListArticlesParams,
   ListContentReportsParams,
@@ -79,6 +82,8 @@ import type {
   ListPrivacyRequestsParams,
   ListRecommendationsTodayParams,
   ListScoreHistoryParams,
+  ListShopProducts200,
+  ListShopProductsParams,
   MailSendResult,
   MarkArticleRead200,
   MarkArticleReadBody,
@@ -113,6 +118,8 @@ import type {
   ScorePoint,
   ScoreRecomputeInput,
   SetFeatureFlagRequest,
+  ShopOrderResponse,
+  ShopProductItem,
   StorageUploadRequestInput,
   StorageUploadUrlResult,
   SubmitPartnerInput,
@@ -126,6 +133,7 @@ import type {
   UpdateUserRequest,
   UpgradeRequiredResponse,
   UpsertPartnerRecommendationRequest,
+  UpsertShopProductInput,
   User,
   WearableOAuthUrl,
   WearableSyncInput,
@@ -7917,5 +7925,386 @@ export const useReportCommunityPost = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getReportCommunityPostMutationOptions(options));
+    }
+
+export const getListShopProductsUrl = (params?: ListShopProductsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/shop/products?${stringifiedParams}` : `/api/shop/products`
+}
+
+/**
+ * Returns active products from the database, optionally filtered by pillar.
+ * @summary List active shop products
+ */
+export const listShopProducts = async (params?: ListShopProductsParams, options?: RequestInit): Promise<ListShopProducts200> => {
+
+  return customFetch<ListShopProducts200>(getListShopProductsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListShopProductsQueryKey = (params?: ListShopProductsParams,) => {
+    return [
+    `/api/shop/products`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListShopProductsQueryOptions = <TData = Awaited<ReturnType<typeof listShopProducts>>, TError = ErrorType<ErrorResponse>>(params?: ListShopProductsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listShopProducts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListShopProductsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listShopProducts>>> = ({ signal }) => listShopProducts(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listShopProducts>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListShopProductsQueryResult = NonNullable<Awaited<ReturnType<typeof listShopProducts>>>
+export type ListShopProductsQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary List active shop products
+ */
+
+export function useListShopProducts<TData = Awaited<ReturnType<typeof listShopProducts>>, TError = ErrorType<ErrorResponse>>(
+ params?: ListShopProductsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listShopProducts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListShopProductsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateShopOrderUrl = () => {
+
+
+
+
+  return `/api/shop/orders`
+}
+
+/**
+ * Records a confirmed order in the database and returns the order ID and confirmation code.
+ * @summary Create a shop order
+ */
+export const createShopOrder = async (createShopOrderInput: CreateShopOrderInput, options?: RequestInit): Promise<ShopOrderResponse> => {
+
+  return customFetch<ShopOrderResponse>(getCreateShopOrderUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(createShopOrderInput)
+  }
+);}
+
+
+
+
+export const getCreateShopOrderMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createShopOrder>>, TError,{data: BodyType<CreateShopOrderInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createShopOrder>>, TError,{data: BodyType<CreateShopOrderInput>}, TContext> => {
+
+const mutationKey = ['createShopOrder'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createShopOrder>>, {data: BodyType<CreateShopOrderInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createShopOrder(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateShopOrderMutationResult = NonNullable<Awaited<ReturnType<typeof createShopOrder>>>
+    export type CreateShopOrderMutationBody = BodyType<CreateShopOrderInput>
+    export type CreateShopOrderMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Create a shop order
+ */
+export const useCreateShopOrder = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createShopOrder>>, TError,{data: BodyType<CreateShopOrderInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createShopOrder>>,
+        TError,
+        {data: BodyType<CreateShopOrderInput>},
+        TContext
+      > => {
+      return useMutation(getCreateShopOrderMutationOptions(options));
+    }
+
+export const getListAdminShopProductsUrl = (params?: ListAdminShopProductsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/shop/products?${stringifiedParams}` : `/api/admin/shop/products`
+}
+
+/**
+ * @summary Admin — list all shop products (including inactive)
+ */
+export const listAdminShopProducts = async (params?: ListAdminShopProductsParams, options?: RequestInit): Promise<ListAdminShopProducts200> => {
+
+  return customFetch<ListAdminShopProducts200>(getListAdminShopProductsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAdminShopProductsQueryKey = (params?: ListAdminShopProductsParams,) => {
+    return [
+    `/api/admin/shop/products`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListAdminShopProductsQueryOptions = <TData = Awaited<ReturnType<typeof listAdminShopProducts>>, TError = ErrorType<ErrorResponse>>(params?: ListAdminShopProductsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAdminShopProducts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAdminShopProductsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAdminShopProducts>>> = ({ signal }) => listAdminShopProducts(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAdminShopProducts>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListAdminShopProductsQueryResult = NonNullable<Awaited<ReturnType<typeof listAdminShopProducts>>>
+export type ListAdminShopProductsQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Admin — list all shop products (including inactive)
+ */
+
+export function useListAdminShopProducts<TData = Awaited<ReturnType<typeof listAdminShopProducts>>, TError = ErrorType<ErrorResponse>>(
+ params?: ListAdminShopProductsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAdminShopProducts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListAdminShopProductsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateAdminShopProductUrl = () => {
+
+
+
+
+  return `/api/admin/shop/products`
+}
+
+/**
+ * @summary Admin — create a new shop product
+ */
+export const createAdminShopProduct = async (upsertShopProductInput: UpsertShopProductInput, options?: RequestInit): Promise<ShopProductItem> => {
+
+  return customFetch<ShopProductItem>(getCreateAdminShopProductUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(upsertShopProductInput)
+  }
+);}
+
+
+
+
+export const getCreateAdminShopProductMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAdminShopProduct>>, TError,{data: BodyType<UpsertShopProductInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createAdminShopProduct>>, TError,{data: BodyType<UpsertShopProductInput>}, TContext> => {
+
+const mutationKey = ['createAdminShopProduct'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createAdminShopProduct>>, {data: BodyType<UpsertShopProductInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createAdminShopProduct(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateAdminShopProductMutationResult = NonNullable<Awaited<ReturnType<typeof createAdminShopProduct>>>
+    export type CreateAdminShopProductMutationBody = BodyType<UpsertShopProductInput>
+    export type CreateAdminShopProductMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Admin — create a new shop product
+ */
+export const useCreateAdminShopProduct = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAdminShopProduct>>, TError,{data: BodyType<UpsertShopProductInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createAdminShopProduct>>,
+        TError,
+        {data: BodyType<UpsertShopProductInput>},
+        TContext
+      > => {
+      return useMutation(getCreateAdminShopProductMutationOptions(options));
+    }
+
+export const getUpdateAdminShopProductUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/shop/products/${id}`
+}
+
+/**
+ * @summary Admin — update an existing shop product
+ */
+export const updateAdminShopProduct = async (id: string,
+    upsertShopProductInput: UpsertShopProductInput, options?: RequestInit): Promise<ShopProductItem> => {
+
+  return customFetch<ShopProductItem>(getUpdateAdminShopProductUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(upsertShopProductInput)
+  }
+);}
+
+
+
+
+export const getUpdateAdminShopProductMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAdminShopProduct>>, TError,{id: string;data: BodyType<UpsertShopProductInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateAdminShopProduct>>, TError,{id: string;data: BodyType<UpsertShopProductInput>}, TContext> => {
+
+const mutationKey = ['updateAdminShopProduct'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAdminShopProduct>>, {id: string;data: BodyType<UpsertShopProductInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateAdminShopProduct(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateAdminShopProductMutationResult = NonNullable<Awaited<ReturnType<typeof updateAdminShopProduct>>>
+    export type UpdateAdminShopProductMutationBody = BodyType<UpsertShopProductInput>
+    export type UpdateAdminShopProductMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Admin — update an existing shop product
+ */
+export const useUpdateAdminShopProduct = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAdminShopProduct>>, TError,{id: string;data: BodyType<UpsertShopProductInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateAdminShopProduct>>,
+        TError,
+        {id: string;data: BodyType<UpsertShopProductInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateAdminShopProductMutationOptions(options));
     }
 

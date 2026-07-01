@@ -61,6 +61,7 @@ import {
 } from "@/lib/featureAccess";
 import { useWeather, type WeatherState } from "@/hooks/useWeather";
 import { useUserLocation, type UserLocationState } from "@/hooks/useUserLocation";
+import { useShopProducts } from "@/hooks/useShopProducts";
 import {
   annaProfile,
   defaultAudit,
@@ -1066,31 +1067,36 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     [rewardEarnEntries, rewardRedemptions],
   );
 
+  // Load product catalog from API; fall back to demoProducts while loading or on error.
+  const shopProductsResult = useShopProducts();
+  const catalogProducts =
+    shopProductsResult.status === "ok" ? shopProductsResult.products : demoProducts;
+
   const shopRecommendations = useMemo<ProductRecommendation[]>(() => {
     const ctx: ShopContext = {
       score,
       profile,
-      products: demoProducts,
+      products: catalogProducts,
       consents,
       purchases,
       usage: productUsage,
       dismissals: productDismissals,
     };
     return buildShopRecommendations(ctx, 6);
-  }, [score, profile, consents, purchases, productUsage, productDismissals]);
+  }, [score, profile, catalogProducts, consents, purchases, productUsage, productDismissals]);
 
   const topShopRec = useMemo<ProductRecommendation | null>(() => {
     const ctx: ShopContext = {
       score,
       profile,
-      products: demoProducts,
+      products: catalogProducts,
       consents,
       purchases,
       usage: productUsage,
       dismissals: productDismissals,
     };
     return topShopRecommendation(ctx);
-  }, [score, profile, consents, purchases, productUsage, productDismissals]);
+  }, [score, profile, catalogProducts, consents, purchases, productUsage, productDismissals]);
 
   // Gentle reminder to close the loop: a purchase with a routine added but no
   // usage feedback yet (after a few days, within a window). At most one at a time.

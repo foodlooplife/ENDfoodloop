@@ -14,7 +14,7 @@ import consentRouter from "./consent";
 import privacyRouter from "./privacy";
 import connectRouter from "./connect";
 import connectPartnersRouter from "./connectPartners";
-import shopRouter from "./shop";
+import shopRouter, { adminShopRouter } from "./shop";
 import communityRouter from "./community";
 import partnerRouter from "./partner";
 import partnerApplicationsRouter, {
@@ -75,6 +75,10 @@ router.use("/connect", connectPartnersRouter);
 // Admin partner-applications sub-tree (self-guarded with requireRole("admin")).
 // Mount BEFORE the general admin router so the more-specific path wins first.
 router.use("/admin/partner-applications", partnerApplicationsAdminRouter);
+
+// Admin shop product management — mounted BEFORE the general admin router so
+// the more-specific path wins first. Self-guarded with requireRole("admin").
+router.use("/admin/shop", adminShopRouter);
 
 // Authenticated account + role surface.
 router.use("/me", meRouter);
