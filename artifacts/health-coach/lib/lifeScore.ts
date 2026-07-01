@@ -526,3 +526,101 @@ export function communityReachOf(
 ): number {
   return groups.reduce((s, g) => s + (g.communityMembers ?? 0), 0);
 }
+
+// ============================================================
+// Weekly delta insight — deterministic human-readable sentences
+// ============================================================
+
+export interface WeeklyInsight {
+  /** 2–3 sentences explaining what moved in the last 7 days. */
+  sentences: string[];
+  /** The sub-score that changed the most (absolute delta). */
+  topMover: "consistency" | "lifestyle" | "social" | null;
+  /** Signed delta of the topMover (positive = improved). */
+  topDelta: number;
+}
+
+/**
+ * Derive 2–3 German sentences explaining which sub-score moved the most
+ * over the last 7 days and WHY, using the factor detail from the current
+ * SubScore objects. Purely deterministic — no LLM, no API calls.
+ *
+ * `subScoreSeries` must end with today (history contract). Requires at
+ * least 2 data points; returns an empty insight for shorter series.
+ */
+export function buildWeeklyInsight(
+  subScoreSeries: { date: string; consistency: number; lifestyle: number; social: number }[],
+  consistency: SubScore,
+  social: SubScore,
+  lifestyle: SubScore,
+): WeeklyInsight {
+  const empty: WeeklyInsight = { sentences: [], topMover: null, topDelta: 0 };
+  if (subScoreSeries.length < 2) return empty;
+
+  // Last 7 data points (or fewer if history is short).
+  const week = subScoreSeries.slice(-7);
+  const first = week[0];
+  const last = week[week.length - 1];
+
+  const deltas: { key: "consistency" | "lifestyle" | "social"; delta: number }[] = [
+    { key: "consistency", delta: last.consistency - first.consistency },
+    { key: "lifestyle", delta: last.lifestyle - first.lifestyle },
+    { key: "social", delta: last.social - first.social },
+  ];
+
+  // Sort by absolute magnitude — biggest mover first.
+  const sorted = [...deltas].sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+
+  const scoreMap: Record<string, SubScore> = { consistency, lifestyle, social };
+
+  const sentences: string[] = [];
+
+  for (const entry of sorted.slice(0, 3)) {
+    const sub = scoreMap[entry.key];
+    const d = Math.round(entry.delta);
+    const current = Math.round(
+      entry.key === "consistency"
+        ? last.consistency
+        : entry.key === "lifestyle"
+          ? last.lifestyle
+          : last.social,
+    );
+    const daysInWindow = week.length;
+
+    if (Math.abs(d) < 1) {
+      // Stable — cite the strongest factor as the anchor holding the score.
+      const anchor = sub.factors.reduce((best, f) =>
+        f.value > best.value ? f : best,
+      );
+      sentences.push(
+        `${sub.label} ist diese Woche stabil bei ${current} geblieben — ${anchor.label} hält das Niveau.`,
+      );
+      continue;
+    }
+
+    const improved = d > 0;
+    const direction = improved ? "gestiegen" : "gesunken";
+    const sign = improved ? "+" : "";
+
+    // Pick the factor most likely responsible for the delta:
+    // - score rose  → cite the highest-value factor (the lever that pulled it up)
+    // - score fell  → cite the lowest-value factor (the drag pulling it down)
+    // Both choices are directionally consistent with the reported delta.
+    const topFactor = improved
+      ? sub.factors.reduce((best, f) => (f.value > best.value ? f : best))
+      : sub.factors.reduce((best, f) => (f.value < best.value ? f : best));
+
+    // Generate a sentence that references the factor's detail string.
+    let sentence = `${sub.label} ist in den letzten ${daysInWindow} Tagen um ${sign}${d} ${direction} (jetzt ${current}) — ${topFactor.detail}`;
+    // Ensure it ends with a period.
+    if (!sentence.endsWith(".")) sentence += ".";
+    sentences.push(sentence);
+  }
+
+  const top = sorted[0];
+  return {
+    sentences,
+    topMover: top ? top.key : null,
+    topDelta: top ? Math.round(top.delta) : 0,
+  };
+}

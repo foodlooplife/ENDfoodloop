@@ -28,7 +28,7 @@ import {
   categoryInterpretation,
   categoryLabelDE,
 } from "@/lib/scoreEngine";
-import { LIFE_COMPONENT_LABELS, LIFE_COMPONENT_WEIGHTS } from "@/lib/lifeScore";
+import { buildWeeklyInsight, LIFE_COMPONENT_LABELS, LIFE_COMPONENT_WEIGHTS } from "@/lib/lifeScore";
 import { LifeComponentKey, LifeScoreComponent, SubScore } from "@/lib/types";
 import { tapFeedback } from "@/components/ui";
 
@@ -402,6 +402,18 @@ export default function ScoreDetailScreen() {
         )}
       </View>
 
+      {/* Weekly delta insight — what moved the sub-scores this week */}
+      {subScoreSeries && subScoreSeries.length >= 2 ? (
+        <View style={{ marginTop: 12 }}>
+          <WeeklyDeltaSummary
+            subScoreSeries={subScoreSeries}
+            consistency={lifeScore.consistency}
+            social={lifeScore.social}
+            lifestyle={lifeScore.lifestyle}
+          />
+        </View>
+      ) : null}
+
       {/* Stacked breakdown bar — tied visually to the trend above */}
       <View style={{ marginTop: 12 }}>
         <LifeScoreBreakdownBar
@@ -736,6 +748,88 @@ export default function ScoreDetailScreen() {
   );
 }
 
+// ---------- Weekly delta summary ----------
+
+function WeeklyDeltaSummary({
+  subScoreSeries,
+  consistency,
+  social,
+  lifestyle,
+}: {
+  subScoreSeries: { date: string; consistency: number; lifestyle: number; social: number }[];
+  consistency: SubScore;
+  social: SubScore;
+  lifestyle: SubScore;
+}) {
+  const c = useColors();
+  const insight = useMemo(
+    () => buildWeeklyInsight(subScoreSeries, consistency, social, lifestyle),
+    [subScoreSeries, consistency, social, lifestyle],
+  );
+
+  if (insight.sentences.length === 0) return null;
+
+  const deltaLabel =
+    insight.topDelta > 0
+      ? `+${insight.topDelta}`
+      : insight.topDelta < 0
+        ? `${insight.topDelta}`
+        : null;
+
+  return (
+    <View
+      style={[
+        styles.weeklyCard,
+        {
+          backgroundColor: c.surface,
+          borderColor: c.border,
+          borderRadius: c.radiusLg,
+        },
+      ]}
+    >
+      <View style={styles.weeklyHeader}>
+        <Feather name="activity" size={15} color={c.ink} />
+        <Text
+          style={{
+            fontFamily: "Inter_600SemiBold",
+            fontSize: 13,
+            color: c.secondary,
+            flex: 1,
+          }}
+        >
+          Was hat diese Woche deinen Score bewegt?
+        </Text>
+        {deltaLabel ? (
+          <Text
+            style={{
+              fontFamily: "Inter_700Bold",
+              fontSize: 13,
+              color: c.ink,
+            }}
+          >
+            {deltaLabel}
+          </Text>
+        ) : null}
+      </View>
+      <View style={{ gap: 8 }}>
+        {insight.sentences.map((sentence, i) => (
+          <Text
+            key={i}
+            style={{
+              fontFamily: "Inter_400Regular",
+              fontSize: 13,
+              color: c.secondary,
+              lineHeight: 19,
+            }}
+          >
+            {sentence}
+          </Text>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 function WhyLine({
   icon,
   title,
@@ -895,5 +989,16 @@ const styles = {
     padding: 14,
     borderRadius: 12,
     borderWidth: StyleSheet.hairlineWidth,
+  },
+  weeklyCard: {
+    padding: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    gap: 10,
+  },
+  weeklyHeader: {
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    gap: 8,
+    marginBottom: 2,
   },
 };
