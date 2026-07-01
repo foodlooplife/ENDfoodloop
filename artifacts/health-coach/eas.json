@@ -49,11 +49,11 @@
       // run `eas submit -p ios --profile production`. No other field needs editing.
       "ios": {
         // Apple ID e-mail used to sign in to App Store Connect.
-        "appleId": "REPLACE_WITH_APPLE_ID_EMAIL",
+        "appleId": "benedictbraun@icloud.com",
         // App Store Connect app ID (App Information → General → "Apple ID", a number).
-        "ascAppId": "REPLACE_WITH_APP_STORE_CONNECT_APP_ID",
+        "ascAppId": "6786277370",
         // Apple Developer Team ID (Membership details, 10-character string).
-        "appleTeamId": "REPLACE_WITH_APPLE_TEAM_ID"
+        "appleTeamId": "8LMP7PJ3DA"
       },
       // Android submission is optional (FoodLoop ships iOS-first). To enable Google
       // Play uploads, add a Play service-account JSON key at the path below, then run
