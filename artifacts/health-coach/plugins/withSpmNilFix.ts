@@ -44,28 +44,57 @@ const withSpmNilFix: ConfigPlugin = (config) => {
 
       let content = fs.readFileSync(spmPath, "utf-8");
 
-      const GUARD_METHOD = "    return if target.nil?";
-      const GUARD_BUILD = "        next if target.nil?";
+      // Sentinel strings we insert so we can detect already-patched files.
+      const GUARD_METHOD_SENTINEL = "    # [spmfix-A1]";
+      const GUARD_BUILD_SENTINEL  = "        # [spmfix-A2]";
 
-      if (content.includes(GUARD_METHOD) && content.includes(GUARD_BUILD)) {
+      if (
+        content.includes(GUARD_METHOD_SENTINEL) &&
+        content.includes(GUARD_BUILD_SENTINEL)
+      ) {
         console.log("[withSpmNilFix] spm.rb already patched — skipping");
         return modConfig;
       }
 
+      // Fix A1 — add_spm_to_target: if the named target is nil (e.g. ClerkExpo
+      // is merged into ExpoModulesCore rather than compiled as its own pod
+      // target), fall back to ExpoModulesCore so ClerkKit/ClerkKitUI still get
+      // linked. Plain `return` would silently drop the SPM package.
       const TARGET_LINE =
         "  def add_spm_to_target(project, target, url, requirement, products)";
-      if (content.includes(TARGET_LINE) && !content.includes(GUARD_METHOD)) {
-        content = content.replace(TARGET_LINE, `${TARGET_LINE}\n${GUARD_METHOD}`);
-        console.log("[withSpmNilFix] Fix A1: nil guard in add_spm_to_target");
+      const A1_PATCH =
+        `  def add_spm_to_target(project, target, url, requirement, products)\n` +
+        `    ${GUARD_METHOD_SENTINEL}\n` +
+        `    if target.nil?\n` +
+        `      target = project.targets.find { |t| t.name == 'ExpoModulesCore' }\n` +
+        `      return if target.nil?\n` +
+        `    end`;
+      if (content.includes(TARGET_LINE) && !content.includes(GUARD_METHOD_SENTINEL)) {
+        content = content.replace(TARGET_LINE, A1_PATCH);
+        console.log("[withSpmNilFix] Fix A1: nil guard with ExpoModulesCore fallback in add_spm_to_target");
       }
 
-      const BUILD_CONFIG_LINE = "        target.build_configurations.each do |config|";
-      if (content.includes(BUILD_CONFIG_LINE) && !content.includes(GUARD_BUILD)) {
+      // Fix A2 — apply_on_post_install SWIFT_INCLUDE_PATHS workaround: same
+      // fallback so the path is also set on ExpoModulesCore when the target
+      // lookup returns nil.
+      const BUILD_TARGET_ASSIGN = "        target = project.targets.find { |t| t.name == pod_name}";
+      const BUILD_CONFIG_LINE   = "        target.build_configurations.each do |config|";
+      const A2_PATCH =
+        `        target = project.targets.find { |t| t.name == pod_name}\n` +
+        `        ${GUARD_BUILD_SENTINEL}\n` +
+        `        if target.nil?\n` +
+        `          target = project.targets.find { |t| t.name == 'ExpoModulesCore' }\n` +
+        `        end\n` +
+        `        next if target.nil?`;
+      // Only patch if both the target-assign and the build_config line are present
+      // together (they're consecutive in spm.rb) and the sentinel is absent.
+      const CONSECUTIVE = `${BUILD_TARGET_ASSIGN}\n${BUILD_CONFIG_LINE}`;
+      if (content.includes(CONSECUTIVE) && !content.includes(GUARD_BUILD_SENTINEL)) {
         content = content.replace(
-          BUILD_CONFIG_LINE,
-          `        next if target.nil?\n${BUILD_CONFIG_LINE}`
+          CONSECUTIVE,
+          `${A2_PATCH}\n${BUILD_CONFIG_LINE}`
         );
-        console.log("[withSpmNilFix] Fix A2: nil guard before build_configurations");
+        console.log("[withSpmNilFix] Fix A2: nil guard + ExpoModulesCore fallback before build_configurations");
       }
 
       fs.writeFileSync(spmPath, content, "utf-8");
