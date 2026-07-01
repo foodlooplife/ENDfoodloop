@@ -278,6 +278,7 @@ function buildApp(userId: string, userRow?: Record<string, unknown>) {
   app.use((req: Request, _res: Response, next: NextFunction) => {
     (req as Request & { dbUser: unknown }).dbUser = {
       id: userId,
+      clerkUserId: null,
       email: "test@example.com",
       role: "user",
       name: null,
@@ -286,6 +287,17 @@ function buildApp(userId: string, userRow?: Record<string, unknown>) {
       height: null,
       timezone: null,
       country: null,
+      stripeCustomerId: null,
+      stripeSubscriptionId: null,
+      entitlement: "free",
+      storeEntitlement: null,
+      storeEntitlementExpiresAt: null,
+      isDemoAccount: false,
+      trialTier: null,
+      trialEndsAt: null,
+      demoExpiresAt: null,
+      savedPaymentMethod: null,
+      billingAddress: null,
       createdAt: new Date("2026-01-01T00:00:00.000Z"),
       ...userRow,
     };

@@ -1050,6 +1050,69 @@ export const CreateBillingPortalResponse = zod.object({
 
 
 /**
+ * Sets demo_expires_at to 30 days from now and entitlement to "demo". Idempotent — re-calling extends the window. Requires authentication.
+ * @summary Activate 30-day demo mode
+ */
+export const CreateBillingDemoResponse = zod.object({
+  "ok": zod.boolean(),
+  "tier": zod.string(),
+  "demoExpiresAt": zod.coerce.date(),
+  "daysLeft": zod.number()
+})
+
+
+/**
+ * Creates a Stripe SetupIntent for the authenticated user's customer and returns the clientSecret for off-session card capture via Stripe Elements.
+ * @summary Create a Stripe SetupIntent
+ */
+export const CreateBillingSetupIntentResponse = zod.object({
+  "clientSecret": zod.string()
+})
+
+
+/**
+ * Attaches a Stripe PaymentMethod to the customer, sets it as default, and mirrors brand + last4 to users.saved_payment_method.
+ * @summary Save a payment method
+ */
+export const CreateBillingPaymentMethodBody = zod.object({
+  "paymentMethodId": zod.string()
+})
+
+export const CreateBillingPaymentMethodResponse = zod.object({
+  "ok": zod.boolean(),
+  "savedPaymentMethod": zod.object({
+  "paymentMethodId": zod.string(),
+  "brand": zod.string(),
+  "last4": zod.string()
+})
+})
+
+
+/**
+ * Saves a billing address to the Stripe customer and mirrors it to users.billing_address. Used to pre-fill Stripe Checkout and print on invoices.
+ * @summary Save billing address
+ */
+export const UpdateBillingBillingAddressBody = zod.object({
+  "name": zod.string(),
+  "line1": zod.string(),
+  "postalCode": zod.string(),
+  "city": zod.string(),
+  "country": zod.string().describe('ISO 3166-1 alpha-2 country code (e.g. DE, AT, CH)')
+})
+
+export const UpdateBillingBillingAddressResponse = zod.object({
+  "ok": zod.boolean(),
+  "billingAddress": zod.object({
+  "name": zod.string(),
+  "line1": zod.string(),
+  "postalCode": zod.string(),
+  "city": zod.string(),
+  "country": zod.string()
+})
+})
+
+
+/**
  * @summary Revoke a consent
  */
 export const RevokeConsentBody = zod.object({

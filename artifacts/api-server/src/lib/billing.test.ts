@@ -137,6 +137,9 @@ function makeStaleAthleteUser() {
     isDemoAccount: false,
     trialTier: null,
     trialEndsAt: null,
+    demoExpiresAt: null,
+    savedPaymentMethod: null,
+    billingAddress: null,
   };
 }
 
@@ -182,6 +185,9 @@ function makeCancellingAthleteUser() {
     isDemoAccount: false,
     trialTier: null,
     trialEndsAt: null,
+    demoExpiresAt: null,
+    savedPaymentMethod: null,
+    billingAddress: null,
   };
 }
 
@@ -461,6 +467,9 @@ function makeExpiredStoreUser() {
     isDemoAccount: false,
     trialTier: null,
     trialEndsAt: null,
+    demoExpiresAt: null,
+    savedPaymentMethod: null,
+    billingAddress: null,
   };
 }
 
@@ -542,6 +551,9 @@ function makeDemoUser() {
     isDemoAccount: true,
     trialTier: null,
     trialEndsAt: null,
+    demoExpiresAt: null,
+    savedPaymentMethod: null,
+    billingAddress: null,
   };
 }
 
@@ -567,6 +579,9 @@ function makeActiveTrialUser() {
     isDemoAccount: false,
     trialTier: "athlete",
     trialEndsAt: new Date(Date.now() + 6 * 24 * 60 * 60 * 1000), // 6 days from now
+    demoExpiresAt: null,
+    savedPaymentMethod: null,
+    billingAddress: null,
   };
 }
 

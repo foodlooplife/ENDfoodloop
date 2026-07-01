@@ -32,6 +32,8 @@ import type {
   ApprovePartnerInput,
   ArticleFull,
   AuditLogEntry,
+  BillingAddressRequest,
+  BillingAddressResponse,
   BillingPlansResponse,
   BillingSubscriptionResponse,
   CheckoutRequest,
@@ -53,6 +55,7 @@ import type {
   CreateConnectBookingInput,
   CreateShopOrderInput,
   DailyHealthSummary,
+  DemoResponse,
   ErrorResponse,
   FeatureFlag,
   GenerateArticleTodayBody,
@@ -115,11 +118,14 @@ import type {
   RequestPartnerInfoInput,
   ResolveContentReportRequest,
   RewardTrigger,
+  SavePaymentMethodRequest,
+  SavePaymentMethodResponse,
   Score,
   ScoreExplanation,
   ScorePoint,
   ScoreRecomputeInput,
   SetFeatureFlagRequest,
+  SetupIntentResponse,
   ShopOrderResponse,
   ShopProductItem,
   StorageUploadRequestInput,
@@ -3366,6 +3372,290 @@ export const useCreateBillingPortal = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getCreateBillingPortalMutationOptions(options));
+    }
+
+export const getCreateBillingDemoUrl = () => {
+
+
+
+
+  return `/api/billing/demo`
+}
+
+/**
+ * Sets demo_expires_at to 30 days from now and entitlement to "demo". Idempotent — re-calling extends the window. Requires authentication.
+ * @summary Activate 30-day demo mode
+ */
+export const createBillingDemo = async ( options?: RequestInit): Promise<DemoResponse> => {
+
+  return customFetch<DemoResponse>(getCreateBillingDemoUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getCreateBillingDemoMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createBillingDemo>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createBillingDemo>>, TError,void, TContext> => {
+
+const mutationKey = ['createBillingDemo'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createBillingDemo>>, void> = () => {
+
+
+          return  createBillingDemo(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateBillingDemoMutationResult = NonNullable<Awaited<ReturnType<typeof createBillingDemo>>>
+
+    export type CreateBillingDemoMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Activate 30-day demo mode
+ */
+export const useCreateBillingDemo = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createBillingDemo>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createBillingDemo>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getCreateBillingDemoMutationOptions(options));
+    }
+
+export const getCreateBillingSetupIntentUrl = () => {
+
+
+
+
+  return `/api/billing/setup-intent`
+}
+
+/**
+ * Creates a Stripe SetupIntent for the authenticated user's customer and returns the clientSecret for off-session card capture via Stripe Elements.
+ * @summary Create a Stripe SetupIntent
+ */
+export const createBillingSetupIntent = async ( options?: RequestInit): Promise<SetupIntentResponse> => {
+
+  return customFetch<SetupIntentResponse>(getCreateBillingSetupIntentUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getCreateBillingSetupIntentMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createBillingSetupIntent>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createBillingSetupIntent>>, TError,void, TContext> => {
+
+const mutationKey = ['createBillingSetupIntent'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createBillingSetupIntent>>, void> = () => {
+
+
+          return  createBillingSetupIntent(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateBillingSetupIntentMutationResult = NonNullable<Awaited<ReturnType<typeof createBillingSetupIntent>>>
+
+    export type CreateBillingSetupIntentMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Create a Stripe SetupIntent
+ */
+export const useCreateBillingSetupIntent = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createBillingSetupIntent>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createBillingSetupIntent>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getCreateBillingSetupIntentMutationOptions(options));
+    }
+
+export const getCreateBillingPaymentMethodUrl = () => {
+
+
+
+
+  return `/api/billing/payment-method`
+}
+
+/**
+ * Attaches a Stripe PaymentMethod to the customer, sets it as default, and mirrors brand + last4 to users.saved_payment_method.
+ * @summary Save a payment method
+ */
+export const createBillingPaymentMethod = async (savePaymentMethodRequest: SavePaymentMethodRequest, options?: RequestInit): Promise<SavePaymentMethodResponse> => {
+
+  return customFetch<SavePaymentMethodResponse>(getCreateBillingPaymentMethodUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(savePaymentMethodRequest)
+  }
+);}
+
+
+
+
+export const getCreateBillingPaymentMethodMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createBillingPaymentMethod>>, TError,{data: BodyType<SavePaymentMethodRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createBillingPaymentMethod>>, TError,{data: BodyType<SavePaymentMethodRequest>}, TContext> => {
+
+const mutationKey = ['createBillingPaymentMethod'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createBillingPaymentMethod>>, {data: BodyType<SavePaymentMethodRequest>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createBillingPaymentMethod(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateBillingPaymentMethodMutationResult = NonNullable<Awaited<ReturnType<typeof createBillingPaymentMethod>>>
+    export type CreateBillingPaymentMethodMutationBody = BodyType<SavePaymentMethodRequest>
+    export type CreateBillingPaymentMethodMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Save a payment method
+ */
+export const useCreateBillingPaymentMethod = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createBillingPaymentMethod>>, TError,{data: BodyType<SavePaymentMethodRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createBillingPaymentMethod>>,
+        TError,
+        {data: BodyType<SavePaymentMethodRequest>},
+        TContext
+      > => {
+      return useMutation(getCreateBillingPaymentMethodMutationOptions(options));
+    }
+
+export const getUpdateBillingBillingAddressUrl = () => {
+
+
+
+
+  return `/api/billing/billing-address`
+}
+
+/**
+ * Saves a billing address to the Stripe customer and mirrors it to users.billing_address. Used to pre-fill Stripe Checkout and print on invoices.
+ * @summary Save billing address
+ */
+export const updateBillingBillingAddress = async (billingAddressRequest: BillingAddressRequest, options?: RequestInit): Promise<BillingAddressResponse> => {
+
+  return customFetch<BillingAddressResponse>(getUpdateBillingBillingAddressUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(billingAddressRequest)
+  }
+);}
+
+
+
+
+export const getUpdateBillingBillingAddressMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateBillingBillingAddress>>, TError,{data: BodyType<BillingAddressRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateBillingBillingAddress>>, TError,{data: BodyType<BillingAddressRequest>}, TContext> => {
+
+const mutationKey = ['updateBillingBillingAddress'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateBillingBillingAddress>>, {data: BodyType<BillingAddressRequest>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateBillingBillingAddress(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateBillingBillingAddressMutationResult = NonNullable<Awaited<ReturnType<typeof updateBillingBillingAddress>>>
+    export type UpdateBillingBillingAddressMutationBody = BodyType<BillingAddressRequest>
+    export type UpdateBillingBillingAddressMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Save billing address
+ */
+export const useUpdateBillingBillingAddress = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateBillingBillingAddress>>, TError,{data: BodyType<BillingAddressRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateBillingBillingAddress>>,
+        TError,
+        {data: BodyType<BillingAddressRequest>},
+        TContext
+      > => {
+      return useMutation(getUpdateBillingBillingAddressMutationOptions(options));
     }
 
 export const getRevokeConsentUrl = () => {

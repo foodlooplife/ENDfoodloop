@@ -49,8 +49,8 @@ export function summaryToDayMetrics(s: DailyHealthSummary): DayMetrics {
   // says string. Normalise unconditionally so the score engine always receives
   // a plain YYYY-MM-DD string regardless of which call path reached us.
   const dateStr =
-    s.date instanceof Date
-      ? s.date.toISOString().slice(0, 10)
+    (s.date as unknown) instanceof Date
+      ? (s.date as unknown as Date).toISOString().slice(0, 10)
       : s.date;
 
   return {

@@ -506,6 +506,54 @@ export interface PortalResponse {
   url: string;
 }
 
+export interface DemoResponse {
+  ok: boolean;
+  tier: string;
+  demoExpiresAt: string;
+  daysLeft: number;
+}
+
+export interface SetupIntentResponse {
+  clientSecret: string;
+}
+
+export interface SavePaymentMethodRequest {
+  paymentMethodId: string;
+}
+
+export interface SavedPaymentMethod {
+  paymentMethodId: string;
+  brand: string;
+  last4: string;
+}
+
+export interface SavePaymentMethodResponse {
+  ok: boolean;
+  savedPaymentMethod: SavedPaymentMethod;
+}
+
+export interface BillingAddressRequest {
+  name: string;
+  line1: string;
+  postalCode: string;
+  city: string;
+  /** ISO 3166-1 alpha-2 country code (e.g. DE, AT, CH) */
+  country: string;
+}
+
+export interface BillingAddress {
+  name: string;
+  line1: string;
+  postalCode: string;
+  city: string;
+  country: string;
+}
+
+export interface BillingAddressResponse {
+  ok: boolean;
+  billingAddress: BillingAddress;
+}
+
 /**
  * Health data source provider
  */

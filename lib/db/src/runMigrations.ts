@@ -388,6 +388,15 @@ const MIGRATIONS: Array<{ id: string; sql: string }> = [
       CREATE INDEX IF NOT EXISTS "apl_product_idx" ON "article_product_links" ("product_id");
     `,
   },
+  {
+    id: "0022_billing_payment",
+    sql: `
+      ALTER TABLE "users"
+        ADD COLUMN IF NOT EXISTS "demo_expires_at"      TIMESTAMPTZ,
+        ADD COLUMN IF NOT EXISTS "saved_payment_method" JSONB,
+        ADD COLUMN IF NOT EXISTS "billing_address"      JSONB;
+    `,
+  },
 ];
 
 const BOOTSTRAP_SQL = `

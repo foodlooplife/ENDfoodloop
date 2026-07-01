@@ -157,6 +157,9 @@ function makeStoreUser(expiresAt: Date | null): User {
     isDemoAccount: false,
     trialTier: null,
     trialEndsAt: null,
+    demoExpiresAt: null,
+    savedPaymentMethod: null,
+    billingAddress: null,
   };
 }
 

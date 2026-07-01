@@ -115,11 +115,17 @@ async function buildApp() {
   app.use(express.json());
   // Attach a minimal req.log so the route's req.log.warn() calls don't throw.
   app.use((req: Request, _res: Response, next: NextFunction) => {
-    (req as Request & { log: unknown }).log = {
+    req.log = {
       warn: vi.fn(),
       error: vi.fn(),
       info: vi.fn(),
-    };
+      fatal: vi.fn(),
+      debug: vi.fn(),
+      trace: vi.fn(),
+      level: "info",
+      silent: vi.fn(),
+      child: vi.fn(),
+    } as unknown as typeof req.log;
     next();
   });
   app.use("/nutrition", nutritionRouter);

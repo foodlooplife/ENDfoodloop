@@ -1372,6 +1372,137 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+
+  /billing/demo:
+    post:
+      operationId: createBillingDemo
+      tags: [billing]
+      summary: Activate 30-day demo mode
+      description: >-
+        Sets demo_expires_at to 30 days from now and entitlement to "demo".
+        Idempotent — re-calling extends the window. Requires authentication.
+      responses:
+        "200":
+          description: Demo mode activated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DemoResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /billing/setup-intent:
+    post:
+      operationId: createBillingSetupIntent
+      tags: [billing]
+      summary: Create a Stripe SetupIntent
+      description: >-
+        Creates a Stripe SetupIntent for the authenticated user's customer and returns
+        the clientSecret for off-session card capture via Stripe Elements.
+      responses:
+        "200":
+          description: SetupIntent created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupIntentResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Stripe not configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /billing/payment-method:
+    post:
+      operationId: createBillingPaymentMethod
+      tags: [billing]
+      summary: Save a payment method
+      description: >-
+        Attaches a Stripe PaymentMethod to the customer, sets it as default, and
+        mirrors brand + last4 to users.saved_payment_method.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SavePaymentMethodRequest"
+      responses:
+        "200":
+          description: Payment method saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavePaymentMethodResponse"
+        "400":
+          description: Missing paymentMethodId
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Stripe not configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /billing/billing-address:
+    put:
+      operationId: updateBillingBillingAddress
+      tags: [billing]
+      summary: Save billing address
+      description: >-
+        Saves a billing address to the Stripe customer and mirrors it to users.billing_address.
+        Used to pre-fill Stripe Checkout and print on invoices.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BillingAddressRequest"
+      responses:
+        "200":
+          description: Address saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingAddressResponse"
+        "400":
+          description: Missing required address fields
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Stripe not configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /consents/revoke:
     post:
       operationId: revokeConsent
@@ -4214,6 +4345,117 @@ components:
           type: string
       required:
         - url
+
+    DemoResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        tier:
+          type: string
+        demoExpiresAt:
+          type: string
+          format: date-time
+        daysLeft:
+          type: integer
+      required:
+        - ok
+        - tier
+        - demoExpiresAt
+        - daysLeft
+
+    SetupIntentResponse:
+      type: object
+      properties:
+        clientSecret:
+          type: string
+      required:
+        - clientSecret
+
+    SavePaymentMethodRequest:
+      type: object
+      properties:
+        paymentMethodId:
+          type: string
+      required:
+        - paymentMethodId
+
+    SavedPaymentMethod:
+      type: object
+      properties:
+        paymentMethodId:
+          type: string
+        brand:
+          type: string
+        last4:
+          type: string
+      required:
+        - paymentMethodId
+        - brand
+        - last4
+
+    SavePaymentMethodResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        savedPaymentMethod:
+          $ref: "#/components/schemas/SavedPaymentMethod"
+      required:
+        - ok
+        - savedPaymentMethod
+
+    BillingAddressRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        line1:
+          type: string
+        postalCode:
+          type: string
+        city:
+          type: string
+        country:
+          type: string
+          description: ISO 3166-1 alpha-2 country code (e.g. DE, AT, CH)
+      required:
+        - name
+        - line1
+        - postalCode
+        - city
+        - country
+
+    BillingAddress:
+      type: object
+      properties:
+        name:
+          type: string
+        line1:
+          type: string
+        postalCode:
+          type: string
+        city:
+          type: string
+        country:
+          type: string
+      required:
+        - name
+        - line1
+        - postalCode
+        - city
+        - country
+
+    BillingAddressResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        billingAddress:
+          $ref: "#/components/schemas/BillingAddress"
+      required:
+        - ok
+        - billingAddress
 
     # ----- Health -----
     HealthProvider:

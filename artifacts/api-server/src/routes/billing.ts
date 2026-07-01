@@ -387,6 +387,8 @@ router.post("/checkout", async (req, res) => {
         customer: customerId,
         line_items: [{ price: parsed.data.priceId, quantity: 1 }],
         allow_promotion_codes: true,
+        billing_address_collection: "auto",
+        customer_update: { address: "auto", name: "auto" },
         success_url:
           bridgeUrl("success", parsed.data.successUrl) ??
           parsed.data.successUrl ??
@@ -496,6 +498,191 @@ router.get("/trial", requireAuth, async (req, res) => {
     trialEndsAt: trialEndsAt?.toISOString() ?? null,
     daysLeft,
   });
+});
+
+/**
+ * POST /api/billing/demo
+ *
+ * Activates a 30-day demo mode for the authenticated user. Sets demo_expires_at
+ * on the users row; reconcileEntitlement returns "demo" while the date is in
+ * the future. Idempotent: re-calling extends the window to 30 days from now.
+ */
+router.post("/demo", requireAuth, async (req, res) => {
+  const user = req.dbUser!;
+
+  const demoExpiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+  await db
+    .update(usersTable)
+    .set({ demoExpiresAt, entitlement: "demo" })
+    .where(eq(usersTable.id, user.id));
+
+  res.json({
+    ok: true,
+    tier: "demo",
+    demoExpiresAt: demoExpiresAt.toISOString(),
+    daysLeft: 30,
+  });
+});
+
+/**
+ * POST /api/billing/setup-intent
+ *
+ * Creates a Stripe SetupIntent for the user's Stripe customer and returns the
+ * clientSecret so the app can collect card details via Stripe Elements / hosted
+ * setup form. Requires Stripe to be configured.
+ */
+router.post("/setup-intent", requireAuth, async (req, res) => {
+  if (!isStripeConfigured()) {
+    res.status(503).json({
+      error: "stripe_not_configured",
+      message: "Stripe ist nicht verbunden.",
+    });
+    return;
+  }
+
+  const user = req.dbUser!;
+  try {
+    const customerId = await ensureStripeCustomer(user);
+    const stripe = await getUncachableStripeClient();
+
+    const setupIntent = await stripe.setupIntents.create({
+      customer: customerId,
+      payment_method_types: ["card"],
+      usage: "off_session",
+    });
+
+    if (!setupIntent.client_secret) {
+      res.status(502).json({
+        error: "setup_intent_failed",
+        message: "SetupIntent konnte nicht erstellt werden.",
+      });
+      return;
+    }
+
+    res.json({ clientSecret: setupIntent.client_secret });
+  } catch (err) {
+    req.log?.error({ err }, "setup-intent failed");
+    res.status(500).json({
+      error: "setup_intent_error",
+      message: "SetupIntent konnte nicht erstellt werden.",
+    });
+  }
+});
+
+/**
+ * POST /api/billing/payment-method
+ *
+ * Attaches a Stripe PaymentMethod to the user's customer and sets it as the
+ * default for future invoices. Mirrors brand + last4 to users.saved_payment_method.
+ */
+router.post("/payment-method", requireAuth, async (req, res) => {
+  if (!isStripeConfigured()) {
+    res.status(503).json({
+      error: "stripe_not_configured",
+      message: "Stripe ist nicht verbunden.",
+    });
+    return;
+  }
+
+  const { paymentMethodId } = req.body as { paymentMethodId?: string };
+  if (!paymentMethodId || typeof paymentMethodId !== "string") {
+    res.status(400).json({
+      error: "missing_payment_method_id",
+      message: "paymentMethodId fehlt.",
+    });
+    return;
+  }
+
+  const user = req.dbUser!;
+  try {
+    const customerId = await ensureStripeCustomer(user);
+    const stripe = await getUncachableStripeClient();
+
+    // Attach the PM to the customer (no-op if already attached).
+    await stripe.paymentMethods.attach(paymentMethodId, { customer: customerId });
+
+    // Set as default for subscriptions and invoices.
+    await stripe.customers.update(customerId, {
+      invoice_settings: { default_payment_method: paymentMethodId },
+    });
+
+    // Retrieve the PM so we can mirror brand/last4.
+    const pm = await stripe.paymentMethods.retrieve(paymentMethodId);
+    const card = pm.card;
+    const savedPaymentMethod = card
+      ? { paymentMethodId, brand: card.brand, last4: card.last4 }
+      : { paymentMethodId, brand: "unknown", last4: "????" };
+
+    await db
+      .update(usersTable)
+      .set({ savedPaymentMethod })
+      .where(eq(usersTable.id, user.id));
+
+    res.json({ ok: true, savedPaymentMethod });
+  } catch (err) {
+    req.log?.error({ err }, "payment-method save failed");
+    res.status(500).json({
+      error: "payment_method_error",
+      message: "Zahlungsmethode konnte nicht gespeichert werden.",
+    });
+  }
+});
+
+/**
+ * PUT /api/billing/billing-address
+ *
+ * Saves a billing address to the Stripe customer object and mirrors it to
+ * users.billing_address. Used to pre-fill Stripe Checkout and print on invoices.
+ */
+router.put("/billing-address", requireAuth, async (req, res) => {
+  if (!isStripeConfigured()) {
+    res.status(503).json({
+      error: "stripe_not_configured",
+      message: "Stripe ist nicht verbunden.",
+    });
+    return;
+  }
+
+  const { name, line1, postalCode, city, country } = req.body as {
+    name?: string;
+    line1?: string;
+    postalCode?: string;
+    city?: string;
+    country?: string;
+  };
+
+  if (!name || !line1 || !postalCode || !city || !country) {
+    res.status(400).json({
+      error: "missing_fields",
+      message: "Name, Straße, PLZ, Stadt und Land sind erforderlich.",
+    });
+    return;
+  }
+
+  const user = req.dbUser!;
+  try {
+    const customerId = await ensureStripeCustomer(user);
+    const stripe = await getUncachableStripeClient();
+
+    await stripe.customers.update(customerId, {
+      name,
+      address: { line1, postal_code: postalCode, city, country },
+    });
+
+    const billingAddress = { name, line1, postalCode, city, country };
+    await db
+      .update(usersTable)
+      .set({ billingAddress })
+      .where(eq(usersTable.id, user.id));
+
+    res.json({ ok: true, billingAddress });
+  } catch (err) {
+    req.log?.error({ err }, "billing-address update failed");
+    res.status(500).json({
+      error: "billing_address_error",
+      message: "Rechnungsadresse konnte nicht gespeichert werden.",
+    });
+  }
 });
 
 /**

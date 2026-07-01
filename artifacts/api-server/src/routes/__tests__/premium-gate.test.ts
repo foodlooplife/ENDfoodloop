@@ -182,6 +182,9 @@ function makeFreeUser(): User {
     isDemoAccount: false,
     trialTier: null,
     trialEndsAt: null,
+    demoExpiresAt: null,
+    savedPaymentMethod: null,
+    billingAddress: null,
   };
 }
 
@@ -206,6 +209,9 @@ function makePremiumUser(tier: "athlete" | "longevity"): User {
     isDemoAccount: false,
     trialTier: null,
     trialEndsAt: null,
+    demoExpiresAt: null,
+    savedPaymentMethod: null,
+    billingAddress: null,
   };
 }
 

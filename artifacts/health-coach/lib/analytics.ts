@@ -44,6 +44,7 @@ export interface AnalyticsEventMap {
   connect_booking_created: { category?: string };
   feed_post_created: { topic?: string };
   paywall_trigger_cta: { trigger?: string };
+  demo_mode_started: Record<string, never>;
 }
 
 export type AnalyticsEvent = keyof AnalyticsEventMap;

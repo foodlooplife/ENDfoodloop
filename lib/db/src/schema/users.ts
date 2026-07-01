@@ -1,4 +1,4 @@
-import { pgTable, pgEnum, uuid, text, date, integer, timestamp, boolean } from "drizzle-orm/pg-core";
+import { pgTable, pgEnum, uuid, text, date, integer, timestamp, boolean, jsonb } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -72,6 +72,24 @@ export const usersTable = pgTable("users", {
    * when trialTier is also set and the timestamp is in the future.
    */
   trialEndsAt: timestamp("trial_ends_at", { withTimezone: true }),
+  /**
+   * Time-limited demo mode expiry. When set and in the future, reconcileEntitlement
+   * returns "demo" regardless of Stripe/store state. Cleared on expiry.
+   * Activated via POST /api/billing/demo (authenticated, one-time 30-day grant).
+   */
+  demoExpiresAt: timestamp("demo_expires_at", { withTimezone: true }),
+  /**
+   * Saved Stripe payment method — mirrors the last 4 digits and brand from the
+   * customer's default_payment_method. Updated by POST /api/billing/payment-method.
+   * Shape: { brand: string; last4: string; paymentMethodId: string }
+   */
+  savedPaymentMethod: jsonb("saved_payment_method"),
+  /**
+   * Billing address stored for Stripe checkout pre-fill and invoice printing.
+   * Shape: { name: string; line1: string; postalCode: string; city: string; country: string }
+   * Updated by PUT /api/billing/billing-address.
+   */
+  billingAddress: jsonb("billing_address"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

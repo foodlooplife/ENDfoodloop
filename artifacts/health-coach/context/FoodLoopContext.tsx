@@ -456,6 +456,9 @@ interface FoodLoopState {
   seedRehabDemo: () => void;
   demoMode: boolean;
   setDemoMode: (on: boolean) => void;
+  /** ISO string of when the 30-day demo mode expires. Null when not in demo. */
+  demoExpiresAt: string | null;
+  setDemoExpiresAt: (v: string | null) => void;
   enableAllConsents: () => void;
   resilienzStartDate: string | null;
   startResilienzProgram: () => void;
@@ -588,6 +591,7 @@ interface Persisted {
   seenGuidance?: string[];
   reminderTime?: string;
   loopSuggestions?: PillarLoopSuggestion[];
+  demoExpiresAt: string | null;
 }
 
 // München city centre — fallback used for the Connect map, partner data, and
@@ -639,6 +643,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   );
   const [recoveryLogs, setRecoveryLogs] = useState<RecoveryWindowLog[]>([]);
   const [demoMode, setDemoModeState] = useState(false);
+  const [demoExpiresAt, setDemoExpiresAtState] = useState<string | null>(null);
   const [coachMemory, setCoachMemory] = useState<CoachMemory>({});
   const [coachDailyUsage, setCoachDailyUsage] = useState<CoachDailyUsage>({
     date: "",
@@ -1237,6 +1242,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           if (p.coachMemory) setCoachMemory(p.coachMemory);
           if (p.coachDailyUsage) setCoachDailyUsage(p.coachDailyUsage);
           if (typeof p.demoMode === "boolean") setDemoModeState(p.demoMode);
+          if (typeof p.demoExpiresAt === "string" || p.demoExpiresAt === null)
+            setDemoExpiresAtState(p.demoExpiresAt ?? null);
           if (typeof p.autopilotEnabled === "boolean")
             setAutopilotEnabledState(p.autopilotEnabled);
           if (p.autopilotDecisions?.length)
@@ -1383,6 +1390,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         coachMemory,
         coachDailyUsage,
         demoMode,
+        demoExpiresAt,
         autopilotEnabled,
         autopilotDecisions,
         autopilotNotifications,
@@ -2793,6 +2801,14 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     [persist],
   );
 
+  const setDemoExpiresAt = useCallback(
+    (v: string | null) => {
+      setDemoExpiresAtState(v);
+      persist({ demoExpiresAt: v });
+    },
+    [persist],
+  );
+
   const setSelectedTier = useCallback(
     (tier: EntitlementTier) => {
       const status: SubscriptionStatus = tier === "free" || tier === "demo" ? "none" : "active";
@@ -2971,6 +2987,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       autopilotDecisions: typeof autopilotDecisions;
       autopilotNotifications: Record<string, string>;
       demoMode: boolean;
+      demoExpiresAt: string | null;
       selectedTier: EntitlementTier;
       subscriptionStatus: SubscriptionStatus;
       isTestPlan: boolean;
@@ -3059,6 +3076,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       if (has("coachMemory")) setCoachMemory((parsed.coachMemory ?? {}) as typeof coachMemory);
       if (has("coachDailyUsage")) setCoachDailyUsage((parsed.coachDailyUsage ?? {}) as CoachDailyUsage);
       if (has("demoMode")) setDemoModeState(Boolean(parsed.demoMode));
+      if (has("demoExpiresAt")) setDemoExpiresAtState((parsed.demoExpiresAt as string | null) ?? null);
       if (has("autopilotEnabled")) setAutopilotEnabledState(Boolean(parsed.autopilotEnabled));
       if (has("autopilotDecisions")) setAutopilotDecisions(parsed.autopilotDecisions ?? []);
       if (has("autopilotNotifications")) setAutopilotNotifications(parsed.autopilotNotifications ?? {});
@@ -3544,6 +3562,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     seedRehabDemo,
     demoMode,
     setDemoMode,
+    demoExpiresAt,
+    setDemoExpiresAt,
     enableAllConsents,
     resilienzStartDate,
     startResilienzProgram,

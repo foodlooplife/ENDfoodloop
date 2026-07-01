@@ -131,6 +131,8 @@ export default function OnboardingScreen() {
     hydrated,
     onboarded,
     setSelectedTier,
+    setDemoMode,
+    setDemoExpiresAt,
   } = useFoodLoop();
 
   const [phase, setPhase] = useState<Phase>("intro");
@@ -231,8 +233,7 @@ export default function OnboardingScreen() {
       completedAt: new Date().toISOString().slice(0, 10),
       goalPriorities: selectedGoals.map((id, i) => ({ goalId: id, rank: i + 1 })),
     };
-    // Always start on Free — paid tiers require real checkout (separate flow).
-    // Track the intent so the post-onboarding paywall trigger can show the right upsell.
+    // Always start on Free — paid tiers require real Stripe checkout.
     setSelectedTier("free");
     track("onboarding_plan_confirmed", { tier: selectedPlan });
     completeOnboarding(
@@ -244,8 +245,39 @@ export default function OnboardingScreen() {
       },
       finalProfile,
     );
-    router.replace("/(tabs)");
+    // If the user chose a paid plan, route directly to the membership/checkout screen.
+    if (selectedPlan !== "free") {
+      router.replace("/membership");
+    } else {
+      router.replace("/(tabs)");
+    }
   };
+
+  const handleStartDemo = React.useCallback(() => {
+    const topGoal = goalOptions[0];
+    const defaultProfile: HealthProfile = {
+      ...draft,
+      completedAt: new Date().toISOString().slice(0, 10),
+      goalPriorities: [{ goalId: topGoal.id, rank: 1 }],
+    };
+    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+    setDemoMode(true);
+    setDemoExpiresAt(expiresAt);
+    setSelectedTier("free");
+    track("demo_mode_started");
+    completeOnboarding(
+      {
+        displayName: "Demo",
+        primaryGoal: topGoal.label,
+        trainingLevel: "beginner",
+        dietaryStyle: "balanced",
+      },
+      defaultProfile,
+    );
+    router.replace("/(tabs)");
+    // Best-effort API call to persist server-side 30-day demo mode.
+    void fetch("/api/billing/demo", { method: "POST" }).catch(() => null);
+  }, [draft, setDemoMode, setDemoExpiresAt, setSelectedTier, completeOnboarding, router]);
 
   if (hydrated && onboarded) {
     return <Redirect href="/(tabs)" />;
@@ -336,7 +368,7 @@ export default function OnboardingScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <EntryView key={step} duration={420} distance={12}>
-          {step === 0 && <WelcomeStep />}
+          {step === 0 && <WelcomeStep onStartDemo={handleStartDemo} />}
 
           {step === 1 && (
             <StepShell
@@ -1196,7 +1228,7 @@ function IntroVideo({ onDone }: { onDone: () => void }) {
   );
 }
 
-function WelcomeStep() {
+function WelcomeStep({ onStartDemo }: { onStartDemo?: () => void }) {
   const c = useColors();
   const pillars = [
     { icon: "moon", label: "Recover", detail: "Schlaf & Erholung" },
@@ -1255,6 +1287,25 @@ function WelcomeStep() {
           </View>
         ))}
       </View>
+      {onStartDemo ? (
+        <Pressable
+          onPress={onStartDemo}
+          style={{ marginTop: 28, alignItems: "center" }}
+          accessibilityRole="button"
+          accessibilityLabel="FoodLoop 30 Tage kostenlos als Demo testen"
+        >
+          <Text
+            style={{
+              fontFamily: "Inter_400Regular",
+              fontSize: 13.5,
+              color: c.tertiary,
+              textDecorationLine: "underline",
+            }}
+          >
+            App 30 Tage kostenlos testen (Demo-Modus)
+          </Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }

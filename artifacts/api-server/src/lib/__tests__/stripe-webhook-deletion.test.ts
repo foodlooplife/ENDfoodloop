@@ -222,6 +222,9 @@ function makeAthleteUser(overrides: Partial<User> = {}): User {
     isDemoAccount: false,
     trialTier: null,
     trialEndsAt: null,
+    demoExpiresAt: null,
+    savedPaymentMethod: null,
+    billingAddress: null,
     ...overrides,
   };
 }

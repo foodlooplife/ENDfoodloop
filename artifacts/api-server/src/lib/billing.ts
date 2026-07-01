@@ -470,6 +470,24 @@ export async function reconcileEntitlement(
     return "demo";
   }
 
+  // 0b. Time-limited demo mode — 30-day grant via POST /billing/demo.
+  if (user.demoExpiresAt !== null && user.demoExpiresAt !== undefined) {
+    if (user.demoExpiresAt > new Date()) {
+      if (user.entitlement !== "demo") {
+        await db
+          .update(usersTable)
+          .set({ entitlement: "demo" })
+          .where(eq(usersTable.id, user.id));
+      }
+      return "demo";
+    }
+    // Expired — clear the flag so subsequent requests skip this branch.
+    await db
+      .update(usersTable)
+      .set({ demoExpiresAt: null })
+      .where(eq(usersTable.id, user.id));
+  }
+
   // 1. Active trial check.
   let trialTier: EntitlementTier = "free";
   if (

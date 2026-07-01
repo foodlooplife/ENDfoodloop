@@ -277,6 +277,8 @@ export default function ProfileScreen() {
     resetGuidance,
     reminderTime,
     setReminderTime,
+    demoMode,
+    demoExpiresAt,
   } = useFoodLoop();
   const wrappedList = useWrappedList();
   const {
@@ -542,6 +544,39 @@ export default function ProfileScreen() {
                 </View>
               ) : null}
             </>
+          ) : null}
+          {demoMode ? (
+            <Pressable
+              onPress={() => {
+                tapFeedback();
+                router.push("/membership");
+              }}
+              style={({ pressed }) => ({
+                marginTop: 10,
+                flexDirection: "row" as const,
+                alignItems: "center" as const,
+                gap: 6,
+                borderWidth: StyleSheet.hairlineWidth,
+                borderColor: c.borderStrong,
+                borderRadius: 999,
+                paddingHorizontal: 12,
+                paddingVertical: 5,
+                alignSelf: "flex-start" as const,
+                opacity: pressed ? 0.75 : 1,
+              })}
+              accessibilityRole="button"
+              accessibilityLabel="Demo-Modus: Mitgliedschaft upgraden"
+            >
+              <Feather name="eye" size={12} color={c.ink} />
+              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: c.ink }}>
+                Demo-Modus
+              </Text>
+              {demoExpiresAt ? (
+                <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.secondary }}>
+                  {`bis ${new Date(demoExpiresAt).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "2-digit" })}`}
+                </Text>
+              ) : null}
+            </Pressable>
           ) : null}
         </View>
 
@@ -872,6 +907,37 @@ export default function ProfileScreen() {
               </View>
             ) : null}
           </View>
+
+          <Pressable
+            onPress={() => {
+              tapFeedback();
+              router.push("/settings/payment" as never);
+            }}
+            style={({ pressed }) => [
+              styles.consentRow,
+              { borderTopColor: c.border, borderTopWidth: StyleSheet.hairlineWidth, opacity: pressed ? 0.75 : 1 },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="Zahlungsart und Rechnungsadresse verwalten"
+          >
+            <View
+              style={[
+                styles.controlIcon,
+                { backgroundColor: withAlpha(c.ink, 0.08), width: 30, height: 30, borderRadius: 8 },
+              ]}
+            >
+              <Feather name="credit-card" size={15} color={c.ink} />
+            </View>
+            <View style={{ flex: 1, paddingLeft: 10 }}>
+              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: c.ink }}>
+                Zahlungsart & Adresse
+              </Text>
+              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary, marginTop: 1 }}>
+                Karte, Rechnungsadresse & Stripe-Portal
+              </Text>
+            </View>
+            <Feather name="chevron-right" size={18} color={c.tertiary} />
+          </Pressable>
         </View>
 
         {/* FoodLoop Wrapped */}
