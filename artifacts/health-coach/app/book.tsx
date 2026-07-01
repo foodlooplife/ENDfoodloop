@@ -84,7 +84,14 @@ export default function BookScreen() {
   const [calMsg, setCalMsg] = useState("");
   const { partners: livePartners } = usePartners();
 
-  const partner = useMemo(() => demoPartners.find((p) => p.id === partnerId), [partnerId]);
+  const allKnownPartners = useMemo(
+    () => [...demoPartners, ...livePartners.filter((lp) => !demoPartners.some((d) => d.id === lp.id))],
+    [livePartners],
+  );
+  const partner = useMemo(
+    () => allKnownPartners.find((p) => p.id === partnerId),
+    [allKnownPartners, partnerId],
+  );
   const session = useMemo(() => partner?.sessions.find((s) => s.id === sessionId), [partner, sessionId]);
 
   const topPad = Platform.OS === "web" ? 20 : insets.top;

@@ -55,11 +55,14 @@ export function PartnerProfileSheet({
     ? [...demoPartners, ...extraPartners.filter((lp) => !demoPartners.some((d) => d.id === lp.id))]
     : demoPartners;
 
-  const partner = partnerId ? allPartners.find((p) => p.id === partnerId) : null;
-
   // Normalize "live-" prefix: live partners have "live-{uuid}" IDs but shop products
-  // store the raw uuid in partnerId. Accept both forms.
+  // store the raw uuid in partnerId. Try both forms bidirectionally.
   const rawPartnerId = partnerId?.replace(/^live-/, "") ?? null;
+  const partner = partnerId
+    ? allPartners.find(
+        (p) => p.id === partnerId || (rawPartnerId && p.id === `live-${rawPartnerId}`),
+      )
+    : null;
   const allProducts = extraProducts
     ? [...demoProducts, ...extraProducts.filter((ep) => !demoProducts.some((d) => d.id === ep.id))]
     : demoProducts;
