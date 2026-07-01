@@ -35,6 +35,7 @@ import Svg, { Line, Path, Polyline } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AskYourTwinCard } from "@/components/twin/AskYourTwinCard";
+import { FutureSelfPanel } from "@/components/twin/FutureSelfPanel";
 import { TwinCoachBottomSheet } from "@/components/twin/TwinCoachBottomSheet";
 import { CoachMark } from "@/components/CoachMark";
 import { PillarInfluenceCards } from "@/components/twin/PillarInfluenceCards";
@@ -57,6 +58,10 @@ import {
   SimulationScenario,
 } from "@/lib/digitalTwin";
 import { PillarKey } from "@/lib/types";
+import {
+  computeTrajectory,
+  type TrajectoryResult,
+} from "@/lib/trajectory";
 import {
   computeTwinAccuracy,
   TWIN_STAGES,
@@ -84,11 +89,12 @@ import {
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
 // ─────────────────────────────────────────────────────────────────────────────
-type Tab = "home" | "system" | "timeline" | "changes" | "simulations" | "memory";
+type Tab = "home" | "system" | "timeline" | "zukunft" | "changes" | "simulations" | "memory";
 const TABS: { id: Tab; label: string }[] = [
   { id: "home", label: "Übersicht" },
   { id: "system", label: "System" },
   { id: "timeline", label: "Timeline" },
+  { id: "zukunft", label: "Zukunft" },
   { id: "changes", label: "Änderungen" },
   { id: "simulations", label: "Szenarien" },
   { id: "memory", label: "Loopy Gedächtnis" },
@@ -2042,6 +2048,22 @@ export default function DigitalTwinScreen() {
     [history, sources, feedbackList],
   );
 
+  // Trajectory — computed once for the Zukunft tab; depends on score + history
+  const trajectory = useMemo((): TrajectoryResult => {
+    const today = history.length > 0 ? history[history.length - 1] : null;
+    if (!score || !today) {
+      return {
+        baseline: { score: 65, bioAgeDelta: 0, sleepHours: 7.5, hrv: 60, energy: 60 },
+        optimized: { score: 65, bioAgeDelta: 0, sleepHours: 7.5, hrv: 60, energy: 60 },
+        topRec: null,
+        loopyStatement: "Noch keine Daten vorhanden.",
+        pillarRoute: "/pillar/recover",
+      };
+    }
+    const recs = computeTwinRecommendations(score, today, history, patternNeg, patterns);
+    return computeTrajectory(history, recs);
+  }, [score, history, patternNeg, patterns]);
+
   // Twin Coach sheet state
   const [coachQuestion, setCoachQuestion] = useState<string | null>(null);
 
@@ -2141,6 +2163,12 @@ export default function DigitalTwinScreen() {
             )}
             {tab === "system" && <SystemTab />}
             {tab === "timeline" && <TimelineTab />}
+            {tab === "zukunft" && (
+              <FutureSelfPanel
+                result={trajectory}
+                onAsk={(q) => setCoachQuestion(q)}
+              />
+            )}
             {tab === "changes" && <ChangesTab />}
             {tab === "simulations" && <SimulationsTab />}
             {tab === "memory" && (
