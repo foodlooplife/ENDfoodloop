@@ -32,26 +32,36 @@ const withSpmNilFix: ConfigPlugin = (config) => {
 
       let content = fs.readFileSync(spmPath, "utf-8");
 
-      const GUARD = "    return if target.nil?";
+      const GUARD_METHOD = "    return if target.nil?";
+      const GUARD_BUILD = "        next if target.nil?";
+
+      if (content.includes(GUARD_METHOD) && content.includes(GUARD_BUILD)) {
+        console.log("[withSpmNilFix] spm.rb already fully patched — skipping");
+        return modConfig;
+      }
+
+      // Fix 1: nil guard at top of add_spm_to_target (crashes on .package_product_dependencies)
       const TARGET_LINE = "  def add_spm_to_target(project, target, url, requirement, products)";
-
-      if (content.includes(GUARD)) {
-        console.log("[withSpmNilFix] spm.rb already patched — skipping");
-        return modConfig;
-      }
-
       if (!content.includes(TARGET_LINE)) {
-        console.warn("[withSpmNilFix] Expected method signature not found — skipping patch");
-        return modConfig;
+        console.warn("[withSpmNilFix] add_spm_to_target signature not found — skipping fix 1");
+      } else if (!content.includes(GUARD_METHOD)) {
+        content = content.replace(TARGET_LINE, `${TARGET_LINE}\n${GUARD_METHOD}`);
+        console.log("[withSpmNilFix] Fix 1 applied: nil guard in add_spm_to_target");
       }
 
-      content = content.replace(
-        TARGET_LINE,
-        `${TARGET_LINE}\n${GUARD}`
-      );
+      // Fix 2: nil guard before target.build_configurations in apply_on_post_install
+      // (same project.targets.find lookup repeated outside add_spm_to_target)
+      const BUILD_CONFIG_LINE = "        target.build_configurations.each do |config|";
+      const PATCHED_BUILD_CONFIG = `        next if target.nil?\n${BUILD_CONFIG_LINE}`;
+      if (!content.includes(BUILD_CONFIG_LINE)) {
+        console.warn("[withSpmNilFix] build_configurations line not found — skipping fix 2");
+      } else if (!content.includes(GUARD_BUILD)) {
+        content = content.replace(BUILD_CONFIG_LINE, PATCHED_BUILD_CONFIG);
+        console.log("[withSpmNilFix] Fix 2 applied: nil guard before build_configurations");
+      }
 
       fs.writeFileSync(spmPath, content, "utf-8");
-      console.log("[withSpmNilFix] spm.rb patched: nil-target guard added to add_spm_to_target");
+      console.log("[withSpmNilFix] spm.rb patched successfully");
 
       return modConfig;
     },
