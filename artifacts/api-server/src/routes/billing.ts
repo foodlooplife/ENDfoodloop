@@ -501,6 +501,25 @@ router.get("/trial", requireAuth, async (req, res) => {
 });
 
 /**
+ * GET /api/billing/demo
+ *
+ * Returns the server-authoritative demo status for the authenticated user so
+ * the app can sync demoExpiresAt on resume instead of relying solely on the
+ * locally-stored value.
+ */
+router.get("/demo", requireAuth, async (req, res) => {
+  const user = req.dbUser!;
+  const now = Date.now();
+  const expiresAt = user.demoExpiresAt;
+  if (!expiresAt || expiresAt.getTime() <= now) {
+    res.json({ active: false, demoExpiresAt: null, daysLeft: 0 });
+    return;
+  }
+  const daysLeft = Math.max(0, Math.ceil((expiresAt.getTime() - now) / (1000 * 60 * 60 * 24)));
+  res.json({ active: true, demoExpiresAt: expiresAt.toISOString(), daysLeft });
+});
+
+/**
  * POST /api/billing/demo
  *
  * Activates a 30-day demo mode for the authenticated user. Sets demo_expires_at

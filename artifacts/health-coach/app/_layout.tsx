@@ -27,6 +27,7 @@ import { TrialBanner } from "@/components/TrialBanner";
 import { DemoBanner } from "@/components/DemoBanner";
 import { AccountSync } from "@/components/auth/AccountSync";
 import { AppStateSyncManager } from "@/components/auth/AppStateSyncManager";
+import { useDemoSync } from "@/hooks/useDemoSync";
 import { HealthAutoSync } from "@/components/auth/HealthAutoSync";
 import { PushRegistration } from "@/components/auth/PushRegistration";
 import { LocalDailyReminderScheduler } from "@/components/auth/LocalDailyReminderScheduler";
@@ -81,6 +82,10 @@ function RootLayoutNav() {
   useEffect(() => {
     setAuthTokenGetter(() => getToken());
   }, [getToken]);
+
+  // Sync server-authoritative demoExpiresAt on mount and foreground resume
+  // (app-wide so it runs regardless of which tab is active).
+  useDemoSync();
 
   // Flush any orders that failed to POST while offline.
   // Only starts after Clerk has loaded so getToken() can return a valid token.

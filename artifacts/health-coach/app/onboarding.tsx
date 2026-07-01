@@ -39,6 +39,7 @@ import {
 import { FeatureCompareModal } from "@/components/onboarding/FeatureCompareModal";
 import { PlanCard } from "@/components/onboarding/PlanCard";
 import { EntryView, PrimaryButton, shadow, withAlpha } from "@/components/ui";
+import { useAuth } from "@clerk/expo";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { track } from "@/lib/analytics";
@@ -122,6 +123,7 @@ export default function OnboardingScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { getToken } = useAuth();
   const {
     consents,
     sources,
@@ -260,9 +262,9 @@ export default function OnboardingScreen() {
       completedAt: new Date().toISOString().slice(0, 10),
       goalPriorities: [{ goalId: topGoal.id, rank: 1 }],
     };
-    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+    const localExpiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
     setDemoMode(true);
-    setDemoExpiresAt(expiresAt);
+    setDemoExpiresAt(localExpiresAt);
     setSelectedTier("free");
     track("demo_mode_started");
     completeOnboarding(
@@ -274,10 +276,25 @@ export default function OnboardingScreen() {
       },
       defaultProfile,
     );
+    // Initiate server-side demo activation before navigating away.
+    // Attaches the Clerk bearer token when the user is already signed in;
+    // the call gracefully 401s for non-authenticated users (expected in the
+    // standard offline-demo flow). The response carries the authoritative
+    // demoExpiresAt which may differ slightly from the locally-computed one.
+    void (async () => {
+      try {
+        const token = await getToken().catch(() => null);
+        const headers: Record<string, string> = { "Content-Type": "application/json" };
+        if (token) headers["Authorization"] = `Bearer ${token}`;
+        const r = await fetch("/api/billing/demo", { method: "POST", headers });
+        if (r.ok) {
+          const data = await r.json() as { demoExpiresAt?: string };
+          if (data?.demoExpiresAt) setDemoExpiresAt(new Date(data.demoExpiresAt).toISOString());
+        }
+      } catch { /* network failure — keep local estimate */ }
+    })();
     router.replace("/(tabs)");
-    // Best-effort API call to persist server-side 30-day demo mode.
-    void fetch("/api/billing/demo", { method: "POST" }).catch(() => null);
-  }, [draft, setDemoMode, setDemoExpiresAt, setSelectedTier, completeOnboarding, router]);
+  }, [draft, getToken, setDemoMode, setDemoExpiresAt, setSelectedTier, completeOnboarding, router]);
 
   if (hydrated && onboarded) {
     return <Redirect href="/(tabs)" />;

@@ -310,6 +310,27 @@ export default function ProfileScreen() {
   const { serverRole, role: effectiveRole } = useServerRole();
   const { status: entitlementStatus } = useEntitlement();
 
+  // One-time expired-demo upgrade prompt (per session).
+  // useDemoSync is mounted app-wide in _layout.tsx; profile only handles the prompt.
+  // Fires when demoExpiresAt is null (server cleared it) OR when the local
+  // date is in the past — both indicate the 30-day trial has ended.
+  const expiredPromptShown = React.useRef(false);
+  React.useEffect(() => {
+    if (!demoMode || expiredPromptShown.current) return;
+    const isExpired = !demoExpiresAt ||
+      Math.ceil((new Date(demoExpiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24)) <= 0;
+    if (!isExpired) return;
+    expiredPromptShown.current = true;
+    Alert.alert(
+      "Demo abgelaufen",
+      "Dein 30-tägiger Demo-Zeitraum ist beendet. Upgrade jetzt, um weiterhin vollen Zugriff zu behalten.",
+      [
+        { text: "Später", style: "cancel" },
+        { text: "Upgrade", onPress: () => router.push("/membership") },
+      ],
+    );
+  }, [demoMode, demoExpiresAt, router]);
+
   // Consent-gate visibility states — shown in-place when the user navigates
   // to a sensitive section without having opted in.
   const [showPreventionGate, setShowPreventionGate] = React.useState(false);
@@ -569,13 +590,14 @@ export default function ProfileScreen() {
             >
               <Feather name="eye" size={12} color={c.ink} />
               <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: c.ink }}>
-                Demo-Modus
+                {demoExpiresAt
+                  ? (() => {
+                      const d = Math.ceil((new Date(demoExpiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+                      return d > 0 ? `Demo – noch ${d} Tage` : "Demo – abgelaufen";
+                    })()
+                  : "Demo-Modus"
+                }
               </Text>
-              {demoExpiresAt ? (
-                <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.secondary }}>
-                  {`bis ${new Date(demoExpiresAt).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "2-digit" })}`}
-                </Text>
-              ) : null}
             </Pressable>
           ) : null}
         </View>
