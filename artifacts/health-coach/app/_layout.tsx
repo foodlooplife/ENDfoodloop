@@ -36,6 +36,8 @@ import {
   installGlobalErrorHandlers,
   reportClientError,
 } from "@/lib/clientTelemetry";
+import { flushPendingOrders } from "@/lib/orderSyncQueue";
+import { AppState } from "react-native";
 import {
   initializeRevenueCat,
   SubscriptionProvider,
@@ -78,6 +80,20 @@ function RootLayoutNav() {
   useEffect(() => {
     setAuthTokenGetter(() => getToken());
   }, [getToken]);
+
+  // Flush any orders that failed to POST while offline.
+  // Only starts after Clerk has loaded so getToken() can return a valid token.
+  // Runs immediately on auth-ready and again every time the app comes to the
+  // foreground (covers the network-reconnect case without requiring NetInfo).
+  useEffect(() => {
+    if (!isLoaded) return;
+    const flush = () => void flushPendingOrders(() => getToken().catch(() => null));
+    flush();
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") flush();
+    });
+    return () => sub.remove();
+  }, [isLoaded, getToken]);
 
   // Deep-link handler: handles both Clerk password-reset tickets and
   // Siri shortcut invocations via the foodloop:// URL scheme.

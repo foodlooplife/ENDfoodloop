@@ -27,6 +27,7 @@ import { useColors } from "@/hooks/useColors";
 import { getProduct } from "@/lib/shopServices";
 import { getActiveRefillReminders } from "@/lib/refillEngine";
 import { demoProducts } from "@/context/FoodLoopContext";
+import { enqueueOrder, flushPendingOrders } from "@/lib/orderSyncQueue";
 
 const API_BASE = (process.env["EXPO_PUBLIC_API_BASE_URL"] ?? "").replace(/\/$/, "");
 
@@ -137,7 +138,39 @@ export default function CheckoutConfirmationScreen() {
           params,
           token,
         });
-        if (result) setOrderNumber("FL-" + result.orderId.slice(0, 8).toUpperCase());
+        if (result) {
+          setOrderNumber("FL-" + result.orderId.slice(0, 8).toUpperCase());
+        } else {
+          // Network or server failure — enqueue for retry on next foreground/start.
+          const items = cart
+            .map((l) => {
+              const p = getProduct(l.productId);
+              if (!p) return null;
+              return {
+                productId: l.productId,
+                productName: p.name,
+                qty: l.qty,
+                unitPriceCents: p.priceCents,
+              };
+            })
+            .filter(Boolean) as {
+              productId: string;
+              productName: string;
+              qty: number;
+              unitPriceCents: number;
+            }[];
+          if (items.length) {
+            void enqueueOrder({
+              items,
+              paymentMethod: params.paymentMethod ?? "card",
+              walletCreditCents: parseInt(params.creditCents ?? "0", 10),
+              discountCents: parseInt(params.discountCents ?? "0", 10),
+              codeApplied: params.codeApplied || undefined,
+            });
+          }
+        }
+        // Also drain any previously queued orders now that we have a token.
+        void flushPendingOrders(() => getToken().catch(() => null));
       })();
     }
     scale.value = withDelay(100, withSpring(1, { damping: 16, stiffness: 160 }));
