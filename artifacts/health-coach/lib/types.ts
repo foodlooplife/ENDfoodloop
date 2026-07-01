@@ -184,6 +184,10 @@ export interface NutritionProfile {
   fastingWindow: string; // "16:8" | "" 
   caffeinePerDay: number; // cups/day
   waterGoalL: number;
+  /** Daily protein target in grams (feeds DayMetrics.proteinTarget). */
+  proteinTarget: number;
+  /** Daily calorie target in kcal (feeds DayMetrics.calorieTarget). */
+  calorieTarget: number;
   preferences: string[];
   noGos: string[];
   supplements: string[];

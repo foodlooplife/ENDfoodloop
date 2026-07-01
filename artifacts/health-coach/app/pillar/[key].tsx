@@ -161,6 +161,7 @@ import {
   DayMetrics,
   Exercise,
   FoodLog,
+  HealthProfile,
   MealFavorite,
   MetricBreakdown,
   PillarKey,
@@ -2317,7 +2318,8 @@ function FuelFeatures({
   score: ScoreResult;
 }) {
   const c = useColors();
-  const { loggedMeals, logMeal, removeMeal, profile, periodizedPlan } = useFoodLoop();
+  const { loggedMeals, logMeal, removeMeal, profile, periodizedPlan, healthProfile, updateHealthProfile, mealFavorites, saveMealFavorite, removeMealFavorite: rmFav } = useFoodLoop();
+  const [goalsOpen, setGoalsOpen] = useState(false);
   const macro = macroSplit(today);
   const metabolism = metabolismFingerprint(history, profile.primaryGoal);
   const fuelFrame = adaptiveFuelFrame(history, profile.primaryGoal);
@@ -2373,7 +2375,37 @@ function FuelFeatures({
           <TargetBand label="Fett" valueText={`${targets.fat} / ${targets.fatTarget} g`} pct={targets.fatPct} />
         </View>
         <Callout icon="zap" text={targets.remainingProtein > 0 ? `Noch ${targets.remainingProtein} g Protein & ${targets.remainingCalories} kcal bis zum Tagesziel.` : "Protein-Ziel erreicht — stark für Regeneration & Muskelaufbau."} />
+        <Pressable
+          onPress={() => { tapFeedback(); setGoalsOpen(true); }}
+          style={({ pressed }) => ({
+            flexDirection: "row" as const,
+            alignItems: "center" as const,
+            justifyContent: "center" as const,
+            gap: 6,
+            marginTop: 8,
+            paddingVertical: 10,
+            borderRadius: 10,
+            borderWidth: 1,
+            borderColor: c.border,
+            opacity: pressed ? 0.7 : 1,
+          })}
+        >
+          <Feather name="sliders" size={14} color={c.secondary} />
+          <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.secondary }}>
+            Ziele anpassen
+          </Text>
+        </Pressable>
       </FeatureSection>
+
+      <NutritionGoalsSheet
+        visible={goalsOpen}
+        healthProfile={healthProfile}
+        onSave={(patch) => {
+          updateHealthProfile({ ...healthProfile, nutrition: { ...healthProfile.nutrition, ...patch } });
+          setGoalsOpen(false);
+        }}
+        onClose={() => setGoalsOpen(false)}
+      />
 
       <FoodSearchAdd />
 
@@ -2422,19 +2454,54 @@ function FuelFeatures({
 
         {todaysMeals.length ? (
           <View style={{ gap: 8, marginTop: 4 }}>
-            {todaysMeals.map((m) => (
-              <View key={m.id} style={[styles.loggedRow, { backgroundColor: c.surfaceSunken }]}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.loggedName, { color: c.ink }]}>{m.name}</Text>
-                  <Text style={[styles.loggedMacros, { color: c.tertiary }]}>
-                    {m.protein}g Protein · {m.fiber}g Ballast. · {m.calories} kcal
-                  </Text>
+            {todaysMeals.map((m) => {
+              const alreadyFav = mealFavorites.some(
+                (fav) => fav.foods.length === 1 && fav.foods[0].name === m.name,
+              );
+              return (
+                <View key={m.id} style={[styles.loggedRow, { backgroundColor: c.surfaceSunken }]}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.loggedName, { color: c.ink }]}>{m.name}</Text>
+                    <Text style={[styles.loggedMacros, { color: c.tertiary }]}>
+                      {m.protein}g Protein · {m.fiber}g Ballast. · {m.calories} kcal
+                    </Text>
+                  </View>
+                  <Pressable
+                    onPress={() => {
+                      tapFeedback();
+                      if (alreadyFav) {
+                        const saved = mealFavorites.find(
+                          (fav) => fav.foods.length === 1 && fav.foods[0].name === m.name,
+                        );
+                        if (saved) rmFav(saved.id);
+                      } else {
+                        saveMealFavorite({
+                          name: m.name,
+                          mealType: "Snack",
+                          foods: [{
+                            name: m.name,
+                            servings: 1,
+                            protein: m.protein,
+                            carbs: 0,
+                            fat: 0,
+                            fiber: m.fiber,
+                            calories: m.calories,
+                          }],
+                        });
+                      }
+                    }}
+                    hitSlop={8}
+                    style={{ paddingHorizontal: 6 }}
+                    accessibilityLabel={alreadyFav ? "Aus Favoriten entfernen" : "Als Favorit speichern"}
+                  >
+                    <Feather name="star" size={16} color={alreadyFav ? c.ink : c.tertiary} />
+                  </Pressable>
+                  <Pressable onPress={() => { tapFeedback(); removeMeal(m.id); }} hitSlop={8} accessibilityRole="button" accessibilityLabel={`${m.name} entfernen`}>
+                    <Feather name="x" size={18} color={c.tertiary} />
+                  </Pressable>
                 </View>
-                <Pressable onPress={() => { tapFeedback(); removeMeal(m.id); }} hitSlop={8} accessibilityRole="button" accessibilityLabel={`${m.name} entfernen`}>
-                  <Feather name="x" size={18} color={c.tertiary} />
-                </Pressable>
-              </View>
-            ))}
+              );
+            })}
             <Callout icon="zap" text={`Heute geloggt: +${todaysMeals.reduce((s, m) => s + m.protein, 0)}g Protein · +${todaysMeals.reduce((s, m) => s + m.fiber, 0)}g Ballaststoffe — bereits im Score verrechnet.`} />
           </View>
         ) : null}
@@ -2637,7 +2704,7 @@ function FuelFeatures({
 // fallbacks (no live viewfinder, manual entry / file picker instead).
 function PhotoBarcodeLogger() {
   const c = useColors();
-  const { addFoodLog } = useFoodLoop();
+  const { addFoodLog, mealFavorites, saveMealFavorite, removeMealFavorite } = useFoodLoop();
   const { getToken } = useAuth();
   const [scannerOpen, setScannerOpen] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
@@ -2730,7 +2797,36 @@ function PhotoBarcodeLogger() {
       {scanned ? (
         <View style={{ marginTop: 2, gap: 6 }}>
           <Text style={[styles.scanLabel, { color: c.tertiary }]}>GESCANNTES PRODUKT</Text>
-          <ExternalFoodRow food={scanned} onAdd={() => { logExternal(scanned, "barcode"); setScanned(null); }} />
+          <ExternalFoodRow
+            food={scanned}
+            onAdd={() => { logExternal(scanned, "barcode"); setScanned(null); }}
+            starred={mealFavorites.some(
+              (fav) => fav.foods.length === 1 && fav.foods[0].name === scanned.name,
+            )}
+            onStar={() => {
+              tapFeedback();
+              const alreadySaved = mealFavorites.find(
+                (fav) => fav.foods.length === 1 && fav.foods[0].name === scanned.name,
+              );
+              if (alreadySaved) {
+                removeMealFavorite(alreadySaved.id);
+              } else {
+                saveMealFavorite({
+                  name: scanned.name,
+                  mealType: "Snack",
+                  foods: [{
+                    name: scanned.name,
+                    servings: 1,
+                    protein: scanned.protein,
+                    carbs: scanned.carbs,
+                    fat: scanned.fat,
+                    fiber: scanned.fiber,
+                    calories: scanned.calories,
+                  }],
+                });
+              }
+            }}
+          />
         </View>
       ) : null}
 
@@ -2769,12 +2865,13 @@ function PhotoBarcodeLogger() {
 // is exactly one obvious camera entry point.
 function FoodSearchAdd() {
   const c = useColors();
-  const { addFoodLog, foodLogs, today } = useFoodLoop();
+  const { addFoodLog, foodLogs, today, mealFavorites, saveMealFavorite, removeMealFavorite } = useFoodLoop();
   const [search, setSearch] = useState("");
   const [external, setExternal] = useState<ExternalFood[]>([]);
   const [extLoading, setExtLoading] = useState(false);
   const [extError, setExtError] = useState(false);
   const [lastSearch, setLastSearch] = useState("");
+  const [tweakFav, setTweakFav] = useState<MealFavorite | null>(null);
 
   const internalResults = search.trim().length
     ? foodProvider.list({ search }).slice(0, 6)
@@ -2823,12 +2920,49 @@ function FoodSearchAdd() {
   );
 
   return (
+    <>
     <FeatureSection
       icon="search"
       title="Lebensmittel suchen"
       tag="LIVE-DATENBANK"
       summary="Echte Produkte & Lebensmittel per Textsuche finden — mit korrekten Makros."
     >
+      {/* ── Meine Favoriten ── */}
+      {mealFavorites.length > 0 && (
+        <View style={{ marginBottom: 12 }}>
+          <Text style={[styles.scanLabel, { color: c.tertiary, marginBottom: 8 }]}>MEINE FAVORITEN</Text>
+          <View style={{ gap: 6 }}>
+            {mealFavorites.map((fav) => {
+              const totals = fav.foods.reduce(
+                (s, f) => ({ protein: s.protein + f.protein * f.servings, calories: s.calories + f.calories * f.servings }),
+                { protein: 0, calories: 0 },
+              );
+              return (
+                <View key={fav.id} style={[styles.loggedRow, { backgroundColor: c.surfaceSunken }]}>
+                  <Pressable
+                    onPress={() => { tapFeedback(); setTweakFav(fav); }}
+                    style={{ flex: 1 }}
+                    hitSlop={4}
+                  >
+                    <Text style={[styles.loggedName, { color: c.ink }]}>{fav.name}</Text>
+                    <Text style={[styles.loggedMacros, { color: c.tertiary }]}>
+                      {fav.mealType} · {Math.round(totals.protein)}g P · {Math.round(totals.calories)} kcal
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => { tapFeedback(); removeMealFavorite(fav.id); }}
+                    hitSlop={8}
+                    accessibilityLabel={`${fav.name} aus Favoriten entfernen`}
+                  >
+                    <Feather name="star" size={18} color={c.ink} />
+                  </Pressable>
+                </View>
+              );
+            })}
+          </View>
+        </View>
+      )}
+
       <Text style={[styles.bodyText, { color: c.secondary }]}>
         Tippe ein Lebensmittel ein, um es in der Live-Datenbank zu finden. Kamera & Barcode-Scan findest du oben unter „Foto-Logging“.
       </Text>
@@ -2874,6 +3008,39 @@ function FoodSearchAdd() {
                 {f.servingLabel} · {f.protein}g P · {f.fiber}g Ballast. · {f.calories} kcal
               </Text>
             </View>
+            <Pressable
+              onPress={() => {
+                tapFeedback();
+                const alreadySaved = mealFavorites.some(
+                  (fav) => fav.foods.length === 1 && fav.foods[0].foodItemId === f.id,
+                );
+                if (alreadySaved) {
+                  const saved = mealFavorites.find(
+                    (fav) => fav.foods.length === 1 && fav.foods[0].foodItemId === f.id,
+                  );
+                  if (saved) removeMealFavorite(saved.id);
+                } else {
+                  saveMealFavorite({
+                    name: f.name,
+                    mealType: "Snack",
+                    foods: [{ foodItemId: f.id, name: f.name, servings: 1,
+                      protein: f.protein, carbs: f.carbs, fat: f.fat,
+                      fiber: f.fiber, calories: f.calories }],
+                  });
+                }
+              }}
+              hitSlop={8}
+              style={{ paddingHorizontal: 6 }}
+              accessibilityLabel="Favorit speichern / entfernen"
+            >
+              <Feather
+                name="star"
+                size={15}
+                color={mealFavorites.some(
+                  (fav) => fav.foods.length === 1 && fav.foods[0].foodItemId === f.id,
+                ) ? c.ink : c.tertiary}
+              />
+            </Pressable>
             <Pressable
               onPress={() => {
                 tapFeedback();
@@ -2925,21 +3092,116 @@ function FoodSearchAdd() {
         <View style={{ gap: 8, marginTop: 12 }}>
           <Text style={[styles.scanLabel, { color: c.tertiary }]}>AUS LEBENSMITTEL-DATENBANK</Text>
           {external.map((f) => (
-            <ExternalFoodRow key={f.id} food={f} onAdd={() => logExternal(f)} />
+            <ExternalFoodRow
+              key={f.id}
+              food={f}
+              onAdd={() => logExternal(f)}
+              starred={mealFavorites.some(
+                (fav) => fav.foods.length === 1 && fav.foods[0].name === f.name,
+              )}
+              onStar={() => {
+                tapFeedback();
+                const alreadySaved = mealFavorites.find(
+                  (fav) => fav.foods.length === 1 && fav.foods[0].name === f.name,
+                );
+                if (alreadySaved) {
+                  removeMealFavorite(alreadySaved.id);
+                } else {
+                  saveMealFavorite({
+                    name: f.name,
+                    mealType: "Snack",
+                    foods: [{
+                      name: f.name,
+                      servings: 1,
+                      protein: f.protein,
+                      carbs: f.carbs,
+                      fat: f.fat,
+                      fiber: f.fiber,
+                      calories: f.calories,
+                    }],
+                  });
+                }
+              }}
+            />
           ))}
         </View>
       ) : null}
 
-      {loggedToday.length ? (
-        <Callout icon="zap" text={`${loggedToday.length} Lebensmittel heute geloggt · +${loggedToday.reduce((s, f) => s + f.protein, 0)}g Protein — im Score verrechnet. Verwalten im Verlauf.`} />
-      ) : null}
+      {loggedToday.length > 0 && (
+        <View style={{ marginTop: 8, gap: 6 }}>
+          <Text style={[styles.scanLabel, { color: c.tertiary, marginBottom: 2 }]}>HEUTE GELOGGT</Text>
+          {loggedToday.map((f) => {
+            const isSingleFavSaved = mealFavorites.some(
+              (fav) => fav.foods.length === 1 && fav.foods[0].foodItemId === f.foodItemId && fav.foods[0].name === f.name,
+            );
+            return (
+              <View key={f.id} style={[styles.loggedRow, { backgroundColor: c.surfaceSunken }]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.loggedName, { color: c.ink }]} numberOfLines={1}>{f.name}</Text>
+                  <Text style={[styles.loggedMacros, { color: c.tertiary }]}>
+                    {f.mealType} · {f.protein}g P · {f.calories} kcal
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={() => {
+                    tapFeedback();
+                    if (isSingleFavSaved) {
+                      const saved = mealFavorites.find(
+                        (fav) => fav.foods.length === 1 && fav.foods[0].foodItemId === f.foodItemId && fav.foods[0].name === f.name,
+                      );
+                      if (saved) removeMealFavorite(saved.id);
+                    } else {
+                      saveMealFavorite({
+                        name: f.name,
+                        mealType: f.mealType,
+                        foods: [{
+                          foodItemId: f.foodItemId,
+                          name: f.name,
+                          servings: f.servings,
+                          protein: f.protein,
+                          carbs: f.carbs,
+                          fat: f.fat,
+                          fiber: f.fiber,
+                          calories: f.calories,
+                        }],
+                      });
+                    }
+                  }}
+                  hitSlop={8}
+                  accessibilityLabel={isSingleFavSaved ? "Aus Favoriten entfernen" : "Als Favorit speichern"}
+                  style={{ paddingHorizontal: 6 }}
+                >
+                  <Feather name="star" size={16} color={isSingleFavSaved ? c.ink : c.tertiary} />
+                </Pressable>
+              </View>
+            );
+          })}
+          <Callout icon="zap" text={`${loggedToday.length} Lebensmittel heute geloggt · +${loggedToday.reduce((s, f) => s + f.protein, 0)}g Protein — im Score verrechnet.`} />
+        </View>
+      )}
     </FeatureSection>
+    <FavoriteTweakSheet
+      visible={tweakFav !== null}
+      favorite={tweakFav}
+      onClose={() => setTweakFav(null)}
+    />
+    </>
   );
 }
 
 // A single real food/product result row (external source) with macro readout,
 // source + Nutri-Score badges, and an add button.
-function ExternalFoodRow({ food, onAdd }: { food: ExternalFood; onAdd: () => void }) {
+function ExternalFoodRow({
+  food,
+  onAdd,
+  starred = false,
+  onStar,
+}: {
+  food: ExternalFood;
+  onAdd: () => void;
+  starred?: boolean;
+  onStar?: () => void;
+}) {
   const c = useColors();
   return (
     <View style={[styles.loggedRow, { backgroundColor: c.surfaceSunken }]}>
@@ -2963,6 +3225,16 @@ function ExternalFoodRow({ food, onAdd }: { food: ExternalFood; onAdd: () => voi
           ) : null}
         </View>
       </View>
+      {onStar ? (
+        <Pressable
+          onPress={() => { tapFeedback(); onStar(); }}
+          hitSlop={8}
+          style={{ paddingHorizontal: 6 }}
+          accessibilityLabel={starred ? "Aus Favoriten entfernen" : "Als Favorit speichern"}
+        >
+          <Feather name="star" size={16} color={starred ? c.ink : c.tertiary} />
+        </Pressable>
+      ) : null}
       <Pressable
         onPress={onAdd}
         hitSlop={8}
@@ -3083,16 +3355,17 @@ function WeightTracker({ today }: { today: DayMetrics }) {
 
 function HydrationTracker({ today }: { today: DayMetrics }) {
   const c = useColors();
-  const { fuelIntakes, addFuelIntake, removeFuelIntake } = useFoodLoop();
+  const { fuelIntakes, addFuelIntake, removeFuelIntake, healthProfile } = useFoodLoop();
   const todays = fuelIntakes.filter((i) => i.date === today.date && i.kind === "hydration");
-  const pct = Math.min(100, Math.round((today.hydration / 2.5) * 100));
+  const waterGoalL = healthProfile.nutrition.waterGoalL > 0 ? healthProfile.nutrition.waterGoalL : 2.5;
+  const pct = Math.min(100, Math.round((today.hydration / waterGoalL) * 100));
 
   return (
     <FeatureSection
       icon="droplet"
       title="Hydration"
       tag="LIVE"
-      summary={`${today.hydration.toFixed(1)} / 2,5 L · ${pct}%`}
+      summary={`${today.hydration.toFixed(1)} / ${waterGoalL.toFixed(1).replace(".", ",")} L · ${pct}%`}
     >
       <View style={{ marginBottom: 12 }}>
         <ProgressBar value={pct} color={c.g1} />
@@ -3643,8 +3916,9 @@ function MealPlanner({
   planDayLabel?: string;
 }) {
   const c = useColors();
-  const { logMeal, addMealPlanLog, mealFavorites, logMealFavorite, removeMealFavorite } = useFoodLoop();
+  const { logMeal, addMealPlanLog, mealFavorites, removeMealFavorite } = useFoodLoop();
   const [mode, setMode] = useState("tag");
+  const [tweakFav, setTweakFav] = React.useState<MealFavorite | null>(null);
   const dayDate = planDate ?? today.date;
   // Adopting a plan meal: keep the existing logMeal (score input) AND record a
   // MealPlanLog so the Fuel Verlauf can explain it came from the plan. The
@@ -3771,7 +4045,7 @@ function MealPlanner({
                 </View>
                 <View style={styles.favActions}>
                   <Pressable
-                    onPress={() => { tapFeedback(); logMealFavorite(fav.id); }}
+                    onPress={() => { tapFeedback(); setTweakFav(fav); }}
                     style={({ pressed }) => [styles.libBtn, { backgroundColor: c.ink, borderColor: c.ink, opacity: pressed ? 0.8 : 1 }]}
                   >
                     <Feather name="plus" size={13} color="#fff" />
@@ -3791,6 +4065,11 @@ function MealPlanner({
         </Text>
       )}
     </FeatureSection>
+    <FavoriteTweakSheet
+      visible={tweakFav !== null}
+      favorite={tweakFav}
+      onClose={() => setTweakFav(null)}
+    />
     </>
   );
 }
@@ -5351,6 +5630,349 @@ function sparkValue(pk: PillarKey, d: DayMetrics): number {
       return clamp(((5 - d.stress) / 4) * 100);
   }
 }
+
+// ============================================================
+// NutritionGoalsSheet — "Ziele anpassen" modal for Fuel pillar
+// ============================================================
+function NutritionGoalsSheet({
+  visible,
+  healthProfile,
+  onSave,
+  onClose,
+}: {
+  visible: boolean;
+  healthProfile: HealthProfile;
+  onSave: (patch: { proteinTarget: number; calorieTarget: number; waterGoalL: number }) => void;
+  onClose: () => void;
+}) {
+  const c = useColors();
+  const [protein, setProtein] = React.useState(String(healthProfile.nutrition.proteinTarget));
+  const [calories, setCalories] = React.useState(String(healthProfile.nutrition.calorieTarget));
+  const [water, setWater] = React.useState(String(healthProfile.nutrition.waterGoalL));
+
+  // Sync inputs when the profile changes externally.
+  React.useEffect(() => {
+    if (visible) {
+      setProtein(String(healthProfile.nutrition.proteinTarget));
+      setCalories(String(healthProfile.nutrition.calorieTarget));
+      setWater(String(healthProfile.nutrition.waterGoalL));
+    }
+  }, [visible, healthProfile.nutrition.proteinTarget, healthProfile.nutrition.calorieTarget, healthProfile.nutrition.waterGoalL]);
+
+  const handleSave = () => {
+    const p = Math.max(0, Math.round(parseFloat(protein) || healthProfile.nutrition.proteinTarget));
+    const cal = Math.max(0, Math.round(parseFloat(calories) || healthProfile.nutrition.calorieTarget));
+    const w = Math.max(0, parseFloat(water) || healthProfile.nutrition.waterGoalL);
+    onSave({ proteinTarget: p, calorieTarget: cal, waterGoalL: Math.round(w * 10) / 10 });
+  };
+
+  return (
+    <Modal
+      visible={visible}
+      animationType="slide"
+      transparent
+      onRequestClose={onClose}
+    >
+      <Pressable style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.4)" }} onPress={onClose} />
+      <View style={{ backgroundColor: c.background, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 24, paddingBottom: 40 }}>
+        <View style={[styles.sheetHandle, { backgroundColor: c.border }]} />
+        <View style={[styles.sheetHeader, { borderBottomColor: c.border, paddingHorizontal: 0, marginBottom: 20 }]}>
+          <Text style={{ fontFamily: "Inter_700Bold", fontSize: 18, color: c.ink, letterSpacing: -0.3 }}>Ziele anpassen</Text>
+          <Pressable onPress={onClose} hitSlop={12}>
+            <Feather name="x" size={20} color={c.secondary} />
+          </Pressable>
+        </View>
+
+        <View style={{ gap: 16 }}>
+          <View style={{ gap: 6 }}>
+            <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.secondary }}>Protein-Ziel (g / Tag)</Text>
+            <View style={[styles.searchBox, { backgroundColor: c.surface, borderColor: c.border }]}>
+              <TextInput
+                value={protein}
+                onChangeText={setProtein}
+                keyboardType="numeric"
+                placeholder="130"
+                placeholderTextColor={c.tertiary}
+                style={[styles.searchInput, { color: c.ink }]}
+              />
+              <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.tertiary }}>g</Text>
+            </View>
+          </View>
+
+          <View style={{ gap: 6 }}>
+            <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.secondary }}>Kalorien-Ziel (kcal / Tag)</Text>
+            <View style={[styles.searchBox, { backgroundColor: c.surface, borderColor: c.border }]}>
+              <TextInput
+                value={calories}
+                onChangeText={setCalories}
+                keyboardType="numeric"
+                placeholder="2250"
+                placeholderTextColor={c.tertiary}
+                style={[styles.searchInput, { color: c.ink }]}
+              />
+              <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.tertiary }}>kcal</Text>
+            </View>
+          </View>
+
+          <View style={{ gap: 6 }}>
+            <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.secondary }}>Hydrationsziel (L / Tag)</Text>
+            <View style={[styles.searchBox, { backgroundColor: c.surface, borderColor: c.border }]}>
+              <TextInput
+                value={water}
+                onChangeText={setWater}
+                keyboardType="decimal-pad"
+                placeholder="2.5"
+                placeholderTextColor={c.tertiary}
+                style={[styles.searchInput, { color: c.ink }]}
+              />
+              <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.tertiary }}>L</Text>
+            </View>
+          </View>
+        </View>
+
+        <Pressable
+          onPress={() => { tapFeedback(); handleSave(); }}
+          style={({ pressed }) => ({
+            backgroundColor: c.ink,
+            borderRadius: 14,
+            paddingVertical: 15,
+            alignItems: "center" as const,
+            marginTop: 24,
+            opacity: pressed ? 0.85 : 1,
+          })}
+        >
+          <Text style={{ fontFamily: "Inter_700Bold", fontSize: 15, color: c.primaryForeground }}>Speichern</Text>
+        </Pressable>
+      </View>
+    </Modal>
+  );
+}
+
+// ============================================================
+// FavoriteTweakSheet — pre-filled edit sheet for re-logging a favourite.
+// The original favourite is never mutated. On confirm a new FoodLog per food
+// item is created (with a fresh id and today's date) via addFoodLog.
+// ============================================================
+const MEAL_TYPES: MealFavorite["mealType"][] = ["Frühstück", "Mittag", "Abend", "Snack"];
+
+function FavoriteTweakSheet({
+  visible,
+  favorite,
+  onClose,
+}: {
+  visible: boolean;
+  favorite: MealFavorite | null;
+  onClose: () => void;
+}) {
+  const c = useColors();
+  const { addFoodLog } = useFoodLoop();
+
+  const [mealType, setMealType] = React.useState<MealFavorite["mealType"]>("Snack");
+  const [servingsMap, setServingsMap] = React.useState<Record<number, number>>({});
+  // macroOverride: per-food, per-key string overrides; undefined = use scaled value
+  const [macroOverride, setMacroOverride] = React.useState<
+    Record<number, { protein?: string; calories?: string; carbs?: string; fat?: string; fiber?: string }>
+  >({});
+
+  React.useEffect(() => {
+    if (favorite) {
+      setMealType(favorite.mealType);
+      const map: Record<number, number> = {};
+      favorite.foods.forEach((_, i) => { map[i] = 1; });
+      setServingsMap(map);
+      setMacroOverride({});
+    }
+  }, [favorite]);
+
+  if (!favorite) return null;
+
+  const scaledFoods = favorite.foods.map((food, i) => {
+    const s = servingsMap[i] ?? 1;
+    const base = {
+      scaledServings: s,
+      scaledProtein: Math.round(food.protein * food.servings * s),
+      scaledCalories: Math.round(food.calories * food.servings * s),
+      scaledFiber: Math.round(food.fiber * food.servings * s * 10) / 10,
+      scaledCarbs: Math.round(food.carbs * food.servings * s),
+      scaledFat: Math.round(food.fat * food.servings * s),
+    };
+    const ov = macroOverride[i] ?? {};
+    return {
+      ...food,
+      ...base,
+      scaledProtein: ov.protein !== undefined ? (parseFloat(ov.protein) || base.scaledProtein) : base.scaledProtein,
+      scaledCalories: ov.calories !== undefined ? (parseFloat(ov.calories) || base.scaledCalories) : base.scaledCalories,
+      scaledCarbs: ov.carbs !== undefined ? (parseFloat(ov.carbs) || base.scaledCarbs) : base.scaledCarbs,
+      scaledFat: ov.fat !== undefined ? (parseFloat(ov.fat) || base.scaledFat) : base.scaledFat,
+      scaledFiber: ov.fiber !== undefined ? (parseFloat(ov.fiber) || base.scaledFiber) : base.scaledFiber,
+      // Keep raw string for TextInput controlled state
+      ovProtein: ov.protein ?? String(base.scaledProtein),
+      ovCalories: ov.calories ?? String(base.scaledCalories),
+      ovCarbs: ov.carbs ?? String(base.scaledCarbs),
+      ovFat: ov.fat ?? String(base.scaledFat),
+      ovFiber: ov.fiber ?? String(base.scaledFiber),
+    };
+  });
+  const totalProtein = scaledFoods.reduce((s, f) => s + Math.round(f.scaledProtein), 0);
+  const totalCalories = scaledFoods.reduce((s, f) => s + Math.round(f.scaledCalories), 0);
+
+  const setOverride = (i: number, key: "protein"|"calories"|"carbs"|"fat"|"fiber", val: string) => {
+    setMacroOverride((m) => ({ ...m, [i]: { ...(m[i] ?? {}), [key]: val } }));
+  };
+
+  const handleLog = () => {
+    tapFeedback();
+    const now = Date.now();
+    scaledFoods.forEach((food, i) => {
+      addFoodLog({
+        foodItemId: food.foodItemId,
+        name: food.name,
+        mealType,
+        servings: food.scaledServings * food.servings,
+        protein: Math.round(food.scaledProtein),
+        carbs: Math.round(food.scaledCarbs),
+        fat: Math.round(food.scaledFat),
+        fiber: Math.round(food.scaledFiber * 10) / 10,
+        calories: Math.round(food.scaledCalories),
+        source: "favorite",
+      });
+      void i; void now;
+    });
+    onClose();
+  };
+
+  return (
+    <Modal
+      visible={visible}
+      animationType="slide"
+      transparent
+      onRequestClose={onClose}
+    >
+      <Pressable style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.4)" }} onPress={onClose} />
+      <View style={{ backgroundColor: c.background, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 24, paddingBottom: 40, maxHeight: "75%" }}>
+        <View style={[styles.sheetHandle, { backgroundColor: c.border }]} />
+        <View style={[styles.sheetHeader, { borderBottomColor: c.border, paddingHorizontal: 0, marginBottom: 16 }]}>
+          <Text style={{ fontFamily: "Inter_700Bold", fontSize: 18, color: c.ink, letterSpacing: -0.3 }} numberOfLines={1}>
+            {favorite.name}
+          </Text>
+          <Pressable onPress={onClose} hitSlop={12}>
+            <Feather name="x" size={20} color={c.secondary} />
+          </Pressable>
+        </View>
+
+        <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 320 }}>
+          {/* Meal type selector */}
+          <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: c.tertiary, marginBottom: 8, letterSpacing: 0.4 }}>MAHLZEIT-TYP</Text>
+          <View style={{ flexDirection: "row", gap: 8, marginBottom: 20, flexWrap: "wrap" }}>
+            {MEAL_TYPES.map((mt) => (
+              <Pressable
+                key={mt}
+                onPress={() => { tapFeedback(); setMealType(mt); }}
+                style={({ pressed }) => ({
+                  paddingHorizontal: 14,
+                  paddingVertical: 8,
+                  borderRadius: 10,
+                  borderWidth: 1,
+                  borderColor: mealType === mt ? c.ink : c.border,
+                  backgroundColor: mealType === mt ? c.ink : c.surface,
+                  opacity: pressed ? 0.7 : 1,
+                })}
+              >
+                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: mealType === mt ? c.primaryForeground : c.secondary }}>
+                  {mt}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+
+          {/* Per-food servings adjuster + direct macro edit */}
+          <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: c.tertiary, marginBottom: 8, letterSpacing: 0.4 }}>PORTIONEN & MAKROS</Text>
+          {scaledFoods.map((food, i) => (
+            <View key={i} style={{ marginBottom: 10, backgroundColor: c.surfaceSunken, borderRadius: 12, overflow: "hidden" }}>
+              {/* Serving row */}
+              <View style={[styles.loggedRow, { backgroundColor: "transparent" }]}>
+                <Text style={[styles.loggedName, { color: c.ink, flex: 1 }]} numberOfLines={1}>{food.name}</Text>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                  <Pressable
+                    onPress={() => {
+                      tapFeedback();
+                      setServingsMap((m) => ({ ...m, [i]: Math.max(0.5, (m[i] ?? 1) - 0.5) }));
+                      setMacroOverride((m) => { const n = { ...m }; delete n[i]; return n; });
+                    }}
+                    hitSlop={8}
+                    style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center" }}
+                  >
+                    <Feather name="minus" size={12} color={c.ink} />
+                  </Pressable>
+                  <Text style={{ fontFamily: "Inter_700Bold", fontSize: 14, color: c.ink, minWidth: 24, textAlign: "center" }}>
+                    {(servingsMap[i] ?? 1).toString().replace(".", ",")}x
+                  </Text>
+                  <Pressable
+                    onPress={() => {
+                      tapFeedback();
+                      setServingsMap((m) => ({ ...m, [i]: (m[i] ?? 1) + 0.5 }));
+                      setMacroOverride((m) => { const n = { ...m }; delete n[i]; return n; });
+                    }}
+                    hitSlop={8}
+                    style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center" }}
+                  >
+                    <Feather name="plus" size={12} color={c.ink} />
+                  </Pressable>
+                </View>
+              </View>
+              {/* Macro edit row */}
+              <View style={{ flexDirection: "row", gap: 6, paddingHorizontal: 12, paddingBottom: 10 }}>
+                {([ ["P", "protein", food.ovProtein], ["kcal", "calories", food.ovCalories],
+                    ["K", "carbs", food.ovCarbs], ["F", "fat", food.ovFat], ["Bal", "fiber", food.ovFiber],
+                ] as const).map(([label, key, val]) => (
+                  <View key={key} style={{ flex: 1, alignItems: "center", gap: 2 }}>
+                    <Text style={{ fontFamily: "Inter_500Medium", fontSize: 9, color: c.tertiary }}>{label}</Text>
+                    <View style={{ borderWidth: 1, borderColor: c.border, borderRadius: 8, paddingHorizontal: 4, paddingVertical: 3, width: "100%", alignItems: "center" }}>
+                      <TextInput
+                        value={val}
+                        onChangeText={(t) => setOverride(i, key as "protein"|"calories"|"carbs"|"fat"|"fiber", t)}
+                        keyboardType="decimal-pad"
+                        style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: c.ink, width: "100%", textAlign: "center", padding: 0 }}
+                        selectTextOnFocus
+                      />
+                    </View>
+                  </View>
+                ))}
+              </View>
+            </View>
+          ))}
+        </ScrollView>
+
+        {/* Totals + confirm */}
+        <View style={{ marginTop: 16, gap: 12 }}>
+          <View style={{ flexDirection: "row", justifyContent: "center", gap: 20 }}>
+            <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.secondary }}>
+              <Text style={{ fontFamily: "Inter_700Bold", color: c.ink }}>{totalProtein}g</Text> Protein
+            </Text>
+            <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.secondary }}>
+              <Text style={{ fontFamily: "Inter_700Bold", color: c.ink }}>{totalCalories}</Text> kcal
+            </Text>
+          </View>
+          <Pressable
+            onPress={handleLog}
+            style={({ pressed }) => ({
+              backgroundColor: c.ink,
+              borderRadius: 14,
+              paddingVertical: 15,
+              alignItems: "center" as const,
+              opacity: pressed ? 0.85 : 1,
+            })}
+          >
+            <Text style={{ fontFamily: "Inter_700Bold", fontSize: 15, color: c.primaryForeground }}>
+              Jetzt loggen
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
 
 const styles = StyleSheet.create({
   overviewHero: {

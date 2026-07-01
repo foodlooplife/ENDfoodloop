@@ -637,6 +637,11 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     hidden: [],
   });
 
+  // Declared here (before the `today` memo) so profile targets are readable
+  // within the same render cycle.
+  const [healthProfile, setHealthProfile] =
+    useState<HealthProfile>(demoHealthProfile);
+
   // Today's metrics = generated baseline, overridden by the subjective check-in
   // and augmented by meals logged today (Foto-Logging). The score is genuinely
   // recomputed from these inputs — both are daily hooks that move the
@@ -644,6 +649,15 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const today = useMemo<DayMetrics>(() => {
     const base = baseHistory[baseHistory.length - 1];
     let day: DayMetrics = base;
+
+    // Apply user-personalised nutrition targets from the health profile.
+    // This lets "Ziele anpassen" changes flow into the Fuel pillar score
+    // (protein ratio, calorie deviation) without touching the score formula.
+    day = {
+      ...day,
+      proteinTarget: healthProfile.nutrition.proteinTarget,
+      calorieTarget: healthProfile.nutrition.calorieTarget,
+    };
     // Only apply a check-in that belongs to today's date (auto-expires on rollover).
     if (checkin && checkin.date === base.date) {
       day = {
@@ -685,6 +699,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     return day;
   }, [
     baseHistory,
+    healthProfile,
     checkin,
     loggedMeals,
     foodLogs,
@@ -707,8 +722,6 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   );
 
   const [profile, setProfile] = useState<UserProfile>(annaProfile);
-  const [healthProfile, setHealthProfile] =
-    useState<HealthProfile>(demoHealthProfile);
   const [account, setAccountState] = useState<Account | null>(null);
   const [consents, setConsents] = useState<ConsentBlock[]>(defaultConsents);
   const [sources, setSources] = useState<DataSource[]>(defaultSources);

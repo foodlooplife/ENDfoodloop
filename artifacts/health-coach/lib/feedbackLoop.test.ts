@@ -698,3 +698,93 @@ test("the carried-over action does not double-count as a same-day action on N+1"
   // ONLY in history and is never re-applied a second time.
   assert.deepEqual(appliedOnNext, dayNext);
 });
+
+// ---- Favourite re-log → Fuel score regression test (#52) ----
+//
+// Simulates what `logMealFavorite` does in context: a saved MealFavorite is
+// converted to FoodLog entries (one per food) and folded into the day via
+// `applyActionsToDay`. This test pins the end-to-end path from favourite →
+// `foodLogs` → `applyActionsToDay` → `computeScore`, confirming that re-logging
+// a favourite genuinely raises the Fuel pillar score vs. the no-meal baseline.
+
+test("re-logging a favourite meal via foodLogs raises the Fuel pillar score", () => {
+  // Simulate a saved favourite (e.g. "Post-Workout Shake"):
+  // 1 serving = 40g protein, 5g fiber, 350 kcal.
+  // logMealFavorite converts each MealFavoriteFood into a FoodLog dated today.
+  const favoriteFoodLog: import("./types").FoodLog = {
+    id: "fav_relog_1",
+    date: TODAY,
+    foodItemId: "fav_item_1",
+    name: "Post-Workout Shake",
+    mealType: "Snack",
+    servings: 1,
+    protein: 40,
+    carbs: 20,
+    fat: 8,
+    fiber: 5,
+    calories: 350,
+    source: "favorite",
+    at: 0,
+  };
+
+  const base = baseDay();
+  const hist = priorHistory();
+
+  const baseScore = computeScore(applyActionsToDay(base, {}), hist);
+  const withFav = computeScore(
+    applyActionsToDay(base, { foodLogs: [favoriteFoodLog] }),
+    hist,
+  );
+
+  assert.ok(
+    withFav.pillars.fuel.score > baseScore.pillars.fuel.score,
+    `Fuel score must rise after re-logging a favourite: ${baseScore.pillars.fuel.score} -> ${withFav.pillars.fuel.score}`,
+  );
+  assert.ok(
+    withFav.total > baseScore.total,
+    `Total score must rise after re-logging a favourite: ${baseScore.total} -> ${withFav.total}`,
+  );
+});
+
+test("multiple re-logged favourite foods accumulate correctly in Fuel macros", () => {
+  const TODAY_DATE = TODAY;
+  // Simulate a 2-food favourite (e.g. "Chicken Bowl").
+  const food1: import("./types").FoodLog = {
+    id: "fav_f1",
+    date: TODAY_DATE,
+    name: "Grilled Chicken",
+    mealType: "Mittag",
+    servings: 1,
+    protein: 35,
+    carbs: 0,
+    fat: 5,
+    fiber: 0,
+    calories: 185,
+    source: "favorite",
+    at: 0,
+  };
+  const food2: import("./types").FoodLog = {
+    id: "fav_f2",
+    date: TODAY_DATE,
+    name: "Brown Rice",
+    mealType: "Mittag",
+    servings: 1,
+    protein: 5,
+    carbs: 45,
+    fat: 2,
+    fiber: 3,
+    calories: 218,
+    source: "favorite",
+    at: 1,
+  };
+
+  const base = baseDay();
+  const out = applyActionsToDay(base, { foodLogs: [food1, food2] });
+
+  assert.equal(out.protein, base.protein + 40, "both foods' protein must accumulate");
+  assert.equal(out.fiber, base.fiber + 3, "both foods' fiber must accumulate");
+  assert.equal(out.calories, base.calories + 403, "both foods' calories must accumulate");
+  // Move/Recover/Mind inputs must be untouched.
+  assert.equal(out.trainingLoad, base.trainingLoad);
+  assert.equal(out.breathworkDone, base.breathworkDone);
+});
