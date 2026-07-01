@@ -94,7 +94,7 @@ const QUICK_LOOP_ACTIONS: QuickAction[] = [
   { id: "weight", icon: "bar-chart-2", label: "Gewicht", route: "/pillar/recover?tab=track" },
   { id: "supps", icon: "plus-circle", label: "Supplement", route: "/pillar/fuel?tab=library" },
   { id: "community", icon: "users", label: "Community", route: "/(tabs)/discover" },
-  { id: "goals", icon: "target", label: "Ziele", route: "/(tabs)/profile" },
+  { id: "goals", icon: "target", label: "Ziele", route: "/profile" },
 ];
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -445,7 +445,7 @@ export default function HomeScreen() {
               <Feather name="message-circle" size={17} color={c.ink} />
             </Pressable>
             <Pressable
-              onPress={() => navigate("/(tabs)/profile")}
+              onPress={() => navigate("/profile")}
               onPressIn={tapFeedback}
               accessibilityRole="button"
               accessibilityLabel="Profil öffnen"

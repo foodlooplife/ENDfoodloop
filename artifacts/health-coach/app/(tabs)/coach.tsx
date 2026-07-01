@@ -801,7 +801,7 @@ export default function CoachScreen() {
                   Im kostenlosen Plan hast du {FREE_COACH_LIMIT} Coach-Nachrichten pro Woche. Upgrade auf Athlete für unbegrenzte Anfragen, Coaching-Rollen und wöchentliche Reviews.
                 </Text>
                 <Pressable
-                  onPress={() => { tapFeedback(); router.push("/(tabs)/profile" as any); }}
+                  onPress={() => { tapFeedback(); router.push("/profile"); }}
                   style={({ pressed }) => [{
                     marginTop: 4,
                     backgroundColor: c.ink,

@@ -255,7 +255,7 @@ function ConsentSheet({
             <Pressable
               onPress={() => {
                 onClose();
-                router.push("/(tabs)/profile");
+                router.push("/profile");
               }}
               style={styles.sheetLink}
             >

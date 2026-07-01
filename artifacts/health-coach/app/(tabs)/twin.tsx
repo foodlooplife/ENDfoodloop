@@ -1136,7 +1136,7 @@ function HomeTab({
       {/* 1a — Profile completeness hint: shown only when body data is sparse */}
       {(healthProfile.body.bodyFatPct == null || healthProfile.body.muscleMassKg == null) && (
         <Pressable
-          onPress={() => { tapFeedback(); router.push("/(tabs)/profile" as any); }}
+          onPress={() => { tapFeedback(); router.push("/profile"); }}
           style={({ pressed }) => ({
             flexDirection: "row",
             alignItems: "center",

@@ -209,7 +209,6 @@ function ClassicTabLayout() {
         }}
       />
       <Tabs.Screen name="coach" options={{ href: null }} />
-      <Tabs.Screen name="profile" options={{ href: null }} />
       <Tabs.Screen name="pillars" options={{ href: null }} />
       <Tabs.Screen name="community" options={{ href: null }} />
     </Tabs>
