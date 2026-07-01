@@ -30,6 +30,9 @@
       "postcss": ">=8.5.10",
       "uuid": ">=11.1.1",
       "js-yaml": ">=4.2.0"
+    },
+    "patchedDependencies": {
+      "@expo/plist@0.4.9": "patches/@expo__plist@0.4.9.patch"
     }
   }
 }

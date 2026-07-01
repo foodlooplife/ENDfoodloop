@@ -79,7 +79,7 @@ overrides:
 
 patchedDependencies:
   '@expo/plist@0.4.9':
-    hash: ec148dd9435db069fbe8da7b1eec0c2474b33333723278aab0d8af6987f1efec
+    hash: 008c07253906f5d20042860fff538d483fc10b8091fada26014346e91f50f23c
     path: patches/@expo__plist@0.4.9.patch
 
 importers:
@@ -428,6 +428,9 @@ importers:
       '@react-navigation/bottom-tabs':
         specifier: ^7.18.3
         version: 7.18.3(@react-navigation/native@7.3.4(react-native@0.81.5(@babel/core@7.29.7)(@types/react@19.1.17)(react@19.1.0))(react@19.1.0))(react-native-safe-area-context@5.6.2(react-native@0.81.5(@babel/core@7.29.7)(@types/react@19.1.17)(react@19.1.0))(react@19.1.0))(react-native-screens@4.16.0(react-native@0.81.5(@babel/core@7.29.7)(@types/react@19.1.17)(react@19.1.0))(react@19.1.0))(react-native@0.81.5(@babel/core@7.29.7)(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
+      expo:
+        specifier: ~54.0.35
+        version: 54.0.35(@babel/core@7.29.7)(@expo/metro-runtime@6.1.2)(expo-router@6.0.24)(react-native@0.81.5(@babel/core@7.29.7)(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)(typescript@5.9.3)
       expo-asset:
         specifier: ~12.0.13
         version: 12.0.13(expo@54.0.35)(react-native@0.81.5(@babel/core@7.29.7)(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)(typescript@5.9.3)
@@ -470,6 +473,12 @@ importers:
       expo-three:
         specifier: ^8.0.0
         version: 8.0.0(9b72a2701de47f7d203f535b2e77efec)
+      react:
+        specifier: 19.1.0
+        version: 19.1.0
+      react-native:
+        specifier: 0.81.5
+        version: 0.81.5(@babel/core@7.29.7)(@types/react@19.1.17)(react@19.1.0)
       react-native-health:
         specifier: 1.19.0
         version: 1.19.0(react-native@0.81.5(@babel/core@7.29.7)(@types/react@19.1.17)(react@19.1.0))
@@ -543,9 +552,6 @@ importers:
       babel-plugin-react-compiler:
         specifier: ^19.0.0-beta-e993439-20250117
         version: 19.0.0-beta-ebf51a3-20250411
-      expo:
-        specifier: ~54.0.27
-        version: 54.0.35(@babel/core@7.29.7)(@expo/metro-runtime@6.1.2)(expo-router@6.0.24)(react-native@0.81.5(@babel/core@7.29.7)(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)(typescript@5.9.3)
       expo-auth-session:
         specifier: ~7.0.11
         version: 7.0.11(expo@54.0.35)(react-native@0.81.5(@babel/core@7.29.7)(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
@@ -600,15 +606,9 @@ importers:
       expo-web-browser:
         specifier: ~15.0.10
         version: 15.0.11(expo@54.0.35)(react-native@0.81.5(@babel/core@7.29.7)(@types/react@19.1.17)(react@19.1.0))
-      react:
-        specifier: 19.1.0
-        version: 19.1.0
       react-dom:
         specifier: 19.1.0
         version: 19.1.0(react@19.1.0)
-      react-native:
-        specifier: 0.81.5
-        version: 0.81.5(@babel/core@7.29.7)(@types/react@19.1.17)(react@19.1.0)
       react-native-gesture-handler:
         specifier: ~2.28.0
         version: 2.28.0(react-native@0.81.5(@babel/core@7.29.7)(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
@@ -9447,7 +9447,7 @@ snapshots:
       '@expo/metro-config': 54.0.16(expo@54.0.35)
       '@expo/osascript': 2.6.0
       '@expo/package-manager': 1.12.1
-      '@expo/plist': 0.4.9(patch_hash=ec148dd9435db069fbe8da7b1eec0c2474b33333723278aab0d8af6987f1efec)
+      '@expo/plist': 0.4.9(patch_hash=008c07253906f5d20042860fff538d483fc10b8091fada26014346e91f50f23c)
       '@expo/prebuild-config': 54.0.8(expo@54.0.35)(typescript@5.9.3)
       '@expo/schema-utils': 0.1.8
       '@expo/spawn-async': 1.8.0
@@ -9523,7 +9523,7 @@ snapshots:
       '@expo/metro-config': 54.0.16(expo@54.0.35)
       '@expo/osascript': 2.6.0
       '@expo/package-manager': 1.12.1
-      '@expo/plist': 0.4.9(patch_hash=ec148dd9435db069fbe8da7b1eec0c2474b33333723278aab0d8af6987f1efec)
+      '@expo/plist': 0.4.9(patch_hash=008c07253906f5d20042860fff538d483fc10b8091fada26014346e91f50f23c)
       '@expo/prebuild-config': 54.0.8(expo@54.0.35)(typescript@5.9.3)
       '@expo/schema-utils': 0.1.8
       '@expo/spawn-async': 1.8.0
@@ -9593,7 +9593,7 @@ snapshots:
     dependencies:
       '@expo/config-types': 54.0.10
       '@expo/json-file': 10.0.16
-      '@expo/plist': 0.4.9(patch_hash=ec148dd9435db069fbe8da7b1eec0c2474b33333723278aab0d8af6987f1efec)
+      '@expo/plist': 0.4.9(patch_hash=008c07253906f5d20042860fff538d483fc10b8091fada26014346e91f50f23c)
       '@expo/sdk-runtime-versions': 1.0.0
       chalk: 4.1.2
       debug: 4.4.3
@@ -9869,7 +9869,7 @@ snapshots:
       base64-js: 1.5.1
       xmlbuilder: 14.0.0
 
-  '@expo/plist@0.4.9(patch_hash=ec148dd9435db069fbe8da7b1eec0c2474b33333723278aab0d8af6987f1efec)':
+  '@expo/plist@0.4.9(patch_hash=008c07253906f5d20042860fff538d483fc10b8091fada26014346e91f50f23c)':
     dependencies:
       '@xmldom/xmldom': 0.9.10
       base64-js: 1.5.1

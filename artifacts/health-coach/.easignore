@@ -1,0 +1,15 @@
+# Exclude large attached_assets (PDFs, screenshots, etc.)
+../../attached_assets/
+
+# Exclude other artifacts that aren't health-coach
+../../artifacts/admin-dashboard/
+../../artifacts/partner-dashboards/
+../../artifacts/api-server/
+../../artifacts/mockup-sandbox/
+
+# Exclude local state
+../../.local/
+../../.agents/
+
+# Exclude test output and non-essential lib files
+../../scripts/

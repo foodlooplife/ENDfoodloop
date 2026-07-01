@@ -1,7 +1,9 @@
 diff --git a/build/parse.js b/build/parse.js
+index 572d7f8e6c005a105de5d016befee35f834b1a59..f12b97d42a344337bde893f6c943c2dab0e34cf6 100644
 --- a/build/parse.js
 +++ b/build/parse.js
-@@ -67,6 +67,6 @@
+@@ -66,7 +66,7 @@ function isEmptyNode(node) {
+  */
  function parse(xml) {
      // prevent the parser from logging non-fatal errors
 -    const doc = new xmldom_1.DOMParser({ errorHandler() { } }).parseFromString(xml);
