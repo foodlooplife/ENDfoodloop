@@ -298,6 +298,8 @@ export async function runAppMigrations(
     );
     const applied = new Set(rows.map((r) => r.id));
 
+    const failed: string[] = [];
+
     for (const migration of MIGRATIONS) {
       if (applied.has(migration.id)) {
         log.debug({ migrationId: migration.id }, "Migration already applied — skipping");
@@ -316,18 +318,29 @@ export async function runAppMigrations(
         log.info({ migrationId: migration.id }, "Migration applied successfully");
       } catch (err) {
         await client.query("ROLLBACK");
-        throw err;
+        log.error(
+          { err, migrationId: migration.id },
+          "Migration failed — skipping and continuing with remaining migrations",
+        );
+        failed.push(migration.id);
       }
     }
 
-    log.info(
-      { total: MIGRATIONS.length, pending: MIGRATIONS.length - applied.size },
-      "Schema migration check complete",
-    );
+    if (failed.length > 0) {
+      log.error(
+        { failed },
+        `Schema migration completed with ${failed.length} failure(s) — server will continue but some features may be unavailable`,
+      );
+    } else {
+      log.info(
+        { total: MIGRATIONS.length, pending: MIGRATIONS.length - applied.size },
+        "Schema migration check complete",
+      );
+    }
   } catch (err) {
     log.error(
       { err },
-      "Schema migration failed — server will continue but some features may be unavailable",
+      "Schema migration bootstrap failed — server will continue but some features may be unavailable",
     );
   } finally {
     client.release();
