@@ -473,6 +473,53 @@ export function buildLifeScoreSeries(
   return series;
 }
 
+/**
+ * Per-day sub-score series for sparklines in the Life Score trend chart.
+ * Mirrors `buildLifeScoreSeries` but surfaces the three sub-score values
+ * individually so the trend chart can render each as a separate sparkline.
+ * Same history contract: `history` ends with today; `window` caps the output.
+ */
+export function buildSubScoreSeries(
+  history: DayMetrics[],
+  signals: LifeScoreSignals,
+  window: number,
+): { date: string; consistency: number; lifestyle: number; social: number }[] {
+  const series: { date: string; consistency: number; lifestyle: number; social: number }[] = [];
+  const start = Math.max(0, history.length - window);
+  const ambientSignals: LifeScoreSignals = {
+    joinedGroups: 0,
+    buddyConnections: 0,
+    joinedChallenges: 0,
+    eventRSVPs: 0,
+    likedPosts: 0,
+    bookings: 0,
+    communityReach: signals.communityReach,
+    checkinToday: false,
+    loggedActionsToday: 0,
+  };
+  for (let i = start; i < history.length; i++) {
+    const isLast = i === history.length - 1;
+    const day = history[i];
+    const upto = history.slice(0, i + 1);
+    const s = isLast ? signals : ambientSignals;
+    const consistency = computeConsistency(
+      upto,
+      isLast
+        ? { checkinToday: signals.checkinToday, loggedActionsToday: signals.loggedActionsToday }
+        : {},
+    );
+    const social = computeSocial(s);
+    const lifestyle = computeLifestyle(upto);
+    series.push({
+      date: day.date,
+      consistency: consistency.score,
+      lifestyle: lifestyle.score,
+      social: social.score,
+    });
+  }
+  return series;
+}
+
 /** Sum of nearby community members — the ambient social reach (stable demo). */
 export function communityReachOf(
   groups: { communityMembers: number }[],

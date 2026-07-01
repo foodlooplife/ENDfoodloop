@@ -12,6 +12,7 @@ import {
   formatLabValue,
   isImprovement,
   LAB_CHART_DIMS,
+  LabAttribution,
   metricInfluence,
 } from "@/lib/labTimeline";
 import { LabMetric } from "@/lib/types";
@@ -31,7 +32,13 @@ const H = LAB_CHART_DIMS.height;
  * window toggle (30/90 days) and a Min/Ø/Max + trend readout. Strictly
  * grayscale; hierarchy via shade + weight only.
  */
-export function LabMetricCard({ metric }: { metric: LabMetric }) {
+export function LabMetricCard({
+  metric,
+  attribution,
+}: {
+  metric: LabMetric;
+  attribution?: LabAttribution | null;
+}) {
   const c = useColors();
   const [win, setWin] = useState<number>(90);
   const [width, setWidth] = useState(0);
@@ -156,6 +163,16 @@ export function LabMetricCard({ metric }: { metric: LabMetric }) {
         </View>
       </View>
 
+      {/* today's action attribution line */}
+      {attribution ? (
+        <View style={[styles.attribution, { backgroundColor: c.surfaceSunken }]}>
+          <Feather name={attribution.icon as Feat} size={12} color={c.secondary} />
+          <Text style={[styles.attributionText, { color: c.secondary }]}>
+            {attribution.label}
+          </Text>
+        </View>
+      ) : null}
+
       {/* what moves this value → routes to the driving pillar */}
       {influence ? (
         <Pressable
@@ -230,6 +247,15 @@ const styles = StyleSheet.create({
   statValue: { fontFamily: "Inter_700Bold", fontSize: 15, color: "#000", fontVariant: ["tabular-nums"] },
   statLabel: { fontFamily: "Inter_500Medium", fontSize: 11, marginTop: 2 },
   trendVal: { flexDirection: "row", alignItems: "center", gap: 4 },
+  attribution: {
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    gap: 6,
+    marginTop: 12,
+    borderRadius: 10,
+    padding: 10,
+  },
+  attributionText: { fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 16, flex: 1 },
   influence: { marginTop: 14, borderRadius: 14, padding: 12 },
   influenceHead: { flexDirection: "row", alignItems: "center", gap: 6 },
   influenceTitle: {

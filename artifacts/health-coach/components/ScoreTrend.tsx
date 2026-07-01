@@ -1,11 +1,13 @@
 import React, { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import Svg, { Polyline } from "react-native-svg";
 
 import { useColors } from "@/hooks/useColors";
-import { tapFeedback } from "./ui";
+import { tapFeedback, withAlpha } from "./ui";
 import { BaselineTrend } from "./viz";
 
 type Point = { date: string; total: number };
+type SubPoint = { date: string; consistency: number; lifestyle: number; social: number };
 
 const WINDOWS = [
   { key: 7, label: "7 T" },
@@ -20,15 +22,40 @@ const METRICS = [
   { key: "bio" as const, label: "Biologie" },
 ];
 
+const SUB_DEFS = [
+  { key: "consistency" as const, label: "Consistency", shade: "g3" as const },
+  { key: "lifestyle" as const, label: "Lifestyle", shade: "g5" as const },
+  { key: "social" as const, label: "Social", shade: "g6" as const },
+];
+
+/** Compute a polyline string from a 0–100 value array for a fixed SVG viewport. */
+function subSparkline(values: number[], width: number, height: number): string {
+  if (values.length < 2) return "";
+  return values
+    .map((v, i) => {
+      const x = (i / (values.length - 1)) * width;
+      const y = height - (v / 100) * height;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(" ");
+}
+
 /**
  * Monochrome score trend with a 7/30/90-day segmented control and a Life/Bio
  * metric toggle. `life` is the composite Life Score series (the headline value);
- * `bio` is the underlying Biological Score series. Both are complete (up to
- * 90-day) deterministic series; the chart slices the trailing window. Defaults
- * to the Life Score so the trend matches the big number shown above it. When
- * only one series is supplied it falls back to that series. Strictly grayscale.
+ * `bio` is the underlying Biological Score series. When the Life Score view is
+ * active, three sub-score sparklines (Consistency / Lifestyle / Social) are
+ * shown below the main chart as separate inline trendlines. Strictly grayscale.
  */
-export function ScoreTrend({ life, bio }: { life?: Point[]; bio?: Point[] }) {
+export function ScoreTrend({
+  life,
+  bio,
+  subScores,
+}: {
+  life?: Point[];
+  bio?: Point[];
+  subScores?: SubPoint[];
+}) {
   const c = useColors();
   const [win, setWin] = useState<number>(30);
   const [metric, setMetric] = useState<Metric>(life ? "life" : "bio");
@@ -52,6 +79,17 @@ export function ScoreTrend({ life, bio }: { life?: Point[]; bio?: Point[] }) {
     const avg = Math.round(vals.reduce((s, x) => s + x, 0) / vals.length);
     return { min, max, avg };
   }, [data]);
+
+  // Sub-score sparklines — shown only in Life Score view when data available.
+  const subData = useMemo(
+    () => (metric === "life" && subScores ? subScores.slice(-win) : null),
+    [metric, subScores, win],
+  );
+
+  const shadeFor = (key: (typeof SUB_DEFS)[number]["shade"]) => {
+    const m: Record<string, string> = { g3: c.g3, g5: c.g5, g6: c.g6 };
+    return m[key] ?? c.g5;
+  };
 
   return (
     <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
@@ -118,6 +156,46 @@ export function ScoreTrend({ life, bio }: { life?: Point[]; bio?: Point[] }) {
         <BaselineTrend data={data} />
       </View>
 
+      {/* Sub-score sparklines — Consistency / Lifestyle / Social */}
+      {subData && subData.length >= 2 ? (
+        <View style={[styles.subSection, { borderTopColor: withAlpha(c.ink, 0.06) }]}>
+          {SUB_DEFS.map((def) => {
+            const vals = subData.map((d) => d[def.key]);
+            const last = vals[vals.length - 1] ?? 0;
+            const first = vals[0] ?? 0;
+            const delta = last - first;
+            return (
+              <View key={def.key} style={styles.subRow}>
+                <View style={styles.subLabelCol}>
+                  <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 11, color: c.secondary }}>
+                    {def.label}
+                  </Text>
+                  <Text style={{ fontFamily: "Inter_700Bold", fontSize: 13, color: c.ink, marginTop: 1 }}>
+                    {Math.round(last)}
+                    <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary }}>
+                      {" "}
+                      {delta >= 0 ? `+${Math.round(delta)}` : Math.round(delta)}
+                    </Text>
+                  </Text>
+                </View>
+                <View style={{ flex: 1, height: 28 }}>
+                  <Svg width="100%" height={28} viewBox={`0 0 200 28`} preserveAspectRatio="none">
+                    <Polyline
+                      points={subSparkline(vals, 200, 28)}
+                      fill="none"
+                      stroke={shadeFor(def.shade)}
+                      strokeWidth={1.8}
+                      strokeLinejoin="round"
+                      strokeLinecap="round"
+                    />
+                  </Svg>
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
+
       <View style={styles.statsRow}>
         <Stat label="Tief" value={stats.min} />
         <Stat label="Ø" value={stats.avg} />
@@ -172,6 +250,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 7,
     borderRadius: 999,
+  },
+  subSection: {
+    marginTop: 14,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 10,
+  },
+  subRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  subLabelCol: {
+    width: 90,
   },
   statsRow: {
     flexDirection: "row",

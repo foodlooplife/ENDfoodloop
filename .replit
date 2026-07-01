@@ -20,6 +20,14 @@ author = "agent"
 task = "workflow.run"
 args = "consent-privacy-tests"
 
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "pillar-engines"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "score-chart-regression"
+
 [[workflows.workflow]]
 name = "consent-privacy-tests"
 author = "agent"
@@ -27,6 +35,28 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "pnpm --filter @workspace/api-server exec vitest run src/routes/__tests__/consent-privacy-rules.test.ts"
+
+[workflows.workflow.metadata]
+isValidation = true
+
+[[workflows.workflow]]
+name = "pillar-engines"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "node --import tsx --test artifacts/health-coach/lib/pillarEngines.test.ts"
+
+[workflows.workflow.metadata]
+isValidation = true
+
+[[workflows.workflow]]
+name = "score-chart-regression"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "node --import tsx --test artifacts/health-coach/lib/scoreChart.test.ts"
 
 [workflows.workflow.metadata]
 isValidation = true

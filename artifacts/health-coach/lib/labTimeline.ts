@@ -23,6 +23,7 @@ import {
   LabSummaryEntry,
   PillarKey,
 } from "./types";
+import type { DayActions } from "./feedbackLoop";
 
 // ---------- deterministic helpers ----------
 function clamp(v: number, min: number, max: number) {
@@ -600,4 +601,92 @@ export function buildLabSections(
   return order
     .map((category) => ({ category, metrics: metrics.filter((m) => m.category === category) }))
     .filter((s) => s.metrics.length > 0);
+}
+
+// ---------- action attribution ----------
+/**
+ * A deterministic attribution line for the most relevant action that today's
+ * logged data contributed to the metric's direction. Returned as a short label
+ * + a Feather icon name so the card can render "Protein +40 g → improving".
+ * Returns `null` when no relevant actions were logged today.
+ */
+export interface LabAttribution {
+  label: string;
+  icon: string;
+}
+
+/** All valid pillar keys used by INFLUENCE_MAP (for link validation). */
+export const VALID_PILLAR_KEYS: PillarKey[] = ["recover", "move", "fuel", "mind"];
+
+/**
+ * Derive the top-action attribution for a lab metric from today's DayActions.
+ * Pure and deterministic: same inputs → same output. Uses `INFLUENCE_MAP` to
+ * pick the relevant pillar, then extracts the highest-value action effect.
+ */
+export function attributeLabTrend(
+  metricKey: string,
+  dayActions: DayActions,
+): LabAttribution | null {
+  const inf = INFLUENCE_MAP[metricKey];
+  if (!inf) return null;
+
+  const { pillar } = inf;
+
+  if (pillar === "fuel") {
+    // Sum protein from all fuel logs; fall back to fiber, then hydration.
+    let protein = 0;
+    let fiber = 0;
+    let hydration = 0;
+    for (const m of dayActions.loggedMeals ?? []) {
+      protein += m.protein ?? 0;
+      fiber += m.fiber ?? 0;
+    }
+    for (const f of dayActions.foodLogs ?? []) {
+      protein += f.protein ?? 0;
+      fiber += f.fiber ?? 0;
+    }
+    for (const fi of dayActions.fuelIntakes ?? []) {
+      if (fi.kind === "hydration") hydration += fi.amount;
+    }
+    if (protein > 0)
+      return { label: `Protein +${Math.round(protein)} g → Trend verbessert`, icon: "package" };
+    if (fiber > 0)
+      return { label: `Ballaststoffe +${Math.round(fiber)} g → Trend verbessert`, icon: "grid" };
+    if (hydration > 0)
+      return { label: `Wasser +${hydration.toFixed(1)} L → Trend verbessert`, icon: "droplet" };
+    return null;
+  }
+
+  if (pillar === "recover") {
+    const hasBreath =
+      (dayActions.protocolCompletions ?? []).some((c) => c.effect.breathworkDone) ||
+      (dayActions.recoveryLogs ?? []).some((r) => r.outcome === "kept");
+    if (hasBreath)
+      return { label: "Atemarbeit erledigt → Erholung verbessert", icon: "wind" };
+    return null;
+  }
+
+  if (pillar === "move") {
+    const load =
+      (dayActions.workoutSessions ?? [])
+        .filter((s) => s.completed)
+        .reduce((s, w) => s + (w.load ?? 0), 0) +
+      (dayActions.runSessions ?? [])
+        .filter((r) => r.completed)
+        .reduce((s, r) => s + (r.load ?? 0), 0);
+    if (load > 0)
+      return { label: `Training +${Math.round(load)} Last → Fitness steigt`, icon: "zap" };
+    return null;
+  }
+
+  if (pillar === "mind") {
+    const hasBreath =
+      (dayActions.protocolCompletions ?? []).some((c) => c.effect.breathworkDone) ||
+      (dayActions.recoveryLogs ?? []).some((r) => r.outcome === "kept");
+    if (hasBreath)
+      return { label: "Atemarbeit · Stress sinkt → Trend verbessert", icon: "wind" };
+    return null;
+  }
+
+  return null;
 }

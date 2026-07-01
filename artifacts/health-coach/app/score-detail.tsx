@@ -239,7 +239,7 @@ function CalloutStat({ label, value }: { label: string; value: string }) {
 
 export default function ScoreDetailScreen() {
   const c = useColors();
-  const { score, lifeScore, lifeScoreSeries, history } = useFoodLoop();
+  const { score, lifeScore, lifeScoreSeries, subScoreSeries, history } = useFoodLoop();
   const server = useServerScore();
   const bioTotal = server.source === "server" ? server.total : score.total;
   const bioConfidence =
@@ -377,7 +377,7 @@ export default function ScoreDetailScreen() {
 
       <View style={{ marginTop: 16 }}>
         {trendReady ? (
-          <ScoreTrend life={lifeScoreSeries} bio={series} />
+          <ScoreTrend life={lifeScoreSeries} bio={series} subScores={subScoreSeries} />
         ) : (
           <View
             style={[

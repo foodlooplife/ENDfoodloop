@@ -19,7 +19,7 @@ import { LabMetricCard } from "@/components/LabMetricCard";
 import { withAlpha } from "@/components/ui";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
-import { buildLabSections, buildLabSummary, buildLabTimeline } from "@/lib/labTimeline";
+import { attributeLabTrend, buildLabSections, buildLabSummary, buildLabTimeline } from "@/lib/labTimeline";
 import { clinicalDataConsentGranted } from "@/lib/consentGates";
 import { LabEntry, LabMetricCategory } from "@/lib/types";
 
@@ -55,7 +55,30 @@ function formatEntryDate(d: string) {
 export default function LabTimelineScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const { history, labEntries, addLabEntry, removeLabEntry, consents } = useFoodLoop();
+  const {
+    history,
+    labEntries,
+    addLabEntry,
+    removeLabEntry,
+    consents,
+    loggedMeals,
+    foodLogs,
+    fuelIntakes,
+    workoutSessions,
+    runSessions,
+    protocolCompletions,
+    recoveryLogs,
+  } = useFoodLoop();
+
+  const todayActions = useMemo(() => ({
+    loggedMeals,
+    foodLogs,
+    fuelIntakes,
+    workoutSessions,
+    runSessions,
+    protocolCompletions,
+    recoveryLogs,
+  }), [loggedMeals, foodLogs, fuelIntakes, workoutSessions, runSessions, protocolCompletions, recoveryLogs]);
   const { getToken } = useAuth();
 
   const clinicalConsent = clinicalDataConsentGranted(consents);
@@ -184,7 +207,11 @@ export default function LabTimelineScreen() {
               </View>
               <View style={{ gap: 12 }}>
                 {section.metrics.map((m) => (
-                  <LabMetricCard key={m.key} metric={m} />
+                  <LabMetricCard
+                    key={m.key}
+                    metric={m}
+                    attribution={attributeLabTrend(m.key, todayActions)}
+                  />
                 ))}
               </View>
             </View>

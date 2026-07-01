@@ -43,6 +43,7 @@ import {
 } from "@/lib/rewardsEngine";
 import {
   buildLifeScoreSeries,
+  buildSubScoreSeries,
   communityReachOf,
   computeLifeScore,
 } from "@/lib/lifeScore";
@@ -216,6 +217,7 @@ interface FoodLoopState {
   score: ScoreResult;
   lifeScore: LifeScoreResult;
   lifeScoreSeries: { date: string; total: number }[];
+  subScoreSeries: { date: string; consistency: number; lifestyle: number; social: number }[];
   recommendations: Recommendation[];
   plan: PlanAction[];
   consents: ConsentBlock[];
@@ -935,6 +937,13 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   // trend tracks the same composite value that headlines Today / Score-Detail.
   const lifeScoreSeries = useMemo(
     () => buildLifeScoreSeries(history, lifeSignals, 90),
+    [history, lifeSignals],
+  );
+
+  // Deterministic 90-day sub-score series (Consistency / Lifestyle / Social)
+  // for the sub-score sparklines in the Life Score trend chart.
+  const subScoreSeries = useMemo(
+    () => buildSubScoreSeries(history, lifeSignals, 90),
     [history, lifeSignals],
   );
 
@@ -3113,6 +3122,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     score,
     lifeScore,
     lifeScoreSeries,
+    subScoreSeries,
     recommendations,
     plan,
     consents,

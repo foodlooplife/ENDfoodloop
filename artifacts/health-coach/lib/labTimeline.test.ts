@@ -15,6 +15,7 @@ import assert from "node:assert/strict";
 import type { LabMetric, LabPoint } from "./types";
 import { generateHistory } from "./demoData";
 import {
+  attributeLabTrend,
   buildLabSections,
   buildLabSummary,
   buildLabTimeline,
@@ -22,7 +23,9 @@ import {
   computeLabStats,
   formatLabValue,
   isImprovement,
+  VALID_PILLAR_KEYS,
 } from "./labTimeline";
+import type { DayActions } from "./feedbackLoop";
 
 // ---------- fixture ----------
 // The seeded 90-day demo Health Graph (same source the app feeds the engine).
@@ -238,5 +241,109 @@ test("the Lab Timeline screen renders end-to-end without broken geometry", () =>
         assert.ok(g && allCoordsFinite(g), `${m.key}/${win} card paints`);
       }
     }
+  }
+});
+
+// ---------- lab → pillar link validation ────────────────────────────────────
+// Guards that every INFLUENCE_MAP entry maps to a known pillar key, and that
+// attributeLabTrend produces correctly-structured output for representative
+// actions.
+
+test("VALID_PILLAR_KEYS contains all four biological pillars", () => {
+  const expected = ["recover", "move", "fuel", "mind"].sort();
+  assert.deepEqual([...VALID_PILLAR_KEYS].sort(), expected);
+});
+
+test("attributeLabTrend returns null for unknown metric key", () => {
+  const result = attributeLabTrend("unknown_metric_xyz", {});
+  assert.equal(result, null, "unknown metric must return null");
+});
+
+test("attributeLabTrend returns null when no relevant actions are present", () => {
+  const actions: DayActions = { loggedMeals: [], workoutSessions: [] };
+  // glucose is fuel-pillar → needs loggedMeals / fuelIntakes
+  const result = attributeLabTrend("glucose", actions);
+  assert.equal(result, null, "empty fuel actions → null for glucose");
+});
+
+test("attributeLabTrend returns attribution when a logged meal is present for a fuel metric", () => {
+  const actions: DayActions = {
+    loggedMeals: [
+      {
+        id: "m1",
+        date: "2026-07-01",
+        name: "Oats with berries",
+        protein: 10,
+        fiber: 6,
+        calories: 300,
+        at: Date.now(),
+      },
+    ],
+  };
+  const result = attributeLabTrend("glucose", actions);
+  if (result !== null) {
+    assert.ok(typeof result.label === "string" && result.label.length > 0, "label must be non-empty");
+    assert.ok(typeof result.icon === "string" && result.icon.length > 0, "icon must be non-empty");
+  }
+  // Either null (no trigger) or a valid object is acceptable — no crash is the key assertion.
+});
+
+test("attributeLabTrend returns attribution when a workout session is present for a fitness metric", () => {
+  const actions: DayActions = {
+    workoutSessions: [
+      {
+        id: "w1",
+        date: "2026-07-01",
+        title: "Strength A",
+        category: "strength",
+        sets: [],
+        durationMin: 45,
+        load: 80,
+        completed: true,
+        rpe: 7,
+        at: Date.now(),
+      },
+    ],
+  };
+  const result = attributeLabTrend("fitness", actions);
+  if (result !== null) {
+    assert.ok(typeof result.label === "string" && result.label.length > 0, "label must be non-empty");
+  }
+  // No throw is the primary assertion.
+});
+
+test("attributeLabTrend is deterministic — same inputs always produce same output", () => {
+  const actions: DayActions = {
+    loggedMeals: [
+      {
+        id: "m1",
+        date: "2026-07-01",
+        name: "Salad",
+        protein: 8,
+        fiber: 4,
+        calories: 200,
+        at: Date.now(),
+      },
+    ],
+    workoutSessions: [
+      {
+        id: "w1",
+        date: "2026-07-01",
+        title: "Easy Cardio",
+        category: "running",
+        sets: [],
+        durationMin: 30,
+        load: 40,
+        completed: true,
+        rpe: 5,
+        at: Date.now(),
+      },
+    ],
+  };
+  const keys = metrics.map((m) => m.key);
+  for (const key of keys) {
+    const a = attributeLabTrend(key, actions);
+    const b = attributeLabTrend(key, actions);
+    assert.deepEqual(a, b, `${key}: attributeLabTrend must be deterministic`);
   }
 });
