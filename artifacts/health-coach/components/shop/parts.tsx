@@ -308,7 +308,7 @@ export function ProductRow({
         >
           {disabled ? "Kommt später" : product.blurb}
         </Text>
-        {product.partner && product.partnerId ? (
+        {product.partnerId ? (
           <Pressable
             onPress={() => {
               tapFeedback();
@@ -317,7 +317,7 @@ export function ProductRow({
             hitSlop={6}
           >
             <Text style={[styles.rowPartner, { color: c.tertiary }]} numberOfLines={1}>
-              von {product.partner} ›
+              {product.partner ? `von ${product.partner} ›` : "Partner ›"}
             </Text>
           </Pressable>
         ) : null}

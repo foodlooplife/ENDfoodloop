@@ -371,6 +371,7 @@ export default function ShopScreen() {
         partnerId={partnerSheetId}
         onClose={() => setPartnerSheetId(null)}
         extraPartners={livePartners}
+        extraProducts={catalogProducts}
       />
       <ProductDetailSheet
         product={detailProduct}

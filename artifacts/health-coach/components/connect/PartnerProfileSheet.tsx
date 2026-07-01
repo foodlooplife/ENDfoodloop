@@ -37,6 +37,8 @@ interface Props {
   onClose: () => void;
   /** Pass live partners to merge with demoPartners (from usePartners hook). */
   extraPartners?: PartnerLocation[];
+  /** Pass live catalog products to merge with demoProducts for linked-product display. */
+  extraProducts?: import("@/lib/types").Product[];
 }
 
 export function PartnerProfileSheet({
@@ -44,6 +46,7 @@ export function PartnerProfileSheet({
   partnerId,
   onClose,
   extraPartners,
+  extraProducts,
 }: Props) {
   const c = useColors();
   const insets = useSafeAreaInsets();
@@ -54,9 +57,18 @@ export function PartnerProfileSheet({
 
   const partner = partnerId ? allPartners.find((p) => p.id === partnerId) : null;
 
+  // Normalize "live-" prefix: live partners have "live-{uuid}" IDs but shop products
+  // store the raw uuid in partnerId. Accept both forms.
+  const rawPartnerId = partnerId?.replace(/^live-/, "") ?? null;
+  const allProducts = extraProducts
+    ? [...demoProducts, ...extraProducts.filter((ep) => !demoProducts.some((d) => d.id === ep.id))]
+    : demoProducts;
   const linkedProducts = partnerId
-    ? demoProducts.filter(
-        (p) => p.partnerId === partnerId && p.active !== false && !p.placeholder,
+    ? allProducts.filter(
+        (p) =>
+          (p.partnerId === partnerId || p.partnerId === rawPartnerId) &&
+          p.active !== false &&
+          !p.placeholder,
       )
     : [];
 
