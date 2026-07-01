@@ -7,7 +7,7 @@
 // Reanimated slide-in/out, respects useReducedMotion. Backdrop tap dismisses.
 
 import { Feather } from "@expo/vector-icons";
-import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
+import { BottomTabBarHeightContext } from "@react-navigation/bottom-tabs";
 import React, { useEffect } from "react";
 import {
   Pressable,
@@ -140,7 +140,7 @@ export function TwinZoneSheet({ data, onClose }: TwinZoneSheetProps) {
   const c = useColors();
   const { height: winH } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const tabBarH = useBottomTabBarHeight();
+  const tabBarH = React.useContext(BottomTabBarHeightContext) ?? 49;
   const reducedMotion = useReducedMotion();
 
   const ty = useSharedValue(SHEET_H + insets.bottom + tabBarH);

@@ -305,18 +305,37 @@ export default function ShopScreen() {
   const [konfettiActive, setKonfettiActive] = useState(false);
   const [partnerSheetId, setPartnerSheetId] = useState<string | null>(null);
 
-  const handleOpenProduct = useCallback(
+  const isProductLocked = useCallback(
     (p: Product) => {
       const isFreeUser = entitlementStatus === "free" || entitlementStatus === "loading";
-      const isLocked = isFreeUser && p.tierAccess && p.tierAccess !== "free";
-      if (isLocked) {
+      return isFreeUser && !!p.tierAccess && p.tierAccess !== "free";
+    },
+    [entitlementStatus],
+  );
+
+  const handleOpenProduct = useCallback(
+    (p: Product) => {
+      if (isProductLocked(p)) {
         router.push("/membership");
         showToast({ message: "Dieses Produkt erfordert Athlete oder h\u00f6her", icon: "lock" });
         return;
       }
       setDetailProduct(p);
     },
-    [entitlementStatus],
+    [isProductLocked],
+  );
+
+  const handleAddProduct = useCallback(
+    (p: Product, afterAdd?: () => void) => {
+      if (isProductLocked(p)) {
+        router.push("/membership");
+        showToast({ message: "Dieses Produkt erfordert Athlete oder h\u00f6her", icon: "lock" });
+        return;
+      }
+      addToCart(p.id);
+      afterAdd?.();
+    },
+    [isProductLocked, addToCart],
   );
   const { partners: livePartners } = usePartners();
 
@@ -397,8 +416,7 @@ export default function ShopScreen() {
         onClose={() => setDetailProduct(null)}
         onAddToCart={() => {
           if (detailProduct) {
-            addToCart(detailProduct.id);
-            setDetailProduct(null);
+            handleAddProduct(detailProduct, () => setDetailProduct(null));
           }
         }}
         onRequest={detailProduct ? () => {
@@ -540,10 +558,7 @@ export default function ShopScreen() {
                     <RecommendationCard
                       rec={rec}
                       inCart={inCart(rec.product.id)}
-                      onAdd={() => {
-                        addToCart(rec.product.id);
-                        setDetailProduct(rec.product);
-                      }}
+                      onAdd={() => handleAddProduct(rec.product, () => setDetailProduct(rec.product))}
                       onDismiss={() => dismissProduct(rec.product.id)}
                       onOpen={() => handleOpenProduct(rec.product)}
                       onFreeAlt={
@@ -796,7 +811,7 @@ export default function ShopScreen() {
                     weakScore={weakScore}
                     inCart={inCart(p.id)}
                     onOpen={() => handleOpenProduct(p)}
-                    onAdd={() => addToCart(p.id)}
+                    onAdd={() => handleAddProduct(p)}
                     onPartnerPress={(id) => setPartnerSheetId(id)}
                   />
                 </View>
