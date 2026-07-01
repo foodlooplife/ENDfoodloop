@@ -48,6 +48,7 @@ import { useConnectStore } from "@/hooks/useConnectStore";
 import { usePartners } from "@/hooks/usePartners";
 import { useServerFeed } from "@/hooks/useServerFeed";
 import { loopFactors, rankPartners, topLoopMatch } from "@/lib/loopMatch";
+import { PILLAR_META } from "@/lib/scoreEngine";
 import {
   PARTNER_CATEGORIES,
   type Club,
@@ -532,6 +533,62 @@ function FeedTab({ posts, tab, store, displayName, showToast, bottomPad, onPartn
       contentContainerStyle={{ paddingBottom: bottomPad + 120, gap: 12 }}
       ListHeaderComponent={
         <View>
+          {/* Für dich heute — Flywheel card, only in foryou tab */}
+          {tab === "foryou" && score && (() => {
+            const pillarEntries = Object.entries(score.pillars) as Array<[string, { score: number }]>;
+            if (pillarEntries.length === 0) return null;
+            const weakestKey = pillarEntries.reduce(
+              (worst, [key, val]) =>
+                val.score < (score.pillars[worst as keyof typeof score.pillars]?.score ?? 100) ? key : worst,
+              pillarEntries[0]![0],
+            );
+            const meta = PILLAR_META[weakestKey as keyof typeof PILLAR_META];
+            if (!meta) return null;
+            return (
+              <Pressable
+                onPress={() => { tapFeedback(); router.push("/(tabs)/shop" as any); }}
+                style={({ pressed }) => ({
+                  opacity: pressed ? 0.88 : 1,
+                  marginHorizontal: 16,
+                  marginBottom: 4,
+                  marginTop: 12,
+                  backgroundColor: c.surface,
+                  borderRadius: 14,
+                  borderWidth: 1,
+                  borderColor: c.border,
+                  padding: 16,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 14,
+                })}
+              >
+                <View
+                  style={{
+                    width: 44,
+                    height: 44,
+                    borderRadius: 12,
+                    backgroundColor: c.surfaceSunken,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Feather name={meta.icon as any} size={20} color={c.ink} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontFamily: "Inter_500Medium", fontSize: 11, color: c.secondary, letterSpacing: 0.5, textTransform: "uppercase", marginBottom: 2 }}>
+                    Für dich heute
+                  </Text>
+                  <Text style={{ fontFamily: "Inter_700Bold", fontSize: 15, color: c.ink, letterSpacing: -0.2 }} numberOfLines={1}>
+                    {meta.label} stärken
+                  </Text>
+                  <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.secondary }}>
+                    Niedrigster Pillar · Produkte entdecken →
+                  </Text>
+                </View>
+              </Pressable>
+            );
+          })()}
+
           {/* Stories */}
           <View style={{ paddingVertical: 16 }}>
             <StoriesRow stories={demoConnectStories} />

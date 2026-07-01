@@ -19,6 +19,7 @@ import CostsPage from "@/pages/costs";
 import ArticlesPage from "@/pages/articles";
 import RunningPage from "@/pages/running";
 import DatabasePage from "@/pages/database";
+import ContentLinksPage from "@/pages/content-links";
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -87,6 +88,7 @@ function AdminRouter() {
         <Route path="/articles" component={ArticlesPage} />
         <Route path="/running" component={RunningPage} />
         <Route path="/database" component={DatabasePage} />
+        <Route path="/content-links" component={ContentLinksPage} />
       </Switch>
     </AdminLayout>
   );

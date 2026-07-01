@@ -73,6 +73,15 @@ export default function ArticleScreen() {
   const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
   const [pointsEarned, setPointsEarned] = useState(0);
   const [streak, setStreak] = useState(0);
+  const [linkedProducts, setLinkedProducts] = useState<{
+    id: string;
+    name: string;
+    brand: string;
+    pillar: string;
+    priceCents: number;
+    blurb?: string | null;
+    evidenceTier: number;
+  }[]>([]);
   const scrollRef = useRef<ScrollView>(null);
   const contentHeight = useRef(0);
 
@@ -117,6 +126,20 @@ export default function ArticleScreen() {
   useEffect(() => {
     void loadArticle();
   }, [loadArticle]);
+
+  useEffect(() => {
+    if (!article) return;
+    const articleId = article.id;
+    if (!articleId) return;
+    void (async () => {
+      try {
+        const res = await fetch(`${BASE_URL}/api/articles/${articleId}/products`, {
+          signal: AbortSignal.timeout(5000),
+        });
+        if (res.ok) setLinkedProducts(await res.json());
+      } catch {}
+    })();
+  }, [article]);
 
   async function markRead(opts: { completed?: boolean; quizAnswered?: boolean; quizCorrect?: boolean } = {}) {
     if (!article || seed === "1") return;
@@ -440,6 +463,81 @@ export default function ArticleScreen() {
               {ARTICLE_DISCLAIMER}
             </Text>
           </View>
+
+          {/* Passende Produkte */}
+          {linkedProducts.length > 0 && (
+            <View style={{ marginTop: 28 }}>
+              <Text
+                style={{
+                  fontFamily: "Inter_700Bold",
+                  fontSize: 17,
+                  color: c.ink,
+                  letterSpacing: -0.3,
+                  marginBottom: 12,
+                }}
+              >
+                Passende Produkte
+              </Text>
+              <View style={{ gap: 10 }}>
+                {linkedProducts.map((p) => (
+                  <Pressable
+                    key={p.id}
+                    onPress={() => {
+                      tapFeedback();
+                      router.push(`/(tabs)/shop` as any);
+                    }}
+                    style={({ pressed }) => ({
+                      opacity: pressed ? 0.85 : 1,
+                      backgroundColor: c.surface,
+                      borderRadius: c.radius,
+                      borderWidth: 1,
+                      borderColor: c.border,
+                      padding: 14,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 12,
+                    })}
+                  >
+                    <View
+                      style={{
+                        width: 40,
+                        height: 40,
+                        backgroundColor: c.surfaceSunken,
+                        borderRadius: 10,
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      <Feather name="package" size={18} color={c.secondary} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        style={{
+                          fontFamily: "Inter_600SemiBold",
+                          fontSize: 14,
+                          color: c.ink,
+                          lineHeight: 20,
+                        }}
+                        numberOfLines={1}
+                      >
+                        {p.name}
+                      </Text>
+                      <Text
+                        style={{
+                          fontFamily: "Inter_400Regular",
+                          fontSize: 12,
+                          color: c.secondary,
+                        }}
+                      >
+                        {p.brand} · {(p.priceCents / 100).toFixed(2).replace(".", ",")} €
+                      </Text>
+                    </View>
+                    <Feather name="chevron-right" size={16} color={c.tertiary} />
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          )}
         </Animated.View>
       </ScrollView>
     </>

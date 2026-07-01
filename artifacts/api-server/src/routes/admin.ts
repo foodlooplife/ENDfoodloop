@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { and, desc, eq, gte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, sql } from "drizzle-orm";
 import { generateArticle, type ArticleScoreContext } from "../lib/article/generator";
 import { SEED_ARTICLES_JSON } from "../lib/article/seedArticles";
 import {
@@ -17,6 +17,8 @@ import {
   articleReadsTable,
   articleSavesTable,
   articleSettingsTable,
+  articleProductLinksTable,
+  shopProductsTable,
   llmUsageLogTable,
   dailyHealthSummaryTable,
   type UserRole,
@@ -1539,6 +1541,112 @@ router.get("/db/tables/:table", async (req, res) => {
 
   const total = Number((countResult.rows[0] as { total: string } | undefined)?.total ?? 0);
   res.json({ table, total, limit, offset, rows: rowsResult.rows });
+});
+
+// ─── Content-Links (Article ↔ Product cross-links) ───────────────────────────
+
+router.get("/content-links", requireRole("admin"), async (req, res) => {
+  const rows = await db
+    .select({
+      id: articleProductLinksTable.id,
+      articleId: articleProductLinksTable.articleId,
+      articleTitle: articlesTable.title,
+      articleCategory: articlesTable.category,
+      productId: articleProductLinksTable.productId,
+      productName: shopProductsTable.name,
+      productBrand: shopProductsTable.brand,
+      productPillar: shopProductsTable.pillar,
+      relationType: articleProductLinksTable.relationType,
+      createdAt: articleProductLinksTable.createdAt,
+    })
+    .from(articleProductLinksTable)
+    .innerJoin(articlesTable, eq(articleProductLinksTable.articleId, articlesTable.id))
+    .innerJoin(shopProductsTable, eq(articleProductLinksTable.productId, shopProductsTable.id))
+    .orderBy(desc(articleProductLinksTable.createdAt));
+  res.json(rows);
+});
+
+router.post("/content-links", requireRole("admin"), async (req, res) => {
+  const body = req.body as { articleId: string; productId: string; relationType?: string };
+  if (!body.articleId || !body.productId) {
+    res.status(400).json({ error: "articleId and productId required" });
+    return;
+  }
+  const [link] = await db
+    .insert(articleProductLinksTable)
+    .values({
+      articleId: body.articleId,
+      productId: body.productId,
+      relationType: body.relationType ?? "supporting",
+    })
+    .onConflictDoNothing()
+    .returning();
+  if (!link) {
+    res.status(409).json({ error: "link_exists" });
+    return;
+  }
+  res.json(link);
+});
+
+router.delete("/content-links/:id", requireRole("admin"), async (req, res) => {
+  const { id } = req.params;
+  const deleted = await db
+    .delete(articleProductLinksTable)
+    .where(eq(articleProductLinksTable.id, id as string))
+    .returning({ id: articleProductLinksTable.id });
+  if (deleted.length === 0) {
+    res.status(404).json({ error: "not_found" });
+    return;
+  }
+  res.json({ ok: true });
+});
+
+// Backfill: auto-generate links between published articles and active products
+// that share the same pillar. Only creates NEW links (does not delete existing ones).
+router.post("/content-links/backfill", requireRole("admin"), async (req, res) => {
+  const PILLAR_CATEGORY_MAP: Record<string, string> = {
+    recover: "Regeneration",
+    move: "Training",
+    fuel: "Ernährung",
+    mind: "Fokus",
+  };
+  const CATEGORY_PILLAR_MAP: Record<string, string> = {
+    Schlaf: "recover",
+    Regeneration: "recover",
+    Stress: "mind",
+    Fokus: "mind",
+    Training: "move",
+    Körper: "move",
+    Ernährung: "fuel",
+  };
+
+  const [articles, products] = await Promise.all([
+    db.select({ id: articlesTable.id, category: articlesTable.category })
+      .from(articlesTable)
+      .where(eq(articlesTable.status, "published")),
+    db.select({ id: shopProductsTable.id, pillar: shopProductsTable.pillar })
+      .from(shopProductsTable)
+      .where(eq(shopProductsTable.active, true))
+      .orderBy(asc(shopProductsTable.evidenceTier)),
+  ]);
+
+  let created = 0;
+  for (const article of articles) {
+    const pillar = CATEGORY_PILLAR_MAP[article.category];
+    if (!pillar) continue;
+    const matchingProducts = products.filter((p) => p.pillar === pillar).slice(0, 2);
+    for (const product of matchingProducts) {
+      const rows = await db
+        .insert(articleProductLinksTable)
+        .values({ articleId: article.id, productId: product.id, relationType: "supporting" })
+        .onConflictDoNothing()
+        .returning({ id: articleProductLinksTable.id });
+      if (rows.length > 0) created++;
+    }
+  }
+
+  req.log.info({ created }, "content-links backfill complete");
+  res.json({ ok: true, created });
 });
 
 export default router;

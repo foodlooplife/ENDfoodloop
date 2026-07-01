@@ -1,7 +1,14 @@
 import { Router, type IRouter } from "express";
 import { z } from "zod/v4";
-import { db, shopProductsTable, shopOrdersTable, shopOrderItemsTable } from "@workspace/db";
-import { eq, and, inArray, gte, lte, desc, count } from "drizzle-orm";
+import {
+  db,
+  shopProductsTable,
+  shopOrdersTable,
+  shopOrderItemsTable,
+  articleProductLinksTable,
+  articlesTable,
+} from "@workspace/db";
+import { eq, and, inArray, gte, lte, desc, count, asc } from "drizzle-orm";
 import { requireAuth, requireRole } from "../lib/auth";
 
 // ---------------------------------------------------------------------------
@@ -150,6 +157,79 @@ router.post("/orders", async (req, res) => {
 // Returns an anonymised count of distinct users who ordered this product
 // in the last 30 days. Only returns an aggregate — no personal data.
 // Requires auth so it is consistent with the rest of the shop API.
+// GET /shop/products/:id/articles — articles linked to this product
+// Tries explicit links first; falls back to pillar-matched most-recent articles.
+function productPillarToArticleCategory(pillar: string): string {
+  const MAP: Record<string, string> = {
+    recover: "Regeneration",
+    move: "Training",
+    fuel: "Ernährung",
+    mind: "Fokus",
+  };
+  return MAP[pillar] ?? "Regeneration";
+}
+
+router.get("/products/:id/articles", async (req, res) => {
+  const { id } = req.params as { id: string };
+  try {
+    const links = await db
+      .select({
+        id: articlesTable.id,
+        title: articlesTable.title,
+        category: articlesTable.category,
+        date: articlesTable.date,
+        teaser: articlesTable.teaser,
+        readingTimeMin: articlesTable.readingTimeMin,
+      })
+      .from(articleProductLinksTable)
+      .innerJoin(articlesTable, eq(articleProductLinksTable.articleId, articlesTable.id))
+      .where(
+        and(
+          eq(articleProductLinksTable.productId, id),
+          eq(articlesTable.status, "published"),
+        ),
+      )
+      .orderBy(asc(articleProductLinksTable.relationType))
+      .limit(2);
+
+    if (links.length > 0) {
+      res.json(links);
+      return;
+    }
+
+    const productRows = await db
+      .select({ pillar: shopProductsTable.pillar })
+      .from(shopProductsTable)
+      .where(eq(shopProductsTable.id, id))
+      .limit(1);
+
+    if (productRows.length === 0) {
+      res.json([]);
+      return;
+    }
+
+    const category = productPillarToArticleCategory(productRows[0]!.pillar);
+    const articles = await db
+      .select({
+        id: articlesTable.id,
+        title: articlesTable.title,
+        category: articlesTable.category,
+        date: articlesTable.date,
+        teaser: articlesTable.teaser,
+        readingTimeMin: articlesTable.readingTimeMin,
+      })
+      .from(articlesTable)
+      .where(and(eq(articlesTable.status, "published"), eq(articlesTable.category, category)))
+      .orderBy(desc(articlesTable.date))
+      .limit(2);
+
+    res.json(articles);
+  } catch (err) {
+    req.log?.warn({ err, productId: id }, "GET /shop/products/:id/articles failed");
+    res.json([]);
+  }
+});
+
 router.get("/products/:id/social-proof", requireAuth, async (req, res) => {
   const { id } = req.params as { id: string };
   const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);

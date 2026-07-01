@@ -1028,6 +1028,7 @@ export function generateCoachResponse(
   profile?: UserProfile | null,
   consents?: ConsentBlock[],
   trip?: CoachContext["trip"] | null,
+  relatedArticle?: { id: string; title: string; category: string } | null,
 ): CoachResponse {
   const safety = checkSafety(question, roleId);
   if (safety === "red") return { text: RED_FLAG_RESPONSE, chips: [] };
@@ -1042,6 +1043,25 @@ export function generateCoachResponse(
     buildBaseResponse(question, score, partners, filteredRecs, roleId, life, rehabCtx, profile, trip),
     roleId,
   );
+
+  // If the coach is in a health context and an article is available, append an article chip.
+  if (relatedArticle && isHealthQuestion(question)) {
+    const label = relatedArticle.title.length > 28
+      ? relatedArticle.title.slice(0, 28) + "…"
+      : relatedArticle.title;
+    const articleChip: CoachChip = {
+      id: `article-${relatedArticle.id}`,
+      label,
+      icon: "book-open",
+      kind: "route",
+      value: `/article/${relatedArticle.id}`,
+    };
+    const alreadyHasArticleChip = base.chips.some((c) => c.id.startsWith("article-"));
+    if (!alreadyHasArticleChip) {
+      base.chips = [...base.chips, articleChip];
+    }
+  }
+
   return {
     ...base,
     dataSources: deriveDataSources(question, score, !!rehabCtx),

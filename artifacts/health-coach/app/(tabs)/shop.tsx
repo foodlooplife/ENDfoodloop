@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import { router, useRouter } from "expo-router";
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Modal,
   Platform,
@@ -302,8 +302,29 @@ export default function ShopScreen() {
   const [activeCat, setActiveCat] = useState<ProductCategory | "all">("all");
   const [activeTab, setActiveTab] = useState<"recs" | "bundles" | "catalog">("recs");
   const [detailProduct, setDetailProduct] = useState<Product | null>(null);
+  const [detailArticles, setDetailArticles] = useState<{
+    id: string;
+    title: string;
+    category: string;
+    readingTimeMin?: number | null;
+  }[]>([]);
   const [konfettiActive, setKonfettiActive] = useState(false);
   const [partnerSheetId, setPartnerSheetId] = useState<string | null>(null);
+
+  // Fetch linked articles whenever a product detail sheet opens.
+  useEffect(() => {
+    if (!detailProduct) { setDetailArticles([]); return; }
+    const BASE_URL = (process.env["EXPO_PUBLIC_API_BASE_URL"] ?? "").replace(/\/$/, "");
+    void (async () => {
+      try {
+        const res = await fetch(`${BASE_URL}/api/shop/products/${detailProduct.id}/articles`, {
+          signal: AbortSignal.timeout(5000),
+        });
+        if (res.ok) setDetailArticles(await res.json());
+        else setDetailArticles([]);
+      } catch { setDetailArticles([]); }
+    })();
+  }, [detailProduct?.id]);
 
   const isProductLocked = useCallback(
     (p: Product) => {
@@ -426,6 +447,7 @@ export default function ShopScreen() {
         onActivate={() => {
           if (detailProduct) quickActivate(detailProduct);
         }}
+        relatedArticles={detailArticles}
         pillarScoreBefore={
           detailProduct ? Math.round(score.pillars[detailProduct.pillar].score) : 62
         }

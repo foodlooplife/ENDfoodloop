@@ -4,6 +4,7 @@
 // Strictly monochrome, Reanimated, reduced-motion aware.
 
 import { Feather } from "@expo/vector-icons";
+import { router } from "expo-router";
 import React, { useCallback, useState } from "react";
 import {
   Modal,
@@ -30,6 +31,13 @@ import { PILLAR_META } from "@/lib/scoreEngine";
 import { Product, PillarKey, EvidenceTier } from "@/lib/types";
 import { EvidenceBadge, PillarChip, MetaTag, formatEuro } from "./parts";
 
+interface LinkedArticle {
+  id: string;
+  title: string;
+  category: string;
+  readingTimeMin?: number | null;
+}
+
 interface ProductDetailSheetProps {
   product: Product | null;
   visible: boolean;
@@ -40,6 +48,7 @@ interface ProductDetailSheetProps {
   onActivate: () => void;
   onRequest?: () => void;
   pillarScoreBefore?: number;
+  relatedArticles?: LinkedArticle[];
 }
 
 const EVIDENCE_LABEL: Record<EvidenceTier, string> = {
@@ -137,6 +146,7 @@ export function ProductDetailSheet({
   onActivate,
   onRequest,
   pillarScoreBefore = 62,
+  relatedArticles = [],
 }: ProductDetailSheetProps) {
   const c = useColors();
   const insets = useSafeAreaInsets();
@@ -242,6 +252,54 @@ export function ProductDetailSheet({
             <Text style={[sh.sectionTitle, { color: c.ink }]}>Warum für dich?</Text>
             <Text style={[sh.reasonTxt, { color: c.secondary }]}>{p.reason}</Text>
           </View>
+
+          {/* Wissenschaft dahinter */}
+          {relatedArticles.length > 0 && (
+            <View style={[sh.section, { borderColor: c.border }]}>
+              <Text style={[sh.sectionTitle, { color: c.ink }]}>Wissenschaft dahinter</Text>
+              <View style={{ gap: 8 }}>
+                {relatedArticles.map((a) => (
+                  <Pressable
+                    key={a.id}
+                    onPress={() => {
+                      tapFeedback();
+                      onClose();
+                      router.push(`/article/${a.id}` as any);
+                    }}
+                    style={({ pressed }) => ({
+                      opacity: pressed ? 0.85 : 1,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 10,
+                      padding: 12,
+                      borderRadius: c.radius - 2,
+                      backgroundColor: c.surfaceSunken,
+                    })}
+                  >
+                    <Feather name="book-open" size={15} color={c.secondary} style={{ flexShrink: 0 }} />
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        style={{
+                          fontFamily: "Inter_500Medium",
+                          fontSize: 13,
+                          color: c.ink,
+                          lineHeight: 18,
+                        }}
+                        numberOfLines={2}
+                      >
+                        {a.title}
+                      </Text>
+                      <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary }}>
+                        {a.category}
+                        {a.readingTimeMin ? ` · ${a.readingTimeMin} Min` : ""}
+                      </Text>
+                    </View>
+                    <Feather name="chevron-right" size={14} color={c.tertiary} />
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          )}
 
           {/* FAQ */}
           {p.faqItems && p.faqItems.length > 0 ? (

@@ -56,6 +56,7 @@ import {
   rehabDailyRecommendation,
 } from "@/lib/rehabEngine";
 import { buildCoachContextDTO, extractMemoryUpdates, streamCoachMessage, type ConversationTurn } from "@/lib/coachStream";
+import { getTodaySeedArticle } from "@/lib/seedArticles";
 import { coachRole as resolveCoachRole } from "@/lib/coach";
 import { buildScoreSeries } from "@/lib/scoreEngine";
 import { aiProcessingConsentGranted, CONSENT_BLOCK_IDS } from "@/lib/consentGates";
@@ -194,6 +195,12 @@ export default function CoachScreen() {
     loopSuggestions,
     fuelIntakes,
   } = useFoodLoop();
+
+  // Seed article for chip injection — today's pillar article (deterministic).
+  const todayArticle = React.useMemo(() => {
+    const a = getTodaySeedArticle();
+    return { id: a.id, title: a.title, category: a.category };
+  }, []);
 
   /** Free-tier weekly limit (bypassed in demo mode). */
   const thisWeek = isoWeekKey(today.date);
@@ -422,6 +429,7 @@ export default function CoachScreen() {
         profile,
         consents,
         activeTravelPlan,
+        todayArticle,
       );
       const id = `a_${Date.now()}`;
       liveIds.add(id);
@@ -489,6 +497,7 @@ export default function CoachScreen() {
       profile,
       consents,
       activeTravelPlan,
+      todayArticle,
     );
     const id = `a_${Date.now()}`;
     let opened = false;

@@ -8,6 +8,7 @@ import {
   boolean,
   timestamp,
   jsonb,
+  unique,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
@@ -153,3 +154,32 @@ export const articleSettingsTable = pgTable("article_settings", {
 });
 
 export type ArticleSettings = typeof articleSettingsTable.$inferSelect;
+
+// ─── Article ↔ Product cross-links ───────────────────────────────────────────
+
+export const ARTICLE_PRODUCT_RELATION_TYPES = ["primary", "supporting"] as const;
+export type ArticleProductRelationType = (typeof ARTICLE_PRODUCT_RELATION_TYPES)[number];
+
+/**
+ * Explicit article ↔ shop-product cross-links.
+ * Used to surface "Passende Produkte" on article detail pages and
+ * "Wissenschaft dahinter" on product detail sheets.
+ * Falls back to pillar-match if no explicit links exist for a given article/product.
+ */
+export const articleProductLinksTable = pgTable(
+  "article_product_links",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    articleId: uuid("article_id")
+      .notNull()
+      .references(() => articlesTable.id, { onDelete: "cascade" }),
+    /** FK to shop_products.id — enforced in migration; intentionally not a TS reference to avoid circular imports. */
+    productId: uuid("product_id").notNull(),
+    relationType: text("relation_type").notNull().default("supporting"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique("apl_article_product_uniq").on(t.articleId, t.productId)],
+);
+
+export type ArticleProductLink = typeof articleProductLinksTable.$inferSelect;
+export type InsertArticleProductLink = typeof articleProductLinksTable.$inferInsert;

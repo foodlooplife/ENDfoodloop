@@ -22,13 +22,15 @@
  */
 
 import { Router, type IRouter, type Request, type Response } from "express";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import {
   db,
   articlesTable,
   articleReadsTable,
   articleSavesTable,
   articleSettingsTable,
+  articleProductLinksTable,
+  shopProductsTable,
 } from "@workspace/db";
 import { requireAuth, requireRole, tryAuth } from "../lib/auth";
 import { generateArticle, type ArticleScoreContext } from "../lib/article/generator";
@@ -559,6 +561,69 @@ router.delete("/:id/save", requireAuth, async (req: Request, res: Response) => {
     );
 
   res.json({ ok: true, saved: false });
+});
+
+// ── GET /api/articles/:id/products ────────────────────────────────────────────
+// Returns up to 3 shop products linked to this article.
+// Tries explicit article_product_links first; falls back to pillar-matched products.
+function articleCategoryToPillar(category: string): string {
+  const MAP: Record<string, string> = {
+    Schlaf: "recover",
+    Regeneration: "recover",
+    Stress: "mind",
+    Fokus: "mind",
+    Training: "move",
+    Körper: "move",
+    Ernährung: "fuel",
+  };
+  return MAP[category] ?? "recover";
+}
+
+router.get("/:id/products", tryAuth, async (req: Request, res: Response) => {
+  const { id } = req.params as { id: string };
+  try {
+    const links = await db
+      .select({ product: shopProductsTable })
+      .from(articleProductLinksTable)
+      .innerJoin(shopProductsTable, eq(articleProductLinksTable.productId, shopProductsTable.id))
+      .where(
+        and(
+          eq(articleProductLinksTable.articleId, id),
+          eq(shopProductsTable.active, true),
+        ),
+      )
+      .orderBy(asc(articleProductLinksTable.relationType))
+      .limit(3);
+
+    if (links.length > 0) {
+      res.json(links.map((l) => l.product));
+      return;
+    }
+
+    const articleRows = await db
+      .select({ category: articlesTable.category })
+      .from(articlesTable)
+      .where(eq(articlesTable.id, id))
+      .limit(1);
+
+    if (articleRows.length === 0) {
+      res.json([]);
+      return;
+    }
+
+    const pillar = articleCategoryToPillar(articleRows[0]!.category);
+    const products = await db
+      .select()
+      .from(shopProductsTable)
+      .where(and(eq(shopProductsTable.pillar, pillar), eq(shopProductsTable.active, true)))
+      .orderBy(asc(shopProductsTable.evidenceTier))
+      .limit(3);
+
+    res.json(products);
+  } catch (err) {
+    req.log?.error({ err }, "GET /articles/:id/products failed");
+    res.json([]);
+  }
 });
 
 export default router;

@@ -373,6 +373,21 @@ const MIGRATIONS: Array<{ id: string; sql: string }> = [
         ADD COLUMN IF NOT EXISTS "profile_is_published" BOOLEAN NOT NULL DEFAULT false;
     `,
   },
+  {
+    id: "0021_article_product_links",
+    sql: `
+      CREATE TABLE IF NOT EXISTS "article_product_links" (
+        "id"            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        "article_id"    UUID NOT NULL REFERENCES "articles"("id") ON DELETE CASCADE,
+        "product_id"    UUID NOT NULL REFERENCES "shop_products"("id") ON DELETE CASCADE,
+        "relation_type" TEXT NOT NULL DEFAULT 'supporting',
+        "created_at"    TIMESTAMPTZ NOT NULL DEFAULT now(),
+        CONSTRAINT "apl_article_product_uniq" UNIQUE ("article_id", "product_id")
+      );
+      CREATE INDEX IF NOT EXISTS "apl_article_idx" ON "article_product_links" ("article_id");
+      CREATE INDEX IF NOT EXISTS "apl_product_idx" ON "article_product_links" ("product_id");
+    `,
+  },
 ];
 
 const BOOTSTRAP_SQL = `

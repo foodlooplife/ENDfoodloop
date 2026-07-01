@@ -16,6 +16,7 @@ import {
   BookOpen,
   Activity,
   Database,
+  Link2,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
@@ -36,6 +37,7 @@ const NAV_ITEMS = [
   { href: "/articles", label: "Artikel", icon: BookOpen },
   { href: "/running", label: "Lauf-Analytics", icon: Activity },
   { href: "/database", label: "Datenbank", icon: Database },
+  { href: "/content-links", label: "Content-Links", icon: Link2 },
 ];
 
 export function AdminLayout({
