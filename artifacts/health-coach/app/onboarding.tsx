@@ -1290,19 +1290,33 @@ function WelcomeStep({ onStartDemo }: { onStartDemo?: () => void }) {
       {onStartDemo ? (
         <Pressable
           onPress={onStartDemo}
-          style={{ marginTop: 28, alignItems: "center" }}
           accessibilityRole="button"
           accessibilityLabel="FoodLoop 30 Tage kostenlos als Demo testen"
+          style={({ pressed }) => ({
+            marginTop: 28,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 8,
+            paddingVertical: 14,
+            paddingHorizontal: 20,
+            borderRadius: c.radius,
+            borderWidth: 1.5,
+            borderColor: c.border,
+            backgroundColor: c.surface,
+            opacity: pressed ? 0.7 : 1,
+          })}
         >
+          <Feather name="play" size={15} color={c.ink} />
           <Text
             style={{
-              fontFamily: "Inter_400Regular",
-              fontSize: 13.5,
-              color: c.tertiary,
-              textDecorationLine: "underline",
+              fontFamily: "Inter_600SemiBold",
+              fontSize: 15,
+              color: c.ink,
+              letterSpacing: -0.2,
             }}
           >
-            App 30 Tage kostenlos testen (Demo-Modus)
+            30 Tage kostenlos testen
           </Text>
         </Pressable>
       ) : null}

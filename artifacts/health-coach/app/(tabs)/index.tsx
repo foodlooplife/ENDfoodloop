@@ -32,6 +32,7 @@ import { useColors } from "@/hooks/useColors";
 import { useServerScore } from "@/hooks/useServerScore";
 import { useFeedbackNudge } from "@/hooks/useFeedbackNudge";
 import { buildDailyOperatingPlan } from "@/lib/dailyPlan";
+import { computeBiologicalAge } from "@/lib/biologicalAge";
 import { coachRole as resolveCoachRole, COACH_ROLE_ORDER, COACH_ROLES } from "@/lib/coach";
 import { rehabDailyRecommendation, latestEntry as rehabLatestEntry, shouldShowRehabCard } from "@/lib/rehabEngine";
 import {
@@ -414,6 +415,11 @@ export default function HomeScreen() {
     [score, profile],
   );
 
+  const bioAge = useMemo(
+    () => computeBiologicalAge(score, history, healthProfile?.dateOfBirth ?? ""),
+    [score, history, healthProfile?.dateOfBirth],
+  );
+
   const navigate = useCallback(
     (route: string) => {
       router.push(route as any);
@@ -637,6 +643,46 @@ export default function HomeScreen() {
             </View>
           ) : null}
         </Pressable>
+
+        {/* ── Biologisches Alter Teaser ── */}
+        {bioAge.chronologicalAge != null && (
+          <Pressable
+            onPress={() => navigate("/(tabs)/twin")}
+            onPressIn={tapFeedback}
+            accessibilityRole="button"
+            accessibilityLabel={`Biologisches Alter: ${bioAge.biologicalAge} Jahre. Zum Digitalen Zwilling.`}
+            style={({ pressed }) => [
+              s.card,
+              { backgroundColor: c.surface, borderColor: c.border },
+              pressed && { opacity: 0.85 },
+            ]}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+              <View style={{ flex: 1 }}>
+                <Text style={[s.cardEyebrow, { color: c.tertiary }]}>BIOLOGISCHES ALTER</Text>
+                <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8, marginTop: 4 }}>
+                  <Text style={{ fontFamily: "Inter_700Bold", fontSize: 28, color: c.ink, letterSpacing: -0.8 }}>
+                    {bioAge.biologicalAge}
+                  </Text>
+                  <Text style={{ fontFamily: "Inter_400Regular", fontSize: 15, color: c.secondary }}>
+                    Jahre
+                  </Text>
+                  {bioAge.delta < 0 && (
+                    <View style={{ marginLeft: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 20, backgroundColor: c.surfaceSunken }}>
+                      <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: c.ink }}>
+                        {bioAge.delta.toFixed(1)} Jahre
+                      </Text>
+                    </View>
+                  )}
+                </View>
+                <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary, marginTop: 3 }} numberOfLines={1}>
+                  {bioAge.dominantFactor.statement}
+                </Text>
+              </View>
+              <Feather name="chevron-right" size={18} color={c.tertiary} />
+            </View>
+          </Pressable>
+        )}
 
         {/* ── Apple-Watch-Check-in-Bestätigung ── */}
         <WatchCheckinBanner />

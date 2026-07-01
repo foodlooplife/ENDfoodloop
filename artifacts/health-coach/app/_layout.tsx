@@ -24,6 +24,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { LaunchSequence } from "@/components/LaunchSequence";
 import { ToastHost } from "@/components/StatusToast";
 import { TrialBanner } from "@/components/TrialBanner";
+import { DemoBanner } from "@/components/DemoBanner";
 import { AccountSync } from "@/components/auth/AccountSync";
 import { AppStateSyncManager } from "@/components/auth/AppStateSyncManager";
 import { HealthAutoSync } from "@/components/auth/HealthAutoSync";
@@ -381,6 +382,7 @@ export default function RootLayout() {
                       <HealthAutoSync />
                       <PushRegistration />
                       <LocalDailyReminderScheduler />
+                      <DemoBanner />
                       <TrialBanner />
                       <RootLayoutNav />
                       <ToastHost />
