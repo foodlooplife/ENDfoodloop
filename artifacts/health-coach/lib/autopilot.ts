@@ -26,7 +26,7 @@ import {
   supplementIntelligence,
   trainingCalibration,
 } from "./pillarEngines";
-import { PILLAR_META } from "./scoreEngine";
+import { computeScore, PILLAR_META } from "./scoreEngine";
 import type {
   DayMetrics,
   ExerciseCategory,
@@ -88,7 +88,7 @@ export type AutopilotExec =
   | { mode: "fuel"; payload: Omit<FuelIntake, "id" | "at" | "date"> }
   | { mode: "navigate" };
 
-export type AutopilotStatus = "pending" | "confirmed" | "rejected" | "adjusted";
+export type AutopilotStatus = "pending" | "confirmed" | "rejected" | "adjusted" | "expired";
 
 /** A single, fully-explained Autopilot suggestion. DERIVED — never persisted. */
 export interface AutopilotProposal {
@@ -105,6 +105,7 @@ export interface AutopilotProposal {
   exec: AutopilotExec;
   priority: number; // higher = more urgent (sort order)
   autoExecutes: boolean; // true = confirming runs an action; false = reminder only
+  notificationTime: { hour: number; minute: number }; // preferred local notification time
 }
 
 /**
@@ -134,6 +135,19 @@ export interface AutopilotWeekDay {
   load: LoadDirective;
   reason: string;
 }
+
+// ---------------------------------------------------------------- notification time mapping
+/** Preferred daily notification time per proposal kind. */
+const KIND_NOTIFICATION_TIME: Record<AutopilotKind, { hour: number; minute: number }> = {
+  training: { hour: 9, minute: 0 },
+  recovery: { hour: 8, minute: 0 },
+  meal: { hour: 17, minute: 30 },
+  hydration: { hour: 8, minute: 0 },
+  supplement: { hour: 8, minute: 0 },
+  checkin: { hour: 8, minute: 0 },
+  sleep: { hour: 21, minute: 30 },
+  booking: { hour: 9, minute: 0 },
+};
 
 // ---------------------------------------------------------------- helpers
 const WEEKDAYS = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
@@ -186,7 +200,7 @@ export function buildAutopilotProposals(
   const supps = supplementIntelligence(day, micronutrients(day));
 
   const limiting = plan.limitingPillar;
-  const out: AutopilotProposal[] = [];
+  const out: Omit<AutopilotProposal, "notificationTime">[] = [];
   const mk = (kind: AutopilotKind) => `ap:${day.date}:${kind}`;
 
   // --- Training (always present — the day always has a Move directive) ---
@@ -403,7 +417,7 @@ export function buildAutopilotProposals(
   }
 
   out.sort((a, b) => (b.priority !== a.priority ? b.priority - a.priority : a.id.localeCompare(b.id)));
-  return out;
+  return out.map((p) => ({ ...p, notificationTime: KIND_NOTIFICATION_TIME[p.kind] }));
 }
 
 // ---------------------------------------------------------------- weekly rhythm
@@ -478,4 +492,101 @@ export function buildAutopilotWeek(
     });
   }
   return days;
+}
+
+// ---------------------------------------------------------------- score impact
+/**
+ * Compare average Biological Score on days where the user confirmed at least
+ * one Autopilot proposal vs. days with no confirmed suggestion (last 7 days).
+ * Deterministic — reads only from the decision log and history, no LLM.
+ */
+export interface AutopilotImpact {
+  deltaPts: number;     // avg score(followed) − avg score(ignored), rounded to 1 decimal
+  followedDays: number; // days in last 7 with ≥1 confirmed proposal
+  ignoredDays: number;  // days in last 7 with 0 confirmed proposals
+  hasData: boolean;     // false when there isn't enough variance to compute
+}
+
+export function computeAutopilotImpact(
+  decisions: AutopilotDecision[],
+  history: DayMetrics[],
+): AutopilotImpact {
+  const last7 = history.slice(-7);
+  if (last7.length < 2) {
+    return { deltaPts: 0, followedDays: 0, ignoredDays: 0, hasData: false };
+  }
+
+  const confirmedDates = new Set(
+    decisions.filter((d) => d.status === "confirmed").map((d) => d.date),
+  );
+
+  const followedScores: number[] = [];
+  const ignoredScores: number[] = [];
+  const histLen = history.length;
+
+  last7.forEach((day, idx) => {
+    // Use all history before this day for the baseline normalization.
+    const prior = history.slice(0, histLen - 7 + idx);
+    const s = computeScore(day, prior).total;
+    if (confirmedDates.has(day.date)) {
+      followedScores.push(s);
+    } else {
+      ignoredScores.push(s);
+    }
+  });
+
+  if (followedScores.length === 0 || ignoredScores.length === 0) {
+    return {
+      deltaPts: 0,
+      followedDays: followedScores.length,
+      ignoredDays: ignoredScores.length,
+      hasData: false,
+    };
+  }
+
+  const avg = (arr: number[]) => arr.reduce((s, x) => s + x, 0) / arr.length;
+  const deltaPts = Math.round((avg(followedScores) - avg(ignoredScores)) * 10) / 10;
+
+  return {
+    deltaPts,
+    followedDays: followedScores.length,
+    ignoredDays: ignoredScores.length,
+    hasData: true,
+  };
+}
+
+// ---------------------------------------------------------------- day-rollover guard
+/**
+ * Expire any proposals from a date before `today` that have no recorded
+ * decision. Call this at day-rollover time while yesterday's proposals are
+ * still available in memory.
+ *
+ * Returns a new decisions array with expired entries appended; if nothing
+ * needs expiring, the original array reference is returned unchanged.
+ */
+export function expireStaleProposals(
+  decisions: AutopilotDecision[],
+  staleProposals: Pick<AutopilotProposal, "id" | "date" | "kind" | "title" | "pillar">[],
+  today: string,
+): AutopilotDecision[] {
+  const decided = new Set(decisions.map((d) => d.proposalId));
+  const toExpire = staleProposals.filter(
+    (p) => p.date < today && !decided.has(p.id),
+  );
+  if (toExpire.length === 0) return decisions;
+  const now = Date.now();
+  return [
+    ...decisions,
+    ...toExpire.map((p) => ({
+      id: `exp:${p.id}`,
+      proposalId: p.id,
+      date: p.date,
+      kind: p.kind,
+      title: p.title,
+      reason: "Nicht vor Mitternacht bestätigt — automatisch abgelaufen.",
+      pillar: p.pillar,
+      status: "expired" as const,
+      at: now,
+    })),
+  ];
 }

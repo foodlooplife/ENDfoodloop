@@ -341,7 +341,7 @@ test("recover coach engines are deterministic for the same input", () => {
     recoveryReadiness(day, hist, 62),
     recoveryReadiness(day, hist, 62),
   );
-  assert.deepEqual(windDownPlan(day, 62), windDownPlan(day, 62));
+  assert.deepEqual(windDownPlan(day, 62, hist), windDownPlan(day, 62, hist));
   assert.deepEqual(recoveryConnections(day, hist), recoveryConnections(day, hist));
 });
 
@@ -373,7 +373,8 @@ test("recover coach engines stay finite on empty and single-day history", () => 
     assertAllFinite(recoveryReadiness(day, hist, 50));
     assertAllFinite(recoveryConnections(day, hist));
   }
-  assertAllFinite(windDownPlan(day, 50));
+  assertAllFinite(windDownPlan(day, 50, []));
+  assertAllFinite(windDownPlan(day, 50, [day]));
 });
 
 test("protocolEffectEstimate is deterministic and finite", () => {

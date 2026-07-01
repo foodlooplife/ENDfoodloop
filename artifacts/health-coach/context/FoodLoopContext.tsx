@@ -180,12 +180,16 @@ import { buildTravelPlan, TravelPlan } from "@/lib/pillarEngines";
 import {
   buildAutopilotProposals,
   buildAutopilotWeek,
+  computeAutopilotImpact,
+  expireStaleProposals,
   proposalStatus,
   type AutopilotDecision,
+  type AutopilotImpact,
   type AutopilotProposal,
   type AutopilotStatus,
   type AutopilotWeekDay,
 } from "@/lib/autopilot";
+import * as Notifications from "expo-notifications";
 import { computeTwinPatterns } from "@/lib/twinPatterns";
 import {
   computeLoopyBadgeCount,
@@ -303,9 +307,12 @@ interface FoodLoopState {
   autopilotPendingCount: number;
   autopilotProposalStatus: (proposalId: string) => AutopilotStatus;
   setAutopilotEnabled: (on: boolean) => void;
+  autopilotImpact: AutopilotImpact;
+  autopilotNotifications: Record<string, string>;
   confirmAutopilotProposal: (p: AutopilotProposal) => void;
   rejectAutopilotProposal: (p: AutopilotProposal) => void;
   adjustAutopilotProposal: (p: AutopilotProposal) => void;
+  cancelAutopilotReminder: (proposalId: string) => Promise<void>;
   clearAutopilotDecisions: () => void;
 
   // ---- Widget Board ----------------------------------------------------------
@@ -535,6 +542,7 @@ interface Persisted {
   coachDailyUsage: CoachDailyUsage;
   autopilotEnabled: boolean;
   autopilotDecisions: AutopilotDecision[];
+  autopilotNotifications?: Record<string, string>;
   demoMode: boolean;
   selectedTier: EntitlementTier;
   subscriptionStatus: SubscriptionStatus;
@@ -608,6 +616,9 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const [autopilotDecisions, setAutopilotDecisions] = useState<
     AutopilotDecision[]
   >([]);
+  const [autopilotNotifications, setAutopilotNotifications] = useState<
+    Record<string, string>
+  >({});
   const [resilienzStartDate, setResilienzStartDate] = useState<string | null>(null);
 
   // ---- Guidance System --------------------------------------------------------
@@ -1141,6 +1152,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
             setAutopilotEnabledState(p.autopilotEnabled);
           if (p.autopilotDecisions?.length)
             setAutopilotDecisions(p.autopilotDecisions);
+          if (p.autopilotNotifications)
+            setAutopilotNotifications(p.autopilotNotifications);
           if (p.selectedTier) setSelectedTierState(p.selectedTier);
           if (p.subscriptionStatus) setSubscriptionStatusState(p.subscriptionStatus);
           if (typeof p.isTestPlan === "boolean") setIsTestPlanState(p.isTestPlan);
@@ -1279,6 +1292,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         demoMode,
         autopilotEnabled,
         autopilotDecisions,
+        autopilotNotifications,
         selectedTier,
         subscriptionStatus,
         isTestPlan,
@@ -1293,7 +1307,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ ...data, _localUpdatedAt: now })).catch(() => {});
       setLastPersistAt(now);
     },
-    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealPlanLogs, mealFavorites, fuelIntakes, weightLogs, workoutSessions, runSessions, labEntries, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, selectedTier, subscriptionStatus, isTestPlan, resilienzStartDate, seenGuidance],
+    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealPlanLogs, mealFavorites, fuelIntakes, weightLogs, workoutSessions, runSessions, labEntries, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, autopilotNotifications, selectedTier, subscriptionStatus, isTestPlan, resilienzStartDate, seenGuidance],
   );
 
   const submitCheckin = useCallback(
@@ -2720,6 +2734,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       coachDailyUsage: typeof coachDailyUsage;
       autopilotEnabled: boolean;
       autopilotDecisions: typeof autopilotDecisions;
+      autopilotNotifications: Record<string, string>;
       demoMode: boolean;
       selectedTier: EntitlementTier;
       subscriptionStatus: SubscriptionStatus;
@@ -2811,6 +2826,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       if (has("demoMode")) setDemoModeState(Boolean(parsed.demoMode));
       if (has("autopilotEnabled")) setAutopilotEnabledState(Boolean(parsed.autopilotEnabled));
       if (has("autopilotDecisions")) setAutopilotDecisions(parsed.autopilotDecisions ?? []);
+      if (has("autopilotNotifications")) setAutopilotNotifications(parsed.autopilotNotifications ?? {});
       if (has("selectedTier") && parsed.selectedTier) setSelectedTierState(parsed.selectedTier);
       if (has("subscriptionStatus") && parsed.subscriptionStatus)
         setSubscriptionStatusState(parsed.subscriptionStatus);
@@ -2857,6 +2873,33 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   // A proposal is pending until the user decides on it. Check-in / wind-down
   // proposals are also resolved by the user actually completing those flows
   // (a check-in for today), so they drop out of the pending count too.
+  const autopilotImpact = useMemo<AutopilotImpact>(
+    () => computeAutopilotImpact(autopilotDecisions, history),
+    [autopilotDecisions, history],
+  );
+
+  // Day-rollover guard: expire stale pending proposals from previous days.
+  const prevProposalsRef = useRef<AutopilotProposal[]>([]);
+  const prevDateRef = useRef<string>(today.date);
+  useEffect(() => {
+    if (prevDateRef.current !== today.date) {
+      if (autopilotEnabled && prevProposalsRef.current.length > 0) {
+        const next = expireStaleProposals(
+          autopilotDecisions,
+          prevProposalsRef.current,
+          today.date,
+        );
+        if (next !== autopilotDecisions) {
+          setAutopilotDecisions(next);
+          persist({ autopilotDecisions: next });
+        }
+      }
+      prevDateRef.current = today.date;
+    }
+    prevProposalsRef.current = autopilotProposals;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [today.date]);
+
   const autopilotPendingCount = useMemo(() => {
     const decidedIds = new Set(
       autopilotDecisions
@@ -2934,8 +2977,61 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           break;
       }
       recordAutopilotDecision(p, "confirmed");
+      // Schedule a daily local reminder for this confirmed proposal (best-effort, no-op on web).
+      if (Platform.OS !== "web") {
+        void (async () => {
+          try {
+            if (Platform.OS === "android") {
+              await Notifications.setNotificationChannelAsync("autopilot", {
+                name: "Autopilot",
+                importance: Notifications.AndroidImportance.DEFAULT,
+              });
+            }
+            const notifId = await Notifications.scheduleNotificationAsync({
+              content: {
+                title: "FoodLoop Autopilot",
+                body: p.title,
+                data: { screen: "autopilot" },
+                ...(Platform.OS === "android" ? { channelId: "autopilot" } : {}),
+              },
+              trigger: {
+                type: Notifications.SchedulableTriggerInputTypes.CALENDAR,
+                hour: p.notificationTime.hour,
+                minute: p.notificationTime.minute,
+                repeats: true,
+              },
+            });
+            setAutopilotNotifications((prev) => {
+              const next = { ...prev, [p.id]: notifId };
+              persist({ autopilotNotifications: next });
+              return next;
+            });
+          } catch {
+            // Notification permission not granted, simulator, or web — silently skip.
+          }
+        })();
+      }
     },
-    [logWorkoutSession, logMeal, completeProtocol, addFuelIntake, recordAutopilotDecision],
+    [logWorkoutSession, logMeal, completeProtocol, addFuelIntake, recordAutopilotDecision, persist],
+  );
+
+  const cancelAutopilotReminder = useCallback(
+    async (proposalId: string) => {
+      const notifId = autopilotNotifications[proposalId];
+      if (!notifId) return;
+      try {
+        await Notifications.cancelScheduledNotificationAsync(notifId);
+      } catch {
+        // Best-effort — ignore errors (notification may have already fired).
+      }
+      setAutopilotNotifications((prev) => {
+        const next = { ...prev };
+        delete next[proposalId];
+        persist({ autopilotNotifications: next });
+        return next;
+      });
+    },
+    [autopilotNotifications, persist],
   );
 
   const rejectAutopilotProposal = useCallback(
@@ -3096,9 +3192,12 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     autopilotPendingCount,
     autopilotProposalStatus,
     setAutopilotEnabled,
+    autopilotImpact,
+    autopilotNotifications,
     confirmAutopilotProposal,
     rejectAutopilotProposal,
     adjustAutopilotProposal,
+    cancelAutopilotReminder,
     clearAutopilotDecisions,
     widgetConfig,
     reorderWidgets,

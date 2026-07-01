@@ -445,8 +445,83 @@ export interface WindDownPlan {
   routineNote: string;
 }
 
-/** Bedtime-anchored wind-down routine plus a modeled smart-alarm window. */
-export function windDownPlan(day: DayMetrics, recoverScore: number): WindDownPlan {
+// ---- Smart-Alarm real computation -------------------------------------------
+
+export interface WakeWindow {
+  recommendedWake: string;  // e.g. "06:52"
+  windowStart: string;      // recommended − 15 min
+  windowEnd: string;        // recommended + 15 min
+  consistencyScore: number; // 0–100 average over the window
+  hrvTrend: "rising" | "stable" | "falling";
+  note: string;
+}
+
+/**
+ * Deterministic wake-window computation using the last 7 days of sleep
+ * consistency and HRV trend. No wearable polling, no LLM.
+ *
+ * Algorithm:
+ *  1. Derive natural bedtime from sleepConsistency (same formula as windDownPlan).
+ *  2. Add the 7-day average sleep duration to get the natural wake time.
+ *  3. Shift ±15 min based on HRV trend (falling → later, rising → earlier).
+ *  4. Return a ±15 min window centred on the result.
+ */
+export function computeWakeWindow(hist: DayMetrics[]): WakeWindow {
+  const window7 = hist.slice(-7);
+  if (window7.length === 0) {
+    const defaultWake = 7 * 60; // 07:00 fallback
+    return {
+      recommendedWake: minutesToTime(defaultWake),
+      windowStart: minutesToTime(defaultWake - 15),
+      windowEnd: minutesToTime(defaultWake + 15),
+      consistencyScore: 0,
+      hrvTrend: "stable",
+      note: "Noch nicht genug Daten für eine personalisierte Empfehlung.",
+    };
+  }
+
+  const avgConsistency = mean(window7.map((d) => d.sleepConsistency));
+  const avgSleepMin = mean(window7.map((d) => d.sleepDuration));
+
+  // HRV trend: compare first half vs second half of the 7-day window.
+  let hrvTrend: WakeWindow["hrvTrend"] = "stable";
+  if (window7.length >= 4) {
+    const mid = Math.floor(window7.length / 2);
+    const earlyHrv = mean(window7.slice(0, mid).map((d) => d.hrv));
+    const lateHrv = mean(window7.slice(mid).map((d) => d.hrv));
+    const diff = lateHrv - earlyHrv;
+    if (diff > 3) hrvTrend = "rising";
+    else if (diff < -3) hrvTrend = "falling";
+  }
+
+  // Natural wake proxy: derive bedtime from last day's consistency, then add avg sleep.
+  const lastDay = window7[window7.length - 1];
+  const bedtimeMin = 22 * 60 + 45 + Math.round((82 - lastDay.sleepConsistency) * 1.2);
+  let naturalWakeMin = bedtimeMin + Math.round(avgSleepMin);
+
+  // HRV adjustment (max ±15 min shift).
+  if (hrvTrend === "falling") naturalWakeMin += 15;
+  else if (hrvTrend === "rising") naturalWakeMin -= 15;
+
+  const note =
+    hrvTrend === "falling"
+      ? `HRV-Trend fallend (letzte ${window7.length} Tage) — mehr Erholung empfohlen. Weckfenster 15 Min nach deiner Normalzeit verschoben.`
+      : hrvTrend === "rising"
+        ? `HRV-Trend steigend (letzte ${window7.length} Tage) — Erholung gut. Weckfenster optimal ausgerichtet.`
+        : `Schlafkonsistenz Ø ${Math.round(avgConsistency)}/100 (${window7.length} Tage). Weckfenster ±15 Min um deine natürliche Aufwachzeit.`;
+
+  return {
+    recommendedWake: minutesToTime(naturalWakeMin),
+    windowStart: minutesToTime(naturalWakeMin - 15),
+    windowEnd: minutesToTime(naturalWakeMin + 15),
+    consistencyScore: Math.round(avgConsistency),
+    hrvTrend,
+    note,
+  };
+}
+
+/** Bedtime-anchored wind-down routine plus a real smart-alarm wake window. */
+export function windDownPlan(day: DayMetrics, recoverScore: number, hist: DayMetrics[] = []): WindDownPlan {
   const bedtimeMin =
     22 * 60 + 45 + Math.round((82 - day.sleepConsistency) * 1.2);
   const caf = caffeineModel(day, recoverScore);
@@ -487,19 +562,18 @@ export function windDownPlan(day: DayMetrics, recoverScore: number): WindDownPla
     ...s,
     time: minutesToTime(bedtimeMin - s.offsetMin),
   }));
-  const wakeMin = bedtimeMin + 480;
-  const smartAlarmWindow = `${minutesToTime(wakeMin - 20)}–${minutesToTime(wakeMin)}`;
+  const wakeData = computeWakeWindow(hist.length > 0 ? hist : [day]);
+  const routineWake = wakeData.recommendedWake;
   return {
     bedtime: minutesToTime(bedtimeMin),
-    wake: minutesToTime(wakeMin),
+    wake: routineWake,
     steps,
-    smartAlarmWindow,
-    smartAlarmNote:
-      "Der Smart-Alarm weckt dich innerhalb des Fensters in einer Leichtschlafphase. Platzhalter — die Wearable-Anbindung folgt; aktuell als Zielfenster modelliert.",
+    smartAlarmWindow: `${wakeData.windowStart}–${wakeData.windowEnd}`,
+    smartAlarmNote: wakeData.note,
     routineNote:
       day.sleepConsistency >= 80
-        ? `Deine Zeiten sind bereits stabil (Konsistenz ${Math.round(day.sleepConsistency)}/100). Halte ${minutesToTime(bedtimeMin)}–${minutesToTime(wakeMin)} Uhr auch am Wochenende.`
-        : `Konsistenz ${Math.round(day.sleepConsistency)}/100 — ziele konsequent auf ${minutesToTime(bedtimeMin)} ins Bett und ${minutesToTime(wakeMin)} raus, auch am Wochenende (±30 Min).`,
+        ? `Deine Zeiten sind bereits stabil (Konsistenz ${Math.round(day.sleepConsistency)}/100). Halte ${minutesToTime(bedtimeMin)}–${routineWake} Uhr auch am Wochenende.`
+        : `Konsistenz ${Math.round(day.sleepConsistency)}/100 — ziele konsequent auf ${minutesToTime(bedtimeMin)} ins Bett und ${routineWake} raus, auch am Wochenende (±30 Min).`,
   };
 }
 

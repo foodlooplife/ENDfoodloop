@@ -18,7 +18,13 @@ import assert from "node:assert/strict";
 
 import type { DayMetrics } from "./types";
 import { computeScore } from "./scoreEngine";
-import { buildAutopilotProposals, buildAutopilotWeek, proposalStatus } from "./autopilot";
+import {
+  buildAutopilotProposals,
+  buildAutopilotWeek,
+  computeAutopilotImpact,
+  expireStaleProposals,
+  proposalStatus,
+} from "./autopilot";
 
 function mkDay(over: Partial<DayMetrics> = {}): DayMetrics {
   return {
@@ -178,6 +184,79 @@ test("responsiveness — depleted day proposes recovery + reduced training", () 
   const sTraining = sProps.find((p) => p.kind === "training");
   assert.ok(sTraining, "training proposal exists");
   assert.match(sTraining!.title, /Schlüsseleinheit/);
+});
+
+test("expireStaleProposals — pending proposals from yesterday become expired", () => {
+  const yesterday = "2026-06-27";
+  const today = "2026-06-28";
+  const day = mkDay({ date: yesterday });
+  const hist = histOf(day);
+  const score = computeScore(day, hist.slice(0, -1));
+  const props = buildAutopilotProposals(day, hist, score, GOAL, DIET);
+
+  // No decisions recorded → all proposals from yesterday should be expired.
+  const result = expireStaleProposals([], props, today);
+  assert.ok(result.length > 0, "at least one expiry record created");
+  for (const d of result) {
+    assert.equal(d.status, "expired", "all records have expired status");
+    assert.equal(d.date, yesterday, "expiry date matches yesterday");
+  }
+
+  // Proposals that were already decided should NOT be expired again.
+  const decided = props.slice(0, 1);
+  const existingDecision = {
+    id: "d1",
+    proposalId: decided[0].id,
+    date: yesterday,
+    kind: decided[0].kind,
+    title: decided[0].title,
+    reason: decided[0].reason,
+    pillar: decided[0].pillar,
+    status: "confirmed" as const,
+    at: Date.now() - 3600_000,
+  };
+  const result2 = expireStaleProposals([existingDecision], props, today);
+  const expiredIds = result2.filter((d) => d.status === "expired").map((d) => d.proposalId);
+  assert.ok(!expiredIds.includes(decided[0].id), "already-decided proposal is not expired");
+
+  // Proposals from today should NOT be expired (date is not past).
+  const todayProps = buildAutopilotProposals(mkDay({ date: today }), hist, score, GOAL, DIET);
+  const result3 = expireStaleProposals([], todayProps, today);
+  assert.equal(result3.length, 0, "today's proposals are never expired");
+});
+
+test("computeAutopilotImpact — returns hasData:false with no confirmed decisions", () => {
+  const day = mkDay();
+  const hist = histOf(day);
+  const impact = computeAutopilotImpact([], hist);
+  assert.equal(impact.hasData, false);
+  assert.equal(impact.deltaPts, 0);
+});
+
+test("computeAutopilotImpact — returns a deterministic delta when some days have confirmations", () => {
+  const day = mkDay();
+  const hist = histOf(day);
+  // Mark the last 3 days as having confirmed decisions.
+  const confirmedDays = hist.slice(-3).map((d) => d.date);
+  const decisions = confirmedDays.map((date, i) => ({
+    id: `d${i}`,
+    proposalId: `ap:${date}:training`,
+    date,
+    kind: "training" as const,
+    title: "Test",
+    reason: "Test",
+    pillar: "move" as const,
+    status: "confirmed" as const,
+    at: Date.now(),
+  }));
+  const impact = computeAutopilotImpact(decisions, hist);
+  // Result must be deterministic.
+  const impact2 = computeAutopilotImpact(decisions, hist);
+  assert.equal(impact.deltaPts, impact2.deltaPts);
+  assert.equal(impact.followedDays, 3);
+  assert.ok(impact.ignoredDays >= 0);
+  // deltaPts must be a finite number.
+  assert.ok(Number.isFinite(impact.deltaPts));
 });
 
 test("proposalStatus resolves against the decision ledger", () => {

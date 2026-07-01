@@ -26,6 +26,7 @@ const STATUS_LABEL: Record<Exclude<AutopilotStatus, "pending">, string> = {
   confirmed: "Bestätigt",
   rejected: "Abgelehnt",
   adjusted: "Selbst angepasst",
+  expired: "Abgelaufen",
 };
 
 const STATUS_ICON: Record<
@@ -35,6 +36,7 @@ const STATUS_ICON: Record<
   confirmed: "check",
   rejected: "x",
   adjusted: "edit-2",
+  expired: "clock",
 };
 
 export default function AutopilotScreen() {
@@ -47,9 +49,12 @@ export default function AutopilotScreen() {
     autopilotWeek,
     autopilotDecisions,
     setAutopilotEnabled,
+    autopilotImpact,
+    autopilotNotifications,
     confirmAutopilotProposal,
     rejectAutopilotProposal,
     adjustAutopilotProposal,
+    cancelAutopilotReminder,
     clearAutopilotDecisions,
     today,
     checkin,
@@ -287,6 +292,41 @@ export default function AutopilotScreen() {
               ))}
             </Card>
 
+            {/* Score impact row */}
+            {autopilotImpact.hasData && (
+              <Card style={{ marginTop: 14, flexDirection: "row", alignItems: "center", gap: 12 }}>
+                <View
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 10,
+                    backgroundColor: withAlpha(c.ink, 0.06),
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Feather name="trending-up" size={17} color={c.ink} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: c.ink }}>
+                    Diese Woche:{" "}
+                    {autopilotImpact.deltaPts >= 0 ? "+" : ""}
+                    {autopilotImpact.deltaPts} Punkte durch Autopilot
+                  </Text>
+                  <Text
+                    style={{
+                      fontFamily: "Inter_400Regular",
+                      fontSize: 12,
+                      color: c.secondary,
+                      marginTop: 2,
+                    }}
+                  >
+                    Ø-Score an Autopilot-Tagen vs. anderen Tagen
+                  </Text>
+                </View>
+              </Card>
+            )}
+
             {/* Pending suggestions */}
             <SectionLabel
               icon="zap"
@@ -341,6 +381,12 @@ export default function AutopilotScreen() {
                       decision={d}
                       c={c}
                       last={i === history.length - 1}
+                      hasReminder={Boolean(autopilotNotifications[d.proposalId])}
+                      onCancelReminder={
+                        autopilotNotifications[d.proposalId]
+                          ? () => cancelAutopilotReminder(d.proposalId)
+                          : undefined
+                      }
                     />
                   ))}
                 </Card>
@@ -552,10 +598,14 @@ function HistoryRow({
   decision,
   c,
   last,
+  hasReminder,
+  onCancelReminder,
 }: {
   decision: AutopilotDecision;
   c: C;
   last: boolean;
+  hasReminder: boolean;
+  onCancelReminder?: () => void;
 }) {
   return (
     <View
@@ -572,7 +622,7 @@ function HistoryRow({
           styles.histIcon,
           {
             backgroundColor:
-              decision.status === "rejected"
+              decision.status === "rejected" || decision.status === "expired"
                 ? withAlpha(c.ink, 0.04)
                 : withAlpha(c.ink, 0.08),
           },
@@ -584,17 +634,54 @@ function HistoryRow({
         <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: c.ink }}>
           {decision.title}
         </Text>
-        <Text
-          style={{
-            fontFamily: "Inter_400Regular",
-            fontSize: 12,
-            color: c.secondary,
-            marginTop: 1,
-          }}
-        >
-          {STATUS_LABEL[decision.status]}
-        </Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 1 }}>
+          <Text
+            style={{
+              fontFamily: "Inter_400Regular",
+              fontSize: 12,
+              color: c.secondary,
+            }}
+          >
+            {STATUS_LABEL[decision.status]}
+          </Text>
+          {hasReminder && (
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 3,
+                backgroundColor: withAlpha(c.ink, 0.06),
+                borderRadius: 4,
+                paddingHorizontal: 5,
+                paddingVertical: 2,
+              }}
+            >
+              <Feather name="bell" size={9} color={c.secondary} />
+              <Text
+                style={{
+                  fontFamily: "Inter_500Medium",
+                  fontSize: 10,
+                  color: c.secondary,
+                }}
+              >
+                Erinnerung aktiv
+              </Text>
+            </View>
+          )}
+        </View>
       </View>
+      {onCancelReminder && (
+        <Pressable
+          onPress={() => {
+            tapFeedback();
+            onCancelReminder();
+          }}
+          hitSlop={10}
+          accessibilityLabel="Erinnerung deaktivieren"
+        >
+          <Feather name="bell-off" size={16} color={c.secondary} />
+        </Pressable>
+      )}
     </View>
   );
 }

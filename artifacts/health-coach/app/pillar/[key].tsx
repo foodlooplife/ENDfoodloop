@@ -96,6 +96,7 @@ import {
   sleepRootCause,
   supplementIntelligence,
   trainingCalibration,
+  computeWakeWindow,
   windDownPlan,
 } from "@/lib/pillarEngines";
 import {
@@ -524,7 +525,8 @@ function RecoverFeatures({
   const caf = caffeineModel(today, recoverScore);
   const hacks = biohackingLibrary(recoverScore);
   const readiness = recoveryReadiness(today, history, recoverScore);
-  const wind = windDownPlan(today, recoverScore);
+  const wind = windDownPlan(today, recoverScore, history);
+  const wakeWindow = computeWakeWindow(history);
   const links = recoveryConnections(today, history);
   const recoProtoId = recoverScore < 55 ? "pr-nsdr-reset" : "pr-wind-down";
 
@@ -699,16 +701,25 @@ function RecoverFeatures({
       <FeatureSection
         icon="bell"
         title="Smart-Alarm"
-        tag="PLATZHALTER"
-        summary={`Weckfenster ${wind.smartAlarmWindow} Uhr.`}
+        summary={`Weckfenster ${wakeWindow.windowStart}–${wakeWindow.windowEnd} Uhr.`}
       >
         <StatGrid
           items={[
             { label: "Zielzeit Bett", value: wind.bedtime },
-            { label: "Weckfenster", value: wind.smartAlarmWindow },
+            { label: "Empfohlene Aufwachzeit", value: wakeWindow.recommendedWake },
+            { label: "Weckfenster", value: `${wakeWindow.windowStart}–${wakeWindow.windowEnd}` },
+            {
+              label: "HRV-Trend",
+              value:
+                wakeWindow.hrvTrend === "rising"
+                  ? "Steigend"
+                  : wakeWindow.hrvTrend === "falling"
+                    ? "Fallend"
+                    : "Stabil",
+            },
           ]}
         />
-        <Callout icon="info" text={wind.smartAlarmNote} />
+        <Callout icon="info" text={wakeWindow.note} />
       </FeatureSection>
 
       <FeatureSection icon="repeat" title="Schlafroutine" summary="Konsistente Zeiten stabilisieren den Rhythmus.">
