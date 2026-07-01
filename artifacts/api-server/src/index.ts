@@ -7,6 +7,7 @@ import { logger } from "./lib/logger";
 import { getStripeSync, isStripeConfigured } from "./lib/stripeClient";
 import { startWeeklyReviewScheduler } from "./lib/weeklyReviewScheduler";
 import { startPartnerProfileReminderScheduler } from "./lib/partnerProfileReminderScheduler";
+import { startDailyReminderScheduler } from "./lib/dailyReminderScheduler";
 import { startArticleGenerationScheduler } from "./lib/articleGenerationScheduler";
 import { startWrappedScheduler } from "./lib/wrappedScheduler";
 
@@ -89,4 +90,5 @@ app.listen(port, (err) => {
   startPartnerProfileReminderScheduler();
   startArticleGenerationScheduler();
   startWrappedScheduler();
+  startDailyReminderScheduler();
 });

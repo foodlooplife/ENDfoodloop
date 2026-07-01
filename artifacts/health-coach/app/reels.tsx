@@ -1,9 +1,9 @@
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
-import React, { useRef, useState } from "react";
+import React, { useState } from "react";
 import {
+  ActivityIndicator,
   FlatList,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -13,7 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { tapFeedback } from "@/components/ui";
-import { useColors } from "@/hooks/useColors";
+import { useGetArticleToday, type ArticleFull } from "@workspace/api-client-react";
 
 interface Reel {
   id: string;
@@ -28,9 +28,49 @@ interface Reel {
   likeCount: number;
   saveCount: number;
   commentCount: number;
+  isArticle?: boolean;
 }
 
-const DEMO_REELS: Reel[] = [
+const CATEGORY_MAP: Record<string, { icon: string; pillar: string }> = {
+  Schlaf: { icon: "moon", pillar: "Recovery" },
+  Stress: { icon: "cloud", pillar: "Mind" },
+  Fokus: { icon: "zap", pillar: "Mind" },
+  Körper: { icon: "activity", pillar: "Move" },
+  Training: { icon: "wind", pillar: "Move" },
+  Ernährung: { icon: "coffee", pillar: "Fuel" },
+  Regeneration: { icon: "heart", pillar: "Recovery" },
+};
+
+function stableCount(seed: string, base: number, range: number): number {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  return base + (hash % range);
+}
+
+function articleToReel(article: ArticleFull): Reel {
+  const cat = CATEGORY_MAP[(article as unknown as Record<string, string>).category ?? ""] ??
+    { icon: "zap", pillar: "Gesundheit" };
+  const teaser: string =
+    (article as unknown as Record<string, string>).teaser ??
+    (article as unknown as Record<string, string>).summary ??
+    "";
+  return {
+    id: `article-${article.id}`,
+    title: article.title,
+    author: "FoodLoop Coach",
+    initial: "F",
+    category: cat.pillar,
+    icon: cat.icon,
+    description: teaser,
+    cta: "Artikel lesen",
+    likeCount: stableCount(article.id + "l", 200, 600),
+    saveCount: stableCount(article.id + "s", 40, 250),
+    commentCount: stableCount(article.id + "c", 8, 80),
+    isArticle: true,
+  };
+}
+
+const CURATED_REELS: Reel[] = [
   {
     id: "r1",
     title: "HRV verstehen in 60 Sekunden",
@@ -104,11 +144,16 @@ const DEMO_REELS: Reel[] = [
 ];
 
 export default function ReelsScreen() {
-  const c = useColors();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const [likedReels, setLikedReels] = useState<Set<string>>(new Set());
   const [savedReels, setSavedReels] = useState<Set<string>>(new Set());
+
+  const { data: todayArticle, isLoading } = useGetArticleToday();
+
+  const reels: Reel[] = todayArticle
+    ? [articleToReel(todayArticle), ...CURATED_REELS]
+    : CURATED_REELS;
 
   const ITEM_HEIGHT = height;
 
@@ -132,9 +177,16 @@ export default function ReelsScreen() {
     });
   };
 
+  if (isLoading && reels.length === 0) {
+    return (
+      <View style={{ flex: 1, backgroundColor: "#000", alignItems: "center", justifyContent: "center" }}>
+        <ActivityIndicator color="#fff" />
+      </View>
+    );
+  }
+
   return (
     <View style={{ flex: 1, backgroundColor: "#000" }}>
-      {/* Back button */}
       <Pressable
         onPress={() => { tapFeedback(); router.back(); }}
         style={[styles.backBtn, { top: insets.top + 12 }]}
@@ -145,7 +197,7 @@ export default function ReelsScreen() {
       <Text style={[styles.headerTitle, { top: insets.top + 14 }]}>Loop Reels</Text>
 
       <FlatList
-        data={DEMO_REELS}
+        data={reels}
         keyExtractor={(r) => r.id}
         pagingEnabled
         showsVerticalScrollIndicator={false}
@@ -157,7 +209,6 @@ export default function ReelsScreen() {
           const totalLikes = item.likeCount + (liked ? 1 : 0);
           return (
             <View style={[styles.reelCard, { height: ITEM_HEIGHT, backgroundColor: "#1D1D1F" }]}>
-              {/* Placeholder visual */}
               <View style={styles.reelVisual}>
                 <View style={[styles.reelIconWrap, { backgroundColor: "rgba(255,255,255,0.12)" }]}>
                   <Feather name={item.icon as never} size={44} color="#fff" />
@@ -167,7 +218,6 @@ export default function ReelsScreen() {
                 </View>
               </View>
 
-              {/* Right action column */}
               <View style={[styles.actionsCol, { paddingBottom: insets.bottom + 80 }]}>
                 <View style={[styles.reelAvatar, { backgroundColor: "rgba(255,255,255,0.2)" }]}>
                   <Text style={styles.reelAvatarTxt}>{item.initial}</Text>
@@ -193,7 +243,6 @@ export default function ReelsScreen() {
                 </Pressable>
               </View>
 
-              {/* Bottom info */}
               <View style={[styles.bottomInfo, { paddingBottom: insets.bottom + 90 }]}>
                 <Text style={styles.reelAuthor}>@{item.author}</Text>
                 <Text style={styles.reelTitle}>{item.title}</Text>
@@ -209,10 +258,12 @@ export default function ReelsScreen() {
                 ) : null}
               </View>
 
-              {/* No real video note */}
-              <View style={[styles.demoBadge, { top: insets.top + 50 }]}>
-                <Text style={styles.demoBadgeTxt}>DEMO · Kein echtes Video</Text>
-              </View>
+              {item.isArticle && (
+                <View style={[styles.articleBadge, { top: insets.top + 50 }]}>
+                  <Feather name="file-text" size={10} color="rgba(255,255,255,0.8)" />
+                  <Text style={styles.articleBadgeTxt}>HEUTE</Text>
+                </View>
+              )}
             </View>
           );
         }}
@@ -240,6 +291,6 @@ const styles = StyleSheet.create({
   reelDesc: { fontFamily: "Inter_400Regular", fontSize: 13.5, color: "rgba(255,255,255,0.8)", lineHeight: 20, marginBottom: 12 },
   reelCta: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "#fff", paddingVertical: 10, paddingHorizontal: 16, borderRadius: 22, alignSelf: "flex-start" },
   reelCtaTxt: { fontFamily: "Inter_600SemiBold", fontSize: 13, color: "#000" },
-  demoBadge: { position: "absolute", left: 16, paddingHorizontal: 10, paddingVertical: 5, backgroundColor: "rgba(0,0,0,0.5)", borderRadius: 999 },
-  demoBadgeTxt: { fontFamily: "Inter_600SemiBold", fontSize: 10, color: "rgba(255,255,255,0.7)", letterSpacing: 0.5 },
+  articleBadge: { position: "absolute", left: 16, flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 5, backgroundColor: "rgba(0,0,0,0.5)", borderRadius: 999 },
+  articleBadgeTxt: { fontFamily: "Inter_600SemiBold", fontSize: 10, color: "rgba(255,255,255,0.8)", letterSpacing: 0.5 },
 });
