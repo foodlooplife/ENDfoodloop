@@ -6,6 +6,7 @@ import { Feather } from "@expo/vector-icons";
 import { useSSO } from "@clerk/expo";
 import { useRouter } from "expo-router";
 import { useColors } from "@/hooks/useColors";
+import { consumePendingRoute } from "@/lib/pendingRoute";
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -34,11 +35,12 @@ export function SSOButtons({ onError }: { onError?: (msg: string) => void }) {
         });
 
         if (createdSessionId && setActive) {
+          const target = (consumePendingRoute() ?? "/") as never;
           await setActive({
             session: createdSessionId,
-            navigate: async ({ session, decorateUrl }) => {
+            navigate: async ({ session }) => {
               if (session?.currentTask) return;
-              router.replace(decorateUrl("/") as never);
+              router.replace(target);
             },
           });
         }

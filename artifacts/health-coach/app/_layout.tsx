@@ -9,7 +9,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack, useRouter } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import * as Linking from "expo-linking";
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import * as Notifications from "expo-notifications";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
@@ -17,6 +17,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ClerkProvider, ClerkLoaded, useAuth } from "@clerk/expo";
 import { tokenCache } from "@clerk/expo/token-cache";
 import { setAuthTokenGetter, setBaseUrl } from "@workspace/api-client-react";
+import { buildPendingHref, storePendingRoute } from "@/lib/pendingRoute";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { LaunchSequence } from "@/components/LaunchSequence";
@@ -64,6 +65,13 @@ function RootLayoutNav() {
   const { isLoaded, isSignedIn, getToken } = useAuth();
   const router = useRouter();
 
+  // Keep a ref so deep-link effects can read the current auth state without
+  // being re-registered every time isSignedIn changes.
+  const isSignedInRef = useRef(isSignedIn);
+  useEffect(() => {
+    isSignedInRef.current = isSignedIn;
+  }, [isSignedIn]);
+
   // Mobile-only: attach the Clerk bearer token to every generated API request.
   useEffect(() => {
     setAuthTokenGetter(() => getToken());
@@ -71,6 +79,8 @@ function RootLayoutNav() {
 
   // Deep-link handler: handles both Clerk password-reset tickets and
   // Siri shortcut invocations via the foodloop:// URL scheme.
+  // Also stores protected deep-link paths so handleSuccess() in the auth
+  // flow can restore the originally-intended screen after sign-in.
   useEffect(() => {
     function handleUrl({ url }: { url: string }) {
       try {
@@ -84,6 +94,17 @@ function RootLayoutNav() {
             params: { __clerk_ticket: ticket },
           });
           return;
+        }
+
+        // ── Protected deep-link pending route storage ─────────────────────
+        // When the user is not yet signed in but opens a protected link
+        // (e.g. foodloop:///pillar/recover?tab=track), store the full
+        // normalized href so the auth flow can navigate there after sign-in.
+        // buildPendingHref adds the missing leading slash (Linking.parse
+        // returns paths without one) and reconstructs any query params.
+        if (!isSignedInRef.current) {
+          const href = buildPendingHref(parsed.path, parsed.queryParams as Record<string, string> | null);
+          if (href) storePendingRoute(href);
         }
 
         // ── Siri shortcut deep links ──────────────────────────────────────

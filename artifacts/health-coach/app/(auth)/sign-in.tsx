@@ -15,6 +15,7 @@ import { useSignIn } from "@clerk/expo";
 import { LogoFull } from "@/components/Logo";
 import { SSOButtons } from "@/components/auth/SSOButtons";
 import { useColors } from "@/hooks/useColors";
+import { consumePendingRoute } from "@/lib/pendingRoute";
 
 export default function SignInScreen() {
   const { signIn, errors, fetchStatus } = useSignIn();
@@ -27,10 +28,11 @@ export default function SignInScreen() {
   const [formError, setFormError] = React.useState<string | null>(null);
 
   const finalize = async () => {
+    const target = (consumePendingRoute() ?? "/") as Href;
     await signIn.finalize({
-      navigate: async ({ session, decorateUrl }) => {
+      navigate: async ({ session }) => {
         if (session?.currentTask) return;
-        router.replace(decorateUrl("/") as Href);
+        router.replace(target);
       },
     });
   };
@@ -44,12 +46,10 @@ export default function SignInScreen() {
     }
     if (signIn.status === "complete") {
       await finalize();
-    } else if (signIn.status === "needs_second_factor") {
-      const emailCodeFactor = signIn.supportedSecondFactors?.find(
-        (f) => f.strategy === "email_code",
-      );
-      if (emailCodeFactor) await signIn.mfa.sendEmailCode();
-    } else if (signIn.status === "needs_client_trust") {
+    } else if (
+      signIn.status === "needs_second_factor" ||
+      signIn.status === "needs_client_trust"
+    ) {
       const emailCodeFactor = signIn.supportedSecondFactors?.find(
         (f) => f.strategy === "email_code",
       );
@@ -68,7 +68,10 @@ export default function SignInScreen() {
   };
 
   const busy = fetchStatus === "fetching";
-  const needsCode = signIn.status === "needs_client_trust";
+  // Show the code-entry form for both second-factor and client-trust challenges.
+  const needsCode =
+    signIn.status === "needs_second_factor" ||
+    signIn.status === "needs_client_trust";
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: c.background }]}>

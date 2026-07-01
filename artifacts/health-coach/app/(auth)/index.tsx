@@ -37,6 +37,7 @@ import {
   isBiometricEligible,
   setBiometricEligible,
 } from "@/lib/biometric";
+import { consumePendingRoute } from "@/lib/pendingRoute";
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -174,8 +175,11 @@ export default function LoginWelcome() {
     (isDemoMode = false) => {
       if (isDemoMode) setDemoMode(true);
       void setBiometricEligible();
+      // Navigate to a pending deep-link if the user arrived via one while
+      // unauthenticated, otherwise fall back to the home screen.
+      const target = (consumePendingRoute() ?? "/") as Href;
       if (reduced) {
-        router.replace("/" as Href);
+        router.replace(target);
         return;
       }
       logoScale.value = withTiming(1.08, { duration: 200 });
@@ -184,7 +188,7 @@ export default function LoginWelcome() {
         withTiming(0, { duration: 180 }),
       );
       bgOpacity.value = withDelay(300, withTiming(0, { duration: 320, easing: Easing.out(Easing.quad) }));
-      setTimeout(() => router.replace("/" as Href), 640);
+      setTimeout(() => router.replace(target), 640);
     },
     [reduced, router, setDemoMode, logoScale, logoOpacity, bgOpacity],
   );
@@ -230,10 +234,9 @@ export default function LoginWelcome() {
         if (createdSessionId && setActive) {
           await setActive({
             session: createdSessionId,
-            navigate: async ({ session, decorateUrl }) => {
+            navigate: async ({ session }) => {
               if (session?.currentTask) return;
               handleSuccess();
-              router.replace(decorateUrl("/") as Href);
             },
           });
         }
@@ -258,10 +261,9 @@ export default function LoginWelcome() {
         return;
       }
       await signIn.finalize({
-        navigate: async ({ session, decorateUrl }) => {
+        navigate: async ({ session }) => {
           if (session?.currentTask) return;
           handleSuccess();
-          router.replace(decorateUrl("/") as Href);
         },
       });
     } catch (err) {
@@ -299,10 +301,9 @@ export default function LoginWelcome() {
       await signUp.verifications.verifyEmailCode({ code });
       if (signUp.status === "complete") {
         await signUp.finalize({
-          navigate: async ({ session, decorateUrl }) => {
+          navigate: async ({ session }) => {
             if (session?.currentTask) return;
             handleSuccess();
-            router.replace(decorateUrl("/") as Href);
           },
         });
       } else {
@@ -335,10 +336,9 @@ export default function LoginWelcome() {
         return;
       }
       await signIn.finalize({
-        navigate: async ({ session, decorateUrl }) => {
+        navigate: async ({ session }) => {
           if (session?.currentTask) return;
           handleSuccess(true);
-          router.replace(decorateUrl("/") as Href);
         },
       });
     } catch {
@@ -390,10 +390,9 @@ export default function LoginWelcome() {
         return;
       }
       await signIn.finalize({
-        navigate: async ({ session, decorateUrl }) => {
+        navigate: async ({ session }) => {
           if (session?.currentTask) return;
           handleSuccess();
-          router.replace(decorateUrl("/") as any);
         },
       });
     } catch (err) {

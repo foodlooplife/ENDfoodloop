@@ -16,6 +16,7 @@ import { LogoFull } from "@/components/Logo";
 import { SSOButtons } from "@/components/auth/SSOButtons";
 import { LEGAL_URLS, openLegalUrl } from "@/constants/legal";
 import { useColors } from "@/hooks/useColors";
+import { consumePendingRoute } from "@/lib/pendingRoute";
 
 export default function SignUpScreen() {
   const { signUp, errors, fetchStatus } = useSignUp();
@@ -42,10 +43,11 @@ export default function SignUpScreen() {
     setFormError(null);
     await signUp.verifications.verifyEmailCode({ code });
     if (signUp.status === "complete") {
+      const target = (consumePendingRoute() ?? "/") as Href;
       await signUp.finalize({
-        navigate: async ({ session, decorateUrl }) => {
+        navigate: async ({ session }) => {
           if (session?.currentTask) return;
-          router.replace(decorateUrl("/") as Href);
+          router.replace(target);
         },
       });
     } else {

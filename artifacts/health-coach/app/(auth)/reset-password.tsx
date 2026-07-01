@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { LogoFull } from "@/components/Logo";
 import { LoginLoopBg } from "@/components/LoginLoopBg";
+import { consumePendingRoute } from "@/lib/pendingRoute";
 
 type Step = "loading" | "set-password" | "done" | "error";
 
@@ -78,10 +79,11 @@ export default function ResetPassword() {
         return;
       }
       setStep("done");
+      const target = consumePendingRoute() ?? "/";
       await signIn.finalize({
-        navigate: async ({ session, decorateUrl }) => {
+        navigate: async ({ session }) => {
           if (session?.currentTask) return;
-          router.replace(decorateUrl("/") as any);
+          router.replace(target as any);
         },
       });
     } catch (err) {
