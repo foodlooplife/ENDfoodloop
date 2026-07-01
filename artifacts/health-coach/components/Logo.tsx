@@ -1,13 +1,12 @@
 import React from "react";
 import { Image, ImageStyle, StyleProp } from "react-native";
 
-const MARK = require("../assets/images/logo-mark.png");
-const FULL = require("../assets/images/logo-full.png");
+const LOGO = require("../assets/images/logo-full.png");
 
-const MARK_RATIO = 547 / 544; // h / w
-const FULL_RATIO = 676 / 619; // h / w
+// Complete FoodLoop logo (plate icon + wordmark), 679×643 px
+const LOGO_RATIO = 643 / 679; // h / w ≈ 0.947
 
-/** Plate-only FoodLoop mark. Transparent PNG — tint via `color`. */
+/** Complete FoodLoop logo (plate + wordmark). Transparent PNG — tint via `color`. */
 export function LogoMark({
   size = 28,
   color,
@@ -19,15 +18,15 @@ export function LogoMark({
 }) {
   return (
     <Image
-      source={MARK}
+      source={LOGO}
       resizeMode="contain"
       tintColor={color}
-      style={[{ width: size, height: size * MARK_RATIO }, style]}
+      style={[{ width: size, height: size * LOGO_RATIO }, style]}
     />
   );
 }
 
-/** Full FoodLoop lockup (plate + wordmark). Transparent PNG — tint via `color`. */
+/** Complete FoodLoop logo (plate + wordmark). Transparent PNG — tint via `color`. */
 export function LogoFull({
   width = 160,
   color,
@@ -39,10 +38,10 @@ export function LogoFull({
 }) {
   return (
     <Image
-      source={FULL}
+      source={LOGO}
       resizeMode="contain"
       tintColor={color}
-      style={[{ width, height: width * FULL_RATIO }, style]}
+      style={[{ width, height: width * LOGO_RATIO }, style]}
     />
   );
 }
