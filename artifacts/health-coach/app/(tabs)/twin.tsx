@@ -1109,11 +1109,13 @@ function ZonePulseRing({
 
 function HomeTab({
   onAsk,
+  onSimulate,
   accuracy,
   patternNeg,
   patterns,
 }: {
   onAsk: (q: string) => void;
+  onSimulate: () => void;
   accuracy: TwinAccuracy;
   patternNeg: PatternNegativeMap;
   patterns: TwinPattern[];
@@ -1138,6 +1140,11 @@ function HomeTab({
     () => computeBiologicalAge(score, history, healthProfile.dateOfBirth ?? ""),
     [score, history, healthProfile.dateOfBirth],
   );
+
+  const bestSim = useMemo(() => {
+    const sims = ALL_SCENARIOS.map((sc) => computeSimulation(sc, score, history));
+    return sims.reduce((best, sim) => (sim.bioAgeDelta < best.bioAgeDelta ? sim : best), sims[0]);
+  }, [score, history]);
 
   const status = useMemo(() => computeDigitalTwinStatus(score, today, history), [score, today, history]);
   const recs = useMemo(
@@ -1423,6 +1430,53 @@ function HomeTab({
 
       {/* 2 — Biologisches Alter */}
       <BiologicalAgeCard result={bioAge} />
+
+      {/* 2b — What-If teaser: best simulation lever, tap → Simulations tab */}
+      {bestSim && bestSim.bioAgeDelta < 0 && (
+        <Pressable
+          onPress={() => { tapFeedback(); onSimulate(); }}
+          style={({ pressed }) => ({
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 10,
+            paddingHorizontal: 16,
+            paddingVertical: 12,
+            backgroundColor: c.surface,
+            borderRadius: 18,
+            borderWidth: StyleSheet.hairlineWidth,
+            borderColor: c.border,
+            opacity: pressed ? 0.7 : 1,
+            marginTop: -4,
+          })}
+          accessibilityRole="button"
+          accessibilityLabel={`Was wäre wenn: ${bestSim.label} — ${Math.abs(bestSim.bioAgeDelta).toFixed(1)} Jahre jünger`}
+        >
+          <View
+            style={{
+              width: 32,
+              height: 32,
+              borderRadius: 10,
+              backgroundColor: c.surfaceSunken,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Feather name="zap" size={14} color={c.ink} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontFamily: "Inter_500Medium", fontSize: 11, color: c.tertiary, letterSpacing: 0.4, textTransform: "uppercase", marginBottom: 2 }}>
+              Was wäre wenn …
+            </Text>
+            <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary, lineHeight: 18 }} numberOfLines={2}>
+              {bestSim.label}{" "}
+              <Text style={{ fontFamily: "Inter_600SemiBold", color: c.ink }}>
+                → {Math.abs(bestSim.bioAgeDelta).toFixed(1)} Jahre jünger
+              </Text>
+            </Text>
+          </View>
+          <Feather name="chevron-right" size={14} color={c.tertiary} />
+        </Pressable>
+      )}
 
       {/* 3 — System status: sits directly under the body, clear + honest */}
       <View
@@ -2406,6 +2460,7 @@ export default function DigitalTwinScreen() {
             {tab === "home" && (
               <HomeTab
                 onAsk={(q) => setCoachQuestion(q)}
+                onSimulate={() => setTab("simulations")}
                 accuracy={accuracy}
                 patternNeg={patternNeg}
                 patterns={patterns}
