@@ -456,6 +456,11 @@ interface FoodLoopState {
   /** Reset all guidance so the user sees the tour again from scratch. */
   resetGuidance: () => void;
 
+  /** Morning reminder time in "HH:MM" format (24-hour). Default "08:00". */
+  reminderTime: string;
+  /** Update the morning reminder time. Persisted to AsyncStorage. */
+  setReminderTime: (t: string) => void;
+
   selectedTier: EntitlementTier;
   subscriptionStatus: SubscriptionStatus;
   isTestPlan: boolean;
@@ -556,6 +561,7 @@ interface Persisted {
   labEntries?: LabEntry[];
   resilienzStartDate: string | null;
   seenGuidance?: string[];
+  reminderTime?: string;
 }
 
 // München city centre — fallback used for the Connect map, partner data, and
@@ -629,6 +635,9 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
 
   // ---- Guidance System --------------------------------------------------------
   const [seenGuidance, setSeenGuidance] = useState<string[]>([]);
+
+  // ---- Notification Settings -------------------------------------------------
+  const [reminderTime, setReminderTimeState] = useState("08:00");
 
   // Real tandem buddies — stored under a separate key so they survive demo resets.
   const [myInviteCode, setMyInviteCode] = useState<string>(() => generateInviteCode());
@@ -1211,6 +1220,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           // Merge seenGuidance: keep what was seen, but don't lose any entry.
           // New guidance IDs (added in later releases) start as unseen for all users.
           if (p.seenGuidance?.length) setSeenGuidance(p.seenGuidance);
+          if (p.reminderTime) setReminderTimeState(p.reminderTime);
         } catch {
           // ignore corrupt cache — keep defaults
         }
@@ -1344,6 +1354,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         isTestPlan,
         resilienzStartDate,
         seenGuidance,
+        reminderTime,
         ...patch,
       };
       const now = Date.now();
@@ -1353,7 +1364,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ ...data, _localUpdatedAt: now })).catch(() => {});
       setLastPersistAt(now);
     },
-    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealPlanLogs, mealFavorites, fuelIntakes, weightLogs, workoutSessions, runSessions, labEntries, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, autopilotNotifications, selectedTier, subscriptionStatus, isTestPlan, resilienzStartDate, seenGuidance],
+    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealPlanLogs, mealFavorites, fuelIntakes, weightLogs, workoutSessions, runSessions, labEntries, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, autopilotNotifications, selectedTier, subscriptionStatus, isTestPlan, resilienzStartDate, seenGuidance, reminderTime],
   );
 
   const submitCheckin = useCallback(
@@ -3139,6 +3150,14 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     persist({ seenGuidance: [] });
   }, [persist]);
 
+  const setReminderTime = useCallback(
+    (t: string) => {
+      setReminderTimeState(t);
+      persist({ reminderTime: t });
+    },
+    [persist],
+  );
+
   // ---- Widget Board actions ---------------------------------------------------
 
   const reorderWidgets = useCallback((ids: WidgetId[]) => {
@@ -3359,6 +3378,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     seenGuidance,
     markGuidanceSeen,
     resetGuidance,
+    reminderTime,
+    setReminderTime,
     selectedTier,
     subscriptionStatus,
     isTestPlan,

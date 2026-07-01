@@ -7,7 +7,7 @@ const router: IRouter = Router();
 
 router.post("/welcome", async (req, res) => {
   const user = req.dbUser!;
-  const result = await sendWelcomeEmail(user.email, { name: user.name });
+  const result = await sendWelcomeEmail(user.email, { name: user.name }, user.id);
   if (result.status === "sent") {
     void captureServerEvent(user.id, "email_sent", { kind: "welcome" });
   }

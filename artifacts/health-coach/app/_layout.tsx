@@ -11,6 +11,7 @@ import * as SplashScreen from "expo-splash-screen";
 import * as Linking from "expo-linking";
 import React, { useEffect, useRef } from "react";
 import * as Notifications from "expo-notifications";
+import { resolveNotificationRoute } from "@/lib/notificationRouting";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -27,6 +28,7 @@ import { AccountSync } from "@/components/auth/AccountSync";
 import { AppStateSyncManager } from "@/components/auth/AppStateSyncManager";
 import { HealthAutoSync } from "@/components/auth/HealthAutoSync";
 import { PushRegistration } from "@/components/auth/PushRegistration";
+import { LocalDailyReminderScheduler } from "@/components/auth/LocalDailyReminderScheduler";
 import { FoodLoopProvider } from "@/context/FoodLoopContext";
 import { ConnectStoreProvider } from "@/context/ConnectStoreContext";
 import { initAnalytics } from "@/lib/analytics";
@@ -149,34 +151,22 @@ function RootLayoutNav() {
         | Record<string, string>
         | undefined;
 
-      // ── Route-based deep-link (reminders from the server) ─────────────────
-      if (data?.route) {
-        const route = data.route as string;
-        if (route === "/checkin") {
-          router.push("/checkin" as any);
-          return;
-        }
-        if (route === "/" || route === "") {
-          // Daily-plan reminder → Today tab (index)
-          router.push("/(tabs)" as any);
-          return;
-        }
-        // Generic fallback: push whatever route the server sent.
-        try {
-          router.push(route as any);
-        } catch {
-          // Unknown route — fall through to Today tab
-          router.push("/(tabs)" as any);
-        }
-        return;
-      }
+      const resolved = resolveNotificationRoute(data);
 
-      // ── Loopy twin deep-link (legacy data.screen payload) ─────────────────
-      if (data?.screen === "twin") {
-        const targetTab = data.tab ?? "memory";
+      if (resolved.kind === "tabs") {
+        router.push("/(tabs)" as any);
+      } else if (resolved.kind === "checkin") {
+        router.push("/checkin" as any);
+      } else if (resolved.kind === "path") {
+        try {
+          router.push(resolved.path as any);
+        } catch {
+          router.push("/(tabs)" as any);
+        }
+      } else if (resolved.kind === "twin") {
         router.push({
           pathname: "/(tabs)/twin",
-          params: { tab: targetTab },
+          params: { tab: resolved.tab },
         } as any);
       }
     }
@@ -369,6 +359,7 @@ export default function RootLayout() {
                       <AppStateSyncManager />
                       <HealthAutoSync />
                       <PushRegistration />
+                      <LocalDailyReminderScheduler />
                       <TrialBanner />
                       <RootLayoutNav />
                       <ToastHost />

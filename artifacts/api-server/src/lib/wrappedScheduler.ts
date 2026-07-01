@@ -119,15 +119,19 @@ async function buildAndSendWrappedFor(
 
   const accent = kind === "year" ? WRAPPED_ACCENTS.summary : WRAPPED_ACCENTS.intro;
 
-  return sendWrappedEmail(user.email, {
-    name: user.name,
-    periodKind: kind,
-    periodLabel: wrappedPeriodLabel(kind, periodKey),
-    headlineScore: data.headlineScore,
-    accent,
-    appUrl: wrappedAppUrl(periodKey),
-    highlights,
-  });
+  return sendWrappedEmail(
+    user.email,
+    {
+      name: user.name,
+      periodKind: kind,
+      periodLabel: wrappedPeriodLabel(kind, periodKey),
+      headlineScore: data.headlineScore,
+      accent,
+      appUrl: wrappedAppUrl(periodKey),
+      highlights,
+    },
+    user.id,
+  );
 }
 
 /**

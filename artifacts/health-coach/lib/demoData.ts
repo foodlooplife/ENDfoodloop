@@ -690,6 +690,7 @@ export const defaultConsents: ConsentBlock[] = [
   { id: "K", title: "Shop-Personalisierung", purpose: "Gesundheitsdaten für personalisierte Produktempfehlungen nutzen", enabled: false },
   { id: "L", title: "Digitaler Zwilling", purpose: "Körpermodell, pillarübergreifende Muster & Szenarien — nur auf deinem Gerät verarbeitet", enabled: true },
   { id: "M", title: "Klinische Daten", purpose: "CGM-Glukose, Laborwerte & EKG — nur für dich sichtbar, nie geteilt", enabled: false },
+  { id: "N", title: "FoodLoop E-Mails", purpose: "Transaktionale E-Mails: Bericht, Zahlungshinweise, Willkommen", enabled: true },
 ];
 
 // ---------- data sources ----------

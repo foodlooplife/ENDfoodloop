@@ -207,7 +207,7 @@ router.put("/profile", async (req, res) => {
       name: user.name ?? user.email,
       companyName: app.companyName,
       dashboardUrl,
-    }).catch((err) => {
+    }, user.id).catch((err) => {
       logger.warn({ err, applicationId: app.id }, "partner_profile_completed email failed");
     });
   }

@@ -138,6 +138,8 @@ export default function ProfileScreen() {
     reseed,
     resetOnboarding,
     resetGuidance,
+    reminderTime,
+    setReminderTime,
   } = useFoodLoop();
   const wrappedList = useWrappedList();
   const {
@@ -469,8 +471,82 @@ export default function ProfileScreen() {
         </View>
 
         {/* Einstellungen */}
-        <SectionLabel icon="settings" title="Einstellungen" subtitle="Coach-Stimme & Vorlesegeschwindigkeit" />
+        <SectionLabel icon="settings" title="Einstellungen" subtitle="Erinnerungen, E-Mails & Coach-Stimme" />
         <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
+
+          {/* Morning reminder time */}
+          <View style={[styles.consentRow, { borderBottomColor: c.border, borderBottomWidth: StyleSheet.hairlineWidth }]}>
+            <View style={{ flex: 1, paddingRight: 12 }}>
+              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: c.ink }}>
+                Morgen-Erinnerung
+              </Text>
+              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary, marginTop: 2, lineHeight: 17 }}>
+                Tägliche Push-Benachrichtigung (benötigt Block I)
+              </Text>
+            </View>
+            <Pressable
+              onPress={() => {
+                tapFeedback();
+                const times = ["06:00", "07:00", "08:00", "09:00", "10:00", "12:00"];
+                Alert.alert(
+                  "Erinnerungszeit",
+                  "Wann soll FoodLoop dich täglich erinnern?",
+                  [
+                    ...times.map((t) => ({
+                      text: `${t} Uhr${t === reminderTime ? " ✓" : ""}`,
+                      onPress: () => {
+                        setReminderTime(t);
+                        showToast({ message: `Erinnerung auf ${t} Uhr gesetzt` });
+                      },
+                    })),
+                    { text: "Abbrechen", style: "cancel" as const },
+                  ],
+                );
+              }}
+              hitSlop={12}
+              style={({ pressed }) => ({
+                opacity: pressed ? 0.7 : 1,
+                flexDirection: "row" as const,
+                alignItems: "center" as const,
+                gap: 4,
+              })}
+              accessibilityRole="button"
+              accessibilityLabel={`Erinnerungszeit: ${reminderTime} Uhr`}
+            >
+              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: c.ink }}>
+                {reminderTime}
+              </Text>
+              <Feather name="chevron-down" size={14} color={c.secondary} />
+            </Pressable>
+          </View>
+
+          {/* Transactional email toggle — consent block "N" */}
+          {(() => {
+            const emailBlock = consents.find(
+              (b) => b.id === "N" || b.id === "account_notifications",
+            );
+            if (!emailBlock) return null;
+            return (
+              <View style={[styles.consentRow, { borderBottomColor: c.border, borderBottomWidth: StyleSheet.hairlineWidth }]}>
+                <View style={{ flex: 1, paddingRight: 12 }}>
+                  <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: c.ink }}>
+                    {emailBlock.title}
+                  </Text>
+                  <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary, marginTop: 2, lineHeight: 17 }}>
+                    {emailBlock.purpose}
+                  </Text>
+                </View>
+                <Switch
+                  value={emailBlock.enabled}
+                  onValueChange={() => toggleConsent(emailBlock.id)}
+                  trackColor={{ false: c.surfaceSunken, true: c.green }}
+                  thumbColor="#fff"
+                  ios_backgroundColor={c.surfaceSunken}
+                />
+              </View>
+            );
+          })()}
+
           <View style={{ paddingVertical: 14 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 12 }}>
               <Feather name="volume-2" size={15} color={c.ink} />

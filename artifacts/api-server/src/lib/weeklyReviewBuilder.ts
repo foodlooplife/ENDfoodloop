@@ -118,11 +118,11 @@ export async function buildAndSendWeeklyReview(
     if (rows.length > 0) details = rows;
   }
 
-  return sendWeeklyReviewEmail(target.email, {
-    name: target.name ?? undefined,
-    periodLabel,
-    details,
-  });
+  return sendWeeklyReviewEmail(
+    target.email,
+    { name: target.name ?? undefined, periodLabel, details },
+    target.userId,
+  );
 }
 
 /**
