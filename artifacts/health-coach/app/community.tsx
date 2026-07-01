@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Badge, Card, SectionHeader, tapFeedback, withAlpha } from "@/components/ui";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
+import { useWeeklyPulse } from "@/hooks/useWeeklyPulse";
 import {
   buildLeaderboard,
   challengeStatus,
@@ -51,9 +52,17 @@ function TrendIcon({ trend, color }: { trend: "up" | "flat" | "down"; color: str
   return <Feather name={name} size={13} color={color} />;
 }
 
+const PILLAR_LABEL_DE: Record<PillarKey, string> = {
+  recover: "Recover",
+  move: "Move",
+  fuel: "Fuel",
+  mind: "Mind",
+};
+
 export default function CommunityScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
+  const weeklyPulse = useWeeklyPulse();
   const {
     profile,
     rpi,
@@ -250,6 +259,45 @@ export default function CommunityScreen() {
           </View>
         ) : null}
 
+        {/* Streak milestone share prompt */}
+        {rpi.streak >= 7 ? (
+          <Pressable
+            onPress={async () => {
+              tapFeedback();
+              const milestones = [30, 14, 7];
+              const reached = milestones.find((m) => rpi.streak >= m) ?? 7;
+              const msg =
+                `${rpi.streak} Tage Serie in FoodLoop! ` +
+                `${reached}-Tage-Meilenstein erreicht 🔥\n` +
+                `Mein Gesundheits-Score: ${rpi.rpi} RPI · https://foodloop.life`;
+              if (Platform.OS === "web") {
+                try { await navigator.clipboard.writeText(msg); setToast("Text kopiert!"); } catch { setToast(msg); }
+              } else {
+                try { await Share.share({ message: msg, title: "FoodLoop Serie" }); } catch { /* cancelled */ }
+              }
+            }}
+            style={({ pressed }) => [{
+              marginTop: 10,
+              flexDirection: "row" as const,
+              alignItems: "center" as const,
+              gap: 10,
+              backgroundColor: withAlpha(c.ink, 0.04),
+              borderRadius: 14,
+              borderWidth: StyleSheet.hairlineWidth,
+              borderColor: c.border,
+              paddingHorizontal: 14,
+              paddingVertical: 11,
+              opacity: pressed ? 0.8 : 1,
+            }]}
+          >
+            <Feather name="zap" size={15} color={c.ink} />
+            <Text style={{ flex: 1, fontFamily: "Inter_500Medium", fontSize: 13, color: c.ink }}>
+              {rpi.streak} Tage Serie — teile deinen Meilenstein
+            </Text>
+            <Feather name="share-2" size={14} color={c.tertiary} />
+          </Pressable>
+        ) : null}
+
         {/* Wrapped CTA */}
         <Pressable
           onPress={() => { tapFeedback(); router.push("/wrapped"); }}
@@ -342,6 +390,35 @@ export default function CommunityScreen() {
           </>
         )}
 
+        {/* Community Weekly Pulse */}
+        <View style={{ height: 26 }} />
+        <SectionHeader title="Aktiv diese Woche" />
+        <Card>
+          <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.secondary, marginBottom: 12, lineHeight: 17 }}>
+            Welche Bereiche die Community gerade pusht — anonym, aggregiert.
+          </Text>
+          {weeklyPulse.pillars.map((entry) => (
+            <View key={entry.pillar} style={{ marginBottom: 10 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 5 }}>
+                <Feather
+                  name={PILLAR_ICON[entry.pillar]}
+                  size={13}
+                  color={c.secondary}
+                />
+                <Text style={{ flex: 1, fontFamily: "Inter_500Medium", fontSize: 13, color: c.ink }}>
+                  {PILLAR_LABEL_DE[entry.pillar]}
+                </Text>
+                <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary, fontVariant: ["tabular-nums"] }}>
+                  {entry.count}
+                </Text>
+              </View>
+              <View style={{ height: 5, borderRadius: 3, backgroundColor: withAlpha(c.ink, 0.08), overflow: "hidden" }}>
+                <View style={{ width: `${entry.pct}%`, height: "100%", backgroundColor: c.ink }} />
+              </View>
+            </View>
+          ))}
+        </Card>
+
         {/* Challenges */}
         <View style={{ height: 26 }} />
         <SectionHeader title="Challenges" />
@@ -371,7 +448,29 @@ export default function CommunityScreen() {
                       </Text>
                     </View>
                     {joined ? (
-                      <Badge label="Dabei" color={c.ink} />
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                        <Badge label="Dabei" color={c.ink} />
+                        <Pressable
+                          onPress={async (e) => {
+                            e.stopPropagation();
+                            tapFeedback();
+                            const dates = challengeCheckins.filter((x) => x.challengeId === ch.id).map((x) => x.date);
+                            const st = challengeStatus(ch, dates, true, today.date);
+                            const msg =
+                              `Ich bin bei der "${ch.title}" Challenge in FoodLoop!\n` +
+                              `${st.daysLogged}/${st.targetDays} Tage — noch ${st.remainingDays} Tag${st.remainingDays === 1 ? "" : "e"}.\n` +
+                              `https://foodloop.life`;
+                            if (Platform.OS === "web") {
+                              try { await navigator.clipboard.writeText(msg); setToast("Text kopiert!"); } catch { /* noop */ }
+                            } else {
+                              try { await Share.share({ message: msg, title: ch.title }); } catch { /* cancelled */ }
+                            }
+                          }}
+                          hitSlop={8}
+                        >
+                          <Feather name="share-2" size={16} color={c.tertiary} />
+                        </Pressable>
+                      </View>
                     ) : (
                       <Feather name="chevron-right" size={20} color={c.tertiary} />
                     )}

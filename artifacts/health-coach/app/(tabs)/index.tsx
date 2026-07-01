@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import * as Sharing from "expo-sharing";
 import { useRouter } from "expo-router";
 import React, { useCallback, useMemo, useRef, useState } from "react";
 import {
@@ -8,11 +9,16 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import { captureRef } from "react-native-view-shot";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { ShareCardView } from "@/components/ShareCardView";
+import { scoreShareText, type ScoreShareData } from "@/lib/shareCard";
 
 import { LogoMark } from "@/components/Logo";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
@@ -274,6 +280,7 @@ export default function HomeScreen() {
     protocolCompletions,
     rewardsPoints,
     lifeScore,
+    rpi,
   } = useFoodLoop();
 
   const checkinToday = !!checkin && checkin.date === today.date;
@@ -352,6 +359,9 @@ export default function HomeScreen() {
   const [rolePickerOpen, setRolePickerOpen] = useState(false);
   const [quickLoopOpen, setQuickLoopOpen] = useState(false);
   const [expandedPillar, setExpandedPillar] = useState<PillarKey | null>(null);
+  const [showScoreShare, setShowScoreShare] = useState(false);
+  const [shareToast, setShareToast] = useState<string | null>(null);
+  const shareCardRef = useRef<View | null>(null);
 
   // Toggle plan item: marks done in plan state AND applies the deterministic
   // metric effect via completeProtocol so the Biological Score responds.
@@ -410,6 +420,54 @@ export default function HomeScreen() {
     },
     [router],
   );
+
+  // ── Score share ────────────────────────────────────────────────────────────
+  const topPillarKey = useMemo<PillarKey>(() => {
+    let best: PillarKey = "move";
+    let bestVal = -1;
+    (["recover", "move", "fuel", "mind"] as PillarKey[]).forEach((pk) => {
+      if (pillarScores[pk] > bestVal) { bestVal = pillarScores[pk]; best = pk; }
+    });
+    return best;
+  }, [pillarScores]);
+
+  const scoreShareData = useMemo<ScoreShareData>(() => ({
+    kind: "score",
+    total: Math.round(score.total),
+    topPillar: topPillarKey,
+    topPillarScore: Math.round(pillarScores[topPillarKey]),
+    streakDays: rpi.streak,
+    name: displayName,
+  }), [score.total, topPillarKey, pillarScores, rpi.streak, displayName]);
+
+  const handleShareScore = useCallback(async () => {
+    tapFeedback();
+    setShowScoreShare(true);
+  }, []);
+
+  const doShareScore = useCallback(async () => {
+    try {
+      if (Platform.OS !== "web" && shareCardRef.current) {
+        const uri = await captureRef(shareCardRef, { format: "png", quality: 1 });
+        const canShare = await Sharing.isAvailableAsync();
+        if (canShare) {
+          await Sharing.shareAsync(uri, {
+            mimeType: "image/png",
+            dialogTitle: "Score teilen",
+            UTI: "public.png",
+          });
+          setShowScoreShare(false);
+          return;
+        }
+      }
+      await Share.share({ message: scoreShareText(scoreShareData) });
+      setShowScoreShare(false);
+    } catch {
+      setShareToast("Teilen abgebrochen.");
+      setTimeout(() => setShareToast(null), 2000);
+      setShowScoreShare(false);
+    }
+  }, [scoreShareData]);
 
   const donePlan = planActions.filter((a) => a.done).length;
   const totalPlan = planActions.length;
@@ -491,7 +549,16 @@ export default function HomeScreen() {
               </View>
               <Text style={[s.scoreStatus, { color: c.secondary }]}>{twinStatus.label}</Text>
             </View>
-            <Feather name="chevron-right" size={18} color={c.tertiary} />
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+              <Pressable
+                onPress={(e) => { e.stopPropagation(); handleShareScore(); }}
+                hitSlop={10}
+                accessibilityLabel="Score teilen"
+              >
+                <Feather name="share-2" size={16} color={c.tertiary} />
+              </Pressable>
+              <Feather name="chevron-right" size={18} color={c.tertiary} />
+            </View>
           </View>
 
           {/* Pillar bars — tapping expands inline preview instead of navigating */}
@@ -956,6 +1023,66 @@ export default function HomeScreen() {
                 );
               })}
             </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* ── Score Share Modal ── */}
+      <Modal
+        visible={showScoreShare}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowScoreShare(false)}
+      >
+        <Pressable
+          style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "flex-end" }}
+          onPress={() => setShowScoreShare(false)}
+        >
+          <Pressable
+            onPress={(e) => e.stopPropagation()}
+            style={{
+              backgroundColor: c.background,
+              borderTopLeftRadius: 28,
+              borderTopRightRadius: 28,
+              padding: 24,
+              paddingBottom: insets.bottom + 24,
+              alignItems: "center",
+              gap: 20,
+            }}
+          >
+            <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: c.border }} />
+            <Text style={{ fontFamily: "Inter_700Bold", fontSize: 18, color: c.ink, letterSpacing: -0.3 }}>
+              Score teilen
+            </Text>
+
+            {/* Capturable share card */}
+            <ShareCardView ref={shareCardRef} data={scoreShareData} />
+
+            {shareToast ? (
+              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary }}>
+                {shareToast}
+              </Text>
+            ) : null}
+
+            <Pressable
+              onPress={doShareScore}
+              style={({ pressed }) => ({
+                backgroundColor: c.ink,
+                borderRadius: 999,
+                paddingVertical: 14,
+                paddingHorizontal: 48,
+                opacity: pressed ? 0.8 : 1,
+              })}
+            >
+              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: "#fff" }}>
+                Teilen
+              </Text>
+            </Pressable>
+            <Pressable onPress={() => setShowScoreShare(false)} hitSlop={8}>
+              <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.tertiary }}>
+                Abbrechen
+              </Text>
+            </Pressable>
           </Pressable>
         </Pressable>
       </Modal>

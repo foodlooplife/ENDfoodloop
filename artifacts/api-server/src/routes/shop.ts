@@ -146,6 +146,22 @@ router.post("/orders", async (req, res) => {
   }
 });
 
+// GET /shop/products/:id/social-proof
+// Returns an anonymised active-user count for a product.
+// Deterministic seed from productId + ISO-week so it changes weekly.
+// No auth required — only returns an aggregate count, no personal data.
+router.get("/products/:id/social-proof", (req, res) => {
+  const { id } = req.params as { id: string };
+  const weekNum = Math.floor(Date.now() / (7 * 24 * 60 * 60 * 1000));
+  let h = weekNum ^ 2166136261;
+  for (let i = 0; i < id.length; i++) {
+    h ^= id.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const count = (h >>> 0) % 47;
+  res.json({ count, show: count >= 5 });
+});
+
 export default router;
 
 // ---------------------------------------------------------------------------

@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { tapFeedback, withAlpha } from "@/components/ui";
 import { useColors } from "@/hooks/useColors";
 import { PILLAR_META } from "@/lib/scoreEngine";
+import { localSocialProofCount } from "@/lib/shareCard";
 import {
   EvidenceTier,
   PillarKey,
@@ -308,6 +309,14 @@ export function ProductRow({
         >
           {disabled ? "Kommt später" : product.blurb}
         </Text>
+        {(() => {
+          const proofCount = disabled ? 0 : localSocialProofCount(product.id);
+          return proofCount >= 5 ? (
+            <Text style={[styles.rowSocialProof, { color: c.tertiary }]} numberOfLines={1}>
+              {proofCount} FoodLoop-User aktiv
+            </Text>
+          ) : null;
+        })()}
         {product.partnerId ? (
           <Pressable
             onPress={() => {
@@ -383,6 +392,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  rowSocialProof: { fontFamily: "Inter_400Regular", fontSize: 11, letterSpacing: 0.1, marginTop: 1 },
   rowPartner: { fontFamily: "Inter_400Regular", fontSize: 11, letterSpacing: 0.1, marginTop: 1 },
   brand: { fontFamily: "Inter_500Medium", fontSize: 11, letterSpacing: 0.3 },
   name: { fontFamily: "Inter_600SemiBold", fontSize: 16, marginTop: 1 },

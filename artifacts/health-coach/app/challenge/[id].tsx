@@ -1,10 +1,11 @@
 import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useMemo } from "react";
 import {
   Platform,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   View,
@@ -64,6 +65,22 @@ export default function ChallengeDetailScreen() {
   const st = challengeStatus(challenge, dates, joined, today.date);
   const feed = challengeFeed(challenge, 5);
 
+  const handleShare = useCallback(async () => {
+    tapFeedback();
+    const msg = joined
+      ? `Ich bin bei der "${challenge.title}" Challenge in FoodLoop!\n` +
+        `${st.daysLogged}/${st.targetDays} Tage — noch ${st.remainingDays} Tag${st.remainingDays === 1 ? "" : "e"}.\n` +
+        `https://foodloop.life`
+      : `Schau dir die "${challenge.title}" Challenge in FoodLoop an!\n` +
+        `${challenge.participants.toLocaleString("de-DE")} Leute sind bereits dabei.\n` +
+        `https://foodloop.life`;
+    if (Platform.OS === "web") {
+      try { await navigator.clipboard.writeText(msg); } catch { /* noop */ }
+    } else {
+      try { await Share.share({ message: msg, title: challenge.title }); } catch { /* cancelled */ }
+    }
+  }, [challenge, joined, st]);
+
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
       <ScrollView
@@ -75,6 +92,15 @@ export default function ChallengeDetailScreen() {
             <Feather name={PILLAR_ICON[challenge.pillar]} size={22} color={c.ink} />
           </View>
           <Badge label={PILLAR_LABEL[challenge.pillar]} color={c.ink} />
+          <View style={{ flex: 1 }} />
+          <Pressable
+            onPress={handleShare}
+            hitSlop={10}
+            accessibilityLabel="Challenge teilen"
+            style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+          >
+            <Feather name="share-2" size={18} color={c.secondary} />
+          </Pressable>
         </View>
 
         <Text style={{ fontFamily: "Inter_700Bold", fontSize: 26, color: c.ink, letterSpacing: -0.5, marginTop: 14 }}>
