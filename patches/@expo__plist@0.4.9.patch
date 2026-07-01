@@ -5,7 +5,7 @@ diff --git a/build/parse.js b/build/parse.js
  function parse(xml) {
      // prevent the parser from logging non-fatal errors
 -    const doc = new xmldom_1.DOMParser({ errorHandler() { } }).parseFromString(xml);
-+    const doc = new xmldom_1.DOMParser({ errorHandler() { } }).parseFromString(xml, 'text/xml');
++    const doc = new xmldom_1.DOMParser({ errorHandler() { } }).parseFromString(xml.trim(), 'text/xml');
      (0, assert_1.default)(doc.documentElement.nodeName === 'plist', 'malformed document. First element should be <plist>');
      let plist = parsePlistXML(doc.documentElement);
      // the root <plist> node gets interpreted as an Array,
