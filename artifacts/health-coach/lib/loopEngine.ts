@@ -75,6 +75,19 @@ export function buildBookingLoopSuggestion(args: {
  * Matching is a case-insensitive prefix match on the first 6 chars of the
  * label so minor name variations still count.
  */
+/**
+ * Timezone-safe YYYY-MM-DD predecessor.
+ * Never constructs a Date object to avoid UTC↔local conversion issues.
+ */
+function prevDateISO(date: string): string {
+  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
+  const jsDate = new Date(Date.UTC(y, m - 1, d - 1));
+  const yy = jsDate.getUTCFullYear();
+  const mm = String(jsDate.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(jsDate.getUTCDate()).padStart(2, "0");
+  return `${yy}-${mm}-${dd}`;
+}
+
 export function computeLoopStreak(
   label: string,
   todayDate: string,
@@ -97,9 +110,7 @@ export function computeLoopStreak(
   let current = todayDate;
   while (loggedDates.has(current)) {
     streak++;
-    const d = new Date(current + "T00:00:00");
-    d.setDate(d.getDate() - 1);
-    current = d.toISOString().slice(0, 10);
+    current = prevDateISO(current);
   }
   return streak;
 }
