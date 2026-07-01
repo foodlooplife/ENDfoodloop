@@ -1044,8 +1044,8 @@ export function generateCoachResponse(
     roleId,
   );
 
-  // If the coach is in a health context and an article is available, append an article chip.
-  if (relatedArticle && isHealthQuestion(question)) {
+  // If the user is asking for a pillar/score explanation and an article is available, append an article chip.
+  if (relatedArticle && isPillarExplanationQuestion(question)) {
     const label = relatedArticle.title.length > 28
       ? relatedArticle.title.slice(0, 28) + "…"
       : relatedArticle.title;
@@ -1074,6 +1074,29 @@ export function generateCoachResponse(
  * NOT included so general lifestyle/cooking/travel questions fall through to the
  * general-answer path rather than triggering a scorecentric health response.
  */
+/**
+ * Returns true when the question asks to EXPLAIN a specific pillar or score.
+ * Narrower than isHealthQuestion — only fires for explanation-seeking intent
+ * combined with a pillar/score signal, so the article chip is shown only in
+ * pillar-context conversations (not for every health tracking remark).
+ */
+function isPillarExplanationQuestion(q: string): boolean {
+  const EXPLAIN_SIGNALS = [
+    "warum", "wieso", "weshalb", "erklär", "erkläre", "erklärung",
+    "was bedeutet", "was ist", "wie funktioniert", "was beeinflusst",
+    "was steckt", "was treibt", "warum ist", "niedrig", "schlecht",
+    "verbessern", "optimieren", "mehr darüber", "mehr wissen", "artikel",
+  ];
+  const PILLAR_SIGNALS = [
+    "score", "recover", "erholung", "move", "fuel", "mind",
+    "pillar", "säule", "biological", "hrv", "treiber", "driver",
+  ];
+  return (
+    EXPLAIN_SIGNALS.some((kw) => q.includes(kw)) &&
+    PILLAR_SIGNALS.some((kw) => q.includes(kw))
+  );
+}
+
 function isHealthQuestion(q: string): boolean {
   const HEALTH_KEYWORDS = [
     // pillars & score

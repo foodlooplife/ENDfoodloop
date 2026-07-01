@@ -502,8 +502,35 @@ const PARTNER_CAT_FILTERS = ["Alle", ...PARTNER_CATEGORIES] as const;
 function FeedTab({ posts, tab, store, displayName, showToast, bottomPad, onPartnerPress, onOpenPartners }: FeedTabProps) {
   const c = useColors();
   const { partners } = usePartners();
-  const { score } = useFoodLoop();
+  const { score, shopRecommendations } = useFoodLoop();
   const [partnerCat, setPartnerCat] = useState<"Alle" | PartnerCategory>("Alle");
+
+  // Today's article for the flywheel card — tries the API /today endpoint, falls back to seed.
+  const [flywheelArticle, setFlywheelArticle] = useState<{
+    id: string;
+    title: string;
+    readingTimeMin: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (tab !== "foryou") return;
+    const BASE_URL = (process.env["EXPO_PUBLIC_API_BASE_URL"] ?? "").replace(/\/$/, "");
+    void (async () => {
+      try {
+        const res = await fetch(`${BASE_URL}/api/articles/today`, { signal: AbortSignal.timeout(4000) });
+        if (res.ok) {
+          const data = (await res.json()) as Record<string, unknown>;
+          if (data?.id && data?.title) {
+            setFlywheelArticle({
+              id: data.id as string,
+              title: data.title as string,
+              readingTimeMin: (data.readingTimeMin as number | undefined) ?? 5,
+            });
+          }
+        }
+      } catch { /* falls back to seed article in render */ }
+    })();
+  }, [tab]);
 
   const fallbackScore = (score ?? {
     total: 0, pillarScores: {}, drivers: [], confidence: 0, category: "Low",
@@ -553,6 +580,16 @@ function FeedTab({ posts, tab, store, displayName, showToast, bottomPad, onPartn
             if (!meta) return null;
             const targetCategory = PILLAR_CATEGORY[weakestKey] ?? "Regeneration";
             const seedArticle = SEED_ARTICLES.find((a) => a.category === targetCategory) ?? SEED_ARTICLES[0]!;
+            // API article overrides seed when available (daily rotation from DB).
+            const articleForCard = flywheelArticle ?? {
+              id: seedArticle.id,
+              title: seedArticle.title,
+              readingTimeMin: seedArticle.readingTimeMin,
+            };
+            // Concrete matched product — first shop recommendation for the weakest pillar.
+            const matchedRec = shopRecommendations.find((r) => r.pillar === weakestKey)
+              ?? shopRecommendations[0]
+              ?? null;
             return (
               <View
                 style={{
@@ -575,7 +612,7 @@ function FeedTab({ posts, tab, store, displayName, showToast, bottomPad, onPartn
                 </View>
                 {/* Article row */}
                 <Pressable
-                  onPress={() => { tapFeedback(); router.push(`/article/${seedArticle.id}` as any); }}
+                  onPress={() => { tapFeedback(); router.push(`/article/${articleForCard.id}` as any); }}
                   style={({ pressed }) => ({
                     opacity: pressed ? 0.88 : 1,
                     flexDirection: "row",
@@ -600,34 +637,62 @@ function FeedTab({ posts, tab, store, displayName, showToast, bottomPad, onPartn
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: c.ink, letterSpacing: -0.2 }} numberOfLines={2}>
-                      {seedArticle.title}
+                      {articleForCard.title}
                     </Text>
                     <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.secondary, marginTop: 1 }}>
-                      {seedArticle.readingTimeMin} Min. lesen
+                      {articleForCard.readingTimeMin} Min. lesen
                     </Text>
                   </View>
                   <Feather name="chevron-right" size={16} color={c.tertiary} />
                 </Pressable>
                 {/* Divider */}
                 <View style={{ height: 1, backgroundColor: c.border, marginHorizontal: 14 }} />
-                {/* Product CTA */}
-                <Pressable
-                  onPress={() => { tapFeedback(); router.push("/(tabs)/shop" as any); }}
-                  style={({ pressed }) => ({
-                    opacity: pressed ? 0.88 : 1,
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 10,
-                    paddingHorizontal: 14,
-                    paddingVertical: 10,
-                  })}
-                >
-                  <Feather name="shopping-bag" size={14} color={c.secondary} />
-                  <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.secondary, flex: 1 }}>
-                    Passende Produkte entdecken
-                  </Text>
-                  <Feather name="chevron-right" size={14} color={c.tertiary} />
-                </Pressable>
+                {/* Matched product row — concrete product with direct deep-link */}
+                {matchedRec ? (
+                  <Pressable
+                    onPress={() => {
+                      tapFeedback();
+                      router.push({ pathname: "/(tabs)/shop", params: { openProduct: matchedRec.product.id } } as any);
+                    }}
+                    style={({ pressed }) => ({
+                      opacity: pressed ? 0.88 : 1,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 10,
+                      paddingHorizontal: 14,
+                      paddingVertical: 10,
+                    })}
+                  >
+                    <Feather name="shopping-bag" size={14} color={c.secondary} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.ink }} numberOfLines={1}>
+                        {matchedRec.product.name}
+                      </Text>
+                      <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.secondary }}>
+                        {matchedRec.triggerLabel}
+                      </Text>
+                    </View>
+                    <Feather name="chevron-right" size={14} color={c.tertiary} />
+                  </Pressable>
+                ) : (
+                  <Pressable
+                    onPress={() => { tapFeedback(); router.push("/(tabs)/shop" as any); }}
+                    style={({ pressed }) => ({
+                      opacity: pressed ? 0.88 : 1,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 10,
+                      paddingHorizontal: 14,
+                      paddingVertical: 10,
+                    })}
+                  >
+                    <Feather name="shopping-bag" size={14} color={c.secondary} />
+                    <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.secondary, flex: 1 }}>
+                      Passende Produkte entdecken
+                    </Text>
+                    <Feather name="chevron-right" size={14} color={c.tertiary} />
+                  </Pressable>
+                )}
               </View>
             );
           })()}
