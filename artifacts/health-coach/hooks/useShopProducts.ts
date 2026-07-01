@@ -57,6 +57,8 @@ function toProduct(raw: Record<string, unknown>): Product {
     id: String(raw["id"] ?? ""),
     name: String(raw["name"] ?? ""),
     brand: String(raw["brand"] ?? ""),
+    partner: typeof raw["partner"] === "string" ? raw["partner"] : undefined,
+    partnerId: typeof raw["partnerId"] === "string" ? raw["partnerId"] : undefined,
     category: asCategory(raw["category"]),
     pillar,
     pillarTags: asPillarKeys(raw["pillarTags"]),
