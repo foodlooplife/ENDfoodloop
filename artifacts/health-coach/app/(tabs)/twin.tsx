@@ -14,7 +14,8 @@
 
 import { Feather } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { router, useLocalSearchParams } from "expo-router";
+import Constants from "expo-constants";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import React, {
   useCallback,
   useEffect,
@@ -23,6 +24,7 @@ import React, {
   useState,
 } from "react";
 import {
+  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -46,6 +48,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AskYourTwinCard } from "@/components/twin/AskYourTwinCard";
 import { FutureSelfPanel } from "@/components/twin/FutureSelfPanel";
 import { BiologicalAgeCard } from "@/components/twin/BiologicalAgeCard";
+import { FACE_MESH_STORAGE_KEY } from "@/app/face-scan";
+import { checkFaceScanSupport } from "@/modules/ARFaceScan";
 import { TwinCoachBottomSheet } from "@/components/twin/TwinCoachBottomSheet";
 import { TwinZoneSheet } from "@/components/twin/TwinZoneSheet";
 import { CoachMark } from "@/components/CoachMark";
@@ -1206,6 +1210,97 @@ function HomeTab({
     }
   }, [score.total]);
 
+  // ── Face scan state ──
+  const [hasFaceMesh, setHasFaceMesh] = useState(false);
+  const [faceMeshVersion, setFaceMeshVersion] = useState(0);
+  const [faceSupported, setFaceSupported] = useState<boolean | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      AsyncStorage.getItem(FACE_MESH_STORAGE_KEY)
+        .then((v) => {
+          const hasMesh = v != null;
+          if (hasMesh !== hasFaceMesh) {
+            setHasFaceMesh(hasMesh);
+            if (hasMesh) setFaceMeshVersion((prev) => prev + 1);
+          }
+        })
+        .catch(() => {});
+    }, [hasFaceMesh])
+  );
+
+  // Check device / build support once on mount.
+  useEffect(() => {
+    checkFaceScanSupport().then(setFaceSupported).catch(() => setFaceSupported(false));
+  }, []);
+
+  // Re-check the stored mesh whenever this screen comes back into focus.
+  // This propagates a newly captured or reset mesh to both the chip UI and
+  // the GLView (via faceMeshVersion increment → GLView key change → full rebuild).
+  useFocusEffect(
+    useCallback(() => {
+      AsyncStorage.getItem(FACE_MESH_STORAGE_KEY)
+        .then((v) => {
+          const nowHas = v != null;
+          setHasFaceMesh((prev) => {
+            if (prev !== nowHas) {
+              // Mesh changed — bump version so DigitalTwinBody3D rebuilds GL context.
+              setFaceMeshVersion((n) => n + 1);
+            }
+            return nowHas;
+          });
+        })
+        .catch(() => {});
+    }, []),
+  );
+
+  async function handleFaceScanPress() {
+    tapFeedback();
+    const ownership = Constants.appOwnership;
+    if (ownership === "expo") {
+      Alert.alert(
+        "Nur im nativen Build",
+        "Face Scan benötigt einen nativen EAS-Build. Erstelle einen Build mit 'pnpm run build:dev' und installiere ihn auf deinem iPhone.",
+        [{ text: "OK" }],
+      );
+      return;
+    }
+    if (faceSupported === false) {
+      Alert.alert(
+        "TrueDepth nicht verfügbar",
+        "Dein Gerät unterstützt ARKit Face Tracking nicht. Du benötigst ein iPhone mit TrueDepth-Kamera (Face ID).",
+        [{ text: "Verstanden" }],
+      );
+      return;
+    }
+    router.push("/face-scan" as any);
+  }
+
+  async function handleFaceReset() {
+    tapFeedback();
+    Alert.alert(
+      "Gesichtsscan zurücksetzen",
+      "Dein gespeichertes Gesichtsnetz wird gelöscht. Der Zwilling verwendet dann wieder den Standard-Kopf.",
+      [
+        { text: "Abbrechen", style: "cancel" },
+        {
+          text: "Zurücksetzen",
+          style: "destructive",
+          onPress: async () => {
+            await AsyncStorage.removeItem(FACE_MESH_STORAGE_KEY).catch(() => {});
+            setHasFaceMesh(false);
+            // Bump version → GLView key changes → DigitalTwinBody3D rebuilds GL
+            // context and calls loadStoredFaceMesh() which now returns null,
+            // removing the personalised face from the hologram immediately.
+            setFaceMeshVersion((n) => n + 1);
+          },
+        },
+      ],
+    );
+  }
+
+  // ── Body-zone hotspot state ──
+
   // Zone data for the sheet — derived from activeZone + live context
   const zoneData = useMemo(
     () => (activeZone ? getZoneData(activeZone, today, history, score) : null),
@@ -1227,7 +1322,9 @@ function HomeTab({
           score={score.total}
           warning={status.key === "Overloaded"}
           pulseTrigger={pulseTrigger}
+          faceMeshVersion={faceMeshVersion}
           onZoneTap={handleZoneTap}
+          faceMeshVersion={faceMeshVersion}
           body={{
             heightCm: healthProfile.body.heightCm,
             weightKg: healthProfile.body.weightKg,
@@ -1242,6 +1339,58 @@ function HomeTab({
           trigger={zonePulseTrigger}
         />
       </View>
+
+      {/* 1‑face — Face scan chip: "Gesicht hinzufügen" or "Gesicht zurücksetzen" */}
+      {hasFaceMesh ? (
+        <Pressable
+          onPress={handleFaceReset}
+          style={({ pressed }) => ({
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 8,
+            paddingHorizontal: 14,
+            paddingVertical: 10,
+            backgroundColor: c.surfaceSunken,
+            borderRadius: 14,
+            borderWidth: StyleSheet.hairlineWidth,
+            borderColor: c.border,
+            opacity: pressed ? 0.75 : 1,
+            marginTop: -6,
+          })}
+        >
+          <Feather name="smile" size={13} color={c.ink} />
+          <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12.5, color: c.ink, flex: 1 }}>
+            Gesichtsscan aktiv
+          </Text>
+          <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary }}>
+            Zurücksetzen
+          </Text>
+          <Feather name="x-circle" size={13} color={c.tertiary} />
+        </Pressable>
+      ) : (
+        <Pressable
+          onPress={handleFaceScanPress}
+          style={({ pressed }) => ({
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 8,
+            paddingHorizontal: 14,
+            paddingVertical: 10,
+            backgroundColor: c.surfaceSunken,
+            borderRadius: 14,
+            borderWidth: StyleSheet.hairlineWidth,
+            borderColor: c.border,
+            opacity: pressed ? 0.75 : 1,
+            marginTop: -6,
+          })}
+        >
+          <Feather name="smile" size={13} color={c.tertiary} />
+          <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12.5, color: c.secondary, flex: 1 }}>
+            Gesicht hinzufügen — personalisiert deinen Zwilling
+          </Text>
+          <Feather name="chevron-right" size={13} color={c.tertiary} />
+        </Pressable>
+      )}
 
       {/* 1a — Profile completeness hint: shown only when body data is sparse */}
       {(healthProfile.body.bodyFatPct == null || healthProfile.body.muscleMassKg == null) && (

@@ -108,6 +108,7 @@
       "./plugins/withSiriShortcuts",
       "./plugins/withFoodLoopWidgets",
       "./plugins/withPrivacyManifest",
+      "./plugins/withARKitFaceScan",
       "expo-asset"
     ],
     "experiments": {

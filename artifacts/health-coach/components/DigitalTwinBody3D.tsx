@@ -36,6 +36,7 @@
 // breaks. Reduced-motion snaps all ambient motion static.
 
 import { Feather } from "@expo/vector-icons";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Asset } from "expo-asset";
 import { File } from "expo-file-system";
 import {
@@ -55,8 +56,10 @@ import {
 } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
+import { FACE_MESH_STORAGE_KEY } from "@/app/face-scan";
 import { DigitalTwinBody, type TwinBodyParams } from "@/components/DigitalTwinBody";
 import { useColors } from "@/hooks/useColors";
+import type { FaceMeshData } from "@/modules/ARFaceScan";
 
 export type { TwinBodyParams };
 
@@ -82,6 +85,77 @@ export interface DigitalTwinBody3DProps {
    * "head" | "chest" | "torso" | "hips" | "legs"
    */
   onZoneTap?: (zone: string) => void;
+  /**
+   * Increment to force the GLView to rebuild its context and re-load the face
+   * mesh from AsyncStorage. Increment this after a successful face scan capture
+   * or after the user resets their face scan.
+   */
+  faceMeshVersion?: number;
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// Face mesh helpers
+// ──────────────────────────────────────────────────────────────────────────
+
+/**
+ * Load the saved face mesh from AsyncStorage. Returns null if none stored.
+ * Never throws.
+ */
+async function loadStoredFaceMesh(): Promise<FaceMeshData | null> {
+  try {
+    const raw = await AsyncStorage.getItem(FACE_MESH_STORAGE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as FaceMeshData;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Build a THREE.BufferGeometry from a stored ARKit face mesh.
+ *
+ * ARKit delivers vertices in camera/face-local space with the origin at the
+ * face's centroid, Y-up, Z-forward (toward camera). The face is roughly
+ * 0.12–0.16 m wide. We need to:
+ *   1. Flip Z so the face looks "inward" (nose toward the body's front).
+ *   2. Scale the metric ARKit coords into body-model units (~1.75 m body → 1 unit).
+ *   3. Offset to the head anchor on the body (top ~88 % of body height).
+ *
+ * The body bounding box is passed in so we can compute the head Y offset.
+ */
+function buildFaceGeometry(
+  mesh: FaceMeshData,
+  bodyBB: THREE.Box3,
+): THREE.BufferGeometry {
+  const { vertices, indices, uvs } = mesh;
+  const count = Math.floor(vertices.length / 3);
+
+  const bodyH = bodyBB.max.y - bodyBB.min.y;
+  // Head centre sits at ~88 % up the body height.
+  const headY = bodyBB.min.y + bodyH * 0.88;
+
+  // ARKit face: ~0.12–0.16 m across. Body model: ~1.75 height in world units.
+  // Scale so the face fits naturally on the head (~10 % of body height).
+  const faceWidthArKit = 0.15; // metres, typical ARKit face width
+  const desiredHeadWidthWorld = bodyH * 0.095;
+  const scale = desiredHeadWidthWorld / faceWidthArKit;
+
+  const posArr = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    posArr[i * 3 + 0] = vertices[i * 3 + 0] * scale;          // X stays
+    posArr[i * 3 + 1] = vertices[i * 3 + 1] * scale + headY;  // Y offset to head
+    posArr[i * 3 + 2] = -vertices[i * 3 + 2] * scale;         // flip Z → face forward
+  }
+
+  const uvArr = new Float32Array(uvs.length);
+  for (let i = 0; i < uvs.length; i++) uvArr[i] = uvs[i];
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(posArr, 3));
+  geo.setAttribute("uv", new THREE.BufferAttribute(uvArr, 2));
+  geo.setIndex(new THREE.BufferAttribute(new Uint16Array(indices), 1));
+  geo.computeVertexNormals();
+  return geo;
 }
 
 // ── Local, twin-only palette (scoped override — NOT in constants/colors.ts) ──
@@ -448,6 +522,7 @@ export function DigitalTwinBody3D({
   height = 440,
   pulseTrigger,
   onZoneTap,
+  faceMeshVersion = 0,
 }: DigitalTwinBody3DProps) {
   const c = useColors();
   const reducedMotion = useReducedMotion();
@@ -631,10 +706,13 @@ export function DigitalTwinBody3D({
       };
       render();
 
-      // ── Load + bake + morph the body (async) ──
-      const gltf = await loadGltf();
-      // A newer context (remount/unmount) may have taken over while the GLB was
-      // loading — bail before touching any shared ref/state for a dead context.
+      // ── Load face mesh + body model concurrently ──
+      const [gltf, storedFaceMesh] = await Promise.all([
+        loadGltf(),
+        loadStoredFaceMesh(),
+      ]);
+      // A newer context (remount/unmount) may have taken over while loading —
+      // bail before touching any shared ref/state for a dead context.
       if (glGen.current !== myGen) return;
       const geo = track(buildBakedGeometry(gltf));
       const { overall, girth } = morphSilhouette(geo, body);
@@ -680,6 +758,24 @@ export function DigitalTwinBody3D({
       // Place just below the feet (geo.boundingBox is in local/pre-scale space)
       shadowMesh.position.y = geo.boundingBox!.min.y - 0.01;
       group.add(shadowMesh);
+
+      // ── Face mesh (optional, loaded from ARKit scan) ──
+      // If the user has scanned their face, overlay it on the head in the same
+      // hologram shader so it reads as a seamless part of the hologram body.
+      // Falls back gracefully to the body-only view when no mesh is stored.
+      if (storedFaceMesh && storedFaceMesh.vertices.length > 0) {
+        try {
+          const faceBB = geo.boundingBox!;
+          const faceGeo = track(buildFaceGeometry(storedFaceMesh, faceBB));
+          // Share the SAME material instance as the body shell so the face
+          // always animates in perfect sync with the body (uScore, uWarn, uTime).
+          const faceMesh = new THREE.Mesh(faceGeo, shell);
+          group.add(faceMesh);
+        } catch (faceErr) {
+          // Face mesh build failure is non-fatal — body renders without it.
+          console.warn("[DigitalTwinBody3D] Face mesh build failed:", faceErr);
+        }
+      }
 
       // Lean factor: the base mesh is naturally broad; pulling X/Z in by ~12%
       // gives a more athletic silhouette without touching the morph logic.
@@ -730,7 +826,7 @@ export function DigitalTwinBody3D({
           ]}
         >
           <GLView
-            key={`${body?.heightCm ?? "-"}|${body?.weightKg ?? "-"}|${body?.bodyFatPct ?? "-"}|${body?.gender ?? "-"}`}
+            key={`${body?.heightCm ?? "-"}|${body?.weightKg ?? "-"}|${body?.bodyFatPct ?? "-"}|${body?.gender ?? "-"}|face:${faceMeshVersion}`}
             style={StyleSheet.absoluteFill}
             onContextCreate={onContextCreate}
           />

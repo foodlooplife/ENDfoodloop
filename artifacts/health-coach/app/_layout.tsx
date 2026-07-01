@@ -332,6 +332,10 @@ function RootLayoutNav() {
           name="siri-shortcuts"
           options={{ title: "Siri & Sprachbefehle", presentation: "card" }}
         />
+        <Stack.Screen
+          name="face-scan"
+          options={{ headerShown: false, presentation: "modal" }}
+        />
       </Stack.Protected>
     </Stack>
   );

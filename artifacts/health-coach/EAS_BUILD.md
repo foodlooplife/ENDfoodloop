@@ -78,6 +78,62 @@ distribution to work.
 
 ---
 
+## ARKit Face Scan — Digitaler Zwilling
+
+FoodLoop kann das echte Gesicht des Nutzers per ARKit TrueDepth-Kamera einscannen und als
+transluzentes Hologramm-Mesh auf den Digitalen Zwilling setzen.
+
+### Voraussetzungen
+
+| Anforderung | Details |
+|---|---|
+| iPhone mit TrueDepth | Face ID-fähige iPhones (X und neuer) |
+| iOS 14+ | ARFaceTrackingConfiguration |
+| Nativer EAS-Build | **Nicht** verfügbar in Expo Go oder Web-Preview |
+
+### Wie es funktioniert
+
+```
+Digital Twin Tab (twin.tsx)
+  ├── "Gesicht hinzufügen"-Chip (unter dem 3D-Body)
+  │     → checkFaceScanSupport() via ARFaceScanModule
+  │     → Expo Go / kein TrueDepth → Alert (kein Crash)
+  │     → nativer Build + TrueDepth → /face-scan Modal
+  │
+  └── face-scan.tsx (Modal)
+        ├── startScan() — öffnet ARSession (ARFaceTrackingConfiguration)
+        ├── onFaceMesh events — empfängt { vertices, indices, uvs } pro Frame
+        ├── Capture-Button → AsyncStorage["fl_face_mesh_v1"] = JSON.stringify(mesh)
+        └── router.back() → Twin-Tab lädt Mesh neu bei nächstem GL-Context
+
+DigitalTwinBody3D.tsx
+  └── onContextCreate
+        ├── Promise.all([loadGltf(), loadStoredFaceMesh()])
+        ├── buildFaceGeometry(mesh, bodyBB)
+        │     ├── skaliert ARKit-Metrik-Koordinaten auf Body-Einheiten
+        │     ├── flipt Z (Nase zeigt nach vorne)
+        │     └── positioniert am Kopf-Anker (~88 % der Body-Höhe)
+        └── THREE.Mesh(faceGeo, shell) — selber Hologramm-Shader wie der Body
+```
+
+### Quelldateien
+
+| Datei | Zweck |
+|-------|-------|
+| `modules/ARFaceScan/index.ts` | JS-API (`checkFaceScanSupport`, `startFaceScan`, `stopFaceScan`, `subscribeFaceMesh`) |
+| `modules/ARFaceScan/ios/ARFaceScanModule.swift` | Nativer ARKit-Session-Controller, emittiert `onFaceMesh` |
+| `modules/ARFaceScan/ios/ARFaceScanModule.m` | ObjC-Bridge (RCT_EXTERN_MODULE) |
+| `plugins/withARKitFaceScan.ts` | Config-Plugin: Info.plist, Xcode-Target, ARKit.framework |
+| `app/face-scan.tsx` | Scan-Screen (Modal-Route `/face-scan`) |
+| `components/DigitalTwinBody3D.tsx` | Lädt + rendert das Mesh als Hologramm-Teil |
+
+### Datenpersistenz
+
+Das Mesh wird lokal in `AsyncStorage["fl_face_mesh_v1"]` als JSON gespeichert.
+Kein Server-Upload. Zurücksetzen via „Gesichtsscan zurücksetzen"-Chip im Twin-Tab.
+
+---
+
 ## Siri Shortcuts & App Intents
 
 FoodLoop supports four Siri shortcuts: **Score abfragen**, **Atemübung starten**,
