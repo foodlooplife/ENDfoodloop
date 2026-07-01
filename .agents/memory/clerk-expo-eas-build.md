@@ -44,6 +44,14 @@ Belt-and-suspenders so the module is findable regardless of CocoaPods xcconfig o
 
 Injects SWIFT_INCLUDE_PATHS for the Pods project too. **Must inject INTO the existing `react_native_post_install` block** — CocoaPods does NOT allow multiple `post_install` blocks. Inject before `    )\n  end\nend`.
 
+### Part D — iOS deployment target 17.0
+
+`@clerk/expo`'s OWN `app.plugin.js` (`withClerkExpo`) bumps `ios.deploymentTarget` to 17.0 (in `Podfile.properties.json`) and `IPHONEOS_DEPLOYMENT_TARGET` to 17.0 (in the xcodeproj) because ClerkExpo's pod requires iOS 17. **If `@clerk/expo` is NOT in app.json `plugins`, that plugin never runs** and the target stays at Expo's default 15.1. An app at 15.1 embedding iOS-17 frameworks (ClerkKit/ClerkKitUI) risks dyld crashes at runtime + App Store processing rejection. `withSpmNilFix` Part D replicates the deployment-target bump (Podfile.properties.json + xcodeproj) WITHOUT registering the full Clerk plugin (which would also add a Sign-in-with-Apple entitlement — a provisioning side effect we don't want unless Apple sign-in is actually used).
+
+## Refined Root Cause (RN 0.81 / Xcode iOS 26 SDK)
+
+`spm_dependency` **IS** defined (`react_native_pods.rb:316` → `SPM.dependency`) and ClerkExpo.podspec **does** call it (guarded by `if defined?(spm_dependency)`, else `raise`). So registration happens. The real bug: `spm.rb`'s `clean_spm_dependencies_from_target` deletes ALL `XCRemoteSwiftPackageReference` from the root but leaves dangling `XCSwiftPackageProductDependency` refs on pod targets; `add_spm_to_target` re-adds the package with a NEW uuid, so the dedup check `r.package == pkg` never matches the dangling refs → duplicate/broken links. Also the podspec's requirement uses Ruby **symbol** keys `{ :kind => 'exactVersion', :version => '1.2.6' }` which some xcodeproj/Xcode versions mis-serialise. Part C now runs DIRECTLY in the injected post_install: delete stale ClerkKit/ClerkKitUI product deps on the ClerkExpo target, ensure the package ref exists with **string-keyed** requirement, re-add fresh product deps, set SWIFT_INCLUDE_PATHS on ClerkExpo, all wrapped in begin/rescue with `[SpmFix]` puts logging for build-log visibility.
+
 ## Common Pitfalls
 
 - `${SYMROOT}` in a JS template literal crashes with `ReferenceError` → escape as `\${SYMROOT}`.

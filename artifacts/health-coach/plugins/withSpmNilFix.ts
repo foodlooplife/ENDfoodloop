@@ -118,6 +118,14 @@ const withSpmNilFix: ConfigPlugin = (config) => {
         buildConfig !== null &&
         buildConfig.buildSettings
       ) {
+        // Bump the app deployment target to iOS 17 (ClerkExpo requires it).
+        // A lower app target embedding iOS-17 frameworks (ClerkKit/ClerkKitUI)
+        // triggers dyld crashes at runtime and App Store processing rejections.
+        // Mirrors @clerk/expo's own app.plugin.js (CLERK_MIN_IOS_VERSION = 17.0).
+        const cur = buildConfig.buildSettings["IPHONEOS_DEPLOYMENT_TARGET"];
+        if (cur && parseFloat(String(cur).replace(/"/g, "")) < 17.0) {
+          buildConfig.buildSettings["IPHONEOS_DEPLOYMENT_TARGET"] = "17.0";
+        }
         if (buildConfig.buildSettings[MARKER_KEY]) continue;
         // Include both the SYMROOT-based path (CocoaPods SPM output) and
         // BUILT_PRODUCTS_DIR (standard CocoaPods output) so the ClerkExpo
@@ -128,10 +136,45 @@ const withSpmNilFix: ConfigPlugin = (config) => {
       }
     }
     console.log(
-      "[withSpmNilFix] Fix B: SWIFT_INCLUDE_PATHS written to .xcodeproj"
+      "[withSpmNilFix] Fix B: SWIFT_INCLUDE_PATHS + iOS 17 target written to .xcodeproj"
     );
     return modConfig;
   });
+
+  // ─── PART D: Force ios.deploymentTarget in Podfile.properties.json ───────
+  // The generated Podfile does `platform :ios, podfile_properties['ios.deploymentTarget'] || '15.1'`.
+  // ClerkExpo's pod requires iOS 17, so the whole pod install must target 17.0.
+  // Without @clerk/expo's config plugin registered, nothing sets this — we do.
+  config = withDangerousMod(config, [
+    "ios",
+    (modConfig) => {
+      const propsPath = path.join(
+        modConfig.modRequest.platformProjectRoot,
+        "Podfile.properties.json"
+      );
+      let props: Record<string, unknown> = {};
+      if (fs.existsSync(propsPath)) {
+        try {
+          props = JSON.parse(fs.readFileSync(propsPath, "utf-8"));
+        } catch {
+          props = {};
+        }
+      }
+      const existing = props["ios.deploymentTarget"];
+      if (!existing || parseFloat(String(existing)) < 17.0) {
+        props["ios.deploymentTarget"] = "17.0";
+        fs.writeFileSync(propsPath, JSON.stringify(props, null, 2) + "\n");
+        console.log(
+          "[withSpmNilFix] Fix D: ios.deploymentTarget set to 17.0 in Podfile.properties.json"
+        );
+      } else {
+        console.log(
+          "[withSpmNilFix] Fix D: ios.deploymentTarget already >= 17.0"
+        );
+      }
+      return modConfig;
+    },
+  ]);
 
   // ─── PART C: Podfile post_install injection (belt + suspenders) ──────────
   // Also inject into the Pods project's post_install so that pod targets which
@@ -153,7 +196,9 @@ const withSpmNilFix: ConfigPlugin = (config) => {
 
       let podfile = fs.readFileSync(podfilePath, "utf-8");
 
-      const MARKER = "# [withSpmNilFix-C]";
+      // Versioned marker: bump the suffix whenever the injected Ruby changes,
+      // so a stale older block is never mistaken for the current logic.
+      const MARKER = "# [withSpmNilFix-C:v2]";
       if (podfile.includes(MARKER)) {
         console.log("[withSpmNilFix] Part C already applied — skipping");
         return modConfig;
