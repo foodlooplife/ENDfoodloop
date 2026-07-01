@@ -8,8 +8,9 @@
 //   → Große biologische Alters-Zahl + Delta-Badge ("4 Jahre jünger").
 
 import { Feather } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 import React, { useId } from "react";
-import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import Svg, { Defs, LinearGradient, Polyline, Stop } from "react-native-svg";
 
 import { useColors } from "@/hooks/useColors";
@@ -78,6 +79,7 @@ function Sparkline({
 // ─────────────────────────────────────────────────────────────────────────────
 export function BiologicalAgeCard({ result }: Props) {
   const c = useColors();
+  const router = useRouter();
   const { width: screenWidth } = useWindowDimensions();
   const sparkW = screenWidth - 32 - 36;
 
@@ -234,9 +236,12 @@ export function BiologicalAgeCard({ result }: Props) {
           </View>
         </View>
       ) : (
-        /* Kein Geburtstag: zeigt nur den relativen Trend ohne Alters-Claim */
-        <View
-          style={{
+        /* Kein Geburtstag: tippbarer CTA → Profil */
+        <Pressable
+          onPress={() => router.push("/(tabs)/profile")}
+          accessibilityRole="button"
+          accessibilityLabel="Geburtstag im Profil eintragen"
+          style={({ pressed }) => ({
             flexDirection: "row",
             alignItems: "center",
             gap: 10,
@@ -244,7 +249,8 @@ export function BiologicalAgeCard({ result }: Props) {
             borderRadius: 14,
             paddingHorizontal: 14,
             paddingVertical: 12,
-          }}
+            opacity: pressed ? 0.6 : 1,
+          })}
         >
           <Feather name="user" size={14} color={c.g4} />
           <View style={{ flex: 1 }}>
@@ -270,7 +276,8 @@ export function BiologicalAgeCard({ result }: Props) {
               Alter zu sehen, trage deinen Geburtstag in deinem Profil ein.
             </Text>
           </View>
-        </View>
+          <Feather name="chevron-right" size={14} color={c.g5} />
+        </Pressable>
       )}
 
       {/* ── Loopy-Statement ─────────────────────────────────────────────────── */}
