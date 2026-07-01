@@ -104,6 +104,19 @@ export default function BookScreen() {
   const setExtra = (i: number, v: string) =>
     setExtraValues((prev) => { const next = [...prev]; next[i] = v; return next; });
 
+  /** Auto-create a loop suggestion on booking confirmation (idempotent). */
+  const autoAddLoopSuggestion = (dateISO: string) => {
+    const pillar = partner.pillar ?? "move";
+    const suggestion = buildBookingLoopSuggestion({
+      bookingId: `${partner.id}_${session.id}`,
+      sessionTitle: session.title,
+      partner: partner.name,
+      pillar,
+      dateISO,
+    });
+    addLoopSuggestion(suggestion);
+  };
+
   const confirm = async () => {
     tapFeedback();
     setLoading(true);
@@ -145,6 +158,7 @@ export default function BookScreen() {
         dateISO: sessionDate,
       });
 
+      autoAddLoopSuggestion(sessionDate);
       setServerBooking(booked);
       setLoading(false);
       setConfirmed(true);
@@ -159,6 +173,7 @@ export default function BookScreen() {
         time: session.time,
         dateISO: sessionDate,
       });
+      autoAddLoopSuggestion(sessionDate);
       setServerBooking(null);
       setLoading(false);
       setConfirmed(true);

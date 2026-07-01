@@ -1,6 +1,6 @@
 ---
-name: Loop-Feedback-Kreislauf (Task #793)
-description: Shop-Käufe/Bookings → Pillar-Tracking → Coach-Hint; PillarLoopSuggestion in Context
+name: Loop-Feedback-Kreislauf
+description: Shop-Käufe/Bookings → Pillar-Tracking; PillarLoopSuggestion in Context; persist rules
 ---
 
 ## Kern-Design
@@ -13,7 +13,11 @@ description: Shop-Käufe/Bookings → Pillar-Tracking → Coach-Hint; PillarLoop
 
 - `Product` hat KEIN `isService`-Feld → shop products immer `isService: false`
 - `addLoopSuggestion` ist idempotent (gleiche id wird ignoriert)
+- Buchungs-Suggestion wird AUTOMATISCH in `confirm()` (book.tsx) erstellt, NICHT nur on CTA tap
+- `loopSuggestions` MUSS im `persist()` base-object UND in der dep-list stehen, sonst werden sie beim nächsten unrelated persist überschrieben
 - Score wird NIE berührt — reine Motivation/Scaffolding
 - Coach-Hint via `loopHint?: string` Parameter in `coachContextEntry`
 
-**Why:** Shop items sind alle physisch (Supplements), keine Services → kein isService auf Product-Typ.
+**Why:** Ohne auto-suggest verpasst der Nutzer die Loop-Suggestion wenn er keinen CTA tappt. Ohne persist-Eintrag löscht der nächste persist() die Suggestions.
+
+**How to apply:** Jeder neue "Feedback-Kreislauf"-Trigger (neuer Shop-Kauf, neue Buchung) muss sofort nach dem Confirm-Schritt addLoopSuggestion aufrufen — nicht erst im UI-CTA-Handler.
