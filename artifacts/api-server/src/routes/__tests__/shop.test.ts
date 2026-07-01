@@ -26,10 +26,15 @@ vi.mock("@workspace/db", () => ({
 vi.mock("drizzle-orm", () => ({
   eq: (col: string, val: unknown) => ({ col, val }),
   and: (...args: unknown[]) => args,
+  gte: (col: string, val: unknown) => ({ col, val, op: "gte" }),
+  lte: (col: string, val: unknown) => ({ col, val, op: "lte" }),
+  desc: (col: string) => ({ col, dir: "desc" }),
+  count: (col?: string) => ({ col, fn: "count" }),
+  inArray: (col: string, vals: unknown[]) => ({ col, vals }),
 }));
 
 // Mock auth middleware — inject a fake dbUser
-vi.mock("../lib/auth", () => ({
+vi.mock("../../lib/auth", () => ({
   requireAuth: (req: Request, _res: Response, next: NextFunction) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (req as any).dbUser = { id: "user-001" };

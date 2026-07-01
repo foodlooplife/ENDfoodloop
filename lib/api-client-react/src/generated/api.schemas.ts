@@ -1479,6 +1479,23 @@ export interface PutSyncStateRequest {
 }
 
 /**
+ * A single shop order record for admin review.
+ */
+export interface AdminShopOrderItem {
+  id: string;
+  userId: string;
+  status: string;
+  totalCents: number;
+  walletCreditCents: number;
+  discountCents: number;
+  confirmationCode: string;
+  paymentMethod: string;
+  codeApplied?: string | null;
+  createdAt: string;
+  itemCount: number;
+}
+
+/**
  * A single shop product record from the database.
  */
 export interface ShopProductItem {
@@ -1763,6 +1780,25 @@ category?: string;
 
 export type ListShopProducts200 = {
   products: ShopProductItem[];
+};
+
+export type ListAdminShopOrdersParams = {
+/**
+ * Filter by order status (e.g. "confirmed", "shipped", "cancelled")
+ */
+status?: string;
+/**
+ * Filter orders created at or after this ISO-8601 timestamp
+ */
+from?: string;
+/**
+ * Filter orders created at or before this ISO-8601 timestamp
+ */
+to?: string;
+};
+
+export type ListAdminShopOrders200 = {
+  orders: AdminShopOrderItem[];
 };
 
 export type ListAdminShopProductsParams = {

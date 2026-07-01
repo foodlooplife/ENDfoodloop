@@ -14,6 +14,7 @@ import FlagsPage from "@/pages/flags";
 import RewardsPage from "@/pages/rewards";
 import CoachConfigPage from "@/pages/coach";
 import ShopAdminPage from "@/pages/shop";
+import OrdersAdminPage from "@/pages/orders";
 import CostsPage from "@/pages/costs";
 import ArticlesPage from "@/pages/articles";
 import RunningPage from "@/pages/running";
@@ -81,6 +82,7 @@ function AdminRouter() {
         <Route path="/rewards" component={RewardsPage} />
         <Route path="/coach" component={CoachConfigPage} />
         <Route path="/shop" component={ShopAdminPage} />
+        <Route path="/orders" component={OrdersAdminPage} />
         <Route path="/costs" component={CostsPage} />
         <Route path="/articles" component={ArticlesPage} />
         <Route path="/running" component={RunningPage} />

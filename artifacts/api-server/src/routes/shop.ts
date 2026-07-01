@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { z } from "zod/v4";
 import { db, shopProductsTable, shopOrdersTable, shopOrderItemsTable } from "@workspace/db";
-import { eq, and, inArray } from "drizzle-orm";
+import { eq, and, inArray, gte, lte, desc, count } from "drizzle-orm";
 import { requireAuth, requireRole } from "../lib/auth";
 
 // ---------------------------------------------------------------------------
@@ -233,6 +233,64 @@ adminShopRouter.post("/products", async (req, res) => {
     res.status(201).json(product);
   } catch (err) {
     req.log.error({ err }, "POST /admin/shop/products failed");
+    res.status(500).json({ error: "internal_error" });
+  }
+});
+
+// GET /admin/shop/orders — list all orders with optional filters
+adminShopRouter.get("/orders", async (req, res) => {
+  try {
+    const status =
+      typeof req.query.status === "string" && req.query.status
+        ? req.query.status
+        : undefined;
+    const from =
+      typeof req.query.from === "string" && req.query.from
+        ? new Date(req.query.from)
+        : undefined;
+    const to =
+      typeof req.query.to === "string" && req.query.to
+        ? new Date(req.query.to)
+        : undefined;
+
+    const conditions: ReturnType<typeof eq>[] = [];
+    if (status) conditions.push(eq(shopOrdersTable.status, status));
+    if (from) conditions.push(gte(shopOrdersTable.createdAt, from));
+    if (to) conditions.push(lte(shopOrdersTable.createdAt, to));
+
+    const whereClause =
+      conditions.length === 0
+        ? undefined
+        : conditions.length === 1
+          ? conditions[0]
+          : and(...conditions);
+
+    const rows = await db
+      .select({
+        id: shopOrdersTable.id,
+        userId: shopOrdersTable.userId,
+        status: shopOrdersTable.status,
+        totalCents: shopOrdersTable.totalCents,
+        walletCreditCents: shopOrdersTable.walletCreditCents,
+        discountCents: shopOrdersTable.discountCents,
+        confirmationCode: shopOrdersTable.confirmationCode,
+        paymentMethod: shopOrdersTable.paymentMethod,
+        codeApplied: shopOrdersTable.codeApplied,
+        createdAt: shopOrdersTable.createdAt,
+        itemCount: count(shopOrderItemsTable.id),
+      })
+      .from(shopOrdersTable)
+      .leftJoin(
+        shopOrderItemsTable,
+        eq(shopOrderItemsTable.orderId, shopOrdersTable.id),
+      )
+      .where(whereClause)
+      .groupBy(shopOrdersTable.id)
+      .orderBy(desc(shopOrdersTable.createdAt));
+
+    res.json({ orders: rows });
+  } catch (err) {
+    req.log.error({ err }, "GET /admin/shop/orders failed");
     res.status(500).json({ error: "internal_error" });
   }
 });

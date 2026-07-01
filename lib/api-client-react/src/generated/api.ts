@@ -72,6 +72,8 @@ import type {
   HealthStatus,
   HealthSyncInput,
   HealthSyncResult,
+  ListAdminShopOrders200,
+  ListAdminShopOrdersParams,
   ListAdminShopProducts200,
   ListAdminShopProductsParams,
   ListArticles200,
@@ -8082,6 +8084,90 @@ export const useCreateShopOrder = <TError = ErrorType<ErrorResponse>,
       > => {
       return useMutation(getCreateShopOrderMutationOptions(options));
     }
+
+export const getListAdminShopOrdersUrl = (params?: ListAdminShopOrdersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/shop/orders?${stringifiedParams}` : `/api/admin/shop/orders`
+}
+
+/**
+ * @summary Admin — list all orders with optional filters
+ */
+export const listAdminShopOrders = async (params?: ListAdminShopOrdersParams, options?: RequestInit): Promise<ListAdminShopOrders200> => {
+
+  return customFetch<ListAdminShopOrders200>(getListAdminShopOrdersUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAdminShopOrdersQueryKey = (params?: ListAdminShopOrdersParams,) => {
+    return [
+    `/api/admin/shop/orders`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListAdminShopOrdersQueryOptions = <TData = Awaited<ReturnType<typeof listAdminShopOrders>>, TError = ErrorType<ErrorResponse>>(params?: ListAdminShopOrdersParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAdminShopOrders>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAdminShopOrdersQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAdminShopOrders>>> = ({ signal }) => listAdminShopOrders(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAdminShopOrders>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListAdminShopOrdersQueryResult = NonNullable<Awaited<ReturnType<typeof listAdminShopOrders>>>
+export type ListAdminShopOrdersQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Admin — list all orders with optional filters
+ */
+
+export function useListAdminShopOrders<TData = Awaited<ReturnType<typeof listAdminShopOrders>>, TError = ErrorType<ErrorResponse>>(
+ params?: ListAdminShopOrdersParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAdminShopOrders>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListAdminShopOrdersQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getListAdminShopProductsUrl = (params?: ListAdminShopProductsParams,) => {
   const normalizedParams = new URLSearchParams();

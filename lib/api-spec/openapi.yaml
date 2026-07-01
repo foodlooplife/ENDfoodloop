@@ -3049,6 +3049,52 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /admin/shop/orders:
+    get:
+      operationId: listAdminShopOrders
+      tags: [shop]
+      summary: Admin — list all orders with optional filters
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string }
+          description: Filter by order status (e.g. "confirmed", "shipped", "cancelled")
+        - name: from
+          in: query
+          schema: { type: string, format: date-time }
+          description: Filter orders created at or after this ISO-8601 timestamp
+        - name: to
+          in: query
+          schema: { type: string, format: date-time }
+          description: Filter orders created at or before this ISO-8601 timestamp
+      responses:
+        "200":
+          description: List of shop orders
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  orders:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AdminShopOrderItem"
+                required: [orders]
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /admin/shop/products:
     get:
       operationId: listAdminShopProducts
@@ -6033,6 +6079,48 @@ components:
       required:
         - payload
         - clientUpdatedAt
+
+    AdminShopOrderItem:
+      type: object
+      description: A single shop order record for admin review.
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        status:
+          type: string
+        totalCents:
+          type: integer
+        walletCreditCents:
+          type: integer
+        discountCents:
+          type: integer
+        confirmationCode:
+          type: string
+        paymentMethod:
+          type: string
+        codeApplied:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        itemCount:
+          type: integer
+      required:
+        - id
+        - userId
+        - status
+        - totalCents
+        - walletCreditCents
+        - discountCents
+        - confirmationCode
+        - paymentMethod
+        - createdAt
+        - itemCount
 
     ShopProductItem:
       type: object

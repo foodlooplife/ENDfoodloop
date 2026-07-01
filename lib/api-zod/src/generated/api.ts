@@ -2481,6 +2481,32 @@ export const CreateShopOrderResponse = zod.object({
 
 
 /**
+ * @summary Admin — list all orders with optional filters
+ */
+export const ListAdminShopOrdersQueryParams = zod.object({
+  "status": zod.coerce.string().optional().describe('Filter by order status (e.g. \"confirmed\", \"shipped\", \"cancelled\")'),
+  "from": zod.date().optional().describe('Filter orders created at or after this ISO-8601 timestamp'),
+  "to": zod.date().optional().describe('Filter orders created at or before this ISO-8601 timestamp')
+})
+
+export const ListAdminShopOrdersResponse = zod.object({
+  "orders": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "status": zod.string(),
+  "totalCents": zod.number(),
+  "walletCreditCents": zod.number(),
+  "discountCents": zod.number(),
+  "confirmationCode": zod.string(),
+  "paymentMethod": zod.string(),
+  "codeApplied": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "itemCount": zod.number()
+}).describe('A single shop order record for admin review.'))
+})
+
+
+/**
  * @summary Admin — list all shop products (including inactive)
  */
 export const ListAdminShopProductsQueryParams = zod.object({
