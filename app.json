@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "extra": {
+      "eas": {
+        "projectId": "ec513958-bfc5-4e6c-9018-940d124ceb36"
+      }
+    },
+    "ios": {
+      "bundleIdentifier": "com.benebraun.workspace",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    }
+  }
+}
