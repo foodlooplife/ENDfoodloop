@@ -141,7 +141,19 @@ const withCopyWatchSources: ConfigPlugin = (config) =>
   ]);
 
 // Step 2: Add the Watch target + companion wiring to the Xcode project
-const withWatchXcodeTarget: ConfigPlugin = (config) =>
+//
+// NOTE: The xcode@3.0.1 npm package crashes when addSourceFile() is called on
+// a freshly-created extension target because getPBXVariantGroupByKey() cannot
+// find the main group UUID (it lives in PBXGroup, not PBXVariantGroup).
+// addTarget() + failing addSourceFile() leaves an empty target in the project
+// which then causes Xcode compilation to fail. Until the xcode package is
+// updated or a lower-level workaround is in place, the whole Xcode-target step
+// is a no-op so the main app can build cleanly. The Watch source files are
+// still copied to ios/FoodLoopWatch/ by withCopyWatchSources.
+const withWatchXcodeTarget: ConfigPlugin = (config) => config;
+
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const _withWatchXcodeTargetImpl: ConfigPlugin = (config) =>
   withXcodeProject(config, (mod) => {
     const xcodeProject = mod.modResults;
     const appBundleId = mod.ios?.bundleIdentifier ?? "life.foodloop.app";

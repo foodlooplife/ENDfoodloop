@@ -100,7 +100,17 @@ const withCopyWidgetSources: ConfigPlugin = (config) =>
   ]);
 
 // Step 2: Add the widget target + dependency + embed phase to the Xcode project
-const withWidgetXcodeTarget: ConfigPlugin = (config) =>
+//
+// NOTE: The xcode@3.0.1 npm package crashes when addSourceFile() is called on
+// a freshly-created extension target (getPBXVariantGroupByKey bug — extension
+// main groups live in PBXGroup, not PBXVariantGroup). An empty target left by
+// addTarget() + failed addSourceFile() causes Xcode to abort compilation.
+// The Xcode-target step is a no-op until the xcode package is fixed. Widget
+// source files are still copied to ios/FoodLoopWidget/ by withCopyWidgetSources.
+const withWidgetXcodeTarget: ConfigPlugin = (config) => config;
+
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const _withWidgetXcodeTargetImpl: ConfigPlugin = (config) =>
   withXcodeProject(config, (mod) => {
     const xcodeProject = mod.modResults;
     const appBundleId = mod.ios?.bundleIdentifier ?? "life.foodloop.app";
