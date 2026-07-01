@@ -59,7 +59,6 @@ import { ScreenBackground, tapFeedback, withAlpha } from "@/components/ui";
 import { COACH_NAME } from "@/constants/coach";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
-import { useEvictOnDowngrade } from "@/hooks/useEvictOnDowngrade";
 import { digitalTwinConsentGranted } from "@/lib/consentGates";
 import {
   ALL_SCENARIOS,
@@ -1324,7 +1323,6 @@ function HomeTab({
           pulseTrigger={pulseTrigger}
           faceMeshVersion={faceMeshVersion}
           onZoneTap={handleZoneTap}
-          faceMeshVersion={faceMeshVersion}
           body={{
             heightCm: healthProfile.body.heightCm,
             weightKg: healthProfile.body.weightKg,
@@ -2220,11 +2218,6 @@ export default function DigitalTwinScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ tab?: Tab }>();
   const [tab, setTab] = useState<Tab>((params.tab as Tab) || "home");
-
-  // Evict to paywall if the server confirms a downgrade below Athlete tier.
-  // Runs on every entitlement sync so a mid-session cancellation or webhook
-  // downgrade redirects the user within one foreground cycle.
-  useEvictOnDowngrade("athlete");
 
   const { consents, toggleConsent, score, history, sources, clearLoopyBadge } = useFoodLoop();
   const hasConsent = useMemo(() => digitalTwinConsentGranted(consents), [consents]);
