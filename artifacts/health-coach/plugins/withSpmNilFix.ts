@@ -170,15 +170,64 @@ const withSpmNilFix: ConfigPlugin = (config) => {
         return modConfig;
       }
 
-      // Ruby single-quoted strings: \${...} → literal ${...} in the file,
-      // which Xcode expands as a build variable at build time.
+      // Ruby block injected AFTER react_native_post_install() closes.
+      // Uses single-quoted strings so ${VAR} reaches Xcode as-is.
+      //
+      // WHY: spm.rb's clean_spm_dependencies_from_target() deletes ALL
+      // XCRemoteSwiftPackageReference objects from the root, but leaves
+      // dangling XCSwiftPackageProductDependency refs on pod targets (old
+      // UUID → detached object). add_spm_to_target then re-adds the package
+      // with a NEW UUID, and the dedup check (r.package == pkg) never matches
+      // the dangling refs, so duplicates accumulate. The requirement hash also
+      // uses Ruby symbol keys (:kind, :version) which some xcodeproj/Xcode
+      // versions don't accept — we use string keys here.
+      //
+      // This block is idempotent: it cleans all ClerkKit/ClerkKitUI deps on
+      // ClerkExpo, then re-adds exactly one of each with string-keyed reqs.
       const rubyBlock =
         `    )\n` +
-        `    ${MARKER} SWIFT_INCLUDE_PATHS for ClerkExpo (vendored xcframework)\n` +
-        `    installer.pods_project.targets.each do |t|\n` +
-        `      t.build_configurations.each do |c|\n` +
-        `        c.build_settings['SWIFT_INCLUDE_PATHS'] = '$(inherited) \${SYMROOT}/\${CONFIGURATION}\${EFFECTIVE_PLATFORM_NAME}/ $(BUILT_PRODUCTS_DIR)'\n` +
+        `    ${MARKER} Direct SPM fix for ClerkExpo (RN 0.81 + Clerk iOS SDK)\n` +
+        `    begin\n` +
+        `      pkg_class = Xcodeproj::Project::Object::XCRemoteSwiftPackageReference\n` +
+        `      ref_class = Xcodeproj::Project::Object::XCSwiftPackageProductDependency\n` +
+        `      clerk_target = installer.pods_project.targets.find { |t| t.name == 'ClerkExpo' }\n` +
+        `      puts "[SpmFix] ClerkExpo target: #{clerk_target ? clerk_target.name : 'NOT FOUND'}"\n` +
+        `      if clerk_target\n` +
+        `        proj = installer.pods_project\n` +
+        `        clerk_url = 'https://github.com/clerk/clerk-ios.git'\n` +
+        `        # Remove ALL stale ClerkKit/ClerkKitUI product deps (dangling + duplicates)\n` +
+        `        clerk_target.package_product_dependencies.delete_if { |r|\n` +
+        `          r.class == ref_class && ['ClerkKit', 'ClerkKitUI'].include?(r.product_name)\n` +
+        `        }\n` +
+        `        # Ensure the package reference exists with string-keyed requirement\n` +
+        `        pkg = proj.root_object.package_references.find { |r| r.class == pkg_class && r.repositoryURL == clerk_url }\n` +
+        `        if pkg.nil?\n` +
+        `          pkg = proj.new(pkg_class)\n` +
+        `          pkg.repositoryURL = clerk_url\n` +
+        `          pkg.requirement = { 'kind' => 'exactVersion', 'version' => '1.2.6' }\n` +
+        `          proj.root_object.package_references << pkg\n` +
+        `          puts "[SpmFix] Added clerk-ios package reference"\n` +
+        `        else\n` +
+        `          # Rewrite requirement with string keys to fix symbol-key serialisation\n` +
+        `          pkg.requirement = { 'kind' => 'exactVersion', 'version' => '1.2.6' }\n` +
+        `          puts "[SpmFix] Updated clerk-ios requirement keys"\n` +
+        `        end\n` +
+        `        # Add fresh product deps\n` +
+        `        ['ClerkKit', 'ClerkKitUI'].each do |prod|\n` +
+        `          ref = proj.new(ref_class)\n` +
+        `          ref.package = pkg\n` +
+        `          ref.product_name = prod\n` +
+        `          clerk_target.package_product_dependencies << ref\n` +
+        `          puts "[SpmFix] Linked #{prod} to ClerkExpo"\n` +
+        `        end\n` +
+        `        # SWIFT_INCLUDE_PATHS so the compiler finds ClerkKit.swiftmodule\n` +
+        `        clerk_target.build_configurations.each do |c|\n` +
+        `          c.build_settings['SWIFT_INCLUDE_PATHS'] = '$(inherited) \${SYMROOT}/\${CONFIGURATION}\${EFFECTIVE_PLATFORM_NAME}/ $(BUILT_PRODUCTS_DIR)'\n` +
+        `        end\n` +
+        `        puts "[SpmFix] ClerkExpo fix applied"\n` +
         `      end\n` +
+        `    rescue => e\n` +
+        `      puts "[SpmFix] ERROR: #{e.message}"\n` +
         `    end\n` +
         `  end\n` +
         `end`;

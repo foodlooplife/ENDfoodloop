@@ -1,0 +1,111 @@
+› Compiling expo-image-loader Pods/EXImageLoader » EXImageLoader.m
+› Packaging expo-image-loader Pods/EXImageLoader » libEXImageLoader.a
+› Executing expo-constants Pods/EXConstants » [CP-User] Generate app.config for prebuilt Constants.manifest
+› Compiling ExpoCamera-dummy.m
+› Packaging expo-camera Pods/ExpoCamera » libExpoCamera.a
+› Compiling expo-calendar Pods/ExpoCalendar » ExpoCalendar-dummy.m
+› Packaging expo-calendar Pods/ExpoCalendar » libExpoCalendar.a
+› Executing expo-camera Pods/ExpoCamera » Copy generated compatibility header
+› Executing expo-calendar Pods/ExpoCalendar » Copy generated compatibility header
+› Compiling expo Pods/Expo » EXReactRootViewFactory.mm
+› Compiling expo Pods/Expo » EXAppDelegateWrapper.mm
+› Compiling expo-application Pods/EXApplication » EXProvisioningProfile.m
+› Compiling expo-application Pods/EXApplication » EXApplication-dummy.m
+› Compiling expo-av Pods/EXAV » EXAudioSampleCallback.mm
+› Packaging expo-application Pods/EXApplication » libEXApplication.a
+› Compiling expo-av Pods/EXAV » EXAV+AudioSampleCallback.mm
+› Compiling expo-av Pods/EXAV » CallbackWrapper.mm
+› Compiling expo Pods/Expo » Expo-dummy.m
+› Compiling expo-av Pods/EXAV » EXVideoPlayerViewController.m
+› Compiling expo-av Pods/EXAV » EXVideoView.m
+› Compiling expo-av Pods/EXAV » EXAudioSessionManager.m
+› Compiling expo-av Pods/EXAV » EXAudioRecordingPermissionRequester.m
+› Compiling expo-av Pods/EXAV » EXAVPlayerData.m
+› Compiling expo-av Pods/EXAV » EXAV-dummy.m
+› Compiling expo-av Pods/EXAV » EXAV.m
+› Packaging expo-av Pods/EXAV » libEXAV.a
+› Executing expo-application Pods/EXApplication » Copy generated compatibility header
+› Executing expo-av Pods/EXAV » Copy generated compatibility header
+› Compiling expo-notifications Pods/EXNotifications » EXUserFacingNotificationsPermissionsRequester.m
+› Compiling expo-notifications Pods/EXNotifications » EXNotifications-dummy.m
+› Compiling expo-notifications Pods/EXNotifications » EXNotificationSerializer.m
+› Packaging expo-notifications Pods/EXNotifications » libEXNotifications.a
+› Compiling expo-constants Pods/EXConstants » EXConstantsService.m
+› Compiling expo-constants Pods/EXConstants » EXConstants-dummy.m
+› Compiling expo-constants Pods/EXConstants » EXConstantsInstallationIdProvider.m
+› Executing expo-notifications Pods/EXNotifications » Copy generated compatibility header
+› Packaging expo-constants Pods/EXConstants » libEXConstants.a
+› Compiling expo Pods/Expo » EXLegacyAppDelegateWrapper.m
+› Executing expo-constants Pods/EXConstants » Copy generated compatibility header
+› Compiling @clerk/expo Pods/ClerkGoogleSignIn » ClerkGoogleSignIn-dummy.m
+› Packaging @clerk/expo Pods/ClerkGoogleSignIn » libClerkGoogleSignIn.a
+› Executing @clerk/expo Pods/ClerkGoogleSignIn » Copy generated compatibility header
+› Compiling expo Pods/Expo » EXAppDelegatesLoader.m
+› Compiling expo Pods/Expo » EXAppDefinesLoader.m
+› Packaging expo Pods/Expo » libExpo.a
+› Executing expo Pods/Expo » Copy generated compatibility header
+› Compiling Pods/Pods-FoodLoop » Pods-FoodLoop-dummy.m
+› Packaging Pods/Pods-FoodLoop » libPods-FoodLoop.a
+› Executing FoodLoop » [CP] Check Pods Manifest.lock
+› Executing FoodLoop » [Expo] Configure project
+› Copying   ios/build/Build/Intermediates.noindex/ArchiveIntermediates/FoodLoop/InstallationBuildProductsLocation/Applications/FoodLoop.app/PrivacyInfo.xcprivacy ➜ ../../../Users/expo/workingdir/build/artifacts/health-coach/ios/FoodLoop/PrivacyInfo.xcprivacy
+› Copying   ios/FoodLoop/Supporting/Expo.plist ➜ ./Expo.plist
+› Compiling FoodLoop » SplashScreen.storyboard
+
+❌  (ios/Pods/Target Support Files/Pods-FoodLoop/ExpoModulesProvider.swift:9:8)
+
+   7 |
+   8 | import ExpoModulesCore
+>  9 | import ClerkExpo
+     |        ^ no such module 'ClerkExpo'
+  10 | import ClerkGoogleSignIn
+  11 | import Expo
+  12 | import EXApplication
+
+❌  (ios/Pods/Target Support Files/Pods-FoodLoop/ExpoModulesProvider.swift:9:8)
+
+   7 |
+   8 | import ExpoModulesCore
+>  9 | import ClerkExpo
+     |        ^ no such module 'ClerkExpo'
+  10 | import ClerkGoogleSignIn
+  11 | import Expo
+  12 | import EXApplication
+⚠️  Pods/SDWebImage-SDWebImage: iOS@9.0 deployment version mismatch, expected >= 2.0 <= 26.0.99
+⚠️  Pods/PromisesSwift-Promises_Privacy: iOS@9.0 deployment version mismatch, expected >= 2.0 <= 26.0.99
+⚠️  Pods/PromisesObjC-FBLPromises_Privacy: iOS@9.0 deployment version mismatch, expected >= 2.0 <= 26.0.99
+⚠️  Pods/GTMSessionFetcher-GTMSessionFetcher_Core_Privacy: iOS@10.0 deployment version mismatch, expected >= 2.0 <= 26.0.99
+▸ ** ARCHIVE FAILED **
+▸ The following build commands failed:
+▸ 	SwiftCompile normal arm64 /Users/expo/workingdir/build/artifacts/health-coach/ios/build/Build/Intermediates.noindex/ArchiveIntermediates/FoodLoop/IntermediateBuildFilesPath/FoodLoop.build/Release-iphoneos/FoodLoop.build/DerivedSources/GeneratedAssetSymbols.swift (in target 'FoodLoop' from project 'FoodLoop')
+▸ 	SwiftCompile normal arm64 Compiling\ ExpoModulesProvider.swift /Users/expo/workingdir/build/artifacts/health-coach/ios/Pods/Target\ Support\ Files/Pods-FoodLoop/ExpoModulesProvider.swift (in target 'FoodLoop' from project 'FoodLoop')
+▸ 	SwiftCompile normal arm64 /Users/expo/workingdir/build/artifacts/health-coach/ios/Pods/Target\ Support\ Files/Pods-FoodLoop/ExpoModulesProvider.swift (in target 'FoodLoop' from project 'FoodLoop')
+▸ 	Archiving workspace FoodLoop with scheme FoodLoop
+▸ (4 failures)
+Exit status: 65
++---------------------------------------+
+|           Build environment           |
++-------------+-------------------------+
+| xcode_path  | /Applications/Xcode.app |
+| gym_version | 2.228.0                 |
+| sdk         | iPhoneOS26.0.sdk        |
++-------------+-------------------------+
+Looks like fastlane ran into a build/archive error with your project
+It's hard to tell what's causing the error, so we wrote some guides on how
+to troubleshoot build and signing issues: https://docs.fastlane.tools/codesigning/getting-started/
+Before submitting an issue on GitHub, please follow the guide above and make
+sure your project is set up correctly.
+fastlane uses `xcodebuild` commands to generate your binary, you can see the
+the full commands printed out in yellow in the above log.
+Make sure to inspect the output above, as usually you'll find more error information there
+[!] Error building the application - see the log above
+Error: The "Run fastlane" step failed because of an error in the Xcode build process. We automatically detected following errors in your Xcode build logs:
+- instead [-Wdeprecated-declarations]
+- instead", macosx(10.2,10.14), ios(2.0,12.0), watchos(2.0,5.0), tvos(9.0,12.0));
+- instead [-Wdeprecated-declarations]
+- instead", macosx(10.2,10.14), ios(2.0,12.0), watchos(2.0,5.0), tvos(9.0,12.0));
+- instead [-Wdeprecated-declarations]
+- instead", macosx(10.2,10.14), ios(2.0,12.0), watchos(2.0,5.0), tvos(9.0,12.0));
+- no such module 'ClerkExpo'
+- no such module 'ClerkExpo'
+Refer to "Xcode Logs" below for additional, more detailed logs.
