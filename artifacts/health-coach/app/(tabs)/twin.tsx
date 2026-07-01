@@ -45,6 +45,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AskYourTwinCard } from "@/components/twin/AskYourTwinCard";
 import { FutureSelfPanel } from "@/components/twin/FutureSelfPanel";
+import { BiologicalAgeCard } from "@/components/twin/BiologicalAgeCard";
 import { TwinCoachBottomSheet } from "@/components/twin/TwinCoachBottomSheet";
 import { TwinZoneSheet } from "@/components/twin/TwinZoneSheet";
 import { CoachMark } from "@/components/CoachMark";
@@ -73,6 +74,10 @@ import {
   computeTrajectory,
   type TrajectoryResult,
 } from "@/lib/trajectory";
+import {
+  computeBiologicalAge,
+  type BiologicalAgeResult,
+} from "@/lib/biologicalAge";
 import {
   computeTwinAccuracy,
   TWIN_STAGES,
@@ -1126,6 +1131,11 @@ function HomeTab({
     setZonePulseTrigger((n) => n + 1);
   }, []);
 
+  const bioAge = useMemo(
+    () => computeBiologicalAge(score, history, healthProfile.dateOfBirth ?? ""),
+    [score, history, healthProfile.dateOfBirth],
+  );
+
   const status = useMemo(() => computeDigitalTwinStatus(score, today, history), [score, today, history]);
   const recs = useMemo(
     () => computeTwinRecommendations(score, today, history, patternNeg, patterns),
@@ -1259,7 +1269,15 @@ function HomeTab({
         </Pressable>
       )}
 
-      {/* 2 — System status: sits directly under the body, clear + honest */}
+      {/* 1b — Body-zone insight card: appears when user taps a body region */}
+      {activeZone != null && (
+        <TwinZoneSheet data={zoneData} onClose={() => setActiveZone(null)} />
+      )}
+
+      {/* 2 — Biologisches Alter */}
+      <BiologicalAgeCard result={bioAge} />
+
+      {/* 3 — System status: sits directly under the body, clear + honest */}
       <View
         style={{
           backgroundColor: c.surface,
@@ -1368,10 +1386,10 @@ function HomeTab({
 
       {/* 6 — Loopy lernt dich kennen: model accuracy + unlocked capabilities */}
       <TwinAccuracySection accuracy={accuracy} onAsk={onAsk} />
-    </ScrollView>
 
-    {/* Zone bottom sheet — overlays the HomeTab area when a zone is tapped */}
-    <TwinZoneSheet data={zoneData} onClose={() => setActiveZone(null)} />
+      {/* 7 — Future self (if tab is home, we might show a teaser or panel) */}
+      {/* (According to strategy, we place components in order) */}
+    </ScrollView>
   </View>
   );
 }
