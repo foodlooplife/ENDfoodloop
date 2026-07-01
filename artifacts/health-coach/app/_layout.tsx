@@ -133,17 +133,67 @@ function RootLayoutNav() {
     return () => subscription.remove();
   }, [router]);
 
-  // Loopy notification tap → navigate to Memory tab on Digital Twin screen
+  // Notification tap → navigate to the screen indicated by the payload.
+  //
+  // Two payload shapes are supported:
+  //   data.route  — general reminder deep-link (e.g. "/checkin", "/")
+  //   data.screen — legacy Loopy twin deep-link (screen="twin", tab=...)
+  //
+  // Cold-start (app killed): getLastNotificationResponseAsync() fires once on
+  // mount.  Backgrounded: addNotificationResponseReceivedListener fires live.
   useEffect(() => {
-    const responseListener = Notifications.addNotificationResponseReceivedListener(
-      (response) => {
-        const data = response.notification.request.content.data as Record<string, string> | undefined;
-        if (data?.screen === "twin") {
-          const targetTab = data.tab ?? "memory";
-          router.push({ pathname: "/(tabs)/twin", params: { tab: targetTab } } as any);
+    function handleNotificationResponse(
+      response: Notifications.NotificationResponse,
+    ) {
+      const data = response.notification.request.content.data as
+        | Record<string, string>
+        | undefined;
+
+      // ── Route-based deep-link (reminders from the server) ─────────────────
+      if (data?.route) {
+        const route = data.route as string;
+        if (route === "/checkin") {
+          router.push("/checkin" as any);
+          return;
         }
-      },
-    );
+        if (route === "/" || route === "") {
+          // Daily-plan reminder → Today tab (index)
+          router.push("/(tabs)" as any);
+          return;
+        }
+        // Generic fallback: push whatever route the server sent.
+        try {
+          router.push(route as any);
+        } catch {
+          // Unknown route — fall through to Today tab
+          router.push("/(tabs)" as any);
+        }
+        return;
+      }
+
+      // ── Loopy twin deep-link (legacy data.screen payload) ─────────────────
+      if (data?.screen === "twin") {
+        const targetTab = data.tab ?? "memory";
+        router.push({
+          pathname: "/(tabs)/twin",
+          params: { tab: targetTab },
+        } as any);
+      }
+    }
+
+    // Handle taps while the app is backgrounded.
+    const responseListener =
+      Notifications.addNotificationResponseReceivedListener(
+        handleNotificationResponse,
+      );
+
+    // Handle the tap that cold-started the app (killed → opened via push).
+    Notifications.getLastNotificationResponseAsync()
+      .then((response) => {
+        if (response) handleNotificationResponse(response);
+      })
+      .catch(() => {});
+
     return () => responseListener.remove();
   }, [router]);
 
