@@ -16,7 +16,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "life.foodloop.app",
-      "buildNumber": "1",
+      "buildNumber": "2",
       "infoPlist": {
         "NSHealthShareUsageDescription": "FoodLoop liest deine Health-Daten (Schritte, Schlaf, Herzfrequenz, HRV u. a.), um deinen Biological Score zu berechnen und dir Empfehlungen zu geben.",
         "NSHealthUpdateUsageDescription": "FoodLoop benötigt Zugriff auf Apple Health, um deine Gesundheitsdaten zu synchronisieren.",
