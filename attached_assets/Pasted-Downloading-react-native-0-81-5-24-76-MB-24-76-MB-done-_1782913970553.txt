@@ -1,0 +1,40 @@
+Downloading react-native@0.81.5: 24,76 MB/24,76 MB, done
+[WARN] 9 deprecated subdependencies found: @xmldom/xmldom@0.7.13, core-js@1.2.7, domexception@1.0.1, glob@7.1.6, glob@7.2.3, inflight@1.0.6, node-domexception@1.0.0, rimraf@3.0.2, text-encoding@0.7.0
+../..                                    |    +1459 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+../..                                    | Progress: resolved 1441, reused 0, downloaded 1433, added 1459, done
+../.. preinstall$ sh -c 'rm -f package-lock.json yarn.lock; case "$npm_config_user_agent" in pnpm/*) ;; *) echo "Use pnpm instead" >&2; exit 1 ;; esac'
+│ Der Befehl "sh" ist entweder falsch geschrieben oder
+│ konnte nicht gefunden werden.
+└─ Failed in 512ms at C:\Users\bbraun\IONOS HiDrive\Operations\APP\FOODLOOP26-main
+[ELIFECYCLE] Command failed with exit code 1.
+PS C:\Users\bbraun\IONOS HiDrive\Operations\APP\FOODLOOP26-main\artifacts\health-coach> eas build -p ios --profile production
+
+⚠️ Detected that your app uses Expo Go for development, this is not recommended when building production apps.
+Learn more: https://expo.fyi/why-not-build-expo-go-for-production
+To suppress this warning, set EAS_BUILD_NO_EXPO_GO_WARNING=true.
+
+Unable to resolve a valid config plugin for ./plugins/withSiriShortcuts.
+• No "app.plugin.js" file found in ./plugins/withSiriShortcuts: config plugins are typically exported from an "app.plugin.js" file in the package root.
+• main export of ./plugins/withSiriShortcuts does not appear to be a config plugin: the following error was thrown when importing C:\Users\bbraun\IONOS HiDrive\Operations\APP\FOODLOOP26-main\artifacts\health-coach\plugins\withSiriShortcuts.js: Cannot find module '@expo/config-plugins'
+Require stack:
+- C:\Users\bbraun\IONOS HiDrive\Operations\APP\FOODLOOP26-main\artifacts\health-coach\plugins\withSiriShortcuts.js
+- C:\Users\bbraun\AppData\Roaming\npm\node_modules\eas-cli\node_modules\@expo\config-plugins\build\utils\plugin-resolver.js
+- C:\Users\bbraun\AppData\Roaming\npm\node_modules\eas-cli\node_modules\@expo\config-plugins\build\plugins\withStaticPlugin.js
+- C:\Users\bbraun\AppData\Roaming\npm\node_modules\eas-cli\node_modules\@expo\config-plugins\build\plugins\withPlugins.js
+- C:\Users\bbraun\AppData\Roaming\npm\node_modules\eas-cli\node_modules\@expo\config-plugins\build\index.js
+- C:\Users\bbraun\AppData\Roaming\npm\node_modules\eas-cli\build\build\android\syncProjectConfiguration.js
+- C:\Users\bbraun\AppData\Roaming\npm\node_modules\eas-cli\build\build\android\build.js
+- C:\Users\bbraun\AppData\Roaming\npm\node_modules\eas-cli\build\build\runBuildAndSubmit.js
+- C:\Users\bbraun\AppData\Roaming\npm\node_modules\eas-cli\build\commands\build\index.js
+- C:\Users\bbraun\AppData\Roaming\npm\node_modules\eas-cli\node_modules\@oclif\core\lib\module-loader.js
+- C:\Users\bbraun\AppData\Roaming\npm\node_modules\eas-cli\node_modules\@oclif\core\lib\help\index.js
+- C:\Users\bbraun\AppData\Roaming\npm\node_modules\eas-cli\node_modules\@oclif\core\lib\errors\handle.js
+- C:\Users\bbraun\AppData\Roaming\npm\node_modules\eas-cli\node_modules\@oclif\core\lib\errors\index.js
+- C:\Users\bbraun\AppData\Roaming\npm\node_modules\eas-cli\node_modules\@oclif\core\lib\config\config.js
+- C:\Users\bbraun\AppData\Roaming\npm\node_modules\eas-cli\node_modules\@oclif\core\lib\config\index.js
+- C:\Users\bbraun\AppData\Roaming\npm\node_modules\eas-cli\node_modules\@oclif\core\lib\command.js
+- C:\Users\bbraun\AppData\Roaming\npm\node_modules\eas-cli\node_modules\@oclif\core\lib\index.js
+- C:\Users\bbraun\AppData\Roaming\npm\node_modules\eas-cli\bin\run MODULE_NOT_FOUND
+Verify that ./plugins/withSiriShortcuts includes a config plugin. If it does not, then remove the entry from plugins in your app config file. Learn more: https://docs.expo.dev/guides/config-plugins/
+    Error: build command failed.
+PS C:\Users\bbraun\IONOS HiDrive\Operations\APP\FOODLOOP26-main\artifacts\health-coach>
