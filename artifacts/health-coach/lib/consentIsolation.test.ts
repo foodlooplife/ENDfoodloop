@@ -245,3 +245,116 @@ describe("selector defaults when a block is absent", () => {
     assert.equal(isConsentEnabled([], "G", false), false, "fallback false honoured");
   });
 });
+
+// ---------------------------------------------------------------------------
+// Consent hydration merge — returning-user block gaps (#126)
+// ---------------------------------------------------------------------------
+//
+// When the app adds a new consent block to `defaultConsents` (e.g. a new opt-in
+// for a partner feature), returning users whose stored consents were persisted
+// before that block existed will be missing it.  The hydration merge:
+//
+//   defaultConsents.map((d) => storedById.get(d.id) ?? d)
+//
+// fills in the missing block from the defaults, so:
+//   1. Returning users never silently lose access to a newly required gate.
+//   2. Their existing opt-in / opt-out decisions are preserved as-is.
+//   3. A required block (required === true) cannot be added to stored data as
+//      revoked — the default for required blocks is always "granted".
+
+describe("consent hydration merge (returning-user gap filling)", () => {
+  /** Apply the same merge logic used in FoodLoopContext hydration. */
+  function hydrateConsents(
+    stored: ConsentBlock[],
+    defaults: ConsentBlock[],
+  ): ConsentBlock[] {
+    const storedById = new Map(stored.map((b) => [b.id, b]));
+    return defaults.map((d) => storedById.get(d.id) ?? d);
+  }
+
+  test("a new block absent from stored consents is filled with its default value", () => {
+    // Simulate a stored state that is missing block J (aiProcessing) —
+    // as if the user onboarded before that block was introduced.
+    const stored = freshConsents().filter((b) => b.id !== CONSENT_BLOCK_IDS.aiProcessing);
+    assert.equal(stored.find((b) => b.id === CONSENT_BLOCK_IDS.aiProcessing), undefined);
+
+    const merged = hydrateConsents(stored, defaultConsents);
+
+    const aiBlock = merged.find((b) => b.id === CONSENT_BLOCK_IDS.aiProcessing);
+    assert.ok(aiBlock, "block J must be present after hydration");
+    // Default for aiProcessing (J) is enabled: true — backfilled default must reflect this
+    assert.equal(aiProcessingConsentGranted(merged), true, "default opt-in (enabled:true) preserved");
+  });
+
+  test("existing stored opt-in decisions survive the merge unchanged", () => {
+    // User previously opted IN to analytics
+    const stored = setConsentEnabled(freshConsents(), CONSENT_BLOCK_IDS.anonymousResearch, true);
+
+    const merged = hydrateConsents(stored, defaultConsents);
+
+    assert.equal(analyticsConsentGranted(merged), true, "stored opt-in preserved");
+  });
+
+  test("existing stored opt-out decisions survive the merge unchanged", () => {
+    // User explicitly opted out of partner recommendations (which defaults to on)
+    const stored = setConsentEnabled(freshConsents(), CONSENT_BLOCK_IDS.partnerRecommendations, false);
+
+    const merged = hydrateConsents(stored, defaultConsents);
+
+    assert.equal(partnerRecommendationsConsentGranted(merged), false, "stored opt-out preserved");
+  });
+
+  test("merged result has exactly as many blocks as the current defaults (no duplicates, no missing)", () => {
+    // Simulate a stored set that only has 3 of the full blocks
+    const stored = freshConsents().slice(0, 3);
+    const merged = hydrateConsents(stored, defaultConsents);
+
+    assert.equal(merged.length, defaultConsents.length, "merged length equals defaults length");
+
+    // All ids must be unique
+    const ids = merged.map((b) => b.id);
+    const unique = new Set(ids);
+    assert.equal(unique.size, ids.length, "no duplicate block ids");
+  });
+
+  test("hydrating an already-complete stored set is idempotent", () => {
+    // Stored set already matches current defaults (normal returning user)
+    const stored = freshConsents();
+    const merged = hydrateConsents(stored, defaultConsents);
+
+    assert.equal(merged.length, stored.length, "idempotent: same length");
+    for (const block of stored) {
+      const m = merged.find((b) => b.id === block.id);
+      assert.ok(m, `block ${block.id} must be present`);
+      assert.equal((m as ConsentBlock).enabled, block.enabled, `block ${block.id} enabled state preserved`);
+    }
+  });
+
+  test("missing multiple blocks: all are backfilled from defaults simultaneously", () => {
+    // Strip analytics (G), AI processing (J), and push reminders (I)
+    const missingIds = new Set<string>([
+      CONSENT_BLOCK_IDS.anonymousResearch,
+      CONSENT_BLOCK_IDS.aiProcessing,
+      CONSENT_BLOCK_IDS.pushReminders,
+    ]);
+    const stored = freshConsents().filter((b) => !missingIds.has(b.id));
+    assert.equal(stored.length, defaultConsents.length - 3);
+
+    const merged = hydrateConsents(stored, defaultConsents);
+
+    assert.equal(merged.length, defaultConsents.length, "all 3 missing blocks backfilled");
+    assert.ok(merged.find((b) => b.id === CONSENT_BLOCK_IDS.anonymousResearch), "G restored");
+    assert.ok(merged.find((b) => b.id === CONSENT_BLOCK_IDS.aiProcessing),      "J restored");
+    assert.ok(merged.find((b) => b.id === CONSENT_BLOCK_IDS.pushReminders),     "I restored");
+  });
+
+  test("hydration preserves the canonical block order from defaults", () => {
+    // Shuffle stored array to ensure order comes from defaults, not stored
+    const stored = [...freshConsents()].reverse();
+    const merged = hydrateConsents(stored, defaultConsents);
+
+    const mergedIds  = merged.map((b) => b.id);
+    const defaultIds = defaultConsents.map((b) => b.id);
+    assert.deepEqual(mergedIds, defaultIds, "merged order equals defaults order");
+  });
+});

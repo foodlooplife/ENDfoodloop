@@ -683,4 +683,55 @@ describe("DELETE /privacy/account — cascade deletion", () => {
     expect(exportRes.body.scores).toHaveLength(0);
     expect(exportRes.body.purchases).toHaveLength(0);
   });
+
+  // ---------------------------------------------------------------------------
+  // Audit log cascade (#126)
+  // ---------------------------------------------------------------------------
+
+  it("audit_log rows are cascade-deleted when the user account is deleted", async () => {
+    seedRow("users",     { id: USER_A, email: "a@example.com" });
+    seedRow("consents",  { userId: USER_A, consentType: "health_metrics", status: "granted" });
+    // Seed several audit entries for user A
+    seedRow("audit_log", { userId: USER_A, action: "consent_seeded",         detail: "{}" });
+    seedRow("audit_log", { userId: USER_A, action: "wearable_connected",      detail: "{\"provider\":\"oura\"}" });
+    seedRow("audit_log", { userId: USER_A, action: "health_data_imported",    detail: "{\"days\":7}" });
+    // Seed one entry for user B — must survive the deletion
+    seedRow("audit_log", { userId: USER_B, action: "consent_seeded",         detail: "{}" });
+
+    expect(getStore("audit_log").filter((r) => r.userId === USER_A)).toHaveLength(3);
+
+    await buildApp(USER_A).delete("/privacy/account");
+
+    // All of user A's audit rows must be gone
+    expect(getStore("audit_log").filter((r) => r.userId === USER_A)).toHaveLength(0);
+
+    // User B's audit rows must be intact
+    expect(getStore("audit_log").filter((r) => r.userId === USER_B)).toHaveLength(1);
+  });
+
+  it("audit_log rows accumulate during normal activity and are included in the export", async () => {
+    seedRow("users",    { id: USER_A, email: "a@example.com" });
+    seedRow("consents", { userId: USER_A, consentType: "health_metrics", status: "granted" });
+    seedRow("audit_log", { userId: USER_A, action: "consent_updated",    detail: "{\"id\":\"G\",\"status\":\"granted\"}" });
+    seedRow("audit_log", { userId: USER_A, action: "data_export_started",detail: "{}" });
+
+    const res = await buildApp(USER_A).get("/privacy/export");
+    expect(res.status).toBe(200);
+    expect(res.body.auditLog.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("audit_log deletion does not affect other users' rows (isolation check)", async () => {
+    seedRow("users",     { id: USER_A, email: "a@example.com" });
+    seedRow("users",     { id: USER_B, email: "b@example.com" });
+    seedRow("consents",  { userId: USER_A, consentType: "health_metrics", status: "granted" });
+    seedRow("consents",  { userId: USER_B, consentType: "health_metrics", status: "granted" });
+    seedRow("audit_log", { userId: USER_A, action: "consent_seeded", detail: "{}" });
+    seedRow("audit_log", { userId: USER_B, action: "consent_seeded", detail: "{}" });
+    seedRow("audit_log", { userId: USER_B, action: "wearable_connected", detail: "{\"provider\":\"whoop\"}" });
+
+    await buildApp(USER_A).delete("/privacy/account");
+
+    // User B must have exactly the 2 rows we seeded
+    expect(getStore("audit_log").filter((r) => r.userId === USER_B)).toHaveLength(2);
+  });
 });

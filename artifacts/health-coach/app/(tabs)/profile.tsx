@@ -6,6 +6,7 @@ import * as ImagePicker from "expo-image-picker";
 import React from "react";
 import {
   Alert,
+  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -27,7 +28,12 @@ import { LEGAL_URLS, openLegalUrl } from "@/constants/legal";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { usePrivacyCenter } from "@/hooks/usePrivacyCenter";
 import { useWrappedList } from "@/hooks/useServerWrapped";
+import { useServerRole } from "@/hooks/useServerRole";
+import { useEntitlement } from "@/hooks/useEntitlement";
 import { useColors } from "@/hooks/useColors";
+import { ConsentGate } from "@/components/ConsentGate";
+import { CONSENT_BLOCK_IDS, preventionSharingConsentGranted, clinicalDataConsentGranted } from "@/lib/consentGates";
+import { canAccessFeature, type EntitlementTier } from "@/lib/featureAccess";
 import * as Speech from "expo-speech";
 import { SPEECH_RATES, SPEECH_RATE_LABELS, useSpeechSettings } from "@/hooks/useSpeechSettings";
 
@@ -164,6 +170,46 @@ export default function ProfileScreen() {
   }, []);
 
   const connectedCount = sources.filter((s) => s.connected).length;
+
+  // Server-canonical role — drives tab routing to role-specific homes.
+  // `serverRole` is null until the /api/me fetch resolves; only then do we
+  // route. `effectiveRole` (fallback to localRole) is used for display/CTAs.
+  const { serverRole, role: effectiveRole } = useServerRole();
+  const { status: entitlementStatus } = useEntitlement();
+
+  // Consent-gate visibility states — shown in-place when the user navigates
+  // to a sensitive section without having opted in.
+  const [showPreventionGate, setShowPreventionGate] = React.useState(false);
+  const [showClinicalGate, setShowClinicalGate] = React.useState(false);
+
+  // Role-based automatic routing: non-user roles are routed to their
+  // canonical home as soon as the server-confirmed role is known.
+  //   • coach       → /community (in-app client list)
+  //   • admin/partner roles → dedicated web dashboard via Linking
+  // Users (role === "user") stay on the profile tab.
+  // NOTE: deliberately uses `serverRole` (null until /api/me resolves),
+  // not the `effectiveRole` fallback — we only route on confirmed server data.
+  React.useEffect(() => {
+    if (!serverRole || serverRole === "user") return; // null = still loading
+
+    if (serverRole === "coach") {
+      router.push("/community" as never);
+      return;
+    }
+
+    const dashboardPath = ROLE_DASHBOARD_URLS[serverRole];
+    if (dashboardPath) {
+      // Admin/partner roles live in a separate web artifact; open via Linking
+      // so the system browser (or webview) handles cross-artifact navigation.
+      const base = (process.env.EXPO_PUBLIC_API_BASE_URL ?? "")
+        .replace(/\/+$/, "")
+        .replace(/\/api$/, "");
+      const url = base ? `${base}${dashboardPath}` : dashboardPath;
+      Linking.openURL(url).catch(() => {
+        // Fallback: if Linking fails (simulator / no browser), stay on profile.
+      });
+    }
+  }, [serverRole, router]);
 
   const initials = profile.displayName
     .trim()
@@ -367,6 +413,13 @@ export default function ProfileScreen() {
             </>
           ) : null}
         </View>
+
+        {/* Role-specific actions — shown BEFORE goal chips for non-user roles so
+            the role-appropriate primary action is the first thing visible.
+            Uses effectiveRole (local fallback while server fetch is in-flight)
+            so the CTA is visible immediately; routing still waits for
+            server-confirmed serverRole before redirecting. */}
+        <RoleActions role={effectiveRole} />
 
         {/* Goal chips */}
         <View style={styles.chips}>
@@ -778,12 +831,28 @@ export default function ProfileScreen() {
             color={c.ink}
             onPress={() => router.push("/autopilot")}
           />
-          <ControlRow
+          {/* Prevention / insurance data sharing — dual-gated at render time:
+              1. featureAccess: canAccessFeature("athlete"+) — entitlement check
+              2. ConsentGate: block H (prevention) — DSGVO consent check
+              Both must pass before the route is accessible. */}
+          <ConsentGate
+            granted={
+              canAccessFeature(entitlementStatus as EntitlementTier, "prevention_sharing") &&
+              preventionSharingConsentGranted(consents)
+            }
             icon="shield"
-            label="Prävention & Versicherung"
-            color={c.green}
-            onPress={() => router.push("/prevention")}
-          />
+            title="Prävention & Versicherung"
+            description="Verfügbar ab Athlete-Tarif. Teile anonymisierte Gesundheitsdaten mit Versicherungen und Präventionsprogrammen — jederzeit widerrufbar."
+            enableLabel="Freigabe aktivieren"
+            onEnable={() => toggleConsent(CONSENT_BLOCK_IDS.prevention)}
+          >
+            <ControlRow
+              icon="shield"
+              label="Prävention & Versicherung"
+              color={c.green}
+              onPress={() => router.push("/prevention")}
+            />
+          </ConsentGate>
           <ControlRow
             icon="bell"
             label="Benachrichtigungen"
@@ -832,12 +901,28 @@ export default function ProfileScreen() {
             color={c.ink}
             onPress={() => router.push("/article/archive" as any)}
           />
-          <ControlRow
+          {/* Clinical / lab data — dual-gated at render time:
+              1. featureAccess: canAccessFeature("longevity"+) — entitlement check
+              2. ConsentGate: block M (clinicalData) — DSGVO consent check
+              Both must pass before the CGM/lab route is shown. */}
+          <ConsentGate
+            granted={
+              canAccessFeature(entitlementStatus as EntitlementTier, "lab_timeline_clinical") &&
+              clinicalDataConsentGranted(consents)
+            }
             icon="activity"
-            label="Lab Timeline öffnen"
-            color={c.indigo}
-            onPress={() => router.push("/lab-timeline")}
-          />
+            title="Lab Timeline"
+            description="Verfügbar ab Longevity-Tarif. Aktiviere die Klinische-Daten-Freigabe, um CGM-Verläufe, Laborwerte und EKG-Daten zu synchronisieren."
+            enableLabel="Klinische Daten aktivieren"
+            onEnable={() => toggleConsent(CONSENT_BLOCK_IDS.clinicalData)}
+          >
+            <ControlRow
+              icon="activity"
+              label="Lab Timeline öffnen"
+              color={c.indigo}
+              onPress={() => router.push("/lab-timeline")}
+            />
+          </ConsentGate>
           <ControlRow
             icon="navigation"
             label="Travel Mode"
@@ -905,6 +990,148 @@ export default function ProfileScreen() {
     </View>
   );
 }
+
+// ---------------------------------------------------------------------------
+// Role-specific CTAs
+// ---------------------------------------------------------------------------
+
+const ROLE_DASHBOARD_URLS: Partial<Record<string, string>> = {
+  admin:            "/admin-dashboard/",
+  corporate_admin:  "/admin-dashboard/",
+  insurance_admin:  "/admin-dashboard/",
+  partner:          "/partners/",
+  gym:              "/partners/",
+  physio:           "/partners/",
+  lab_partner:      "/partners/",
+};
+
+const ROLE_CTA_LABELS: Partial<Record<string, { icon: React.ComponentProps<typeof Feather>["name"]; label: string; sublabel: string }>> = {
+  coach: {
+    icon: "users",
+    label: "Klienten-Liste öffnen",
+    sublabel: "Deine betreuten Nutzer & deren Scores",
+  },
+  admin: {
+    icon: "shield",
+    label: "Admin-Dashboard öffnen",
+    sublabel: "Nutzerverwaltung, Rollen & Systemkonfiguration",
+  },
+  corporate_admin: {
+    icon: "briefcase",
+    label: "Admin-Dashboard öffnen",
+    sublabel: "Corporate-Nutzerverwaltung & Aggregat-Reports",
+  },
+  insurance_admin: {
+    icon: "activity",
+    label: "Admin-Dashboard öffnen",
+    sublabel: "Versicherungsportal & Präventionstransparenz",
+  },
+  partner: {
+    icon: "external-link",
+    label: "Partner-Dashboard öffnen",
+    sublabel: "Dein FoodLoop-Partnerprofil & Analytics",
+  },
+  gym: {
+    icon: "external-link",
+    label: "Partner-Dashboard öffnen",
+    sublabel: "Gym-Analytics & Mitglieder-Insights",
+  },
+  physio: {
+    icon: "external-link",
+    label: "Partner-Dashboard öffnen",
+    sublabel: "Physiotherapie-Portal & Patientenübersicht",
+  },
+  lab_partner: {
+    icon: "external-link",
+    label: "Partner-Dashboard öffnen",
+    sublabel: "Labor-Portal & Testergebnis-Import",
+  },
+};
+
+function RoleActions({ role }: { role: string }) {
+  const c = useColors();
+  const router = useRouter();
+  const cta = ROLE_CTA_LABELS[role];
+  const dashboardPath = ROLE_DASHBOARD_URLS[role];
+
+  if (!cta || role === "user") return null;
+
+  const handlePress = async () => {
+    tapFeedback();
+    if (role === "coach") {
+      router.push("/community" as never);
+      return;
+    }
+    if (dashboardPath) {
+      try {
+        // On native, relative paths are invalid — construct an absolute URL from
+        // the API base env var or from the window origin (web).  Falls back to
+        // the Replit preview domain which is always absolute.
+        const base = (process.env.EXPO_PUBLIC_API_BASE_URL ?? "")
+          .replace(/\/api\/?$/, "")
+          .replace(/\/$/, "");
+        const origin =
+          base ||
+          (typeof window !== "undefined" && window.location?.origin) ||
+          "";
+        const url = origin ? `${origin}${dashboardPath}` : dashboardPath;
+        if (!url.startsWith("http")) {
+          showToast({ message: "Dashboard-URL nicht konfiguriert — bitte API-URL setzen", icon: "alert-circle" });
+          return;
+        }
+        const canOpen = await Linking.canOpenURL(url);
+        if (canOpen) {
+          await Linking.openURL(url);
+        } else {
+          showToast({ message: "Dashboard konnte nicht geöffnet werden", icon: "alert-circle" });
+        }
+      } catch {
+        showToast({ message: "Dashboard konnte nicht geöffnet werden", icon: "alert-circle" });
+      }
+    }
+  };
+
+  return (
+    <>
+      <SectionLabel
+        icon={cta.icon}
+        title="Meine Rolle"
+        subtitle="Rollenspezifische Aktionen"
+      />
+      <Pressable
+        onPress={() => void handlePress()}
+        style={({ pressed }) => [
+          styles.controlRow,
+          {
+            backgroundColor: c.surface,
+            borderColor: c.border,
+            borderRadius: c.radius,
+          },
+          pressed && { opacity: 0.9 },
+        ]}
+        accessibilityRole="button"
+        accessibilityLabel={cta.label}
+      >
+        <View style={[styles.controlIcon, { backgroundColor: c.backgroundAlt }]}>
+          <Feather name={cta.icon} size={16} color={c.ink} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontFamily: "Inter_500Medium", fontSize: 15, color: c.ink }}>
+            {cta.label}
+          </Text>
+          <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary, marginTop: 2 }}>
+            {cta.sublabel}
+          </Text>
+        </View>
+        <Feather name="chevron-right" size={18} color={c.tertiary} />
+      </Pressable>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Section label
+// ---------------------------------------------------------------------------
 
 function SectionLabel({
   icon,

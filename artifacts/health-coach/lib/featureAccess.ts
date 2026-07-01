@@ -45,7 +45,9 @@ export type FeatureKey =
   | "connect_loop_match"
   | "shop_supplements"
   | "rewards_program"
-  | "corporate_dashboard";
+  | "corporate_dashboard"
+  | "prevention_sharing"
+  | "lab_timeline_clinical";
 
 export type EntitlementTier = "free" | "athlete" | "longevity" | "demo";
 
@@ -276,6 +278,20 @@ export const FEATURE_MATRIX: Record<FeatureKey, FeatureDefinition> = {
     description: "12-Wochen progressives Hormese-Programm mit HRV-Tracking.",
     requiredTier: "athlete",
     tiers: ["athlete", "longevity", "demo"],
+  },
+  prevention_sharing: {
+    label: "Prävention & Versicherung",
+    description:
+      "Teile anonymisierte Gesundheitsdaten mit Versicherungen und Präventionsprogrammen. Erfordert Athlete-Tarif + DSGVO-Einwilligung (Block H).",
+    requiredTier: "athlete",
+    tiers: ["athlete", "longevity", "demo"],
+  },
+  lab_timeline_clinical: {
+    label: "Lab Timeline",
+    description:
+      "CGM-Verläufe, Laborwerte und EKG-Daten synchronisieren. Erfordert Longevity-Tarif + DSGVO-Einwilligung für klinische Daten (Block M).",
+    requiredTier: "longevity",
+    tiers: ["longevity", "demo"],
   },
 };
 

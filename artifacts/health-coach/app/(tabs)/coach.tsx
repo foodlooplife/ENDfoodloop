@@ -27,6 +27,7 @@ import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 
 import { VoiceCaptureBar } from "@/components/VoiceCaptureBar";
 import { UpgradeGate } from "@/components/UpgradeGate";
+import { ConsentGate } from "@/components/ConsentGate";
 import { LogoMark } from "@/components/Logo";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { EntryView, ErrorState, tapFeedback } from "@/components/ui";
@@ -57,7 +58,7 @@ import {
 import { buildCoachContextDTO, extractMemoryUpdates, streamCoachMessage, type ConversationTurn } from "@/lib/coachStream";
 import { coachRole as resolveCoachRole } from "@/lib/coach";
 import { buildScoreSeries } from "@/lib/scoreEngine";
-import { aiProcessingConsentGranted } from "@/lib/consentGates";
+import { aiProcessingConsentGranted, CONSENT_BLOCK_IDS } from "@/lib/consentGates";
 import { CoachChip, CoachMessage } from "@/lib/types";
 
 const FREE_COACH_LIMIT = 3;
@@ -177,6 +178,7 @@ export default function CoachScreen() {
     incrementCoachUsage,
     demoMode,
     healthProfile,
+    toggleConsent,
   } = useFoodLoop();
 
   /** Free-tier daily limit (bypassed in demo mode). */
@@ -576,6 +578,21 @@ export default function CoachScreen() {
     // speech.stop is stable; only coachRole triggers this.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [coachRole]);
+
+  // Consent gate: show a locked state when AI processing consent is missing.
+  // The gate replaces the entire coach screen so no message history leaks.
+  if (!aiConsent) {
+    return (
+      <ConsentGate
+        granted={false}
+        icon="message-circle"
+        title="AI Coach"
+        description={"Der AI Coach analysiert deinen Score und gibt personalisierte Erkl\u00e4rungen. Die Verarbeitung l\u00e4uft pseudonymisiert — deine Rohdaten verlassen dein Ger\u00e4t nie."}
+        enableLabel="KI-Verarbeitung aktivieren"
+        onEnable={() => toggleConsent(CONSENT_BLOCK_IDS.aiProcessing)}
+      />
+    );
+  }
 
   return (
     <KeyboardAvoidingView
