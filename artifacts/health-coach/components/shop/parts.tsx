@@ -305,6 +305,11 @@ export function ProductRow({
         >
           {disabled ? "Kommt später" : product.blurb}
         </Text>
+        {product.partner ? (
+          <Text style={[styles.rowPartner, { color: c.tertiary }]} numberOfLines={1}>
+            von {product.partner}
+          </Text>
+        ) : null}
       </View>
       {disabled ? (
         <View style={[styles.tag, { backgroundColor: c.surfaceSunken }]}>
@@ -367,6 +372,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  rowPartner: { fontFamily: "Inter_400Regular", fontSize: 11, letterSpacing: 0.1, marginTop: 1 },
   brand: { fontFamily: "Inter_500Medium", fontSize: 11, letterSpacing: 0.3 },
   name: { fontFamily: "Inter_600SemiBold", fontSize: 16, marginTop: 1 },
   price: { fontFamily: "Inter_700Bold", fontSize: 16 },

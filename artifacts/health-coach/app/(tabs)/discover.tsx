@@ -433,6 +433,13 @@ interface FeedTabProps {
   bottomPad: number;
 }
 
+const feedPartnerCardStyle = {
+  width: 180,
+  padding: 12,
+  borderRadius: 14,
+  borderWidth: 1 as const,
+} as const;
+
 function FeedTab({ posts, tab, store, displayName, showToast, bottomPad }: FeedTabProps) {
   const c = useColors();
   return (
@@ -446,6 +453,44 @@ function FeedTab({ posts, tab, store, displayName, showToast, bottomPad }: FeedT
           <View style={{ paddingVertical: 16 }}>
             <StoriesRow stories={demoConnectStories} />
           </View>
+          {tab === "foryou" && (
+            <View style={{ paddingBottom: 4 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 14, marginBottom: 10 }}>
+                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, letterSpacing: 0.6, color: c.tertiary }}>PARTNER IN DEINER NÄHE</Text>
+                <Pressable onPress={() => { tapFeedback(); router.push("/(tabs)/discover" as never); }}>
+                  <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.secondary }}>Alle →</Text>
+                </Pressable>
+              </View>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ paddingHorizontal: 14, gap: 10 }}
+              >
+                {demoPartners.slice(0, 6).map((p) => (
+                  <Pressable
+                    key={p.id}
+                    onPress={() => { tapFeedback(); router.push(`/partner/${p.id}` as never); }}
+                    style={[feedPartnerCardStyle, { backgroundColor: c.surface, borderColor: c.border }]}
+                  >
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 6 }}>
+                      <View style={{ width: 30, height: 30, borderRadius: 9, backgroundColor: c.surfaceSunken, alignItems: "center", justifyContent: "center" }}>
+                        <Feather name={p.icon as never} size={14} color={c.ink} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.ink }} numberOfLines={1}>{p.name}</Text>
+                        <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary, marginTop: 1 }} numberOfLines={1}>{p.category} · {p.distanceKm.toFixed(1)} km</Text>
+                      </View>
+                    </View>
+                    <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.secondary, lineHeight: 16 }} numberOfLines={2}>{p.bio}</Text>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 5, marginTop: 8 }}>
+                      <Feather name={p.pillar === "recover" ? "moon" : p.pillar === "move" ? "activity" : p.pillar === "fuel" ? "coffee" : "cloud"} size={11} color={c.tertiary} />
+                      <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 10, color: c.tertiary, textTransform: "uppercase", letterSpacing: 0.5 }}>{p.pillar}</Text>
+                    </View>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            </View>
+          )}
           {tab === "following" && posts.length === 0 && (
             <View style={{ padding: 20 }}>
               <EmptyState

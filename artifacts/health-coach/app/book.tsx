@@ -208,6 +208,33 @@ export default function BookScreen() {
           {isReal ? "Session gebucht" : "Demo-Buchung gespeichert"}
         </Text>
 
+        {/* Partner-Kontext-Karte */}
+        <View style={[styles.partnerCtxCard, { backgroundColor: c.surface, borderColor: c.border }]}>
+          <View style={styles.partnerCtxRow}>
+            <View style={[styles.partnerCtxIcon, { backgroundColor: c.surfaceSunken }]}>
+              <Feather name={partner.icon as never} size={16} color={c.ink} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.partnerCtxName, { color: c.ink }]}>{partner.name}</Text>
+              <Text style={[styles.partnerCtxPillar, { color: c.tertiary }]}>
+                {partner.category} · {partner.pillar.charAt(0).toUpperCase() + partner.pillar.slice(1)}
+              </Text>
+            </View>
+            <Pressable
+              onPress={() => router.push(`/partner/${partner.id}` as never)}
+              hitSlop={8}
+              style={[styles.partnerCtxLink, { backgroundColor: c.surfaceSunken }]}
+            >
+              <Feather name="chevron-right" size={16} color={c.ink} />
+            </Pressable>
+          </View>
+          {partner.bio ? (
+            <Text style={[styles.partnerCtxBio, { color: c.secondary }]} numberOfLines={2}>
+              {partner.bio}
+            </Text>
+          ) : null}
+        </View>
+
         {confirmCode ? (
           <View style={[styles.codeBox, { backgroundColor: c.surfaceSunken }]}>
             <Text style={[styles.codeLabel, { color: c.secondary }]}>Buchungscode</Text>
@@ -421,6 +448,13 @@ const styles = StyleSheet.create({
   demoNote: { fontFamily: "Inter_400Regular", fontSize: 11.5, textAlign: "center", marginTop: 12 },
   confirmIcon: { width: 72, height: 72, borderRadius: 24, alignItems: "center", justifyContent: "center" },
   confirmTitle: { fontFamily: "Inter_700Bold", fontSize: 24, marginTop: 20 },
+  partnerCtxCard: { width: "100%", borderWidth: StyleSheet.hairlineWidth, borderRadius: 16, padding: 16, marginTop: 16, gap: 8 },
+  partnerCtxRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  partnerCtxIcon: { width: 38, height: 38, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  partnerCtxName: { fontFamily: "Inter_600SemiBold", fontSize: 15 },
+  partnerCtxPillar: { fontFamily: "Inter_400Regular", fontSize: 12, marginTop: 1 },
+  partnerCtxLink: { width: 32, height: 32, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  partnerCtxBio: { fontFamily: "Inter_400Regular", fontSize: 13, lineHeight: 18 },
   codeBox: { paddingHorizontal: 24, paddingVertical: 12, borderRadius: 14, marginTop: 14, alignItems: "center" },
   codeLabel: { fontFamily: "Inter_400Regular", fontSize: 12 },
   codeValue: { fontFamily: "Inter_700Bold", fontSize: 20, letterSpacing: 3, marginTop: 2 },

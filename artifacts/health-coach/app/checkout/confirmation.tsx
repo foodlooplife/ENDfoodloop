@@ -346,7 +346,6 @@ export default function CheckoutConfirmationScreen() {
                 id: product.id,
                 name: product.name,
                 pillar: product.pillar as PillarKey,
-                isService: product.isService,
               })),
             today.date,
           ).filter((s) => !loopSuggestions.some((ex) => ex.id === s.id));

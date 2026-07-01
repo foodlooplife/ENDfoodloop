@@ -12,7 +12,8 @@ import {
   dateFromBookingISO,
 } from "@/lib/calendar";
 import { bookingGroup, isUpcoming } from "@/lib/loopMatch";
-import type { Booking } from "@/lib/types";
+import { PILLAR_META } from "@/lib/scoreEngine";
+import type { Booking, PillarKey } from "@/lib/types";
 
 import { SectionLabel } from "./parts";
 
@@ -123,6 +124,16 @@ export function Gebucht() {
               >
                 <View style={styles.cardTop}>
                   <View style={{ flex: 1 }}>
+                    <View style={styles.pillarRow}>
+                      <Feather
+                        name={PILLAR_META[b.category === "Yoga" || b.category === "Recovery" ? "recover" : b.category === "Laufen" ? "move" : (demoPartners.find((p) => p.id === b.partnerId)?.pillar ?? "move") as PillarKey].icon as never}
+                        size={11}
+                        color="rgba(255,255,255,0.6)"
+                      />
+                      <Text style={styles.pillarLabelLight}>
+                        {PILLAR_META[(demoPartners.find((p) => p.id === b.partnerId)?.pillar ?? "move") as PillarKey].label}
+                      </Text>
+                    </View>
                     <Text style={styles.cardEyebrowLight}>
                       {fmtDate(b.dateISO).toUpperCase()} · {b.time}
                     </Text>
@@ -179,6 +190,16 @@ export function Gebucht() {
               >
                 <View style={styles.cardTop}>
                   <View style={{ flex: 1 }}>
+                    <View style={styles.pillarRow}>
+                      <Feather
+                        name={PILLAR_META[(demoPartners.find((p) => p.id === b.partnerId)?.pillar ?? "move") as PillarKey].icon as never}
+                        size={11}
+                        color={c.tertiary}
+                      />
+                      <Text style={[styles.pillarLabel, { color: c.tertiary }]}>
+                        {PILLAR_META[(demoPartners.find((p) => p.id === b.partnerId)?.pillar ?? "move") as PillarKey].label}
+                      </Text>
+                    </View>
                     <Text style={[styles.cardEyebrow, { color: c.tertiary }]}>
                       {fmtDate(b.dateISO).toUpperCase()} · {b.time}
                     </Text>
@@ -217,6 +238,9 @@ export function Gebucht() {
 const styles = StyleSheet.create({
   card: { padding: 18 },
   cardTop: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
+  pillarRow: { flexDirection: "row", alignItems: "center", gap: 4, marginBottom: 4 },
+  pillarLabelLight: { fontFamily: "Inter_600SemiBold", fontSize: 10, letterSpacing: 0.6, color: "rgba(255,255,255,0.6)", textTransform: "uppercase" },
+  pillarLabel: { fontFamily: "Inter_600SemiBold", fontSize: 10, letterSpacing: 0.6, textTransform: "uppercase" },
   cardEyebrow: { fontFamily: "Inter_600SemiBold", fontSize: 11, letterSpacing: 0.8 },
   cardEyebrowLight: {
     fontFamily: "Inter_600SemiBold",
