@@ -873,7 +873,7 @@ export default function CommunityScreen() {
         cardRef={streakShareCardRef}
         data={{
           kind: "score",
-          total: rpi.rpi,
+          total: Math.round(score.total),
           topPillar: streakTopPillar,
           topPillarScore: Math.round(score.pillars[streakTopPillar].score),
           streakDays: rpi.streak,
