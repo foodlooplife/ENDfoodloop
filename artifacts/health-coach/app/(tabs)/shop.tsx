@@ -45,6 +45,7 @@ import {
 import { useShopProducts } from "@/hooks/useShopProducts";
 import { demoProducts } from "@/lib/demoData";
 import { useColors } from "@/hooks/useColors";
+import { usePartners } from "@/hooks/usePartners";
 import { shopPersonalizationConsentGranted } from "@/lib/consentGates";
 import { getActiveRefillReminders } from "@/lib/refillEngine";
 import { PILLAR_META } from "@/lib/scoreEngine";
@@ -301,6 +302,7 @@ export default function ShopScreen() {
   const [detailProduct, setDetailProduct] = useState<Product | null>(null);
   const [konfettiActive, setKonfettiActive] = useState(false);
   const [partnerSheetId, setPartnerSheetId] = useState<string | null>(null);
+  const { partners: livePartners } = usePartners();
 
   const cartCount = useMemo(
     () => cart.reduce((s, l) => s + l.qty, 0),
@@ -368,6 +370,7 @@ export default function ShopScreen() {
         visible={partnerSheetId !== null}
         partnerId={partnerSheetId}
         onClose={() => setPartnerSheetId(null)}
+        extraPartners={livePartners}
       />
       <ProductDetailSheet
         product={detailProduct}

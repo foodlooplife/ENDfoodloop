@@ -105,9 +105,11 @@ export function LoopFactorList({
 export function PartnerCard({
   partner,
   score,
+  onPress,
 }: {
   partner: PartnerLocation;
   score: ScoreResult;
+  onPress?: () => void;
 }) {
   const c = useColors();
   const matches = partnerMatches(partner, score);
@@ -116,7 +118,7 @@ export function PartnerCard({
     <Pressable
       onPress={() => {
         tapFeedback();
-        router.push(`/partner/${partner.id}` as never);
+        if (onPress) { onPress(); } else { router.push(`/partner/${partner.id}` as never); }
       }}
       style={({ pressed }) => [
         styles.partnerCard,
@@ -161,12 +163,14 @@ export function LoopMatchHero({
   factors,
   expanded,
   onToggle,
+  onPress,
 }: {
   partner: PartnerLocation;
   score: ScoreResult;
   factors: LoopFactor[];
   expanded: boolean;
   onToggle: () => void;
+  onPress?: () => void;
 }) {
   const c = useColors();
   const next = partner.sessions[0];
@@ -196,7 +200,7 @@ export function LoopMatchHero({
       <Pressable
         onPress={() => {
           tapFeedback();
-          router.push(`/partner/${partner.id}` as never);
+          if (onPress) { onPress(); } else { router.push(`/partner/${partner.id}` as never); }
         }}
         style={styles.heroCta}
       >

@@ -7,6 +7,7 @@ import { tapFeedback } from "@/components/ui";
 import { PartnerProfileSheet } from "@/components/connect/PartnerProfileSheet";
 import { demoPartners, useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
+import { usePartners } from "@/hooks/usePartners";
 import {
   addEventToCalendar,
   calendarOutcomeMessage,
@@ -31,6 +32,7 @@ export function Gebucht() {
   const { bookings, cancelBooking } = useFoodLoop();
   const [calStatus, setCalStatus] = useState<Record<string, "working" | "done" | "error">>({});
   const [partnerSheetId, setPartnerSheetId] = useState<string | null>(null);
+  const { partners: livePartners } = usePartners();
 
   const addBookingToCalendar = async (b: Booking) => {
     if (calStatus[b.id] === "working" || calStatus[b.id] === "done") return;
@@ -119,6 +121,7 @@ export function Gebucht() {
         visible={partnerSheetId !== null}
         partnerId={partnerSheetId}
         onClose={() => setPartnerSheetId(null)}
+        extraPartners={livePartners}
       />
       {active.length > 0 ? (
         <View>

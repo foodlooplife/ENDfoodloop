@@ -18,6 +18,7 @@ import { tapFeedback } from "@/components/ui";
 import { PartnerProfileSheet } from "@/components/connect/PartnerProfileSheet";
 import { demoPartners, useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
+import { usePartners } from "@/hooks/usePartners";
 import { buildBookingLoopSuggestion, pillarLabel } from "@/lib/loopEngine";
 import {
   addEventToCalendar,
@@ -81,6 +82,7 @@ export default function BookScreen() {
   const [calState, setCalState] = useState<"idle" | "working" | "done" | "error">("idle");
   const [partnerSheetId, setPartnerSheetId] = useState<string | null>(null);
   const [calMsg, setCalMsg] = useState("");
+  const { partners: livePartners } = usePartners();
 
   const partner = useMemo(() => demoPartners.find((p) => p.id === partnerId), [partnerId]);
   const session = useMemo(() => partner?.sessions.find((s) => s.id === sessionId), [partner, sessionId]);
@@ -240,6 +242,7 @@ export default function BookScreen() {
           visible={partnerSheetId !== null}
           partnerId={partnerSheetId}
           onClose={() => setPartnerSheetId(null)}
+          extraPartners={livePartners}
         />
 
         {confirmCode ? (

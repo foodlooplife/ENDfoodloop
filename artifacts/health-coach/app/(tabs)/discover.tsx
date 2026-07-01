@@ -99,6 +99,9 @@ export default function ConnectScreen() {
   const store = useConnectStoreContext();
   const toast = useToast();
 
+  // Live partners for partner profile sheet
+  const { partners: livePartners } = usePartners();
+
   // Server-backed feed (authenticated non-demo users)
   const forYouFeed = useServerFeed("foryou");
   const followingFeed = useServerFeed("following");
@@ -385,6 +388,7 @@ export default function ConnectScreen() {
         score={score ?? null}
         insets={insets}
         showToast={toast.show}
+        onPartnerPress={setFeedSheetPartnerId}
       />
 
       {/* ── Reels modal ───────────────────────────────────────────────── */}
@@ -422,11 +426,12 @@ export default function ConnectScreen() {
         showToast={toast.show}
       />
 
-      {/* ── Partner profile sheet (feed partner cards) ─────────────── */}
+      {/* ── Partner profile sheet (feed + partner panel cards) ───────── */}
       <PartnerProfileSheet
         visible={feedSheetPartnerId !== null}
         partnerId={feedSheetPartnerId}
         onClose={() => setFeedSheetPartnerId(null)}
+        extraPartners={livePartners}
       />
     </View>
   );
@@ -706,6 +711,7 @@ interface PartnerPanelModalProps {
   score: ScoreResult | null;
   insets: { top: number; bottom: number };
   showToast: (msg: string) => void;
+  onPartnerPress?: (id: string) => void;
 }
 
 function PartnerPanelModal({
@@ -716,6 +722,7 @@ function PartnerPanelModal({
   sortMode, setSortMode,
   showMap, setShowMap,
   score, insets,
+  onPartnerPress,
 }: PartnerPanelModalProps) {
   const c = useColors();
   const { userLocation, healthProfile } = useFoodLoop();
@@ -793,12 +800,18 @@ function PartnerPanelModal({
                   factors={factors}
                   expanded={heroExpanded}
                   onToggle={onHeroToggle}
+                  onPress={onPartnerPress ? () => onPartnerPress(matchedPartner.id) : undefined}
                 />
               )}
 
               {/* Partner list */}
               {filtered.map((partner) => (
-                <PartnerCard key={partner.id} partner={partner} score={score ?? { total: 0, pillarScores: {}, drivers: [], confidence: 0, category: "Low" } as unknown as ScoreResult} />
+                <PartnerCard
+                  key={partner.id}
+                  partner={partner}
+                  score={score ?? { total: 0, pillarScores: {}, drivers: [], confidence: 0, category: "Low" } as unknown as ScoreResult}
+                  onPress={onPartnerPress ? () => onPartnerPress(partner.id) : undefined}
+                />
               ))}
 
               {filtered.length === 0 && (
