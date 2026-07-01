@@ -20,6 +20,7 @@ import { InfoIcon } from "@/components/GlossarySheet";
 import { ScoreRing } from "@/components/ScoreRing";
 import { ScoreTrend } from "@/components/ScoreTrend";
 import { ProgressBar, Skeleton, withAlpha } from "@/components/ui";
+import { UpgradeGate } from "@/components/UpgradeGate";
 import { BandedArc } from "@/components/viz";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useServerScore } from "@/hooks/useServerScore";
@@ -395,36 +396,45 @@ export default function ScoreDetailScreen() {
       </View>
 
       <View style={{ marginTop: 16 }}>
-        {trendReady ? (
-          <ScoreTrend life={lifeScoreSeries} subScores={subScoreSeries} />
-        ) : (
-          <View
-            style={[
-              styles.card,
-              {
-                backgroundColor: c.surface,
-                borderColor: c.border,
-                borderRadius: c.radiusLg,
-                padding: 16,
-                gap: 10,
-              },
-            ]}
-          >
-            <Skeleton width="40%" height={11} />
-            <Skeleton width="100%" height={120} radius={10} style={{ marginTop: 4 }} />
-            <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-              <Skeleton width={32} height={9} />
-              <Skeleton width={32} height={9} />
-              <Skeleton width={32} height={9} />
+        <UpgradeGate
+          featureKey="score_trend_30d"
+          teaser={
+            <View
+              style={[
+                styles.card,
+                { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg, padding: 16, gap: 10 },
+              ]}
+            >
+              <Skeleton width="40%" height={11} />
+              <Skeleton width="100%" height={120} radius={10} style={{ marginTop: 4 }} />
+              <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+                <Skeleton width={32} height={9} />
+                <Skeleton width={32} height={9} />
+                <Skeleton width={32} height={9} />
+              </View>
             </View>
-          </View>
-        )}
+          }
+        >
+          {trendReady ? (
+            <ScoreTrend life={lifeScoreSeries} subScores={subScoreSeries} />
+          ) : (
+            <View
+              style={[
+                styles.card,
+                { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg, padding: 16, gap: 10 },
+              ]}
+            >
+              <Skeleton width="40%" height={11} />
+              <Skeleton width="100%" height={120} radius={10} style={{ marginTop: 4 }} />
+              <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+                <Skeleton width={32} height={9} />
+                <Skeleton width={32} height={9} />
+                <Skeleton width={32} height={9} />
+              </View>
+            </View>
+          )}
+        </UpgradeGate>
       </View>
-
-      {/* Trigger 1 — Score Trend Upgrade Nudge (Free tier, ≥7 days data) */}
-      {showTrendNudge ? (
-        <ScoreTrendNudge onDismiss={dismissTrendNudge} />
-      ) : null}
 
       {/* Weekly delta insight — what moved the sub-scores this week */}
       {subScoreSeries && subScoreSeries.length >= 2 ? (

@@ -43,6 +43,7 @@ import {
   useFoodLoop,
 } from "@/context/FoodLoopContext";
 import { useShopProducts } from "@/hooks/useShopProducts";
+import { useEntitlement } from "@/hooks/useEntitlement";
 import { demoProducts } from "@/lib/demoData";
 import { useColors } from "@/hooks/useColors";
 import { usePartners } from "@/hooks/usePartners";
@@ -295,6 +296,7 @@ export default function ShopScreen() {
   const catalogProducts =
     shopProductsResult.status === "loading" ? demoProducts : shopProductsResult.products;
 
+  const { status: entitlementStatus } = useEntitlement();
   const [cartOpen, setCartOpen] = useState(false);
   const [consentSheetOpen, setConsentSheetOpen] = useState(false);
   const [activeCat, setActiveCat] = useState<ProductCategory | "all">("all");
@@ -302,6 +304,20 @@ export default function ShopScreen() {
   const [detailProduct, setDetailProduct] = useState<Product | null>(null);
   const [konfettiActive, setKonfettiActive] = useState(false);
   const [partnerSheetId, setPartnerSheetId] = useState<string | null>(null);
+
+  const handleOpenProduct = useCallback(
+    (p: Product) => {
+      const isFreeUser = entitlementStatus === "free" || entitlementStatus === "loading";
+      const isLocked = isFreeUser && p.tierAccess && p.tierAccess !== "free";
+      if (isLocked) {
+        router.push("/membership");
+        showToast({ message: "Dieses Produkt erfordert Athlete oder h\u00f6her", icon: "lock" });
+        return;
+      }
+      setDetailProduct(p);
+    },
+    [entitlementStatus],
+  );
   const { partners: livePartners } = usePartners();
 
   const cartCount = useMemo(
@@ -529,7 +545,7 @@ export default function ShopScreen() {
                         setDetailProduct(rec.product);
                       }}
                       onDismiss={() => dismissProduct(rec.product.id)}
-                      onOpen={() => setDetailProduct(rec.product)}
+                      onOpen={() => handleOpenProduct(rec.product)}
                       onFreeAlt={
                         rec.product.freeAlternative.route
                           ? () =>
@@ -779,7 +795,7 @@ export default function ShopScreen() {
                     product={p}
                     weakScore={weakScore}
                     inCart={inCart(p.id)}
-                    onOpen={() => setDetailProduct(p)}
+                    onOpen={() => handleOpenProduct(p)}
                     onAdd={() => addToCart(p.id)}
                     onPartnerPress={(id) => setPartnerSheetId(id)}
                   />

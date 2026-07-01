@@ -131,6 +131,137 @@ function PaymentFailureBanner() {
   );
 }
 
+// ─── Membership tier card ────────────────────────────────────────────────────
+type MemberTier = "free" | "athlete" | "longevity" | "demo" | "loading";
+
+const MEMBERSHIP_META: Record<
+  Exclude<MemberTier, "loading">,
+  { icon: React.ComponentProps<typeof Feather>["name"]; label: string; tagline: string; benefits: string[] }
+> = {
+  free: {
+    icon: "circle",
+    label: "Free",
+    tagline: "Einstieg in den Biological Score",
+    benefits: [
+      "T\u00e4glicher Biological Score (4 S\u00e4ulen)",
+      "7-Tage Score-Verlauf",
+      "5 Coach-Nachrichten pro Woche",
+    ],
+  },
+  athlete: {
+    icon: "zap",
+    label: "Athlete",
+    tagline: "F\u00fcr ambitionierte Performance",
+    benefits: [
+      "Voller AI-Coach \u2014 unbegrenzte Nachrichten",
+      "30-Tage Score-Verlauf & HRV-Analyse",
+      "Trainings-Kalibrierung & ACWR",
+    ],
+  },
+  longevity: {
+    icon: "award",
+    label: "Longevity",
+    tagline: "Maximale Tiefe f\u00fcr ein langes Leben",
+    benefits: [
+      "Alle Athlete-Features",
+      "90-Tage Score-Verlauf & Longevity-Protokolle",
+      "Metabolismus-Fingerprint & Foto-Analyse",
+    ],
+  },
+  demo: {
+    icon: "star",
+    label: "Demo",
+    tagline: "Vollst\u00e4ndiger Zugriff \u2014 Demo-Konto",
+    benefits: [
+      "Alle Premium-Features freigeschaltet",
+      "Kein echtes Abo erforderlich",
+    ],
+  },
+};
+
+function MembershipCard({ tier }: { tier: MemberTier }) {
+  const c = useColors();
+  const nav = useRouter();
+
+  if (tier === "loading") return null;
+
+  const meta = MEMBERSHIP_META[tier];
+  const inverted = tier === "athlete" || tier === "longevity" || tier === "demo";
+  const bg = inverted ? c.ink : c.surface;
+  const fg = inverted ? "#FFFFFF" : c.ink;
+  const fgSub = inverted ? withAlpha("#FFFFFF", 0.55) : c.tertiary;
+  const fgBen = inverted ? withAlpha("#FFFFFF", 0.8) : c.secondary;
+  const checkFg = inverted ? withAlpha("#FFFFFF", 0.45) : c.tertiary;
+
+  return (
+    <Animated.View entering={FadeInDown.duration(340).delay(60)}>
+      <View
+        style={{
+          backgroundColor: bg,
+          borderRadius: c.radiusLg,
+          borderWidth: inverted ? 0 : StyleSheet.hairlineWidth,
+          borderColor: c.border,
+          overflow: "hidden",
+        }}
+      >
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 16, paddingBottom: 10 }}>
+          <View
+            style={{
+              width: 38, height: 38, borderRadius: 10,
+              backgroundColor: inverted ? withAlpha("#FFFFFF", 0.12) : c.backgroundAlt,
+              alignItems: "center", justifyContent: "center",
+            }}
+          >
+            <Feather name={meta.icon} size={18} color={fg} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontFamily: "Inter_700Bold", fontSize: 17, color: fg, letterSpacing: -0.4 }}>
+              {meta.label}
+            </Text>
+            <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: fgSub, marginTop: 1 }}>
+              {meta.tagline}
+            </Text>
+          </View>
+          {!inverted ? (
+            <View style={{ backgroundColor: c.ink, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6 }}>
+              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: "#fff" }}>Upgraden</Text>
+            </View>
+          ) : null}
+        </View>
+
+        <View style={{ paddingHorizontal: 16, paddingBottom: 12, gap: 7 }}>
+          {meta.benefits.map((b, i) => (
+            <View key={i} style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
+              <Feather name="check" size={13} color={checkFg} style={{ marginTop: 2 }} />
+              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: fgBen, flex: 1, lineHeight: 19 }}>
+                {b}
+              </Text>
+            </View>
+          ))}
+        </View>
+
+        <Pressable
+          onPress={() => { tapFeedback(); nav.push("/membership"); }}
+          style={({ pressed }) => ({
+            margin: 12, marginTop: 4,
+            backgroundColor: inverted ? withAlpha("#FFFFFF", 0.1) : c.backgroundAlt,
+            borderRadius: 12, paddingVertical: 11, paddingHorizontal: 14,
+            flexDirection: "row", alignItems: "center", justifyContent: "space-between",
+            opacity: pressed ? 0.75 : 1,
+          })}
+          accessibilityRole="button"
+          accessibilityLabel={!inverted ? "Mitgliedschaft upgraden" : "Mitgliedschaft verwalten"}
+        >
+          <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: fg }}>
+            {!inverted ? "Jetzt upgraden \u2014 ab \u20AC9,99\u00a0/\u00a0Monat" : "Mitgliedschaft verwalten"}
+          </Text>
+          <Feather name="chevron-right" size={15} color={inverted ? withAlpha("#FFFFFF", 0.45) : c.tertiary} />
+        </Pressable>
+      </View>
+    </Animated.View>
+  );
+}
+
 export default function ProfileScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
@@ -426,6 +557,10 @@ export default function ProfileScreen() {
           <Chip icon="target" label={profile.primaryGoal} color={c.indigo} />
           <Chip icon="coffee" label={profile.dietaryStyle} color={c.green} />
         </View>
+
+        {/* Membership tier card */}
+        <SectionLabel icon="award" title="Mitgliedschaft" subtitle="Aktueller Plan & Upgrade-Optionen" />
+        <MembershipCard tier={entitlementStatus} />
 
         {/* Privacy Center */}
         <SectionLabel icon="lock" title="Privacy Center" subtitle="Du besitzt deine Daten. Granulare Kontrolle." />
