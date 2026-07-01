@@ -330,15 +330,29 @@ payment handling. If you add a subscription before submission:
 - [ ] Add a restore-purchase button accessible without logging in
 - [ ] Update the Privacy Label to include "Purchase History" under "Purchases" (already declared)
 
-### 4h. Third-party frameworks (privacy manifest requirement)
+### 4h. Privacy Manifest (PrivacyInfo.xcprivacy)
 
-Apple requires a Privacy Manifest (`PrivacyInfo.xcprivacy`) for apps using certain
-APIs. EAS/Expo SDK 54 generates one automatically. Verify it covers:
+Apple requires a Privacy Manifest (`PrivacyInfo.xcprivacy`) for all apps using
+"Required Reason" APIs (UserDefaults, file timestamps, system boot time, disk space).
 
-- [ ] `NSPrivacyAccessedAPITypeReasons` for UserDefaults (Expo AsyncStorage): reason code `CA92.1`
-- [ ] File timestamp APIs if used: reason code `C617.1`
-- Run `eas build` with `--platform ios` and inspect the built archive's `PrivacyInfo.xcprivacy`
-  via Xcode Organizer if reviewers flag a missing manifest.
+FoodLoop ships an **explicit, curated manifest** — do not rely on the auto-generated one:
+
+- **Source file**: `templates/PrivacyInfo.xcprivacy`
+- **Wired via**: `plugins/withPrivacyManifest.ts` (Expo Config Plugin, registered in `app.json`)
+- **What it declares**: four Required Reason API categories + all nine collected data types
+  (Health, Fitness, CoarseLocation, UserID, Email, Name, UsageData, CrashData, PurchaseHistory)
+
+The plugin copies the manifest into `ios/<AppName>/PrivacyInfo.xcprivacy` during every
+`expo prebuild` call (which EAS Build triggers automatically). No manual Xcode step needed.
+
+Checklist:
+- [x] `templates/PrivacyInfo.xcprivacy` exists with all required entries
+- [x] `plugins/withPrivacyManifest` registered in `app.json` plugins array
+- [ ] After a production EAS build: open the `.xcarchive` in Xcode Organizer → verify
+  `PrivacyInfo.xcprivacy` appears under the app bundle (not just the Expo framework)
+- [ ] All four `NSPrivacyAccessedAPITypeReasons` present: `CA92.1` (UserDefaults),
+  `C617.1` (FileTimestamp), `35F9.1` (SystemBootTime), `E174.1` (DiskSpace)
+- [ ] `NSPrivacyTracking` is `false`, `NSPrivacyTrackingDomains` is empty
 
 ### 4i. Export compliance (Encryption)
 
