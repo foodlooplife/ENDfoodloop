@@ -357,7 +357,6 @@ const MIGRATIONS: Array<{ id: string; sql: string }> = [
 
       CREATE INDEX IF NOT EXISTS "shop_order_items_order_idx"
         ON "shop_order_items" ("order_id");
->>>>>>> 386956e (Shop: Echte Produktdatenbank & Order-Backend (Task #763))
     `,
   },
   {
