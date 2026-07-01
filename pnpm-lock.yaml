@@ -77,6 +77,11 @@ overrides:
   uuid: '>=11.1.1'
   js-yaml: '>=4.2.0'
 
+patchedDependencies:
+  '@expo/plist@0.4.9':
+    hash: bafdc1e51d0c24327b75893196273b87a6047a57e42eb5afa39806d6b3a213e3
+    path: patches/@expo__plist@0.4.9.patch
+
 importers:
 
   .:
@@ -9442,7 +9447,7 @@ snapshots:
       '@expo/metro-config': 54.0.16(expo@54.0.35)
       '@expo/osascript': 2.6.0
       '@expo/package-manager': 1.12.1
-      '@expo/plist': 0.4.9
+      '@expo/plist': 0.4.9(patch_hash=bafdc1e51d0c24327b75893196273b87a6047a57e42eb5afa39806d6b3a213e3)
       '@expo/prebuild-config': 54.0.8(expo@54.0.35)(typescript@5.9.3)
       '@expo/schema-utils': 0.1.8
       '@expo/spawn-async': 1.8.0
@@ -9518,7 +9523,7 @@ snapshots:
       '@expo/metro-config': 54.0.16(expo@54.0.35)
       '@expo/osascript': 2.6.0
       '@expo/package-manager': 1.12.1
-      '@expo/plist': 0.4.9
+      '@expo/plist': 0.4.9(patch_hash=bafdc1e51d0c24327b75893196273b87a6047a57e42eb5afa39806d6b3a213e3)
       '@expo/prebuild-config': 54.0.8(expo@54.0.35)(typescript@5.9.3)
       '@expo/schema-utils': 0.1.8
       '@expo/spawn-async': 1.8.0
@@ -9588,7 +9593,7 @@ snapshots:
     dependencies:
       '@expo/config-types': 54.0.10
       '@expo/json-file': 10.0.16
-      '@expo/plist': 0.4.9
+      '@expo/plist': 0.4.9(patch_hash=bafdc1e51d0c24327b75893196273b87a6047a57e42eb5afa39806d6b3a213e3)
       '@expo/sdk-runtime-versions': 1.0.0
       chalk: 4.1.2
       debug: 4.4.3
@@ -9864,7 +9869,7 @@ snapshots:
       base64-js: 1.5.1
       xmlbuilder: 14.0.0
 
-  '@expo/plist@0.4.9':
+  '@expo/plist@0.4.9(patch_hash=bafdc1e51d0c24327b75893196273b87a6047a57e42eb5afa39806d6b3a213e3)':
     dependencies:
       '@xmldom/xmldom': 0.9.10
       base64-js: 1.5.1

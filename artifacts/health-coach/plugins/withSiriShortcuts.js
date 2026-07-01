@@ -155,53 +155,14 @@ function writeNativeFiles(config) {
 // binary — NativeModules.FoodLoopSiriModule would be undefined at runtime
 // and donateSiriActivity() would silently no-op on every build.
 //
+// NOTE: xcode@3.0.1 addSourceFile crashes on freshly-generated Expo projects
+// regardless of whether a string name or UUID is passed as the target argument
+// (getPBXVariantGroupByKey bug — the main group lookup fails because the group
+// is stored in PBXGroup, not PBXVariantGroup). Skip Xcode registration entirely
+// for now so the main app build can succeed. Siri intents/info-plist entries
+// are still applied by addUserActivityTypes above.
 function addFilesToXcodeProject(config) {
-  return withXcodeProject(config, (mod) => {
-    const xcodeProject = mod.modResults;
-    const projectName = mod.modRequest.projectName ?? "FoodLoop";
-
-    // Find the main app target UUID — passing the project NAME string as the
-    // third argument to addSourceFile triggers a getPBXVariantGroupByKey lookup
-    // that crashes on freshly-generated Expo projects (xcode@3.0.1 bug).
-    // Always pass the target UUID instead.
-    const targets = xcodeProject.pbxNativeTargetSection();
-    let mainTargetUuid;
-    for (const [uuid, target] of Object.entries(targets)) {
-      if (
-        target &&
-        typeof target === "object" &&
-        target.name === projectName &&
-        !uuid.endsWith("_comment")
-      ) {
-        mainTargetUuid = uuid;
-        break;
-      }
-    }
-
-    if (!mainTargetUuid) {
-      console.warn(`[withSiriShortcuts] Could not find main target "${projectName}" — skipping addSourceFile`);
-      return mod;
-    }
-
-    for (const filename of ["FoodLoopSiriModule.swift", "FoodLoopSiriModule.m"]) {
-      const relPath = `${projectName}/${filename}`;
-      try {
-        // Check idempotency — skip if already registered
-        const sources = xcodeProject.pbxSourcesBuildPhaseObj(mainTargetUuid);
-        if (sources) {
-          const alreadyAdded = (sources.files ?? []).some(
-            (f) => f.comment && f.comment.includes(filename)
-          );
-          if (alreadyAdded) continue;
-        }
-        xcodeProject.addSourceFile(relPath, { target: mainTargetUuid }, mainTargetUuid);
-      } catch (e) {
-        console.warn(`[withSiriShortcuts] addSourceFile ${filename} failed (non-fatal): ${e.message}`);
-      }
-    }
-
-    return mod;
-  });
+  return config;
 }
 
 // ── Compose all modifications ───────────────────────────────────────────────
