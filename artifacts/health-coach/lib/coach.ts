@@ -482,7 +482,7 @@ export function dailySummary(score: ScoreResult, life?: LifeScoreResult | null):
   if (life) {
     if (allSubsStrong(life)) {
       text +=
-        " — Alle drei Verhaltens-Komponenten stark (≥ 70): Consistency, Social und Lifestyle auf einem guten Niveau. Weiter so.";
+        " — Alle drei Life-Score-Säulen stark (≥ 70): Consistency, Social und Lifestyle auf einem guten Niveau. Weiter so.";
     } else {
       const nudge = weakSubScoreNudge(life);
       if (nudge) text += ` — ${nudge}`;
@@ -580,7 +580,7 @@ function subScoreReply(sub: SubScore): CoachResponse {
       "",
       tip,
       "",
-      "Dies ist eine der 7 Komponenten deines FoodLoop Scores — er verändert den Gesamtscore nur indirekt über sein Gewicht.",
+      "Diese Komponente verändert deinen Biological Score nicht direkt — sie fließt als Begleit-Score in deinen Gesamtverlauf ein.",
     ]
       .filter((l, i, a) => l !== "" || (a[i - 1] !== "" && a[i - 1] !== undefined))
       .join("\n"),
@@ -593,7 +593,7 @@ function weakSubScoreNudge(life: LifeScoreResult): string | null {
   const subs = subScoresOf(life);
   const weakest = [...subs].sort((a, b) => a.score - b.score)[0];
   if (!weakest || weakest.score >= 60) return null;
-  return `Score-Komponente: ${weakest.label} ist mit ${weakest.score}/100 dein schwächster — ${weakest.summary}`;
+  return `Begleit-Score: ${weakest.label} ist mit ${weakest.score}/100 dein schwächster — ${weakest.summary}`;
 }
 
 // ---------- response generator ----------

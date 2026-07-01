@@ -1,8 +1,10 @@
 import { Feather } from "@expo/vector-icons";
+import { router } from "expo-router";
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { tapFeedback, withAlpha } from "@/components/ui";
+import { demoPartners } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { PILLAR_META } from "@/lib/scoreEngine";
 import {
@@ -306,9 +308,18 @@ export function ProductRow({
           {disabled ? "Kommt später" : product.blurb}
         </Text>
         {product.partner ? (
-          <Text style={[styles.rowPartner, { color: c.tertiary }]} numberOfLines={1}>
-            von {product.partner}
-          </Text>
+          <Pressable
+            onPress={() => {
+              tapFeedback();
+              const p = demoPartners.find((dp) => dp.name === product.partner);
+              if (p) router.push(`/partner/${p.id}` as never);
+            }}
+            hitSlop={6}
+          >
+            <Text style={[styles.rowPartner, { color: c.tertiary }]} numberOfLines={1}>
+              von {product.partner} ›
+            </Text>
+          </Pressable>
         ) : null}
       </View>
       {disabled ? (

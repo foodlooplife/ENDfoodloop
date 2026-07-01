@@ -122,30 +122,36 @@ export function Gebucht() {
                 key={b.id}
                 style={[styles.card, { backgroundColor: c.ink, borderRadius: c.radiusLg }]}
               >
-                <View style={styles.cardTop}>
-                  <View style={{ flex: 1 }}>
-                    <View style={styles.pillarRow}>
-                      <Feather
-                        name={PILLAR_META[b.category === "Yoga" || b.category === "Recovery" ? "recover" : b.category === "Laufen" ? "move" : (demoPartners.find((p) => p.id === b.partnerId)?.pillar ?? "move") as PillarKey].icon as never}
-                        size={11}
-                        color="rgba(255,255,255,0.6)"
-                      />
-                      <Text style={styles.pillarLabelLight}>
-                        {PILLAR_META[(demoPartners.find((p) => p.id === b.partnerId)?.pillar ?? "move") as PillarKey].label}
-                      </Text>
+                {(() => {
+                  const partnerData = demoPartners.find((p) => p.id === b.partnerId);
+                  const pillar = (partnerData?.pillar ?? "move") as PillarKey;
+                  return (
+                    <View style={styles.cardTop}>
+                      <View style={{ flex: 1 }}>
+                        <View style={styles.pillarRow}>
+                          <Feather
+                            name={PILLAR_META[pillar].icon as never}
+                            size={11}
+                            color="rgba(255,255,255,0.6)"
+                          />
+                          <Text style={styles.pillarLabelLight}>
+                            {PILLAR_META[pillar].label}
+                          </Text>
+                        </View>
+                        <Text style={styles.cardEyebrowLight}>
+                          {fmtDate(b.dateISO).toUpperCase()} · {b.time}
+                        </Text>
+                        <Text style={styles.cardTitleLight}>{b.sessionTitle}</Text>
+                        <Text style={styles.cardMetaLight}>
+                          {b.partner} · {b.category}
+                        </Text>
+                      </View>
+                      <View style={styles.statusPillLight}>
+                        <Text style={styles.statusPillLightTxt}>Gebucht</Text>
+                      </View>
                     </View>
-                    <Text style={styles.cardEyebrowLight}>
-                      {fmtDate(b.dateISO).toUpperCase()} · {b.time}
-                    </Text>
-                    <Text style={styles.cardTitleLight}>{b.sessionTitle}</Text>
-                    <Text style={styles.cardMetaLight}>
-                      {b.partner} · {b.category}
-                    </Text>
-                  </View>
-                  <View style={styles.statusPillLight}>
-                    <Text style={styles.statusPillLightTxt}>Gebucht</Text>
-                  </View>
-                </View>
+                  );
+                })()}
                 <View style={styles.actionRow}>
                   <Pressable
                     onPress={() => addBookingToCalendar(b)}
@@ -188,27 +194,38 @@ export function Gebucht() {
                   { backgroundColor: c.surface, borderColor: c.border, borderWidth: StyleSheet.hairlineWidth, borderRadius: c.radiusLg },
                 ]}
               >
-                <View style={styles.cardTop}>
-                  <View style={{ flex: 1 }}>
-                    <View style={styles.pillarRow}>
-                      <Feather
-                        name={PILLAR_META[(demoPartners.find((p) => p.id === b.partnerId)?.pillar ?? "move") as PillarKey].icon as never}
-                        size={11}
-                        color={c.tertiary}
-                      />
-                      <Text style={[styles.pillarLabel, { color: c.tertiary }]}>
-                        {PILLAR_META[(demoPartners.find((p) => p.id === b.partnerId)?.pillar ?? "move") as PillarKey].label}
-                      </Text>
+                {(() => {
+                  const partnerData = demoPartners.find((p) => p.id === b.partnerId);
+                  const pillar = (partnerData?.pillar ?? "move") as PillarKey;
+                  return (
+                    <View style={styles.cardTop}>
+                      <View style={{ flex: 1 }}>
+                        <View style={styles.pillarRow}>
+                          <Feather
+                            name={PILLAR_META[pillar].icon as never}
+                            size={11}
+                            color={c.tertiary}
+                          />
+                          <Text style={[styles.pillarLabel, { color: c.tertiary }]}>
+                            {PILLAR_META[pillar].label}
+                          </Text>
+                        </View>
+                        <Text style={[styles.cardEyebrow, { color: c.tertiary }]}>
+                          {fmtDate(b.dateISO).toUpperCase()} · {b.time}
+                        </Text>
+                        <Text style={[styles.cardTitle, { color: c.ink }]}>{b.sessionTitle}</Text>
+                        <Text style={[styles.cardMeta, { color: c.secondary }]}>
+                          {b.partner} · {b.category}
+                        </Text>
+                        {partnerData?.bio ? (
+                          <Text style={[styles.cardBio, { color: c.tertiary }]} numberOfLines={1}>
+                            {partnerData.bio}
+                          </Text>
+                        ) : null}
+                      </View>
                     </View>
-                    <Text style={[styles.cardEyebrow, { color: c.tertiary }]}>
-                      {fmtDate(b.dateISO).toUpperCase()} · {b.time}
-                    </Text>
-                    <Text style={[styles.cardTitle, { color: c.ink }]}>{b.sessionTitle}</Text>
-                    <Text style={[styles.cardMeta, { color: c.secondary }]}>
-                      {b.partner} · {b.category}
-                    </Text>
-                  </View>
-                </View>
+                  );
+                })()}
                 {b.rated ? (
                   <View style={[styles.ratedRow, { borderTopColor: c.border }]}>
                     <Feather name="check" size={14} color={c.ink} />
@@ -241,6 +258,7 @@ const styles = StyleSheet.create({
   pillarRow: { flexDirection: "row", alignItems: "center", gap: 4, marginBottom: 4 },
   pillarLabelLight: { fontFamily: "Inter_600SemiBold", fontSize: 10, letterSpacing: 0.6, color: "rgba(255,255,255,0.6)", textTransform: "uppercase" },
   pillarLabel: { fontFamily: "Inter_600SemiBold", fontSize: 10, letterSpacing: 0.6, textTransform: "uppercase" },
+  cardBio: { fontFamily: "Inter_400Regular", fontSize: 11.5, marginTop: 4, lineHeight: 16 },
   cardEyebrow: { fontFamily: "Inter_600SemiBold", fontSize: 11, letterSpacing: 0.8 },
   cardEyebrowLight: {
     fontFamily: "Inter_600SemiBold",
