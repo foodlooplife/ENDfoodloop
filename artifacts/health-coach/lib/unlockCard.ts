@@ -21,6 +21,8 @@ import type { EntitlementTier } from "@workspace/api-client-react";
 /**
  * How long (ms) the unlock card stays on screen before it auto-dismisses.
  * Tapping the card dismisses it immediately; this is only the fallback timeout.
+ * The dismiss timer must be stored in a ref and cleared on component unmount so
+ * a navigation-away does not fire setState on an unmounted component.
  */
 export const UNLOCK_DISMISS_MS = 4000;
 
@@ -71,4 +73,35 @@ export function shouldRenderUnlockCard(
 /** The unlock features for a tier (empty array for tiers with nothing to unlock). */
 export function unlockFeaturesFor(tier: EntitlementTier): string[] {
   return UNLOCK_FEATURES[tier] ?? [];
+}
+
+// ── Upgrade-only unlock card (#249) ──────────────────────────────────────────
+
+/**
+ * Whether an unlock card should be shown after a tier change.
+ *
+ * The card only appears when the tier INCREASES — i.e. when a user genuinely
+ * upgrades to a higher plan. A same-tier renewal (e.g. monthly auto-renew) or
+ * a downgrade must never re-show the celebration.
+ *
+ * Tier ordering: free < athlete < longevity. The "demo" tier is excluded from
+ * the upgrade path because demo users are not paying subscribers.
+ *
+ * @param previousTier  The tier before the sync/change event.
+ * @param newTier       The server-confirmed tier after the sync.
+ */
+export function shouldShowUnlockOnTierChange(
+  previousTier: EntitlementTier,
+  newTier: EntitlementTier,
+): boolean {
+  if (previousTier === "demo" || newTier === "demo") return false;
+  const order: Record<EntitlementTier, number> = {
+    free: 0,
+    athlete: 1,
+    longevity: 2,
+    demo: -1,
+  };
+  const prev = order[previousTier] ?? 0;
+  const next = order[newTier] ?? 0;
+  return next > prev && next > 0;
 }

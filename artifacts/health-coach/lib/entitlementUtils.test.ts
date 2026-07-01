@@ -5,12 +5,17 @@
 // with the TEST_PHASE_FREE_PLANS flag as it exists in the codebase (currently
 // true), plus the signed-in server-driven paths.
 //
+// Also covers:
+//   - resolveOfflineEntitlement (#251): offline fallback with cached tier
+//   - shouldEvictOnDowngrade (#250): downgrade eviction logic
+//   - Free user blocked during outage (#248)
+//
 // Run with: pnpm --filter @workspace/health-coach run test
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { resolveEntitlement, type ServerQueryState } from "./entitlementUtils";
+import { resolveEntitlement, resolveOfflineEntitlement, shouldEvictOnDowngrade, type ServerQueryState } from "./entitlementUtils";
 import { TEST_PHASE_FREE_PLANS } from "./featureAccess";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -159,6 +164,69 @@ test("signed in + server success with no tier field → defaults to 'athlete'", 
   // it falls through to the success branch, tier=undefined → default "athlete"
   assert.equal(r.status, "athlete");
   assert.equal(r.isPremium, true);
+});
+
+// ── resolveOfflineEntitlement (#251, #248) ────────────────────────────────────
+
+test("offline fallback: never-premium user always gets free (never sees premium during outage)", () => {
+  // #248: free users must never see premium content even when the server is down.
+  assert.equal(resolveOfflineEntitlement(null, false), "free");
+  assert.equal(resolveOfflineEntitlement(undefined, false), "free");
+  assert.equal(resolveOfflineEntitlement("athlete", false), "free");
+  assert.equal(resolveOfflineEntitlement("longevity", false), "free");
+});
+
+test("offline fallback: user with cached 'athlete' tier keeps athlete access (#251)", () => {
+  assert.equal(resolveOfflineEntitlement("athlete", true), "athlete");
+});
+
+test("offline fallback: user with cached 'longevity' tier keeps longevity access", () => {
+  assert.equal(resolveOfflineEntitlement("longevity", true), "longevity");
+});
+
+test("offline fallback: ever-premium user with no cached tier falls back to free", () => {
+  // Edge: previously premium but somehow no cached tier — safe default is free.
+  assert.equal(resolveOfflineEntitlement(null, true), "free");
+  assert.equal(resolveOfflineEntitlement(undefined, true), "free");
+  assert.equal(resolveOfflineEntitlement("free", true), "free");
+});
+
+test("offline fallback: free user is blocked regardless of hasEverBeenPremium flag", () => {
+  // The hasEverBeenPremium flag must come from the server, not be inferred from
+  // a stale cache. Even if the flag is true, a "free" cachedTier means free.
+  assert.equal(resolveOfflineEntitlement("free", true), "free");
+  assert.equal(resolveOfflineEntitlement("free", false), "free");
+});
+
+// ── shouldEvictOnDowngrade (#250) ─────────────────────────────────────────────
+
+test("evict: free tier cannot access athlete screen", () => {
+  assert.equal(shouldEvictOnDowngrade("athlete", "free"), true);
+});
+
+test("evict: free tier cannot access longevity screen", () => {
+  assert.equal(shouldEvictOnDowngrade("longevity", "free"), true);
+});
+
+test("evict: athlete tier cannot access longevity screen", () => {
+  assert.equal(shouldEvictOnDowngrade("longevity", "athlete"), true);
+});
+
+test("no eviction: athlete on athlete screen", () => {
+  assert.equal(shouldEvictOnDowngrade("athlete", "athlete"), false);
+});
+
+test("no eviction: longevity on longevity screen", () => {
+  assert.equal(shouldEvictOnDowngrade("longevity", "longevity"), false);
+});
+
+test("no eviction: longevity can access athlete screen", () => {
+  assert.equal(shouldEvictOnDowngrade("athlete", "longevity"), false);
+});
+
+test("no eviction: demo tier passes any screen requirement (full access)", () => {
+  assert.equal(shouldEvictOnDowngrade("athlete", "demo"), false);
+  assert.equal(shouldEvictOnDowngrade("longevity", "demo"), false);
 });
 
 // ── Integration: resolveEntitlement + canAccessFeature ───────────────────────

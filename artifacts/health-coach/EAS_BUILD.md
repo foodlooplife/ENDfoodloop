@@ -422,3 +422,53 @@ Schema migrations run **automatically on every server startup** via
 
 `scripts/post-merge.sh` runs `pnpm --filter db push-force` after every task merge.
 The startup runner also runs in dev but skips already-applied entries.
+
+---
+
+## Stripe webhook smoke-test (#187)
+
+After each deployment, verify the Stripe webhook endpoint is reachable and returns a
+sensible response. The automated test suite (`stripe-webhook-smoke.test.ts`) covers this
+in CI. For a live smoke-test against a deployed environment:
+
+### Automated (CI/validation step)
+
+```bash
+pnpm --filter @workspace/api-server run test
+```
+
+The vitest run includes `src/routes/__tests__/stripe-webhook-smoke.test.ts`, which verifies:
+- `POST /api/stripe/webhook` without a signature header → 400 (not 500).
+- `POST /api/stripe/webhook` with an invalid signature → 400 (not 500).
+- `POST /api/stripe/webhook` with a valid payload → 200 `{ received: true }`.
+- The raw `Buffer` body is passed to `processWebhook` (not a parsed object).
+
+The same test suite is registered as the `billing-tests` validation step.
+
+### Manual post-deployment check (using Stripe CLI)
+
+Requires the [Stripe CLI](https://stripe.com/docs/stripe-cli) installed and authenticated.
+
+```bash
+# 1. Find the deployed webhook URL
+WEBHOOK_URL="https://$REPLIT_DOMAINS/api/stripe/webhook"
+
+# 2. Trigger a test event via the Stripe CLI
+stripe trigger invoice.payment_failed --webhook-endpoint "$WEBHOOK_URL"
+
+# 3. Expected response: HTTP 400 (missing Stripe-Signature — that's correct for CLI
+#    events without the shared secret; the endpoint is reachable and routing correctly)
+```
+
+To run a fully verified end-to-end test with a real signature:
+
+```bash
+# Listen for webhooks and forward to the deployed URL (requires the webhook secret)
+stripe listen --forward-to "$WEBHOOK_URL"
+# In another terminal:
+stripe trigger invoice.payment_failed
+```
+
+A 200 `{ received: true }` response confirms the endpoint is reachable, positioned
+correctly in the Express middleware chain (before `express.json()`), and processing
+webhook events normally.

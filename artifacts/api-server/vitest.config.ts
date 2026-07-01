@@ -12,6 +12,7 @@ export default defineConfig({
       "src/lib/article/safety.test.ts",
       "src/lib/health/score.test.ts",
       "src/lib/scrub.test.ts",
+      "src/lib/wrapped-determinism.test.ts",
     ],
     singleFork: true,
   },

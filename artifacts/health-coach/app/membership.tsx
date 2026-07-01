@@ -40,7 +40,10 @@ import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import {
   billingActionForResult,
+  CHECKOUT_TIMEOUT_MS,
   shouldArmUnlockAfterCheckout,
+  shouldForegroundSync,
+  shouldShowCheckoutTimeoutUI,
   shouldSurfaceSyncFailure,
 } from "@/lib/billingSync";
 import {
@@ -51,8 +54,16 @@ import {
   UNLOCK_DISMISS_MS,
   parseSuccessParam,
   shouldRenderUnlockCard,
+  shouldShowUnlockOnTierChange,
   unlockFeaturesFor,
 } from "@/lib/unlockCard";
+import { resolveOfflineEntitlement } from "@/lib/entitlementUtils";
+import {
+  isUnavailablePlanError,
+  PAYMENT_WARNING_DISMISS_KEY,
+  shouldShowPaymentFailedWarning,
+  shouldShowPortalErrorToast,
+} from "@/lib/warningLifecycle";
 import {
   useSubscription,
   isRevenueCatConfigured,
@@ -136,6 +147,15 @@ const CHECKOUT_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
  * stale-tier notice instead of silently showing the old plan.
  */
 const SYNC_FAIL_COUNT_KEY = "foodloop_checkout_sync_fails_v1";
+
+const CACHED_TIER_KEY = "foodloop_billing_cached_tier_v1";
+/**
+ * Boolean flag: set to "1" the first time a server response confirms a premium
+ * (athlete/longevity) tier. Never cleared — used as the server-authoritative
+ * `hasEverBeenPremium` argument to `resolveOfflineEntitlement` so offline
+ * graceful fallback is not inferred from a possibly-stale `cachedTier` alone.
+ */
+const EVER_PREMIUM_KEY = "foodloop_ever_premium_v1";
 
 type PersistedCheckout = { url: string; returnUrl: string; ts: number };
 
@@ -377,6 +397,28 @@ export default function MembershipScreen() {
   // navigating away/back re-mounts this screen with the same restored params —
   // this guards against any of those re-showing the card after it was dismissed.
   const unlockShownRef = useRef(false);
+  // Tracks the previous AppState value so shouldForegroundSync can detect a
+  // genuine background→foreground transition (not just "active" on first mount).
+  const prevAppStateRef = useRef<string>(AppState.currentState);
+  // Tracks the last server-confirmed tier so shouldShowUnlockOnTierChange can
+  // detect an upgrade happening mid-session (e.g. payment completes while the
+  // membership screen is open).
+  const prevTierRef = useRef<EntitlementTier | null>(null);
+  // Last dismissed payment-failed invoice ID, loaded from AsyncStorage on mount
+  // and updated when the user dismisses the banner.
+  const [paymentWarnDismissedFor, setPaymentWarnDismissedFor] = useState<string | null>(null);
+  // Last server-confirmed tier persisted to AsyncStorage so resolveOfflineEntitlement
+  // can show a meaningful fallback when the plans query fails offline.
+  const [cachedTier, setCachedTier] = useState<string | null>(null);
+  // Server-authoritative flag: set permanently once a server response confirms
+  // a paid tier. Passed to resolveOfflineEntitlement so never-premium users
+  // always fall back to "free" even when cachedTier is somehow non-null.
+  const [hasEverBeenPremium, setHasEverBeenPremium] = useState(false);
+  // Becomes true after CHECKOUT_TIMEOUT_MS while the checkout browser is open,
+  // surfacing a "Zurück" escape hatch. Cleared in the onSubscribe finally block.
+  const [checkoutTimedOut, setCheckoutTimedOut] = useState(false);
+  // Holds the active checkout timer handle so it can be cancelled on return.
+  const checkoutTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const triggerUnlock = useCallback(() => {
     if (unlockShownRef.current) return;
@@ -396,12 +438,37 @@ export default function MembershipScreen() {
   }, [params.success, triggerUnlock, router]);
 
   const configured = plansQuery.data?.configured ?? false;
-  const currentTier = plansQuery.data?.currentTier ?? "free";
+  // When the plans query fails (network down) resolve a graceful offline tier
+  // rather than always falling back to "free" and potentially blocking a paying
+  // user. resolveOfflineEntitlement honours the last server-confirmed tier from
+  // AsyncStorage when hasEverBeenPremium is true.
+  const currentTier: EntitlementTier =
+    (plansQuery.data?.currentTier ??
+    (plansQuery.isError
+      ? resolveOfflineEntitlement(cachedTier, hasEverBeenPremium)
+      : "free")) as EntitlementTier;
   const plans = plansQuery.data?.plans ?? [];
   const subscription = subQuery.data?.subscription ?? null;
   const invoices = subQuery.data?.invoices ?? [];
   const isPastDue =
     subscription?.status === "past_due" || subscription?.status === "unpaid";
+
+  // Derive the latest open (failed/unpaid) invoice ID so the payment-warning
+  // banner can be dismissed per-invoice rather than globally.
+  const latestFailedInvoiceId =
+    isPastDue
+      ? ((invoices.find((inv) => (inv as { status?: string }).status === "open")?.id) ?? null)
+      : null;
+  // shouldShowPaymentFailedWarning: shows the banner for a new failure, hides
+  // it if the user already dismissed the same invoice ID, re-shows for any new
+  // invoice that comes in afterwards.
+  // When a specific invoice ID is known use per-invoice dismiss (tapping "X"
+  // genuinely hides the banner for that invoice even though isPastDue stays
+  // true). Only fall back to the raw isPastDue flag when no invoice ID is yet
+  // available (e.g. invoices still loading or none returned by the API).
+  const showPaymentBanner = latestFailedInvoiceId
+    ? shouldShowPaymentFailedWarning(latestFailedInvoiceId, paymentWarnDismissedFor)
+    : isPastDue;
 
   const refresh = useCallback(() => {
     // `refetchType: "all"` forces even *inactive* (currently unmounted) queries
@@ -643,7 +710,9 @@ export default function MembershipScreen() {
     recoverPendingCheckout();
     loadResumableSessions();
     const sub = AppState.addEventListener("change", (state) => {
-      if (state === "active") {
+      const wasBackground = prevAppStateRef.current !== "active";
+      prevAppStateRef.current = state;
+      if (shouldForegroundSync(state, wasBackground)) {
         loadSyncFailureState();
         recoverPendingCheckout();
         loadResumableSessions();
@@ -651,6 +720,44 @@ export default function MembershipScreen() {
     });
     return () => sub.remove();
   }, [recoverPendingCheckout, loadResumableSessions, loadSyncFailureState]);
+
+  // Load persisted billing state from AsyncStorage on mount:
+  // - the last server-confirmed tier (for offline fallback via resolveOfflineEntitlement)
+  // - the last dismissed payment-warning invoice ID (for per-invoice dismiss logic)
+  useEffect(() => {
+    AsyncStorage.multiGet([CACHED_TIER_KEY, PAYMENT_WARNING_DISMISS_KEY, EVER_PREMIUM_KEY])
+      .then(([[, tier], [, dismissed], [, everPremium]]) => {
+        if (tier) setCachedTier(tier);
+        if (dismissed) setPaymentWarnDismissedFor(dismissed);
+        if (everPremium === "1") setHasEverBeenPremium(true);
+      })
+      .catch(() => {});
+  }, []);
+
+  // Persist the current tier whenever it changes to a server-confirmed value
+  // so resolveOfflineEntitlement has a fresh baseline on the next offline launch.
+  // Also fire shouldShowUnlockOnTierChange so an upgrade detected mid-session
+  // (while the membership screen is open) triggers the unlock celebration.
+  useEffect(() => {
+    const newTier = plansQuery.data?.currentTier;
+    if (!newTier) return;
+    AsyncStorage.setItem(CACHED_TIER_KEY, newTier).catch(() => {});
+    setCachedTier(newTier);
+    // Persist the server-authoritative "ever been premium" flag the first time
+    // the server confirms a paid tier. Never cleared — downgrade syncs update
+    // cachedTier to "free" but this flag stays true so offline graceful access
+    // is preserved for users who genuinely held a paid tier in the past.
+    if (newTier === "athlete" || newTier === "longevity") {
+      setHasEverBeenPremium(true);
+      AsyncStorage.setItem(EVER_PREMIUM_KEY, "1").catch(() => {});
+    }
+    if (prevTierRef.current !== null && prevTierRef.current !== newTier) {
+      if (shouldShowUnlockOnTierChange(prevTierRef.current, newTier)) {
+        triggerUnlock();
+      }
+    }
+    prevTierRef.current = newTier;
+  }, [plansQuery.data?.currentTier, triggerUnlock]);
 
   /**
    * Manual "Erneut versuchen" — re-runs the direct-Stripe recovery sync from the
@@ -754,10 +861,35 @@ export default function MembershipScreen() {
           JSON.stringify({ url, returnUrl: appTarget, ts: Date.now() } satisfies PersistedCheckout),
         ).catch(() => {});
         setResumable((prev) => ({ ...prev, [price.id]: { url, returnUrl: appTarget, ts: Date.now() } }));
+        // Start a 30 s watchdog: if the checkout browser is still open after
+        // CHECKOUT_TIMEOUT_MS, surface the "Zurück" escape hatch so the user
+        // is not permanently blocked by a stuck WebView.
+        // shouldShowCheckoutTimeoutUI guards the threshold so it can be adjusted
+        // or tested independently of the timer interval.
+        const startedAt = Date.now();
+        checkoutTimerRef.current = setTimeout(() => {
+          if (shouldShowCheckoutTimeoutUI(Date.now() - startedAt)) {
+            setCheckoutTimedOut(true);
+          }
+        }, CHECKOUT_TIMEOUT_MS);
         await openInBrowser(url, appTarget, price.id);
-      } catch {
-        setError("Checkout konnte nicht gestartet werden. Bitte erneut versuchen.");
+      } catch (err: unknown) {
+        // Detect "price_unavailable" errors from the checkout API (the selected
+        // price was deactivated in Stripe) and show a specific German-language
+        // message rather than the generic retry prompt.
+        const apiError = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
+        if (isUnavailablePlanError(apiError)) {
+          setError("Dieser Plan ist derzeit nicht verfügbar. Bitte kontaktiere uns oder wähle einen anderen Plan.");
+        } else {
+          setError("Checkout konnte nicht gestartet werden. Bitte erneut versuchen.");
+        }
       } finally {
+        // Cancel the watchdog and reset its UI state regardless of outcome.
+        if (checkoutTimerRef.current !== null) {
+          clearTimeout(checkoutTimerRef.current);
+          checkoutTimerRef.current = null;
+        }
+        setCheckoutTimedOut(false);
         setBusyTier(null);
       }
     },
@@ -819,6 +951,15 @@ export default function MembershipScreen() {
     }
   }, [rcSubscription, iapSync, syncEntitlement, refresh]);
 
+  // Dismiss the payment-failure warning banner for the current invoice.
+  // Persists the invoice ID so a new invoice (different ID) still re-shows
+  // the banner on the next sync, while the same invoice stays hidden.
+  const onDismissPaymentWarning = useCallback(async () => {
+    if (!latestFailedInvoiceId) return;
+    setPaymentWarnDismissedFor(latestFailedInvoiceId);
+    await AsyncStorage.setItem(PAYMENT_WARNING_DISMISS_KEY, latestFailedInvoiceId).catch(() => {});
+  }, [latestFailedInvoiceId]);
+
   const onManage = useCallback(async () => {
     tapFeedback();
     setError(null);
@@ -827,8 +968,17 @@ export default function MembershipScreen() {
       const appTarget = Linking.createURL("/membership");
       const { url } = await portal.mutateAsync({ data: { returnUrl: appTarget } });
       await openInBrowser(url, appTarget);
-    } catch {
-      setError("Verwaltung konnte nicht geöffnet werden. Bitte erneut versuchen.");
+    } catch (err: unknown) {
+      // Use a toast for portal errors (transient, non-blocking) rather than an
+      // inline error that persists and looks broken. shouldShowPortalErrorToast
+      // returns true whenever an error is present — kept as a decision function
+      // so future logic (e.g. retry budget, specific error codes) can be added
+      // without changing call sites.
+      if (shouldShowPortalErrorToast(err as Error)) {
+        showToast({ message: "Verwaltung konnte nicht geöffnet werden. Bitte erneut versuchen." });
+      } else {
+        setError("Verwaltung konnte nicht geöffnet werden. Bitte erneut versuchen.");
+      }
     } finally {
       setBusyTier(null);
     }
@@ -967,8 +1117,13 @@ export default function MembershipScreen() {
           ) : null}
         </Card>
 
-        {/* Past-due / unpaid payment failure banner (Stripe only) */}
-        {isPastDue && !isNativeIap ? (
+        {/* Past-due / unpaid payment failure banner (Stripe only).
+            showPaymentBanner uses shouldShowPaymentFailedWarning for per-invoice
+            dismiss: tapping "Schließen" hides the banner for THIS invoice ID only;
+            a new invoice.payment_failed event (different ID) re-shows the banner
+            on the next foreground sync. Falls back to isPastDue when no invoice
+            ID is available yet (e.g. invoices still loading). */}
+        {showPaymentBanner && !isNativeIap ? (
           <Pressable
             onPress={onManage}
             disabled={busyTier != null}
@@ -1022,6 +1177,15 @@ export default function MembershipScreen() {
                   Zahlungsmethode aktualisieren →
                 </Text>
               </View>
+              {latestFailedInvoiceId ? (
+                <Pressable
+                  onPress={(e) => { e.stopPropagation?.(); void onDismissPaymentWarning(); }}
+                  hitSlop={12}
+                  style={{ padding: 4 }}
+                >
+                  <Feather name="x" size={16} color={withAlpha("#FFFFFF", 0.6)} />
+                </Pressable>
+              ) : null}
             </Card>
           </Pressable>
         ) : null}
@@ -1309,6 +1473,33 @@ export default function MembershipScreen() {
                       )}
                     </Pressable>
                   )}
+                  {/* Checkout timeout escape hatch: after CHECKOUT_TIMEOUT_MS the
+                      browser is considered stuck. The user can tap here to reset
+                      the busy lock and return to the plan cards without waiting. */}
+                  {checkoutTimedOut && busy ? (
+                    <Pressable
+                      onPress={() => {
+                        if (checkoutTimerRef.current !== null) {
+                          clearTimeout(checkoutTimerRef.current);
+                          checkoutTimerRef.current = null;
+                        }
+                        setCheckoutTimedOut(false);
+                        setBusyTier(null);
+                      }}
+                      style={{ alignSelf: "center", paddingVertical: 8, paddingHorizontal: 12 }}
+                    >
+                      <Text
+                        style={{
+                          fontFamily: "Inter_400Regular",
+                          fontSize: 13,
+                          color: c.secondary,
+                          textAlign: "center",
+                        }}
+                      >
+                        Checkout scheint zu hängen · Zurück
+                      </Text>
+                    </Pressable>
+                  ) : null}
                 </Card>
               );
             })}

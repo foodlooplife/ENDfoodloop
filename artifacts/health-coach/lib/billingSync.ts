@@ -89,3 +89,70 @@ export function shouldArmUnlockAfterCheckout(
 ): boolean {
   return billingActionForResult(resultType) === "sync";
 }
+
+// ── Checkout timeout & stuck-checkout recovery ───────────────────────────────
+
+/**
+ * How long (ms) the checkout WebView is given to complete before the "Zurück"
+ * recovery button is surfaced. 30 s is long enough for Stripe's hosted page to
+ * load on a slow connection but short enough that a stuck session does not
+ * permanently block the UI.
+ */
+export const CHECKOUT_TIMEOUT_MS = 30_000;
+
+/**
+ * Whether the checkout UI should reveal its "Zurück" escape hatch.
+ *
+ * After `CHECKOUT_TIMEOUT_MS` the WebView is considered potentially stuck and
+ * the user should be offered a clear exit path. The caller is responsible for
+ * cancelling the in-flight session and returning the user to the paywall.
+ *
+ * @param elapsedMs  How long (ms) the checkout has been open.
+ * @param timeoutMs  Configurable threshold; defaults to CHECKOUT_TIMEOUT_MS.
+ */
+export function shouldShowCheckoutTimeoutUI(
+  elapsedMs: number,
+  timeoutMs: number = CHECKOUT_TIMEOUT_MS,
+): boolean {
+  return Number.isFinite(elapsedMs) && elapsedMs >= timeoutMs;
+}
+
+// ── Force-quit checkout resume ───────────────────────────────────────────────
+
+/**
+ * Whether there is a persisted Stripe checkout session that the app should
+ * offer to resume on the next launch.
+ *
+ * When the user force-quits during an active checkout, the in-progress
+ * `sessionId` is persisted to AsyncStorage. On the next launch this pure check
+ * tells the membership screen whether to render the "Bestellung abschließen?"
+ * prompt, without side-effects or AsyncStorage access.
+ *
+ * @param persistedSessionId  The value read from AsyncStorage (null/undefined
+ *                            means nothing was persisted or it was already used).
+ */
+export function shouldResumeCheckout(
+  persistedSessionId: string | null | undefined,
+): boolean {
+  return typeof persistedSessionId === "string" && persistedSessionId.trim().length > 0;
+}
+
+// ── Foreground re-validation ──────────────────────────────────────────────────
+
+/**
+ * Whether a foreground transition should trigger a fresh entitlement sync.
+ *
+ * Every time the app comes to the foreground the membership screen re-runs the
+ * sync to catch subscription changes that occurred while the app was
+ * backgrounded (cancellation, failed payment, webhook-driven downgrade).
+ * This pure function guards the trigger so it can be tested without AppState.
+ *
+ * @param appState  The current AppState value ("active", "background", etc.).
+ * @param wasBackground  Whether the previous state was "background" or "inactive".
+ */
+export function shouldForegroundSync(
+  appState: string,
+  wasBackground: boolean,
+): boolean {
+  return appState === "active" && wasBackground;
+}

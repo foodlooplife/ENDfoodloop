@@ -28,6 +28,10 @@ args = "pillar-engines"
 task = "workflow.run"
 args = "score-chart-regression"
 
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "billing-tests"
+
 [[workflows.workflow]]
 name = "consent-privacy-tests"
 author = "agent"
@@ -57,6 +61,17 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "node --import tsx --test artifacts/health-coach/lib/scoreChart.test.ts"
+
+[workflows.workflow.metadata]
+isValidation = true
+
+[[workflows.workflow]]
+name = "billing-tests"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "pnpm --filter @workspace/health-coach run test && pnpm --filter @workspace/api-server run test"
 
 [workflows.workflow.metadata]
 isValidation = true

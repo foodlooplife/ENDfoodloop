@@ -6,6 +6,7 @@
 //   - it renders for the paid tiers (athlete/longevity) but never for free,
 //   - it has the right newly-unlocked feature copy per tier,
 //   - the auto-dismiss delay is a stable 4s.
+//   - the upgrade-only logic prevents same-tier renewals from showing the card.
 //
 // The animation, tap-to-dismiss and timer wiring live in the Expo component and
 // can't run here, so the round-trip is verified at the seams: param → showUnlock
@@ -22,6 +23,7 @@ import {
   parseSuccessParam,
   shouldRenderUnlockCard,
   unlockFeaturesFor,
+  shouldShowUnlockOnTierChange,
 } from "./unlockCard";
 
 test("parseSuccessParam: only the literal '1' counts as success", () => {
@@ -62,7 +64,7 @@ test("unlockFeaturesFor: paid tiers list 2–3 unlocked features, free lists non
   assert.deepEqual(unlockFeaturesFor("free"), []);
 });
 
-test("UNLOCK_DISMISS_MS: the auto-dismiss delay is a stable 4 seconds", () => {
+test("UNLOCK_DISMISS_MS: the auto-dismiss delay is a stable 4 seconds (#254)", () => {
   assert.equal(UNLOCK_DISMISS_MS, 4000);
 });
 
@@ -121,4 +123,39 @@ test("native checkout path: a cancelled/dismissed flow never shows the card", ()
     assert.equal(shouldRenderUnlockCard(armed, "athlete"), false);
     assert.equal(shouldRenderUnlockCard(armed, "longevity"), false);
   }
+});
+
+// ── shouldShowUnlockOnTierChange (#249) ───────────────────────────────────────
+
+test("upgrade free→athlete shows the card", () => {
+  assert.equal(shouldShowUnlockOnTierChange("free", "athlete"), true);
+});
+
+test("upgrade free→longevity shows the card", () => {
+  assert.equal(shouldShowUnlockOnTierChange("free", "longevity"), true);
+});
+
+test("upgrade athlete→longevity shows the card", () => {
+  assert.equal(shouldShowUnlockOnTierChange("athlete", "longevity"), true);
+});
+
+test("same-tier renewal (athlete→athlete) does NOT show the card (#249)", () => {
+  assert.equal(shouldShowUnlockOnTierChange("athlete", "athlete"), false);
+});
+
+test("same-tier renewal (longevity→longevity) does NOT show the card", () => {
+  assert.equal(shouldShowUnlockOnTierChange("longevity", "longevity"), false);
+});
+
+test("downgrade longevity→athlete does NOT show the card", () => {
+  assert.equal(shouldShowUnlockOnTierChange("longevity", "athlete"), false);
+});
+
+test("downgrade athlete→free does NOT show the card", () => {
+  assert.equal(shouldShowUnlockOnTierChange("athlete", "free"), false);
+});
+
+test("demo tier change does NOT show the unlock card", () => {
+  assert.equal(shouldShowUnlockOnTierChange("demo", "athlete"), false);
+  assert.equal(shouldShowUnlockOnTierChange("free", "demo"), false);
 });

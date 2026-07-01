@@ -17,6 +17,10 @@ import {
   shouldSurfaceSyncFailure,
   MAX_SILENT_SYNC_FAILS,
   shouldArmUnlockAfterCheckout,
+  CHECKOUT_TIMEOUT_MS,
+  shouldShowCheckoutTimeoutUI,
+  shouldResumeCheckout,
+  shouldForegroundSync,
 } from "./billingSync";
 
 test("success result triggers the direct-Stripe sync", () => {
@@ -105,4 +109,65 @@ test("arming follows the sync branch exactly (not the refresh branch)", () => {
     const armed = shouldArmUnlockAfterCheckout(t, true);
     assert.equal(armed, billingActionForResult(t) === "sync");
   }
+});
+
+// ── CHECKOUT_TIMEOUT_MS & shouldShowCheckoutTimeoutUI (#186, #252) ───────────
+
+test("CHECKOUT_TIMEOUT_MS is 30 seconds", () => {
+  assert.equal(CHECKOUT_TIMEOUT_MS, 30_000);
+});
+
+test("shouldShowCheckoutTimeoutUI: hidden before the timeout elapses", () => {
+  assert.equal(shouldShowCheckoutTimeoutUI(0), false);
+  assert.equal(shouldShowCheckoutTimeoutUI(15_000), false);
+  assert.equal(shouldShowCheckoutTimeoutUI(29_999), false);
+});
+
+test("shouldShowCheckoutTimeoutUI: shown exactly at the timeout boundary", () => {
+  assert.equal(shouldShowCheckoutTimeoutUI(30_000), true);
+});
+
+test("shouldShowCheckoutTimeoutUI: shown after the timeout has passed", () => {
+  assert.equal(shouldShowCheckoutTimeoutUI(31_000), true);
+  assert.equal(shouldShowCheckoutTimeoutUI(120_000), true);
+});
+
+test("shouldShowCheckoutTimeoutUI: respects a custom timeout threshold", () => {
+  assert.equal(shouldShowCheckoutTimeoutUI(5_000, 10_000), false);
+  assert.equal(shouldShowCheckoutTimeoutUI(10_000, 10_000), true);
+});
+
+test("shouldShowCheckoutTimeoutUI: non-finite elapsed never shows the UI", () => {
+  assert.equal(shouldShowCheckoutTimeoutUI(Number.NaN), false);
+  assert.equal(shouldShowCheckoutTimeoutUI(Number.POSITIVE_INFINITY), false);
+});
+
+// ── shouldResumeCheckout (#253) ────────────────────────────────────────────────
+
+test("shouldResumeCheckout: true when a persisted sessionId is present", () => {
+  assert.equal(shouldResumeCheckout("cs_test_abc123"), true);
+  assert.equal(shouldResumeCheckout("cs_live_xyz789"), true);
+});
+
+test("shouldResumeCheckout: false when no sessionId is persisted", () => {
+  assert.equal(shouldResumeCheckout(null), false);
+  assert.equal(shouldResumeCheckout(undefined), false);
+  assert.equal(shouldResumeCheckout(""), false);
+  assert.equal(shouldResumeCheckout("   "), false);
+});
+
+// ── shouldForegroundSync (#185) ─────────────────────────────────────────────
+
+test("shouldForegroundSync: true when app becomes active after being backgrounded", () => {
+  assert.equal(shouldForegroundSync("active", true), true);
+});
+
+test("shouldForegroundSync: false when already active with no background transition", () => {
+  assert.equal(shouldForegroundSync("active", false), false);
+});
+
+test("shouldForegroundSync: false for non-active states", () => {
+  assert.equal(shouldForegroundSync("background", true), false);
+  assert.equal(shouldForegroundSync("inactive", true), false);
+  assert.equal(shouldForegroundSync("unknown", true), false);
 });
