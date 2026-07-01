@@ -12,8 +12,10 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { tapFeedback, withAlpha } from "@/components/ui";
+import { PostProtocolUpgradeSheet } from "@/components/PostProtocolUpgradeSheet";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
+import { usePaywallTriggers } from "@/hooks/usePaywallTriggers";
 import { BREATHWORK_PATTERNS, breathDurationPresets } from "@/lib/pillarEngines";
 
 type Stage = "setup" | "running" | "done";
@@ -30,6 +32,8 @@ export default function BreathworkScreen() {
   const reduce = useReducedMotion();
   const { completeProtocol } = useFoodLoop();
   const params = useLocalSearchParams<{ pattern?: string }>();
+  const { shouldShowPaywallTrigger, markPaywallShown, markPaywallDismissed } = usePaywallTriggers();
+  const [showUpgradeSheet, setShowUpgradeSheet] = useState(false);
 
   const [patternId, setPatternId] = useState<"box" | "478">(
     params.pattern === "478" ? "478" : "box",
@@ -133,7 +137,12 @@ export default function BreathworkScreen() {
       title: `${pattern.name} · ${pattern.subtitle}`,
       effect: { breathworkDone: true },
     });
-    router.back();
+    if (shouldShowPaywallTrigger("protocol_complete")) {
+      markPaywallShown("protocol_complete");
+      setShowUpgradeSheet(true);
+    } else {
+      router.back();
+    }
   };
 
   const minutesDone = Math.max(
@@ -144,6 +153,12 @@ export default function BreathworkScreen() {
   return (
     <>
       <Stack.Screen options={{ title: "Atem-Player" }} />
+      <PostProtocolUpgradeSheet
+        visible={showUpgradeSheet}
+        pillarLabel="Atemübungs"
+        onClose={() => router.back()}
+        onDismiss={() => markPaywallDismissed("protocol_complete")}
+      />
       <View style={[styles.root, { backgroundColor: c.background }]}>
         {stage === "setup" && (
           <View style={{ flex: 1 }}>

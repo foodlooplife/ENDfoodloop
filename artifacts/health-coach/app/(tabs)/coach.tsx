@@ -61,6 +61,7 @@ import { buildScoreSeries } from "@/lib/scoreEngine";
 import { aiProcessingConsentGranted, CONSENT_BLOCK_IDS } from "@/lib/consentGates";
 import { CoachChip, CoachMessage } from "@/lib/types";
 import { buildLoopHintLine, computeActiveLoops } from "@/lib/loopEngine";
+import { usePaywallTriggers } from "@/hooks/usePaywallTriggers";
 
 const FREE_COACH_LIMIT = 5;
 
@@ -198,6 +199,20 @@ export default function CoachScreen() {
   const thisWeek = isoWeekKey(today.date);
   const weekMsgCount = coachDailyUsage.date === thisWeek ? coachDailyUsage.count : 0;
   const isAtLimit = !demoMode && weekMsgCount >= FREE_COACH_LIMIT;
+
+  // ── Trigger 2: Coach-Limit Upgrade Card ──────────────────────────────────
+  const { shouldShowPaywallTrigger, markPaywallShown, markPaywallDismissed } = usePaywallTriggers();
+  // null = not yet evaluated; true = show card; false = dismissed
+  const [coachLimitCardVisible, setCoachLimitCardVisible] = React.useState<boolean | null>(null);
+  const coachLimitChecked = React.useRef(false);
+  React.useEffect(() => {
+    if (!isAtLimit || coachLimitChecked.current) return;
+    coachLimitChecked.current = true;
+    const shouldShow = shouldShowPaywallTrigger("coach_limit");
+    setCoachLimitCardVisible(shouldShow);
+    if (shouldShow) markPaywallShown("coach_limit");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAtLimit]);
 
   const plan = React.useMemo(
     () => buildDailyOperatingPlan(today, history, score, profile.primaryGoal ?? "balanced"),
@@ -783,7 +798,7 @@ export default function CoachScreen() {
               />
             ))}
             {thinking ? <ThinkingBubble /> : null}
-            {isAtLimit && !thinking ? (
+            {isAtLimit && !thinking && coachLimitCardVisible ? (
               <View
                 style={{
                   backgroundColor: c.surface,
@@ -794,33 +809,70 @@ export default function CoachScreen() {
                   gap: 8,
                 }}
               >
-                <Text style={{ fontFamily: "Inter_700Bold", fontSize: 15, color: c.ink, letterSpacing: -0.2 }}>
-                  {FREE_COACH_LIMIT} von {FREE_COACH_LIMIT} diese Woche genutzt
-                </Text>
+                <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between" }}>
+                  <Text style={{ fontFamily: "Inter_700Bold", fontSize: 15, color: c.ink, letterSpacing: -0.2, flex: 1 }}>
+                    {FREE_COACH_LIMIT} von {FREE_COACH_LIMIT} diese Woche genutzt
+                  </Text>
+                  <Pressable
+                    onPress={() => {
+                      tapFeedback();
+                      setCoachLimitCardVisible(false);
+                      markPaywallDismissed("coach_limit");
+                    }}
+                    hitSlop={10}
+                    accessibilityRole="button"
+                    accessibilityLabel="Upgrade-Hinweis schließen"
+                  >
+                    <Feather name="x" size={16} color={c.tertiary} />
+                  </Pressable>
+                </View>
                 <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary, lineHeight: 19 }}>
                   Im kostenlosen Plan hast du {FREE_COACH_LIMIT} Coach-Nachrichten pro Woche. Upgrade auf Athlete für unbegrenzte Anfragen, Coaching-Rollen und wöchentliche Reviews.
                 </Text>
-                <Pressable
-                  onPress={() => { tapFeedback(); router.push("/profile"); }}
-                  style={({ pressed }) => [{
-                    marginTop: 4,
-                    backgroundColor: c.ink,
-                    borderRadius: 10,
-                    paddingVertical: 11,
-                    paddingHorizontal: 16,
-                    alignSelf: "flex-start",
-                    flexDirection: "row" as const,
-                    alignItems: "center" as const,
-                    gap: 6,
-                  }, pressed && { opacity: 0.85 }]}
-                >
-                  <Feather name="zap" size={14} color="#fff" />
-                  <Text style={{ fontFamily: "Inter_700Bold", fontSize: 14, color: "#fff" }}>
-                    Athlete werden
-                  </Text>
-                </Pressable>
+                <View style={{ flexDirection: "row", gap: 10, alignItems: "center", marginTop: 4 }}>
+                  <Pressable
+                    onPress={() => {
+                      tapFeedback();
+                      setCoachLimitCardVisible(false);
+                      markPaywallDismissed("coach_limit");
+                      router.push("/membership" as any);
+                    }}
+                    style={({ pressed }) => [{
+                      backgroundColor: c.ink,
+                      borderRadius: 10,
+                      paddingVertical: 11,
+                      paddingHorizontal: 16,
+                      flexDirection: "row" as const,
+                      alignItems: "center" as const,
+                      gap: 6,
+                    }, pressed && { opacity: 0.85 }]}
+                  >
+                    <Feather name="zap" size={14} color="#fff" />
+                    <Text style={{ fontFamily: "Inter_700Bold", fontSize: 14, color: "#fff" }}>
+                      7 Tage gratis testen
+                    </Text>
+                  </Pressable>
+                </View>
                 <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary }}>
                   Nächste Woche wird dein Kontingent zurückgesetzt.
+                </Text>
+              </View>
+            ) : isAtLimit && !thinking && coachLimitCardVisible === false ? (
+              <View
+                style={{
+                  backgroundColor: c.surfaceSunken,
+                  borderRadius: 12,
+                  borderWidth: StyleSheet.hairlineWidth,
+                  borderColor: c.border,
+                  padding: 12,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 8,
+                }}
+              >
+                <Feather name="clock" size={14} color={c.tertiary} />
+                <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary, flex: 1 }}>
+                  Wochenlimit erreicht — nächste Woche wieder verfügbar.
                 </Text>
               </View>
             ) : null}

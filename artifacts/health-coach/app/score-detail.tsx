@@ -1,5 +1,5 @@
 import { Feather } from "@expo/vector-icons";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { donateSiriActivity } from "@/lib/siriIntents";
 import {
   LayoutAnimation,
@@ -11,6 +11,8 @@ import {
   UIManager,
   View,
 } from "react-native";
+import { router } from "expo-router";
+import Svg, { Polyline } from "react-native-svg";
 
 import { DriverCard } from "@/components/DriverCard";
 import { HealthGraphConstellation } from "@/components/HealthGraphConstellation";
@@ -22,6 +24,7 @@ import { BandedArc } from "@/components/viz";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useServerScore } from "@/hooks/useServerScore";
 import { useColors } from "@/hooks/useColors";
+import { usePaywallTriggers } from "@/hooks/usePaywallTriggers";
 import { track } from "@/lib/analytics";
 import {
   buildScoreSeries,
@@ -239,7 +242,7 @@ function CalloutStat({ label, value }: { label: string; value: string }) {
 
 export default function ScoreDetailScreen() {
   const c = useColors();
-  const { score, lifeScore, lifeScoreSeries, subScoreSeries, history } = useFoodLoop();
+  const { score, lifeScore, lifeScoreSeries, subScoreSeries, history, selectedTier } = useFoodLoop();
   const server = useServerScore();
   const bioConfidence =
     server.source === "server" ? server.confidence : score.confidence;
@@ -255,6 +258,29 @@ export default function ScoreDetailScreen() {
     return () => cancelAnimationFrame(id);
   }, []);
   const [selectedKey, setSelectedKey] = useState<LifeComponentKey | null>(null);
+
+  // ---- Trigger 1: Score-Trend Upgrade Nudge ----
+  const { shouldShowPaywallTrigger, markPaywallShown, markPaywallDismissed } = usePaywallTriggers();
+  const [showTrendNudge, setShowTrendNudge] = useState(false);
+  const trendNudgeChecked = useRef(false);
+  useEffect(() => {
+    if (trendNudgeChecked.current) return;
+    trendNudgeChecked.current = true;
+    if (
+      selectedTier === "free" &&
+      history.length >= 7 &&
+      shouldShowPaywallTrigger("score_trend")
+    ) {
+      setShowTrendNudge(true);
+      markPaywallShown("score_trend");
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const dismissTrendNudge = () => {
+    setShowTrendNudge(false);
+    markPaywallDismissed("score_trend");
+  };
 
   const subScores: SubScore[] = [
     lifeScore.consistency,
@@ -394,6 +420,11 @@ export default function ScoreDetailScreen() {
           </View>
         )}
       </View>
+
+      {/* Trigger 1 — Score Trend Upgrade Nudge (Free tier, ≥7 days data) */}
+      {showTrendNudge ? (
+        <ScoreTrendNudge onDismiss={dismissTrendNudge} />
+      ) : null}
 
       {/* Weekly delta insight — what moved the sub-scores this week */}
       {subScoreSeries && subScoreSeries.length >= 2 ? (
@@ -636,6 +667,129 @@ export default function ScoreDetailScreen() {
     </ScrollView>
   );
 }
+
+// ---------- Trigger 1: Score Trend Upgrade Nudge ----------
+
+function ScoreTrendNudge({ onDismiss }: { onDismiss: () => void }) {
+  const c = useColors();
+
+  // Decorative "peeking" polyline representing a blurred 30d trend
+  const peekPoints = [0.55, 0.6, 0.52, 0.65, 0.58, 0.7, 0.62, 0.75, 0.68, 0.8]
+    .map((h, i, arr) => {
+      const x = (i / (arr.length - 1)) * 280;
+      const y = 40 - h * 36;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(" ");
+
+  return (
+    <View
+      style={[
+        nudgeStyles.card,
+        { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg },
+      ]}
+    >
+      <View style={nudgeStyles.header}>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 11, color: c.tertiary, letterSpacing: 1, marginBottom: 4 }}>
+            DEIN VERLAUF
+          </Text>
+          <Text style={{ fontFamily: "Inter_700Bold", fontSize: 15, color: c.ink, letterSpacing: -0.2 }}>
+            Sieh deinen vollen Verlauf
+          </Text>
+        </View>
+        <Pressable onPress={onDismiss} hitSlop={10} accessibilityRole="button" accessibilityLabel="Schließen">
+          <Feather name="x" size={16} color={c.tertiary} />
+        </Pressable>
+      </View>
+
+      {/* Decorative peeking chart — faded 30-day curve preview */}
+      <View style={nudgeStyles.chartWrap}>
+        <Svg width="100%" height={44} viewBox="0 0 280 44" preserveAspectRatio="none" style={{ opacity: 0.22 }}>
+          <Polyline
+            points={peekPoints}
+            fill="none"
+            stroke={c.ink}
+            strokeWidth={2}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            strokeDasharray="5 4"
+          />
+        </Svg>
+        <View style={[nudgeStyles.chartOverlay, { backgroundColor: c.surface }]} />
+        <View style={[nudgeStyles.lockedBadge, { backgroundColor: withAlpha(c.ink, 0.06), borderColor: c.border }]}>
+          <Feather name="lock" size={11} color={c.tertiary} />
+          <Text style={{ fontFamily: "Inter_500Medium", fontSize: 11, color: c.tertiary }}>{"30 & 90 Tage · Athlete"}</Text>
+        </View>
+      </View>
+
+      <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary, lineHeight: 19, marginBottom: 14 }}>
+        Du nutzt FoodLoop seit {">"}7 Tagen. Erkenne Muster im 30- und 90-Tage-Verlauf — exklusiv im Athlete-Plan.
+      </Text>
+
+      <Pressable
+        onPress={() => {
+          tapFeedback();
+          onDismiss();
+          router.push("/membership" as any);
+        }}
+        style={({ pressed }) => [nudgeStyles.cta, { backgroundColor: c.ink, opacity: pressed ? 0.85 : 1 }]}
+      >
+        <Feather name="zap" size={14} color="#fff" />
+        <Text style={{ fontFamily: "Inter_700Bold", fontSize: 14, color: "#fff" }}>7 Tage gratis testen</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+const nudgeStyles = StyleSheet.create({
+  card: {
+    marginTop: 12,
+    padding: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: "hidden",
+  },
+  header: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    marginBottom: 12,
+  },
+  chartWrap: {
+    height: 44,
+    marginBottom: 12,
+    position: "relative",
+    overflow: "hidden",
+  },
+  chartOverlay: {
+    position: "absolute",
+    right: 0,
+    top: 0,
+    bottom: 0,
+    width: "35%",
+    opacity: 0.9,
+  },
+  lockedBadge: {
+    position: "absolute",
+    right: 0,
+    top: "50%",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+    transform: [{ translateY: -11 }],
+  },
+  cta: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 12,
+    borderRadius: 12,
+  },
+});
 
 // ---------- Weekly delta summary ----------
 

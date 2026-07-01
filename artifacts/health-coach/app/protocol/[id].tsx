@@ -12,8 +12,10 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { tapFeedback, withAlpha } from "@/components/ui";
+import { PostProtocolUpgradeSheet } from "@/components/PostProtocolUpgradeSheet";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
+import { usePaywallTriggers } from "@/hooks/usePaywallTriggers";
 import { protocolEffectEstimate } from "@/lib/pillarEngines";
 import { protocolProvider } from "@/lib/providers";
 
@@ -43,6 +45,8 @@ export default function ProtocolPlayerScreen() {
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { completeProtocol } = useFoodLoop();
+  const { shouldShowPaywallTrigger, markPaywallShown, markPaywallDismissed } = usePaywallTriggers();
+  const [showUpgradeSheet, setShowUpgradeSheet] = useState(false);
   const protocol = id ? protocolProvider.get(id) : undefined;
 
   const isBreath = protocol
@@ -151,10 +155,22 @@ export default function ProtocolPlayerScreen() {
       effect: protocol.effect,
       feeling: f,
     });
-    router.back();
+    if (shouldShowPaywallTrigger("protocol_complete")) {
+      markPaywallShown("protocol_complete");
+      setShowUpgradeSheet(true);
+    } else {
+      router.back();
+    }
   };
 
   return (
+    <>
+      <PostProtocolUpgradeSheet
+        visible={showUpgradeSheet}
+        pillarLabel={protocol ? protocol.pillar.charAt(0).toUpperCase() + protocol.pillar.slice(1) : undefined}
+        onClose={() => router.back()}
+        onDismiss={() => markPaywallDismissed("protocol_complete")}
+      />
     <View style={{ flex: 1, backgroundColor: c.background }}>
       <View style={{ paddingTop: topPad, paddingHorizontal: 20, flexDirection: "row", alignItems: "center", gap: 12 }}>
         <Pressable
@@ -334,6 +350,7 @@ export default function ProtocolPlayerScreen() {
         </View>
       )}
     </View>
+    </>
   );
 }
 
