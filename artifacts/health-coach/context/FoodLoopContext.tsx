@@ -645,13 +645,9 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     count: 0,
   });
   const [autopilotEnabled, setAutopilotEnabledState] = useState(false);
-  const [selectedTier, setSelectedTierState] = useState<EntitlementTier>(
-    TEST_PHASE_FREE_PLANS ? "athlete" : "free",
-  );
-  const [subscriptionStatus, setSubscriptionStatusState] = useState<SubscriptionStatus>(
-    TEST_PHASE_FREE_PLANS ? "test_active" : "none",
-  );
-  const [isTestPlan, setIsTestPlanState] = useState(TEST_PHASE_FREE_PLANS);
+  const [selectedTier, setSelectedTierState] = useState<EntitlementTier>("free");
+  const [subscriptionStatus, setSubscriptionStatusState] = useState<SubscriptionStatus>("none");
+  const [isTestPlan, setIsTestPlanState] = useState(false);
   const [autopilotDecisions, setAutopilotDecisions] = useState<
     AutopilotDecision[]
   >([]);
@@ -2153,15 +2149,16 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   );
 
   /**
-   * Increment today's Coach message counter. Automatically resets when the
-   * date changes so the limit is strictly per calendar day.
+   * Increment the Coach message counter for the given ISO week key (e.g. "2026-W27").
+   * Automatically resets when the week key changes so the limit is strictly per
+   * calendar week (Monday–Sunday, ISO 8601).
    */
   const incrementCoachUsage = useCallback(
-    (date: string) => {
+    (weekKey: string) => {
       setCoachDailyUsage((prev) => {
         const next: CoachDailyUsage = {
-          date,
-          count: prev.date === date ? prev.count + 1 : 1,
+          date: weekKey,
+          count: prev.date === weekKey ? prev.count + 1 : 1,
         };
         persist({ coachDailyUsage: next });
         return next;
@@ -2798,10 +2795,11 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
 
   const setSelectedTier = useCallback(
     (tier: EntitlementTier) => {
+      const status: SubscriptionStatus = tier === "free" || tier === "demo" ? "none" : "active";
       setSelectedTierState(tier);
-      setSubscriptionStatusState("test_active");
-      setIsTestPlanState(true);
-      persist({ selectedTier: tier, subscriptionStatus: "test_active", isTestPlan: true });
+      setSubscriptionStatusState(status);
+      setIsTestPlanState(false);
+      persist({ selectedTier: tier, subscriptionStatus: status, isTestPlan: false });
     },
     [persist],
   );

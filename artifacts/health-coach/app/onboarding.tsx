@@ -231,8 +231,10 @@ export default function OnboardingScreen() {
       completedAt: new Date().toISOString().slice(0, 10),
       goalPriorities: selectedGoals.map((id, i) => ({ goalId: id, rank: i + 1 })),
     };
-    setSelectedTier(selectedPlan);
-    track("test_plan_activated", { tier: selectedPlan });
+    // Always start on Free — paid tiers require real checkout (separate flow).
+    // Track the intent so the post-onboarding paywall trigger can show the right upsell.
+    setSelectedTier("free");
+    track("onboarding_plan_confirmed", { tier: selectedPlan });
     completeOnboarding(
       {
         displayName: name.trim(),
@@ -437,7 +439,7 @@ export default function OnboardingScreen() {
           {step === 3 && (
             <StepShell
               title="Wähle deinen Plan"
-              subtitle="Während der Testphase sind alle Pläne kostenlos. Du kannst jederzeit wechseln."
+              subtitle="Wähle deinen Einstieg — du kannst jederzeit upgraden oder wechseln."
             >
               <View style={{ gap: 12 }}>
                 {(["free", "athlete", "longevity"] as const).map((t) => (

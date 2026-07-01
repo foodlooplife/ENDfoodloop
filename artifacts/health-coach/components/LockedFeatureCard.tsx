@@ -5,14 +5,13 @@ import React from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { tapFeedback, withAlpha } from "@/components/ui";
-import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { useEntitlement } from "@/hooks/useEntitlement";
 import { track } from "@/lib/analytics";
 import {
   canAccessFeature,
   FEATURE_MATRIX,
-  TEST_PHASE_FREE_PLANS,
+  TIER_PRICE_DISPLAY,
   type EntitlementTier,
   type FeatureKey,
 } from "@/lib/featureAccess";
@@ -41,7 +40,6 @@ export function LockedFeatureCard({
 }: LockedFeatureCardProps) {
   const c = useColors();
   const { status, isPremium } = useEntitlement();
-  const { isTestPlan } = useFoodLoop();
 
   const tier = (status === "loading" ? "free" : status) as EntitlementTier;
   const hasAccess = canAccessFeature(tier, featureKey) || isPremium;
@@ -49,6 +47,12 @@ export function LockedFeatureCard({
   if (hasAccess) {
     return <>{children}</>;
   }
+
+  const feature = FEATURE_MATRIX[featureKey];
+  const requiredTier = feature?.requiredTier;
+  const hintText = requiredTier
+    ? `${requiredTier === "longevity" ? "Longevity" : "Athlete"} · ${TIER_PRICE_DISPLAY[requiredTier]}`
+    : "Upgrade erforderlich";
 
   return (
     <>
@@ -72,15 +76,11 @@ export function LockedFeatureCard({
               style={[StyleSheet.absoluteFill, styles.blurOverlay]}
             >
               <View style={[styles.lockCircle, { backgroundColor: c.ink }]}>
-                <Feather name={isTestPlan && TEST_PHASE_FREE_PLANS ? "gift" : "lock"} size={18} color="#fff" />
+                <Feather name="lock" size={18} color="#fff" />
               </View>
-              {isTestPlan && TEST_PHASE_FREE_PLANS ? (
-                <Text style={[styles.hintText, { color: c.ink }]}>
-                  {FEATURE_MATRIX[featureKey]?.requiredTier === "longevity"
-                    ? "Im Longevity-Abo · kostenlos wechseln"
-                    : "Im Athlete-Abo · kostenlos wechseln"}
-                </Text>
-              ) : null}
+              <Text style={[styles.hintText, { color: c.ink }]}>
+                {hintText}
+              </Text>
             </BlurView>
           ) : (
             <View
@@ -91,15 +91,11 @@ export function LockedFeatureCard({
               ]}
             >
               <View style={[styles.lockCircle, { backgroundColor: c.ink }]}>
-                <Feather name={isTestPlan && TEST_PHASE_FREE_PLANS ? "gift" : "lock"} size={18} color="#fff" />
+                <Feather name="lock" size={18} color="#fff" />
               </View>
-              {isTestPlan && TEST_PHASE_FREE_PLANS ? (
-                <Text style={[styles.hintText, { color: c.ink }]}>
-                  {FEATURE_MATRIX[featureKey]?.requiredTier === "longevity"
-                    ? "Im Longevity-Abo · kostenlos wechseln"
-                    : "Im Athlete-Abo · kostenlos wechseln"}
-                </Text>
-              ) : null}
+              <Text style={[styles.hintText, { color: c.ink }]}>
+                {hintText}
+              </Text>
             </View>
           )}
         </Pressable>

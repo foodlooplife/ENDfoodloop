@@ -47,7 +47,9 @@ export type FeatureKey =
   | "rewards_program"
   | "corporate_dashboard"
   | "prevention_sharing"
-  | "lab_timeline_clinical";
+  | "lab_timeline_clinical"
+  | "digital_twin"
+  | "community_challenges";
 
 export type EntitlementTier = "free" | "athlete" | "longevity" | "demo";
 
@@ -293,6 +295,18 @@ export const FEATURE_MATRIX: Record<FeatureKey, FeatureDefinition> = {
     requiredTier: "longevity",
     tiers: ["longevity", "demo"],
   },
+  digital_twin: {
+    label: "Digitaler Zwilling",
+    description: "3D-Hologramm deines Körpers mit Score-Visualisierung und rotierbarem Anatomie-Modell.",
+    requiredTier: "athlete",
+    tiers: ["athlete", "longevity", "demo"],
+  },
+  community_challenges: {
+    label: "Community-Challenges",
+    description: "Wöchentliche Gruppen-Challenges mit Leaderboard und Check-in-Tracking.",
+    requiredTier: "athlete",
+    tiers: ["athlete", "longevity", "demo"],
+  },
 };
 
 /**
@@ -338,7 +352,7 @@ export function upgradeFeatures(
  * The chosen tier sets feature-gating locally via AsyncStorage.
  * Flip to false when real billing goes live.
  */
-export const TEST_PHASE_FREE_PLANS = true;
+export const TEST_PHASE_FREE_PLANS = false;
 
 export type SubscriptionStatus =
   | "none"
@@ -347,10 +361,19 @@ export type SubscriptionStatus =
   | "past_due"
   | "cancelled";
 
-/** Future list price per tier (cents) shown as "Später: €X" in onboarding. */
-export const FUTURE_PRICE_CENTS: Record<"athlete" | "longevity", number> = {
-  athlete: 1199,
-  longevity: 9900,
+/** List price per tier (cents). */
+export const PRICE_CENTS: Record<"athlete" | "longevity", number> = {
+  athlete: 999,
+  longevity: 7999,
+};
+
+/** @deprecated Use PRICE_CENTS. Kept for backward compatibility. */
+export const FUTURE_PRICE_CENTS = PRICE_CENTS;
+
+/** Human-readable price strings for UI display. */
+export const TIER_PRICE_DISPLAY: Record<"athlete" | "longevity", string> = {
+  athlete: "€9,99 / Monat",
+  longevity: "€79,99 / Monat",
 };
 
 /**

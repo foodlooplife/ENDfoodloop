@@ -62,7 +62,17 @@ import { aiProcessingConsentGranted, CONSENT_BLOCK_IDS } from "@/lib/consentGate
 import { CoachChip, CoachMessage } from "@/lib/types";
 import { buildLoopHintLine, computeActiveLoops } from "@/lib/loopEngine";
 
-const FREE_COACH_LIMIT = 3;
+const FREE_COACH_LIMIT = 5;
+
+/** Returns the ISO week key for a given YYYY-MM-DD date string, e.g. "2026-W27". */
+function isoWeekKey(dateStr: string): string {
+  const d = new Date(dateStr);
+  const day = d.getDay() || 7;
+  d.setDate(d.getDate() + 4 - day);
+  const yearStart = new Date(d.getFullYear(), 0, 1);
+  const week = Math.ceil((((d.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
+  return `${d.getFullYear()}-W${String(week).padStart(2, "0")}`;
+}
 
 function CompactRoleSelector({
   coachRole,
@@ -184,9 +194,10 @@ export default function CoachScreen() {
     fuelIntakes,
   } = useFoodLoop();
 
-  /** Free-tier daily limit (bypassed in demo mode). */
-  const todayMsgCount = coachDailyUsage.date === today.date ? coachDailyUsage.count : 0;
-  const isAtLimit = !demoMode && todayMsgCount >= FREE_COACH_LIMIT;
+  /** Free-tier weekly limit (bypassed in demo mode). */
+  const thisWeek = isoWeekKey(today.date);
+  const weekMsgCount = coachDailyUsage.date === thisWeek ? coachDailyUsage.count : 0;
+  const isAtLimit = !demoMode && weekMsgCount >= FREE_COACH_LIMIT;
 
   const plan = React.useMemo(
     () => buildDailyOperatingPlan(today, history, score, profile.primaryGoal ?? "balanced"),
@@ -430,8 +441,8 @@ export default function CoachScreen() {
     setThinking(true);
     setTimeout(scrollEnd, 80);
 
-    // Update daily usage counter.
-    incrementCoachUsage(today.date);
+    // Update weekly usage counter.
+    incrementCoachUsage(isoWeekKey(today.date));
 
     // Extract preference signals from this message and persist memory updates.
     const memoryPatch = extractMemoryUpdates(t, coachMemory, today.date);
@@ -784,10 +795,10 @@ export default function CoachScreen() {
                 }}
               >
                 <Text style={{ fontFamily: "Inter_700Bold", fontSize: 15, color: c.ink, letterSpacing: -0.2 }}>
-                  3 Nachrichten heute gesendet
+                  {FREE_COACH_LIMIT} von {FREE_COACH_LIMIT} diese Woche genutzt
                 </Text>
                 <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary, lineHeight: 19 }}>
-                  Im kostenlosen Plan kannst du täglich 3 Nachrichten mit dem Coach austauschen. Upgrade auf Athlete für unbegrenzte Anfragen, Coaching-Rollen und wöchentliche Reviews.
+                  Im kostenlosen Plan hast du {FREE_COACH_LIMIT} Coach-Nachrichten pro Woche. Upgrade auf Athlete für unbegrenzte Anfragen, Coaching-Rollen und wöchentliche Reviews.
                 </Text>
                 <Pressable
                   onPress={() => { tapFeedback(); router.push("/(tabs)/profile" as any); }}
@@ -809,7 +820,7 @@ export default function CoachScreen() {
                   </Text>
                 </Pressable>
                 <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary }}>
-                  Morgen früh wird dein Tageslimit zurückgesetzt.
+                  Nächste Woche wird dein Kontingent zurückgesetzt.
                 </Text>
               </View>
             ) : null}
@@ -861,11 +872,19 @@ export default function CoachScreen() {
           ))}
         </ScrollView>
 
+        {!isAtLimit && !demoMode ? (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 8, paddingHorizontal: 2 }}>
+            <Feather name="message-circle" size={12} color={c.tertiary} />
+            <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.tertiary, flex: 1 }}>
+              {weekMsgCount} von {FREE_COACH_LIMIT} diese Woche
+            </Text>
+          </View>
+        ) : null}
         {isAtLimit ? (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 8, paddingHorizontal: 2 }}>
             <Feather name="clock" size={12} color={c.tertiary} />
             <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.tertiary, flex: 1 }}>
-              Tageslimit erreicht — morgen früh wird es zurückgesetzt.
+              Wochenlimit erreicht — nächste Woche wird es zurückgesetzt.
             </Text>
           </View>
         ) : null}
@@ -877,7 +896,7 @@ export default function CoachScreen() {
               ref={inputRef}
               value={input}
               onChangeText={setInput}
-              placeholder={isAtLimit ? "Tageslimit erreicht" : "Frag deinen Coach…"}
+              placeholder={isAtLimit ? "Wochenlimit erreicht" : "Frag deinen Coach…"}
               placeholderTextColor={c.tertiary}
               editable={!isAtLimit}
               style={{ flex: 1, fontFamily: "Inter_400Regular", fontSize: 15, color: c.ink, paddingVertical: 4, opacity: isAtLimit ? 0.5 : 1 }}

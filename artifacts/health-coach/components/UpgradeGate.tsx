@@ -10,14 +10,11 @@ import {
 } from "react-native";
 
 import { Skeleton, tapFeedback, withAlpha } from "@/components/ui";
-import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { useEntitlement } from "@/hooks/useEntitlement";
 import {
   canAccessFeature,
   FEATURE_MATRIX,
-  FUTURE_PRICE_CENTS,
-  TEST_PHASE_FREE_PLANS,
   type EntitlementTier,
   type FeatureKey,
 } from "@/lib/featureAccess";
@@ -36,8 +33,8 @@ interface UpgradeGateProps {
 }
 
 const TIER_PRICE: Record<"athlete" | "longevity", string> = {
-  athlete: "€11,99 / Monat",
-  longevity: "€99 / Monat",
+  athlete: "€9,99 / Monat",
+  longevity: "€79,99 / Monat",
 };
 
 const TIER_NAME: Record<"athlete" | "longevity", string> = {
@@ -55,13 +52,10 @@ function UpsellModal({
   onClose: () => void;
 }) {
   const c = useColors();
-  const { isTestPlan } = useFoodLoop();
   const feature = FEATURE_MATRIX[featureKey];
   const requiredTier = feature?.requiredTier ?? "athlete";
   const tierName = TIER_NAME[requiredTier];
-  const price = isTestPlan && TEST_PHASE_FREE_PLANS
-    ? `€0 · Testphase (später €${(FUTURE_PRICE_CENTS[requiredTier] / 100).toFixed(2).replace(".", ",")})`
-    : TIER_PRICE[requiredTier];
+  const price = TIER_PRICE[requiredTier];
 
   return (
     <Modal
@@ -141,9 +135,7 @@ function UpsellModal({
           >
             <Feather name="zap" size={16} color="#fff" />
             <Text style={styles.ctaText}>
-              {isTestPlan && TEST_PHASE_FREE_PLANS
-                ? `${tierName} kostenlos freischalten`
-                : `Upgrade zu ${tierName}`}
+              {`Upgrade zu ${tierName}`}
             </Text>
             <Feather name="arrow-right" size={16} color={withAlpha("#fff", 0.6)} />
           </Pressable>
@@ -172,7 +164,6 @@ function UpsellModal({
 export function UpgradeGate({ featureKey, teaser, children }: UpgradeGateProps) {
   const c = useColors();
   const { status, isPremium } = useEntitlement();
-  const { isTestPlan } = useFoodLoop();
   const [showModal, setShowModal] = useState(false);
 
   if (status === "loading") {
@@ -240,11 +231,9 @@ export function UpgradeGate({ featureKey, teaser, children }: UpgradeGateProps) 
             "Dieses Feature ist in deinem aktuellen Plan nicht enthalten."}
         </Text>
         <View style={[styles.tierPill, { borderColor: c.borderStrong, marginTop: 14 }]}>
-          <Feather name={isTestPlan && TEST_PHASE_FREE_PLANS ? "gift" : "zap"} size={12} color={c.ink} />
+          <Feather name="zap" size={12} color={c.ink} />
           <Text style={[styles.tierPillText, { color: c.ink, fontSize: 12 }]}>
-            {isTestPlan && TEST_PHASE_FREE_PLANS
-              ? `${feature?.requiredTier ? TIER_NAME[feature.requiredTier] : "Upgrade"} · Testphase kostenlos`
-              : feature?.requiredTier
+            {feature?.requiredTier
               ? `${TIER_NAME[feature.requiredTier]} · ${TIER_PRICE[feature.requiredTier]}`
               : "Upgrade erforderlich"}
           </Text>
@@ -258,9 +247,7 @@ export function UpgradeGate({ featureKey, teaser, children }: UpgradeGateProps) 
             marginTop: 12,
           }}
         >
-          {isTestPlan && TEST_PHASE_FREE_PLANS
-            ? "Kostenlos wechseln — tippe für Details"
-            : "Tippe für mehr Details"}
+          Tippe für mehr Details
         </Text>
       </Pressable>
 

@@ -333,6 +333,7 @@ describe("analytics — all catalog events are health-data-free", () => {
     compare_features_opened: {},
     test_plan_activated: { tier: "athlete" },
     test_plan_switched: { tier: "longevity" },
+    onboarding_plan_confirmed: { tier: "free" },
     premium_feature_clicked: { feature: "ai_coach" },
     health_source_connected: { source: "apple_health" },
     daily_plan_viewed: {},

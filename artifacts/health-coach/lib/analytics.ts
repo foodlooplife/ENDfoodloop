@@ -29,6 +29,7 @@ export interface AnalyticsEventMap {
   compare_features_opened: Record<string, never>;
   test_plan_activated: { tier?: string };
   test_plan_switched: { tier?: string };
+  onboarding_plan_confirmed: { tier?: string };
   premium_feature_clicked: { feature?: string };
   health_source_connected: { source?: string };
   daily_plan_viewed: Record<string, never>;

@@ -77,11 +77,11 @@ const PLAN_META: Record<
 function priceLabel(tier: "free" | "athlete" | "longevity"): string {
   if (tier === "free") return "€0 / Monat · immer kostenlos";
   const cents = FUTURE_PRICE_CENTS[tier];
-  const later = (cents / 100).toLocaleString("de-DE", {
+  const price = (cents / 100).toLocaleString("de-DE", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
-  return `€0 / Monat · Testphase  –  Später: €${later}`;
+  return `€${price} / Monat`;
 }
 
 export function PlanCard({ tier, selected, recommended, onPress }: PlanCardProps) {
