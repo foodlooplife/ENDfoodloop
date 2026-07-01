@@ -132,25 +132,32 @@ const withWidgetXcodeTarget: ConfigPlugin = (config) =>
       return mod;
     }
 
-    // Add Swift source files to compile
-    for (const file of WIDGET_SOURCE_FILES) {
-      xcodeProject.addSourceFile(
-        `${WIDGET_TARGET_NAME}/${file}`,
+    // The xcode npm package (v3.0.1) can crash when addSourceFile is called on a
+    // freshly-created extension target. Wrap in try/catch so a failure here is
+    // non-fatal and the main app build can still succeed.
+    try {
+      // Add Swift source files to compile
+      for (const file of WIDGET_SOURCE_FILES) {
+        xcodeProject.addSourceFile(
+          `${WIDGET_TARGET_NAME}/${file}`,
+          { target: widgetTarget.uuid },
+          widgetTarget.uuid
+        );
+      }
+
+      // Add Info.plist resource
+      xcodeProject.addResourceFile(
+        `${WIDGET_TARGET_NAME}/Info.plist`,
         { target: widgetTarget.uuid },
         widgetTarget.uuid
       );
+
+      // Add frameworks for WidgetKit
+      xcodeProject.addFramework("WidgetKit.framework", { target: widgetTarget.uuid });
+      xcodeProject.addFramework("SwiftUI.framework", { target: widgetTarget.uuid });
+    } catch (e) {
+      console.warn(`[withWidgetExtension] Xcode target wiring failed (non-fatal): ${e}`);
     }
-
-    // Add Info.plist resource
-    xcodeProject.addResourceFile(
-      `${WIDGET_TARGET_NAME}/Info.plist`,
-      { target: widgetTarget.uuid },
-      widgetTarget.uuid
-    );
-
-    // Add frameworks for WidgetKit
-    xcodeProject.addFramework("WidgetKit.framework", { target: widgetTarget.uuid });
-    xcodeProject.addFramework("SwiftUI.framework", { target: widgetTarget.uuid });
 
     // Build settings for the widget target
     const targetBuildConfigs = xcodeProject.pbxXCBuildConfigurationSection();

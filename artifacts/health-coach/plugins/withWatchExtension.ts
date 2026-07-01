@@ -172,25 +172,33 @@ const withWatchXcodeTarget: ConfigPlugin = (config) =>
       return mod;
     }
 
-    for (const file of WATCH_SOURCE_FILES) {
-      xcodeProject.addSourceFile(
-        `${WATCH_TARGET_NAME}/${file}`,
+    // The xcode npm package (v3.0.1) can crash when addSourceFile is called on a
+    // freshly-created extension target whose main group UUID doesn't yet exist in
+    // the PBXVariantGroup section. Wrap all xcode mutations in try/catch so that
+    // a failure here only skips Watch target wiring instead of aborting prebuild.
+    try {
+      for (const file of WATCH_SOURCE_FILES) {
+        xcodeProject.addSourceFile(
+          `${WATCH_TARGET_NAME}/${file}`,
+          { target: watchTarget.uuid },
+          watchTarget.uuid
+        );
+      }
+
+      xcodeProject.addResourceFile(
+        `${WATCH_TARGET_NAME}/Info.plist`,
         { target: watchTarget.uuid },
         watchTarget.uuid
       );
+
+      // watchOS requires WatchKit + SwiftUI + ClockKit + WatchConnectivity
+      xcodeProject.addFramework("WatchKit.framework", { target: watchTarget.uuid });
+      xcodeProject.addFramework("SwiftUI.framework", { target: watchTarget.uuid });
+      xcodeProject.addFramework("ClockKit.framework", { target: watchTarget.uuid });
+      xcodeProject.addFramework("WatchConnectivity.framework", { target: watchTarget.uuid });
+    } catch (e) {
+      console.warn(`[withWatchExtension] Xcode target wiring failed (non-fatal): ${e}`);
     }
-
-    xcodeProject.addResourceFile(
-      `${WATCH_TARGET_NAME}/Info.plist`,
-      { target: watchTarget.uuid },
-      watchTarget.uuid
-    );
-
-    // watchOS requires WatchKit + SwiftUI + ClockKit + WatchConnectivity
-    xcodeProject.addFramework("WatchKit.framework", { target: watchTarget.uuid });
-    xcodeProject.addFramework("SwiftUI.framework", { target: watchTarget.uuid });
-    xcodeProject.addFramework("ClockKit.framework", { target: watchTarget.uuid });
-    xcodeProject.addFramework("WatchConnectivity.framework", { target: watchTarget.uuid });
 
     // Build settings for the Watch target
     const targetBuildConfigs = xcodeProject.pbxXCBuildConfigurationSection();
