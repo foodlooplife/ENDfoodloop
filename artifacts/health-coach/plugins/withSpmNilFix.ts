@@ -93,27 +93,20 @@ const withSpmNilFix: ConfigPlugin = (config) => {
         return modConfig;
       }
 
-      const postInstallBlock = `
-${MARKER}
-# Ensures the ClerkExpo Swift module (from ClerkGoogleSignIn vendored xcframework)
-# is resolvable by all pod targets. spm.rb skips this when the pod has no Pods
-# project target (vendored framework), so we do it unconditionally here.
-post_install do |installer|
-  installer.pods_project.targets.each do |target|
-    target.build_configurations.each do |config|
-      config.build_settings['SWIFT_INCLUDE_PATHS'] ||= ['$(inherited)']
-      spm_path = '\${SYMROOT}/\${CONFIGURATION}\${EFFECTIVE_PLATFORM_NAME}/'
-      unless config.build_settings['SWIFT_INCLUDE_PATHS'].include?(spm_path)
-        config.build_settings['SWIFT_INCLUDE_PATHS'] << spm_path
-      end
-    end
-  end
-end
-`;
+      // CocoaPods only allows ONE post_install block. We must inject INTO the
+      // existing block that react_native_post_install lives in, not add a second one.
+      // We find the closing of the react_native_post_install() call and insert after it.
+      const INJECT_AFTER = "    )\n  end\nend";
+      if (!podfile.includes(INJECT_AFTER)) {
+        console.warn("[withSpmNilFix] Could not find post_install injection point — skipping Podfile patch");
+        return modConfig;
+      }
 
-      podfile = podfile + postInstallBlock;
+      const injection = `    )\n    ${MARKER}\n    # Ensures ClerkExpo module is findable; spm.rb skips vendored-framework targets.\n    installer.pods_project.targets.each do |t|\n      t.build_configurations.each do |c|\n        c.build_settings['SWIFT_INCLUDE_PATHS'] ||= ['$(inherited)']\n        sp = '\${SYMROOT}/\${CONFIGURATION}\${EFFECTIVE_PLATFORM_NAME}/'\n        c.build_settings['SWIFT_INCLUDE_PATHS'] << sp unless c.build_settings['SWIFT_INCLUDE_PATHS'].include?(sp)\n      end\n    end\n  end\nend`;
+
+      podfile = podfile.replace(INJECT_AFTER, injection);
       fs.writeFileSync(podfilePath, podfile, "utf-8");
-      console.log("[withSpmNilFix] Podfile patched: SWIFT_INCLUDE_PATHS added to all pod targets");
+      console.log("[withSpmNilFix] Podfile patched: SWIFT_INCLUDE_PATHS injected into existing post_install block");
       return modConfig;
     },
   ]);
