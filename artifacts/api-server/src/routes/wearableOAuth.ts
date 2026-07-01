@@ -484,7 +484,7 @@ function errorPage(message: string, reason?: StateFailureReason): string {
  * GET /health/oauth/url?provider=oura
  * Auth required — resolves req.dbUser before the handler.
  */
-router.get("/oauth/url", requireAuth, async (req, res) => {
+router.get("/oauth/url", requireAuth, requireConsent("wearable_sync"), async (req, res) => {
   const provider = typeof req.query.provider === "string" ? req.query.provider : "";
   if (!isWearableProvider(provider)) {
     res.status(400).json({ error: "unsupported_provider", message: `Unsupported wearable provider: ${provider}` });
@@ -600,6 +600,31 @@ router.get("/oauth/callback", async (req, res) => {
     return;
   }
   const { userId, provider } = stateResult.payload;
+
+  // Re-check consent at callback time — the user may have revoked it after the
+  // OAuth URL was issued. This closes the race-condition bypass window.
+  const syncOk = await hasConsent(userId, "wearable_sync");
+  if (!syncOk) {
+    (req.log ?? logger).warn(
+      { provider, userId: redactUserId(userId) },
+      "wearable oauth callback blocked: wearable_sync consent revoked",
+    );
+    res.status(403).send(errorPage("Wearable-Sync-Einwilligung wurde widerrufen. Bitte erneut in den Datenschutzeinstellungen aktivieren."));
+    return;
+  }
+  // CGM providers additionally require clinical_data consent.
+  if (provider === "dexcom" || provider === "abbott") {
+    const clinicalOk = await hasConsent(userId, "clinical_data");
+    if (!clinicalOk) {
+      (req.log ?? logger).warn(
+        { provider, userId: redactUserId(userId) },
+        "wearable oauth callback blocked: clinical_data consent revoked",
+      );
+      res.status(403).send(errorPage("Klinische Daten-Einwilligung wurde widerrufen. Bitte erneut in den Datenschutzeinstellungen aktivieren."));
+      return;
+    }
+  }
+
   const origin = serverOrigin(req);
   const callbackUrl = `${origin}/api/health/oauth/callback`;
 
@@ -688,6 +713,18 @@ router.get("/oauth/demo-connect", async (req, res) => {
   }
 
   const { userId, provider } = stateResult.payload;
+
+  // Re-check consent at import time — the user may have revoked it after the
+  // demo URL was issued.
+  const syncOk = await hasConsent(userId, "wearable_sync");
+  if (!syncOk) {
+    (req.log ?? logger).warn(
+      { provider, userId: redactUserId(userId) },
+      "wearable oauth demo-connect blocked: wearable_sync consent revoked",
+    );
+    res.status(403).send(errorPage("Wearable-Sync-Einwilligung wurde widerrufen. Bitte erneut in den Datenschutzeinstellungen aktivieren."));
+    return;
+  }
 
   try {
     const grantedPermissions = demoPermissionsFor(provider);

@@ -2,6 +2,8 @@ import { Router, type IRouter } from "express";
 import { and, eq, isNotNull } from "drizzle-orm";
 import { db, partnerApplicationsTable } from "@workspace/db";
 import { logger } from "../lib/logger";
+import { requireAuth } from "../lib/auth";
+import { requireConsent } from "../lib/consent";
 
 const router: IRouter = Router();
 
@@ -173,11 +175,10 @@ function cityCoords(city: string): { lat: number; lng: number } {
 }
 
 // GET /api/connect/partners
-// Public — no auth required (same pattern as /maps and /nutrition).
-// Returns approved partners whose profiles are complete (profileCompletedAt set).
-// The app merges these with its local demo partners and falls back gracefully if
-// the server is unavailable.
-router.get("/partners", async (_req, res) => {
+// Consent-gated on partner_recommendations (block F). Users who have not
+// granted this consent receive 403 and the app falls back to its local demo
+// partners. Auth is required so the consent check has a userId.
+router.get("/partners", requireAuth, requireConsent("partner_recommendations"), async (_req, res) => {
   try {
     const rows = await db
       .select()
