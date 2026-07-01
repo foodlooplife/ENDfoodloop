@@ -32,14 +32,23 @@ import {
 } from "./types";
 
 // ---------- productProvider ----------
+
+/** Live catalog populated by useShopProducts once the API responds. */
+let _apiCatalog: Product[] | null = null;
+
+/** Called by useShopProducts when a successful API response arrives. */
+export function setCatalogCache(products: Product[]): void {
+  _apiCatalog = products;
+}
+
 export const localProductProvider: ProductProvider = {
   id: "local-demo",
   name: "FoodLoop Demo-Katalog",
-  list: () => demoProducts,
+  list: () => _apiCatalog ?? demoProducts,
 };
 
 export function getProduct(id: string): Product | undefined {
-  return localProductProvider.list().find((p) => p.id === id);
+  return (_apiCatalog ?? demoProducts).find((p) => p.id === id);
 }
 
 // ---------- recommendation ----------

@@ -13,6 +13,7 @@ import type {
   ProductTierAccess,
 } from "@/lib/types";
 import { demoProducts } from "@/lib/demoData";
+import { setCatalogCache } from "@/lib/shopServices";
 
 const API_BASE = (process.env["EXPO_PUBLIC_API_BASE_URL"] ?? "").replace(/\/$/, "");
 
@@ -99,7 +100,10 @@ export function useShopProducts(pillar?: string): UseShopProductsResult {
 
         const json = (await res.json()) as { products: Record<string, unknown>[] };
         const products = json.products.map(toProduct);
-        if (!cancelled) setResult({ status: "ok", products });
+        if (!cancelled) {
+          setCatalogCache(products);
+          setResult({ status: "ok", products });
+        }
       } catch {
         if (!cancelled) setResult({ status: "error", products: demoProducts });
       }

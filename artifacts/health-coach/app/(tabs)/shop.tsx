@@ -38,10 +38,11 @@ import {
 import { showToast } from "@/components/StatusToast";
 import { SectionHeader, withAlpha } from "@/components/ui";
 import {
-  demoProducts,
   shopBundles,
   useFoodLoop,
 } from "@/context/FoodLoopContext";
+import { useShopProducts } from "@/hooks/useShopProducts";
+import { demoProducts } from "@/lib/demoData";
 import { useColors } from "@/hooks/useColors";
 import { shopPersonalizationConsentGranted } from "@/lib/consentGates";
 import { getActiveRefillReminders } from "@/lib/refillEngine";
@@ -288,6 +289,10 @@ export default function ShopScreen() {
     requestShopItem,
     withdrawShopRequest,
   } = useFoodLoop();
+  const shopProductsResult = useShopProducts();
+  const catalogProducts =
+    shopProductsResult.status === "loading" ? demoProducts : shopProductsResult.products;
+
   const [cartOpen, setCartOpen] = useState(false);
   const [consentSheetOpen, setConsentSheetOpen] = useState(false);
   const [activeCat, setActiveCat] = useState<ProductCategory | "all">("all");
@@ -315,18 +320,18 @@ export default function ShopScreen() {
   );
 
   const catProducts = useMemo(() => {
-    const list = demoProducts.filter((p) =>
+    const list = catalogProducts.filter((p) =>
       activeCat === "all" ? true : p.category === activeCat,
     );
     return [...list].sort((a, b) => {
       if (a.placeholder !== b.placeholder) return a.placeholder ? 1 : -1;
       return score.pillars[a.pillar].score - score.pillars[b.pillar].score;
     });
-  }, [activeCat, score]);
+  }, [activeCat, score, catalogProducts]);
 
   const refillReminders = useMemo(
-    () => getActiveRefillReminders({ purchases, products: demoProducts, todayDate: today.date }),
-    [purchases, today.date],
+    () => getActiveRefillReminders({ purchases, products: catalogProducts, todayDate: today.date }),
+    [purchases, today.date, catalogProducts],
   );
 
   const topPad = Platform.OS === "web" ? 20 : insets.top;
