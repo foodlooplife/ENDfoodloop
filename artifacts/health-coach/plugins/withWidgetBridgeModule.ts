@@ -80,8 +80,18 @@ const withBridgeSourcesInTarget: ConfigPlugin = (config) =>
       return mod;
     }
 
-    // Add source files
+    // Add source files — only if they were actually copied into ios/<ProjectName>/ first.
+    const xcodeProjectPath = (xcodeProject as { filepath?: string }).filepath ?? "";
+    const iosDir = path.dirname(path.dirname(xcodeProjectPath));
+    const dstDir = path.join(iosDir, projectName);
+
+    let anyFileAdded = false;
     for (const filename of [SWIFT_FILENAME, OBJC_FILENAME]) {
+      const dstFile = path.join(dstDir, filename);
+      if (!fs.existsSync(dstFile)) {
+        console.warn(`[withWidgetBridgeModule] Skipping ${filename} — not present in ${dstDir}`);
+        continue;
+      }
       const relPath = `${projectName}/${filename}`;
       const sources = xcodeProject.pbxSourcesBuildPhaseObj(mainTargetUuid);
       if (sources) {
@@ -91,11 +101,14 @@ const withBridgeSourcesInTarget: ConfigPlugin = (config) =>
         if (alreadyAdded) continue;
       }
       xcodeProject.addSourceFile(relPath, { target: mainTargetUuid }, mainTargetUuid);
+      anyFileAdded = true;
     }
 
-    // Add WatchConnectivity framework to the main iPhone app target
-    // (required for WidgetBridgeModule.swift which imports WatchConnectivity)
-    xcodeProject.addFramework("WatchConnectivity.framework", { target: mainTargetUuid });
+    // Only link WatchConnectivity if we actually added WidgetBridgeModule.swift
+    // (the framework import lives in that file).
+    if (anyFileAdded) {
+      xcodeProject.addFramework("WatchConnectivity.framework", { target: mainTargetUuid });
+    }
 
     return mod;
   });

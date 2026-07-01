@@ -113,8 +113,18 @@ const withARKitXcodeTarget: ConfigPlugin = (config) =>
       return mod;
     }
 
-    // Add all native source files to compile sources
+    // Add all native source files to compile sources — only if the file was
+    // actually copied into the ios/<ProjectName>/ directory first.
+    const xcodeProjectPath = (xcodeProject as { filepath?: string }).filepath ?? "";
+    const iosDir = path.dirname(path.dirname(xcodeProjectPath));
+    const dstDir = path.join(iosDir, projectName);
+
     for (const filename of NATIVE_FILES) {
+      const dstFile = path.join(dstDir, filename);
+      if (!fs.existsSync(dstFile)) {
+        console.warn(`[withARKitFaceScan] Skipping ${filename} — not present in ${dstDir}`);
+        continue;
+      }
       const relPath = `${projectName}/${filename}`;
       const sources = xcodeProject.pbxSourcesBuildPhaseObj(mainTargetUuid);
       if (sources) {
