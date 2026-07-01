@@ -60,6 +60,7 @@ import { coachRole as resolveCoachRole } from "@/lib/coach";
 import { buildScoreSeries } from "@/lib/scoreEngine";
 import { aiProcessingConsentGranted, CONSENT_BLOCK_IDS } from "@/lib/consentGates";
 import { CoachChip, CoachMessage } from "@/lib/types";
+import { buildLoopHintLine, computeActiveLoops } from "@/lib/loopEngine";
 
 const FREE_COACH_LIMIT = 3;
 
@@ -179,6 +180,8 @@ export default function CoachScreen() {
     demoMode,
     healthProfile,
     toggleConsent,
+    loopSuggestions,
+    fuelIntakes,
   } = useFoodLoop();
 
   /** Free-tier daily limit (bypassed in demo mode). */
@@ -198,13 +201,16 @@ export default function CoachScreen() {
   const entry = React.useMemo(() => {
     const now = new Date();
     const weekScores = buildScoreSeries(history, 7).map((s) => s.total);
+    const activeLoops = computeActiveLoops(loopSuggestions, fuelIntakes, today.date);
+    const loopHint = buildLoopHintLine(activeLoops) ?? undefined;
     return coachContextEntry(score, coachRole, {
       hour: now.getHours(),
       weekday: now.getDay(),
       weekScores,
+      loopHint,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [score, coachRole, history]);
+  }, [score, coachRole, history, loopSuggestions, fuelIntakes, today.date]);
   const { intent, productId, partnerId, protocolId, q } = useLocalSearchParams<{ intent?: string; productId?: string; partnerId?: string; protocolId?: string; q?: string }>();
 
   // Build a compact, read-only rehab snapshot for the Coach when an active

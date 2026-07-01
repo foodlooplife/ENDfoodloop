@@ -1610,7 +1610,7 @@ const KIND_TITLE: Record<CoachContextKind, string> = {
 export function coachContextEntry(
   score: ScoreResult,
   roleId: CoachRoleId,
-  opts: { hour: number; weekday: number; weekScores?: number[] },
+  opts: { hour: number; weekday: number; weekScores?: number[]; loopHint?: string },
 ): CoachContextEntry {
   const kind = pickContextKind(opts.hour, opts.weekday);
   const role = coachRole(roleId);
@@ -1708,6 +1708,13 @@ export function coachContextEntry(
         chips: [CHIP.toScore, CHIP.adjust],
       };
     }
+  }
+
+  if (opts.loopHint) {
+    body = {
+      ...body,
+      text: body.text + "\n\n" + opts.loopHint,
+    };
   }
 
   return {

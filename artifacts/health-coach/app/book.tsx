@@ -17,6 +17,7 @@ import { useAuth } from "@clerk/expo";
 import { tapFeedback } from "@/components/ui";
 import { demoPartners, useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
+import { buildBookingLoopSuggestion, pillarLabel } from "@/lib/loopEngine";
 import {
   addEventToCalendar,
   calendarOutcomeMessage,
@@ -68,7 +69,7 @@ export default function BookScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const { partnerId, sessionId } = useLocalSearchParams<{ partnerId: string; sessionId: string }>();
-  const { addBooking } = useFoodLoop();
+  const { addBooking, addLoopSuggestion, loopSuggestions } = useFoodLoop();
   const { getToken } = useAuth();
 
   const [confirmed, setConfirmed] = useState(false);
@@ -248,6 +249,41 @@ export default function BookScreen() {
           <Text style={[styles.calMsg, { color: c.tertiary }]}>{calMsg}</Text>
         ) : null}
 
+        {/* Loop-Vorschlag: Buchung im Pillar verfolgen */}
+        {(() => {
+          if (!partner || !session) return null;
+          const partnerData = demoPartners.find((p) => p.id === partner.id);
+          const pillar = partnerData?.pillar ?? "move";
+          const suggestion = buildBookingLoopSuggestion({
+            bookingId: `${partner.id}_${session.id}`,
+            sessionTitle: session.title,
+            partner: partner.name,
+            pillar,
+            dateISO: sessionDateISO(session.dayOffset),
+          });
+          const alreadyAdded = loopSuggestions.some((s) => s.id === suggestion.id);
+          if (alreadyAdded) return null;
+          return (
+            <Pressable
+              onPress={() => {
+                tapFeedback();
+                addLoopSuggestion(suggestion);
+                router.push(`/pillar/${pillar}?tab=track` as never);
+              }}
+              style={[styles.loopCta, { borderColor: c.border, backgroundColor: c.surface }]}
+            >
+              <Feather name="activity" size={15} color={c.secondary} />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.loopCtaTxt, { color: c.ink }]}>Im {pillarLabel(pillar)} verfolgen</Text>
+                <Text style={[styles.loopCtaSub, { color: c.tertiary }]}>
+                  Session im Pillar erfassen — Coach erkennt aktive Loops
+                </Text>
+              </View>
+              <Feather name="chevron-right" size={16} color={c.tertiary} />
+            </Pressable>
+          );
+        })()}
+
         <Pressable onPress={() => router.dismissTo("/(tabs)/discover" as never)} style={{ marginTop: 14 }}>
           <Text style={{ fontFamily: "Inter_500Medium", fontSize: 14, color: c.secondary }}>Fertig</Text>
         </Pressable>
@@ -417,4 +453,16 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     flex: 1,
   },
+  loopCta: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginTop: 12,
+  },
+  loopCtaTxt: { fontFamily: "Inter_600SemiBold", fontSize: 14 },
+  loopCtaSub: { fontFamily: "Inter_400Regular", fontSize: 12, marginTop: 2 },
 });

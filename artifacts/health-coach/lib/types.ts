@@ -1356,6 +1356,30 @@ export interface PillarProtocolCompletion {
   at: number;
 }
 
+// ---------- Pillar Loop Suggestions (Shop/Booking → Track) ----------
+
+/**
+ * A pending or activated tracking suggestion created when the user buys a
+ * product or books a session. Stored in FoodLoopContext, persisted to
+ * AsyncStorage. NEVER affects the score — purely motivational scaffolding.
+ */
+export interface PillarLoopSuggestion {
+  id: string;
+  /** Whether this came from a shop checkout or a Connect booking. */
+  source: "shop" | "booking";
+  /** productId or bookingId that created this suggestion. */
+  refId: string;
+  /** Human-readable label, e.g. "Magnesium" or "Yoga bei Flow Studio". */
+  label: string;
+  pillar: PillarKey;
+  /** supplement = daily logging in Fuel track; session = one-off session log. */
+  trackingType: "supplement" | "session";
+  /** ISO date the suggestion was created. */
+  dateISO: string;
+  /** Unix ms timestamp when the user tapped "Aktivieren". Undefined = pending. */
+  activatedAt?: number;
+}
+
 // ---------- Lab Timeline (visueller Gesundheits-Verlauf) ----------
 
 /** Grouping for the Lab Timeline cards. */

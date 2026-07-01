@@ -28,6 +28,8 @@ import { getProduct } from "@/lib/shopServices";
 import { getActiveRefillReminders } from "@/lib/refillEngine";
 import { demoProducts } from "@/context/FoodLoopContext";
 import { enqueueOrder, flushPendingOrders } from "@/lib/orderSyncQueue";
+import { buildLoopSuggestionsFromOrder, pillarLabel } from "@/lib/loopEngine";
+import type { PillarKey } from "@/lib/types";
 
 const API_BASE = (process.env["EXPO_PUBLIC_API_BASE_URL"] ?? "").replace(/\/$/, "");
 
@@ -114,7 +116,7 @@ export default function CheckoutConfirmationScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<Params>();
-  const { cart, checkout, purchases, today } = useFoodLoop();
+  const { cart, checkout, purchases, today, addLoopSuggestion, loopSuggestions } = useFoodLoop();
   const { getToken } = useAuth();
   const reduced = useReducedMotion();
   const checkedOut = useRef(false);
@@ -335,6 +337,58 @@ export default function CheckoutConfirmationScreen() {
           </Animated.View>
         ) : null}
 
+        {/* Score-Feedback-Kreislauf: loop activation CTAs */}
+        {orderedProducts.length > 0 ? (() => {
+          const loopable = buildLoopSuggestionsFromOrder(
+            orderedProducts
+              .filter((x): x is { product: NonNullable<typeof x.product>; qty: number } => x.product != null)
+              .map(({ product }) => ({
+                id: product.id,
+                name: product.name,
+                pillar: product.pillar as PillarKey,
+                isService: false,
+              })),
+            today.date,
+          ).filter((s) => !loopSuggestions.some((ex) => ex.id === s.id));
+          if (loopable.length === 0) return null;
+          return (
+            <Animated.View entering={FadeInDown.delay(660).duration(380)}>
+              <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border }]}>
+                <Text style={[styles.cardTitle, { color: c.ink }]}>Im Pillar verfolgen</Text>
+                <Text style={[styles.loopIntro, { color: c.secondary }]}>
+                  Verknüpfe deine Bestellung direkt mit dem Tracking — der Coach erkennt aktive Loops.
+                </Text>
+                {loopable.map((s) => (
+                  <Pressable
+                    key={s.id}
+                    onPress={() => {
+                      tapFeedback();
+                      addLoopSuggestion(s);
+                      router.push(`/pillar/${s.pillar}?tab=track` as never);
+                    }}
+                    style={({ pressed }) => [
+                      styles.loopBtn,
+                      { borderColor: c.border },
+                      pressed && { opacity: 0.7 },
+                    ]}
+                  >
+                    <View style={styles.loopBtnLeft}>
+                      <Feather name="activity" size={14} color={c.secondary} />
+                      <View>
+                        <Text style={[styles.loopBtnName, { color: c.ink }]}>{s.label}</Text>
+                        <Text style={[styles.loopBtnPillar, { color: c.tertiary }]}>
+                          {pillarLabel(s.pillar)} · {s.trackingType === "supplement" ? "täglich loggen" : "Session erfassen"}
+                        </Text>
+                      </View>
+                    </View>
+                    <Feather name="chevron-right" size={16} color={c.tertiary} />
+                  </Pressable>
+                ))}
+              </View>
+            </Animated.View>
+          );
+        })() : null}
+
         {/* Privacy note */}
         <Animated.View entering={FadeInDown.delay(700).duration(380)}>
           <View
@@ -551,4 +605,16 @@ const styles = StyleSheet.create({
   },
   ctaTxt: { fontFamily: "Inter_600SemiBold", fontSize: 16, color: "#fff" },
   secondaryBtn: { fontFamily: "Inter_500Medium", fontSize: 14, textAlign: "center", paddingBottom: 4 },
+  loopIntro: { fontFamily: "Inter_400Regular", fontSize: 13, lineHeight: 18, marginBottom: 4 },
+  loopBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 11,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 10,
+  },
+  loopBtnLeft: { flexDirection: "row", alignItems: "center", gap: 10, flex: 1 },
+  loopBtnName: { fontFamily: "Inter_600SemiBold", fontSize: 14 },
+  loopBtnPillar: { fontFamily: "Inter_400Regular", fontSize: 12, marginTop: 1 },
 });

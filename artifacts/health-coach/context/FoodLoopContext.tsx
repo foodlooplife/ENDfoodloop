@@ -146,6 +146,7 @@ import {
   MatchFeedback,
   PartnerSuggestion,
   PillarKey,
+  PillarLoopSuggestion,
   PillarProtocolCompletion,
   PlanAction,
   ProductRecommendation,
@@ -498,6 +499,16 @@ interface FoodLoopState {
    * The score is never affected — it is always recomputed deterministically.
    */
   applyServerSnapshot: (payload: unknown) => void;
+
+  // ---- Score-Feedback-Kreislauf (Shop & Bookings → Track) --------------------
+  /** Pending + activated tracking suggestions from shop orders and bookings. */
+  loopSuggestions: PillarLoopSuggestion[];
+  /** Add a new loop suggestion (idempotent: same id is ignored). */
+  addLoopSuggestion: (s: PillarLoopSuggestion) => void;
+  /** Mark a suggestion as activated (sets activatedAt timestamp). */
+  activateLoopSuggestion: (id: string) => void;
+  /** Permanently dismiss a loop suggestion. */
+  dismissLoopSuggestion: (id: string) => void;
 }
 
 const FoodLoopContext = createContext<FoodLoopState | null>(null);
@@ -576,6 +587,7 @@ interface Persisted {
   resilienzStartDate: string | null;
   seenGuidance?: string[];
   reminderTime?: string;
+  loopSuggestions?: PillarLoopSuggestion[];
 }
 
 // München city centre — fallback used for the Connect map, partner data, and
@@ -647,6 +659,9 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     Record<string, string>
   >({});
   const [resilienzStartDate, setResilienzStartDate] = useState<string | null>(null);
+
+  // ---- Score-Feedback-Kreislauf ----------------------------------------------
+  const [loopSuggestions, setLoopSuggestions] = useState<PillarLoopSuggestion[]>([]);
 
   // ---- Guidance System --------------------------------------------------------
   const [seenGuidance, setSeenGuidance] = useState<string[]>([]);
@@ -1244,6 +1259,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           // New guidance IDs (added in later releases) start as unseen for all users.
           if (p.seenGuidance?.length) setSeenGuidance(p.seenGuidance);
           if (p.reminderTime) setReminderTimeState(p.reminderTime);
+          if (p.loopSuggestions?.length) setLoopSuggestions(p.loopSuggestions);
         } catch {
           // ignore corrupt cache — keep defaults
         }
@@ -1600,6 +1616,42 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       setFuelIntakes((prev) => {
         const next = prev.filter((x) => x.id !== id);
         persist({ fuelIntakes: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  const addLoopSuggestion = useCallback(
+    (s: PillarLoopSuggestion) => {
+      setLoopSuggestions((prev) => {
+        if (prev.some((x) => x.id === s.id)) return prev;
+        const next = [...prev, s];
+        persist({ loopSuggestions: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  const activateLoopSuggestion = useCallback(
+    (id: string) => {
+      setLoopSuggestions((prev) => {
+        const next = prev.map((s) =>
+          s.id === id ? { ...s, activatedAt: Date.now() } : s,
+        );
+        persist({ loopSuggestions: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  const dismissLoopSuggestion = useCallback(
+    (id: string) => {
+      setLoopSuggestions((prev) => {
+        const next = prev.filter((s) => s.id !== id);
+        persist({ loopSuggestions: next });
         return next;
       });
     },
@@ -3511,6 +3563,10 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     requestWeatherLocation: userLocationState.useDeviceLocation,
     lastPersistAt,
     applyServerSnapshot,
+    loopSuggestions,
+    addLoopSuggestion,
+    activateLoopSuggestion,
+    dismissLoopSuggestion,
   };
 
   return (

@@ -175,6 +175,7 @@ import {
   WorkoutSession,
 } from "@/lib/types";
 import { toWeatherContext } from "@/lib/weatherUtils";
+import { computeActiveLoops, pillarLabel } from "@/lib/loopEngine";
 
 const VALID: PillarKey[] = ["recover", "move", "fuel", "mind"];
 
@@ -379,6 +380,7 @@ export default function PillarDetailScreen() {
 
             {tab === "track" && (
               <View style={{ gap: 12, marginTop: 16 }}>
+                <LoopSuggestionCards pillarKey={pk} />
                 {pk === "recover" && <RecoverFeatures view="track" today={today} history={history} recoverScore={pillar.score} />}
                 {pk === "move" && <MoveFeatures view="track" today={today} history={history} recoverScore={score.pillars.recover.score} />}
                 {pk === "fuel" && <FuelFeatures view="track" today={today} history={history} score={score} />}
@@ -434,6 +436,89 @@ export default function PillarDetailScreen() {
         </View>
       ) : null}
     </>
+  );
+}
+
+// ============================================================
+// Score-Feedback-Kreislauf: loop suggestion cards (top of Track tab)
+// ============================================================
+function LoopSuggestionCards({ pillarKey }: { pillarKey: PillarKey }) {
+  const c = useColors();
+  const {
+    loopSuggestions,
+    activateLoopSuggestion,
+    dismissLoopSuggestion,
+    addFuelIntake,
+    fuelIntakes,
+    today,
+  } = useFoodLoop();
+
+  const pending = loopSuggestions.filter(
+    (s) => s.pillar === pillarKey && s.activatedAt === undefined,
+  );
+  const activeLoops = computeActiveLoops(
+    loopSuggestions.filter((s) => s.pillar === pillarKey),
+    fuelIntakes,
+    today.date,
+  );
+
+  if (pending.length === 0 && activeLoops.length === 0) return null;
+
+  return (
+    <View style={{ gap: 8 }}>
+      {activeLoops.map((loop) => (
+        <View
+          key={loop.suggestion.id}
+          style={[styles.loopActiveCard, { backgroundColor: c.surfaceSunken, borderColor: c.border }]}
+        >
+          <Feather name="zap" size={14} color={c.ink} />
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.loopActiveTitle, { color: c.ink }]}>
+              Loop aktiv: {loop.suggestion.label}
+            </Text>
+            <Text style={[styles.loopActiveSub, { color: c.secondary }]}>
+              {loop.streak} Tag{loop.streak === 1 ? "" : "e"} in Folge — weiter so!
+            </Text>
+          </View>
+        </View>
+      ))}
+      {pending.map((s) => (
+        <View
+          key={s.id}
+          style={[styles.loopCard, { backgroundColor: c.surface, borderColor: c.border }]}
+        >
+          <View style={styles.loopCardHeader}>
+            <View style={styles.loopCardLeft}>
+              <Feather name="activity" size={14} color={c.secondary} />
+              <View>
+                <Text style={[styles.loopCardTitle, { color: c.ink }]}>{s.label}</Text>
+                <Text style={[styles.loopCardSub, { color: c.tertiary }]}>
+                  {pillarLabel(s.pillar)} · {s.source === "shop" ? "Aus deiner Bestellung" : "Aus deiner Buchung"}
+                </Text>
+              </View>
+            </View>
+            <Pressable onPress={() => dismissLoopSuggestion(s.id)} hitSlop={10}>
+              <Feather name="x" size={16} color={c.tertiary} />
+            </Pressable>
+          </View>
+          <Pressable
+            onPress={() => {
+              tapFeedback();
+              activateLoopSuggestion(s.id);
+              if (s.trackingType === "supplement") {
+                addFuelIntake({ kind: "supplement", label: s.label, amount: 1 });
+              }
+            }}
+            style={[styles.loopCardCta, { backgroundColor: c.ink }]}
+          >
+            <Text style={styles.loopCardCtaTxt}>
+              {s.trackingType === "supplement" ? "Heute geloggt — Loop starten" : "Session erfassen"}
+            </Text>
+            <Feather name="check" size={14} color="#fff" />
+          </Pressable>
+        </View>
+      ))}
+    </View>
   );
 }
 
@@ -5975,6 +6060,35 @@ function FavoriteTweakSheet({
 
 
 const styles = StyleSheet.create({
+  loopActiveCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    padding: 12,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  loopActiveTitle: { fontFamily: "Inter_600SemiBold", fontSize: 13.5 },
+  loopActiveSub: { fontFamily: "Inter_400Regular", fontSize: 12, marginTop: 1 },
+  loopCard: {
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 14,
+    gap: 12,
+  },
+  loopCardHeader: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between" },
+  loopCardLeft: { flexDirection: "row", alignItems: "center", gap: 10, flex: 1 },
+  loopCardTitle: { fontFamily: "Inter_600SemiBold", fontSize: 14 },
+  loopCardSub: { fontFamily: "Inter_400Regular", fontSize: 12, marginTop: 1 },
+  loopCardCta: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: 12,
+  },
+  loopCardCtaTxt: { fontFamily: "Inter_600SemiBold", fontSize: 13.5, color: "#fff" },
   overviewHero: {
     borderRadius: 24,
     padding: 20,
