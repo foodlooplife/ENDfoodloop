@@ -1489,4 +1489,56 @@ router.get("/running-analytics", async (req, res) => {
   res.json(GetAdminRunningAnalyticsResponse.parse(payload));
 });
 
+// ---------------------------------------------------------------------------
+// DB Explorer (admin-only, read-only)
+// ---------------------------------------------------------------------------
+
+const ALLOWED_TABLES = new Set([
+  "_migrations", "admin_partner_notes", "app_state_snapshots", "article_reads",
+  "article_saves", "article_settings", "articles", "audit_log",
+  "clinical_lab_entries", "community_comments", "community_follows",
+  "community_posts", "community_reactions", "community_reports", "consents",
+  "content_reports", "daily_health_summary", "feature_flags",
+  "health_connections", "health_metrics", "llm_usage_log",
+  "partner_applications", "partner_events", "partner_recommendations",
+  "privacy_requests", "purchases", "push_tokens", "raw_health_data",
+  "recommendations", "reward_triggers", "scores", "users",
+  "wrapped_snapshots",
+]);
+
+router.get("/db/tables", async (_req, res) => {
+  const rows = await db.execute(sql`
+    SELECT
+      t.table_name,
+      (SELECT COUNT(*) FROM information_schema.columns c
+       WHERE c.table_name = t.table_name AND c.table_schema = 'public') AS col_count,
+      s.n_live_tup AS row_estimate
+    FROM information_schema.tables t
+    LEFT JOIN pg_stat_user_tables s ON s.relname = t.table_name
+    WHERE t.table_schema = 'public' AND t.table_type = 'BASE TABLE'
+    ORDER BY t.table_name
+  `);
+  res.json({ tables: rows.rows });
+});
+
+router.get("/db/tables/:table", async (req, res) => {
+  const { table } = req.params;
+  if (!table || !ALLOWED_TABLES.has(table)) {
+    res.status(400).json({ error: "unknown_table" });
+    return;
+  }
+  const limitRaw = parseInt(String(req.query["limit"] ?? "50"), 10);
+  const limit = Math.min(Math.max(1, isNaN(limitRaw) ? 50 : limitRaw), 200);
+  const offsetRaw = parseInt(String(req.query["offset"] ?? "0"), 10);
+  const offset = Math.max(0, isNaN(offsetRaw) ? 0 : offsetRaw);
+
+  const [rowsResult, countResult] = await Promise.all([
+    db.execute(sql.raw(`SELECT * FROM "${table}" ORDER BY 1 DESC LIMIT ${limit} OFFSET ${offset}`)),
+    db.execute(sql.raw(`SELECT COUNT(*) AS total FROM "${table}"`)),
+  ]);
+
+  const total = Number((countResult.rows[0] as { total: string } | undefined)?.total ?? 0);
+  res.json({ table, total, limit, offset, rows: rowsResult.rows });
+});
+
 export default router;

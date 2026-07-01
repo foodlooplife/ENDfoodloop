@@ -14,6 +14,7 @@ import {
   DollarSign,
   BookOpen,
   Activity,
+  Database,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
@@ -32,6 +33,7 @@ const NAV_ITEMS = [
   { href: "/costs", label: "Betriebskosten", icon: DollarSign },
   { href: "/articles", label: "Artikel", icon: BookOpen },
   { href: "/running", label: "Lauf-Analytics", icon: Activity },
+  { href: "/database", label: "Datenbank", icon: Database },
 ];
 
 export function AdminLayout({
