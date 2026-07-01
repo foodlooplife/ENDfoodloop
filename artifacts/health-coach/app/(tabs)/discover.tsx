@@ -505,7 +505,19 @@ function FeedTab({ posts, tab, store, displayName, showToast, bottomPad, onPartn
   const { score, shopRecommendations } = useFoodLoop();
   const [partnerCat, setPartnerCat] = useState<"Alle" | PartnerCategory>("Alle");
 
-  // Today's article for the flywheel card — tries the API /today endpoint, falls back to seed.
+  // Weakest pillar — derived deterministically from score.
+  const weakestPillarKey = useMemo(() => {
+    if (!score) return null;
+    const entries = Object.entries(score.pillars) as Array<[string, { score: number }]>;
+    if (entries.length === 0) return null;
+    return entries.reduce(
+      (worst, [key, val]) =>
+        val.score < (score.pillars[worst as keyof typeof score.pillars]?.score ?? 100) ? key : worst,
+      entries[0]![0],
+    );
+  }, [score]);
+
+  // Flywheel article — fetched from DB via API keyed to the weakest pillar.
   const [flywheelArticle, setFlywheelArticle] = useState<{
     id: string;
     title: string;
@@ -513,11 +525,14 @@ function FeedTab({ posts, tab, store, displayName, showToast, bottomPad, onPartn
   } | null>(null);
 
   useEffect(() => {
-    if (tab !== "foryou") return;
+    if (tab !== "foryou" || !weakestPillarKey) return;
     const BASE_URL = (process.env["EXPO_PUBLIC_API_BASE_URL"] ?? "").replace(/\/$/, "");
+    setFlywheelArticle(null);
     void (async () => {
       try {
-        const res = await fetch(`${BASE_URL}/api/articles/today`, { signal: AbortSignal.timeout(4000) });
+        const res = await fetch(`${BASE_URL}/api/articles/today?pillar=${weakestPillarKey}`, {
+          signal: AbortSignal.timeout(4000),
+        });
         if (res.ok) {
           const data = (await res.json()) as Record<string, unknown>;
           if (data?.id && data?.title) {
@@ -526,11 +541,22 @@ function FeedTab({ posts, tab, store, displayName, showToast, bottomPad, onPartn
               title: data.title as string,
               readingTimeMin: (data.readingTimeMin as number | undefined) ?? 5,
             });
+            return;
           }
         }
       } catch { /* falls back to seed article in render */ }
+      // Seed fallback — pillar-matched
+      const PILLAR_CATEGORY: Record<string, string> = {
+        recover: "Regeneration",
+        mind: "Stress",
+        move: "Schlaf",
+        fuel: "Regeneration",
+      };
+      const targetCat = PILLAR_CATEGORY[weakestPillarKey] ?? "Regeneration";
+      const seed = SEED_ARTICLES.find((a) => a.category === targetCat) ?? SEED_ARTICLES[0]!;
+      setFlywheelArticle({ id: seed.id, title: seed.title, readingTimeMin: seed.readingTimeMin });
     })();
-  }, [tab]);
+  }, [tab, weakestPillarKey]);
 
   const fallbackScore = (score ?? {
     total: 0, pillarScores: {}, drivers: [], confidence: 0, category: "Low",
@@ -562,32 +588,25 @@ function FeedTab({ posts, tab, store, displayName, showToast, bottomPad, onPartn
       ListHeaderComponent={
         <View>
           {/* Für dich heute — combined article+product card, only in foryou tab */}
-          {tab === "foryou" && score && (() => {
+          {tab === "foryou" && weakestPillarKey && (() => {
+            const meta = PILLAR_META[weakestPillarKey as keyof typeof PILLAR_META];
+            if (!meta) return null;
+            // Article: API-fetched pillar-keyed article (set in useEffect), seed while loading.
             const PILLAR_CATEGORY: Record<string, string> = {
               recover: "Regeneration",
               mind: "Stress",
               move: "Schlaf",
               fuel: "Regeneration",
             };
-            const pillarEntries = Object.entries(score.pillars) as Array<[string, { score: number }]>;
-            if (pillarEntries.length === 0) return null;
-            const weakestKey = pillarEntries.reduce(
-              (worst, [key, val]) =>
-                val.score < (score.pillars[worst as keyof typeof score.pillars]?.score ?? 100) ? key : worst,
-              pillarEntries[0]![0],
-            );
-            const meta = PILLAR_META[weakestKey as keyof typeof PILLAR_META];
-            if (!meta) return null;
-            const targetCategory = PILLAR_CATEGORY[weakestKey] ?? "Regeneration";
+            const targetCategory = PILLAR_CATEGORY[weakestPillarKey] ?? "Regeneration";
             const seedArticle = SEED_ARTICLES.find((a) => a.category === targetCategory) ?? SEED_ARTICLES[0]!;
-            // API article overrides seed when available (daily rotation from DB).
             const articleForCard = flywheelArticle ?? {
               id: seedArticle.id,
               title: seedArticle.title,
               readingTimeMin: seedArticle.readingTimeMin,
             };
             // Concrete matched product — first shop recommendation for the weakest pillar.
-            const matchedRec = shopRecommendations.find((r) => r.pillar === weakestKey)
+            const matchedRec = shopRecommendations.find((r) => r.pillar === weakestPillarKey)
               ?? shopRecommendations[0]
               ?? null;
             return (

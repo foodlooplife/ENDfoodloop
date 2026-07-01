@@ -196,31 +196,58 @@ export default function CoachScreen() {
     fuelIntakes,
   } = useFoodLoop();
 
-  // Seed article for chip injection — deterministically keyed to the weakest pillar.
-  const todayArticle = React.useMemo(() => {
+  // Weakest pillar — derived deterministically from score.
+  const weakestPillarKey = React.useMemo(() => {
+    if (!score) return null;
+    const entries = Object.entries(score.pillars) as Array<[string, { score: number }]>;
+    if (entries.length === 0) return null;
+    return entries.reduce(
+      (worst, [key, val]) =>
+        val.score < (score.pillars[worst as keyof typeof score.pillars]?.score ?? 100) ? key : worst,
+      entries[0]![0],
+    );
+  }, [score]);
+
+  // Today's article for chip injection — fetched from DB via API keyed to weakest pillar.
+  const [todayArticle, setTodayArticle] = React.useState<{
+    id: string;
+    title: string;
+    category: string;
+  } | null>(null);
+
+  React.useEffect(() => {
     const PILLAR_CATEGORY: Record<string, string> = {
       recover: "Regeneration",
       mind: "Stress",
       move: "Schlaf",
       fuel: "Regeneration",
     };
-    if (score) {
-      const pillarEntries = Object.entries(score.pillars) as Array<[string, { score: number }]>;
-      if (pillarEntries.length > 0) {
-        const weakestKey = pillarEntries.reduce(
-          (worst, [key, val]) =>
-            val.score < (score.pillars[worst as keyof typeof score.pillars]?.score ?? 100) ? key : worst,
-          pillarEntries[0]![0],
-        );
-        const targetCategory = PILLAR_CATEGORY[weakestKey] ?? "Regeneration";
-        const today = new Date().toISOString().split("T")[0] as string;
-        const matched = SEED_ARTICLES.find((a) => a.category === targetCategory);
-        if (matched) return { id: matched.id, title: matched.title, category: matched.category };
-      }
-    }
-    const a = getTodaySeedArticle();
-    return { id: a.id, title: a.title, category: a.category };
-  }, [score]);
+    const pillar = weakestPillarKey ?? "recover";
+    const BASE_URL = (process.env["EXPO_PUBLIC_API_BASE_URL"] ?? "").replace(/\/$/, "");
+    void (async () => {
+      try {
+        const res = await fetch(`${BASE_URL}/api/articles/today?pillar=${pillar}`, {
+          signal: AbortSignal.timeout(4000),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as Record<string, unknown>;
+          if (data?.id && data?.title) {
+            setTodayArticle({
+              id: data.id as string,
+              title: data.title as string,
+              category: (data.category as string | undefined) ?? "Regeneration",
+            });
+            return;
+          }
+        }
+      } catch { /* fall through to seed */ }
+      // Seed fallback — same pillar-category mapping
+      const targetCategory = PILLAR_CATEGORY[pillar] ?? "Regeneration";
+      const matched = SEED_ARTICLES.find((a) => a.category === targetCategory);
+      const seed = matched ?? getTodaySeedArticle();
+      setTodayArticle({ id: seed.id, title: seed.title, category: seed.category });
+    })();
+  }, [weakestPillarKey]);
 
   /** Free-tier weekly limit (bypassed in demo mode). */
   const thisWeek = isoWeekKey(today.date);

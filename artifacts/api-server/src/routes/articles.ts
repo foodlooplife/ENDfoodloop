@@ -277,8 +277,47 @@ router.post("/generate-today", async (req: Request, res: Response) => {
 
 // ── Public: today's article ──────────────────────────────────────────────────
 
+// Maps a pillar key to the primary article category used in daily_articles.
+const PILLAR_TO_CATEGORY: Record<string, string> = {
+  recover: "Regeneration",
+  mind: "Stress",
+  move: "Training",
+  fuel: "Ernährung",
+};
+
 router.get("/today", tryAuth, async (req: Request, res: Response) => {
   const dateStr = todayDateStr();
+  const { pillar } = req.query as Record<string, string | undefined>;
+  const targetCategory = pillar ? PILLAR_TO_CATEGORY[pillar] : undefined;
+
+  // When a pillar is requested: try today's article in that category, fall back
+  // to the most-recent published article in that category, then seed.
+  if (targetCategory) {
+    const pillarRows = await db
+      .select()
+      .from(articlesTable)
+      .where(and(eq(articlesTable.category, targetCategory), eq(articlesTable.status, "published")))
+      .orderBy(desc(articlesTable.date))
+      .limit(1);
+
+    if (pillarRows.length > 0) {
+      res.json({ ...pillarRows[0]!, disclaimer: ARTICLE_DISCLAIMER });
+      return;
+    }
+
+    // No DB article for this pillar — return pillar-matched seed
+    const dayOfYear = Math.floor(
+      (Date.now() - new Date(new Date().getFullYear(), 0, 0).getTime()) / 86400000,
+    );
+    const pillarSeeds = SEED_ARTICLES_JSON.filter(
+      (s: { category?: string }) => s.category === targetCategory,
+    );
+    const seed = pillarSeeds.length > 0
+      ? pillarSeeds[dayOfYear % pillarSeeds.length]
+      : getSeedForDate(dateStr);
+    res.json({ ...seed, date: dateStr, disclaimer: ARTICLE_DISCLAIMER });
+    return;
+  }
 
   const rows = await db
     .select()
