@@ -44,8 +44,17 @@ export function summaryToDayMetrics(s: DailyHealthSummary): DayMetrics {
   const proteinTarget = 120;
   const calorieTarget = 2200;
 
+  // Orval coerces ISO date strings to Date objects when it deserialises API
+  // responses, so s.date may arrive as a Date at runtime even though the type
+  // says string. Normalise unconditionally so the score engine always receives
+  // a plain YYYY-MM-DD string regardless of which call path reached us.
+  const dateStr =
+    s.date instanceof Date
+      ? s.date.toISOString().slice(0, 10)
+      : s.date;
+
   return {
-    date: s.date,
+    date: dateStr,
     // Recover (from wearable)
     hrv: num(s.avgHrv, 55),
     restingHR: num(s.restingHr, 60),

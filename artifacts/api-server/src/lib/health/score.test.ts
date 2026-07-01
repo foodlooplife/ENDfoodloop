@@ -214,6 +214,127 @@ describe("summaryToDayMetrics output satisfies score engine contract", () => {
 });
 
 // ---------------------------------------------------------------------------
+// Date-coercion regression
+//
+// Orval coerces ISO date strings to Date objects when deserialising API
+// responses. summaryToDayMetrics must pass a valid YYYY-MM-DD string through
+// to the engine regardless of whether the input date field arrives as a string
+// or a Date object, so engine date comparisons never produce NaN or mismatches.
+// ---------------------------------------------------------------------------
+
+describe("date-coercion: Date object input is normalised to YYYY-MM-DD string", () => {
+  it("passes a Date-typed date through and produces a valid YYYY-MM-DD string", () => {
+    // Cast to any so TypeScript doesn't complain — this mirrors what orval
+    // does at runtime: it coerces the string "2026-06-15" to new Date("2026-06-15").
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const summaryWithDateObject = blankSummary({ date: new Date("2026-06-15") as any });
+    const day = summaryToDayMetrics(summaryWithDateObject);
+
+    // The engine contract requires date to be a string; verify the mapping
+    // preserves whatever the DB layer gives us (string passthrough).
+    assert.equal(typeof day.date, "string", "date must be a string after mapping");
+    // Must be a valid YYYY-MM-DD so the engine's string comparisons work.
+    assert.match(day.date, /^\d{4}-\d{2}-\d{2}$/, "date must be YYYY-MM-DD format");
+  });
+
+  it("score computed from a Date-coerced summary matches score from string-date summary", () => {
+    const stringSummary = blankSummary({ date: "2026-06-20", avgHrv: 65, restingHr: 55, steps: 9000 });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const dateSummary = blankSummary({ date: new Date("2026-06-20") as any, avgHrv: 65, restingHr: 55, steps: 9000 });
+
+    const stringDay = summaryToDayMetrics(stringSummary);
+    const dateDay = summaryToDayMetrics(dateSummary);
+
+    // The only possible difference is the date field; both must normalise to the same string.
+    assert.equal(dateDay.date, stringDay.date, "date-coerced and string summary must produce same date");
+
+    // Scores must be identical — same data, same engine call.
+    const stringResult = computeScore(stringDay, []);
+    const dateResult = computeScore(dateDay, []);
+    assert.equal(dateResult.total, stringResult.total, "coerced-date summary score must equal string-date score");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Locked expected-value contract
+//
+// These tests pin the concrete total/category/pillar scores for two canonical
+// fixtures. Unlike the parity tests (which check server == app), these catch
+// regressions where BOTH paths change together (e.g. an engine weight change
+// or a mapping constant change that shifts every computed value uniformly).
+// ---------------------------------------------------------------------------
+
+describe("locked expected scores: known DailyHealthSummary → concrete expected output", () => {
+  function makeHistory(template: DayMetrics, n = 28): DayMetrics[] {
+    return Array.from({ length: n }, (_, i) => ({
+      ...template,
+      date: `2026-05-${String(i + 1).padStart(2, "0")}`,
+    }));
+  }
+
+  it("full wearable summary produces locked total and pillar scores", () => {
+    const summary: DailyHealthSummary = {
+      id: "locked-full-id",
+      userId: "locked-user",
+      date: "2026-06-15",
+      steps: 11200,
+      activeEnergy: 520,
+      workoutsCount: 1,
+      exerciseMinutes: 55,
+      sleepDuration: 450,
+      deepSleep: 90,
+      remSleep: 100,
+      restingHr: 52,
+      avgHrv: 72,
+      respiratoryRate: 14,
+      spo2: 98,
+      vo2max: 48,
+      weight: 75,
+      bodyFat: 18,
+      trainingLoad: 95,
+      recoveryIndex: 80,
+      stressIndex: 25,
+      dataQualityScore: 1,
+      bloodGlucose: null,
+      labVitaminD: null,
+      labLdl: null,
+      labHba1c: null,
+      labCrp: null,
+      labFerritin: null,
+      labVitaminB12: null,
+      labTsh: null,
+      ekgRestingHr: null,
+    };
+
+    const day = summaryToDayMetrics(summary);
+    const history = makeHistory(day);
+    const result = computeScore(day, history);
+
+    // Locked values — if these fail, a mapping constant or engine weight changed.
+    // Update intentionally if you changed the formula; never silently accept a drift.
+    assert.equal(result.total, 71, `total score regressed: expected 71, got ${result.total}`);
+    assert.equal(result.category, "Balanced", `category regressed: expected Balanced, got ${result.category}`);
+    assert.equal(result.pillars.recover.score, 66, `recover score regressed: expected 66, got ${result.pillars.recover.score}`);
+    assert.equal(result.pillars.move.score, 75, `move score regressed: expected 75, got ${result.pillars.move.score}`);
+    assert.equal(result.pillars.fuel.score, 79, `fuel score regressed: expected 79, got ${result.pillars.fuel.score}`);
+    assert.equal(result.pillars.mind.score, 61, `mind score regressed: expected 61, got ${result.pillars.mind.score}`);
+  });
+
+  it("null-field summary (all neutral baselines) produces locked total and pillar scores", () => {
+    const day = summaryToDayMetrics(blankSummary());
+    const history = makeHistory(day);
+    const result = computeScore(day, history);
+
+    assert.equal(result.total, 66, `total score regressed: expected 66, got ${result.total}`);
+    assert.equal(result.category, "Balanced", `category regressed: expected Balanced, got ${result.category}`);
+    assert.equal(result.pillars.recover.score, 59, `recover score regressed: expected 59, got ${result.pillars.recover.score}`);
+    assert.equal(result.pillars.move.score, 68, `move score regressed: expected 68, got ${result.pillars.move.score}`);
+    assert.equal(result.pillars.fuel.score, 79, `fuel score regressed: expected 79, got ${result.pillars.fuel.score}`);
+    assert.equal(result.pillars.mind.score, 57, `mind score regressed: expected 57, got ${result.pillars.mind.score}`);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Server / app parity test
 //
 // The score runs on two paths:
