@@ -1,0 +1,35 @@
+SCOPE: Only modify the "Gescanntes Produkt" (Scanned Product) modal/component used after a barcode scan in the Fuel/meal-logging flow. Do not modify other parts of the app, other modals, the camera/photo-AI flow, or any unrelated components.
+
+GOAL: Improve clarity and flexibility of portion input for barcode-scanned products from Open Food Facts.
+
+CHANGES:
+
+1. Reference basis label:
+   - Add a small, persistent badge/label near the nutrition values that always reads "Werte pro 100g" (or "per 100g" if the source data is per-100g — check the OFF response field 'nutriment_data_per' to confirm and display dynamically, e.g. per 100g vs per serving).
+   - This label must remain visible regardless of which input mode below is active, so the user always understands the baseline.
+
+2. Three portion input modes (user can switch between them via a segmented control or tabs):
+   
+   a) MULTIPLIER MODE (existing, keep as-is): current +/- stepper showing "0.25x" etc., calculated against the 100g baseline.
+   
+   b) GRAM INPUT MODE (new): a numeric input field where the user can type or use +/- steppers to enter an exact gram amount (e.g., "30 g"). All macro/kcal values recalculate live as (entered_grams / 100) * per_100g_values.
+   
+   c) QUICK-SELECT MODE (new, conditional): only shown if the Open Food Facts response contains discrete unit/serving data (check fields like 'serving_size', 'serving_quantity', 'quantity' with count patterns like "5 x 30g", or 'product_quantity'). If such data exists, parse it and show tappable chips like "1 Stück (30g)", "2 Stück (60g)" etc. up to the total pack count. Tapping a chip sets the gram amount and auto-computes nutrition values. If no such structured data is available, hide this mode entirely (do not show empty state).
+   
+   Default to Quick-Select mode if available, otherwise default to Multiplier mode (current behavior).
+
+3. Product image:
+   - Check the OFF API response for 'image_front_url' or 'image_url' field.
+   - If present, display it as a small thumbnail (rounded corners, ~80x80px) next to the product name at the top of the card.
+   - If absent, show no placeholder image — just omit it gracefully (no broken image icon).
+
+4. All three modes must feed into the SAME underlying gram-amount state variable, so switching modes never loses or resets the current portion — e.g., if the user picked "1 Stück (30g)" in Quick-Select, then switches to Gram Input mode, the field should show "30" pre-filled, not reset to default.
+
+5. The final logged entry (on "+") should always store: absolute grams consumed, and computed kcal/protein/carbs/fat based on that gram amount — never store the raw multiplier or chip label alone.
+
+CONSTRAINTS:
+- Do not change the "Nächsten Barcode scannen" button or its behavior.
+- Do not change the Nutri-Score badge display.
+- Do not alter API calls to Open Food Facts beyond reading the additional fields mentioned above (image, serving/quantity data) — no new endpoints.
+- Keep existing color scheme, fonts, and spacing conventions used elsewhere in the app.
+- Handle missing/malformed OFF data gracefully (e.g., missing image, missing serving info) without breaking the UI.
