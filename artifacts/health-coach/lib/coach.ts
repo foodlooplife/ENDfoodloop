@@ -482,7 +482,7 @@ export function dailySummary(score: ScoreResult, life?: LifeScoreResult | null):
   if (life) {
     if (allSubsStrong(life)) {
       text +=
-        " — Alle drei Life-Score-Säulen stark (≥ 70): Consistency, Social und Lifestyle auf einem guten Niveau. Weiter so.";
+        " — Alle drei Life-Score-Säulen stark (≥ 70) — Consistency, Social und Lifestyle auf einem guten Niveau. Weiter so.";
     } else {
       const nudge = weakSubScoreNudge(life);
       if (nudge) text += ` — ${nudge}`;
@@ -580,7 +580,7 @@ function subScoreReply(sub: SubScore): CoachResponse {
       "",
       tip,
       "",
-      "Diese Komponente verändert deinen Biological Score nicht direkt — sie fließt als Begleit-Score in deinen Gesamtverlauf ein.",
+      "Diese Verhaltens-Komponente verändert deinen Biological Score nicht direkt — sie zeigt dein Verhaltensmuster.",
     ]
       .filter((l, i, a) => l !== "" || (a[i - 1] !== "" && a[i - 1] !== undefined))
       .join("\n"),

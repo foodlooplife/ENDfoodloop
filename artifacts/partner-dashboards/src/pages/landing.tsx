@@ -1,63 +1,350 @@
 import { Link } from "wouter";
-import { partnerRoles } from "@/lib/data";
-import { Building2, Dumbbell, Footprints, HeartPulse, ShieldCheck, ArrowRight } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  BarChart3,
+  CalendarCheck,
+  CheckCircle,
+  ChevronRight,
+  Globe,
+  Handshake,
+  TrendingUp,
+  Users,
+  Zap,
+} from "lucide-react";
 
-const ICONS: Record<string, React.ElementType> = {
-  Dumbbell,
-  Footprints,
-  Building2,
-  ShieldCheck,
-  HeartPulse,
-};
+const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+const BENEFITS = [
+  {
+    icon: Users,
+    title: "Direkte Reichweite",
+    body: "Erscheine gezielt für FoodLoop-Nutzer, deren Biological Score genau dein Angebot braucht — kein Streuverlust, nur relevante Leads.",
+  },
+  {
+    icon: BarChart3,
+    title: "Echtzeit-Analytics",
+    body: "Anonymisierte Aggregat-Daten zeigen dir, wie gut dein Angebot zu den Gesundheitszielen deiner Kunden passt — datenschutzkonform.",
+  },
+  {
+    icon: CalendarCheck,
+    title: "Direkte Buchungen",
+    body: "Nimm Buchungsanfragen direkt über die App entgegen. Kein Drittanbieter, keine versteckten Gebühren.",
+  },
+];
+
+const STEPS = [
+  { num: 1, title: "Bewerben", body: "Fülle den Bewerbungs-Wizard aus — dauert ca. 5 Minuten." },
+  { num: 2, title: "Prüfung", body: "Unser Team prüft deine Unterlagen innerhalb von 3–5 Werktagen." },
+  { num: 3, title: "Profil einrichten", body: "Richte Logo, Fotos, Services und Öffnungszeiten ein." },
+  { num: 4, title: "Nutzer gewinnen", body: "Werde automatisch passenden FoodLoop-Nutzern empfohlen." },
+];
+
+const CATEGORIES = [
+  { label: "Fitnessstudio", emoji: "🏋️" },
+  { label: "Run Club", emoji: "🏃" },
+  { label: "Physio / Reha", emoji: "🦴" },
+  { label: "Ernährungsberatung", emoji: "🥗" },
+  { label: "Personal Coaching", emoji: "🎯" },
+  { label: "Recovery Studio", emoji: "🧊" },
+  { label: "Labor / Diagnostik", emoji: "🔬" },
+  { label: "Yoga / Meditation", emoji: "🧘" },
+  { label: "Sportmedizin", emoji: "⚕️" },
+  { label: "Supplement-Marke", emoji: "💊" },
+  { label: "Food-Marke", emoji: "🥙" },
+  { label: "Corporate Wellness", emoji: "🏢" },
+];
+
+const TESTIMONIALS = [
+  {
+    name: "Moritz K.",
+    role: "Inhaber, Prime Fitness München",
+    quote:
+      "Seit der FoodLoop-Partnerschaft haben wir 40 % mehr qualifizierte Neuanmeldungen — und die Absprungquote ist deutlich gesunken.",
+  },
+  {
+    name: "Jana M.",
+    role: "Gründerin, IsarLauf Run Club",
+    quote:
+      "Unsere Events sind jetzt immer ausgebucht. Der Loop-Match-Algorithmus bringt uns Läufer, die wirklich zu uns passen.",
+  },
+  {
+    name: "Dr. Tobias R.",
+    role: "Leiter, Isar Reha Zentrum",
+    quote:
+      "Wir erreichen Patienten schon in der Aufbauphase — bevor sie in schlechte Gewohnheiten zurückfallen.",
+  },
+];
 
 export default function Landing() {
   return (
-    <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6">
-      <div className="max-w-3xl w-full space-y-8">
-        <div className="text-center space-y-4">
-          <h1 className="text-4xl font-semibold tracking-tight text-foreground">FoodLoop Partner</h1>
-          <p className="text-lg text-muted-foreground max-w-xl mx-auto">
-            Wählen Sie ein Demo-Dashboard aus, um die B2B-Ansicht der FoodLoop Super App zu erleben. Alle Daten sind anonymisiert und aggregiert.
-          </p>
-        </div>
+    <div className="min-h-screen bg-white text-black font-sans">
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {partnerRoles.map((role) => {
-            const Icon = ICONS[role.icon] || Building2;
-            return (
-              <Link key={role.id} href={`/${role.id}`}>
-                <Card className="hover:border-foreground/50 transition-colors cursor-pointer group h-full">
-                  <CardHeader className="pb-4">
-                    <div className="flex justify-between items-start">
-                      <div className="p-2.5 bg-muted rounded-md group-hover:bg-foreground group-hover:text-background transition-colors">
-                        <Icon className="w-5 h-5" />
-                      </div>
-                      <ArrowRight className="w-5 h-5 text-muted-foreground opacity-0 group-hover:opacity-100 transition-all transform -translate-x-2 group-hover:translate-x-0" />
-                    </div>
-                    <CardTitle className="text-xl mt-4">{role.label}</CardTitle>
-                    <CardDescription className="text-sm font-medium text-foreground">{role.orgName}</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-sm text-muted-foreground">{role.tagline}</p>
-                  </CardContent>
-                </Card>
-              </Link>
-            );
-          })}
-        </div>
-
-        <div className="mt-10 pt-8 border-t border-border text-center">
-          <p className="text-sm text-muted-foreground mb-3">
-            Noch kein FoodLoop-Partner? Bewirb dich jetzt.
-          </p>
-          <Link href="/partner/apply">
-            <button className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-foreground text-background text-sm font-semibold hover:opacity-90 transition-opacity">
-              Partner werden →
-            </button>
+      {/* ─── Sticky header ──────────────────────────────────────────────── */}
+      <header className="sticky top-0 z-50 border-b border-gray-100 bg-white/90 backdrop-blur-md">
+        <div className="max-w-6xl mx-auto px-4 sm:px-8 h-14 flex items-center justify-between gap-4">
+          <Link href="/" className="flex items-center gap-2 hover:opacity-70 transition-opacity">
+            <img src={`${basePath}/logo.svg`} alt="FoodLoop" className="h-7 w-7" />
+            <span className="font-semibold text-lg tracking-tight">
+              FoodLoop <span className="font-normal text-gray-400">Partner</span>
+            </span>
           </Link>
+          <div className="flex items-center gap-3">
+            <Link
+              href="/sign-in"
+              className="hidden sm:inline-flex items-center text-sm text-gray-500 hover:text-black transition-colors"
+            >
+              Anmelden
+            </Link>
+            <Link
+              href="/partner/apply"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-black text-white text-sm font-semibold hover:bg-gray-800 transition-colors"
+            >
+              Jetzt bewerben
+              <ChevronRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
         </div>
-      </div>
+      </header>
+
+      {/* ─── Hero ───────────────────────────────────────────────────────── */}
+      <section className="bg-black text-white">
+        <div className="max-w-6xl mx-auto px-4 sm:px-8 pt-20 pb-24 text-center">
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-white/20 text-xs text-white/70 mb-8">
+            <Zap className="h-3.5 w-3.5" />
+            Deutschlands führendes Health-App-Netzwerk
+          </div>
+
+          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-tight mb-6">
+            Partner werden
+            <br />
+            <span className="text-white/60">bei FoodLoop</span>
+          </h1>
+
+          <p className="text-lg sm:text-xl text-white/70 max-w-2xl mx-auto mb-10 leading-relaxed">
+            Erreiche tausende gesundheitsbewusste Nutzer in deiner Stadt — algorithmisch auf ihre
+            Gesundheitsziele zugeschnitten. Kein Streuverlust.
+          </p>
+
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+            <Link
+              href="/partner/apply"
+              className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl bg-white text-black font-semibold text-base hover:bg-gray-100 transition-colors"
+            >
+              Jetzt Partner werden
+              <ChevronRight className="h-4 w-4" />
+            </Link>
+            <a
+              href="#wie-es-funktioniert"
+              className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl border border-white/20 text-white font-medium text-base hover:bg-white/10 transition-colors"
+            >
+              Mehr erfahren
+            </a>
+          </div>
+
+          {/* Stats bar */}
+          <div className="mt-16 grid grid-cols-2 sm:grid-cols-4 gap-6 border-t border-white/10 pt-12">
+            {[
+              { val: "2.400+", label: "Aktive Nutzer" },
+              { val: "12", label: "Partner-Kategorien" },
+              { val: "5", label: "Städte" },
+              { val: "3–5", label: "Tage Prüfzeit" },
+            ].map(({ val, label }) => (
+              <div key={label} className="text-center">
+                <div className="text-3xl font-bold mb-1">{val}</div>
+                <div className="text-sm text-white/50">{label}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ─── Benefits ────────────────────────────────────────────────────── */}
+      <section className="py-20 border-b border-gray-100">
+        <div className="max-w-6xl mx-auto px-4 sm:px-8">
+          <div className="text-center mb-14">
+            <p className="text-xs font-semibold tracking-widest text-gray-400 uppercase mb-3">Warum FoodLoop</p>
+            <h2 className="text-3xl font-bold tracking-tight">Drei Gründe, Partner zu werden</h2>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+            {BENEFITS.map(({ icon: Icon, title, body }) => (
+              <div key={title} className="rounded-2xl border border-gray-100 bg-white p-7 shadow-sm hover:shadow-md transition-shadow">
+                <div className="w-11 h-11 rounded-xl bg-black flex items-center justify-center mb-5">
+                  <Icon className="h-5 w-5 text-white" />
+                </div>
+                <h3 className="text-lg font-semibold mb-2">{title}</h3>
+                <p className="text-sm text-gray-500 leading-relaxed">{body}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ─── How it works ────────────────────────────────────────────────── */}
+      <section id="wie-es-funktioniert" className="py-20 bg-gray-50 border-b border-gray-100">
+        <div className="max-w-6xl mx-auto px-4 sm:px-8">
+          <div className="text-center mb-14">
+            <p className="text-xs font-semibold tracking-widest text-gray-400 uppercase mb-3">Ablauf</p>
+            <h2 className="text-3xl font-bold tracking-tight">In 4 Schritten zu deinem Profil</h2>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {STEPS.map(({ num, title, body }) => (
+              <div key={num} className="relative">
+                <div className="w-10 h-10 rounded-full border-2 border-black flex items-center justify-center font-bold text-sm mb-4">
+                  {num}
+                </div>
+                <h3 className="font-semibold mb-1">{title}</h3>
+                <p className="text-sm text-gray-500 leading-relaxed">{body}</p>
+                {num < 4 && (
+                  <div className="hidden lg:block absolute top-5 left-full w-full h-px bg-gray-200 -translate-x-1/2" />
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ─── Partner categories ──────────────────────────────────────────── */}
+      <section className="py-20 border-b border-gray-100">
+        <div className="max-w-6xl mx-auto px-4 sm:px-8">
+          <div className="text-center mb-14">
+            <p className="text-xs font-semibold tracking-widest text-gray-400 uppercase mb-3">Kategorien</p>
+            <h2 className="text-3xl font-bold tracking-tight">Für wen ist FoodLoop Partner?</h2>
+            <p className="text-gray-500 mt-3 max-w-xl mx-auto">
+              Von Studios über Diagnostik-Labs bis hin zu Food-Brands — wir akzeptieren alle seriösen
+              Gesundheits- und Wellness-Anbieter.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+            {CATEGORIES.map(({ label, emoji }) => (
+              <div
+                key={label}
+                className="flex items-center gap-3 px-4 py-3 rounded-xl border border-gray-100 bg-white hover:border-gray-300 transition-colors cursor-default"
+              >
+                <span className="text-xl">{emoji}</span>
+                <span className="text-sm font-medium text-gray-800">{label}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ─── Testimonials ────────────────────────────────────────────────── */}
+      <section className="py-20 bg-gray-50 border-b border-gray-100">
+        <div className="max-w-6xl mx-auto px-4 sm:px-8">
+          <div className="text-center mb-14">
+            <p className="text-xs font-semibold tracking-widest text-gray-400 uppercase mb-3">Stimmen</p>
+            <h2 className="text-3xl font-bold tracking-tight">Was Partner sagen</h2>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+            {TESTIMONIALS.map(({ name, role, quote }) => (
+              <div key={name} className="rounded-2xl border border-gray-200 bg-white p-7 shadow-sm">
+                <div className="flex gap-0.5 mb-4">
+                  {Array.from({ length: 5 }).map((_, i) => (
+                    <span key={i} className="text-black text-sm">★</span>
+                  ))}
+                </div>
+                <p className="text-sm text-gray-700 leading-relaxed mb-5">&ldquo;{quote}&rdquo;</p>
+                <div>
+                  <div className="font-semibold text-sm">{name}</div>
+                  <div className="text-xs text-gray-400 mt-0.5">{role}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ─── What you get ────────────────────────────────────────────────── */}
+      <section className="py-20 border-b border-gray-100">
+        <div className="max-w-6xl mx-auto px-4 sm:px-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
+            <div>
+              <p className="text-xs font-semibold tracking-widest text-gray-400 uppercase mb-4">Inklusive</p>
+              <h2 className="text-3xl font-bold tracking-tight mb-6">Alles, was du brauchst</h2>
+              <ul className="space-y-3">
+                {[
+                  "Öffentliches Partner-Profil in der FoodLoop App",
+                  "Loop-Match-Algorithmus: automatische Nutzer-Empfehlungen",
+                  "Buchungsanfragen direkt über die App",
+                  "Anonymisierte Aggregate-Analytics",
+                  "Partner-Dashboard mit Echtzeit-Daten",
+                  "Onboarding-Support durch unser Team",
+                ].map((item) => (
+                  <li key={item} className="flex items-center gap-3 text-sm text-gray-700">
+                    <CheckCircle className="h-4 w-4 text-black shrink-0" />
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              {[
+                { icon: Globe, label: "Öffentliches Profil" },
+                { icon: TrendingUp, label: "Loop-Match Score" },
+                { icon: Users, label: "Nutzer-Analytics" },
+                { icon: Handshake, label: "Direktbuchungen" },
+              ].map(({ icon: Icon, label }) => (
+                <div key={label} className="rounded-2xl border border-gray-100 bg-white p-6 flex flex-col items-center gap-3 shadow-sm text-center">
+                  <div className="w-10 h-10 rounded-xl bg-gray-50 border border-gray-100 flex items-center justify-center">
+                    <Icon className="h-5 w-5 text-black" />
+                  </div>
+                  <span className="text-sm font-medium">{label}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ─── CTA Banner ──────────────────────────────────────────────────── */}
+      <section className="py-20 bg-black text-white">
+        <div className="max-w-2xl mx-auto px-4 sm:px-8 text-center">
+          <h2 className="text-3xl sm:text-4xl font-bold tracking-tight mb-4">
+            Bereit, Partner zu werden?
+          </h2>
+          <p className="text-white/60 text-lg mb-10">
+            Bewirb dich jetzt — kostenlos, unverbindlich, in 5 Minuten.
+          </p>
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+            <Link
+              href="/partner/apply"
+              className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl bg-white text-black font-semibold text-base hover:bg-gray-100 transition-colors"
+            >
+              Jetzt bewerben
+              <ChevronRight className="h-4 w-4" />
+            </Link>
+            <a
+              href="mailto:partner@foodloop.life"
+              className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl border border-white/20 text-white font-medium text-base hover:bg-white/10 transition-colors"
+            >
+              Fragen? Schreib uns
+            </a>
+          </div>
+        </div>
+      </section>
+
+      {/* ─── Footer / Demo dashboards ────────────────────────────────────── */}
+      <footer className="py-10 border-t border-gray-100">
+        <div className="max-w-6xl mx-auto px-4 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-gray-400">
+          <div className="flex items-center gap-2">
+            <img src={`${basePath}/logo.svg`} alt="" className="h-5 w-5 opacity-50" />
+            <span>© 2026 FoodLoop GmbH</span>
+          </div>
+          <div className="flex items-center gap-5">
+            <Link href="/partner/apply" className="hover:text-black transition-colors">
+              Partner werden
+            </Link>
+            <Link href="/partner/status" className="hover:text-black transition-colors">
+              Bewerbungsstatus
+            </Link>
+            <Link href="/sign-in" className="hover:text-black transition-colors">
+              Anmelden
+            </Link>
+            <Link href="/gym" className="hover:text-black transition-colors">
+              Demo-Dashboards
+            </Link>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }

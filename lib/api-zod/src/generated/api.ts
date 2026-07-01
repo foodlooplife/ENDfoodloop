@@ -422,6 +422,9 @@ export const submitPartnerApplicationBodyOfferDescriptionMin = 20;
 export const submitPartnerApplicationBodyOfferDescriptionMax = 2000;
 
 
+export const submitPartnerApplicationBodyAvailabilityItemDayOfWeekMin = 0;
+export const submitPartnerApplicationBodyAvailabilityItemDayOfWeekMax = 6;
+
 
 
 export const SubmitPartnerApplicationBody = zod.object({
@@ -444,7 +447,22 @@ export const SubmitPartnerApplicationBody = zod.object({
   "url": zod.string()
 })).optional(),
   "complianceAccepted": zod.literal(true),
-  "termsAccepted": zod.literal(true)
+  "termsAccepted": zod.literal(true),
+  "publicBio": zod.string().nullish(),
+  "logoUrl": zod.string().nullish(),
+  "photoUrls": zod.array(zod.string()).optional(),
+  "services": zod.array(zod.object({
+  "id": zod.string().describe('Client-assigned stable id (e.g. UUID or slug)'),
+  "name": zod.string().describe('Display name of the service (e.g. \"Personal Training 60 min\")'),
+  "description": zod.string().nullish().describe('Short description shown on the partner card'),
+  "durationMin": zod.number().nullish().describe('Session duration in minutes'),
+  "priceEur": zod.number().nullish().describe('Price in EUR (null = on request)')
+})).optional(),
+  "availability": zod.array(zod.object({
+  "dayOfWeek": zod.number().min(submitPartnerApplicationBodyAvailabilityItemDayOfWeekMin).max(submitPartnerApplicationBodyAvailabilityItemDayOfWeekMax).describe('ISO day of week (0 = Monday … 6 = Sunday)'),
+  "openTime": zod.string().describe('Opening time in HH:MM format (e.g. 07:00)'),
+  "closeTime": zod.string().describe('Closing time in HH:MM format (e.g. 21:00)')
+})).optional()
 })
 
 export const SubmitPartnerApplicationResponse = zod.object({
@@ -496,7 +514,8 @@ export const GetPartnerProfileResponse = zod.object({
   "closeTime": zod.string().describe('Closing time in HH:MM format (e.g. 21:00)')
 })).describe('Weekly availability windows'),
   "profileCompletedAt": zod.coerce.date().nullish().describe('Timestamp when the partner marked their profile as complete'),
-  "approvedAt": zod.coerce.date().nullish()
+  "approvedAt": zod.coerce.date().nullish(),
+  "published": zod.boolean().optional().describe('Whether the profile is publicly visible in the Connect tab')
 }).describe('Public-facing profile for an approved FoodLoop partner. Contains only the fields that are visible to users in the Connect tab.')
 
 
@@ -524,7 +543,8 @@ export const UpdatePartnerProfileBody = zod.object({
   "dayOfWeek": zod.number().min(updatePartnerProfileBodyAvailabilityItemDayOfWeekMin).max(updatePartnerProfileBodyAvailabilityItemDayOfWeekMax).describe('ISO day of week (0 = Monday … 6 = Sunday)'),
   "openTime": zod.string().describe('Opening time in HH:MM format (e.g. 07:00)'),
   "closeTime": zod.string().describe('Closing time in HH:MM format (e.g. 21:00)')
-})).optional()
+})).optional(),
+  "published": zod.boolean().optional().describe('Whether the partner profile is publicly visible in the Connect feed.')
 }).describe('Fields an approved partner can update on their public profile.')
 
 export const updatePartnerProfileResponseAvailabilityItemDayOfWeekMin = 0;
@@ -557,7 +577,8 @@ export const UpdatePartnerProfileResponse = zod.object({
   "closeTime": zod.string().describe('Closing time in HH:MM format (e.g. 21:00)')
 })).describe('Weekly availability windows'),
   "profileCompletedAt": zod.coerce.date().nullish().describe('Timestamp when the partner marked their profile as complete'),
-  "approvedAt": zod.coerce.date().nullish()
+  "approvedAt": zod.coerce.date().nullish(),
+  "published": zod.boolean().optional().describe('Whether the profile is publicly visible in the Connect tab')
 }).describe('Public-facing profile for an approved FoodLoop partner. Contains only the fields that are visible to users in the Connect tab.')
 
 

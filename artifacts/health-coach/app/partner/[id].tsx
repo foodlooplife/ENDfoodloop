@@ -1,7 +1,8 @@
 import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Linking,
   Modal,
@@ -29,6 +30,12 @@ import {
   partnerMatches,
   sessionDateLabel,
 } from "@/lib/loopMatch";
+import type { PartnerLocation, PartnerSession } from "@/lib/types";
+
+function connectApiBase(): string {
+  const domain = process.env.EXPO_PUBLIC_DOMAIN;
+  return domain ? `https://${domain}/api/connect` : "/api/connect";
+}
 
 const MISMATCH_REASONS = [
   "Zu weit weg",
@@ -45,7 +52,24 @@ export default function PartnerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { score, sendMatchFeedback } = useFoodLoop();
 
-  const partner = useMemo(() => demoPartners.find((p) => p.id === id), [id]);
+  const demoPartner = useMemo(() => demoPartners.find((p) => p.id === id), [id]);
+  const [livePartner, setLivePartner] = useState<PartnerLocation | null>(null);
+  const [liveLoading, setLiveLoading] = useState(false);
+
+  useEffect(() => {
+    if (!id || demoPartner) return;
+    // Fetch live partner data from the API for real (non-demo) IDs
+    setLiveLoading(true);
+    fetch(`${connectApiBase()}/partners/${id}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { partner?: PartnerLocation } | null) => {
+        if (data?.partner) setLivePartner(data.partner as PartnerLocation);
+      })
+      .catch(() => {})
+      .finally(() => setLiveLoading(false));
+  }, [id, demoPartner]);
+
+  const partner = demoPartner ?? livePartner;
   const factors = useMemo(() => loopFactors(score), [score]);
   const matches = partner ? partnerMatches(partner, score) : false;
 
@@ -60,6 +84,14 @@ export default function PartnerScreen() {
 
   const topPad = Platform.OS === "web" ? 20 : insets.top;
   const bottomPad = Platform.OS === "web" ? 34 : 0;
+
+  if (liveLoading && !partner) {
+    return (
+      <View style={[styles.center, { backgroundColor: c.background }]}>
+        <ActivityIndicator color={c.ink} />
+      </View>
+    );
+  }
 
   if (!partner) {
     return (
@@ -252,7 +284,7 @@ export default function PartnerScreen() {
         </View>
 
         <View style={{ gap: 12 }}>
-          {partner.sessions.map((s) => {
+          {partner.sessions.map((s: PartnerSession) => {
             const open = openSession === s.id;
             return (
               <View

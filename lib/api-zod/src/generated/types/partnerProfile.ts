@@ -33,4 +33,6 @@ export interface PartnerProfile {
   /** Timestamp when the partner marked their profile as complete */
   profileCompletedAt?: Date | null;
   approvedAt?: Date | null;
+  /** Whether the profile is publicly visible in the Connect tab */
+  published?: boolean;
 }

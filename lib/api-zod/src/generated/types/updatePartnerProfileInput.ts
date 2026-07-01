@@ -17,4 +17,6 @@ export interface UpdatePartnerProfileInput {
   publicBio?: string | null;
   services?: PartnerService[];
   availability?: PartnerAvailabilityWindow[];
+  /** Whether the partner profile is publicly visible in the Connect feed. */
+  published?: boolean;
 }

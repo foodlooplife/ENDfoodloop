@@ -366,6 +366,13 @@ const MIGRATIONS: Array<{ id: string; sql: string }> = [
         ON "shop_products" ("name", "brand");
     `,
   },
+  {
+    id: "0020_partner_profile_published",
+    sql: `
+      ALTER TABLE "partner_applications"
+        ADD COLUMN IF NOT EXISTS "profile_is_published" BOOLEAN NOT NULL DEFAULT false;
+    `,
+  },
 ];
 
 const BOOTSTRAP_SQL = `

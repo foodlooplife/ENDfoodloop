@@ -51,6 +51,7 @@ function toProfileResponse(app: PartnerApp) {
     publicBio: app.profilePublicBio ?? null,
     services,
     availability,
+    published: app.profileIsPublished ?? false,
     profileCompletedAt: app.profileCompletedAt?.toISOString() ?? null,
     approvedAt: app.approvedAt?.toISOString() ?? null,
   };
@@ -177,6 +178,9 @@ router.put("/profile", async (req, res) => {
   }
   if (body.availability !== undefined) {
     updateValues.profileAvailability = JSON.stringify(body.availability);
+  }
+  if (body.published !== undefined) {
+    updateValues.profileIsPublished = body.published;
   }
   if (!wasComplete && willBeComplete) {
     updateValues.profileCompletedAt = now;

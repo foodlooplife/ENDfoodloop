@@ -5,6 +5,8 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { PartnerAvailabilityWindow } from './partnerAvailabilityWindow';
+import type { PartnerService } from './partnerService';
 import type { SubmitPartnerInputDocumentsItem } from './submitPartnerInputDocumentsItem';
 import type { SubmitPartnerInputPartnerType } from './submitPartnerInputPartnerType';
 import type { SubmitPartnerInputSupportedPillarsItem } from './submitPartnerInputSupportedPillarsItem';
@@ -48,4 +50,9 @@ export interface SubmitPartnerInput {
   documents?: SubmitPartnerInputDocumentsItem[];
   complianceAccepted: true;
   termsAccepted: true;
+  publicBio?: string | null;
+  logoUrl?: string | null;
+  photoUrls?: string[];
+  services?: PartnerService[];
+  availability?: PartnerAvailabilityWindow[];
 }

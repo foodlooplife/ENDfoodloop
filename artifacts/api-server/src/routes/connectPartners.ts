@@ -186,6 +186,7 @@ router.get("/partners", requireAuth, requireConsent("partner_recommendations"), 
       .where(
         and(
           eq(partnerApplicationsTable.status, "approved"),
+          eq(partnerApplicationsTable.profileIsPublished, true),
           isNotNull(partnerApplicationsTable.profileCompletedAt),
         ),
       );
@@ -223,6 +224,61 @@ router.get("/partners", requireAuth, requireConsent("partner_recommendations"), 
   } catch (err) {
     logger.warn({ err }, "connect/partners query failed — returning empty list");
     res.json({ partners: [] });
+  }
+});
+
+// GET /api/connect/partners/:id — fetch a single published partner profile by ID.
+// Accepts both "live-<uuid>" (from app navigation) and raw "<uuid>".
+// No consent check — the user explicitly navigated to this profile.
+router.get("/partners/:id", requireAuth, async (req, res) => {
+  const rawId = (Array.isArray(req.params.id) ? req.params.id[0] : req.params.id) ?? "";
+  const uuid = rawId.startsWith("live-") ? rawId.slice(5) : rawId;
+  try {
+    const rows = await db
+      .select()
+      .from(partnerApplicationsTable)
+      .where(
+        and(
+          eq(partnerApplicationsTable.id, uuid),
+          eq(partnerApplicationsTable.status, "approved"),
+          eq(partnerApplicationsTable.profileIsPublished, true),
+          isNotNull(partnerApplicationsTable.profileCompletedAt),
+        ),
+      );
+    if (!rows[0]) {
+      res.status(404).json({ error: "not_found" });
+      return;
+    }
+    const r = rows[0];
+    const pillars = parseJsonArray<string>(r.supportedPillars);
+    const coords = cityCoords(r.city);
+    const services = parseJsonArray<RawService>(r.profileServices);
+    const windows = parseJsonArray<RawAvailabilityWindow>(r.profileAvailability);
+    res.json({
+      partner: {
+        id: `live-${r.id}`,
+        name: r.companyName,
+        category: partnerTypeToCategory(r.partnerType),
+        pillar: derivePillar(pillars, r.partnerType),
+        quality: 4.5,
+        distanceKm: 1.0,
+        lat: coords.lat,
+        lng: coords.lng,
+        city: r.city,
+        address: r.address ?? r.city,
+        bio: r.profilePublicBio!,
+        priceEuro: derivePriceEuro(services),
+        icon: partnerTypeToIcon(r.partnerType),
+        matchToday: true,
+        sessions: buildSessions(r.id, services, windows),
+        logoUrl: r.profileLogoUrl ?? null,
+        website: r.website ?? null,
+        profileCompletedAt: r.profileCompletedAt?.toISOString() ?? null,
+      },
+    });
+  } catch (err) {
+    logger.warn({ err }, "connect/partners/:id failed");
+    res.status(500).json({ error: "server_error" });
   }
 });
 

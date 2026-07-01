@@ -342,6 +342,11 @@ router.post("/apply", async (req, res) => {
       complianceAccepted: body.complianceAccepted,
       termsAccepted: body.termsAccepted,
       submittedAt: new Date(),
+      profilePublicBio: body.publicBio ?? null,
+      profileLogoUrl: body.logoUrl ?? null,
+      profilePhotoUrls: JSON.stringify(body.photoUrls ?? []),
+      profileServices: JSON.stringify(body.services ?? []),
+      profileAvailability: JSON.stringify(body.availability ?? []),
     })
     .returning();
 

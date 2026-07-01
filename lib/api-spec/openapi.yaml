@@ -5725,6 +5725,24 @@ components:
         termsAccepted:
           type: boolean
           enum: [true]
+        publicBio:
+          type: string
+          nullable: true
+        logoUrl:
+          type: string
+          nullable: true
+        photoUrls:
+          type: array
+          items:
+            type: string
+        services:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartnerService"
+        availability:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartnerAvailabilityWindow"
       required:
         - partnerType
         - companyName
@@ -5944,6 +5962,9 @@ components:
           type: string
           format: date-time
           nullable: true
+        published:
+          type: boolean
+          description: Whether the profile is publicly visible in the Connect tab
       required:
         - id
         - partnerType
@@ -5977,6 +5998,9 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PartnerAvailabilityWindow"
+        published:
+          type: boolean
+          description: Whether the partner profile is publicly visible in the Connect feed.
     StorageUploadRequestInput:
       type: object
       properties:

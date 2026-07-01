@@ -36,6 +36,7 @@ import { StoriesRow } from "@/components/connect/StoriesRow";
 import { EmptyState, tapFeedback } from "@/components/ui";
 import { PartnerProfileSheet } from "@/components/connect/PartnerProfileSheet";
 import { demoPartners, useFoodLoop } from "@/context/FoodLoopContext";
+import { getListPartnerRecommendationsQueryKey, useListPartnerRecommendations } from "@workspace/api-client-react";
 import {
   demoClubs,
   demoConnectEvents,
@@ -53,6 +54,7 @@ import {
   type ConnectEvent,
   type ConnectPost,
   type PartnerCategory,
+  type PartnerLocation,
   type ScoreResult,
   type UserConnectPost,
 } from "@/lib/types";
@@ -60,6 +62,47 @@ import {
 // ─── Types ─────────────────────────────────────────────────────────────────
 type MainTab = "foryou" | "following" | "clubs" | "events" | "explore";
 type PartnerSubTab = "entdecken" | "gebucht" | "empfehlen";
+
+// ─── Partner recommendation → PartnerLocation mapping ──────────────────────
+function pillarToCategory(pillar: string): PartnerCategory {
+  switch (pillar) {
+    case "move": return "Fitness";
+    case "recover": return "Recovery";
+    case "mind": return "Yoga";
+    case "fuel": return "Fitness";
+    default: return "Fitness";
+  }
+}
+
+function pillarToIcon(pillar: string): string {
+  switch (pillar) {
+    case "move": return "activity";
+    case "recover": return "wind";
+    case "mind": return "moon";
+    case "fuel": return "zap";
+    default: return "star";
+  }
+}
+
+function recToPartnerLocation(rec: { id: string; partnerId: string; partnerName: string; pillar: string; headline: string; blurb?: string | null; rank: number; active: boolean }): PartnerLocation {
+  return {
+    id: rec.partnerId,
+    name: rec.partnerName,
+    category: pillarToCategory(rec.pillar),
+    pillar: rec.pillar as PartnerLocation["pillar"],
+    quality: Math.min(5, Math.max(3, 5 - rec.rank * 0.2)),
+    distanceKm: 1.5,
+    lat: 48.1351,
+    lng: 11.582,
+    city: "München",
+    address: "",
+    bio: rec.blurb ?? rec.headline,
+    priceEuro: 0,
+    icon: pillarToIcon(rec.pillar),
+    matchToday: rec.active,
+    sessions: [],
+  };
+}
 type SortMode = "match" | "distance" | "price";
 
 const MAIN_TABS: { id: MainTab; label: string }[] = [
@@ -303,6 +346,7 @@ export default function ConnectScreen() {
           displayName={displayName}
           showToast={toast.show}
           bottomPad={bottomPad}
+          onOpenPartners={() => { setShowPartnerPanel(true); setPartnerSubTab("entdecken"); }}
           onPartnerPress={setFeedSheetPartnerId}
         />
       ) : mainTab === "clubs" ? (
@@ -448,18 +492,38 @@ interface FeedTabProps {
   showToast: (msg: string) => void;
   bottomPad: number;
   onPartnerPress: (id: string) => void;
+  onOpenPartners?: () => void;
 }
 
-const feedPartnerCardStyle = {
-  width: 180,
-  padding: 12,
-  borderRadius: 14,
-  borderWidth: 1 as const,
-} as const;
+const PARTNER_CAT_FILTERS = ["Alle", ...PARTNER_CATEGORIES] as const;
 
-function FeedTab({ posts, tab, store, displayName, showToast, bottomPad, onPartnerPress }: FeedTabProps) {
+function FeedTab({ posts, tab, store, displayName, showToast, bottomPad, onPartnerPress, onOpenPartners }: FeedTabProps) {
   const c = useColors();
   const { partners } = usePartners();
+  const { score } = useFoodLoop();
+  const [partnerCat, setPartnerCat] = useState<"Alle" | PartnerCategory>("Alle");
+
+  const fallbackScore = (score ?? {
+    total: 0, pillarScores: {}, drivers: [], confidence: 0, category: "Low",
+  }) as unknown as ScoreResult;
+
+  const { data: apiRecs } = useListPartnerRecommendations({
+    query: { queryKey: getListPartnerRecommendationsQueryKey(), staleTime: 5 * 60 * 1000, retry: false },
+  });
+
+  const allPartners: PartnerLocation[] = useMemo(() => {
+    const recs = apiRecs?.filter((r) => r.active) ?? [];
+    if (recs.length > 0) return recs.map(recToPartnerLocation);
+    return demoPartners;
+  }, [apiRecs]);
+
+  const displayPartners = useMemo(() => {
+    const base = partnerCat === "Alle"
+      ? allPartners
+      : allPartners.filter((p) => p.category === partnerCat);
+    return base.slice(0, 8);
+  }, [partnerCat, allPartners]);
+
   return (
     <FlatList
       data={posts}
@@ -468,54 +532,62 @@ function FeedTab({ posts, tab, store, displayName, showToast, bottomPad, onPartn
       contentContainerStyle={{ paddingBottom: bottomPad + 120, gap: 12 }}
       ListHeaderComponent={
         <View>
+          {/* Stories */}
           <View style={{ paddingVertical: 16 }}>
             <StoriesRow stories={demoConnectStories} />
           </View>
-          {tab === "foryou" && (
-            <View style={{ paddingBottom: 4 }}>
-              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 14, marginBottom: 10 }}>
-                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, letterSpacing: 0.6, color: c.tertiary }}>PARTNER IN DEINER NÄHE</Text>
-                <Pressable onPress={() => { tapFeedback(); router.push("/(tabs)/discover" as never); }}>
-                  <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.secondary }}>Alle →</Text>
+
+          {/* Partner tiles — only in foryou tab */}
+          {tab === "foryou" && displayPartners.length > 0 && (
+            <View style={{ gap: 10, paddingBottom: 4 }}>
+              {/* Section header */}
+              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16 }}>
+                <Text style={{ fontFamily: "Inter_700Bold", fontSize: 17, color: c.ink, letterSpacing: -0.2 }}>
+                  Partner in deiner Nähe
+                </Text>
+                <Pressable onPress={() => { tapFeedback(); onOpenPartners?.(); }}>
+                  <Text style={{ fontFamily: "Inter_500Medium", fontSize: 14, color: c.secondary }}>
+                    Alle →
+                  </Text>
                 </Pressable>
               </View>
+
+              {/* Category filter chips */}
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ paddingHorizontal: 14, gap: 10 }}
+                contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}
               >
-                {partners.slice(0, 6).map((p) => (
-                  <View
-                    key={p.id}
-                    style={[feedPartnerCardStyle, { backgroundColor: c.surface, borderColor: c.border }]}
-                  >
-                    <Pressable onPress={() => { tapFeedback(); onPartnerPress(p.id); }}>
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 6 }}>
-                        <View style={{ width: 30, height: 30, borderRadius: 9, backgroundColor: c.surfaceSunken, alignItems: "center", justifyContent: "center" }}>
-                          <Feather name={p.icon as never} size={14} color={c.ink} />
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.ink }} numberOfLines={1}>{p.name}</Text>
-                          <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary, marginTop: 1 }} numberOfLines={1}>{p.category} · {p.distanceKm.toFixed(1)} km</Text>
-                        </View>
-                      </View>
-                      <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.secondary, lineHeight: 16 }} numberOfLines={2}>{p.bio}</Text>
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 5, marginTop: 6, marginBottom: 8 }}>
-                        <Feather name={p.pillar === "recover" ? "moon" : p.pillar === "move" ? "activity" : p.pillar === "fuel" ? "coffee" : "cloud"} size={11} color={c.tertiary} />
-                        <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 10, color: c.tertiary, textTransform: "uppercase", letterSpacing: 0.5 }}>{p.pillar}</Text>
-                      </View>
-                    </Pressable>
+                {PARTNER_CAT_FILTERS.map((cat) => {
+                  const active = partnerCat === cat;
+                  return (
                     <Pressable
-                      onPress={() => { tapFeedback(); onPartnerPress(p.id); }}
-                      style={{ backgroundColor: c.ink, borderRadius: 8, paddingVertical: 7, alignItems: "center" }}
+                      key={cat}
+                      onPress={() => { tapFeedback(); setPartnerCat(cat as "Alle" | PartnerCategory); }}
+                      style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, backgroundColor: active ? c.ink : c.surfaceSunken }}
                     >
-                      <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: "#fff" }}>Buchen</Text>
+                      <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: active ? "#fff" : c.secondary }}>{cat}</Text>
                     </Pressable>
+                  );
+                })}
+              </ScrollView>
+
+              {/* Horizontal partner card scroll */}
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 12, paddingHorizontal: 16 }}
+              >
+                {displayPartners.map((partner) => (
+                  <View key={partner.id} style={{ width: 200 }}>
+                    <PartnerCard partner={partner} score={fallbackScore} />
                   </View>
                 ))}
               </ScrollView>
             </View>
           )}
+
+
           {tab === "following" && posts.length === 0 && (
             <View style={{ padding: 20 }}>
               <EmptyState

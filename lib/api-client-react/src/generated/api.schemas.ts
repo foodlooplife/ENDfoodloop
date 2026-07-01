@@ -1237,6 +1237,32 @@ export type SubmitPartnerInputDocumentsItem = {
   url: string;
 };
 
+export interface PartnerService {
+  /** Client-assigned stable id (e.g. UUID or slug) */
+  id: string;
+  /** Display name of the service (e.g. "Personal Training 60 min") */
+  name: string;
+  /** Short description shown on the partner card */
+  description?: string | null;
+  /** Session duration in minutes */
+  durationMin?: number | null;
+  /** Price in EUR (null = on request) */
+  priceEur?: number | null;
+}
+
+export interface PartnerAvailabilityWindow {
+  /**
+     * ISO day of week (0 = Monday … 6 = Sunday)
+     * @minimum 0
+     * @maximum 6
+     */
+  dayOfWeek: number;
+  /** Opening time in HH:MM format (e.g. 07:00) */
+  openTime: string;
+  /** Closing time in HH:MM format (e.g. 21:00) */
+  closeTime: string;
+}
+
 export interface SubmitPartnerInput {
   partnerType: SubmitPartnerInputPartnerType;
   /**
@@ -1276,6 +1302,11 @@ export interface SubmitPartnerInput {
   documents?: SubmitPartnerInputDocumentsItem[];
   complianceAccepted: true;
   termsAccepted: true;
+  publicBio?: string | null;
+  logoUrl?: string | null;
+  photoUrls?: string[];
+  services?: PartnerService[];
+  availability?: PartnerAvailabilityWindow[];
 }
 
 export interface ApprovePartnerInput {
@@ -1335,32 +1366,6 @@ export interface PartnerApplicationActionResponse {
   updatedAt: string;
 }
 
-export interface PartnerService {
-  /** Client-assigned stable id (e.g. UUID or slug) */
-  id: string;
-  /** Display name of the service (e.g. "Personal Training 60 min") */
-  name: string;
-  /** Short description shown on the partner card */
-  description?: string | null;
-  /** Session duration in minutes */
-  durationMin?: number | null;
-  /** Price in EUR (null = on request) */
-  priceEur?: number | null;
-}
-
-export interface PartnerAvailabilityWindow {
-  /**
-     * ISO day of week (0 = Monday … 6 = Sunday)
-     * @minimum 0
-     * @maximum 6
-     */
-  dayOfWeek: number;
-  /** Opening time in HH:MM format (e.g. 07:00) */
-  openTime: string;
-  /** Closing time in HH:MM format (e.g. 21:00) */
-  closeTime: string;
-}
-
 /**
  * Public-facing profile for an approved FoodLoop partner. Contains only the fields that are visible to users in the Connect tab.
  */
@@ -1386,6 +1391,8 @@ export interface PartnerProfile {
   /** Timestamp when the partner marked their profile as complete */
   profileCompletedAt?: string | null;
   approvedAt?: string | null;
+  /** Whether the profile is publicly visible in the Connect tab */
+  published?: boolean;
 }
 
 /**
@@ -1397,6 +1404,8 @@ export interface UpdatePartnerProfileInput {
   publicBio?: string | null;
   services?: PartnerService[];
   availability?: PartnerAvailabilityWindow[];
+  /** Whether the partner profile is publicly visible in the Connect feed. */
+  published?: boolean;
 }
 
 export interface StorageUploadRequestInput {
