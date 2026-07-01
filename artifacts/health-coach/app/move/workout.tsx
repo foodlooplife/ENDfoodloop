@@ -1,7 +1,17 @@
 import { Feather } from "@expo/vector-icons";
 import { Stack, router } from "expo-router";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Alert,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Card, PrimaryButton, tapFeedback } from "@/components/ui";
@@ -17,7 +27,7 @@ import {
   saveActiveWorkout,
 } from "@/lib/activeSessionStore";
 import { exerciseProvider } from "@/lib/providers";
-import { ExerciseSet } from "@/lib/types";
+import { ExerciseSet, WorkoutTemplateExercise } from "@/lib/types";
 
 function uid() {
   return Math.random().toString(36).slice(2, 10);
@@ -70,7 +80,7 @@ function fromPersistedBlocks(pb: PersistedBlockState[]): BlockState[] {
 export default function WorkoutPlayerScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const { logWorkoutSession } = useFoodLoop();
+  const { logWorkoutSession, saveWorkoutTemplate } = useFoodLoop();
 
   // workout may come from in-memory store (same-session nav) or AsyncStorage (after reload)
   const inMemoryWorkout = useMemo(() => getPendingWorkout(), []);
@@ -85,12 +95,18 @@ export default function WorkoutPlayerScreen() {
   const [aborted, setAborted] = useState<string | null>(null);
   const [confirmPain, setConfirmPain] = useState(false);
 
+  // save-as-template modal
+  const [showSaveTpl, setShowSaveTpl] = useState(false);
+  const [tplName, setTplName] = useState(workout?.title ?? "");
+
   // session clock
   const [elapsed, setElapsed] = useState(0);
   const clock = useRef<ReturnType<typeof setInterval> | null>(null);
   // rest timer
   const [rest, setRest] = useState(0);
   const restTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  // title ref for custom workouts that have no BuiltWorkout
+  const workoutTitleRef = useRef(workout?.title ?? "Eigenes Workout");
 
   // Resume prompt: null = not yet checked, false = no saved session, object = pending decision
   const [resumePrompt, setResumePrompt] = useState<{ savedAt: number } | null | false>(
@@ -162,7 +178,7 @@ export default function WorkoutPlayerScreen() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [blocks, current, elapsed]);
 
-  // Also persist immediately on pause/phase changes
+  // Also persist immediately on phase changes
   useEffect(() => {
     if (!workout || resumePrompt !== false) return;
     if (phase === "play") {
@@ -175,9 +191,10 @@ export default function WorkoutPlayerScreen() {
 
   // ── Session clock ─────────────────────────────────────────────────────────
   useEffect(() => {
-    if (phase === "play") {
-      clock.current = setInterval(() => setElapsed((e) => e + 1), 1000);
-    }
+    if (phase !== "play") return;
+    clock.current = setInterval(() => {
+      setElapsed((e) => e + 1);
+    }, 1000);
     return () => {
       if (clock.current) clearInterval(clock.current);
     };
@@ -206,6 +223,7 @@ export default function WorkoutPlayerScreen() {
     return (
       <View style={{ flex: 1, backgroundColor: c.background, alignItems: "center", justifyContent: "center" }}>
         <Stack.Screen options={{ title: "Workout" }} />
+        <Text style={{ fontFamily: "Inter_500Medium", color: c.tertiary }}>Laden…</Text>
       </View>
     );
   }
@@ -252,23 +270,35 @@ export default function WorkoutPlayerScreen() {
   }
 
   const block = blocks[current];
-  const restSecForBlock = workout.blocks[current]?.sets[0]?.restSec ?? 60;
+  const restSecForBlock = workout?.blocks[current]?.sets[0]?.restSec ?? 60;
 
-  const patchSet = (setId: string, patch: Partial<SetState>) =>
-    setBlocks((prev) =>
-      prev.map((b, bi) =>
+  const patchSet = (setId: string, patch: Partial<SetState>) => {
+    setBlocks((prev) => {
+      const next = prev.map((b, bi) =>
         bi === current ? { ...b, sets: b.sets.map((s) => (s.id === setId ? { ...s, ...patch } : s)) } : b,
-      ),
-    );
+      );
+      return next;
+    });
+  };
 
   const markSetDone = (setId: string) => {
     tapFeedback();
     const s = block.sets.find((x) => x.id === setId);
     const willBeDone = !s?.done;
-    patchSet(setId, { done: willBeDone });
+    setBlocks((prev) => {
+      const next = prev.map((b, bi) =>
+        bi === current ? { ...b, sets: b.sets.map((s2) => (s2.id === setId ? { ...s2, done: willBeDone } : s2)) } : b,
+      );
+      // Persist immediately after each set toggle (not throttled)
+      const now = Date.now();
+      lastPersistRef.current = now;
+      saveActiveWorkout({ workout, blocks: next, current, elapsed, savedAt: now });
+      return next;
+    });
     if (willBeDone) setRest(restSecForBlock);
   };
 
+  // Adjust weight of not-yet-done sets in the current block.
   const adjustLoad = (factor: number, label: string) => {
     tapFeedback();
     setBlocks((prev) =>
@@ -339,8 +369,9 @@ export default function WorkoutPlayerScreen() {
     const sets = collectSets();
     const ex = (id: string) => exerciseProvider.get(id);
     const load = Math.round(sets.reduce((sum, s) => sum + (ex(s.exerciseId)?.loadPerSet ?? 8), 0));
+    const sessionId = uid();
     logWorkoutSession({
-      title: workout.title,
+      title: workout?.title ?? workoutTitleRef.current,
       category: ex(blocks[0].exerciseId)?.category ?? "strength",
       sets,
       durationMin: Math.max(1, Math.round(elapsed / 60)),
@@ -350,6 +381,33 @@ export default function WorkoutPlayerScreen() {
       abortedReason: abortReason,
     });
     router.back();
+  };
+
+  // ---------- save-as-template from finish screen ----------
+
+  const handleSaveTemplate = () => {
+    const sessionTitle = tplName.trim() || workout?.title || "Eigenes Workout";
+    const tplExercises: WorkoutTemplateExercise[] = blocks.map((b) => ({
+      exerciseId: b.exerciseId,
+      name: b.name,
+      targetSets: b.sets.length,
+      targetReps: b.isDuration ? 0 : (b.sets[0]?.reps ?? 0),
+      targetWeightKg: b.isDuration
+        ? 0
+        : Math.round(
+            b.sets.filter((s) => s.done).reduce((sum, s) => sum + s.weightKg, 0) /
+              Math.max(1, b.sets.filter((s) => s.done).length),
+          ),
+    }));
+    const dominantCategory = exerciseProvider.get(blocks[0].exerciseId)?.category ?? "strength";
+    saveWorkoutTemplate({
+      name: sessionTitle,
+      category: dominantCategory,
+      exercises: tplExercises,
+      estimatedDurationMin: Math.max(1, Math.round(elapsed / 60)),
+    });
+    setShowSaveTpl(false);
+    Alert.alert("Vorlage gespeichert", `„${sessionTitle}" kann jetzt im Builder wiederverwendet werden.`);
   };
 
   const bottomPad = (Platform.OS === "web" ? 40 : insets.bottom) + 24;
@@ -385,6 +443,42 @@ export default function WorkoutPlayerScreen() {
     return (
       <View style={{ flex: 1, backgroundColor: c.background }}>
         <Stack.Screen options={{ title: "Workout beenden", headerBackVisible: false }} />
+
+        {/* Save-as-template modal */}
+        <Modal visible={showSaveTpl} transparent animationType="fade" onRequestClose={() => setShowSaveTpl(false)}>
+          <View style={styles.modalOverlay}>
+            <View style={[styles.modalBox, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
+              <Text style={{ fontFamily: "Inter_700Bold", fontSize: 18, color: c.ink }}>Als Vorlage speichern</Text>
+              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary, marginTop: 6 }}>
+                Wähle einen Namen für die Vorlage.
+              </Text>
+              <TextInput
+                value={tplName}
+                onChangeText={setTplName}
+                placeholder="Vorlagenname"
+                placeholderTextColor={c.tertiary}
+                style={[styles.tplInput, { borderColor: c.border, color: c.ink, backgroundColor: c.background }]}
+                autoFocus
+                returnKeyType="done"
+              />
+              <View style={{ flexDirection: "row", gap: 10, marginTop: 16 }}>
+                <Pressable
+                  onPress={() => setShowSaveTpl(false)}
+                  style={[styles.modalBtn, { borderColor: c.borderStrong }]}
+                >
+                  <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: c.secondary }}>Abbrechen</Text>
+                </Pressable>
+                <Pressable
+                  onPress={handleSaveTemplate}
+                  style={[styles.modalBtn, { backgroundColor: c.ink, borderColor: c.ink }]}
+                >
+                  <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: "#fff" }}>Speichern</Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        </Modal>
+
         <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: bottomPad + 40 }} showsVerticalScrollIndicator={false}>
           <Text style={[styles.title, { color: c.ink }]}>Stark gemacht</Text>
           <Card style={{ marginTop: 16, flexDirection: "row", flexWrap: "wrap" }}>
@@ -410,6 +504,12 @@ export default function WorkoutPlayerScreen() {
           </View>
           <View style={{ height: 22 }} />
           <PrimaryButton label="Workout speichern" icon="check-circle" onPress={() => save()} />
+          <Pressable
+            onPress={() => { tapFeedback(); setTplName(workout?.title ?? "Eigenes Workout"); setShowSaveTpl(true); }}
+            style={{ alignItems: "center", paddingVertical: 16 }}
+          >
+            <Text style={{ fontFamily: "Inter_500Medium", fontSize: 14, color: c.tertiary }}>Als Vorlage speichern</Text>
+          </Pressable>
         </ScrollView>
       </View>
     );
@@ -418,7 +518,7 @@ export default function WorkoutPlayerScreen() {
   // ── Player ────────────────────────────────────────────────────────────────
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
-      <Stack.Screen options={{ title: workout.title, headerBackVisible: false }} />
+      <Stack.Screen options={{ title: workout?.title ?? workoutTitleRef.current, headerBackVisible: false }} />
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: bottomPad }} showsVerticalScrollIndicator={false}>
         {/* progress + clock */}
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
@@ -552,6 +652,10 @@ const styles = StyleSheet.create({
   action: { width: "48%", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 14, borderRadius: 14, borderWidth: 1 },
   scaleChip: { width: 44, height: 44, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, alignItems: "center", justifyContent: "center" },
   painCard: { padding: 22 },
-  bigBtn: { alignItems: "center", paddingVertical: 18, borderRadius: 16 },
   resumeCard: { padding: 22 },
+  bigBtn: { alignItems: "center", paddingVertical: 18, borderRadius: 16 },
+  modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.4)", alignItems: "center", justifyContent: "center", padding: 24 },
+  modalBox: { width: "100%", padding: 22, borderWidth: StyleSheet.hairlineWidth },
+  tplInput: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, fontFamily: "Inter_400Regular", fontSize: 14, marginTop: 12 },
+  modalBtn: { flex: 1, alignItems: "center", paddingVertical: 13, borderRadius: 12, borderWidth: 1 },
 });

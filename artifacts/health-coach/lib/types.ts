@@ -1202,6 +1202,31 @@ export interface WorkoutSession {
   at: number;
 }
 
+/** One exercise entry in a saved workout template. */
+export interface WorkoutTemplateExercise {
+  exerciseId: string;
+  name: string;
+  targetSets: number;
+  targetReps: number;
+  targetWeightKg: number;
+}
+
+/**
+ * A workout template saved by the user — either hand-built in the custom
+ * builder or derived from a completed session. Deep-copied on re-use so
+ * editing a template never alters past sessions.
+ */
+export interface WorkoutTemplate {
+  id: string;
+  name: string;
+  category: ExerciseCategory;
+  exercises: WorkoutTemplateExercise[];
+  estimatedDurationMin: number;
+  createdAt: number; // unix ms
+  /** Source session id when created from a completed session. */
+  fromSessionId?: string;
+}
+
 export interface RunSession {
   id: string;
   date: string; // YYYY-MM-DD

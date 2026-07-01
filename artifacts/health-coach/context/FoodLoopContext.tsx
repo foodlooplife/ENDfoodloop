@@ -176,6 +176,7 @@ import {
   WidgetConfig,
   WidgetId,
   WorkoutSession,
+  WorkoutTemplate,
   DEFAULT_WIDGET_ORDER,
 } from "@/lib/types";
 
@@ -345,6 +346,12 @@ interface FoodLoopState {
   removeWorkoutSession: (id: string) => void;
   logRunSession: (r: Omit<RunSession, "id" | "at" | "date">) => void;
   removeRunSession: (id: string) => void;
+  // ---- Workout Templates -------------------------------------------------------
+  savedWorkoutTemplates: WorkoutTemplate[];
+  saveWorkoutTemplate: (t: Omit<WorkoutTemplate, "id" | "createdAt">) => void;
+  removeWorkoutTemplate: (id: string) => void;
+  updateWorkoutTemplate: (id: string, patch: Partial<Omit<WorkoutTemplate, "id" | "createdAt">>) => void;
+  // ---------------------------------------------------------------------------
   labEntries: LabEntry[];
   addLabEntry: (e: Omit<LabEntry, "id">) => void;
   removeLabEntry: (id: string) => void;
@@ -540,6 +547,7 @@ interface Persisted {
   fuelIntakes: FuelIntake[];
   workoutSessions: WorkoutSession[];
   runSessions: RunSession[];
+  savedWorkoutTemplates?: WorkoutTemplate[];
   runActivities?: RunActivity[];
   runningPlan?: RunningPlan | null;
   runningGoal?: RunningGoal | null;
@@ -598,6 +606,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const [weightLogs, setWeightLogs] = useState<WeightLog[]>([]);
   const [workoutSessions, setWorkoutSessions] = useState<WorkoutSession[]>([]);
   const [runSessions, setRunSessions] = useState<RunSession[]>([]);
+  const [savedWorkoutTemplates, setSavedWorkoutTemplates] = useState<WorkoutTemplate[]>([]);
   const [labEntries, setLabEntries] = useState<LabEntry[]>([]);
   const [runActivities, setRunActivitiesState] = useState<RunActivity[]>(demoRunActivities);
   const [runningPlan, setRunningPlanState] = useState<RunningPlan | null>(demoRunningPlan);
@@ -1182,6 +1191,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           if (p.weightLogs?.length) setWeightLogs(p.weightLogs);
           if (p.workoutSessions?.length) setWorkoutSessions(p.workoutSessions);
           if (p.runSessions?.length) setRunSessions(p.runSessions);
+          if (p.savedWorkoutTemplates?.length) setSavedWorkoutTemplates(p.savedWorkoutTemplates);
           if (p.labEntries?.length) setLabEntries(p.labEntries);
           // Key-presence guards: restores null/empty values explicitly set by
           // the user (e.g. setRunningPlan(null) must survive a reload).
@@ -1339,6 +1349,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         weightLogs,
         workoutSessions,
         runSessions,
+        savedWorkoutTemplates,
         labEntries,
         runActivities,
         runningPlan,
@@ -1372,7 +1383,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ ...data, _localUpdatedAt: now })).catch(() => {});
       setLastPersistAt(now);
     },
-    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealPlanLogs, mealFavorites, fuelIntakes, weightLogs, workoutSessions, runSessions, labEntries, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, autopilotNotifications, selectedTier, subscriptionStatus, isTestPlan, resilienzStartDate, seenGuidance, reminderTime],
+    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealPlanLogs, mealFavorites, fuelIntakes, weightLogs, workoutSessions, runSessions, savedWorkoutTemplates, labEntries, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, autopilotNotifications, selectedTier, subscriptionStatus, isTestPlan, resilienzStartDate, seenGuidance, reminderTime],
   );
 
   const submitCheckin = useCallback(
@@ -1689,6 +1700,44 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     },
     [persist],
   );
+
+  // ---- Workout Templates -------------------------------------------------------
+
+  const saveWorkoutTemplate = useCallback(
+    (t: Omit<WorkoutTemplate, "id" | "createdAt">) => {
+      const next: WorkoutTemplate = { ...t, id: uid(), createdAt: Date.now() };
+      setSavedWorkoutTemplates((prev) => {
+        const updated = [next, ...prev];
+        persist({ savedWorkoutTemplates: updated });
+        return updated;
+      });
+    },
+    [persist],
+  );
+
+  const removeWorkoutTemplate = useCallback(
+    (id: string) => {
+      setSavedWorkoutTemplates((prev) => {
+        const next = prev.filter((t) => t.id !== id);
+        persist({ savedWorkoutTemplates: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  const updateWorkoutTemplate = useCallback(
+    (id: string, patch: Partial<Omit<WorkoutTemplate, "id" | "createdAt">>) => {
+      setSavedWorkoutTemplates((prev) => {
+        const next = prev.map((t) => (t.id === id ? { ...t, ...patch } : t));
+        persist({ savedWorkoutTemplates: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  // ---------------------------------------------------------------------------
 
   const logRunSession = useCallback(
     (r: Omit<RunSession, "id" | "at" | "date">) => {
@@ -3361,6 +3410,10 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     removeWorkoutSession,
     logRunSession,
     removeRunSession,
+    savedWorkoutTemplates,
+    saveWorkoutTemplate,
+    removeWorkoutTemplate,
+    updateWorkoutTemplate,
     labEntries,
     addLabEntry,
     removeLabEntry,

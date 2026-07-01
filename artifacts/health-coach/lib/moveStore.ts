@@ -4,6 +4,8 @@
 // Workout Player which reads it once on mount. The pending workout is also
 // written to AsyncStorage so it survives app reloads — the player reads from
 // AsyncStorage as a fallback when the in-memory value is null.
+//
+// Active session persistence (crash recovery) is handled by activeSessionStore.ts.
 
 import { BuiltWorkout } from "./moveEngine";
 import {

@@ -1,7 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import { Stack, router } from "expo-router";
 import React, { useMemo, useState } from "react";
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Card, PrimaryButton, tapFeedback } from "@/components/ui";
@@ -17,7 +17,7 @@ import {
   templateToWorkout,
 } from "@/lib/moveEngine";
 import { setPendingWorkout } from "@/lib/moveStore";
-import { Difficulty } from "@/lib/types";
+import { Difficulty, WorkoutTemplate } from "@/lib/types";
 
 const GOALS: { key: WorkoutGoal; label: string }[] = [
   { key: "kraft", label: "Kraft" },
@@ -36,13 +36,36 @@ const EQUIP: { key: EquipmentScope; label: string }[] = [
 const LEVELS: Difficulty[] = ["Einsteiger", "Fortgeschritten", "Athlet"];
 const MUSCLES = ["Brust", "Rücken", "Beine", "Gesäß", "Schultern", "Rumpf", "Hamstrings"];
 
+/** Convert a saved WorkoutTemplate back to a BuiltWorkout for the player. */
+function templateToBuiltWorkout(tpl: WorkoutTemplate): BuiltWorkout {
+  const blocks = tpl.exercises.map((e) => ({
+    exerciseId: e.exerciseId,
+    name: e.name,
+    muscleGroups: [], // cosmetic — player fetches from exerciseProvider
+    sets: Array.from({ length: e.targetSets }, () => ({
+      reps: e.targetReps > 0 ? e.targetReps : undefined,
+      weightHint: e.targetWeightKg > 0 ? `${e.targetWeightKg} kg` : undefined,
+      rpe: 7,
+      restSec: 75,
+    })),
+  }));
+  return {
+    title: tpl.name,
+    goal: "ganzkörper",
+    blocks,
+    estimatedLoad: tpl.exercises.reduce((s, e) => s + e.targetSets * 8, 0),
+    estimatedDurationMin: tpl.estimatedDurationMin,
+    recoveryGated: false,
+    rationale: `Vorlage: ${tpl.name}`,
+  };
+}
+
 export default function WorkoutBuilderScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const { today, score, weather: weatherState } = useFoodLoop();
+  const { today, score, weather: weatherState, savedWorkoutTemplates, removeWorkoutTemplate } = useFoodLoop();
   const recoverScore = score.pillars.recover.score;
 
-  // Thread weather into the Move engine — only when data is confirmed ready.
   const weatherCtx = weatherState.status === "ready" ? toWeatherContext(weatherState.data) : undefined;
 
   const [goal, setGoal] = useState<WorkoutGoal>("hypertrophie");
@@ -65,16 +88,29 @@ export default function WorkoutBuilderScreen() {
     router.push("/move/workout");
   };
 
+  const startSavedTemplate = (tpl: WorkoutTemplate) => {
+    tapFeedback();
+    // Deep-copy so the live player state never mutates the saved template.
+    const built = templateToBuiltWorkout(JSON.parse(JSON.stringify(tpl)) as WorkoutTemplate);
+    setPendingWorkout(built);
+    router.push("/move/workout");
+  };
+
+  const confirmDeleteTemplate = (tpl: WorkoutTemplate) => {
+    Alert.alert(
+      "Vorlage löschen",
+      `„${tpl.name}" wirklich löschen?`,
+      [
+        { text: "Abbrechen", style: "cancel" },
+        { text: "Löschen", style: "destructive", onPress: () => { tapFeedback(); removeWorkoutTemplate(tpl.id); } },
+      ],
+    );
+  };
+
   const Chip = ({ active, label, onPress }: { active: boolean; label: string; onPress: () => void }) => (
     <Pressable
-      onPress={() => {
-        tapFeedback();
-        onPress();
-      }}
-      style={[
-        styles.chip,
-        { backgroundColor: active ? c.ink : c.surface, borderColor: active ? c.ink : c.border },
-      ]}
+      onPress={() => { tapFeedback(); onPress(); }}
+      style={[styles.chip, { backgroundColor: active ? c.ink : c.surface, borderColor: active ? c.ink : c.border }]}
     >
       <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: active ? "#fff" : c.secondary }}>
         {label}
@@ -161,7 +197,56 @@ export default function WorkoutBuilderScreen() {
         <View style={{ height: 16 }} />
         <PrimaryButton label="Workout starten" icon="play" onPress={() => start(preview)} />
 
-        {/* Templates */}
+        {/* Eigenes Workout CTA */}
+        <Text style={[styles.label, { color: c.ink, marginTop: 28 }]}>Oder selbst zusammenstellen</Text>
+        <Pressable
+          onPress={() => { tapFeedback(); router.push("/move/custom"); }}
+          style={[styles.tpl, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radius }]}
+        >
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: c.ink }}>Eigenes Workout</Text>
+            <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary, marginTop: 2 }}>
+              Übungen selbst auswählen, Sätze & Gewichte einstellen
+            </Text>
+          </View>
+          <Feather name="edit-3" size={18} color={c.ink} />
+        </Pressable>
+
+        {/* Saved user templates */}
+        {savedWorkoutTemplates.length > 0 ? (
+          <>
+            <Text style={[styles.label, { color: c.ink, marginTop: 28 }]}>
+              Meine Vorlagen ({savedWorkoutTemplates.length})
+            </Text>
+            <View style={{ gap: 10, marginTop: 4 }}>
+              {savedWorkoutTemplates.map((tpl) => (
+                <View
+                  key={tpl.id}
+                  style={[styles.tpl, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radius }]}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: c.ink }}>{tpl.name}</Text>
+                    <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary, marginTop: 2 }}>
+                      {tpl.exercises.length} Übung{tpl.exercises.length !== 1 ? "en" : ""} · ~{tpl.estimatedDurationMin} Min
+                    </Text>
+                  </View>
+                  <Pressable
+                    onPress={() => confirmDeleteTemplate(tpl)}
+                    hitSlop={8}
+                    style={{ padding: 4 }}
+                  >
+                    <Feather name="trash-2" size={16} color={c.tertiary} />
+                  </Pressable>
+                  <Pressable onPress={() => startSavedTemplate(tpl)} hitSlop={4} style={{ padding: 4 }}>
+                    <Feather name="play-circle" size={22} color={c.ink} />
+                  </Pressable>
+                </View>
+              ))}
+            </View>
+          </>
+        ) : null}
+
+        {/* Built-in templates */}
         <Text style={[styles.label, { color: c.ink, marginTop: 28 }]}>Oder Vorlage wählen</Text>
         <View style={{ gap: 10, marginTop: 4 }}>
           {WORKOUT_TEMPLATES.map((t) => (

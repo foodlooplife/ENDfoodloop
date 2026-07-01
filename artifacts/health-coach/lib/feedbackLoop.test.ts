@@ -788,3 +788,179 @@ test("multiple re-logged favourite foods accumulate correctly in Fuel macros", (
   assert.equal(out.trainingLoad, base.trainingLoad);
   assert.equal(out.breathworkDone, base.breathworkDone);
 });
+
+// ============================================================
+// END-TO-END TRAINING TESTS (#39, #49)
+// ============================================================
+//
+// These tests prove that strength sessions and run sessions both accumulate
+// their Move metric effects correctly through applyActionsToDay, and that
+// weekly load sums across 7 days without double-counting or off-by-one errors.
+
+// ---- helpers ----
+
+function trainingDay(
+  dateIso: string,
+  sessions: {
+    workouts?: Partial<WorkoutSession>[];
+    runs?: Partial<RunSession>[];
+  } = {},
+): { base: DayMetrics; actions: Parameters<typeof applyActionsToDay>[1] } {
+  const base = baseDay({ date: dateIso });
+  return {
+    base,
+    actions: {
+      workoutSessions: (sessions.workouts ?? []).map((w, i) =>
+        workout(dateIso, { id: `w_${dateIso}_${i}`, ...w }),
+      ),
+      runSessions: (sessions.runs ?? []).map((r, i) =>
+        run(dateIso, { id: `r_${dateIso}_${i}`, ...r }),
+      ),
+    },
+  };
+}
+
+// ---- run + strength same-day accumulation (#49) ----
+
+test("E2E: run + strength session on the same day accumulate all Move metrics", () => {
+  const DATE = "2026-06-01";
+  const base = baseDay({ date: DATE, trainingLoad: 0, activeMinutes: 0, steps: 0, mobilityMinutes: 0 });
+
+  const out = applyActionsToDay(base, {
+    workoutSessions: [workout(DATE, { load: 55, durationMin: 50, category: "strength" })],
+    runSessions: [run(DATE, { load: 40, durationMin: 35, distanceKm: 7 })],
+  });
+
+  // Training load: 55 (strength) + 40 (run) = 95
+  assert.equal(out.trainingLoad, 95, "training load must sum strength + run");
+  // Active minutes: 50 (strength) + 35 (run) = 85
+  assert.equal(out.activeMinutes, 85, "active minutes must sum strength + run");
+  // Steps: 7 km × 1300 = 9100 (only runs add steps)
+  assert.equal(out.steps, 9100, "steps must come only from run distance");
+  // Mobility minutes: strength category => 0
+  assert.equal(out.mobilityMinutes, 0, "strength session adds no mobility minutes");
+  // Fuel inputs untouched
+  assert.equal(out.protein, base.protein);
+  assert.equal(out.fiber, base.fiber);
+});
+
+test("E2E: mobility session on the same day as a run accumulates mobility minutes separately", () => {
+  const DATE = "2026-06-02";
+  const base = baseDay({ date: DATE, trainingLoad: 0, activeMinutes: 0, steps: 0, mobilityMinutes: 0 });
+
+  const out = applyActionsToDay(base, {
+    workoutSessions: [workout(DATE, { load: 12, durationMin: 25, category: "mobility" })],
+    runSessions: [run(DATE, { load: 35, durationMin: 30, distanceKm: 5 })],
+  });
+
+  assert.equal(out.trainingLoad, 47);
+  assert.equal(out.activeMinutes, 55);
+  assert.equal(out.mobilityMinutes, 25, "mobility session minutes must appear in mobilityMinutes");
+  assert.equal(out.steps, 6500);
+});
+
+test("E2E: multiple sessions accumulate additively without clamping below the ceiling", () => {
+  const DATE = "2026-06-03";
+  // Start at moderate load so accumulation stays below the 240 ceiling.
+  const base = baseDay({ date: DATE, trainingLoad: 20, activeMinutes: 10, steps: 3000 });
+
+  const out = applyActionsToDay(base, {
+    workoutSessions: [
+      workout(DATE, { load: 30, durationMin: 30, category: "strength" }),
+      workout(DATE, { load: 20, durationMin: 20, category: "mobility" }),
+    ],
+    runSessions: [run(DATE, { load: 25, durationMin: 25, distanceKm: 4 })],
+  });
+
+  // total load: 20 + 30 + 20 + 25 = 95
+  assert.equal(out.trainingLoad, 95);
+  // active minutes: 10 + 30 + 20 + 25 = 85
+  assert.equal(out.activeMinutes, 85);
+  // steps: 3000 + 4 × 1300 = 8200
+  assert.equal(out.steps, 8200);
+  // mobility: 0 (base) + 20 (mobility session) = 20
+  assert.equal(out.mobilityMinutes, 20);
+});
+
+// ---- weekly load accumulation (#39) ----
+
+test("Weekly load: 7 days of varied sessions sum load correctly without double-counting", () => {
+  const WEEK_START = "2026-06-09"; // Monday
+
+  const weekDays = [
+    { date: "2026-06-09", sessions: { workouts: [{ load: 60, durationMin: 45 }] } },
+    { date: "2026-06-10", sessions: { runs: [{ load: 42, durationMin: 35, distanceKm: 6 }] } },
+    { date: "2026-06-11", sessions: { workouts: [{ load: 55, durationMin: 50, category: "strength" as const }, { load: 10, durationMin: 20, category: "mobility" as const }] } },
+    { date: "2026-06-12", sessions: {} }, // rest day
+    { date: "2026-06-13", sessions: { workouts: [{ load: 70, durationMin: 60 }] } },
+    { date: "2026-06-14", sessions: { runs: [{ load: 80, durationMin: 75, distanceKm: 14 }] } },
+    { date: "2026-06-15", sessions: { workouts: [{ load: 15, durationMin: 30, category: "recovery" as const }] } },
+  ];
+
+  const expectedLoads = [60, 42, 65, 0, 70, 80, 15];
+  const expectedTotal = expectedLoads.reduce((s, x) => s + x, 0); // 332
+
+  let weeklyLoad = 0;
+  for (let i = 0; i < weekDays.length; i++) {
+    const { date, sessions } = weekDays[i];
+    const base = baseDay({ date, trainingLoad: 0 });
+    const out = applyActionsToDay(base, {
+      workoutSessions: (sessions.workouts ?? []).map((w, j) =>
+        workout(date, { id: `w_${date}_${j}`, ...w }),
+      ),
+      runSessions: (sessions.runs ?? []).map((r, j) =>
+        run(date, { id: `r_${date}_${j}`, ...r }),
+      ),
+    });
+    const dayLoad = out.trainingLoad; // base is 0 so delta = total
+    assert.equal(
+      dayLoad,
+      expectedLoads[i],
+      `day ${i + 1} (${date}) load should be ${expectedLoads[i]}, got ${dayLoad}`,
+    );
+    weeklyLoad += dayLoad;
+  }
+
+  assert.equal(weeklyLoad, expectedTotal, `weekly load sum should be ${expectedTotal}, got ${weeklyLoad}`);
+});
+
+test("Weekly load: only completed sessions count; incomplete sessions don't inflate the week total", () => {
+  const dates = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(Date.UTC(2026, 5, 16 + i));
+    return d.toISOString().slice(0, 10);
+  });
+
+  let completedLoad = 0;
+  for (const date of dates) {
+    const base = baseDay({ date, trainingLoad: 0 });
+    const out = applyActionsToDay(base, {
+      workoutSessions: [
+        workout(date, { id: `done_${date}`, load: 50, completed: true }),
+        workout(date, { id: `bail_${date}`, load: 999, completed: false }), // must be ignored
+      ],
+    });
+    completedLoad += out.trainingLoad;
+  }
+
+  assert.equal(completedLoad, 50 * 7, "only completed sessions must contribute to weekly load");
+});
+
+test("Weekly load: same-day clamping at 240 applies per day, not globally", () => {
+  const date = "2026-06-23";
+  const base = baseDay({ date, trainingLoad: 0 });
+
+  // Single massive session: 300 load, should be clamped to 240.
+  const out = applyActionsToDay(base, {
+    workoutSessions: [workout(date, { load: 300, durationMin: 120 })],
+  });
+  assert.equal(out.trainingLoad, 240, "per-day training load must be clamped to 240");
+
+  // Summed across two separate days: each day is independently clamped.
+  const date2 = "2026-06-24";
+  const base2 = baseDay({ date: date2, trainingLoad: 0 });
+  const out2 = applyActionsToDay(base2, {
+    workoutSessions: [workout(date2, { load: 300, durationMin: 120 })],
+  });
+  // Each day clamps independently; the cross-day sum can exceed 240.
+  assert.equal(out.trainingLoad + out2.trainingLoad, 480, "cross-day load sums without inter-day clamping");
+});
