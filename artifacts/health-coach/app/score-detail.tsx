@@ -88,7 +88,7 @@ function LifeScoreBreakdownBar({
           letterSpacing: 0.2,
         }}
       >
-        Anteil am Life Score
+        Anteil am Score
       </Text>
 
       {/* Stacked bar */}
@@ -194,7 +194,7 @@ function LifeScoreBreakdownBar({
             />
             <Text style={{ fontFamily: "Inter_700Bold", fontSize: 14, color: c.ink }}>
               {selected.label}
-              {selected.kind === "sub" ? " · Sub-Score" : " · Biologie"}
+              {selected.kind === "sub" ? " · Verhalten" : " · Biologie"}
             </Text>
           </View>
           <View style={{ flexDirection: "row", gap: 20 }}>
@@ -241,7 +241,6 @@ export default function ScoreDetailScreen() {
   const c = useColors();
   const { score, lifeScore, lifeScoreSeries, subScoreSeries, history } = useFoodLoop();
   const server = useServerScore();
-  const bioTotal = server.source === "server" ? server.total : score.total;
   const bioConfidence =
     server.source === "server" ? server.confidence : score.confidence;
 
@@ -302,9 +301,9 @@ export default function ScoreDetailScreen() {
               color: c.tertiary,
             }}
           >
-            FOODLOOP LIFE SCORE
+            FOODLOOP SCORE
           </Text>
-          <InfoIcon glossaryId="life_score" size={11} />
+          <InfoIcon glossaryId="score" size={11} />
         </View>
         <ScoreRing value={lifeScore.total} category={lifeScore.category} size={200} />
         <Text
@@ -320,12 +319,6 @@ export default function ScoreDetailScreen() {
           {categoryInterpretation(lifeScore.category)}
         </Text>
         <View style={[styles.confBox, { backgroundColor: c.backgroundAlt }]}>
-          <Feather name="layers" size={14} color={c.ink} />
-          <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.secondary }}>
-            Biologie {Math.round(bioTotal)} (80 %) + 3 Sub-Scores (20 %)
-          </Text>
-        </View>
-        <View style={[styles.confBox, { backgroundColor: c.backgroundAlt, marginTop: 8 }]}>
           <Feather name="shield" size={14} color={c.ink} />
           <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.secondary }}>
             Konfidenz {Math.round(bioConfidence * 100)}% · Kategorie{" "}
@@ -377,7 +370,7 @@ export default function ScoreDetailScreen() {
 
       <View style={{ marginTop: 16 }}>
         {trendReady ? (
-          <ScoreTrend life={lifeScoreSeries} bio={series} subScores={subScoreSeries} />
+          <ScoreTrend life={lifeScoreSeries} subScores={subScoreSeries} />
         ) : (
           <View
             style={[
@@ -493,7 +486,7 @@ export default function ScoreDetailScreen() {
           <WhyLine
             icon="git-commit"
             title="Rechenweg"
-            text="Rohdaten → Normalisierung gegen deine 28-Tage-Baseline (z-Score) → gewichtete Pillar-Scores (Recover 35 %, Move/Fuel je 25 %, Mind 15 %) = Biological Score. Dieser trägt 80 % des Life Scores; Consistency, Lifestyle & Social ergänzen die übrigen 20 %."
+            text="Rohdaten → Normalisierung gegen deine 28-Tage-Baseline (z-Score) → 7 Komponenten mit festem Gewicht: Recover 28 %, Move 20 %, Fuel 20 %, Mind 12 %, Consistency 8 %, Lifestyle 7 %, Social 5 %. Alle Gewichte summieren sich zu 100 % — ein einzelner FoodLoop Score."
           />
           <WhyLine
             icon="cpu"
@@ -504,7 +497,7 @@ export default function ScoreDetailScreen() {
         </View>
       ) : null}
 
-      <Text style={styles.section(c)}>So setzt sich dein Life Score zusammen</Text>
+      <Text style={styles.section(c)}>So setzt sich dein Score zusammen</Text>
       <View
         style={[
           styles.card,
@@ -586,110 +579,6 @@ export default function ScoreDetailScreen() {
         })}
       </View>
 
-      <Text style={styles.section(c)}>Ergänzende Sub-Scores</Text>
-      <View style={{ gap: 12 }}>
-        {subScores.map((sub) => (
-          <View
-            key={sub.key}
-            style={[
-              styles.card,
-              {
-                backgroundColor: c.surface,
-                borderColor: c.border,
-                borderRadius: c.radiusLg,
-              },
-            ]}
-          >
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-                paddingHorizontal: 16,
-                paddingTop: 14,
-              }}
-            >
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                <View
-                  style={[
-                    styles.dot,
-                    { backgroundColor: COMPONENT_COLOR[sub.key], marginTop: 0 },
-                  ]}
-                />
-                <Text
-                  style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: c.ink }}
-                >
-                  {LIFE_COMPONENT_LABELS[sub.key]}
-                </Text>
-              </View>
-              <Text
-                style={{ fontFamily: "Inter_700Bold", fontSize: 17, color: c.ink }}
-              >
-                {sub.score}
-              </Text>
-            </View>
-            <Text
-              style={{
-                fontFamily: "Inter_400Regular",
-                fontSize: 12.5,
-                color: c.secondary,
-                paddingHorizontal: 16,
-                marginTop: 6,
-                lineHeight: 18,
-              }}
-            >
-              {sub.summary}
-            </Text>
-            <View
-              style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 14, gap: 12 }}
-            >
-              {sub.factors.map((f) => (
-                <View key={f.key}>
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      justifyContent: "space-between",
-                      marginBottom: 4,
-                    }}
-                  >
-                    <Text
-                      style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.ink }}
-                    >
-                      {f.label}
-                      <Text style={{ color: c.tertiary }}>
-                        {"  ·  "}
-                        {Math.round(f.weight * 100)}%
-                      </Text>
-                    </Text>
-                    <Text
-                      style={{
-                        fontFamily: "Inter_600SemiBold",
-                        fontSize: 13,
-                        color: c.secondary,
-                      }}
-                    >
-                      {Math.round(f.value)}
-                    </Text>
-                  </View>
-                  <ProgressBar value={f.value} color={COMPONENT_COLOR[sub.key]} />
-                  <Text
-                    style={{
-                      fontFamily: "Inter_400Regular",
-                      fontSize: 11.5,
-                      color: c.tertiary,
-                      marginTop: 4,
-                      lineHeight: 16,
-                    }}
-                  >
-                    {f.detail}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          </View>
-        ))}
-      </View>
-
       <Text style={styles.section(c)}>Treiber heute</Text>
       <View style={{ gap: 12 }}>
         {score.drivers.map((d) => (
@@ -740,7 +629,7 @@ export default function ScoreDetailScreen() {
             lineHeight: 18,
           }}
         >
-          Der Biological Score wird deterministisch berechnet. Der AI Coach erklärt
+          Der FoodLoop Score wird deterministisch berechnet. Der AI Coach erklärt
           dieses Ergebnis, verändert es aber nie.
         </Text>
       </View>

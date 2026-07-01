@@ -139,52 +139,6 @@ function MiniRecap() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// LifeScoreGlance — compact row: Life Score total + 3 sub-score pills
-// ─────────────────────────────────────────────────────────────────────────────
-function LifeScoreGlance({
-  onPress,
-}: {
-  onPress: () => void;
-}) {
-  const c = useColors();
-  const { lifeScore } = useFoodLoop();
-
-  const pills = [
-    { key: "consistency", label: "Consistency", score: lifeScore.consistency.score },
-    { key: "lifestyle", label: "Lifestyle", score: lifeScore.lifestyle.score },
-    { key: "social", label: "Social", score: lifeScore.social.score },
-  ] as const;
-
-  return (
-    <Pressable
-      onPress={onPress}
-      onPressIn={tapFeedback}
-      accessibilityRole="button"
-      accessibilityLabel="Life Score öffnen"
-      style={({ pressed }) => [
-        s.lifeGlanceRow,
-        { borderColor: c.border, backgroundColor: c.surface },
-        pressed && { opacity: 0.8 },
-      ]}
-    >
-      <View style={s.lifeGlanceLeft}>
-        <Text style={[s.lifeGlanceEyebrow, { color: c.tertiary }]}>LIFE SCORE</Text>
-        <Text style={[s.lifeGlanceTotal, { color: c.ink }]}>{lifeScore.total}</Text>
-      </View>
-      <View style={s.lifeGlancePills}>
-        {pills.map((p) => (
-          <View key={p.key} style={[s.lifeGlancePill, { backgroundColor: c.surfaceSunken }]}>
-            <Text style={[s.lifeGlancePillLabel, { color: c.tertiary }]}>{p.label}</Text>
-            <Text style={[s.lifeGlancePillScore, { color: c.secondary }]}>{p.score}</Text>
-          </View>
-        ))}
-      </View>
-      <Feather name="chevron-right" size={15} color={c.tertiary} />
-    </Pressable>
-  );
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
 // PlanItemRow — single checkable plan action
 // ─────────────────────────────────────────────────────────────────────────────
 function PlanItemRow({
@@ -508,13 +462,10 @@ export default function HomeScreen() {
         {/* ── Greeting ── */}
         <Text style={[s.greeting, { color: c.ink }]}>{greetingLabel(displayName)}</Text>
 
-        {/* ── Life Score Glance ── */}
-        <LifeScoreGlance onPress={() => navigate("/score-detail")} />
-
         {/* ── Coach Mark ── */}
         <CoachMark guidanceId="tour:home" />
 
-        {/* ── Biological Score Card (with pillar inline preview) ── */}
+        {/* ── FoodLoop Score Card (unified, with pillar inline preview) ── */}
         <Pressable
           onPress={() => navigate("/score-detail")}
           onPressIn={tapFeedback}
@@ -527,14 +478,14 @@ export default function HomeScreen() {
           <View style={s.scoreTopRow}>
             <View style={{ flex: 1 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                <Text style={[s.cardEyebrow, { color: c.tertiary }]}>BIOLOGISCHER SCORE</Text>
-                <InfoIcon glossaryId="biological_score" size={11} />
+                <Text style={[s.cardEyebrow, { color: c.tertiary }]}>FOODLOOP SCORE</Text>
+                <InfoIcon glossaryId="score" size={11} />
               </View>
               <View style={s.scoreNumRow}>
                 <Animated.Text
                   style={[s.scoreNum, { color: c.ink, transform: [{ scale: scoreAnim }] }]}
                 >
-                  {Math.round(score.total)}
+                  {Math.round(lifeScore.total)}
                 </Animated.Text>
                 <Text style={[s.scoreMax, { color: c.tertiary }]}>/100</Text>
               </View>
@@ -1169,54 +1120,6 @@ const s = StyleSheet.create({
     letterSpacing: -0.5,
     marginTop: 16,
     marginBottom: 12,
-  },
-
-  lifeGlanceRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 12,
-    marginBottom: 10,
-    gap: 10,
-  },
-  lifeGlanceLeft: {
-    alignItems: "flex-start",
-    minWidth: 52,
-  },
-  lifeGlanceEyebrow: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 9,
-    letterSpacing: 1,
-  },
-  lifeGlanceTotal: {
-    fontFamily: "Inter_700Bold",
-    fontSize: 22,
-    letterSpacing: -0.5,
-    marginTop: 1,
-  },
-  lifeGlancePills: {
-    flex: 1,
-    flexDirection: "row",
-    gap: 6,
-    flexWrap: "wrap",
-  },
-  lifeGlancePill: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-    alignItems: "center",
-  },
-  lifeGlancePillLabel: {
-    fontFamily: "Inter_500Medium",
-    fontSize: 9,
-    letterSpacing: 0.3,
-  },
-  lifeGlancePillScore: {
-    fontFamily: "Inter_700Bold",
-    fontSize: 13,
-    letterSpacing: -0.3,
-    marginTop: 1,
   },
 
   scoreTopRow: {

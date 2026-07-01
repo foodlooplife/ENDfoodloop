@@ -298,17 +298,16 @@ export interface CoachContext {
     trainingLevel: string;
     dietaryStyle: string;
   };
-  today: { date: string; biologicalScore: number; category: string; confidence: number };
+  today: { date: string; score: number; category: string; confidence: number };
   pillars: { recover: number; move: number; fuel: number; mind: number };
   drivers: { title: string; explanation: string; direction: string; action?: string }[];
   allowedActions: string[];
   restrictions: string[];
-  // Supplementary Life Score sub-scores (Consistency / Social / Lifestyle). The
+  // Supplementary score components (Consistency / Social / Lifestyle). The
   // Coach may acknowledge these to stay consistent with what the user sees on
   // Today, but it never changes the score — these are read-only context.
   lifeScore?: {
     total: number;
-    bioTotal: number;
     subScores: { key: SubScoreKey; label: string; score: number; summary: string }[];
     weakestSub: { key: SubScoreKey; label: string; score: number; summary: string } | null;
     strongestSub: { key: SubScoreKey; label: string; score: number; summary: string } | null;
@@ -346,8 +345,8 @@ export function buildCoachContext(
     },
     today: {
       date: score.date,
-      biologicalScore: score.total,
-      category: score.category,
+      score: life ? life.total : score.total,
+      category: life ? life.category : score.category,
       confidence: score.confidence,
     },
     pillars: {
@@ -437,7 +436,6 @@ function lifeScoreContext(life: LifeScoreResult): NonNullable<CoachContext["life
   const sorted = [...subs].sort((a, b) => a.score - b.score);
   return {
     total: life.total,
-    bioTotal: life.bioTotal,
     subScores: subs,
     weakestSub: sorted[0] ?? null,
     strongestSub: sorted[sorted.length - 1] ?? null,
@@ -484,7 +482,7 @@ export function dailySummary(score: ScoreResult, life?: LifeScoreResult | null):
   if (life) {
     if (allSubsStrong(life)) {
       text +=
-        " — Alle drei Life-Score-Säulen stark (≥ 70): Consistency, Social und Lifestyle auf einem guten Niveau. Weiter so.";
+        " — Alle drei Verhaltens-Komponenten stark (≥ 70): Consistency, Social und Lifestyle auf einem guten Niveau. Weiter so.";
     } else {
       const nudge = weakSubScoreNudge(life);
       if (nudge) text += ` — ${nudge}`;
@@ -498,7 +496,7 @@ function pillarName(p: string) {
   return { recover: "Recover", move: "Move", fuel: "Fuel", mind: "Mind" }[p] ?? p;
 }
 
-// ---------- supplementary Life Score sub-scores (Consistency/Social/Lifestyle) ----------
+// ---------- score components (Consistency/Social/Lifestyle) ----------
 // The Coach can acknowledge these to match what the user sees on Today. It only
 // EXPLAINS them — it never recomputes or changes the score.
 
@@ -582,7 +580,7 @@ function subScoreReply(sub: SubScore): CoachResponse {
       "",
       tip,
       "",
-      "Das ist ein Begleit-Score zum Life Score — er verändert deinen Biological Score nicht.",
+      "Dies ist eine der 7 Komponenten deines FoodLoop Scores — er verändert den Gesamtscore nur indirekt über sein Gewicht.",
     ]
       .filter((l, i, a) => l !== "" || (a[i - 1] !== "" && a[i - 1] !== undefined))
       .join("\n"),
@@ -595,7 +593,7 @@ function weakSubScoreNudge(life: LifeScoreResult): string | null {
   const subs = subScoresOf(life);
   const weakest = [...subs].sort((a, b) => a.score - b.score)[0];
   if (!weakest || weakest.score >= 60) return null;
-  return `Begleit-Score: ${weakest.label} ist mit ${weakest.score}/100 dein schwächster — ${weakest.summary}`;
+  return `Score-Komponente: ${weakest.label} ist mit ${weakest.score}/100 dein schwächster — ${weakest.summary}`;
 }
 
 // ---------- response generator ----------
@@ -630,7 +628,7 @@ const ROLE_QUESTION: Record<CoachRoleId, string | null> = {
 
 /**
  * Returns suggested Coach questions. The active role's lead question comes
- * first; a weak Life Score sub-score replaces the last entry with a targeted
+ * first; a weak score component replaces the last entry with a targeted
  * prompt. Deterministic — same inputs → same list.
  */
 export function suggestedQuestions(
@@ -1353,8 +1351,8 @@ function buildBaseResponse(
     };
   }
 
-  // Intent: a supplementary Life Score sub-score (Consistency / Social /
-  // Lifestyle). Only when the Life Score is available; the Coach explains the
+  // Intent: a supplementary score component (Consistency / Social /
+  // Lifestyle). Only when the life score is available; the Coach explains the
   // sub-score, it never changes the score.
   if (life) {
     const subKey = detectSubScore(q);

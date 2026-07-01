@@ -15,13 +15,6 @@ const WINDOWS = [
   { key: 90, label: "90 T" },
 ] as const;
 
-type Metric = "life" | "bio";
-
-const METRICS = [
-  { key: "life" as const, label: "Life Score" },
-  { key: "bio" as const, label: "Biologie" },
-];
-
 const SUB_DEFS = [
   { key: "consistency" as const, label: "Consistency", shade: "g3" as const },
   { key: "lifestyle" as const, label: "Lifestyle", shade: "g5" as const },
@@ -41,15 +34,12 @@ function subSparkline(values: number[], width: number, height: number): string {
 }
 
 /**
- * Monochrome score trend with a 7/30/90-day segmented control and a Life/Bio
- * metric toggle. `life` is the composite Life Score series (the headline value);
- * `bio` is the underlying Biological Score series. When the Life Score view is
- * active, three sub-score sparklines (Consistency / Lifestyle / Social) are
- * shown below the main chart as separate inline trendlines. Strictly grayscale.
+ * Monochrome score trend with a 7/30/90-day segmented control.
+ * Shows the unified FoodLoop Score series (all 7 components combined).
+ * Strictly grayscale.
  */
 export function ScoreTrend({
   life,
-  bio,
   subScores,
 }: {
   life?: Point[];
@@ -58,16 +48,8 @@ export function ScoreTrend({
 }) {
   const c = useColors();
   const [win, setWin] = useState<number>(30);
-  const [metric, setMetric] = useState<Metric>(life ? "life" : "bio");
 
-  const hasLife = !!life && life.length > 0;
-  const hasBio = !!bio && bio.length > 0;
-  const showToggle = hasLife && hasBio;
-
-  const full = useMemo(() => {
-    const active = metric === "life" ? life : bio;
-    return active ?? life ?? bio ?? [];
-  }, [metric, life, bio]);
+  const full = useMemo(() => life ?? [], [life]);
 
   const data = useMemo(() => full.slice(-win), [full, win]);
 
@@ -80,10 +62,10 @@ export function ScoreTrend({
     return { min, max, avg };
   }, [data]);
 
-  // Sub-score sparklines — shown only in Life Score view when data available.
+  // Sub-score sparklines — show Consistency / Lifestyle / Social component detail.
   const subData = useMemo(
-    () => (metric === "life" && subScores ? subScores.slice(-win) : null),
-    [metric, subScores, win],
+    () => (subScores ? subScores.slice(-win) : null),
+    [subScores, win],
   );
 
   const shadeFor = (key: (typeof SUB_DEFS)[number]["shade"]) => {
@@ -124,33 +106,6 @@ export function ScoreTrend({
         </View>
       </View>
 
-      {showToggle ? (
-        <View style={[styles.metricSegment, { backgroundColor: c.surfaceSunken }]}>
-          {METRICS.map((m) => {
-            const active = m.key === metric;
-            return (
-              <Pressable
-                key={m.key}
-                onPress={() => {
-                  tapFeedback();
-                  setMetric(m.key);
-                }}
-                style={[styles.metricBtn, active && { backgroundColor: c.ink }]}
-              >
-                <Text
-                  style={{
-                    fontFamily: "Inter_600SemiBold",
-                    fontSize: 12,
-                    color: active ? "#fff" : c.secondary,
-                  }}
-                >
-                  {m.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      ) : null}
 
       <View style={{ marginTop: 12 }}>
         <BaselineTrend data={data} />
@@ -236,19 +191,6 @@ const styles = StyleSheet.create({
   segBtn: {
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 999,
-  },
-  metricSegment: {
-    flexDirection: "row",
-    borderRadius: 999,
-    padding: 3,
-    gap: 2,
-    marginTop: 12,
-    alignSelf: "flex-start",
-  },
-  metricBtn: {
-    paddingHorizontal: 16,
-    paddingVertical: 7,
     borderRadius: 999,
   },
   subSection: {

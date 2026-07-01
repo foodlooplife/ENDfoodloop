@@ -139,7 +139,7 @@ export function buildCoachContextDTO(opts: {
       action: d.recommendedAction ?? null,
     })),
     lifeScoreSummary: lifeScore
-      ? `Life Score ${Math.round(lifeScore.total)}/100 (${lifeScore.category}).`
+      ? `FoodLoop Score ${Math.round(lifeScore.total)}/100 (${lifeScore.category}).`
       : null,
     rehabSummary: rehabSummary ?? null,
     memorySummary: buildMemorySummary(memory),

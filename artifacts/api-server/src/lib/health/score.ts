@@ -87,6 +87,8 @@ export function summaryToDayMetrics(s: DailyHealthSummary): DayMetrics {
 }
 
 export interface ScoreExplanationPayload {
+  /** Unified FoodLoop Score (0-100). Same value as `total`/`biologicalScore` in the DB row. */
+  score: number;
   category: string;
   categoryLabel: string;
   interpretation: string;
@@ -97,6 +99,7 @@ export interface ScoreExplanationPayload {
 
 function explanationFor(result: ScoreResult): ScoreExplanationPayload {
   return {
+    score: result.total,
     category: result.category,
     categoryLabel: categoryLabelDE(result.category),
     interpretation: categoryInterpretation(result.category),
