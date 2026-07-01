@@ -14,6 +14,7 @@ import {
   DayMetrics,
   LabChartDims,
   LabChartGeometry,
+  LabEntry,
   LabMetric,
   LabMetricCategory,
   LabMetricDirection,
@@ -332,17 +333,54 @@ function buildDerivedSeries(history: DayMetrics[], def: DerivedDef): LabPoint[] 
 }
 
 /**
- * Build the full Lab Timeline (vitals from the Health Graph + deterministic
- * demo body/lab values). Deterministic: same history → identical output.
+ * Merge user-added LabEntry records into an existing metric series.
+ *
+ * - Same date as an existing point → user value replaces the demo value.
+ * - Date not present in the series → point is inserted in chronological order.
+ * - When multiple entries share the same date, the last one wins.
+ *
+ * Returns a new array; the original series is never mutated.
  */
-export function buildLabTimeline(history: DayMetrics[]): LabMetric[] {
+function mergeLabEntries(series: LabPoint[], entries: LabEntry[]): LabPoint[] {
+  if (entries.length === 0) return series;
+  const overrides = new Map<string, number>();
+  for (const e of entries) {
+    overrides.set(e.date, e.value);
+  }
+  const existingDates = new Set(series.map((p) => p.date));
+  const merged: LabPoint[] = series.map((p) =>
+    overrides.has(p.date) ? { date: p.date, value: overrides.get(p.date)! } : p,
+  );
+  for (const [date, value] of overrides) {
+    if (!existingDates.has(date)) {
+      merged.push({ date, value });
+    }
+  }
+  merged.sort((a, b) => a.date.localeCompare(b.date));
+  return merged;
+}
+
+/**
+ * Build the full Lab Timeline (vitals from the Health Graph + deterministic
+ * demo body/lab values). Deterministic: same inputs → identical output.
+ *
+ * @param labEntries - Optional user-added lab entries. When provided, each
+ *   entry whose `key` matches a metric key is merged into that metric's
+ *   series: same date → override demo value; new date → insert in order.
+ *   This is the only way manual entries reach the chart geometry.
+ */
+export function buildLabTimeline(history: DayMetrics[], labEntries: LabEntry[] = []): LabMetric[] {
   const metrics: LabMetric[] = [];
   for (const def of VITAL_DEFS) {
-    metrics.push({ ...def, derived: false, series: buildVitalSeries(history, def) });
+    const series = buildVitalSeries(history, def);
+    const entries = labEntries.filter((e) => e.key === def.key);
+    metrics.push({ ...def, derived: false, series: mergeLabEntries(series, entries) });
   }
   for (const def of [...BODY_DEFS, ...LAB_DEFS]) {
     const { start, end, amp, min, max, ...base } = def;
-    metrics.push({ ...base, derived: true, series: buildDerivedSeries(history, def) });
+    const series = buildDerivedSeries(history, def);
+    const entries = labEntries.filter((e) => e.key === def.key);
+    metrics.push({ ...base, derived: true, series: mergeLabEntries(series, entries) });
   }
   return metrics;
 }

@@ -83,7 +83,7 @@ export default function LabTimelineScreen() {
 
   const clinicalConsent = clinicalDataConsentGranted(consents);
 
-  const metrics = useMemo(() => buildLabTimeline(history), [history]);
+  const metrics = useMemo(() => buildLabTimeline(history, labEntries), [history, labEntries]);
   const summary = useMemo(() => buildLabSummary(metrics), [metrics]);
   const sections = useMemo(() => buildLabSections(metrics, SECTION_ORDER), [metrics]);
 
