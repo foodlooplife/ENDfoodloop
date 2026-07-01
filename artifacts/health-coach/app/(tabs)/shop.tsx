@@ -1,5 +1,5 @@
 import { Feather } from "@expo/vector-icons";
-import { router, useRouter } from "expo-router";
+import { router, useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Modal,
@@ -277,6 +277,7 @@ export default function ShopScreen() {
   const insets = useSafeAreaInsets();
   const nav = useRouter();
   const canGoBack = nav.canGoBack();
+  const { openProduct: openProductId } = useLocalSearchParams<{ openProduct?: string }>();
   const {
     cart,
     addToCart,
@@ -358,6 +359,14 @@ export default function ShopScreen() {
     },
     [isProductLocked, addToCart],
   );
+
+  // Open a specific product when navigated here with ?openProduct=<id>
+  useEffect(() => {
+    if (!openProductId) return;
+    const product = catalogProducts.find((p) => p.id === openProductId);
+    if (product) handleOpenProduct(product);
+  }, [openProductId, catalogProducts, handleOpenProduct]);
+
   const { partners: livePartners } = usePartners();
 
   const cartCount = useMemo(

@@ -49,6 +49,7 @@ import { usePartners } from "@/hooks/usePartners";
 import { useServerFeed } from "@/hooks/useServerFeed";
 import { loopFactors, rankPartners, topLoopMatch } from "@/lib/loopMatch";
 import { PILLAR_META } from "@/lib/scoreEngine";
+import { SEED_ARTICLES } from "@/lib/seedArticles";
 import {
   PARTNER_CATEGORIES,
   type Club,
@@ -533,8 +534,14 @@ function FeedTab({ posts, tab, store, displayName, showToast, bottomPad, onPartn
       contentContainerStyle={{ paddingBottom: bottomPad + 120, gap: 12 }}
       ListHeaderComponent={
         <View>
-          {/* Für dich heute — Flywheel card, only in foryou tab */}
+          {/* Für dich heute — combined article+product card, only in foryou tab */}
           {tab === "foryou" && score && (() => {
+            const PILLAR_CATEGORY: Record<string, string> = {
+              recover: "Regeneration",
+              mind: "Stress",
+              move: "Schlaf",
+              fuel: "Regeneration",
+            };
             const pillarEntries = Object.entries(score.pillars) as Array<[string, { score: number }]>;
             if (pillarEntries.length === 0) return null;
             const weakestKey = pillarEntries.reduce(
@@ -544,11 +551,11 @@ function FeedTab({ posts, tab, store, displayName, showToast, bottomPad, onPartn
             );
             const meta = PILLAR_META[weakestKey as keyof typeof PILLAR_META];
             if (!meta) return null;
+            const targetCategory = PILLAR_CATEGORY[weakestKey] ?? "Regeneration";
+            const seedArticle = SEED_ARTICLES.find((a) => a.category === targetCategory) ?? SEED_ARTICLES[0]!;
             return (
-              <Pressable
-                onPress={() => { tapFeedback(); router.push("/(tabs)/shop" as any); }}
-                style={({ pressed }) => ({
-                  opacity: pressed ? 0.88 : 1,
+              <View
+                style={{
                   marginHorizontal: 16,
                   marginBottom: 4,
                   marginTop: 12,
@@ -556,36 +563,72 @@ function FeedTab({ posts, tab, store, displayName, showToast, bottomPad, onPartn
                   borderRadius: 14,
                   borderWidth: 1,
                   borderColor: c.border,
-                  padding: 16,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 14,
-                })}
+                  overflow: "hidden",
+                }}
               >
-                <View
-                  style={{
-                    width: 44,
-                    height: 44,
-                    borderRadius: 12,
-                    backgroundColor: c.surfaceSunken,
+                {/* Header label */}
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 8 }}>
+                  <Feather name={meta.icon as any} size={13} color={c.secondary} />
+                  <Text style={{ fontFamily: "Inter_500Medium", fontSize: 11, color: c.secondary, letterSpacing: 0.5, textTransform: "uppercase" }}>
+                    Für dich heute · {meta.label}
+                  </Text>
+                </View>
+                {/* Article row */}
+                <Pressable
+                  onPress={() => { tapFeedback(); router.push(`/article/${seedArticle.id}` as any); }}
+                  style={({ pressed }) => ({
+                    opacity: pressed ? 0.88 : 1,
+                    flexDirection: "row",
                     alignItems: "center",
-                    justifyContent: "center",
-                  }}
+                    gap: 12,
+                    paddingHorizontal: 14,
+                    paddingBottom: 10,
+                  })}
                 >
-                  <Feather name={meta.icon as any} size={20} color={c.ink} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontFamily: "Inter_500Medium", fontSize: 11, color: c.secondary, letterSpacing: 0.5, textTransform: "uppercase", marginBottom: 2 }}>
-                    Für dich heute
+                  <View
+                    style={{
+                      width: 40,
+                      height: 40,
+                      borderRadius: 10,
+                      backgroundColor: c.surfaceSunken,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Feather name="book-open" size={18} color={c.ink} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: c.ink, letterSpacing: -0.2 }} numberOfLines={2}>
+                      {seedArticle.title}
+                    </Text>
+                    <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.secondary, marginTop: 1 }}>
+                      {seedArticle.readingTimeMin} Min. lesen
+                    </Text>
+                  </View>
+                  <Feather name="chevron-right" size={16} color={c.tertiary} />
+                </Pressable>
+                {/* Divider */}
+                <View style={{ height: 1, backgroundColor: c.border, marginHorizontal: 14 }} />
+                {/* Product CTA */}
+                <Pressable
+                  onPress={() => { tapFeedback(); router.push("/(tabs)/shop" as any); }}
+                  style={({ pressed }) => ({
+                    opacity: pressed ? 0.88 : 1,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 10,
+                    paddingHorizontal: 14,
+                    paddingVertical: 10,
+                  })}
+                >
+                  <Feather name="shopping-bag" size={14} color={c.secondary} />
+                  <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.secondary, flex: 1 }}>
+                    Passende Produkte entdecken
                   </Text>
-                  <Text style={{ fontFamily: "Inter_700Bold", fontSize: 15, color: c.ink, letterSpacing: -0.2 }} numberOfLines={1}>
-                    {meta.label} stärken
-                  </Text>
-                  <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.secondary }}>
-                    Niedrigster Pillar · Produkte entdecken →
-                  </Text>
-                </View>
-              </Pressable>
+                  <Feather name="chevron-right" size={14} color={c.tertiary} />
+                </Pressable>
+              </View>
             );
           })()}
 

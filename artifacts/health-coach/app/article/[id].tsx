@@ -131,13 +131,15 @@ export default function ArticleScreen() {
     if (!article) return;
     const articleId = article.id;
     if (!articleId) return;
+    setLinkedProducts([]);
     void (async () => {
       try {
         const res = await fetch(`${BASE_URL}/api/articles/${articleId}/products`, {
           signal: AbortSignal.timeout(5000),
         });
         if (res.ok) setLinkedProducts(await res.json());
-      } catch {}
+        else setLinkedProducts([]);
+      } catch { setLinkedProducts([]); }
     })();
   }, [article]);
 
@@ -484,7 +486,7 @@ export default function ArticleScreen() {
                     key={p.id}
                     onPress={() => {
                       tapFeedback();
-                      router.push(`/(tabs)/shop` as any);
+                      router.push({ pathname: "/(tabs)/shop", params: { openProduct: p.id } } as any);
                     }}
                     style={({ pressed }) => ({
                       opacity: pressed ? 0.85 : 1,

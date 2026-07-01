@@ -56,7 +56,7 @@ import {
   rehabDailyRecommendation,
 } from "@/lib/rehabEngine";
 import { buildCoachContextDTO, extractMemoryUpdates, streamCoachMessage, type ConversationTurn } from "@/lib/coachStream";
-import { getTodaySeedArticle } from "@/lib/seedArticles";
+import { SEED_ARTICLES, getTodaySeedArticle } from "@/lib/seedArticles";
 import { coachRole as resolveCoachRole } from "@/lib/coach";
 import { buildScoreSeries } from "@/lib/scoreEngine";
 import { aiProcessingConsentGranted, CONSENT_BLOCK_IDS } from "@/lib/consentGates";
@@ -196,11 +196,31 @@ export default function CoachScreen() {
     fuelIntakes,
   } = useFoodLoop();
 
-  // Seed article for chip injection — today's pillar article (deterministic).
+  // Seed article for chip injection — deterministically keyed to the weakest pillar.
   const todayArticle = React.useMemo(() => {
+    const PILLAR_CATEGORY: Record<string, string> = {
+      recover: "Regeneration",
+      mind: "Stress",
+      move: "Schlaf",
+      fuel: "Regeneration",
+    };
+    if (score) {
+      const pillarEntries = Object.entries(score.pillars) as Array<[string, { score: number }]>;
+      if (pillarEntries.length > 0) {
+        const weakestKey = pillarEntries.reduce(
+          (worst, [key, val]) =>
+            val.score < (score.pillars[worst as keyof typeof score.pillars]?.score ?? 100) ? key : worst,
+          pillarEntries[0]![0],
+        );
+        const targetCategory = PILLAR_CATEGORY[weakestKey] ?? "Regeneration";
+        const today = new Date().toISOString().split("T")[0] as string;
+        const matched = SEED_ARTICLES.find((a) => a.category === targetCategory);
+        if (matched) return { id: matched.id, title: matched.title, category: matched.category };
+      }
+    }
     const a = getTodaySeedArticle();
     return { id: a.id, title: a.title, category: a.category };
-  }, []);
+  }, [score]);
 
   /** Free-tier weekly limit (bypassed in demo mode). */
   const thisWeek = isoWeekKey(today.date);
