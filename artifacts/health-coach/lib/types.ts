@@ -1264,6 +1264,13 @@ export interface FoodLog {
   calories: number;
   source?: FoodLogSource; // how it was logged (photo AI, barcode, search, …)
   /**
+   * Absolute portion size in grams (barcode logging). The macros above are
+   * ALREADY computed for this many grams — grams is stored so the log records
+   * the real amount eaten, never a raw per-100g multiplier. Optional because
+   * photo/search entries don't carry a gram basis.
+   */
+  grams?: number;
+  /**
    * Captured photo data URIs (Foto-KI logging only). Shown as thumbnails in the
    * Fuel Verlauf so users can revisit the meal that was analyzed.
    */

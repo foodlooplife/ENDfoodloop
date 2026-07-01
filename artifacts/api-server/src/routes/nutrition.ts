@@ -62,6 +62,8 @@ interface NutritionItem {
   nutriScore?: string; // OFF only (a–e)
   ingredients?: string;
   allergens?: string[];
+  imageUrl?: string; // OFF product photo (front) — barcode lookups only
+  servingUnits?: { label: string; grams: number }[]; // parsed "Stück" chips
 }
 
 // ---------- tiny in-memory TTL cache ----------------------------------------
@@ -154,6 +156,12 @@ interface OffProduct {
   ingredients_text?: string;
   ingredients_text_de?: string;
   allergens_tags?: string[];
+  serving_size?: string;
+  serving_quantity?: number | string;
+  quantity?: string;
+  product_quantity?: number | string;
+  image_front_url?: string;
+  image_url?: string;
 }
 
 // Minerals/vitamins in OFF are stored in grams per 100 g; convert to mg.
@@ -165,6 +173,39 @@ function offMicros(n: OffNutriments): NutritionItem["micros"] {
   if (n.magnesium_100g) micros.magnesiumMg = Math.round(n.magnesium_100g * 1000);
   if (n["vitamin-c_100g"]) micros.vitaminCMg = Math.round(n["vitamin-c_100g"] * 1000);
   return Object.keys(micros).length ? micros : undefined;
+}
+
+// Parse OFF serving/quantity fields into tappable "Stück" chips. Recognizes the
+// common "N x Mg" multi-pack pattern (e.g. "5 x 30g" → 5 pieces of 30 g) and
+// falls back to serving_quantity (grams per single serving). Returns an empty
+// array when nothing parseable is present, so the app hides the "Stück" mode.
+function parseServingUnits(p: OffProduct): { label: string; grams: number }[] {
+  const MAX_CHIPS = 6;
+  // "5 x 30g" / "5x30 g" / "4 × 25 g" — count × grams-per-piece.
+  const src = `${p.quantity ?? ""} ${p.serving_size ?? ""}`;
+  const multi = src.match(/(\d+)\s*[x×]\s*([\d.,]+)\s*g/i);
+  if (multi) {
+    const count = parseInt(multi[1] ?? "", 10);
+    const perPiece = parseFloat((multi[2] ?? "").replace(",", "."));
+    if (Number.isFinite(count) && count >= 2 && count <= 50 && perPiece > 0) {
+      const n = Math.min(count, MAX_CHIPS);
+      return Array.from({ length: n }, (_, i) => {
+        const pieces = i + 1;
+        const grams = Math.round(perPiece * pieces);
+        return { label: `${pieces} Stück (${grams}g)`, grams };
+      });
+    }
+  }
+  // serving_quantity — grams for one serving. Offer 1–3 servings as chips.
+  const servingGrams = num(p.serving_quantity);
+  if (servingGrams > 0 && servingGrams < 2000) {
+    return Array.from({ length: 3 }, (_, i) => {
+      const pieces = i + 1;
+      const grams = Math.round(servingGrams * pieces);
+      return { label: `${pieces} Stück (${grams}g)`, grams };
+    });
+  }
+  return [];
 }
 
 function mapOffProduct(p: OffProduct): NutritionItem | null {
@@ -192,12 +233,17 @@ function mapOffProduct(p: OffProduct): NutritionItem | null {
       : undefined,
     ingredients: (p.ingredients_text_de || p.ingredients_text || "").trim() || undefined,
     allergens: allergens.length ? allergens : undefined,
+    imageUrl: (p.image_front_url || p.image_url || "").trim() || undefined,
+    servingUnits: (() => {
+      const units = parseServingUnits(p);
+      return units.length ? units : undefined;
+    })(),
   };
 }
 
 const OFF_SEARCH_FIELDS =
   "code,product_name,product_name_de,brands,nutriments,nutriscore_grade";
-const OFF_PRODUCT_FIELDS = `${OFF_SEARCH_FIELDS},ingredients_text,ingredients_text_de,allergens_tags`;
+const OFF_PRODUCT_FIELDS = `${OFF_SEARCH_FIELDS},ingredients_text,ingredients_text_de,allergens_tags,serving_size,serving_quantity,quantity,product_quantity,image_front_url,image_url`;
 
 // Search-a-licious returns `brands` as an array (the v2 product API returns it
 // as a comma string), so search hits get their own mapper that normalizes it.

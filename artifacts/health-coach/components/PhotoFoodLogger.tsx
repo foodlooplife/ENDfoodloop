@@ -138,6 +138,18 @@ type Mode = "photo" | "barcode";
 /** Sub-state of the live barcode flow (only relevant when mode === "barcode"). */
 type BarcodeStatus = "scanning" | "looking" | "review" | "notfound" | "error";
 
+/** How the user dials in the portion for a scanned product. */
+type PortionMode = "quickselect" | "gram" | "multiplier";
+
+// Gram bounds for a scanned product (1 g – 2 kg keeps the log sane).
+const BARCODE_MIN_G = 1;
+const BARCODE_MAX_G = 2000;
+
+/** Format a gram-derived multiplier as "1.5×" (trailing zeros trimmed). */
+function multiplierLabel(grams: number): string {
+  return `${(grams / 100).toFixed(2).replace(/\.?0+$/, "")}×`;
+}
+
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export function PhotoFoodLogger({
@@ -150,7 +162,7 @@ export function PhotoFoodLogger({
   /** Called for each food item the user confirms, with the captured photo data URIs. */
   onLog: (food: PhotoFood, photoUris: string[]) => void;
   /** Called when the user confirms a scanned product (already portion-scaled). */
-  onLogBarcode?: (food: ExternalFood) => void;
+  onLogBarcode?: (food: ExternalFood, grams: number) => void;
   /** Clerk session token. Required for the server endpoint. */
   authToken: string | null;
 }) {
@@ -169,8 +181,15 @@ export function PhotoFoodLogger({
   const [mode, setMode] = useState<Mode>("photo");
   const [barcodeStatus, setBarcodeStatus] = useState<BarcodeStatus>("scanning");
   const [barcodeFood, setBarcodeFood] = useState<ExternalFood | null>(null);
-  const [barcodePortion, setBarcodePortion] = useState(1);
+  // Portion is tracked as ABSOLUTE grams (the log always stores grams + macros,
+  // never a raw multiplier). Three UI modes just dial this one number in.
+  const [barcodeGrams, setBarcodeGrams] = useState(100);
+  const [portionMode, setPortionMode] = useState<PortionMode>("multiplier");
+  // Text buffer for the gram TextInput (lets the field be briefly empty).
+  const [gramInput, setGramInput] = useState("100");
   const [barcodeLogged, setBarcodeLogged] = useState(false);
+  // Product image can 404 / be malformed — hide it gracefully on load error.
+  const [barcodeImageError, setBarcodeImageError] = useState(false);
   // Guards against the same live barcode firing onBarcodeScanned repeatedly.
   const barcodeHandled = useRef(false);
   // Manual barcode entry state (fallback for web + unreadable barcodes)
@@ -211,11 +230,55 @@ export function PhotoFoodLogger({
 
   // ── Barcode mode ───────────────────────────────────────────────────────────
 
-  const adjustBarcodePortion = (delta: number) => {
+  // Commit a new absolute gram amount, clamped and mirrored into the text field.
+  const setGrams = (grams: number) => {
+    const clamped = Math.min(BARCODE_MAX_G, Math.max(BARCODE_MIN_G, Math.round(grams)));
+    setBarcodeGrams(clamped);
+    setGramInput(String(clamped));
+  };
+
+  // Multiplier stepper: ±0.25× ≙ ±25 g, clamped to 0.25×–10× (25 g–1000 g).
+  const adjustBarcodeMultiplier = (delta: number) => {
     tapFeedback();
-    setBarcodePortion((p) =>
-      Math.min(10, Math.max(0.25, Math.round((p + delta) * 100) / 100)),
-    );
+    const mult = barcodeGrams / 100;
+    const next = Math.min(10, Math.max(0.25, Math.round((mult + delta) * 100) / 100));
+    setGrams(next * 100);
+  };
+
+  // Gram stepper: ±10 g.
+  const adjustBarcodeGrams = (delta: number) => {
+    tapFeedback();
+    setGrams(barcodeGrams + delta);
+  };
+
+  // Live-edit the gram field; keep the buffer even while briefly empty.
+  const onGramInputChange = (t: string) => {
+    const cleaned = t.replace(/[^\d]/g, "").slice(0, 4);
+    setGramInput(cleaned);
+    const n = parseInt(cleaned, 10);
+    if (Number.isFinite(n) && n >= BARCODE_MIN_G) {
+      setBarcodeGrams(Math.min(BARCODE_MAX_G, n));
+    }
+  };
+
+  // On blur, snap an empty / invalid field back to the committed gram amount.
+  const onGramInputBlur = () => {
+    const n = parseInt(gramInput, 10);
+    if (!Number.isFinite(n) || n < BARCODE_MIN_G) setGramInput(String(barcodeGrams));
+    else setGrams(n);
+  };
+
+  // Tap a "Stück"/serving chip — jumps straight to that gram amount.
+  const selectServingUnit = (grams: number) => {
+    tapFeedback();
+    setGrams(grams);
+  };
+
+  // Switching mode NEVER resets the gram amount (task contract).
+  const switchPortionMode = (next: PortionMode) => {
+    if (next === portionMode) return;
+    tapFeedback();
+    setPortionMode(next);
   };
 
   const switchMode = (next: Mode) => {
@@ -227,6 +290,24 @@ export function PhotoFoodLogger({
     setBarcodeStatus("scanning");
     setBarcodeFood(null);
     setBarcodeLogged(false);
+    setBarcodeImageError(false);
+  };
+
+  // Choose the default mode + starting grams for a freshly resolved product:
+  // "Stück" (first serving unit) when the product has parseable units, else the
+  // multiplier mode at the 100 g reference serving.
+  const primeBarcodeFood = (food: ExternalFood) => {
+    const units = food.servingUnits ?? [];
+    if (units.length > 0) {
+      setPortionMode("quickselect");
+      const g = units[0]!.grams;
+      setBarcodeGrams(g);
+      setGramInput(String(g));
+    } else {
+      setPortionMode("multiplier");
+      setBarcodeGrams(100);
+      setGramInput("100");
+    }
   };
 
   const doBarcodeLookup = async (code: string) => {
@@ -235,7 +316,8 @@ export function PhotoFoodLogger({
     const res = await lookupBarcode(code);
     if (res.status === "found") {
       setBarcodeFood(res.food);
-      setBarcodePortion(1);
+      setBarcodeImageError(false);
+      primeBarcodeFood(res.food);
       setBarcodeLogged(false);
     }
     setBarcodeStatus(nextBarcodeStatus(res));
@@ -263,6 +345,7 @@ export function PhotoFoodLogger({
     barcodeHandled.current = false;
     setBarcodeFood(null);
     setBarcodeLogged(false);
+    setBarcodeImageError(false);
     setBarcodeStatus("scanning");
   };
 
@@ -291,7 +374,9 @@ export function PhotoFoodLogger({
   const logBarcodeItem = () => {
     if (!barcodeFood) return;
     tapFeedback();
-    onLogBarcode?.(scaleExternalFood(barcodeFood, barcodePortion));
+    // The log always stores absolute grams + computed macros — never the raw
+    // multiplier: barcodeGrams / 100 scales the per-100 g reference serving.
+    onLogBarcode?.(scaleExternalFood(barcodeFood, barcodeGrams / 100), barcodeGrams);
     setBarcodeLogged(true);
   };
 
@@ -415,62 +500,30 @@ export function PhotoFoodLogger({
   if (Platform.OS === "web") {
     // Barcode review card (reused for web too)
     if (barcodeStatus === "review" && barcodeFood) {
-      const s = scaleExternalFood(barcodeFood, barcodePortion);
       return (
         <View style={[styles.fill, { backgroundColor: c.background }]}>
           <CloseBar onClose={onClose} title="Gescanntes Produkt" light={false} c={c} />
           <ScrollView contentContainerStyle={{ padding: 20, gap: 12 }} showsVerticalScrollIndicator={false}>
             <Text style={[styles.hint, { color: c.tertiary }]}>
-              Echte Nährwerte aus Open Food Facts — passe die Portion an und tippe auf „+" um es zu loggen.
+              Echte Nährwerte aus Open Food Facts — passe die Menge an und tippe auf „+" um es zu loggen.
             </Text>
-            <View style={[styles.foodCard, { backgroundColor: barcodeLogged ? c.surfaceSunken : c.surface, borderColor: c.border, opacity: barcodeLogged ? 0.6 : 1 }]}>
-              <View style={styles.foodTopRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.foodName, { color: c.ink }]}>
-                    {barcodeFood.name}{barcodeFood.brand ? ` · ${barcodeFood.brand}` : ""}
-                  </Text>
-                  <Text style={[styles.foodPortion, { color: c.secondary }]}>{barcodeFood.servingLabel}</Text>
-                  <Text style={[styles.foodMacros, { color: c.tertiary }]}>
-                    {s.calories} kcal · {s.protein}g P · {s.carbs}g K · {s.fat}g F
-                    {s.fiber > 0 ? ` · ${s.fiber}g Ballast.` : ""}
-                  </Text>
-                  {barcodeFood.nutriScore ? (
-                    <View style={[styles.scanBadge, { borderColor: c.border }]}>
-                      <Text style={[styles.scanBadgeText, { color: c.tertiary }]}>
-                        Nutri-Score {barcodeFood.nutriScore.toUpperCase()}
-                      </Text>
-                    </View>
-                  ) : null}
-                </View>
-                {barcodeLogged ? (
-                  <View style={[styles.loggedBadge, { backgroundColor: c.ink }]}>
-                    <Feather name="check" size={14} color="#fff" />
-                  </View>
-                ) : (
-                  <Pressable
-                    onPress={logBarcodeItem}
-                    hitSlop={8}
-                    style={({ pressed }) => [styles.addBtn, { backgroundColor: c.ink, opacity: pressed ? 0.75 : 1 }]}
-                  >
-                    <Feather name="plus" size={16} color="#fff" />
-                  </Pressable>
-                )}
-              </View>
-              {!barcodeLogged && (
-                <View style={[styles.portionRow, { borderTopColor: c.border }]}>
-                  <Text style={[styles.portionLabel, { color: c.tertiary }]}>Portion</Text>
-                  <View style={styles.stepper}>
-                    <Pressable onPress={() => adjustBarcodePortion(-0.25)} disabled={barcodePortion <= 0.25} hitSlop={8} style={({ pressed }) => [styles.stepBtn, { borderColor: c.border, opacity: barcodePortion <= 0.25 ? 0.35 : pressed ? 0.6 : 1 }]}>
-                      <Feather name="minus" size={16} color={c.ink} />
-                    </Pressable>
-                    <Text style={[styles.stepValue, { color: c.ink }]}>{barcodePortion.toFixed(2).replace(/\.?0+$/, "")}×</Text>
-                    <Pressable onPress={() => adjustBarcodePortion(0.25)} disabled={barcodePortion >= 10} hitSlop={8} style={({ pressed }) => [styles.stepBtn, { borderColor: c.border, opacity: barcodePortion >= 10 ? 0.35 : pressed ? 0.6 : 1 }]}>
-                      <Feather name="plus" size={16} color={c.ink} />
-                    </Pressable>
-                  </View>
-                </View>
-              )}
-            </View>
+            <BarcodeReviewCard
+              c={c}
+              food={barcodeFood}
+              grams={barcodeGrams}
+              mode={portionMode}
+              logged={barcodeLogged}
+              imageError={barcodeImageError}
+              gramInput={gramInput}
+              onLog={logBarcodeItem}
+              onImageError={() => setBarcodeImageError(true)}
+              onSetMode={switchPortionMode}
+              onSelectUnit={selectServingUnit}
+              onAdjustMultiplier={adjustBarcodeMultiplier}
+              onAdjustGrams={adjustBarcodeGrams}
+              onGramInputChange={onGramInputChange}
+              onGramInputBlur={onGramInputBlur}
+            />
             <Pressable onPress={() => { rescanBarcode(); }} style={({ pressed }) => [styles.secondaryBtn, { borderColor: c.border, opacity: pressed ? 0.7 : 1 }]}>
               <Feather name="hash" size={14} color={c.ink} />
               <Text style={[styles.secondaryBtnText, { color: c.ink }]}>Anderen Barcode eingeben</Text>
@@ -946,100 +999,31 @@ export function PhotoFoodLogger({
   // ── Barcode review sheet ───────────────────────────────────────────────────
 
   if (mode === "barcode" && barcodeStatus === "review" && barcodeFood) {
-    const s = scaleExternalFood(barcodeFood, barcodePortion);
     return (
       <View style={[styles.fill, { backgroundColor: c.background }]}>
         <CloseBar onClose={onClose} title="Gescanntes Produkt" light={false} c={c} />
         <ScrollView contentContainerStyle={{ padding: 20, gap: 12 }} showsVerticalScrollIndicator={false}>
           <Text style={[styles.hint, { color: c.tertiary }]}>
-            Echte Nährwerte aus Open Food Facts — passe die Portion an und tippe auf „+" um es zu loggen.
+            Echte Nährwerte aus Open Food Facts — passe die Menge an und tippe auf „+" um es zu loggen.
           </Text>
 
-          <View
-            style={[
-              styles.foodCard,
-              {
-                backgroundColor: barcodeLogged ? c.surfaceSunken : c.surface,
-                borderColor: c.border,
-                opacity: barcodeLogged ? 0.6 : 1,
-              },
-            ]}
-          >
-            <View style={styles.foodTopRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.foodName, { color: c.ink }]}>
-                  {barcodeFood.name}{barcodeFood.brand ? ` · ${barcodeFood.brand}` : ""}
-                </Text>
-                <Text style={[styles.foodPortion, { color: c.secondary }]}>{barcodeFood.servingLabel}</Text>
-                <Text style={[styles.foodMacros, { color: c.tertiary }]}>
-                  {s.calories} kcal · {s.protein}g P · {s.carbs}g K · {s.fat}g F
-                  {s.fiber > 0 ? ` · ${s.fiber}g Ballast.` : ""}
-                </Text>
-                {barcodeFood.nutriScore ? (
-                  <View style={[styles.scanBadge, { borderColor: c.border }]}>
-                    <Text style={[styles.scanBadgeText, { color: c.tertiary }]}>
-                      Nutri-Score {barcodeFood.nutriScore.toUpperCase()}
-                    </Text>
-                  </View>
-                ) : null}
-              </View>
-              {barcodeLogged ? (
-                <View style={[styles.loggedBadge, { backgroundColor: c.ink }]}>
-                  <Feather name="check" size={14} color="#fff" />
-                </View>
-              ) : (
-                <Pressable
-                  onPress={logBarcodeItem}
-                  hitSlop={8}
-                  style={({ pressed }) => [
-                    styles.addBtn,
-                    { backgroundColor: c.ink, opacity: pressed ? 0.75 : 1 },
-                  ]}
-                >
-                  <Feather name="plus" size={16} color="#fff" />
-                </Pressable>
-              )}
-            </View>
-
-            {!barcodeLogged && (
-              <View style={[styles.portionRow, { borderTopColor: c.border }]}>
-                <Text style={[styles.portionLabel, { color: c.tertiary }]}>Portion</Text>
-                <View style={styles.stepper}>
-                  <Pressable
-                    onPress={() => adjustBarcodePortion(-0.25)}
-                    disabled={barcodePortion <= 0.25}
-                    hitSlop={8}
-                    style={({ pressed }) => [
-                      styles.stepBtn,
-                      {
-                        borderColor: c.border,
-                        opacity: barcodePortion <= 0.25 ? 0.35 : pressed ? 0.6 : 1,
-                      },
-                    ]}
-                  >
-                    <Feather name="minus" size={16} color={c.ink} />
-                  </Pressable>
-                  <Text style={[styles.stepValue, { color: c.ink }]}>
-                    {barcodePortion.toFixed(2).replace(/\.?0+$/, "")}×
-                  </Text>
-                  <Pressable
-                    onPress={() => adjustBarcodePortion(0.25)}
-                    disabled={barcodePortion >= 10}
-                    hitSlop={8}
-                    style={({ pressed }) => [
-                      styles.stepBtn,
-                      {
-                        borderColor: c.border,
-                        opacity: barcodePortion >= 10 ? 0.35 : pressed ? 0.6 : 1,
-                      },
-                    ]}
-                  >
-                    <Feather name="plus" size={16} color={c.ink} />
-                  </Pressable>
-                </View>
-              </View>
-            )}
-          </View>
+          <BarcodeReviewCard
+            c={c}
+            food={barcodeFood}
+            grams={barcodeGrams}
+            mode={portionMode}
+            logged={barcodeLogged}
+            imageError={barcodeImageError}
+            gramInput={gramInput}
+            onLog={logBarcodeItem}
+            onImageError={() => setBarcodeImageError(true)}
+            onSetMode={switchPortionMode}
+            onSelectUnit={selectServingUnit}
+            onAdjustMultiplier={adjustBarcodeMultiplier}
+            onAdjustGrams={adjustBarcodeGrams}
+            onGramInputChange={onGramInputChange}
+            onGramInputBlur={onGramInputBlur}
+          />
 
           <Pressable
             onPress={rescanBarcode}
@@ -1309,6 +1293,214 @@ export function PhotoFoodLogger({
   );
 }
 
+// ─── Barcode review card ──────────────────────────────────────────────────────
+
+/**
+ * Shared "Gescanntes Produkt" card (web + native). Renders the product photo,
+ * the permanent "Werte pro 100 g" badge, the scaled macros for the chosen gram
+ * amount, and a three-way portion control (Portion / Gramm / Stück). The card
+ * only *displays* — all state lives in the parent so both platforms stay in sync.
+ */
+function BarcodeReviewCard({
+  c,
+  food,
+  grams,
+  mode,
+  logged,
+  imageError,
+  gramInput,
+  onLog,
+  onImageError,
+  onSetMode,
+  onSelectUnit,
+  onAdjustMultiplier,
+  onAdjustGrams,
+  onGramInputChange,
+  onGramInputBlur,
+}: {
+  c: ReturnType<typeof useColors>;
+  food: ExternalFood;
+  grams: number;
+  mode: PortionMode;
+  logged: boolean;
+  imageError: boolean;
+  gramInput: string;
+  onLog: () => void;
+  onImageError: () => void;
+  onSetMode: (m: PortionMode) => void;
+  onSelectUnit: (grams: number) => void;
+  onAdjustMultiplier: (delta: number) => void;
+  onAdjustGrams: (delta: number) => void;
+  onGramInputChange: (t: string) => void;
+  onGramInputBlur: () => void;
+}) {
+  const s = scaleExternalFood(food, grams / 100);
+  const units = food.servingUnits ?? [];
+  const hasUnits = units.length > 0;
+  const showImage = !!food.imageUrl && !imageError;
+
+  const tabs: { key: PortionMode; label: string }[] = [
+    { key: "multiplier", label: "Portion" },
+    { key: "gram", label: "Gramm" },
+    ...(hasUnits ? [{ key: "quickselect" as const, label: "Stück" }] : []),
+  ];
+
+  return (
+    <View
+      style={[
+        styles.foodCard,
+        {
+          backgroundColor: logged ? c.surfaceSunken : c.surface,
+          borderColor: c.border,
+          opacity: logged ? 0.6 : 1,
+        },
+      ]}
+    >
+      <View style={[styles.foodTopRow, { alignItems: "flex-start" }]}>
+        {showImage ? (
+          <Image
+            source={{ uri: food.imageUrl }}
+            onError={onImageError}
+            style={[styles.barcodeThumb, { borderColor: c.border, backgroundColor: c.surfaceSunken }]}
+            resizeMode="cover"
+          />
+        ) : null}
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.foodName, { color: c.ink }]}>
+            {food.name}{food.brand ? ` · ${food.brand}` : ""}
+          </Text>
+          <View style={styles.badgeRow}>
+            <View style={[styles.per100Badge, { borderColor: c.border }]}>
+              <Text style={[styles.per100BadgeText, { color: c.tertiary }]}>Werte pro 100 g</Text>
+            </View>
+            {food.nutriScore ? (
+              <View style={[styles.per100Badge, { borderColor: c.border }]}>
+                <Text style={[styles.per100BadgeText, { color: c.tertiary }]}>
+                  Nutri-Score {food.nutriScore.toUpperCase()}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+          <Text style={[styles.foodMacros, { color: c.tertiary }]}>
+            {s.calories} kcal · {s.protein}g P · {s.carbs}g K · {s.fat}g F
+            {s.fiber > 0 ? ` · ${s.fiber}g Ballast.` : ""}
+          </Text>
+          <Text style={[styles.foodPortion, { color: c.secondary, marginTop: 3 }]}>
+            für {grams} g
+          </Text>
+        </View>
+        {logged ? (
+          <View style={[styles.loggedBadge, { backgroundColor: c.ink }]}>
+            <Feather name="check" size={14} color="#fff" />
+          </View>
+        ) : (
+          <Pressable
+            onPress={onLog}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Produkt loggen"
+            style={({ pressed }) => [styles.addBtn, { backgroundColor: c.ink, opacity: pressed ? 0.75 : 1 }]}
+          >
+            <Feather name="plus" size={16} color="#fff" />
+          </Pressable>
+        )}
+      </View>
+
+      {!logged && (
+        <View style={[styles.portionCol, { borderTopColor: c.border }]}>
+          <View style={[styles.segRow, { borderColor: c.border }]}>
+            {tabs.map((t) => {
+              const active = mode === t.key;
+              return (
+                <Pressable
+                  key={t.key}
+                  onPress={() => onSetMode(t.key)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  style={[styles.seg, active && { backgroundColor: c.ink }]}
+                >
+                  <Text style={[styles.segText, { color: active ? "#fff" : c.secondary }]}>{t.label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {mode === "quickselect" && hasUnits ? (
+            <View style={styles.chipRow}>
+              {units.map((u) => {
+                const active = grams === u.grams;
+                return (
+                  <Pressable
+                    key={u.label}
+                    onPress={() => onSelectUnit(u.grams)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    style={[styles.chip, { borderColor: active ? c.ink : c.border, backgroundColor: active ? c.ink : "transparent" }]}
+                  >
+                    <Text style={[styles.chipText, { color: active ? "#fff" : c.ink }]}>{u.label}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : mode === "gram" ? (
+            <View style={styles.stepper}>
+              <Pressable
+                onPress={() => onAdjustGrams(-10)}
+                disabled={grams <= BARCODE_MIN_G}
+                hitSlop={8}
+                style={({ pressed }) => [styles.stepBtn, { borderColor: c.border, opacity: grams <= BARCODE_MIN_G ? 0.35 : pressed ? 0.6 : 1 }]}
+              >
+                <Feather name="minus" size={16} color={c.ink} />
+              </Pressable>
+              <View style={[styles.gramInputBox, { borderColor: c.border }]}>
+                <TextInput
+                  value={gramInput}
+                  onChangeText={onGramInputChange}
+                  onBlur={onGramInputBlur}
+                  keyboardType="number-pad"
+                  style={[styles.gramInput, { color: c.ink }]}
+                  returnKeyType="done"
+                  maxLength={4}
+                  accessibilityLabel="Gramm eingeben"
+                />
+                <Text style={[styles.gramUnit, { color: c.tertiary }]}>g</Text>
+              </View>
+              <Pressable
+                onPress={() => onAdjustGrams(10)}
+                disabled={grams >= BARCODE_MAX_G}
+                hitSlop={8}
+                style={({ pressed }) => [styles.stepBtn, { borderColor: c.border, opacity: grams >= BARCODE_MAX_G ? 0.35 : pressed ? 0.6 : 1 }]}
+              >
+                <Feather name="plus" size={16} color={c.ink} />
+              </Pressable>
+            </View>
+          ) : (
+            <View style={styles.stepper}>
+              <Pressable
+                onPress={() => onAdjustMultiplier(-0.25)}
+                disabled={grams <= 25}
+                hitSlop={8}
+                style={({ pressed }) => [styles.stepBtn, { borderColor: c.border, opacity: grams <= 25 ? 0.35 : pressed ? 0.6 : 1 }]}
+              >
+                <Feather name="minus" size={16} color={c.ink} />
+              </Pressable>
+              <Text style={[styles.stepValue, { color: c.ink }]}>{multiplierLabel(grams)}</Text>
+              <Pressable
+                onPress={() => onAdjustMultiplier(0.25)}
+                disabled={grams >= 1000}
+                hitSlop={8}
+                style={({ pressed }) => [styles.stepBtn, { borderColor: c.border, opacity: grams >= 1000 ? 0.35 : pressed ? 0.6 : 1 }]}
+              >
+                <Feather name="plus" size={16} color={c.ink} />
+              </Pressable>
+            </View>
+          )}
+        </View>
+      )}
+    </View>
+  );
+}
+
 // ─── Thumbnail strip ──────────────────────────────────────────────────────────
 
 function ThumbStrip({
@@ -1527,6 +1719,76 @@ const styles = StyleSheet.create({
     minWidth: 44,
     textAlign: "center",
   },
+  barcodeThumb: {
+    width: 72,
+    height: 72,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  badgeRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+    marginBottom: 6,
+  },
+  per100Badge: {
+    alignSelf: "flex-start",
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  per100BadgeText: { fontFamily: "Inter_500Medium", fontSize: 11 },
+  portionCol: {
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 12,
+  },
+  segRow: {
+    flexDirection: "row",
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: "hidden",
+  },
+  seg: {
+    flex: 1,
+    paddingVertical: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  segText: { fontFamily: "Inter_500Medium", fontSize: 13 },
+  chipRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  chip: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  chipText: { fontFamily: "Inter_500Medium", fontSize: 13 },
+  gramInputBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 14,
+    height: 40,
+    minWidth: 96,
+    justifyContent: "center",
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  gramInput: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 16,
+    minWidth: 44,
+    textAlign: "center",
+    padding: 0,
+  },
+  gramUnit: { fontFamily: "Inter_500Medium", fontSize: 13 },
   foodName: { fontFamily: "Inter_600SemiBold", fontSize: 15, marginBottom: 2 },
   foodPortion: { fontFamily: "Inter_400Regular", fontSize: 12, marginBottom: 3 },
   foodMacros: { fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 17 },

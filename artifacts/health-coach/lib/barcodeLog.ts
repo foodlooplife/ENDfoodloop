@@ -41,10 +41,15 @@ export function scaleExternalFood(f: ExternalFood, mult: number): ExternalFood {
  * Map an (already portion-scaled) ExternalFood onto the addFoodLog payload.
  * Branded products keep their brand in the name; everything is logged as a
  * single "Snack" serving so the macros flow straight into today's Fuel metrics.
+ *
+ * When `grams` is provided (barcode logging), the log records the ABSOLUTE
+ * portion size in grams alongside the already-computed macros — the persisted
+ * entry never stores the raw per-100g multiplier.
  */
 export function externalToFoodLog(
   f: ExternalFood,
   source: FoodLogSource = "search",
+  grams?: number,
 ): FoodLogInput {
   return {
     name: f.brand ? `${f.name} (${f.brand})` : f.name,
@@ -56,6 +61,7 @@ export function externalToFoodLog(
     fiber: f.fiber,
     calories: f.calories,
     source,
+    ...(grams != null ? { grams: Math.round(grams) } : {}),
   };
 }
 

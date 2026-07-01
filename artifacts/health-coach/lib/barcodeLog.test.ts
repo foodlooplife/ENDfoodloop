@@ -214,6 +214,26 @@ describe("externalToFoodLog — maps a scanned product to a barcode FoodLog", ()
     const payload = externalToFoodLog(noBrand, "barcode");
     assert.equal(payload.name, "Skyr Natur");
   });
+
+  test("persists absolute grams alongside the computed macros (never the multiplier)", () => {
+    // 150 g of a per-100g product → macros scaled by 1.5×, grams stored as 150.
+    const payload = externalToFoodLog(scaleExternalFood(PRODUCT, 150 / 100), "barcode", 150);
+    assert.equal(payload.grams, 150);
+    assert.equal(payload.protein, Math.round(PRODUCT.protein * 1.5));
+    assert.equal(payload.calories, Math.round(PRODUCT.calories * 1.5));
+    // The raw per-100g multiplier (1.5) is never persisted anywhere.
+    assert.equal(payload.servings, 1);
+  });
+
+  test("rounds the stored grams to a whole number", () => {
+    const payload = externalToFoodLog(PRODUCT, "barcode", 149.6);
+    assert.equal(payload.grams, 150);
+  });
+
+  test("omits grams entirely when none is supplied (search path)", () => {
+    const payload = externalToFoodLog(PRODUCT, "search");
+    assert.equal(payload.grams, undefined);
+  });
 });
 
 describe("scanned barcode reaches the score & rewards (happy path)", () => {

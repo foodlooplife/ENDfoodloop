@@ -25,6 +25,10 @@ export interface ExternalFood {
   nutriScore?: string; // a–e (Open Food Facts only)
   ingredients?: string;
   allergens?: string[];
+  /** OFF product photo (front). Only present on barcode lookups. */
+  imageUrl?: string;
+  /** Parsed piece/serving options ("Stück" chips). Barcode lookups only. */
+  servingUnits?: { label: string; grams: number }[];
 }
 
 function apiBase(): string | null {

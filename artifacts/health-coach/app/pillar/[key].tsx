@@ -2816,9 +2816,9 @@ function PhotoBarcodeLogger() {
   );
 
   const logExternal = useCallback(
-    (f: ExternalFood, source: "barcode" | "search" = "barcode") => {
+    (f: ExternalFood, source: "barcode" | "search" = "barcode", grams?: number) => {
       tapFeedback();
-      addFoodLog(externalToFoodLog(f, source));
+      addFoodLog(externalToFoodLog(f, source, grams));
     },
     [addFoodLog],
   );
@@ -2936,7 +2936,7 @@ function PhotoBarcodeLogger() {
         <PhotoFoodLogger
           onClose={() => setPhotoOpen(false)}
           onLog={handlePhotoLog}
-          onLogBarcode={(food) => logExternal(food, "barcode")}
+          onLogBarcode={(food, grams) => logExternal(food, "barcode", grams)}
           authToken={photoToken}
         />
       </Modal>
