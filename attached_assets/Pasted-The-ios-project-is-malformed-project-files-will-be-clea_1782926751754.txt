@@ -1,0 +1,33 @@
+The ios project is malformed, project files will be cleared and reinitialized.
+- Clearing ios
+✔ Cleared ios code
+- Creating native directory (./ios)
+✔ Created native directory
+- Updating package.json
+✔ Updated package.json | no changes
+- Running prebuild
+[withARKitFaceScan] Source not found: /Users/expo/workingdir/build/artifacts/health-coach/modules/ARFaceScan/ios/ARFaceScanModule.swift
+- Running prebuild
+- Running prebuild
+- Running prebuild
+[withARKitFaceScan] Source not found: /Users/expo/workingdir/build/artifacts/health-coach/modules/ARFaceScan/ios/ARFaceScanModule.m
+[withARKitFaceScan] Source not found: /Users/expo/workingdir/build/artifacts/health-coach/modules/ARFaceScan/ios/ARFaceScanNativeView.swift
+[withARKitFaceScan] Source not found: /Users/expo/workingdir/build/artifacts/health-coach/modules/ARFaceScan/ios/ARFaceScanNativeViewManager.swift
+- Running prebuild
+- Running prebuild
+[withARKitFaceScan] Source not found: /Users/expo/workingdir/build/artifacts/health-coach/modules/ARFaceScan/ios/ARFaceScanNativeViewManager.m
+[withWidgetBridgeModule] Source not found: /Users/expo/workingdir/build/artifacts/health-coach/modules/WidgetBridge/ios/WidgetBridgeModule.swift
+[withWidgetBridgeModule] Source not found: /Users/expo/workingdir/build/artifacts/health-coach/modules/WidgetBridge/ios/WidgetBridgeModule.m
+[withPrivacyManifest] Copied PrivacyInfo.xcprivacy → /Users/expo/workingdir/build/artifacts/health-coach/ios/FoodLoop/PrivacyInfo.xcprivacy
+- Running prebuild
+- Running prebuild
+- Running prebuild
+✖ Prebuild failed
+ReferenceError: [ios.dangerous]: withIosDangerousBaseMod: SYMROOT is not defined
+ReferenceError: [ios.dangerous]: withIosDangerousBaseMod: SYMROOT is not defined
+    at <anonymous> (/Users/expo/workingdir/build/artifacts/health-coach/plugins/withSpmNilFix.ts:105:21)
+    at action (/Users/expo/workingdir/build/node_modules/.pnpm/@expo+config-plugins@54.0.4/node_modules/@expo/config-plugins/build/plugins/withMod.js:199:29)
+    at interceptingMod (/Users/expo/workingdir/build/node_modules/.pnpm/@expo+config-plugins@54.0.4/node_modules/@expo/config-plugins/build/plugins/withMod.js:104:27)
+    at action (/Users/expo/workingdir/build/node_modules/.pnpm/@expo+config-plugins@54.0.4/node_modules/@expo/config-plugins/build/plugins/withMod.js:204:14)
+    at async interceptingMod (/Users/expo/workingdir/build/node_modules/.pnpm/@expo+config-plugins@54.0.4/node_modules/@expo/config-plugins/build/plugins/withMod.js:104:21)
+pnpm expo prebuild --no-install --platform ios exited with non-zero code: 1

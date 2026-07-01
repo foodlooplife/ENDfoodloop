@@ -102,7 +102,7 @@ post_install do |installer|
   installer.pods_project.targets.each do |target|
     target.build_configurations.each do |config|
       config.build_settings['SWIFT_INCLUDE_PATHS'] ||= ['$(inherited)']
-      spm_path = '${SYMROOT}/${CONFIGURATION}${EFFECTIVE_PLATFORM_NAME}/'
+      spm_path = '\${SYMROOT}/\${CONFIGURATION}\${EFFECTIVE_PLATFORM_NAME}/'
       unless config.build_settings['SWIFT_INCLUDE_PATHS'].include?(spm_path)
         config.build_settings['SWIFT_INCLUDE_PATHS'] << spm_path
       end
