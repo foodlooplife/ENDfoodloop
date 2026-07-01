@@ -717,7 +717,7 @@ export function DigitalTwinBody3D({
   };
 
   if (failed) {
-    return <DigitalTwinBody score={score} warning={warning} body={body} />;
+    return <DigitalTwinBody score={score} warning={warning} body={body} onZoneTap={onZoneTap} />;
   }
 
   return (

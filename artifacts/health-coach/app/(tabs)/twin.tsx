@@ -30,13 +30,23 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import Animated, { FadeIn } from "react-native-reanimated";
+import Animated, {
+  Easing,
+  FadeIn,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from "react-native-reanimated";
 import Svg, { Line, Path, Polyline } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AskYourTwinCard } from "@/components/twin/AskYourTwinCard";
 import { FutureSelfPanel } from "@/components/twin/FutureSelfPanel";
 import { TwinCoachBottomSheet } from "@/components/twin/TwinCoachBottomSheet";
+import { TwinZoneSheet } from "@/components/twin/TwinZoneSheet";
 import { CoachMark } from "@/components/CoachMark";
 import { PillarInfluenceCards } from "@/components/twin/PillarInfluenceCards";
 import { DigitalTwinBody3D } from "@/components/DigitalTwinBody3D";
@@ -58,6 +68,7 @@ import {
   SimulationScenario,
 } from "@/lib/digitalTwin";
 import { PillarKey } from "@/lib/types";
+import { getZoneData, type ZoneKey } from "@/lib/twinZones";
 import {
   computeTrajectory,
   type TrajectoryResult,
@@ -1018,17 +1029,75 @@ function MemoryTab({
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Tab: Home
+// Tab: Home — helpers
 // ─────────────────────────────────────────────────────────────────────────────
-// Zone → pillar insight data. Static strings — defined at module level to avoid
-// object recreation on every render.
-const BODY_ZONES: Record<string, { title: string; pillar: PillarKey; icon: keyof typeof Feather.glyphMap; text: string }> = {
-  head:  { title: "Kopf & Geist",    pillar: "mind",    icon: "zap",      text: "Mentale Klarheit, Stressreaktion und HRV — Loopy beobachtet deinen Geist-Rhythmus." },
-  chest: { title: "Herz & Atmung",   pillar: "recover", icon: "moon",     text: "Herzfrequenz und Atemqualität treiben deine Erholung direkt — hier beginnt Recover." },
-  torso: { title: "Rumpf & Energie", pillar: "fuel",    icon: "coffee",   text: "Energiehaushalt, Nährstoffe und Verdauung — dein Fuel-Status wirkt sich hier aus." },
-  hips:  { title: "Hüften & Kraft",  pillar: "move",    icon: "activity", text: "Bewegungsqualität, Kraft und aktive Energie — dein Move-Score zeigt es hier." },
-  legs:  { title: "Beine & Stand",   pillar: "recover", icon: "moon",     text: "Muskelermüdung, Schrittbelastung und Beinregeneration — Recover wird hier sichtbar." },
+
+// Y-offset (0..1 of body height) for the pulse ring per zone.
+const ZONE_Y_FRAC: Record<string, number> = {
+  head: 0.075,
+  chest: 0.255,
+  torso: 0.48,
+  hips: 0.70,
+  legs: 0.90,
 };
+
+// Brief expanding pulse ring shown at the tapped zone (monochrome).
+function ZonePulseRing({
+  zone,
+  bodyHeight,
+  trigger,
+}: {
+  zone: string | null;
+  bodyHeight: number;
+  trigger: number;
+}) {
+  const c = useColors();
+  const reducedMotion = useReducedMotion();
+  const scale = useSharedValue(0.4);
+  const opacity = useSharedValue(0);
+
+  useEffect(() => {
+    if (!zone || trigger === 0) return;
+    scale.value = 0.4;
+    opacity.value = 0;
+    if (reducedMotion) {
+      opacity.value = 0;
+      return;
+    }
+    opacity.value = withSequence(
+      withTiming(0.7, { duration: 80, easing: Easing.out(Easing.quad) }),
+      withTiming(0, { duration: 420, easing: Easing.out(Easing.quad) }),
+    );
+    scale.value = withTiming(1.6, { duration: 500, easing: Easing.out(Easing.cubic) });
+  }, [trigger, zone, reducedMotion]);
+
+  const ringStyle = useAnimatedStyle(() => ({
+    opacity: opacity.value,
+    transform: [{ scale: scale.value }],
+  }));
+
+  if (!zone) return null;
+  const yFrac = ZONE_Y_FRAC[zone] ?? 0.5;
+  const RING = 44;
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        ringStyle,
+        {
+          position: "absolute",
+          alignSelf: "center",
+          top: bodyHeight * yFrac - RING / 2,
+          width: RING,
+          height: RING,
+          borderRadius: RING / 2,
+          borderWidth: 1.5,
+          borderColor: c.g3,
+        },
+      ]}
+    />
+  );
+}
 
 function HomeTab({
   onAsk,
@@ -1043,6 +1112,19 @@ function HomeTab({
 }) {
   const c = useColors();
   const { today, history, score, healthProfile } = useFoodLoop();
+
+  // Zone sheet state
+  const [activeZone, setActiveZone] = useState<ZoneKey | null>(null);
+  const [zonePulseTrigger, setZonePulseTrigger] = useState(0);
+  const [lastPulsedZone, setLastPulsedZone] = useState<string | null>(null);
+
+  const handleZoneTap = useCallback((zone: string) => {
+    tapFeedback();
+    const zk = zone as ZoneKey;
+    setActiveZone((z) => (z === zk ? null : zk));
+    setLastPulsedZone(zone);
+    setZonePulseTrigger((n) => n + 1);
+  }, []);
 
   const status = useMemo(() => computeDigitalTwinStatus(score, today, history), [score, today, history]);
   const recs = useMemo(
@@ -1114,21 +1196,28 @@ function HomeTab({
     }
   }, [score.total]);
 
-  // ── Body-zone hotspot state ──
-  const [activeZone, setActiveZone] = useState<string | null>(null);
+  // Zone data for the sheet — derived from activeZone + live context
+  const zoneData = useMemo(
+    () => (activeZone ? getZoneData(activeZone, today, history, score) : null),
+    [activeZone, today, history, score],
+  );
+
+  // Body height used by the pulse ring overlay
+  const BODY_HEIGHT = 440;
 
   return (
+    <View style={{ flex: 1 }}>
     <ScrollView
       showsVerticalScrollIndicator={false}
       contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 120, gap: 16 }}
     >
-      {/* 1 — 3D body hero: the realistic twin is the centred hero, nothing overlaps it */}
-      <View style={{ width: "100%" }}>
+      {/* 1 — 3D body hero: zone-tappable, pulse ring overlaid */}
+      <View style={{ width: "100%", position: "relative" }}>
         <DigitalTwinBody3D
           score={score.total}
           warning={status.key === "Overloaded"}
           pulseTrigger={pulseTrigger}
-          onZoneTap={(zone) => setActiveZone((z) => (z === zone ? null : zone))}
+          onZoneTap={handleZoneTap}
           body={{
             heightCm: healthProfile.body.heightCm,
             weightKg: healthProfile.body.weightKg,
@@ -1136,6 +1225,11 @@ function HomeTab({
             muscleMassKg: healthProfile.body.muscleMassKg,
             gender: healthProfile.gender,
           }}
+        />
+        <ZonePulseRing
+          zone={lastPulsedZone}
+          bodyHeight={BODY_HEIGHT}
+          trigger={zonePulseTrigger}
         />
       </View>
 
@@ -1164,64 +1258,6 @@ function HomeTab({
           <Feather name="chevron-right" size={13} color={c.tertiary} />
         </Pressable>
       )}
-
-      {/* 1b — Body-zone insight card: appears when user taps a body region */}
-      {activeZone != null && BODY_ZONES[activeZone] && (() => {
-        const z = BODY_ZONES[activeZone]!;
-        const zScore = Math.round(pillarScores[z.pillar]);
-        return (
-          <Animated.View
-            entering={FadeIn.duration(220)}
-            style={{
-              backgroundColor: c.surface,
-              borderRadius: 20,
-              borderWidth: StyleSheet.hairlineWidth,
-              borderColor: c.border,
-              padding: 16,
-              gap: 10,
-              marginTop: -6,
-            }}
-          >
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-              <View
-                style={{
-                  width: 36, height: 36, borderRadius: 11,
-                  backgroundColor: c.surfaceSunken,
-                  alignItems: "center", justifyContent: "center",
-                }}
-              >
-                <Feather name={z.icon as any} size={15} color={c.ink} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontFamily: "Inter_700Bold", fontSize: 14.5, color: c.ink, letterSpacing: -0.2 }}>
-                  {z.title}
-                </Text>
-                <Text style={{ fontFamily: "Inter_500Medium", fontSize: 11, color: c.secondary }}>
-                  {PILLAR_LABEL[z.pillar]} · {zScore}/100
-                </Text>
-              </View>
-              <Pressable onPress={() => { tapFeedback(); setActiveZone(null); }} hitSlop={12}>
-                <Feather name="x" size={16} color={c.tertiary} />
-              </Pressable>
-            </View>
-            <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary, lineHeight: 19 }}>
-              {z.text}
-            </Text>
-            <Pressable
-              onPress={() => { tapFeedback(); router.push(`/pillar/${z.pillar}` as any); }}
-              style={({ pressed }) => ({
-                flexDirection: "row", alignItems: "center", gap: 6,
-                opacity: pressed ? 0.7 : 1,
-              })}
-            >
-              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12.5, color: c.ink }}>
-                {PILLAR_LABEL[z.pillar]}-Details öffnen
-              </Text>
-              <Feather name="arrow-right" size={12} color={c.ink} />
-            </Pressable>
-          </Animated.View>
-        );
-      })()}
 
       {/* 2 — System status: sits directly under the body, clear + honest */}
       <View
@@ -1333,6 +1369,10 @@ function HomeTab({
       {/* 6 — Loopy lernt dich kennen: model accuracy + unlocked capabilities */}
       <TwinAccuracySection accuracy={accuracy} onAsk={onAsk} />
     </ScrollView>
+
+    {/* Zone bottom sheet — overlays the HomeTab area when a zone is tapped */}
+    <TwinZoneSheet data={zoneData} onClose={() => setActiveZone(null)} />
+  </View>
   );
 }
 

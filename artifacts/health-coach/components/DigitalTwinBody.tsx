@@ -28,7 +28,7 @@
 
 import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import React, { useEffect, useId, useMemo } from "react";
+import React, { useEffect, useId, useMemo, useRef } from "react";
 import {
   StyleSheet,
   Text,
@@ -118,9 +118,14 @@ export interface DigitalTwinBodyProps {
   warning: boolean;
   /** User body data — drives the silhouette proportions. */
   body?: TwinBodyParams;
+  /**
+   * Called when the user taps a body region (no drag). Receives a zone key:
+   * "head" | "chest" | "torso" | "hips" | "legs"
+   */
+  onZoneTap?: (zone: string) => void;
 }
 
-export function DigitalTwinBody({ score, warning, body }: DigitalTwinBodyProps) {
+export function DigitalTwinBody({ score, warning, body, onZoneTap }: DigitalTwinBodyProps) {
   const reduce = useReducedMotion();
   const { width } = useWindowDimensions();
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
@@ -137,6 +142,10 @@ export function DigitalTwinBody({ score, warning, body }: DigitalTwinBodyProps) 
   // Score → chest core-glow strength (calm vitality; higher score = brighter).
   const clamped = clamp(score, 0, 100);
   const coreOpacity = 0.18 + (clamped / 100) * 0.3; // 0.18 → 0.48
+
+  // Keep onZoneTap stable across renders.
+  const onZoneTapRef = useRef(onZoneTap);
+  useEffect(() => { onZoneTapRef.current = onZoneTap; }, [onZoneTap]);
 
   // ── Tilt (drag to turn — clamped parallax, springs back on release) ────────
   const yaw = useSharedValue(0);
@@ -162,6 +171,21 @@ export function DigitalTwinBody({ score, warning, body }: DigitalTwinBodyProps) 
         duration: 720,
         easing: Easing.out(Easing.cubic),
       });
+    });
+
+  // Tap gesture — classifies Y into a body zone and calls back.
+  const tap = Gesture.Tap()
+    .runOnJS(true)
+    .maxDuration(300)
+    .onEnd((e, success) => {
+      if (!success || !onZoneTapRef.current) return;
+      const relY = e.y / PANEL_H;
+      const zone =
+        relY < 0.15 ? "head" :
+        relY < 0.36 ? "chest" :
+        relY < 0.60 ? "torso" :
+        relY < 0.80 ? "hips" : "legs";
+      onZoneTapRef.current(zone);
     });
 
   // ── Ambient breathing (whole figure scale) ───────────────────────────────
@@ -241,7 +265,7 @@ export function DigitalTwinBody({ score, warning, body }: DigitalTwinBodyProps) 
 
   return (
     <View style={styles.wrap}>
-      <GestureDetector gesture={pan}>
+      <GestureDetector gesture={Gesture.Exclusive(tap, pan)}>
         <View
           style={[
             styles.stage,
