@@ -653,6 +653,8 @@ function PartnerPanelModal({
   score, insets,
 }: PartnerPanelModalProps) {
   const c = useColors();
+  const { userLocation, healthProfile } = useFoodLoop();
+  const locationFallbackCity = healthProfile?.city || userLocation.label || "München";
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
@@ -685,7 +687,12 @@ function PartnerPanelModal({
 
         {partnerSubTab === "entdecken" && (
           showMap ? (
-            <PartnerMap partners={demoPartners} userLocation={null} />
+            <PartnerMap
+              partners={demoPartners}
+              userLocation={userLocation.coords}
+              locationDenied={userLocation.status === "denied"}
+              fallbackCity={locationFallbackCity}
+            />
           ) : (
             <ScrollView contentContainerStyle={styles.partnerContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
               {/* Category chips */}

@@ -2517,6 +2517,8 @@ export interface TravelPlan {
   adjustments: TravelAdjustment[];
   summary: string; // single line for the Today banner
   safetyNote: string;
+  /** Present when built with a tripDay offset (e.g. "Abreisetag", "Ankunftstag", "Tag 2 am Zielort"). */
+  dayLabel?: string;
 }
 
 function timeToMinutes(t: string): number {
@@ -2555,12 +2557,17 @@ function travelWorkoutLine(severity: TravelPlan["severity"]): string {
 /**
  * Deterministic Travel-Mode plan for a trip. Pure function of the trip, today's
  * metrics, the recent history (step baseline) and today's Recover pillar score.
+ *
+ * @param tripDay Optional 0-based day offset within the trip (0 = departure day,
+ *   1 = first full day at destination, …). When provided the returned
+ *   `adjustments` are calibrated to that specific day of the arc.
  */
 export function buildTravelPlan(
   trip: Trip,
   day: DayMetrics,
   hist: DayMetrics[],
   recoverScore: number,
+  tripDay?: number,
 ): TravelPlan {
   const off = Math.round(trip.tzOffsetHours);
   const mag = Math.abs(off);
@@ -2601,6 +2608,48 @@ export function buildTravelPlan(
         ? "Hol dir am Zielort abends Licht und meide frühes Morgenlicht — das verschiebt deine innere Uhr nach hinten."
         : "Behalte deinen gewohnten Licht- und Schlafrhythmus bei — keine Zeitumstellung nötig.";
 
+  // Per-day arc: linearly interpolate the shift from 0 → full over adjustDays.
+  // tripDay=0 = departure day (prepare), tripDay=1 = first day at destination, …
+  const arcDay = typeof tripDay === "number" ? Math.max(0, tripDay) : undefined;
+  const dayProgress =
+    arcDay !== undefined && adjustDays > 0
+      ? clamp(arcDay / adjustDays, 0, 1)
+      : 1; // default = full plan (no arc offset)
+
+  // Effective shift for this specific arc day.
+  const effectiveShiftMin = Math.round(bedtimeShiftMin * dayProgress);
+  const effectiveBedtime = minutesToTime(bedtimeHomeMin + effectiveShiftMin);
+  const effectiveCaffCutoff = minutesToTime(timeToMinutes(caf.cutoff) + effectiveShiftMin);
+
+  // Day-specific workout intensity: recovery-focused on early days, normal later.
+  const dayWorkoutSeverity: TravelPlan["severity"] =
+    arcDay !== undefined && arcDay <= 1 && severity !== "leicht" ? "stark" : severity;
+
+  // Day label for headings
+  const dayLabel =
+    arcDay === undefined
+      ? ""
+      : arcDay === 0
+        ? "Abreisetag"
+        : arcDay === 1
+          ? "Ankunftstag"
+          : `Tag ${arcDay} am Zielort`;
+
+  // Remaining adaptation days from this arc day onward.
+  const remainingDays = arcDay !== undefined ? Math.max(0, adjustDays - arcDay) : adjustDays;
+
+  // Light tip changes slightly based on adaptation progress.
+  const dayLightTip =
+    direction === "ost"
+      ? arcDay !== undefined && arcDay === 0
+        ? "Vermeide heute abend blaues Licht — nutze Dimmer und warmes Licht ab 20 Uhr, um die innere Uhr vorzubereiten."
+        : lightTip
+      : direction === "west"
+        ? arcDay !== undefined && arcDay === 0
+          ? "Heute abend kannst du noch etwas länger Licht tanken — dein Körper wird am Zielort später müde."
+          : lightTip
+        : lightTip;
+
   const adjustments: TravelAdjustment[] = [
     {
       id: "sleep",
@@ -2609,9 +2658,9 @@ export function buildTravelPlan(
       detail:
         direction === "keine"
           ? `Bleib bei deiner Schlafenszeit gegen ${bedtimeHome} Uhr.`
-          : `Verschiebe deine Schlafenszeit um ${Math.abs(bedtimeShiftMin)} Min ${
-              bedtimeShiftMin < 0 ? "nach vorne" : "nach hinten"
-            } — Zielzeit ${bedtimeShifted} Uhr (vorher ${bedtimeHome} Uhr).`,
+          : arcDay === 0
+            ? `Bereite dich vor: Geh heute ${Math.abs(Math.round(effectiveShiftMin))} Min ${bedtimeShiftMin < 0 ? "früher" : "später"} ins Bett (${effectiveBedtime} Uhr) — kleiner erster Schritt.`
+            : `Ziel-Schlafenszeit: ${effectiveBedtime} Uhr${remainingDays > 0 ? ` (noch ${remainingDays} ${remainingDays === 1 ? "Tag" : "Tage"} bis zur vollen Anpassung auf ${bedtimeShifted} Uhr)` : " — Anpassung abgeschlossen"}.`,
       why: `${directionLabel}${mag ? ` ${mag} h` : ""} → ${
         direction === "ost"
           ? "innere Uhr nach vorne"
@@ -2624,7 +2673,7 @@ export function buildTravelPlan(
       id: "light",
       icon: "sun",
       title: "Lichtexposition steuern",
-      detail: lightTip,
+      detail: dayLightTip,
       why: "Tageslicht ist der stärkste Taktgeber für deine innere Uhr.",
     },
     {
@@ -2634,7 +2683,7 @@ export function buildTravelPlan(
       detail:
         direction === "keine"
           ? `Letztes Koffein wie gewohnt bis ${caffeineCutoffHome} Uhr.`
-          : `Letztes Koffein bis ${caffeineCutoffShifted} Uhr (statt ${caffeineCutoffHome} Uhr) — angepasst an die neue Schlafenszeit.`,
+          : `Letztes Koffein bis ${effectiveCaffCutoff} Uhr${arcDay !== undefined && arcDay === 0 ? " (erster Schritt)" : ""} — angepasst an deine heutige Schlafenszeit.`,
       why: "Koffein zu nah an der verschobenen Schlafenszeit blockiert den Tiefschlaf.",
     },
     {
@@ -2642,11 +2691,17 @@ export function buildTravelPlan(
       icon: "clock",
       title: "Mahlzeiten-Timing",
       detail:
-        direction === "ost"
-          ? "Iss am Reisetag etwas früher und halte das Abendessen leicht — stelle deine Mahlzeiten zügig auf die lokale Zeit um."
-          : direction === "west"
-            ? "Schiebe deine Mahlzeiten etwas nach hinten und iss am Zielort konsequent nach lokaler Zeit."
-            : "Behalte deine gewohnten Essenszeiten bei.",
+        arcDay === 0
+          ? direction === "ost"
+            ? "Iss heute etwas früher und halte das Abendessen leicht — bereite deinen Körper auf die neue Zeit vor."
+            : direction === "west"
+              ? "Iss heute wie gewohnt — ab Ankunft konsequent nach lokaler Zeit essen."
+              : "Behalte deine gewohnten Essenszeiten bei."
+          : direction === "ost"
+            ? `Ab heute nach lokaler Zeit essen: Frühstück pünktlich, Abendessen ${remainingDays > 1 ? "leicht halten" : "wie zu Hause"}.`
+            : direction === "west"
+              ? `Mahlzeiten weiter nach hinten schieben — lokale Zeit konsequent einhalten.`
+              : "Behalte deine gewohnten Essenszeiten bei.",
       why: "Mahlzeiten sind ein Zeitgeber — lokale Essenszeiten beschleunigen die Anpassung.",
     },
     {
@@ -2654,7 +2709,9 @@ export function buildTravelPlan(
       icon: "droplet",
       title: "Hydration",
       detail:
-        "Trinke am Reisetag alle 1–2 Stunden ein Glas Wasser und plane ~0,5 L extra ein; Alkohol und zu viel Koffein meiden.",
+        arcDay === 0
+          ? "Trinke am Reisetag alle 1–2 Stunden ein Glas Wasser und plane ~0,5 L extra ein; Alkohol und zu viel Koffein meiden."
+          : "Mindestens 2 L Wasser/Tag am Zielort — Klimaanlage und ggf. höhere Temperatur erhöhen den Bedarf.",
       why: "Reisen — besonders Flüge — trocknet aus und verstärkt Jetlag-Symptome.",
     },
     {
@@ -2662,25 +2719,40 @@ export function buildTravelPlan(
       icon: "heart",
       title: "Recovery-Reminder",
       detail:
-        recoverScore < 55
-          ? "Deine Recovery ist aktuell niedrig — plane am Reisetag einen NSDR-/Atem-Block und einen ruhigen ersten Abend ein."
-          : "Plane kurze Bewegungspausen und am Ankunftstag eine 10-Min-Atemübung zum Herunterfahren.",
+        arcDay === 0
+          ? recoverScore < 55
+            ? "Deine Recovery ist aktuell niedrig — plane heute einen NSDR-/Atem-Block und einen ruhigen ersten Abend ein."
+            : "Plane kurze Bewegungspausen und am Ankunftstag eine 10-Min-Atemübung zum Herunterfahren."
+          : remainingDays <= 1
+            ? "Fast angepasst — weiter auf guten Schlaf achten und kurze Entspannungsblöcke einbauen."
+            : `Noch ${remainingDays} ${remainingDays === 1 ? "Tag" : "Tage"} Anpassungsphase — täglich 10 Min Atemübung hilft dem Nervensystem.`,
       why: "Reise-Stress plus Zeitversatz erhöhen die Belastung — bewusste Erholung gleicht aus.",
     },
     {
       id: "workout",
       icon: "activity",
-      title: severity === "leicht" ? "Hotelgym / Bodyweight" : "Leichtes Reise-Workout",
-      detail: travelWorkoutLine(severity),
-      why: "Leichte Bewegung am Zielort hilft, die innere Uhr zu stellen — keine harte Einheit bei Jetlag.",
+      title:
+        arcDay === 0
+          ? "Heute: Reisetag"
+          : dayWorkoutSeverity === "stark"
+            ? "Leichtes Reise-Workout"
+            : severity === "leicht"
+              ? "Hotelgym / Bodyweight"
+              : `Training Tag ${arcDay ?? 1}`,
+      detail:
+        arcDay === 0
+          ? "Heute Ruhe oder maximal ein leichter Spaziergang — Energie für die Anreise sparen."
+          : travelWorkoutLine(dayWorkoutSeverity),
+      why: "Leichte Bewegung am Zielort hilft, die innere Uhr zu stellen — keine harte Einheit bei starkem Jetlag.",
     },
     {
       id: "steps",
       icon: "trending-up",
-      title: "Schrittziel anpassen",
-      detail: `Zielschritte heute: ${stepGoal.toLocaleString("de-DE")} (statt ${stepGoalBase.toLocaleString(
-        "de-DE",
-      )}). Nutze sie für Spaziergänge im Tageslicht.`,
+      title: "Schrittziel",
+      detail:
+        arcDay === 0
+          ? `Ziel heute: ${Math.max(3000, round500(stepGoal * 0.6)).toLocaleString("de-DE")} Schritte — Reisetag, leicht halten.`
+          : `Zielschritte: ${stepGoal.toLocaleString("de-DE")} (Basis: ${stepGoalBase.toLocaleString("de-DE")}). Spaziergänge im Tageslicht bevorzugen.`,
       why: "Ein moderat angepasstes Ziel respektiert die Reisebelastung, hält dich aber in Bewegung.",
     },
   ];
@@ -2688,7 +2760,13 @@ export function buildTravelPlan(
   const summary =
     direction === "keine"
       ? `Du reist ${departureLabel} nach ${trip.destination} — gleiche Zeitzone, dein Rhythmus bleibt.`
-      : `Du reist ${departureLabel} nach ${trip.destination} (${off > 0 ? "+" : ""}${off} h, ${directionLabel.toLowerCase()}) — Schlafenszeit, Koffeinfenster und Training sind angepasst.`;
+      : arcDay !== undefined
+        ? arcDay === 0
+          ? `Abreisetag nach ${trip.destination} (${off > 0 ? "+" : ""}${off} h) — leichte Vorbereitung auf die neue Zeit.`
+          : remainingDays <= 0
+            ? `Tag ${arcDay}: Vollständig an ${trip.destination} angepasst — weiter guten Rhythmus halten.`
+            : `Tag ${arcDay} in ${trip.destination} — noch ${remainingDays} ${remainingDays === 1 ? "Tag" : "Tage"} bis zur vollen Anpassung.`
+        : `Du reist ${departureLabel} nach ${trip.destination} (${off > 0 ? "+" : ""}${off} h, ${directionLabel.toLowerCase()}) — Schlafenszeit, Koffeinfenster und Training sind angepasst.`;
 
   return {
     destination: trip.destination,
@@ -2709,6 +2787,7 @@ export function buildTravelPlan(
     summary,
     safetyNote:
       "FoodLoop ist ein Wellness-Produkt und ersetzt keine medizinische Beratung. Bei zeitgebundener Medikamenteneinnahme kläre Reise-Anpassungen ärztlich ab.",
+    dayLabel: dayLabel || undefined,
   };
 }
 

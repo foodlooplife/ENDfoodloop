@@ -31,6 +31,7 @@ type Params = {
   subtotalCents: string;
   discountCents: string;
   creditCents: string;
+  pointsCents: string;
   totalCents: string;
   useCredit: string;
   codeApplied: string;
@@ -64,7 +65,7 @@ export default function CheckoutConfirmationScreen() {
   useEffect(() => {
     if (!checkedOut.current && cart.length > 0) {
       checkedOut.current = true;
-      checkout(params.useCredit === "1");
+      checkout(params.useCredit === "1", parseInt(params.pointsCents ?? "0", 10));
     }
     scale.value = withDelay(100, withSpring(1, { damping: 16, stiffness: 160 }));
     opacity.value = withDelay(80, withSpring(1));

@@ -199,6 +199,15 @@ export const demoPartners: PartnerLocation[] = [
     priceEuro: 19,
     icon: "wind",
     matchToday: true,
+    openHours: [
+      { dayOfWeek: 0, open: "07:00", close: "21:00" },
+      { dayOfWeek: 1, open: "07:00", close: "21:00" },
+      { dayOfWeek: 2, open: "07:00", close: "21:00" },
+      { dayOfWeek: 3, open: "07:00", close: "21:00" },
+      { dayOfWeek: 4, open: "07:00", close: "21:00" },
+      { dayOfWeek: 5, open: "09:00", close: "18:00" },
+      { dayOfWeek: 6, open: "09:00", close: "16:00" },
+    ],
     sessions: [
       { id: "p1s1", dayOffset: 0, time: "18:45", durationMin: 60, spotsLeft: 4, title: "Yin & Restore", description: "Fokus: Stretching & Mobility – ideal für Erholungstage.", intensity: "Sanft" },
       { id: "p1s2", dayOffset: 1, time: "07:30", durationMin: 45, spotsLeft: 8, title: "Morning Flow", description: "Sanftes Vinyasa zum Tagesstart, mobilisierend.", intensity: "Moderat" },
@@ -220,6 +229,14 @@ export const demoPartners: PartnerLocation[] = [
     priceEuro: 22,
     icon: "activity",
     matchToday: true,
+    openHours: [
+      { dayOfWeek: 0, open: "08:00", close: "20:00" },
+      { dayOfWeek: 1, open: "08:00", close: "20:00" },
+      { dayOfWeek: 2, open: "08:00", close: "20:00" },
+      { dayOfWeek: 3, open: "08:00", close: "20:00" },
+      { dayOfWeek: 4, open: "08:00", close: "20:00" },
+      { dayOfWeek: 5, open: "09:00", close: "17:00" },
+    ],
     sessions: [
       { id: "p2s1", dayOffset: 0, time: "19:30", durationMin: 50, spotsLeft: 3, title: "Mobility Flow", description: "Gelenkmobilität & Faszienarbeit – aktive Erholung.", intensity: "Sanft" },
       { id: "p2s2", dayOffset: 0, time: "20:30", durationMin: 50, spotsLeft: 5, title: "Recovery Reset", description: "Atmung, Dehnung, Down-Regulation am Abend.", intensity: "Sanft" },
@@ -241,6 +258,15 @@ export const demoPartners: PartnerLocation[] = [
     priceEuro: 29,
     icon: "thermometer",
     matchToday: true,
+    openHours: [
+      { dayOfWeek: 0, open: "09:00", close: "21:00" },
+      { dayOfWeek: 1, open: "09:00", close: "21:00" },
+      { dayOfWeek: 2, open: "09:00", close: "21:00" },
+      { dayOfWeek: 3, open: "09:00", close: "21:00" },
+      { dayOfWeek: 4, open: "09:00", close: "21:00" },
+      { dayOfWeek: 5, open: "10:00", close: "18:00" },
+      { dayOfWeek: 6, open: "10:00", close: "16:00" },
+    ],
     sessions: [
       { id: "p3s1", dayOffset: 0, time: "17:30", durationMin: 60, spotsLeft: 2, title: "Contrast & Breath", description: "Wechsel aus Wärme/Kälte plus Atemarbeit, HRV-fördernd.", intensity: "Sanft" },
       { id: "p3s2", dayOffset: 1, time: "16:15", durationMin: 60, spotsLeft: 4, title: "Recovery Protocol", description: "Geführte Regeneration nach intensiven Einheiten.", intensity: "Sanft" },
@@ -261,6 +287,12 @@ export const demoPartners: PartnerLocation[] = [
     priceEuro: 0,
     icon: "wind",
     matchToday: false,
+    openHours: [
+      { dayOfWeek: 0, open: "17:00", close: "20:00" },
+      { dayOfWeek: 2, open: "17:00", close: "20:00" },
+      { dayOfWeek: 4, open: "17:00", close: "20:00" },
+      { dayOfWeek: 6, open: "07:00", close: "12:00" },
+    ],
     sessions: [
       { id: "p4s1", dayOffset: 0, time: "18:00", durationMin: 60, spotsLeft: 12, title: "Easy Run 6 km", description: "Lockeres Dauerlauftempo, Plausch-Pace.", intensity: "Moderat" },
       { id: "p4s2", dayOffset: 1, time: "07:00", durationMin: 50, spotsLeft: 12, title: "Tempo Intervalle", description: "Sprintintervalle, hohe Intensität.", intensity: "Intensiv" },
@@ -282,6 +314,15 @@ export const demoPartners: PartnerLocation[] = [
     priceEuro: 18,
     icon: "activity",
     matchToday: false,
+    openHours: [
+      { dayOfWeek: 0, open: "06:00", close: "22:00" },
+      { dayOfWeek: 1, open: "06:00", close: "22:00" },
+      { dayOfWeek: 2, open: "06:00", close: "22:00" },
+      { dayOfWeek: 3, open: "06:00", close: "22:00" },
+      { dayOfWeek: 4, open: "06:00", close: "22:00" },
+      { dayOfWeek: 5, open: "08:00", close: "20:00" },
+      { dayOfWeek: 6, open: "08:00", close: "18:00" },
+    ],
     sessions: [
       { id: "p5s1", dayOffset: 0, time: "19:00", durationMin: 60, spotsLeft: 5, title: "Strength Block", description: "Ganzkörper-Kraft, progressive Überladung.", intensity: "Intensiv" },
       { id: "p5s2", dayOffset: 1, time: "12:00", durationMin: 45, spotsLeft: 8, title: "Lunch Athletics", description: "Funktionelles Zirkeltraining, mittlere Intensität.", intensity: "Moderat" },
@@ -303,6 +344,14 @@ export const demoPartners: PartnerLocation[] = [
     priceEuro: 24,
     icon: "target",
     matchToday: false,
+    openHours: [
+      { dayOfWeek: 0, open: "08:00", close: "20:00" },
+      { dayOfWeek: 1, open: "08:00", close: "20:00" },
+      { dayOfWeek: 2, open: "08:00", close: "20:00" },
+      { dayOfWeek: 3, open: "08:00", close: "20:00" },
+      { dayOfWeek: 4, open: "08:00", close: "20:00" },
+      { dayOfWeek: 5, open: "09:00", close: "16:00" },
+    ],
     sessions: [
       { id: "p6s1", dayOffset: 0, time: "17:15", durationMin: 50, spotsLeft: 3, title: "Reformer Core", description: "Rumpf & Stabilität am Reformer.", intensity: "Moderat" },
       { id: "p6s2", dayOffset: 2, time: "18:30", durationMin: 50, spotsLeft: 5, title: "Mat Flow", description: "Klassisches Mat-Pilates, fließend.", intensity: "Moderat" },
@@ -323,6 +372,12 @@ export const demoPartners: PartnerLocation[] = [
     priceEuro: 0,
     icon: "users",
     matchToday: false,
+    openHours: [
+      { dayOfWeek: 1, open: "16:00", close: "20:00" },
+      { dayOfWeek: 3, open: "16:00", close: "20:00" },
+      { dayOfWeek: 5, open: "16:00", close: "20:00" },
+      { dayOfWeek: 6, open: "09:00", close: "13:00" },
+    ],
     sessions: [
       { id: "p7s1", dayOffset: 1, time: "17:00", durationMin: 75, spotsLeft: 10, title: "Skill & Strength", description: "Pull/Push-Progressionen, Skill-Arbeit.", intensity: "Intensiv" },
       { id: "p7s2", dayOffset: 2, time: "10:00", durationMin: 60, spotsLeft: 10, title: "Fundamentals", description: "Saubere Basics für Einsteiger.", intensity: "Moderat" },
@@ -343,6 +398,15 @@ export const demoPartners: PartnerLocation[] = [
     priceEuro: 16,
     icon: "wind",
     matchToday: true,
+    openHours: [
+      { dayOfWeek: 0, open: "18:00", close: "22:00" },
+      { dayOfWeek: 1, open: "18:00", close: "22:00" },
+      { dayOfWeek: 2, open: "18:00", close: "22:00" },
+      { dayOfWeek: 3, open: "18:00", close: "22:00" },
+      { dayOfWeek: 4, open: "18:00", close: "22:00" },
+      { dayOfWeek: 5, open: "17:00", close: "21:00" },
+      { dayOfWeek: 6, open: "10:00", close: "14:00" },
+    ],
     sessions: [
       { id: "p8s1", dayOffset: 0, time: "20:00", durationMin: 45, spotsLeft: 7, title: "Calm Breath", description: "Langsame Atmung, parasympathische Aktivierung.", intensity: "Sanft" },
       { id: "p8s2", dayOffset: 1, time: "21:00", durationMin: 45, spotsLeft: 9, title: "Sleep Down-Regulation", description: "Atemprotokoll für besseren Schlaf.", intensity: "Sanft" },
@@ -363,6 +427,15 @@ export const demoPartners: PartnerLocation[] = [
     priceEuro: 18,
     icon: "wind",
     matchToday: false,
+    openHours: [
+      { dayOfWeek: 0, open: "07:30", close: "21:00" },
+      { dayOfWeek: 1, open: "07:30", close: "21:00" },
+      { dayOfWeek: 2, open: "07:30", close: "21:00" },
+      { dayOfWeek: 3, open: "07:30", close: "21:00" },
+      { dayOfWeek: 4, open: "07:30", close: "21:00" },
+      { dayOfWeek: 5, open: "09:00", close: "18:00" },
+      { dayOfWeek: 6, open: "09:00", close: "16:00" },
+    ],
     sessions: [
       { id: "p9s1", dayOffset: 1, time: "19:00", durationMin: 60, spotsLeft: 6, title: "Hatha & Meditation", description: "Ruhige Praxis mit abschließender Meditation.", intensity: "Sanft" },
       { id: "p9s2", dayOffset: 2, time: "08:00", durationMin: 60, spotsLeft: 8, title: "Mindful Morning", description: "Achtsamer Start in den Tag.", intensity: "Sanft" },

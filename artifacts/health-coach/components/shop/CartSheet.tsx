@@ -43,8 +43,12 @@ export function CartSheet({
     setCartQty,
     removeFromCart,
     walletAvailableCents,
+    rewardsPoints,
+    redeemReward,
+    today,
   } = useFoodLoop();
   const [useCredit, setUseCredit] = useState(true);
+  const [useRewardPoints, setUseRewardPoints] = useState(false);
   const [code, setCode] = useState("");
   const [codeApplied, setCodeApplied] = useState(false);
   const [codeError, setCodeError] = useState(false);
@@ -71,7 +75,12 @@ export function CartSheet({
   const creditApplied = useCredit
     ? Math.min(walletAvailableCents, afterDiscount)
     : 0;
-  const total = afterDiscount - creditApplied;
+  const afterCredit = afterDiscount - creditApplied;
+  // Rewards: 1 Punkt = 1 Cent; max 50 % des verbleibenden Betrags; min. 100 Punkte nötig.
+  const pointsDiscountCents = useRewardPoints && rewardsPoints >= 100
+    ? Math.min(rewardsPoints, Math.floor(afterCredit * 0.5))
+    : 0;
+  const total = afterCredit - pointsDiscountCents;
 
   const applyCode = () => {
     tapFeedback();
@@ -93,6 +102,7 @@ export function CartSheet({
         subtotalCents: String(subtotal),
         discountCents: String(discountCents),
         creditCents: String(creditApplied),
+        pointsCents: String(pointsDiscountCents),
         totalCents: String(total),
         useCredit: useCredit ? "1" : "0",
         codeApplied: codeApplied ? DISCOUNT_CODE : "",
@@ -267,6 +277,41 @@ export function CartSheet({
                 </View>
               ) : null}
 
+              {rewardsPoints >= 100 ? (
+                <View
+                  style={[
+                    styles.creditRow,
+                    { backgroundColor: c.surface, borderColor: c.border, marginTop: 8 },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.creditIcon,
+                      { backgroundColor: c.surfaceSunken },
+                    ]}
+                  >
+                    <Feather name="star" size={15} color={c.ink} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.creditTitle, { color: c.ink }]}>
+                      Punkte einlösen
+                    </Text>
+                    <Text style={[styles.creditSub, { color: c.tertiary }]}>
+                      {rewardsPoints} Punkte · bis zu {formatEuro(Math.floor(afterCredit * 0.5))} Rabatt
+                    </Text>
+                  </View>
+                  <Switch
+                    value={useRewardPoints}
+                    onValueChange={(v) => {
+                      tapFeedback();
+                      setUseRewardPoints(v);
+                    }}
+                    trackColor={{ false: c.surfaceSunken, true: c.ink }}
+                    thumbColor="#fff"
+                  />
+                </View>
+              ) : null}
+
               <View style={styles.totals}>
                 <Row label="Zwischensumme" value={formatEuro(subtotal)} c={c} />
                 {discountCents > 0 ? (
@@ -280,6 +325,13 @@ export function CartSheet({
                   <Row
                     label="Wallet-Guthaben"
                     value={`− ${formatEuro(creditApplied)}`}
+                    c={c}
+                  />
+                ) : null}
+                {pointsDiscountCents > 0 ? (
+                  <Row
+                    label={`Punkte (−${pointsDiscountCents} Pkt.)`}
+                    value={`− ${formatEuro(pointsDiscountCents)}`}
                     c={c}
                   />
                 ) : null}

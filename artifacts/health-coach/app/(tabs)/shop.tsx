@@ -284,6 +284,9 @@ export default function ShopScreen() {
     toggleConsent,
     today,
     checkout,
+    shopRequests,
+    requestShopItem,
+    withdrawShopRequest,
   } = useFoodLoop();
   const [cartOpen, setCartOpen] = useState(false);
   const [consentSheetOpen, setConsentSheetOpen] = useState(false);
@@ -366,6 +369,10 @@ export default function ShopScreen() {
             setDetailProduct(null);
           }
         }}
+        onRequest={detailProduct ? () => {
+          requestShopItem(detailProduct.id, detailProduct.name);
+          setDetailProduct(null);
+        } : undefined}
         onActivate={() => {
           if (detailProduct) quickActivate(detailProduct);
         }}
@@ -759,6 +766,84 @@ export default function ShopScreen() {
                     onOpen={() => setDetailProduct(p)}
                     onAdd={() => addToCart(p.id)}
                   />
+                </View>
+              ))}
+            </View>
+          </>
+        ) : null}
+
+        {/* Meine Anfragen */}
+        {shopRequests.length > 0 ? (
+          <>
+            <Text style={{
+              fontFamily: "Inter_700Bold",
+              fontSize: 18,
+              color: c.ink,
+              marginTop: 32,
+              marginBottom: 4,
+              letterSpacing: -0.3,
+            }}>
+              Meine Anfragen
+            </Text>
+            <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary, marginBottom: 14, lineHeight: 18 }}>
+              Produkte, die du angefragt hast. Wir melden uns bei Verfügbarkeit.
+            </Text>
+            <View style={[styles.listCard, { backgroundColor: c.surface, borderColor: c.border }]}>
+              {shopRequests.map((req, i) => (
+                <View
+                  key={req.id}
+                  style={[
+                    {
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 12,
+                      paddingHorizontal: 14,
+                      paddingVertical: 14,
+                    },
+                    i > 0 && {
+                      borderTopWidth: StyleSheet.hairlineWidth,
+                      borderTopColor: c.border,
+                    },
+                  ]}
+                >
+                  <View style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 10,
+                    backgroundColor: c.surfaceSunken,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    flexShrink: 0,
+                  }}>
+                    <Feather
+                      name={
+                        req.status === "approved" ? "check-circle" :
+                        req.status === "rejected" ? "x-circle" : "clock"
+                      }
+                      size={16}
+                      color={c.secondary}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: c.ink }}>
+                      {req.productName}
+                    </Text>
+                    <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary, marginTop: 2 }}>
+                      {req.status === "approved" ? "Genehmigt" :
+                       req.status === "rejected" ? "Nicht verfügbar" : "Ausstehend"}
+                      {" · "}
+                      {new Date(req.requestedAt).toLocaleDateString("de-DE", { day: "2-digit", month: "short" })}
+                    </Text>
+                  </View>
+                  {req.status === "pending" ? (
+                    <Pressable
+                      onPress={() => withdrawShopRequest(req.id)}
+                      hitSlop={8}
+                      style={({ pressed }) => [{ opacity: pressed ? 0.5 : 1 }]}
+                    >
+                      <Feather name="x" size={18} color={c.tertiary} />
+                    </Pressable>
+                  ) : null}
                 </View>
               ))}
             </View>

@@ -169,6 +169,7 @@ import {
   ScoreResult,
   SessionRating,
   LabEntry,
+  ShopRequest,
   Trip,
   UserProfile,
   WalletEntry,
@@ -247,6 +248,7 @@ interface FoodLoopState {
   partnerSuggestions: PartnerSuggestion[];
   matchFeedback: MatchFeedback[];
   preventionRequests: string[];
+  shopRequests: ShopRequest[];
 
   hydrated: boolean;
   onboarded: boolean;
@@ -377,7 +379,7 @@ interface FoodLoopState {
   setCartQty: (id: string, qty: number) => void;
   removeFromCart: (id: string) => void;
   clearCart: () => void;
-  checkout: (useCredit: boolean) => PurchaseEvent[];
+  checkout: (useCredit: boolean, pointsCents?: number) => PurchaseEvent[];
   redeemReward: (itemId: string) => boolean;
   markRoutineAdded: (purchaseId: string) => void;
   logProductUsage: (
@@ -390,6 +392,8 @@ interface FoodLoopState {
   suggestPartner: (s: Omit<PartnerSuggestion, "id" | "createdAt">) => void;
   sendMatchFeedback: (f: Omit<MatchFeedback, "id" | "createdAt">) => void;
   requestPrevention: (offerId: string) => boolean;
+  requestShopItem: (productId: string, productName: string) => void;
+  withdrawShopRequest: (id: string) => void;
   updateProfile: (p: Partial<UserProfile>) => void;
   healthProfile: HealthProfile;
   updateHealthProfile: (hp: HealthProfile) => void;
@@ -515,6 +519,7 @@ interface Persisted {
   partnerSuggestions: PartnerSuggestion[];
   matchFeedback: MatchFeedback[];
   preventionRequests: string[];
+  shopRequests?: ShopRequest[];
   onboarded: boolean;
   joinedChallenges: string[];
   likedPosts: string[];
@@ -761,6 +766,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   >([]);
   const [matchFeedback, setMatchFeedback] = useState<MatchFeedback[]>([]);
   const [preventionRequests, setPreventionRequests] = useState<string[]>([]);
+  const [shopRequests, setShopRequests] = useState<ShopRequest[]>([]);
   const [hydrated, setHydrated] = useState(false);
   const [onboarded, setOnboarded] = useState(false);
   const [loopyBadgeCount, setLoopyBadgeCount] = useState(0);
@@ -1146,6 +1152,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           if (p.partnerSuggestions) setPartnerSuggestions(p.partnerSuggestions);
           if (p.matchFeedback) setMatchFeedback(p.matchFeedback);
           if (p.preventionRequests) setPreventionRequests(p.preventionRequests);
+          if (p.shopRequests?.length) setShopRequests(p.shopRequests);
           if (p.onboarded) setOnboarded(true);
           if (p.joinedChallenges) setJoinedChallenges(p.joinedChallenges);
           if (p.likedPosts) setLikedPosts(p.likedPosts);
@@ -1310,6 +1317,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         partnerSuggestions,
         matchFeedback,
         preventionRequests,
+        shopRequests,
         onboarded,
         joinedChallenges,
         likedPosts,
@@ -1966,6 +1974,35 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     [consents, preventionRequests, persist],
   );
 
+  const requestShopItem = useCallback(
+    (productId: string, productName: string) => {
+      const alreadyPending = shopRequests.some(
+        (r) => r.productId === productId && r.status === "pending",
+      );
+      if (alreadyPending) return;
+      const req: ShopRequest = {
+        id: `req_${Date.now()}_${productId}`,
+        productId,
+        productName,
+        requestedAt: Date.now(),
+        status: "pending",
+      };
+      const next = [req, ...shopRequests];
+      setShopRequests(next);
+      persist({ shopRequests: next });
+    },
+    [shopRequests, persist],
+  );
+
+  const withdrawShopRequest = useCallback(
+    (id: string) => {
+      const next = shopRequests.filter((r) => r.id !== id);
+      setShopRequests(next);
+      persist({ shopRequests: next });
+    },
+    [shopRequests, persist],
+  );
+
   const addCoachMessage = useCallback((m: CoachMessage) => {
     setCoachMessages((prev) => [...prev, m]);
   }, []);
@@ -2064,7 +2101,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   }, [persist]);
 
   const checkout = useCallback(
-    (useCredit: boolean) => {
+    (useCredit: boolean, pointsCents?: number) => {
       const date = baseHistory[baseHistory.length - 1].date;
       const result = walletCheckout({
         cart,
@@ -2079,10 +2116,32 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       setPurchases(nextPurchases);
       setWalletEntries(nextWallet);
       setCart([]);
+
+      // Deduct reward points from ledger when used as a cart discount.
+      // 1 point = 1 cent. Cap against current balance to prevent negative balances.
+      const requestedPts = pointsCents && pointsCents > 0 ? Math.round(pointsCents) : 0;
+      const pts = Math.min(requestedPts, rewardsPoints);
+      let nextRedemptions = rewardRedemptions;
+      if (pts > 0) {
+        const at = Date.now();
+        const redemption: RewardRedemption = {
+          id: `red_cart_${at}`,
+          itemId: "cart_discount",
+          title: "Warenkorb-Punkte-Rabatt",
+          pointsCost: pts,
+          creditCents: 0,
+          date,
+          at,
+        };
+        nextRedemptions = [...rewardRedemptions, redemption];
+        setRewardRedemptions(nextRedemptions);
+      }
+
       persist({
         purchases: nextPurchases,
         walletEntries: nextWallet,
         cart: [],
+        ...(pts > 0 ? { rewardRedemptions: nextRedemptions } : {}),
       });
       track("purchase_completed", {
         items: result.purchases.length,
@@ -2090,7 +2149,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       });
       return result.purchases;
     },
-    [baseHistory, cart, walletEntries, purchases, persist],
+    [baseHistory, cart, walletEntries, purchases, rewardRedemptions, persist],
   );
 
   const redeemReward = useCallback(
@@ -2662,6 +2721,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     setPartnerSuggestions([]);
     setMatchFeedback([]);
     setPreventionRequests([]);
+    setShopRequests([]);
     setLikedPosts([]);
     setFeedPosts([]);
     setPostReactions({});
@@ -3217,6 +3277,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     partnerSuggestions,
     matchFeedback,
     preventionRequests,
+    shopRequests,
     hydrated,
     onboarded,
     joinedChallenges,
@@ -3340,6 +3401,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     suggestPartner,
     sendMatchFeedback,
     requestPrevention,
+    requestShopItem,
+    withdrawShopRequest,
     updateProfile,
     healthProfile,
     updateHealthProfile,

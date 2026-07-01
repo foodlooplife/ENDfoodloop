@@ -290,6 +290,96 @@ export default function TravelScreen() {
           </Text>
         </Card>
 
+        {/* Day-by-day adaptation timeline */}
+        {previewPlan.adjustDays > 0 ? (
+          <>
+            <Text style={[styles.sectionLabel(c), { marginTop: 28 }]}>
+              Tag-für-Tag-Plan ({previewPlan.adjustDays + 1} Tage)
+            </Text>
+            <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary, marginBottom: 12, lineHeight: 18 }}>
+              Wie sich deine Anpassung von Abreisetag bis zur vollständigen Adaptation entwickelt.
+            </Text>
+            {Array.from({ length: previewPlan.adjustDays + 1 }, (_, i) => i).map((dayIdx) => {
+              const draft: import("@/lib/types").Trip = {
+                id: trip?.id ?? "draft",
+                destination: destination.trim() || "Zielort",
+                tzOffsetHours: offset,
+                departureDate,
+                createdAt: trip?.createdAt ?? Date.now(),
+              };
+              const dayPlan = buildTravelPlan(draft, today, history, recoverScore, dayIdx);
+              const label = dayPlan.dayLabel ?? `Tag ${dayIdx}`;
+              const isLast = dayIdx === previewPlan.adjustDays;
+              return (
+                <View key={dayIdx} style={{ flexDirection: "row", gap: 12, marginBottom: 12 }}>
+                  {/* Timeline spine */}
+                  <View style={{ alignItems: "center", width: 28 }}>
+                    <View style={[
+                      styles.timelineDot,
+                      {
+                        backgroundColor: isLast ? c.ink : c.surface,
+                        borderColor: c.ink,
+                      },
+                    ]}>
+                      <Text style={{
+                        fontFamily: "Inter_700Bold",
+                        fontSize: 10,
+                        color: isLast ? "#fff" : c.ink,
+                      }}>
+                        {dayIdx}
+                      </Text>
+                    </View>
+                    {!isLast ? (
+                      <View style={{ flex: 1, width: 1, backgroundColor: withAlpha(c.ink, 0.12), marginTop: 4 }} />
+                    ) : null}
+                  </View>
+                  {/* Card */}
+                  <View style={[styles.dayCard, { backgroundColor: c.surface, borderColor: c.border, flex: 1 }]}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 }}>
+                      <Text style={{ fontFamily: "Inter_700Bold", fontSize: 14, color: c.ink }}>
+                        {label}
+                      </Text>
+                      {isLast ? (
+                        <View style={{ backgroundColor: c.ink, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 }}>
+                          <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 10, color: "#fff" }}>
+                            Angepasst
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
+                    <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.secondary, lineHeight: 18, marginBottom: 10 }}>
+                      {dayPlan.summary}
+                    </Text>
+                    {dayPlan.adjustments.slice(0, 3).map((a, ai) => (
+                      <View
+                        key={a.id}
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "flex-start",
+                          gap: 8,
+                          paddingTop: ai === 0 ? 0 : 8,
+                          borderTopWidth: ai === 0 ? 0 : StyleSheet.hairlineWidth,
+                          borderTopColor: c.border,
+                        }}
+                      >
+                        <Feather name={a.icon as React.ComponentProps<typeof Feather>["name"]} size={13} color={c.secondary} />
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: c.ink }}>
+                            {a.title}
+                          </Text>
+                          <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.secondary, lineHeight: 17, marginTop: 1 }}>
+                            {a.detail}
+                          </Text>
+                        </View>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              );
+            })}
+          </>
+        ) : null}
+
         {/* Active toggle (only when a trip is saved) */}
         {trip ? (
           <Card style={{ marginTop: 12, flexDirection: "row", alignItems: "center", gap: 14 }}>
@@ -366,6 +456,21 @@ const styles = {
     borderRadius: 10,
     alignItems: "center" as const,
     justifyContent: "center" as const,
+  },
+  timelineDot: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    alignItems: "center" as const,
+    justifyContent: "center" as const,
+    flexShrink: 0 as const,
+  },
+  dayCard: {
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 14,
+    marginBottom: 0,
   },
   removeBtn: {
     flexDirection: "row" as const,

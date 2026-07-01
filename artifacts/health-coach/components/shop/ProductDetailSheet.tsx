@@ -38,6 +38,7 @@ interface ProductDetailSheetProps {
   onClose: () => void;
   onAddToCart: () => void;
   onActivate: () => void;
+  onRequest?: () => void;
   pillarScoreBefore?: number;
 }
 
@@ -134,6 +135,7 @@ export function ProductDetailSheet({
   onClose,
   onAddToCart,
   onActivate,
+  onRequest,
   pillarScoreBefore = 62,
 }: ProductDetailSheetProps) {
   const c = useColors();
@@ -294,14 +296,25 @@ export function ProductDetailSheet({
               <Text style={sh.ctaBtnTxt}>Demo: In Plan aufnehmen</Text>
             </Pressable>
           ) : (
-            <Pressable
-              onPress={onAddToCart}
-              onPressIn={tapFeedback}
-              style={[sh.ctaBtn, { backgroundColor: c.ink }]}
-            >
-              <Feather name="plus" size={16} color="#fff" />
-              <Text style={sh.ctaBtnTxt}>In den Plan aufnehmen</Text>
-            </Pressable>
+            <>
+              <Pressable
+                onPress={onAddToCart}
+                onPressIn={tapFeedback}
+                style={[sh.ctaBtn, { backgroundColor: c.ink }]}
+              >
+                <Feather name="plus" size={16} color="#fff" />
+                <Text style={sh.ctaBtnTxt}>In den Plan aufnehmen</Text>
+              </Pressable>
+              {onRequest ? (
+                <Pressable
+                  onPress={() => { tapFeedback(); onRequest(); onClose(); }}
+                  style={[sh.ctaBtn, { backgroundColor: "transparent", borderWidth: StyleSheet.hairlineWidth }]}
+                >
+                  <Feather name="bell" size={16} color={c.ink} />
+                  <Text style={[sh.ctaBtnTxt, { color: c.ink }]}>Produkt anfragen</Text>
+                </Pressable>
+              ) : null}
+            </>
           )}
         </View>
       </Animated.View>

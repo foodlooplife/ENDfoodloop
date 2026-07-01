@@ -247,6 +247,7 @@ export interface HealthProfile {
   completedAt: string | null; // ISO date when onboarding finished
   gender: Gender;
   dateOfBirth: string; // YYYY-MM-DD | ""
+  city?: string; // home city for location fallback (e.g. "München")
   country: string;
   language: string;
   goalPriorities: GoalPriority[];
@@ -478,6 +479,13 @@ export interface PartnerSession {
   intensity: "Sanft" | "Moderat" | "Intensiv";
 }
 
+/** Opening window for a single day-of-week (0 = Monday … 6 = Sunday). */
+export interface PartnerOpenHours {
+  dayOfWeek: number; // 0 = Mon … 6 = Sun
+  open: string;  // "HH:MM"
+  close: string; // "HH:MM"
+}
+
 export interface PartnerLocation {
   id: string;
   name: string;
@@ -493,7 +501,20 @@ export interface PartnerLocation {
   priceEuro: number;
   icon: string; // Feather icon name
   matchToday: boolean;
+  /** Weekly opening hours. If absent the partner is treated as always available. */
+  openHours?: PartnerOpenHours[];
   sessions: PartnerSession[];
+}
+
+/** Status of a user-initiated shop/product request. */
+export type ShopRequestStatus = "pending" | "approved" | "rejected";
+
+export interface ShopRequest {
+  id: string;
+  productId: string;
+  productName: string;
+  requestedAt: number; // ms timestamp
+  status: ShopRequestStatus;
 }
 
 /** A confirmed (demo) booking. */
