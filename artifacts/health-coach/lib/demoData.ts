@@ -28,6 +28,8 @@ import {
   Product,
   ProductCategory,
   ProductTierAccess,
+  RehabCase,
+  RehabEntry,
   RunActivity,
   RunHRZoneDistribution,
   RunningGoal,
@@ -2342,6 +2344,67 @@ export const demoRunningGoal: RunningGoal = {
   planId: "plan-10k-demo",
   createdAt: Date.now() - 30 * 86400000,
 };
+
+// ---------- Demo rehab case seeder ----------
+
+/** Subtracts whole days from a YYYY-MM-DD base date, returning YYYY-MM-DD. */
+function isoMinus(baseISO: string, days: number): string {
+  const ms = Date.parse(`${baseISO}T00:00:00Z`);
+  return new Date(ms - days * 86_400_000).toISOString().slice(0, 10);
+}
+
+/**
+ * Seeds a realistic ACL rehab case mid-phase-2 (Beweglichkeit) for demos and
+ * TestFlight. The case is always 8 weeks post-OP with 14 days of logged entries
+ * showing gradual improvement. Stable, deterministic (seeded RNG).
+ *
+ * @param todayISO  The app's "today" date (YYYY-MM-DD), from `today.date`.
+ */
+export function seedDemoRehabCase(todayISO: string): {
+  rehabCase: RehabCase;
+  rehabEntries: RehabEntry[];
+} {
+  const rng = mulberry32(0x52454841); // hex for "REHA" — stable across calls
+  const CASE_ID = "demo-rehab-acl-2026";
+
+  // 8 weeks after VKB-OP → time-window is "restore" (Beweglichkeit) for ACL
+  const injuryDate = isoMinus(todayISO, 56);
+
+  const rehabCase: RehabCase = {
+    id: CASE_ID,
+    type: "acl",
+    label: "Kreuzband (ACL)",
+    bodyArea: "Knie",
+    injuryDate,
+    note: "Demo: VKB-Rekonstruktion links — Woche 8 nach OP",
+    createdAt: Date.parse(`${injuryDate}T08:00:00Z`),
+    active: true,
+  };
+
+  // 14 daily entries from day -13 (oldest) to day 0 (today).
+  // Pain: 4 → 2, Mobility: 65 → 79, Symmetry: 60 → 73, Reps: 8 → 20 (with noise).
+  const rehabEntries: RehabEntry[] = Array.from({ length: 14 }, (_, k) => {
+    const dayOffset = 13 - k; // k=0 → 13 days ago, k=13 → today
+    const date = isoMinus(todayISO, dayOffset);
+    const t = k / 13; // 0 = oldest, 1 = latest
+    const noise = () => (rng() - 0.5) * 0.6;
+    const pain = Math.round(Math.max(0, Math.min(10, 4 - t * 2 + noise())));
+    // Reps increase as pain decreases and phase advances: 8 → 20 over 14 days
+    const reps = Math.round(Math.max(0, Math.min(30, 8 + t * 12 + noise() * 2)));
+    return {
+      id: `${CASE_ID}-entry-${k}`,
+      date,
+      pain,
+      swelling: pain >= 3 ? 1 : 0,
+      mobility: Math.round(Math.max(55, Math.min(100, 65 + t * 14 + noise() * 4))),
+      symmetry: Math.round(Math.max(50, Math.min(100, 60 + t * 13 + noise() * 4))),
+      reps,
+      at: Date.parse(`${date}T08:00:00Z`),
+    };
+  });
+
+  return { rehabCase, rehabEntries };
+}
 
 // 10-km Trainingsplan — Woche 5 von 10 (aktuelle Demo-Situation)
 export const demoRunningPlan: RunningPlan = {

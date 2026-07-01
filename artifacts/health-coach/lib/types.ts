@@ -1448,6 +1448,7 @@ export interface RehabEntry {
   swelling: number; // 0–4 (0 keine … 4 stark)
   mobility: number; // 0–100 % Beweglichkeit vs. gesunde Seite
   symmetry: number; // 0–100 % Kraftsymmetrie vs. gesunde Seite
+  reps?: number; // completed reps per session (0 = rest day / not tracked)
   at: number;
 }
 

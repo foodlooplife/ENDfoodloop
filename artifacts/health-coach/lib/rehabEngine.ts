@@ -655,3 +655,17 @@ export function applyRehabToRecommendations(
   const base = cautious ? recs.filter((r) => r.type !== "move") : recs;
   return [rehabRecommendation(caseObj, rec), ...base];
 }
+
+// ---------- guard helper (pure, testable) ----------
+
+/**
+ * Pure guard: returns true only when a rehab case exists, is active, AND a
+ * daily recommendation has been computed. Use this to gate the Rehab Coach card
+ * on Today so it never renders as a ghost when no case is persisted.
+ */
+export function shouldShowRehabCard(
+  rehabCase: RehabCase | null,
+  rehabSnap: RehabDailyRec | null,
+): boolean {
+  return rehabCase !== null && rehabCase.active === true && rehabSnap !== null;
+}

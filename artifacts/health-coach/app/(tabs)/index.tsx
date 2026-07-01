@@ -23,7 +23,7 @@ import { useColors } from "@/hooks/useColors";
 import { useServerScore } from "@/hooks/useServerScore";
 import { buildDailyOperatingPlan } from "@/lib/dailyPlan";
 import { coachRole as resolveCoachRole, COACH_ROLE_ORDER, COACH_ROLES } from "@/lib/coach";
-import { rehabDailyRecommendation, latestEntry as rehabLatestEntry } from "@/lib/rehabEngine";
+import { rehabDailyRecommendation, latestEntry as rehabLatestEntry, shouldShowRehabCard } from "@/lib/rehabEngine";
 import {
   computeDigitalTwinStatus,
   computeWhatChanged,
@@ -155,6 +155,7 @@ export default function HomeScreen() {
     setCoachRole,
     rehabCase,
     rehabEntries,
+    addRehabEntry,
     checkin,
   } = useFoodLoop();
 
@@ -457,34 +458,40 @@ export default function HomeScreen() {
           ))}
         </ScrollView>
 
-        {/* ── Rehab Coach card — only when a rehab case is active ── */}
-        {rehabCase?.active && rehabSnap ? (
-          <Pressable
-            onPress={() => navigate(`/(tabs)/coach?intent=ask&q=${encodeURIComponent("Warum heute nur Mobility?")}` as any)}
-            onPressIn={tapFeedback}
-            style={({ pressed }) => [
-              s.card,
-              { backgroundColor: c.surface, borderColor: c.border },
-              pressed && { opacity: 0.85 },
-            ]}
-          >
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 10 }}>
-              <Feather name="shield" size={14} color={c.secondary} />
-              <Text style={[s.cardEyebrow, { color: c.tertiary }]}>REHA-COACH</Text>
-            </View>
-            <Text style={[{ fontFamily: "Inter_700Bold", fontSize: 15.5, color: c.ink, letterSpacing: -0.2 }]}>
-              {rehabSnap.headline}
-            </Text>
-            <Text style={[{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary, marginTop: 5, lineHeight: 19 }]} numberOfLines={2}>
-              {rehabSnap.rationale}
-            </Text>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 10 }}>
-              <Feather name="message-circle" size={13} color={c.tertiary} />
-              <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12.5, color: c.tertiary }}>
-                Warum heute nur Mobility? →
+        {/* ── Rehab Coach card — only when a case is active and persisted ── */}
+        {shouldShowRehabCard(rehabCase, rehabSnap) ? (
+          <View style={[s.card, { backgroundColor: c.surface, borderColor: c.border }]}>
+            {/* Tap to navigate to full rehab screen */}
+            <Pressable
+              onPress={() => navigate("/rehab" as any)}
+              onPressIn={tapFeedback}
+              accessibilityRole="button"
+              accessibilityLabel="Reha-Übersicht öffnen"
+              style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
+            >
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 10 }}>
+                <Feather name="shield" size={14} color={c.secondary} />
+                <Text style={[s.cardEyebrow, { color: c.tertiary }]}>REHA-COACH</Text>
+                <View style={{ flex: 1 }} />
+                <Feather name="chevron-right" size={13} color={c.tertiary} />
+              </View>
+              <Text style={{ fontFamily: "Inter_700Bold", fontSize: 15.5, color: c.ink, letterSpacing: -0.2 }}>
+                {rehabSnap!.headline}
               </Text>
-            </View>
-          </Pressable>
+              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary, marginTop: 5, lineHeight: 19 }} numberOfLines={2}>
+                {rehabSnap!.rationale}
+              </Text>
+            </Pressable>
+
+            {/* Inline quick-log row */}
+            <RehabQuickLogRow
+              todayISO={today.date}
+              rehabEntries={rehabEntries}
+              onLog={addRehabEntry}
+              c={c}
+              onNavigateDetail={() => navigate("/rehab-entry" as any)}
+            />
+          </View>
         ) : null}
 
         {/* ── Coach Card ── */}
@@ -577,6 +584,136 @@ export default function HomeScreen() {
     </View>
   );
 }
+
+// ─── Rehab quick-log components (inline in Today card) ────────────────────────
+
+type RehabLogEntry = { pain: number; swelling: number; mobility: number; symmetry: number; reps: number };
+
+function StepperCell({
+  label,
+  value,
+  min,
+  max,
+  step,
+  onChange,
+  c,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  onChange: (v: number) => void;
+  c: ReturnType<typeof useColors>;
+}) {
+  return (
+    <View style={{ flex: 1, backgroundColor: c.surfaceSunken, borderRadius: 10, padding: 8, alignItems: "center" }}>
+      <Text style={{ fontFamily: "Inter_500Medium", fontSize: 10, color: c.tertiary, letterSpacing: 0.3, textTransform: "uppercase" }}>
+        {label}
+      </Text>
+      <Text style={{ fontFamily: "Inter_700Bold", fontSize: 18, color: c.ink, marginVertical: 4, fontVariant: ["tabular-nums"] as any }}>
+        {value}
+      </Text>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+        <Pressable
+          onPress={() => onChange(Math.max(min, value - step))}
+          accessibilityRole="button"
+          accessibilityLabel={`${label} verringern`}
+          hitSlop={8}
+          style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
+        >
+          <Feather name="minus" size={16} color={c.secondary} />
+        </Pressable>
+        <Pressable
+          onPress={() => onChange(Math.min(max, value + step))}
+          accessibilityRole="button"
+          accessibilityLabel={`${label} erhöhen`}
+          hitSlop={8}
+          style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
+        >
+          <Feather name="plus" size={16} color={c.secondary} />
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+function RehabQuickLogRow({
+  todayISO,
+  rehabEntries,
+  onLog,
+  c,
+  onNavigateDetail,
+}: {
+  todayISO: string;
+  rehabEntries: Array<{ id: string; date: string; pain: number; mobility: number; symmetry: number; reps?: number }>;
+  onLog: (e: RehabLogEntry) => void;
+  c: ReturnType<typeof useColors>;
+  onNavigateDetail: () => void;
+}) {
+  const todayEntry = rehabEntries.find((e) => e.date === todayISO) ?? null;
+  const [pain, setPain] = useState(() => todayEntry?.pain ?? 3);
+  const [mobility, setMobility] = useState(() => todayEntry?.mobility ?? 70);
+  const [reps, setReps] = useState(() => todayEntry?.reps ?? 10);
+  const [submitted, setSubmitted] = useState(false);
+
+  const alreadyLogged = !!todayEntry;
+  const showSummary = alreadyLogged || submitted;
+
+  const handleSubmit = () => {
+    onLog({ pain, swelling: pain >= 3 ? 1 : 0, mobility, symmetry: todayEntry?.symmetry ?? 65, reps });
+    setSubmitted(true);
+  };
+
+  if (showSummary) {
+    const displayEntry = submitted ? { pain, mobility, reps } : { pain: todayEntry!.pain, mobility: todayEntry!.mobility, reps: todayEntry!.reps ?? 0 };
+    return (
+      <View style={{ marginTop: 12, flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <Feather name="check-circle" size={13} color={c.secondary} />
+        <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12.5, color: c.secondary, flex: 1 }}>
+          Schmerz {displayEntry.pain} · ROM {displayEntry.mobility}% · {displayEntry.reps} Wdh.
+        </Text>
+        <Pressable
+          onPress={onNavigateDetail}
+          accessibilityRole="button"
+          accessibilityLabel="Werte aktualisieren"
+          style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+        >
+          <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12.5, color: c.tertiary }}>Aktualisieren →</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
+  return (
+    <View style={{ marginTop: 12 }}>
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        <StepperCell label="Schmerz" value={pain} min={0} max={10} step={1} onChange={setPain} c={c} />
+        <StepperCell label="ROM %" value={mobility} min={0} max={100} step={5} onChange={setMobility} c={c} />
+        <StepperCell label="Wdh." value={reps} min={0} max={50} step={5} onChange={setReps} c={c} />
+      </View>
+      <Pressable
+        onPress={handleSubmit}
+        accessibilityRole="button"
+        accessibilityLabel="Reha-Werte speichern"
+        style={({ pressed }) => ({
+          marginTop: 10,
+          backgroundColor: c.ink,
+          borderRadius: 10,
+          paddingVertical: 10,
+          alignItems: "center",
+          opacity: pressed ? 0.8 : 1,
+        })}
+      >
+        <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13.5, color: "#fff" }}>
+          Werte speichern
+        </Text>
+      </Pressable>
+    </View>
+  );
+}
+
+// ─── End rehab quick-log components ───────────────────────────────────────────
 
 const s = StyleSheet.create({
   header: {

@@ -5,6 +5,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-n
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Callout, Sparkline, StatGrid, StatusPill } from "@/components/pillars/parts";
+import { RehabTimeline } from "@/components/rehab/RehabTimeline";
 import { Badge, Card, PrimaryButton, ProgressBar, withAlpha } from "@/components/ui";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
@@ -43,7 +44,7 @@ export default function RehabScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { rehabCase, rehabEntries, today, score, startRehabCase, endRehabCase } =
+  const { rehabCase, rehabEntries, today, score, startRehabCase, endRehabCase, seedRehabDemo } =
     useFoodLoop();
 
   const topPad = Platform.OS === "web" ? 12 : insets.top;
@@ -56,6 +57,7 @@ export default function RehabScreen() {
         bottomPad={bottomPad}
         todayISO={today.date}
         onStart={startRehabCase}
+        onSeedDemo={seedRehabDemo}
       />
     );
   }
@@ -172,6 +174,12 @@ export default function RehabScreen() {
 
         {/* Current phase + criteria */}
         <SectionTitle text="Phase & Return-to-Sport" />
+
+        {/* Horizontal phase timeline */}
+        <Card>
+          <RehabTimeline cur={cur} />
+        </Card>
+
         <Card>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
             <Text style={{ fontFamily: "Inter_700Bold", fontSize: 17, color: c.ink }}>{cur.phase.label}</Text>
@@ -192,39 +200,19 @@ export default function RehabScreen() {
             </View>
           ) : null}
 
-          {/* Phase ladder */}
-          <View style={{ gap: 8, marginTop: 14 }}>
-            {cur.phases.map((p, i) => {
-              const done = i < cur.index;
-              const active = i === cur.index;
-              return (
-                <View key={p.key} style={{ flexDirection: "row", alignItems: "flex-start", gap: 10 }}>
-                  <View
-                    style={[
-                      styles.phaseDot,
-                      {
-                        backgroundColor: done || active ? c.ink : "transparent",
-                        borderColor: active ? c.ink : c.borderStrong,
-                      },
-                    ]}
-                  >
-                    {done ? <Feather name="check" size={11} color="#fff" /> : null}
-                  </View>
-                  <View style={{ flex: 1, opacity: i > cur.index ? 0.5 : 1 }}>
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                      <Text style={{ fontFamily: active ? "Inter_700Bold" : "Inter_500Medium", fontSize: 14, color: c.ink }}>
-                        {p.label}
-                      </Text>
-                      {active ? <StatusPill label="aktuell" tone="good" /> : null}
-                    </View>
-                    <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary, marginTop: 2 }}>
-                      Kriterien: {p.criteria.join(" · ")}
-                    </Text>
-                  </View>
+          {/* Phase criteria for active phase */}
+          {cur.phase.criteria.length > 0 ? (
+            <View style={{ marginTop: 12, gap: 4 }}>
+              {cur.phase.criteria.map((criterion) => (
+                <View key={criterion} style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
+                  <Feather name="check" size={12} color={c.secondary} style={{ marginTop: 2 }} />
+                  <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12.5, color: c.secondary, flex: 1, lineHeight: 18 }}>
+                    {criterion}
+                  </Text>
                 </View>
-              );
-            })}
-          </View>
+              ))}
+            </View>
+          ) : null}
         </Card>
 
         {/* Progress charts */}
@@ -338,11 +326,13 @@ function RehabSetup({
   bottomPad,
   todayISO,
   onStart,
+  onSeedDemo,
 }: {
   topPad: number;
   bottomPad: number;
   todayISO: string;
   onStart: ReturnType<typeof useFoodLoop>["startRehabCase"];
+  onSeedDemo: () => void;
 }) {
   const c = useColors();
   const router = useRouter();
@@ -440,6 +430,31 @@ function RehabSetup({
           onPress={start}
           color={canStart ? c.ink : c.tertiary}
         />
+
+        {/* Demo seed button — starts a pre-filled ACL demo case instantly */}
+        <Pressable
+          onPress={onSeedDemo}
+          accessibilityRole="button"
+          accessibilityLabel="Demo-Reha starten"
+          style={({ pressed }) => ({
+            marginTop: 10,
+            borderRadius: 14,
+            borderWidth: 1,
+            borderColor: c.border,
+            paddingVertical: 14,
+            alignItems: "center",
+            opacity: pressed ? 0.7 : 1,
+            backgroundColor: c.surface,
+          })}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <Feather name="zap" size={14} color={c.secondary} />
+            <Text style={{ fontFamily: "Inter_500Medium", fontSize: 14, color: c.secondary }}>
+              Demo-Reha starten (ACL, 8 Wochen post-OP)
+            </Text>
+          </View>
+        </Pressable>
+
         <Pressable onPress={() => router.back()} style={{ marginTop: 14, alignItems: "center" }}>
           <Text style={{ fontFamily: "Inter_500Medium", fontSize: 14, color: c.secondary }}>Abbrechen</Text>
         </Pressable>

@@ -24,6 +24,7 @@ import {
   rehabReport,
   applyRehabToRecommendations,
   rehabPhases,
+  shouldShowRehabCard,
 } from "./rehabEngine";
 
 // ---------- fixtures ----------
@@ -235,4 +236,53 @@ test("report and phase outputs are always finite", () => {
   assertAllFinite(rehabReport(c, entries, 70, "2026-06-28"));
   assertAllFinite(currentPhase(c, entries[1], "2026-06-28"));
   assertAllFinite(rehabDailyRecommendation({ caseType: c.type, entry: null, recoverScore: 55 }));
+});
+
+// ============================================================
+// 6. Ghost card guard — regression against cold-start null rehabCase
+// ============================================================
+
+test("shouldShowRehabCard returns false when rehabCase is null (no case persisted)", () => {
+  const snap = rehabDailyRecommendation({ caseType: "acl", entry: mkEntry(), recoverScore: 70 });
+  assert.equal(
+    shouldShowRehabCard(null, snap),
+    false,
+    "null rehabCase must never render the Rehab card",
+  );
+});
+
+test("shouldShowRehabCard returns false when snap is null (not yet computed)", () => {
+  assert.equal(
+    shouldShowRehabCard(mkCase(), null),
+    false,
+    "null snap must never render the Rehab card",
+  );
+});
+
+test("shouldShowRehabCard returns false when case is inactive", () => {
+  assert.equal(
+    shouldShowRehabCard(mkCase({ active: false }), rehabDailyRecommendation({ caseType: "acl", entry: null, recoverScore: 70 })),
+    false,
+    "inactive case must not render the Rehab card",
+  );
+});
+
+test("shouldShowRehabCard returns true only when case is active and snap is non-null", () => {
+  const snap = rehabDailyRecommendation({ caseType: "acl", entry: mkEntry(), recoverScore: 70 });
+  assert.equal(
+    shouldShowRehabCard(mkCase({ active: true }), snap),
+    true,
+    "active case with snap should render the Rehab card",
+  );
+});
+
+test("cold-start simulation: null rehabCase from AsyncStorage never shows card", () => {
+  // Simulates cold restart where AsyncStorage had no persisted rehab data.
+  // State initialises to null; guard must prevent ghost render.
+  const coldStartCase: RehabCase | null = null;
+  const coldStartSnap = null;
+  assert.equal(shouldShowRehabCard(coldStartCase, coldStartSnap), false);
+  // Even if a snap were computed speculatively, the null case still blocks it.
+  const speculativeSnap = rehabDailyRecommendation({ caseType: "acl", entry: null, recoverScore: 70 });
+  assert.equal(shouldShowRehabCard(coldStartCase, speculativeSnap), false);
 });

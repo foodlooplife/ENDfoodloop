@@ -80,6 +80,7 @@ import {
   demoRunningPlan,
   demoWallet,
   generateHistory,
+  seedDemoRehabCase,
   shopBundles,
 } from "@/lib/demoData";
 import {
@@ -437,6 +438,9 @@ interface FoodLoopState {
   /** Call when the Coach has shown the user their current rehab phase. */
   markRehabPhaseSeen: (caseId: string, phaseLabel: string) => void;
   reseed: () => void;
+  /** Seed the demo ACL rehab case (8 weeks post-OP, 14 entries). Callable from
+   *  dev/demo menus and automatically wired into `reseed()`. */
+  seedRehabDemo: () => void;
   demoMode: boolean;
   setDemoMode: (on: boolean) => void;
   enableAllConsents: () => void;
@@ -854,6 +858,26 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     controller.push(hydrated, score.total);
     return () => controller.cancel();
   }, [hydrated, score.total]);
+
+  // ---- Demo rehab auto-seed ---------------------------------------------------
+  // When the app loads for the first time in demo mode and no rehab case was
+  // persisted (e.g. fresh install or after clearing storage), seed the ACL demo
+  // case automatically so the Rehab Coach card is visible on the first launch.
+  // The ref prevents re-seeding if the user later clears their own case.
+  const rehabAutoSeeded = useRef(false);
+  useEffect(() => {
+    if (!hydrated) return;
+    if (!demoMode) return;
+    if (rehabCase !== null) return;
+    if (rehabAutoSeeded.current) return;
+    rehabAutoSeeded.current = true;
+    const todayISO = baseHistory[baseHistory.length - 1].date;
+    const { rehabCase: demoCase, rehabEntries: demoEntries } = seedDemoRehabCase(todayISO);
+    setRehabCase(demoCase);
+    setRehabEntries(demoEntries);
+    persist({ rehabCase: demoCase, rehabEntries: demoEntries });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated]);
 
   // ---- Loopy New-Pattern Badge -----------------------------------------------
   // After hydration, compare current High-confidence patterns against the set
@@ -2578,6 +2602,14 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     });
   }, [persist, baseHistory]);
 
+  const seedRehabDemo = useCallback(() => {
+    const todayISO = baseHistory[baseHistory.length - 1].date;
+    const { rehabCase: demoCase, rehabEntries: demoEntries } = seedDemoRehabCase(todayISO);
+    setRehabCase(demoCase);
+    setRehabEntries(demoEntries);
+    persist({ rehabCase: demoCase, rehabEntries: demoEntries });
+  }, [persist, baseHistory]);
+
   const setDemoMode = useCallback(
     (on: boolean) => {
       setDemoModeState(on);
@@ -2641,8 +2673,12 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     setProtocolCompletions([]);
     setTripState(null);
     setTravelActive(false);
-    setRehabCase(null);
-    setRehabEntries([]);
+    // Seed the demo ACL rehab case so it's immediately visible after a demo
+    // reset. The seeder is deterministic so repeated reseeds yield the same case.
+    const todayISO = baseHistory[baseHistory.length - 1].date;
+    const { rehabCase: demoCase, rehabEntries: demoEntries } = seedDemoRehabCase(todayISO);
+    setRehabCase(demoCase);
+    setRehabEntries(demoEntries);
     setRecoveryConfig(DEFAULT_RECOVERY_CONFIG);
     setRecoveryLogs([]);
     setAutopilotEnabledState(false);
@@ -2682,15 +2718,15 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       protocolCompletions: [],
       trip: null,
       travelActive: false,
-      rehabCase: null,
-      rehabEntries: [],
+      rehabCase: demoCase,
+      rehabEntries: demoEntries,
       recoveryConfig: DEFAULT_RECOVERY_CONFIG,
       recoveryLogs: [],
       coachRole: "balanced",
       autopilotEnabled: false,
       autopilotDecisions: [],
     });
-  }, [score, persist]);
+  }, [score, persist, baseHistory]);
 
   // ---- Cloud Sync: apply a server-downloaded snapshot ----------------------
   // Called by AppStateSyncManager when the server holds a newer version of the
@@ -3313,6 +3349,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     rehabLastSeenPhase,
     markRehabPhaseSeen,
     reseed,
+    seedRehabDemo,
     demoMode,
     setDemoMode,
     enableAllConsents,
