@@ -1081,6 +1081,7 @@ export function generateCoachResponse(
  * pillar-context conversations (not for every health tracking remark).
  */
 function isPillarExplanationQuestion(q: string): boolean {
+  const ql = q.toLowerCase();
   const EXPLAIN_SIGNALS = [
     "warum", "wieso", "weshalb", "erklär", "erkläre", "erklärung",
     "was bedeutet", "was ist", "wie funktioniert", "was beeinflusst",
@@ -1092,8 +1093,8 @@ function isPillarExplanationQuestion(q: string): boolean {
     "pillar", "säule", "biological", "hrv", "treiber", "driver",
   ];
   return (
-    EXPLAIN_SIGNALS.some((kw) => q.includes(kw)) &&
-    PILLAR_SIGNALS.some((kw) => q.includes(kw))
+    EXPLAIN_SIGNALS.some((kw) => ql.includes(kw)) &&
+    PILLAR_SIGNALS.some((kw) => ql.includes(kw))
   );
 }
 

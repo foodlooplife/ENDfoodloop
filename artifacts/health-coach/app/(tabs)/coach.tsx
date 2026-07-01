@@ -219,8 +219,8 @@ export default function CoachScreen() {
     const PILLAR_CATEGORY: Record<string, string> = {
       recover: "Regeneration",
       mind: "Stress",
-      move: "Schlaf",
-      fuel: "Regeneration",
+      move: "Training",
+      fuel: "Ernährung",
     };
     const pillar = weakestPillarKey ?? "recover";
     const BASE_URL = (process.env["EXPO_PUBLIC_API_BASE_URL"] ?? "").replace(/\/$/, "");
@@ -497,7 +497,7 @@ export default function CoachScreen() {
       setTimeout(scrollEnd, 60);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [score, shopRecommendations, coachRole, lifeScore, rehabCtx, profile, consents, activeTravelPlan, rehabCase],
+    [score, shopRecommendations, coachRole, lifeScore, rehabCtx, profile, consents, activeTravelPlan, rehabCase, todayArticle],
   );
 
   const send = (text: string) => {

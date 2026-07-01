@@ -549,8 +549,8 @@ function FeedTab({ posts, tab, store, displayName, showToast, bottomPad, onPartn
       const PILLAR_CATEGORY: Record<string, string> = {
         recover: "Regeneration",
         mind: "Stress",
-        move: "Schlaf",
-        fuel: "Regeneration",
+        move: "Training",
+        fuel: "Ernährung",
       };
       const targetCat = PILLAR_CATEGORY[weakestPillarKey] ?? "Regeneration";
       const seed = SEED_ARTICLES.find((a) => a.category === targetCat) ?? SEED_ARTICLES[0]!;
@@ -595,8 +595,8 @@ function FeedTab({ posts, tab, store, displayName, showToast, bottomPad, onPartn
             const PILLAR_CATEGORY: Record<string, string> = {
               recover: "Regeneration",
               mind: "Stress",
-              move: "Schlaf",
-              fuel: "Regeneration",
+              move: "Training",
+              fuel: "Ernährung",
             };
             const targetCategory = PILLAR_CATEGORY[weakestPillarKey] ?? "Regeneration";
             const seedArticle = SEED_ARTICLES.find((a) => a.category === targetCategory) ?? SEED_ARTICLES[0]!;
