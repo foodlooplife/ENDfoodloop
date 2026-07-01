@@ -29,6 +29,7 @@ import AdminPage from "@/pages/admin";
 import PartnerApplyPage from "@/pages/partner-apply";
 import PartnerStatusPage from "@/pages/partner-status";
 import PartnerProfilePage from "@/pages/partner-profile";
+import PartnerBookingsPage from "@/pages/partner-bookings";
 import { Layout } from "@/components/layout";
 import { TimeRangeProvider } from "@/context/TimeRangeContext";
 
@@ -227,6 +228,11 @@ function ClerkProviderWithRoutes() {
             <Route path="/partner/profile">
               <Layout>
                 <PartnerProfilePage />
+              </Layout>
+            </Route>
+            <Route path="/partner/bookings">
+              <Layout>
+                <PartnerBookingsPage />
               </Layout>
             </Route>
 

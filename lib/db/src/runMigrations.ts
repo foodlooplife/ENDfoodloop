@@ -262,6 +262,36 @@ const MIGRATIONS: Array<{ id: string; sql: string }> = [
       );
     `,
   },
+  {
+    id: "0018_bookings",
+    sql: `
+      DO $$ BEGIN
+        CREATE TYPE "booking_status" AS ENUM ('pending', 'confirmed', 'cancelled', 'completed');
+      EXCEPTION WHEN duplicate_object THEN NULL;
+      END $$;
+
+      CREATE TABLE IF NOT EXISTS "bookings" (
+        "id"                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        "user_id"           UUID NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "partner_id"        TEXT NOT NULL,
+        "partner_name"      TEXT NOT NULL,
+        "session_date"      DATE NOT NULL,
+        "session_time"      TEXT NOT NULL,
+        "session_type"      TEXT NOT NULL,
+        "status"            "booking_status" NOT NULL DEFAULT 'pending',
+        "notes"             TEXT,
+        "confirmation_code" TEXT NOT NULL,
+        "created_at"        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        "updated_at"        TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+
+      CREATE INDEX IF NOT EXISTS "bookings_user_id_idx"
+        ON "bookings" ("user_id", "created_at" DESC);
+
+      CREATE INDEX IF NOT EXISTS "bookings_partner_id_idx"
+        ON "bookings" ("partner_id", "session_date");
+    `,
+  },
 ];
 
 const BOOTSTRAP_SQL = `

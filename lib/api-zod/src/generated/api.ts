@@ -2103,6 +2103,147 @@ export const AdminGenerateArticleResponse = zod.unknown()
 
 
 /**
+ * Returns bookable time slots derived from the partner's profileAvailability JSON. Only works for partners in the partner_applications table. For demo partners, returns an empty list (app falls back to hardcoded sessions).
+ * @summary Get available time slots for a partner
+ */
+export const GetConnectPartnerSlotsParams = zod.object({
+  "id": zod.coerce.string().describe('Partner ID (UUID or \"live-{uuid}\" format from the connect listing)')
+})
+
+export const GetConnectPartnerSlotsResponse = zod.object({
+  "partnerId": zod.string(),
+  "slots": zod.array(zod.object({
+  "slotId": zod.string(),
+  "dayOffset": zod.number(),
+  "date": zod.coerce.date(),
+  "time": zod.string(),
+  "durationMin": zod.number(),
+  "sessionType": zod.string()
+}))
+})
+
+
+/**
+ * Returns all bookings for the authenticated user, sorted by session date descending.
+ * @summary List the user's bookings
+ */
+export const GetConnectBookingsResponse = zod.object({
+  "bookings": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "partnerId": zod.string(),
+  "partnerName": zod.string(),
+  "sessionDate": zod.coerce.date(),
+  "sessionTime": zod.string(),
+  "sessionType": zod.string(),
+  "status": zod.enum(['pending', 'confirmed', 'cancelled', 'completed']),
+  "notes": zod.string().nullish(),
+  "confirmationCode": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+})
+
+
+/**
+ * Creates a new booking for the authenticated user. Returns the booking with a server-generated confirmation code. For demo partners the booking is stored with the provided partner ID as-is.
+ * @summary Create a booking
+ */
+export const CreateConnectBookingBody = zod.object({
+  "partnerId": zod.string(),
+  "partnerName": zod.string(),
+  "sessionDate": zod.coerce.date(),
+  "sessionTime": zod.string(),
+  "sessionType": zod.string(),
+  "notes": zod.string().nullish()
+})
+
+export const CreateConnectBookingResponse = zod.object({
+  "id": zod.string().uuid(),
+  "partnerId": zod.string(),
+  "partnerName": zod.string(),
+  "sessionDate": zod.coerce.date(),
+  "sessionTime": zod.string(),
+  "sessionType": zod.string(),
+  "status": zod.enum(['pending', 'confirmed', 'cancelled', 'completed']),
+  "notes": zod.string().nullish(),
+  "confirmationCode": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * Sets the booking status to "cancelled". Only the booking owner can cancel their own booking. Completed bookings cannot be cancelled.
+ * @summary Cancel a booking
+ */
+export const CancelConnectBookingParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const CancelConnectBookingResponse = zod.object({
+  "id": zod.string().uuid(),
+  "partnerId": zod.string(),
+  "partnerName": zod.string(),
+  "sessionDate": zod.coerce.date(),
+  "sessionTime": zod.string(),
+  "sessionType": zod.string(),
+  "status": zod.enum(['pending', 'confirmed', 'cancelled', 'completed']),
+  "notes": zod.string().nullish(),
+  "confirmationCode": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * Returns bookings for the authenticated partner's location, sorted by session date. Requires an approved partner application.
+ * @summary List incoming bookings for the authenticated partner
+ */
+export const GetPartnerBookingsResponse = zod.object({
+  "bookings": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "partnerId": zod.string(),
+  "partnerName": zod.string(),
+  "sessionDate": zod.coerce.date(),
+  "sessionTime": zod.string(),
+  "sessionType": zod.string(),
+  "status": zod.enum(['pending', 'confirmed', 'cancelled', 'completed']),
+  "notes": zod.string().nullish(),
+  "confirmationCode": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+})
+
+
+/**
+ * Updates the status of a booking that belongs to the authenticated partner. Allowed transitions: pending → confirmed, pending → cancelled.
+ * @summary Confirm or reject a booking
+ */
+export const UpdatePartnerBookingStatusParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const UpdatePartnerBookingStatusBody = zod.object({
+  "status": zod.enum(['confirmed', 'cancelled'])
+})
+
+export const UpdatePartnerBookingStatusResponse = zod.object({
+  "id": zod.string().uuid(),
+  "partnerId": zod.string(),
+  "partnerName": zod.string(),
+  "sessionDate": zod.coerce.date(),
+  "sessionTime": zod.string(),
+  "sessionType": zod.string(),
+  "status": zod.enum(['pending', 'confirmed', 'cancelled', 'completed']),
+  "notes": zod.string().nullish(),
+  "confirmationCode": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
  * Returns community posts for "For You" or "Following" tab, sorted by creation time. Hidden posts are excluded.
  * @summary Paginated community feed
  */

@@ -2,6 +2,7 @@ import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useMemo, useState } from "react";
 import {
+  ActivityIndicator,
   Platform,
   Pressable,
   ScrollView,
@@ -11,6 +12,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useAuth } from "@clerk/expo";
 
 import { tapFeedback } from "@/components/ui";
 import { demoPartners, useFoodLoop } from "@/context/FoodLoopContext";
@@ -21,14 +23,9 @@ import {
   dateFromBookingISO,
 } from "@/lib/calendar";
 import { sessionDateISO, sessionDateLabel } from "@/lib/loopMatch";
+import { createBooking, type ServerBooking } from "@/lib/connectClient";
 import type { PartnerCategory } from "@/lib/types";
 
-/**
- * Maps PartnerCategory to the booking extra-field contract:
- *   physiotherapy → Gesundheitliche Hinweise (freiwillig)
- *   outdoor       → Telefonnummer
- *   class-based   → Erfahrungslevel
- */
 type PartnerType = "physiotherapy" | "outdoor" | "class-based" | null;
 
 function partnerType(category: PartnerCategory): PartnerType {
@@ -72,7 +69,12 @@ export default function BookScreen() {
   const insets = useSafeAreaInsets();
   const { partnerId, sessionId } = useLocalSearchParams<{ partnerId: string; sessionId: string }>();
   const { addBooking } = useFoodLoop();
+  const { getToken } = useAuth();
+
   const [confirmed, setConfirmed] = useState(false);
+  const [serverBooking, setServerBooking] = useState<ServerBooking | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [bookingError, setBookingError] = useState<string | null>(null);
   const [extraValues, setExtraValues] = useState<string[]>([]);
   const [calState, setCalState] = useState<"idle" | "working" | "done" | "error">("idle");
   const [calMsg, setCalMsg] = useState("");
@@ -95,25 +97,71 @@ export default function BookScreen() {
   }
 
   const isRemote = partner.distanceKm === 0 || partner.address.startsWith("Online");
-
   const type = partnerType(partner.category);
   const extraFields = extraFieldsForType(type);
 
   const setExtra = (i: number, v: string) =>
     setExtraValues((prev) => { const next = [...prev]; next[i] = v; return next; });
 
-  const confirm = () => {
+  const confirm = async () => {
     tapFeedback();
-    addBooking({
-      partnerId: partner.id,
-      partner: partner.name,
-      category: partner.category,
-      sessionId: session.id,
-      sessionTitle: session.title,
-      time: session.time,
-      dateISO: sessionDateISO(session.dayOffset),
-    });
-    setConfirmed(true);
+    setLoading(true);
+    setBookingError(null);
+
+    const sessionDate = sessionDateISO(session.dayOffset);
+    const notesVal = extraValues[0] ?? undefined;
+
+    const token = await getToken();
+
+    if (token) {
+      // Authenticated path: server is authoritative.
+      // Only show success if the server actually persisted the booking.
+      const booked = await createBooking(token, {
+        partnerId: partner.id,
+        partnerName: partner.name,
+        sessionDate,
+        sessionTime: session.time,
+        sessionType: session.title,
+        notes: notesVal || null,
+      });
+
+      if (!booked) {
+        setBookingError(
+          "Die Buchung konnte nicht gespeichert werden. Bitte prüfe deine Verbindung und versuche es erneut.",
+        );
+        setLoading(false);
+        return;
+      }
+
+      // Mirror into local store so offline-views stay consistent
+      addBooking({
+        partnerId: partner.id,
+        partner: partner.name,
+        category: partner.category,
+        sessionId: session.id,
+        sessionTitle: session.title,
+        time: session.time,
+        dateISO: sessionDate,
+      });
+
+      setServerBooking(booked);
+      setLoading(false);
+      setConfirmed(true);
+    } else {
+      // Demo / unauthenticated path: local only — clearly no real confirmation code.
+      addBooking({
+        partnerId: partner.id,
+        partner: partner.name,
+        category: partner.category,
+        sessionId: session.id,
+        sessionTitle: session.title,
+        time: session.time,
+        dateISO: sessionDate,
+      });
+      setServerBooking(null);
+      setLoading(false);
+      setConfirmed(true);
+    }
   };
 
   const addToCalendar = async () => {
@@ -133,23 +181,45 @@ export default function BookScreen() {
   };
 
   if (confirmed) {
+    const isReal = serverBooking !== null;
+    const confirmCode = serverBooking?.confirmationCode ?? null;
     return (
       <View style={[styles.center, { backgroundColor: c.background, paddingHorizontal: 30 }]}>
         <View style={[styles.confirmIcon, { backgroundColor: c.ink }]}>
           <Feather name="check" size={30} color="#fff" />
         </View>
-        <Text style={[styles.confirmTitle, { color: c.ink }]}>Session gebucht</Text>
-        <Text style={[styles.confirmBody, { color: c.tertiary }]}>
-          {isRemote
-            ? `Deine Coaching-Session „${session.title}" mit ${partner.name} ist für ${sessionDateLabel(session.dayOffset, true)} um ${session.time} Uhr bestätigt. Den Link erhältst du per E-Mail.`
-            : `${session.title} bei ${partner.name} – ${sessionDateLabel(session.dayOffset, true)} um ${session.time}.`
-          }{" "}Du findest die Buchung unter „Gebucht".
+        <Text style={[styles.confirmTitle, { color: c.ink }]}>
+          {isReal ? "Session gebucht" : "Demo-Buchung gespeichert"}
         </Text>
+
+        {confirmCode ? (
+          <View style={[styles.codeBox, { backgroundColor: c.surfaceSunken }]}>
+            <Text style={[styles.codeLabel, { color: c.secondary }]}>Buchungscode</Text>
+            <Text style={[styles.codeValue, { color: c.ink }]}>{confirmCode}</Text>
+          </View>
+        ) : (
+          <View style={[styles.codeBox, { backgroundColor: c.surfaceSunken }]}>
+            <Text style={[styles.codeLabel, { color: c.secondary }]}>Demo-Modus</Text>
+            <Text style={[styles.codeDemoNote, { color: c.tertiary }]}>
+              Kein Server-Buchungscode — nur lokal gespeichert.
+            </Text>
+          </View>
+        )}
+
+        <Text style={[styles.confirmBody, { color: c.tertiary }]}>
+          {isReal
+            ? isRemote
+              ? `Deine Session „${session.title}" mit ${partner.name} am ${sessionDateLabel(session.dayOffset, true)} um ${session.time} Uhr ist beim Partner eingegangen.`
+              : `${session.title} bei ${partner.name} – ${sessionDateLabel(session.dayOffset, true)} um ${session.time}. Die Buchung ist eingegangen.`
+            : `„${session.title}" bei ${partner.name} wurde lokal gespeichert. Melde dich an, um echte Buchungen zu erstellen.`}
+        </Text>
+
+        {/* Primary CTA: server-backed bookings history */}
         <Pressable
-          onPress={() => router.dismissTo("/(tabs)/discover?sub=gebucht" as never)}
+          onPress={() => router.push("/bookings" as never)}
           style={[styles.confirmCta, { backgroundColor: c.ink }]}
         >
-          <Text style={styles.confirmCtaTxt}>Zu meinen Buchungen</Text>
+          <Text style={styles.confirmCtaTxt}>Meine Buchungen</Text>
         </Pressable>
 
         <Pressable
@@ -199,7 +269,6 @@ export default function BookScreen() {
 
         <Text style={[styles.title, { color: c.ink }]}>Buchung prüfen</Text>
 
-        {/* Session summary card */}
         <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
           <Text style={[styles.sessionTitle, { color: c.ink }]}>{session.title}</Text>
           <Text style={[styles.partnerLine, { color: c.secondary }]}>{partner.name} · {partner.category}</Text>
@@ -211,7 +280,6 @@ export default function BookScreen() {
           <Row icon="credit-card" label="Preis" value={partner.priceEuro === 0 ? "Gratis" : `€${partner.priceEuro}`} c={c} last />
         </View>
 
-        {/* Cancellation hint */}
         <View style={[styles.hint, { backgroundColor: c.surfaceSunken }]}>
           <Feather name="info" size={15} color={c.secondary} />
           <Text style={[styles.hintTxt, { color: c.secondary }]}>
@@ -219,7 +287,6 @@ export default function BookScreen() {
           </Text>
         </View>
 
-        {/* Partner-type-specific optional fields */}
         {extraFields.length > 0 ? (
           <View style={{ marginTop: 18, gap: 14 }}>
             {extraFields.map((f, i) => (
@@ -239,9 +306,28 @@ export default function BookScreen() {
           </View>
         ) : null}
 
-        <Pressable onPress={confirm} style={[styles.cta, { backgroundColor: c.ink }]}>
-          <Text style={styles.ctaTxt}>Verbindlich buchen</Text>
-          <Feather name="arrow-right" size={17} color="#fff" />
+        {bookingError ? (
+          <View style={[styles.errorBox, { backgroundColor: c.surfaceSunken, borderColor: c.border }]}>
+            <Feather name="alert-circle" size={15} color={c.secondary} />
+            <Text style={[styles.errorTxt, { color: c.secondary }]}>{bookingError}</Text>
+          </View>
+        ) : null}
+
+        <Pressable
+          onPress={confirm}
+          disabled={loading}
+          style={[styles.cta, { backgroundColor: c.ink, opacity: loading ? 0.7 : 1 }]}
+        >
+          {loading ? (
+            <ActivityIndicator color="#fff" />
+          ) : (
+            <>
+              <Text style={styles.ctaTxt}>
+                {bookingError ? "Erneut versuchen" : "Verbindlich buchen"}
+              </Text>
+              <Feather name="arrow-right" size={17} color="#fff" />
+            </>
+          )}
         </Pressable>
         <Text style={[styles.demoNote, { color: c.tertiary }]}>Demo-Buchung – es entstehen keine Kosten.</Text>
       </ScrollView>
@@ -279,13 +365,16 @@ const styles = StyleSheet.create({
   hintTxt: { fontFamily: "Inter_400Regular", fontSize: 12.5, lineHeight: 18, flex: 1 },
   extraLabel: { fontFamily: "Inter_500Medium", fontSize: 12.5, marginBottom: 8 },
   extraInput: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 11, fontFamily: "Inter_400Regular", fontSize: 14, textAlignVertical: "top" },
-  cta: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 16, borderRadius: 16, marginTop: 22 },
+  cta: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 16, borderRadius: 16, marginTop: 22, minHeight: 52 },
   ctaTxt: { fontFamily: "Inter_600SemiBold", fontSize: 16, color: "#fff" },
   demoNote: { fontFamily: "Inter_400Regular", fontSize: 11.5, textAlign: "center", marginTop: 12 },
   confirmIcon: { width: 72, height: 72, borderRadius: 24, alignItems: "center", justifyContent: "center" },
   confirmTitle: { fontFamily: "Inter_700Bold", fontSize: 24, marginTop: 20 },
-  confirmBody: { fontFamily: "Inter_400Regular", fontSize: 14.5, lineHeight: 21, textAlign: "center", marginTop: 10 },
-  confirmCta: { paddingHorizontal: 26, paddingVertical: 14, borderRadius: 16, marginTop: 26 },
+  codeBox: { paddingHorizontal: 24, paddingVertical: 12, borderRadius: 14, marginTop: 14, alignItems: "center" },
+  codeLabel: { fontFamily: "Inter_400Regular", fontSize: 12 },
+  codeValue: { fontFamily: "Inter_700Bold", fontSize: 20, letterSpacing: 3, marginTop: 2 },
+  confirmBody: { fontFamily: "Inter_400Regular", fontSize: 14.5, lineHeight: 21, textAlign: "center", marginTop: 12 },
+  confirmCta: { paddingHorizontal: 26, paddingVertical: 14, borderRadius: 16, marginTop: 20 },
   confirmCtaTxt: { fontFamily: "Inter_600SemiBold", fontSize: 15, color: "#fff" },
   calBtn: {
     flexDirection: "row",
@@ -306,5 +395,26 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginTop: 10,
     paddingHorizontal: 10,
+  },
+  codeDemoNote: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 12,
+    textAlign: "center",
+    marginTop: 2,
+  },
+  errorBox: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+    padding: 14,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginTop: 14,
+  },
+  errorTxt: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 13,
+    lineHeight: 18,
+    flex: 1,
   },
 });

@@ -11,6 +11,7 @@ import {
   Lock,
   LogOut,
   UserCircle,
+  CalendarCheck,
 } from "lucide-react";
 
 const ICONS: Record<string, React.ElementType> = {
@@ -100,6 +101,19 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 </Link>
               );
             })}
+            <Show when="signed-in">
+              <Link
+                href="/partner/bookings"
+                className={`flex items-center gap-2 text-sm font-medium transition-colors ${
+                  location === "/partner/bookings"
+                    ? "text-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <CalendarCheck className="w-4 h-4" />
+                Buchungen
+              </Link>
+            </Show>
             <Show when="signed-in">
               <Link
                 href="/partner/profile"

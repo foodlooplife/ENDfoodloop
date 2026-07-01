@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { desc, eq, gte, lte, and } from "drizzle-orm";
-import { db, partnerApplicationsTable, partnerEventsTable } from "@workspace/db";
+import { db, partnerApplicationsTable, partnerEventsTable, bookingsTable } from "@workspace/db";
 import { z } from "zod/v4";
 import {
   UpdatePartnerProfileBody,
@@ -324,5 +324,150 @@ router.get("/analytics", async (req, res) => {
     },
   });
 });
+
+// ─── GET /api/partner/bookings ────────────────────────────────────────────────
+//
+// Returns bookings for the authenticated partner's approved application.
+// Bookings are matched by `partner_id` (text field) which contains either the
+// raw partner UUID or a prefixed ID like "live-{uuid}".
+
+router.get("/bookings", async (req, res) => {
+  const user = req.dbUser!;
+
+  const apps = await db
+    .select()
+    .from(partnerApplicationsTable)
+    .where(eq(partnerApplicationsTable.userId, user.id))
+    .orderBy(desc(partnerApplicationsTable.createdAt))
+    .limit(1);
+
+  if (!apps.length) {
+    res.status(404).json({ error: "No partner application found" });
+    return;
+  }
+
+  const app = apps[0];
+
+  if (app.status !== "approved") {
+    res.status(403).json({ error: "Partner application not approved" });
+    return;
+  }
+
+  // Bookings stored with both "uuid" and "live-uuid" forms
+  const rawId = app.id;
+  const liveId = `live-${rawId}`;
+
+  const rows = await db
+    .select()
+    .from(bookingsTable)
+    .where(
+      and(
+        // match either format
+        eq(bookingsTable.partnerId, rawId),
+      ),
+    )
+    .orderBy(desc(bookingsTable.sessionDate));
+
+  // Also fetch "live-" prefixed bookings
+  const liveRows = await db
+    .select()
+    .from(bookingsTable)
+    .where(eq(bookingsTable.partnerId, liveId))
+    .orderBy(desc(bookingsTable.sessionDate));
+
+  const all = [...rows, ...liveRows].sort(
+    (a, b) => b.sessionDate.localeCompare(a.sessionDate),
+  );
+
+  res.json({ bookings: all.map(toPartnerBookingDto) });
+});
+
+// ─── PATCH /api/partner/bookings/:id/status ───────────────────────────────────
+
+const BookingStatusSchema = z.object({
+  status: z.enum(["confirmed", "cancelled"]),
+});
+
+router.patch("/bookings/:id/status", async (req, res) => {
+  const user = req.dbUser!;
+
+  // Verify partner
+  const apps = await db
+    .select()
+    .from(partnerApplicationsTable)
+    .where(eq(partnerApplicationsTable.userId, user.id))
+    .orderBy(desc(partnerApplicationsTable.createdAt))
+    .limit(1);
+
+  if (!apps.length) {
+    res.status(404).json({ error: "No partner application found" });
+    return;
+  }
+
+  const app = apps[0];
+
+  if (app.status !== "approved") {
+    res.status(403).json({ error: "Partner application not approved" });
+    return;
+  }
+
+  const parsed = BookingStatusSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const { id } = req.params;
+  const bookingRows = await db
+    .select()
+    .from(bookingsTable)
+    .where(eq(bookingsTable.id, id))
+    .limit(1);
+
+  if (!bookingRows.length) {
+    res.status(404).json({ error: "Booking not found" });
+    return;
+  }
+
+  const booking = bookingRows[0];
+
+  // Verify the booking belongs to this partner
+  if (booking.partnerId !== app.id && booking.partnerId !== `live-${app.id}`) {
+    res.status(403).json({ error: "Not your booking" });
+    return;
+  }
+
+  // Only pending bookings can be confirmed or cancelled — match OpenAPI contract
+  if (booking.status !== "pending") {
+    res
+      .status(400)
+      .json({ error: `Cannot change status from '${booking.status}' — only pending bookings can be updated` });
+    return;
+  }
+
+  const [updated] = await db
+    .update(bookingsTable)
+    .set({ status: parsed.data.status, updatedAt: new Date() })
+    .where(eq(bookingsTable.id, id))
+    .returning();
+
+  res.json(toPartnerBookingDto(updated));
+});
+
+function toPartnerBookingDto(row: typeof bookingsTable.$inferSelect) {
+  return {
+    id: row.id,
+    partnerId: row.partnerId,
+    partnerName: row.partnerName,
+    sessionDate: row.sessionDate,
+    sessionTime: row.sessionTime,
+    sessionType: row.sessionType,
+    status: row.status,
+    notes: row.notes ?? null,
+    confirmationCode: row.confirmationCode,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
 
 export default router;

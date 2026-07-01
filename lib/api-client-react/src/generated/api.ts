@@ -43,10 +43,14 @@ import type {
   CommunityCommentItem,
   CommunityFeedResponse,
   CommunityPostItem,
+  ConnectBooking,
+  ConnectBookingsResponse,
+  ConnectSlotsResponse,
   ConsentBlock,
   ConsentMutationRequest,
   ContentReport,
   CreateCommunityPostInput,
+  CreateConnectBookingInput,
   DailyHealthSummary,
   ErrorResponse,
   FeatureFlag,
@@ -82,6 +86,8 @@ import type {
   PartnerApplicationActionResponse,
   PartnerApplicationDetail,
   PartnerApplicationSummary,
+  PartnerBookingStatusInput,
+  PartnerBookingsResponse,
   PartnerProfile,
   PartnerRecommendation,
   PillarProtocolResponse,
@@ -6885,6 +6891,454 @@ export const useAdminGenerateArticle = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getAdminGenerateArticleMutationOptions(options));
+    }
+
+export const getGetConnectPartnerSlotsUrl = (id: string,) => {
+
+
+
+
+  return `/api/connect/partners/${id}/slots`
+}
+
+/**
+ * Returns bookable time slots derived from the partner's profileAvailability JSON. Only works for partners in the partner_applications table. For demo partners, returns an empty list (app falls back to hardcoded sessions).
+ * @summary Get available time slots for a partner
+ */
+export const getConnectPartnerSlots = async (id: string, options?: RequestInit): Promise<ConnectSlotsResponse> => {
+
+  return customFetch<ConnectSlotsResponse>(getGetConnectPartnerSlotsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetConnectPartnerSlotsQueryKey = (id: string,) => {
+    return [
+    `/api/connect/partners/${id}/slots`
+    ] as const;
+    }
+
+
+export const getGetConnectPartnerSlotsQueryOptions = <TData = Awaited<ReturnType<typeof getConnectPartnerSlots>>, TError = ErrorType<ErrorResponse>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getConnectPartnerSlots>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetConnectPartnerSlotsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getConnectPartnerSlots>>> = ({ signal }) => getConnectPartnerSlots(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getConnectPartnerSlots>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetConnectPartnerSlotsQueryResult = NonNullable<Awaited<ReturnType<typeof getConnectPartnerSlots>>>
+export type GetConnectPartnerSlotsQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Get available time slots for a partner
+ */
+
+export function useGetConnectPartnerSlots<TData = Awaited<ReturnType<typeof getConnectPartnerSlots>>, TError = ErrorType<ErrorResponse>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getConnectPartnerSlots>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetConnectPartnerSlotsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetConnectBookingsUrl = () => {
+
+
+
+
+  return `/api/connect/bookings`
+}
+
+/**
+ * Returns all bookings for the authenticated user, sorted by session date descending.
+ * @summary List the user's bookings
+ */
+export const getConnectBookings = async ( options?: RequestInit): Promise<ConnectBookingsResponse> => {
+
+  return customFetch<ConnectBookingsResponse>(getGetConnectBookingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetConnectBookingsQueryKey = () => {
+    return [
+    `/api/connect/bookings`
+    ] as const;
+    }
+
+
+export const getGetConnectBookingsQueryOptions = <TData = Awaited<ReturnType<typeof getConnectBookings>>, TError = ErrorType<ErrorResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getConnectBookings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetConnectBookingsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getConnectBookings>>> = ({ signal }) => getConnectBookings({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getConnectBookings>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetConnectBookingsQueryResult = NonNullable<Awaited<ReturnType<typeof getConnectBookings>>>
+export type GetConnectBookingsQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary List the user's bookings
+ */
+
+export function useGetConnectBookings<TData = Awaited<ReturnType<typeof getConnectBookings>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getConnectBookings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetConnectBookingsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateConnectBookingUrl = () => {
+
+
+
+
+  return `/api/connect/bookings`
+}
+
+/**
+ * Creates a new booking for the authenticated user. Returns the booking with a server-generated confirmation code. For demo partners the booking is stored with the provided partner ID as-is.
+ * @summary Create a booking
+ */
+export const createConnectBooking = async (createConnectBookingInput: CreateConnectBookingInput, options?: RequestInit): Promise<ConnectBooking> => {
+
+  return customFetch<ConnectBooking>(getCreateConnectBookingUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(createConnectBookingInput)
+  }
+);}
+
+
+
+
+export const getCreateConnectBookingMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createConnectBooking>>, TError,{data: BodyType<CreateConnectBookingInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createConnectBooking>>, TError,{data: BodyType<CreateConnectBookingInput>}, TContext> => {
+
+const mutationKey = ['createConnectBooking'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createConnectBooking>>, {data: BodyType<CreateConnectBookingInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createConnectBooking(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateConnectBookingMutationResult = NonNullable<Awaited<ReturnType<typeof createConnectBooking>>>
+    export type CreateConnectBookingMutationBody = BodyType<CreateConnectBookingInput>
+    export type CreateConnectBookingMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Create a booking
+ */
+export const useCreateConnectBooking = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createConnectBooking>>, TError,{data: BodyType<CreateConnectBookingInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createConnectBooking>>,
+        TError,
+        {data: BodyType<CreateConnectBookingInput>},
+        TContext
+      > => {
+      return useMutation(getCreateConnectBookingMutationOptions(options));
+    }
+
+export const getCancelConnectBookingUrl = (id: string,) => {
+
+
+
+
+  return `/api/connect/bookings/${id}/cancel`
+}
+
+/**
+ * Sets the booking status to "cancelled". Only the booking owner can cancel their own booking. Completed bookings cannot be cancelled.
+ * @summary Cancel a booking
+ */
+export const cancelConnectBooking = async (id: string, options?: RequestInit): Promise<ConnectBooking> => {
+
+  return customFetch<ConnectBooking>(getCancelConnectBookingUrl(id),
+  {
+    ...options,
+    method: 'PATCH'
+
+
+  }
+);}
+
+
+
+
+export const getCancelConnectBookingMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelConnectBooking>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof cancelConnectBooking>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['cancelConnectBooking'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelConnectBooking>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  cancelConnectBooking(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CancelConnectBookingMutationResult = NonNullable<Awaited<ReturnType<typeof cancelConnectBooking>>>
+
+    export type CancelConnectBookingMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Cancel a booking
+ */
+export const useCancelConnectBooking = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelConnectBooking>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof cancelConnectBooking>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getCancelConnectBookingMutationOptions(options));
+    }
+
+export const getGetPartnerBookingsUrl = () => {
+
+
+
+
+  return `/api/partner/bookings`
+}
+
+/**
+ * Returns bookings for the authenticated partner's location, sorted by session date. Requires an approved partner application.
+ * @summary List incoming bookings for the authenticated partner
+ */
+export const getPartnerBookings = async ( options?: RequestInit): Promise<PartnerBookingsResponse> => {
+
+  return customFetch<PartnerBookingsResponse>(getGetPartnerBookingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPartnerBookingsQueryKey = () => {
+    return [
+    `/api/partner/bookings`
+    ] as const;
+    }
+
+
+export const getGetPartnerBookingsQueryOptions = <TData = Awaited<ReturnType<typeof getPartnerBookings>>, TError = ErrorType<ErrorResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPartnerBookings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPartnerBookingsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPartnerBookings>>> = ({ signal }) => getPartnerBookings({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPartnerBookings>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPartnerBookingsQueryResult = NonNullable<Awaited<ReturnType<typeof getPartnerBookings>>>
+export type GetPartnerBookingsQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary List incoming bookings for the authenticated partner
+ */
+
+export function useGetPartnerBookings<TData = Awaited<ReturnType<typeof getPartnerBookings>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPartnerBookings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPartnerBookingsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdatePartnerBookingStatusUrl = (id: string,) => {
+
+
+
+
+  return `/api/partner/bookings/${id}/status`
+}
+
+/**
+ * Updates the status of a booking that belongs to the authenticated partner. Allowed transitions: pending → confirmed, pending → cancelled.
+ * @summary Confirm or reject a booking
+ */
+export const updatePartnerBookingStatus = async (id: string,
+    partnerBookingStatusInput: PartnerBookingStatusInput, options?: RequestInit): Promise<ConnectBooking> => {
+
+  return customFetch<ConnectBooking>(getUpdatePartnerBookingStatusUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(partnerBookingStatusInput)
+  }
+);}
+
+
+
+
+export const getUpdatePartnerBookingStatusMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePartnerBookingStatus>>, TError,{id: string;data: BodyType<PartnerBookingStatusInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updatePartnerBookingStatus>>, TError,{id: string;data: BodyType<PartnerBookingStatusInput>}, TContext> => {
+
+const mutationKey = ['updatePartnerBookingStatus'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updatePartnerBookingStatus>>, {id: string;data: BodyType<PartnerBookingStatusInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updatePartnerBookingStatus(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdatePartnerBookingStatusMutationResult = NonNullable<Awaited<ReturnType<typeof updatePartnerBookingStatus>>>
+    export type UpdatePartnerBookingStatusMutationBody = BodyType<PartnerBookingStatusInput>
+    export type UpdatePartnerBookingStatusMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Confirm or reject a booking
+ */
+export const useUpdatePartnerBookingStatus = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePartnerBookingStatus>>, TError,{id: string;data: BodyType<PartnerBookingStatusInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updatePartnerBookingStatus>>,
+        TError,
+        {id: string;data: BodyType<PartnerBookingStatusInput>},
+        TContext
+      > => {
+      return useMutation(getUpdatePartnerBookingStatusMutationOptions(options));
     }
 
 export const getGetCommunityFeedUrl = (params?: GetCommunityFeedParams,) => {

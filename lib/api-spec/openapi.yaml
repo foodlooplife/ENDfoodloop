@@ -2546,6 +2546,231 @@ paths:
         "403":
           description: Forbidden (admin only)
 
+  # ── Connect Bookings ─────────────────────────────────────────────────────────
+  /connect/partners/{id}/slots:
+    get:
+      operationId: getConnectPartnerSlots
+      tags: [connect]
+      summary: Get available time slots for a partner
+      description: >-
+        Returns bookable time slots derived from the partner's profileAvailability
+        JSON. Only works for partners in the partner_applications table. For demo
+        partners, returns an empty list (app falls back to hardcoded sessions).
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Partner ID (UUID or "live-{uuid}" format from the connect listing)
+      responses:
+        "200":
+          description: Available slots
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectSlotsResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /connect/bookings:
+    get:
+      operationId: getConnectBookings
+      tags: [connect]
+      summary: List the user's bookings
+      description: Returns all bookings for the authenticated user, sorted by session date descending.
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: User bookings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectBookingsResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    post:
+      operationId: createConnectBooking
+      tags: [connect]
+      summary: Create a booking
+      description: >-
+        Creates a new booking for the authenticated user. Returns the booking
+        with a server-generated confirmation code. For demo partners the booking
+        is stored with the provided partner ID as-is.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateConnectBookingInput"
+      responses:
+        "201":
+          description: Booking created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectBooking"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /connect/bookings/{id}/cancel:
+    patch:
+      operationId: cancelConnectBooking
+      tags: [connect]
+      summary: Cancel a booking
+      description: >-
+        Sets the booking status to "cancelled". Only the booking owner can
+        cancel their own booking. Completed bookings cannot be cancelled.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Booking cancelled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectBooking"
+        "403":
+          description: Not your booking or already completed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Booking not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  # ── Partner Bookings (partner-facing) ─────────────────────────────────────
+  /partner/bookings:
+    get:
+      operationId: getPartnerBookings
+      tags: [partner]
+      summary: List incoming bookings for the authenticated partner
+      description: >-
+        Returns bookings for the authenticated partner's location, sorted by
+        session date. Requires an approved partner application.
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Partner bookings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerBookingsResponse"
+        "403":
+          description: Not an approved partner
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No partner application
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /partner/bookings/{id}/status:
+    patch:
+      operationId: updatePartnerBookingStatus
+      tags: [partner]
+      summary: Confirm or reject a booking
+      description: >-
+        Updates the status of a booking that belongs to the authenticated
+        partner. Allowed transitions: pending → confirmed, pending → cancelled.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartnerBookingStatusInput"
+      responses:
+        "200":
+          description: Booking updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectBooking"
+        "400":
+          description: Invalid status transition
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Not your booking
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Booking not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /community/feed:
     get:
       operationId: getCommunityFeed
@@ -4369,6 +4594,129 @@ components:
         - id
         - name
         - category
+    # ----- Connect Bookings -----
+    ConnectSlot:
+      type: object
+      properties:
+        slotId:
+          type: string
+        dayOffset:
+          type: integer
+        date:
+          type: string
+          format: date
+        time:
+          type: string
+        durationMin:
+          type: integer
+        sessionType:
+          type: string
+      required: [slotId, dayOffset, date, time, durationMin, sessionType]
+
+    ConnectSlotsResponse:
+      type: object
+      properties:
+        partnerId:
+          type: string
+        slots:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConnectSlot"
+      required: [partnerId, slots]
+
+    ConnectBooking:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        partnerId:
+          type: string
+        partnerName:
+          type: string
+        sessionDate:
+          type: string
+          format: date
+        sessionTime:
+          type: string
+        sessionType:
+          type: string
+        status:
+          type: string
+          enum: [pending, confirmed, cancelled, completed]
+        notes:
+          type: string
+          nullable: true
+        confirmationCode:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - partnerId
+        - partnerName
+        - sessionDate
+        - sessionTime
+        - sessionType
+        - status
+        - confirmationCode
+        - createdAt
+        - updatedAt
+
+    ConnectBookingsResponse:
+      type: object
+      properties:
+        bookings:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConnectBooking"
+      required: [bookings]
+
+    CreateConnectBookingInput:
+      type: object
+      properties:
+        partnerId:
+          type: string
+        partnerName:
+          type: string
+        sessionDate:
+          type: string
+          format: date
+        sessionTime:
+          type: string
+        sessionType:
+          type: string
+        notes:
+          type: string
+          nullable: true
+      required:
+        - partnerId
+        - partnerName
+        - sessionDate
+        - sessionTime
+        - sessionType
+
+    PartnerBookingsResponse:
+      type: object
+      properties:
+        bookings:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConnectBooking"
+      required: [bookings]
+
+    PartnerBookingStatusInput:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [confirmed, cancelled]
+      required: [status]
+
     PartnerEvent:
       type: object
       properties:

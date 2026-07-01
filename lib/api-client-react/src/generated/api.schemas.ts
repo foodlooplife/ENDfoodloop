@@ -836,6 +836,73 @@ export interface Partner {
   bio?: string | null;
 }
 
+export interface ConnectSlot {
+  slotId: string;
+  dayOffset: number;
+  date: string;
+  time: string;
+  durationMin: number;
+  sessionType: string;
+}
+
+export interface ConnectSlotsResponse {
+  partnerId: string;
+  slots: ConnectSlot[];
+}
+
+export type ConnectBookingStatus = typeof ConnectBookingStatus[keyof typeof ConnectBookingStatus];
+
+
+export const ConnectBookingStatus = {
+  pending: 'pending',
+  confirmed: 'confirmed',
+  cancelled: 'cancelled',
+  completed: 'completed',
+} as const;
+
+export interface ConnectBooking {
+  id: string;
+  partnerId: string;
+  partnerName: string;
+  sessionDate: string;
+  sessionTime: string;
+  sessionType: string;
+  status: ConnectBookingStatus;
+  notes?: string | null;
+  confirmationCode: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ConnectBookingsResponse {
+  bookings: ConnectBooking[];
+}
+
+export interface CreateConnectBookingInput {
+  partnerId: string;
+  partnerName: string;
+  sessionDate: string;
+  sessionTime: string;
+  sessionType: string;
+  notes?: string | null;
+}
+
+export interface PartnerBookingsResponse {
+  bookings: ConnectBooking[];
+}
+
+export type PartnerBookingStatusInputStatus = typeof PartnerBookingStatusInputStatus[keyof typeof PartnerBookingStatusInputStatus];
+
+
+export const PartnerBookingStatusInputStatus = {
+  confirmed: 'confirmed',
+  cancelled: 'cancelled',
+} as const;
+
+export interface PartnerBookingStatusInput {
+  status: PartnerBookingStatusInputStatus;
+}
+
 export interface Product {
   id: string;
   name: string;
