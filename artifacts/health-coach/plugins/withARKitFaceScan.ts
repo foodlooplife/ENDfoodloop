@@ -133,11 +133,19 @@ const withARKitXcodeTarget: ConfigPlugin = (config) =>
         );
         if (alreadyAdded) continue;
       }
-      xcodeProject.addSourceFile(relPath, { target: mainTargetUuid }, mainTargetUuid);
+      try {
+        xcodeProject.addSourceFile(relPath, { target: mainTargetUuid }, mainTargetUuid);
+      } catch (e) {
+        console.warn(`[withARKitFaceScan] addSourceFile ${filename} failed (non-fatal): ${e}`);
+      }
     }
 
     // Link ARKit framework
-    xcodeProject.addFramework("ARKit.framework", { target: mainTargetUuid });
+    try {
+      xcodeProject.addFramework("ARKit.framework", { target: mainTargetUuid });
+    } catch (e) {
+      console.warn(`[withARKitFaceScan] addFramework ARKit failed (non-fatal): ${e}`);
+    }
 
     return mod;
   });

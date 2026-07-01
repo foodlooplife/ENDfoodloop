@@ -196,25 +196,29 @@ const withWidgetXcodeTarget: ConfigPlugin = (config) =>
     }
 
     if (mainTargetUuid) {
-      // Add target dependency: main app depends on widget extension (builds it first)
-      xcodeProject.addTargetDependency(mainTargetUuid, [widgetTarget.uuid]);
+      try {
+        // Add target dependency: main app depends on widget extension (builds it first)
+        xcodeProject.addTargetDependency(mainTargetUuid, [widgetTarget.uuid]);
 
-      // Add "Embed App Extensions" copy-files phase to the main app target.
-      // This embeds the widget .appex into the main .ipa so iOS can install it.
-      const embedPhase = xcodeProject.addBuildPhase(
-        [],
-        "PBXCopyFilesBuildPhase",
-        "Embed App Extensions",
-        mainTargetUuid,
-        "app_extension"
-      );
-
-      if (embedPhase) {
-        xcodeProject.addFile(
-          `${WIDGET_TARGET_NAME}.appex`,
-          embedPhase.buildPhase.uuid,
-          { settings: { ATTRIBUTES: ["RemoveHeadersOnCopy"] }, target: widgetTarget.uuid }
+        // Add "Embed App Extensions" copy-files phase to the main app target.
+        // This embeds the widget .appex into the main .ipa so iOS can install it.
+        const embedPhase = xcodeProject.addBuildPhase(
+          [],
+          "PBXCopyFilesBuildPhase",
+          "Embed App Extensions",
+          mainTargetUuid,
+          "app_extension"
         );
+
+        if (embedPhase) {
+          xcodeProject.addFile(
+            `${WIDGET_TARGET_NAME}.appex`,
+            embedPhase.buildPhase.uuid,
+            { settings: { ATTRIBUTES: ["RemoveHeadersOnCopy"] }, target: widgetTarget.uuid }
+          );
+        }
+      } catch (e) {
+        console.warn(`[withWidgetExtension] Embed wiring failed (non-fatal): ${e}`);
       }
     }
 

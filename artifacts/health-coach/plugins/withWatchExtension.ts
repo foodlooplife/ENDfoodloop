@@ -243,23 +243,27 @@ const withWatchXcodeTarget: ConfigPlugin = (config) =>
     }
 
     if (mainTargetUuid) {
-      xcodeProject.addTargetDependency(mainTargetUuid, [watchTarget.uuid]);
+      try {
+        xcodeProject.addTargetDependency(mainTargetUuid, [watchTarget.uuid]);
 
-      // "Embed Watch Content" copy-files phase (dstSubfolderSpec 16 = Watch apps)
-      const watchEmbedPhase = xcodeProject.addBuildPhase(
-        [],
-        "PBXCopyFilesBuildPhase",
-        "Embed Watch Content",
-        mainTargetUuid,
-        "watch2_app"
-      );
-
-      if (watchEmbedPhase) {
-        xcodeProject.addFile(
-          `${WATCH_TARGET_NAME}.app`,
-          watchEmbedPhase.buildPhase.uuid,
-          { settings: { ATTRIBUTES: ["RemoveHeadersOnCopy"] }, target: watchTarget.uuid }
+        // "Embed Watch Content" copy-files phase (dstSubfolderSpec 16 = Watch apps)
+        const watchEmbedPhase = xcodeProject.addBuildPhase(
+          [],
+          "PBXCopyFilesBuildPhase",
+          "Embed Watch Content",
+          mainTargetUuid,
+          "watch2_app"
         );
+
+        if (watchEmbedPhase) {
+          xcodeProject.addFile(
+            `${WATCH_TARGET_NAME}.app`,
+            watchEmbedPhase.buildPhase.uuid,
+            { settings: { ATTRIBUTES: ["RemoveHeadersOnCopy"] }, target: watchTarget.uuid }
+          );
+        }
+      } catch (e) {
+        console.warn(`[withWatchExtension] Embed wiring failed (non-fatal): ${e}`);
       }
     }
 

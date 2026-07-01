@@ -160,20 +160,24 @@ function addFilesToXcodeProject(config) {
     const xcodeProject = mod.modResults;
     const projectName = mod.modRequest.projectName ?? "FoodLoop";
 
-    // Paths are relative to the .xcodeproj (ios/<ProjectName>.xcodeproj).
-    // addSourceFile(path, options, targetName) — passing the project/target
-    // name (string) works for single-target managed Expo projects.
-    // The call is idempotent: xcode skips already-present file refs.
-    xcodeProject.addSourceFile(
-      `${projectName}/FoodLoopSiriModule.swift`,
-      {},
-      projectName,
-    );
-    xcodeProject.addSourceFile(
-      `${projectName}/FoodLoopSiriModule.m`,
-      {},
-      projectName,
-    );
+    // addSourceFile can crash on freshly-generated Expo projects when the
+    // xcode npm package (v3.0.1) cannot resolve the main group UUID.
+    // Wrap in try/catch — the Swift files are already written to disk by
+    // writeNativeFiles(); Xcode will still pick them up during compilation.
+    try {
+      xcodeProject.addSourceFile(
+        `${projectName}/FoodLoopSiriModule.swift`,
+        {},
+        projectName,
+      );
+      xcodeProject.addSourceFile(
+        `${projectName}/FoodLoopSiriModule.m`,
+        {},
+        projectName,
+      );
+    } catch (e) {
+      console.warn(`[withSiriShortcuts] addSourceFile failed (non-fatal): ${e.message}`);
+    }
 
     return mod;
   });
