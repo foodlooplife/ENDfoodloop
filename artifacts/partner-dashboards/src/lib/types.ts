@@ -134,3 +134,50 @@ export type RoleKpis = Record<PartnerRoleId, Kpi[]>;
 
 /** Role-specific privacy / anonymization note shown on each dashboard. */
 export type RolePrivacyNote = Record<PartnerRoleId, string>;
+
+// ─── Time Range ─────────────────────────────────────────────────────────────
+
+export type TimeRangePreset = "7d" | "30d" | "90d" | "custom";
+
+export interface TimeRange {
+  preset: TimeRangePreset;
+  customFrom?: string;
+  customTo?: string;
+}
+
+export const TIME_RANGE_LABELS: Record<TimeRangePreset, string> = {
+  "7d": "Letzte 7 Tage",
+  "30d": "Letzte 30 Tage",
+  "90d": "Letzte 90 Tage",
+  custom: "Benutzerdefiniert",
+};
+
+export function presetToDays(range: TimeRange): number {
+  switch (range.preset) {
+    case "7d": return 7;
+    case "30d": return 30;
+    case "90d": return 90;
+    case "custom": {
+      if (range.customFrom && range.customTo) {
+        const diff = new Date(range.customTo).getTime() - new Date(range.customFrom).getTime();
+        return Math.max(1, Math.ceil(diff / (1000 * 60 * 60 * 24)));
+      }
+      return 90;
+    }
+  }
+}
+
+/** Returns ISO date strings (YYYY-MM-DD) for the from/to boundaries of a range. */
+export function rangeToDateStrings(range: TimeRange): { from: string; to: string } {
+  const today = new Date();
+  const toStr = today.toISOString().slice(0, 10);
+
+  if (range.preset === "custom" && range.customFrom && range.customTo) {
+    return { from: range.customFrom, to: range.customTo };
+  }
+
+  const days = presetToDays(range);
+  const from = new Date(today);
+  from.setDate(today.getDate() - days + 1);
+  return { from: from.toISOString().slice(0, 10), to: toStr };
+}

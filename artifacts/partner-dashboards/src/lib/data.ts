@@ -10,12 +10,15 @@ import {
   GymDashboard,
   InsuranceDashboard,
   PartnerRoleMeta,
+  PartnerDashboards,
   PhysioDashboard,
   RoleKpis,
   RolePrivacyNote,
   RunClubDashboard,
   SeriesPoint,
   StackedPoint,
+  TimeRange,
+  presetToDays,
 } from "./types";
 
 // ---------- seeded RNG ----------
@@ -51,8 +54,24 @@ function lastWeeks(n: number): string[] {
   return Array.from({ length: n }, (_, i) => `KW ${18 + i}`);
 }
 function lastQuarters(n: number): string[] {
-  const labels = ["Q3 ’24", "Q4 ’24", "Q1 ’25", "Q2 ’25", "Q3 ’25", "Q4 ’25"];
+  const labels = ["Q3 '24", "Q4 '24", "Q1 '25", "Q2 '25", "Q3 '25", "Q4 '25"];
   return labels.slice(labels.length - n);
+}
+
+/** Compute how many time buckets to show based on number of days. */
+function daysToSlices(days: number): { months: number; weeks: number; quarters: number } {
+  if (days <= 7) return { months: 1, weeks: 1, quarters: 1 };
+  if (days <= 30) return { months: 2, weeks: 4, quarters: 1 };
+  if (days <= 90) return { months: 3, weeks: 8, quarters: 2 };
+  return { months: 8, weeks: 8, quarters: 6 };
+}
+
+/** Label describing the comparison period for KPI deltas. */
+function deltaLabelForDays(days: number): string {
+  if (days <= 7) return "vs. Vorwoche";
+  if (days <= 30) return "vs. Vormonat";
+  if (days <= 90) return "vs. Vorquartal";
+  return "vs. Vorperiode";
 }
 
 /** A gently trending labelled series. */
@@ -114,9 +133,10 @@ export const partnerRoles: PartnerRoleMeta[] = [
 // =====================================================================
 // GYM
 // =====================================================================
-function buildGym(): GymDashboard {
+function buildGym(days: number): GymDashboard {
   const rng = mulberry32(101);
-  const m = lastMonths(8);
+  const { months, weeks: _weeks } = daysToSlices(days);
+  const m = lastMonths(months);
 
   const retentionRaw: { id: string; label: string; members: number; retention: number; freq: number }[] = [
     { id: "g-jan", label: "Beitritt Jan", members: 142, retention: 88, freq: 3.4 },
@@ -170,10 +190,11 @@ function buildGym(): GymDashboard {
 // =====================================================================
 // RUN CLUB
 // =====================================================================
-function buildRunClub(): RunClubDashboard {
+function buildRunClub(days: number): RunClubDashboard {
   const rng = mulberry32(202);
-  const w = lastWeeks(8);
-  const mo = lastMonths(8);
+  const { weeks, months } = daysToSlices(days);
+  const w = lastWeeks(weeks);
+  const mo = lastMonths(months);
 
   return {
     participationTrend: trendSeries(w, 168, 9, 22, rng),
@@ -212,9 +233,10 @@ function buildRunClub(): RunClubDashboard {
 // =====================================================================
 // CORPORATE
 // =====================================================================
-function buildCorporate(): CorporateDashboard {
+function buildCorporate(days: number): CorporateDashboard {
   const rng = mulberry32(303);
-  const m = lastMonths(8);
+  const { months } = daysToSlices(days);
+  const m = lastMonths(months);
 
   const teamsRaw: {
     id: string;
@@ -280,9 +302,10 @@ function buildCorporate(): CorporateDashboard {
 // =====================================================================
 // INSURANCE
 // =====================================================================
-function buildInsurance(): InsuranceDashboard {
+function buildInsurance(days: number): InsuranceDashboard {
   const rng = mulberry32(404);
-  const q = lastQuarters(6);
+  const { quarters } = daysToSlices(days);
+  const q = lastQuarters(quarters);
 
   const segRaw: { id: string; label: string; members: number; participation: number; adherence: number }[] = [
     { id: "s-muc", label: "Region Süd", members: 1840, participation: 41, adherence: 68 },
@@ -324,9 +347,10 @@ function buildInsurance(): InsuranceDashboard {
 // =====================================================================
 // PHYSIO / REHAB
 // =====================================================================
-function buildPhysio(): PhysioDashboard {
+function buildPhysio(days: number): PhysioDashboard {
   const rng = mulberry32(505);
-  const w = lastWeeks(8);
+  const { weeks } = daysToSlices(days);
+  const w = lastWeeks(weeks);
 
   const progRaw: { id: string; label: string; members: number; adherence: number; painDrop: number }[] = [
     { id: "pr-knee", label: "Knie-Reha (ACL)", members: 34, adherence: 82, painDrop: 4.6 },
@@ -369,50 +393,60 @@ function buildPhysio(): PhysioDashboard {
 }
 
 // =====================================================================
-// DASHBOARDS + KPIs + PRIVACY NOTES
+// BUILD ALL DASHBOARDS FOR A GIVEN TIME RANGE
 // =====================================================================
-export const dashboards = {
-  gym: buildGym(),
-  runclub: buildRunClub(),
-  corporate: buildCorporate(),
-  insurance: buildInsurance(),
-  physio: buildPhysio(),
-};
 
-export const roleKpis: RoleKpis = {
-  gym: [
-    { id: "k", label: "Aktive Mitglieder", value: "1.284", delta: 4.1, deltaUnit: "%", deltaLabel: "vs. Vormonat", positive: true, trend: dashboards.gym.membershipTrend.map((p) => p.value) },
-    { id: "k2", label: "Kursbuchungen / Mo", value: "1.160", delta: 6.4, deltaUnit: "%", deltaLabel: "vs. Vormonat", positive: true },
-    { id: "k3", label: "Retention 90 Tage", value: "82 %", delta: 1.8, deltaUnit: "pp", deltaLabel: "vs. Vorquartal", positive: true },
-    { id: "k4", label: "Ø Trainingsfrequenz", value: "3,1×/Wo", delta: 0.2, deltaUnit: "", deltaLabel: "vs. Vormonat", positive: true },
-    { id: "k5", label: "Partnerumsatz", value: "48.900 €", delta: 3.7, deltaUnit: "%", deltaLabel: "vs. Vormonat", positive: true, trend: dashboards.gym.revenueTrend.map((p) => p.value) },
-    { id: "k6", label: "Neue Leads", value: "88", delta: -5.0, deltaUnit: "%", deltaLabel: "vs. Vormonat", positive: false },
-  ],
-  runclub: [
-    { id: "k", label: "Aktive Läufer", value: "231", delta: 5.5, deltaUnit: "%", deltaLabel: "vs. Vorwoche", positive: true, trend: dashboards.runclub.participationTrend.map((p) => p.value) },
-    { id: "k2", label: "Läufe (30 Tage)", value: "1.320", delta: 8.2, deltaUnit: "%", deltaLabel: "vs. Vormonat", positive: true },
-    { id: "k3", label: "Community", value: "986", delta: 4.0, deltaUnit: "%", deltaLabel: "vs. Vormonat", positive: true, trend: dashboards.runclub.communityGrowth.map((p) => p.value) },
-    { id: "k4", label: "Event-Buchungen", value: "83", delta: 11.0, deltaUnit: "%", deltaLabel: "diese Woche", positive: true },
-  ],
-  corporate: [
-    { id: "k", label: "Ø Biological Score", value: "68", delta: 2, deltaUnit: "pp", deltaLabel: "vs. Vorperiode", positive: true, trend: dashboards.corporate.recoveryTrend.map((p) => p.value) },
-    { id: "k2", label: "Aktive Seats", value: "187 / 240", delta: 3.1, deltaUnit: "%", deltaLabel: "vs. Vormonat", positive: true },
-    { id: "k3", label: "Teilnahmequote", value: "78 %", delta: 2.4, deltaUnit: "pp", deltaLabel: "vs. Vormonat", positive: true },
-    { id: "k4", label: "Burnout-Risiko (hoch)", value: "11 %", delta: -3.0, deltaUnit: "pp", deltaLabel: "vs. Vorperiode", positive: true },
-  ],
-  insurance: [
-    { id: "k", label: "Präventionsnutzung", value: "5.290", delta: 9.0, deltaUnit: "%", deltaLabel: "vs. Vorquartal", positive: true },
-    { id: "k2", label: "Teilnahmequote", value: "40 %", delta: 2.0, deltaUnit: "pp", deltaLabel: "vs. Vorquartal", positive: true },
-    { id: "k3", label: "Programm-Adhärenz", value: "66 %", delta: 4.0, deltaUnit: "pp", deltaLabel: "vs. Vorquartal", positive: true, trend: dashboards.insurance.adherenceTrend.map((p) => p.value) },
-    { id: "k4", label: "Hochrisiko-Anteil", value: "15 %", delta: -2.0, deltaUnit: "pp", deltaLabel: "vs. Vorquartal", positive: true },
-  ],
-  physio: [
-    { id: "k", label: "Aktive Reha-Fälle", value: "119", delta: 2.0, deltaUnit: "%", deltaLabel: "vs. Vormonat", positive: true },
-    { id: "k2", label: "Ø Übungsadhärenz", value: "78 %", delta: 3.0, deltaUnit: "pp", deltaLabel: "vs. Vormonat", positive: true },
-    { id: "k3", label: "Ø Schmerzreduktion", value: "−3,8", deltaUnit: "", delta: 0.4, deltaLabel: "Punkte (0–10)", positive: true, trend: dashboards.physio.painTrend.map((p) => p.value) },
-    { id: "k4", label: "Return-to-Sport-Quote", value: "64 %", delta: 5.0, deltaUnit: "pp", deltaLabel: "vs. Vorquartal", positive: true },
-  ],
-};
+export function buildDashboards(days: number): PartnerDashboards {
+  return {
+    gym: buildGym(days),
+    runclub: buildRunClub(days),
+    corporate: buildCorporate(days),
+    insurance: buildInsurance(days),
+    physio: buildPhysio(days),
+  };
+}
+
+export function buildRoleKpis(days: number, d: PartnerDashboards): RoleKpis {
+  const dl = deltaLabelForDays(days);
+  return {
+    gym: [
+      { id: "k", label: "Aktive Mitglieder", value: "1.284", delta: 4.1, deltaUnit: "%", deltaLabel: dl, positive: true, trend: d.gym.membershipTrend.map((p) => p.value) },
+      { id: "k2", label: "Kursbuchungen / Mo", value: "1.160", delta: 6.4, deltaUnit: "%", deltaLabel: dl, positive: true },
+      { id: "k3", label: "Retention 90 Tage", value: "82 %", delta: 1.8, deltaUnit: "pp", deltaLabel: dl, positive: true },
+      { id: "k4", label: "Ø Trainingsfrequenz", value: "3,1×/Wo", delta: 0.2, deltaUnit: "", deltaLabel: dl, positive: true },
+      { id: "k5", label: "Partnerumsatz", value: "48.900 €", delta: 3.7, deltaUnit: "%", deltaLabel: dl, positive: true, trend: d.gym.revenueTrend.map((p) => p.value) },
+      { id: "k6", label: "Neue Leads", value: "88", delta: -5.0, deltaUnit: "%", deltaLabel: dl, positive: false },
+    ],
+    runclub: [
+      { id: "k", label: "Aktive Läufer", value: "231", delta: 5.5, deltaUnit: "%", deltaLabel: dl, positive: true, trend: d.runclub.participationTrend.map((p) => p.value) },
+      { id: "k2", label: "Läufe (30 Tage)", value: "1.320", delta: 8.2, deltaUnit: "%", deltaLabel: dl, positive: true },
+      { id: "k3", label: "Community", value: "986", delta: 4.0, deltaUnit: "%", deltaLabel: dl, positive: true, trend: d.runclub.communityGrowth.map((p) => p.value) },
+      { id: "k4", label: "Event-Buchungen", value: "83", delta: 11.0, deltaUnit: "%", deltaLabel: dl, positive: true },
+    ],
+    corporate: [
+      { id: "k", label: "Ø Biological Score", value: "68", delta: 2, deltaUnit: "pp", deltaLabel: dl, positive: true, trend: d.corporate.recoveryTrend.map((p) => p.value) },
+      { id: "k2", label: "Aktive Seats", value: "187 / 240", delta: 3.1, deltaUnit: "%", deltaLabel: dl, positive: true },
+      { id: "k3", label: "Teilnahmequote", value: "78 %", delta: 2.4, deltaUnit: "pp", deltaLabel: dl, positive: true },
+      { id: "k4", label: "Burnout-Risiko (hoch)", value: "11 %", delta: -3.0, deltaUnit: "pp", deltaLabel: dl, positive: true },
+    ],
+    insurance: [
+      { id: "k", label: "Präventionsnutzung", value: "5.290", delta: 9.0, deltaUnit: "%", deltaLabel: dl, positive: true },
+      { id: "k2", label: "Teilnahmequote", value: "40 %", delta: 2.0, deltaUnit: "pp", deltaLabel: dl, positive: true },
+      { id: "k3", label: "Programm-Adhärenz", value: "66 %", delta: 4.0, deltaUnit: "pp", deltaLabel: dl, positive: true, trend: d.insurance.adherenceTrend.map((p) => p.value) },
+      { id: "k4", label: "Hochrisiko-Anteil", value: "15 %", delta: -2.0, deltaUnit: "pp", deltaLabel: dl, positive: true },
+    ],
+    physio: [
+      { id: "k", label: "Aktive Reha-Fälle", value: "119", delta: 2.0, deltaUnit: "%", deltaLabel: dl, positive: true },
+      { id: "k2", label: "Ø Übungsadhärenz", value: "78 %", delta: 3.0, deltaUnit: "pp", deltaLabel: dl, positive: true },
+      { id: "k3", label: "Ø Schmerzreduktion", value: "−3,8", deltaUnit: "", delta: 0.4, deltaLabel: dl, positive: true, trend: d.physio.painTrend.map((p) => p.value) },
+      { id: "k4", label: "Return-to-Sport-Quote", value: "64 %", delta: 5.0, deltaUnit: "pp", deltaLabel: dl, positive: true },
+    ],
+  };
+}
+
+// Default (90-day) exports for backward-compat
+export const dashboards = buildDashboards(90);
+export const roleKpis = buildRoleKpis(90, dashboards);
 
 export const rolePrivacyNotes: RolePrivacyNote = {
   gym: "Alle Werte sind aggregiert und anonymisiert. Kohorten mit weniger als 10 Mitgliedern werden ausgeblendet. Keine individuellen Gesundheitsdaten.",
@@ -424,4 +458,10 @@ export const rolePrivacyNotes: RolePrivacyNote = {
 
 export function getRoleMeta(id: string): PartnerRoleMeta | undefined {
   return partnerRoles.find((r) => r.id === id);
+}
+
+export function buildDashboardsForRange(range: TimeRange): { dashboards: PartnerDashboards; kpis: RoleKpis } {
+  const days = presetToDays(range);
+  const d = buildDashboards(days);
+  return { dashboards: d, kpis: buildRoleKpis(days, d) };
 }

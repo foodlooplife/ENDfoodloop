@@ -1,81 +1,36 @@
-import { getRoleMeta, dashboards, roleKpis, rolePrivacyNotes } from "@/lib/data";
-import { KpiGrid, PrivacyBanner, SuppressedCell, SimpleBarChart, SimpleLineChart } from "@/components/dashboard-ui";
+import { getRoleMeta, rolePrivacyNotes } from "@/lib/data";
+import { KpiGrid, PrivacyBanner, SuppressedCell, SimpleBarChart, SimpleLineChart, DashboardToolbar, LiveAnalyticsBanner } from "@/components/dashboard-ui";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Download, AlertTriangle, Info } from "lucide-react";
-
-function buildReportCsv(): string {
-  const dashboard = dashboards.physio;
-  const role = getRoleMeta("physio")!;
-  const lines: string[] = [];
-  const esc = (v: string | number) => {
-    const s = String(v);
-    return /[",;\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
-
-  lines.push(`FoodLoop Partner — Reha-Report (Demo)`);
-  lines.push(`Organisation;${esc(role.orgName)}`);
-  lines.push(`Erstellt;${esc(new Date().toLocaleString("de-DE"))}`);
-  lines.push(`Hinweis;${esc("Anonymisierte Aggregate. Kohorten mit n < 10 sind ausgeblendet. Keine personenbezogenen Daten.")}`);
-  lines.push("");
-
-  lines.push("Reha-Programme");
-  lines.push(["Programm", "Patienten (n)", "Adhaerenz (%)", "Schmerzreduktion"].map(esc).join(";"));
-  for (const c of dashboard.programCohorts) {
-    if (c.suppressed) {
-      lines.push([c.label, c.members, "ausgeblendet (n<10)", "ausgeblendet (n<10)"].map(esc).join(";"));
-    } else {
-      lines.push([c.label, c.members, c.metrics.adherence ?? "", c.metrics.painDrop ?? ""].map(esc).join(";"));
-    }
-  }
-  lines.push("");
-
-  lines.push("Schmerz-Trend (Oe 0-10)");
-  lines.push(["Woche", "Wert"].map(esc).join(";"));
-  for (const p of dashboard.painTrend) lines.push([p.label, p.value].map(esc).join(";"));
-  lines.push("");
-
-  lines.push("Mobilitaets-Trend (Oe Score)");
-  lines.push(["Woche", "Wert"].map(esc).join(";"));
-  for (const p of dashboard.mobilityTrend) lines.push([p.label, p.value].map(esc).join(";"));
-
-  return lines.join("\n");
-}
-
-function exportReport() {
-  const csv = buildReportCsv();
-  const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `foodloop-reha-report-demo-${new Date().toISOString().slice(0, 10)}.csv`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
+import { AlertTriangle, Info } from "lucide-react";
+import { useTimeRange } from "@/context/TimeRangeContext";
+import { physioToCsvSections, buildCsv, downloadCsv } from "@/lib/export";
+import { TIME_RANGE_LABELS } from "@/lib/types";
 
 export default function PhysioDashboardPage() {
   const role = getRoleMeta("physio")!;
+  const { dashboards, kpis, range } = useTimeRange();
   const dashboard = dashboards.physio;
-  const kpis = roleKpis.physio;
+  const kpiList = kpis.physio;
   const privacyNote = rolePrivacyNotes.physio;
+
+  function handleExport() {
+    const periodLabel = TIME_RANGE_LABELS[range.preset];
+    const sections = physioToCsvSections(dashboard);
+    const csv = buildCsv(sections, role.orgName, periodLabel);
+    downloadCsv(csv, `foodloop-partner-physio-${range.preset}.csv`);
+  }
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">{role.orgName}</h1>
-          <p className="text-muted-foreground mt-1">{role.tagline}</p>
-        </div>
-        <Button variant="outline" onClick={exportReport} className="shrink-0">
-          <Download className="w-4 h-4 mr-2" />
-          Report-Export (Demo)
-        </Button>
+      <div>
+        <h1 className="text-3xl font-bold tracking-tight text-foreground">{role.orgName}</h1>
+        <p className="text-muted-foreground mt-1">{role.tagline}</p>
       </div>
 
+      <DashboardToolbar onExport={handleExport} />
+      <LiveAnalyticsBanner />
       <PrivacyBanner note={privacyNote} />
-      <KpiGrid kpis={kpis} />
+      <KpiGrid kpis={kpiList} />
 
       {dashboard.alerts.length > 0 && (
         <Card>

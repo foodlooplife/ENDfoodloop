@@ -30,6 +30,7 @@ import PartnerApplyPage from "@/pages/partner-apply";
 import PartnerStatusPage from "@/pages/partner-status";
 import PartnerProfilePage from "@/pages/partner-profile";
 import { Layout } from "@/components/layout";
+import { TimeRangeProvider } from "@/context/TimeRangeContext";
 
 const clerkPubKey = publishableKeyFromHost(
   window.location.hostname,
@@ -181,29 +182,39 @@ function ClerkProviderWithRoutes() {
             <Route path="/sign-up/*?" component={SignUpPage} />
 
             <Route path="/gym">
-              <Layout>
-                <GymDashboardPage />
-              </Layout>
+              <TimeRangeProvider>
+                <Layout>
+                  <GymDashboardPage />
+                </Layout>
+              </TimeRangeProvider>
             </Route>
             <Route path="/runclub">
-              <Layout>
-                <RunClubDashboardPage />
-              </Layout>
+              <TimeRangeProvider>
+                <Layout>
+                  <RunClubDashboardPage />
+                </Layout>
+              </TimeRangeProvider>
             </Route>
             <Route path="/corporate">
-              <Layout>
-                <CorporateDashboardPage />
-              </Layout>
+              <TimeRangeProvider>
+                <Layout>
+                  <CorporateDashboardPage />
+                </Layout>
+              </TimeRangeProvider>
             </Route>
             <Route path="/insurance">
-              <Layout>
-                <InsuranceDashboardPage />
-              </Layout>
+              <TimeRangeProvider>
+                <Layout>
+                  <InsuranceDashboardPage />
+                </Layout>
+              </TimeRangeProvider>
             </Route>
             <Route path="/physio">
-              <Layout>
-                <PhysioDashboardPage />
-              </Layout>
+              <TimeRangeProvider>
+                <Layout>
+                  <PhysioDashboardPage />
+                </Layout>
+              </TimeRangeProvider>
             </Route>
             <Route path="/admin">
               <Layout>

@@ -1,15 +1,26 @@
-import { getRoleMeta, dashboards, roleKpis, rolePrivacyNotes } from "@/lib/data";
-import { KpiGrid, PrivacyBanner, SuppressedCell, SimpleBarChart, SimpleLineChart } from "@/components/dashboard-ui";
+import { getRoleMeta, rolePrivacyNotes } from "@/lib/data";
+import { KpiGrid, PrivacyBanner, SuppressedCell, SimpleBarChart, SimpleLineChart, DashboardToolbar, LiveAnalyticsBanner } from "@/components/dashboard-ui";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useTimeRange } from "@/context/TimeRangeContext";
+import { gymToCsvSections, buildCsv, downloadCsv } from "@/lib/export";
+import { TIME_RANGE_LABELS } from "@/lib/types";
 
 export default function GymDashboardPage() {
   const role = getRoleMeta("gym")!;
+  const { dashboards, kpis, range } = useTimeRange();
   const dashboard = dashboards.gym;
-  const kpis = roleKpis.gym;
+  const kpiList = kpis.gym;
   const privacyNote = rolePrivacyNotes.gym;
 
   const funnelMax = Math.max(...dashboard.leadsFunnel.map((s) => s.value));
   const progressTotal = dashboard.progressBands.reduce((a, b) => a + b.value, 0);
+
+  function handleExport() {
+    const periodLabel = TIME_RANGE_LABELS[range.preset];
+    const sections = gymToCsvSections(dashboard);
+    const csv = buildCsv(sections, role.orgName, periodLabel);
+    downloadCsv(csv, `foodloop-partner-gym-${range.preset}.csv`);
+  }
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -18,8 +29,10 @@ export default function GymDashboardPage() {
         <p className="text-muted-foreground mt-1">{role.tagline}</p>
       </div>
 
+      <DashboardToolbar onExport={handleExport} />
+      <LiveAnalyticsBanner />
       <PrivacyBanner note={privacyNote} />
-      <KpiGrid kpis={kpis} />
+      <KpiGrid kpis={kpiList} />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         <Card>

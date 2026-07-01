@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
-import { desc, eq } from "drizzle-orm";
-import { db, partnerApplicationsTable } from "@workspace/db";
+import { desc, eq, gte, lte, and } from "drizzle-orm";
+import { db, partnerApplicationsTable, partnerEventsTable } from "@workspace/db";
+import { z } from "zod/v4";
 import {
   UpdatePartnerProfileBody,
   GetPartnerProfileResponse,
@@ -215,6 +216,113 @@ router.put("/profile", async (req, res) => {
   const completeness = computeCompleteness(updated);
 
   res.json({ ...profile, completeness });
+});
+
+// ─── GET /api/partner/analytics ──────────────────────────────────────────────
+//
+// Returns aggregate metrics for this partner's cohort in the requested date
+// range. Any group with fewer than MIN_COHORT_N participants has all numeric
+// metric fields replaced with null — the value is never sent to the client.
+
+const MIN_COHORT_N = 10;
+
+/** Validates YYYY-MM-DD format AND rejects impossible calendar dates (e.g. Feb 31). */
+function isValidCalendarDate(s: string): boolean {
+  const [y, m, d] = s.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return (
+    dt.getUTCFullYear() === y &&
+    dt.getUTCMonth() === m - 1 &&
+    dt.getUTCDate() === d
+  );
+}
+
+const calendarDateString = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "must be YYYY-MM-DD")
+  .refine(isValidCalendarDate, { message: "must be a valid calendar date" });
+
+const AnalyticsQuerySchema = z.object({
+  from: calendarDateString,
+  to: calendarDateString,
+});
+
+router.get("/analytics", async (req, res) => {
+  const user = req.dbUser!;
+
+  // 1. Validate query params
+  const parsed = AnalyticsQuerySchema.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const fromDate = new Date(parsed.data.from + "T00:00:00Z");
+  const toDate = new Date(parsed.data.to + "T23:59:59Z");
+
+  if (fromDate > toDate) {
+    res.status(400).json({ error: "from must not be after to" });
+    return;
+  }
+
+  // 2. Verify partner is approved
+  const apps = await db
+    .select()
+    .from(partnerApplicationsTable)
+    .where(eq(partnerApplicationsTable.userId, user.id))
+    .orderBy(desc(partnerApplicationsTable.createdAt))
+    .limit(1);
+
+  if (!apps.length) {
+    res.status(404).json({ error: "No partner application found" });
+    return;
+  }
+
+  const app = apps[0];
+
+  if (app.status !== "approved") {
+    res.status(403).json({ error: "Partner application not approved" });
+    return;
+  }
+
+  // 3. Fetch events in the requested date range for this partner
+  const events = await db
+    .select()
+    .from(partnerEventsTable)
+    .where(
+      and(
+        eq(partnerEventsTable.partnerId, app.id),
+        gte(partnerEventsTable.createdAt, fromDate),
+        lte(partnerEventsTable.createdAt, toDate),
+      ),
+    );
+
+  // 4. Count distinct participants (each userId = one participant)
+  const uniqueUserIds = new Set(events.map((e) => e.userId));
+  const participantCount = uniqueUserIds.size;
+  const suppressed = participantCount < MIN_COHORT_N;
+
+  // 5. Compute aggregate metrics — suppressed to null when cohort is too small
+  const checkIns = suppressed ? null : events.length;
+  const avgScore: null = null; // score data not yet in partner_events; always null
+  const adherence: number | null = suppressed
+    ? null
+    : events.length > 0
+      ? Math.round((events.filter((e) => e.status === "completed").length / events.length) * 100)
+      : null;
+  const engagement: number | null = suppressed ? null : participantCount;
+
+  res.json({
+    period: { from: parsed.data.from, to: parsed.data.to },
+    participantCount,
+    suppressed,
+    metrics: {
+      checkIns,
+      avgScore,
+      adherence,
+      engagement,
+    },
+  });
 });
 
 export default router;

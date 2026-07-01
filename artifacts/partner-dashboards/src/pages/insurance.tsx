@@ -1,12 +1,23 @@
-import { getRoleMeta, dashboards, roleKpis, rolePrivacyNotes } from "@/lib/data";
-import { KpiGrid, PrivacyBanner, SuppressedCell, SimpleBarChart, SimpleLineChart, StackedAreaChart } from "@/components/dashboard-ui";
+import { getRoleMeta, rolePrivacyNotes } from "@/lib/data";
+import { KpiGrid, PrivacyBanner, SuppressedCell, SimpleBarChart, SimpleLineChart, StackedAreaChart, DashboardToolbar, LiveAnalyticsBanner } from "@/components/dashboard-ui";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useTimeRange } from "@/context/TimeRangeContext";
+import { insuranceToCsvSections, buildCsv, downloadCsv } from "@/lib/export";
+import { TIME_RANGE_LABELS } from "@/lib/types";
 
 export default function InsuranceDashboardPage() {
   const role = getRoleMeta("insurance")!;
+  const { dashboards, kpis, range } = useTimeRange();
   const dashboard = dashboards.insurance;
-  const kpis = roleKpis.insurance;
+  const kpiList = kpis.insurance;
   const privacyNote = rolePrivacyNotes.insurance;
+
+  function handleExport() {
+    const periodLabel = TIME_RANGE_LABELS[range.preset];
+    const sections = insuranceToCsvSections(dashboard);
+    const csv = buildCsv(sections, role.orgName, periodLabel);
+    downloadCsv(csv, `foodloop-partner-insurance-${range.preset}.csv`);
+  }
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -15,8 +26,10 @@ export default function InsuranceDashboardPage() {
         <p className="text-muted-foreground mt-1">{role.tagline}</p>
       </div>
 
+      <DashboardToolbar onExport={handleExport} />
+      <LiveAnalyticsBanner />
       <PrivacyBanner note={privacyNote} />
-      <KpiGrid kpis={kpis} />
+      <KpiGrid kpis={kpiList} />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         <Card>
