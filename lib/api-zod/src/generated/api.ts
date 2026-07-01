@@ -2102,3 +2102,160 @@ export const AdminGenerateArticleBody = zod.object({
 export const AdminGenerateArticleResponse = zod.unknown()
 
 
+/**
+ * Returns community posts for "For You" or "Following" tab, sorted by creation time. Hidden posts are excluded.
+ * @summary Paginated community feed
+ */
+export const getCommunityFeedQueryTabDefault = `foryou`;
+export const getCommunityFeedQueryLimitDefault = 20;
+
+export const GetCommunityFeedQueryParams = zod.object({
+  "tab": zod.enum(['foryou', 'following']).default(getCommunityFeedQueryTabDefault),
+  "cursor": zod.coerce.string().optional().describe('ISO-8601 timestamp cursor for pagination (exclusive, older than this)'),
+  "limit": zod.coerce.number().default(getCommunityFeedQueryLimitDefault)
+})
+
+export const GetCommunityFeedResponse = zod.object({
+  "posts": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "type": zod.string(),
+  "caption": zod.string(),
+  "stats": zod.array(zod.record(zod.string(), zod.unknown())),
+  "privacy": zod.string(),
+  "pillar": zod.string(),
+  "authorName": zod.string(),
+  "authorUsername": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "likeCount": zod.number(),
+  "commentCount": zod.number(),
+  "viewerLiked": zod.boolean()
+})),
+  "nextCursor": zod.string().nullable().describe('ISO-8601 cursor for next page, null when no more pages')
+})
+
+
+/**
+ * @summary Create a community post
+ */
+export const createCommunityPostBodyCaptionMax = 2000;
+
+
+
+export const CreateCommunityPostBody = zod.object({
+  "type": zod.string().optional(),
+  "caption": zod.string().min(1).max(createCommunityPostBodyCaptionMax),
+  "stats": zod.array(zod.record(zod.string(), zod.unknown())).optional(),
+  "privacy": zod.string().optional(),
+  "pillar": zod.string().optional(),
+  "authorName": zod.string().optional(),
+  "authorUsername": zod.string().optional()
+})
+
+export const CreateCommunityPostResponse = zod.object({
+  "id": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "type": zod.string(),
+  "caption": zod.string(),
+  "stats": zod.array(zod.record(zod.string(), zod.unknown())),
+  "privacy": zod.string(),
+  "pillar": zod.string(),
+  "authorName": zod.string(),
+  "authorUsername": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "likeCount": zod.number(),
+  "commentCount": zod.number(),
+  "viewerLiked": zod.boolean()
+})
+
+
+/**
+ * @summary Delete own community post
+ */
+export const DeleteCommunityPostParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const DeleteCommunityPostResponse = zod.void()
+
+
+/**
+ * @summary Toggle a reaction on a post (like/unlike)
+ */
+export const ToggleCommunityReactionParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const toggleCommunityReactionBodyTypeDefault = `like`;
+
+export const ToggleCommunityReactionBody = zod.object({
+  "type": zod.string().default(toggleCommunityReactionBodyTypeDefault)
+})
+
+export const ToggleCommunityReactionResponse = zod.object({
+  "liked": zod.boolean(),
+  "likeCount": zod.number()
+})
+
+
+/**
+ * @summary Add a comment to a post
+ */
+export const AddCommunityCommentParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const addCommunityCommentBodyContentMax = 1000;
+
+
+
+export const AddCommunityCommentBody = zod.object({
+  "content": zod.string().min(1).max(addCommunityCommentBodyContentMax)
+})
+
+export const AddCommunityCommentResponse = zod.object({
+  "id": zod.string().uuid(),
+  "postId": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "authorName": zod.string(),
+  "content": zod.string(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Follow a user
+ */
+export const FollowUserParams = zod.object({
+  "userId": zod.coerce.string().uuid()
+})
+
+export const FollowUserResponse = zod.void()
+
+
+/**
+ * @summary Unfollow a user
+ */
+export const UnfollowUserParams = zod.object({
+  "userId": zod.coerce.string().uuid()
+})
+
+export const UnfollowUserResponse = zod.void()
+
+
+/**
+ * @summary Report a post (hides it server-side for all users after threshold)
+ */
+export const ReportCommunityPostParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const reportCommunityPostBodyReasonDefault = `inappropriate`;
+
+export const ReportCommunityPostBody = zod.object({
+  "reason": zod.string().default(reportCommunityPostBodyReasonDefault)
+})
+
+export const ReportCommunityPostResponse = zod.void()
+
+

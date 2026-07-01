@@ -20,6 +20,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AddCommunityCommentBody,
   AddPartnerNoteInput,
   AdminCostsResponse,
   AdminGenerateArticleBody,
@@ -39,13 +40,18 @@ import type {
   CoachPlanInput,
   CoachSummaryResponse,
   CoachTextResponse,
+  CommunityCommentItem,
+  CommunityFeedResponse,
+  CommunityPostItem,
   ConsentBlock,
   ConsentMutationRequest,
   ContentReport,
+  CreateCommunityPostInput,
   DailyHealthSummary,
   ErrorResponse,
   FeatureFlag,
   GenerateArticleTodayBody,
+  GetCommunityFeedParams,
   GetScoreExplanationParams,
   GetWearableOAuthUrlParams,
   GetWrappedCurrentParams,
@@ -92,6 +98,7 @@ import type {
   RecommendationGenerateInput,
   RejectPartnerInput,
   ReminderInput,
+  ReportCommunityPostBody,
   RequestPartnerInfoInput,
   ResolveContentReportRequest,
   RewardTrigger,
@@ -104,6 +111,8 @@ import type {
   StorageUploadUrlResult,
   SubmitPartnerInput,
   SyncStateResponse,
+  ToggleCommunityReaction200,
+  ToggleCommunityReactionBody,
   TriggerRewardRequest,
   UpdateAdminArticleSettingsBody,
   UpdatePartnerProfileInput,
@@ -6876,5 +6885,583 @@ export const useAdminGenerateArticle = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getAdminGenerateArticleMutationOptions(options));
+    }
+
+export const getGetCommunityFeedUrl = (params?: GetCommunityFeedParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/community/feed?${stringifiedParams}` : `/api/community/feed`
+}
+
+/**
+ * Returns community posts for "For You" or "Following" tab, sorted by creation time. Hidden posts are excluded.
+ * @summary Paginated community feed
+ */
+export const getCommunityFeed = async (params?: GetCommunityFeedParams, options?: RequestInit): Promise<CommunityFeedResponse> => {
+
+  return customFetch<CommunityFeedResponse>(getGetCommunityFeedUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCommunityFeedQueryKey = (params?: GetCommunityFeedParams,) => {
+    return [
+    `/api/community/feed`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetCommunityFeedQueryOptions = <TData = Awaited<ReturnType<typeof getCommunityFeed>>, TError = ErrorType<void>>(params?: GetCommunityFeedParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCommunityFeed>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCommunityFeedQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCommunityFeed>>> = ({ signal }) => getCommunityFeed(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCommunityFeed>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCommunityFeedQueryResult = NonNullable<Awaited<ReturnType<typeof getCommunityFeed>>>
+export type GetCommunityFeedQueryError = ErrorType<void>
+
+
+/**
+ * @summary Paginated community feed
+ */
+
+export function useGetCommunityFeed<TData = Awaited<ReturnType<typeof getCommunityFeed>>, TError = ErrorType<void>>(
+ params?: GetCommunityFeedParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCommunityFeed>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCommunityFeedQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateCommunityPostUrl = () => {
+
+
+
+
+  return `/api/community/posts`
+}
+
+/**
+ * @summary Create a community post
+ */
+export const createCommunityPost = async (createCommunityPostInput: CreateCommunityPostInput, options?: RequestInit): Promise<CommunityPostItem> => {
+
+  return customFetch<CommunityPostItem>(getCreateCommunityPostUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(createCommunityPostInput)
+  }
+);}
+
+
+
+
+export const getCreateCommunityPostMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCommunityPost>>, TError,{data: BodyType<CreateCommunityPostInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCommunityPost>>, TError,{data: BodyType<CreateCommunityPostInput>}, TContext> => {
+
+const mutationKey = ['createCommunityPost'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCommunityPost>>, {data: BodyType<CreateCommunityPostInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createCommunityPost(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCommunityPostMutationResult = NonNullable<Awaited<ReturnType<typeof createCommunityPost>>>
+    export type CreateCommunityPostMutationBody = BodyType<CreateCommunityPostInput>
+    export type CreateCommunityPostMutationError = ErrorType<void>
+
+    /**
+ * @summary Create a community post
+ */
+export const useCreateCommunityPost = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCommunityPost>>, TError,{data: BodyType<CreateCommunityPostInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createCommunityPost>>,
+        TError,
+        {data: BodyType<CreateCommunityPostInput>},
+        TContext
+      > => {
+      return useMutation(getCreateCommunityPostMutationOptions(options));
+    }
+
+export const getDeleteCommunityPostUrl = (id: string,) => {
+
+
+
+
+  return `/api/community/posts/${id}`
+}
+
+/**
+ * @summary Delete own community post
+ */
+export const deleteCommunityPost = async (id: string, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getDeleteCommunityPostUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteCommunityPostMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCommunityPost>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteCommunityPost>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['deleteCommunityPost'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteCommunityPost>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteCommunityPost(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteCommunityPostMutationResult = NonNullable<Awaited<ReturnType<typeof deleteCommunityPost>>>
+
+    export type DeleteCommunityPostMutationError = ErrorType<void>
+
+    /**
+ * @summary Delete own community post
+ */
+export const useDeleteCommunityPost = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCommunityPost>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteCommunityPost>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getDeleteCommunityPostMutationOptions(options));
+    }
+
+export const getToggleCommunityReactionUrl = (id: string,) => {
+
+
+
+
+  return `/api/community/posts/${id}/reactions`
+}
+
+/**
+ * @summary Toggle a reaction on a post (like/unlike)
+ */
+export const toggleCommunityReaction = async (id: string,
+    toggleCommunityReactionBody: ToggleCommunityReactionBody, options?: RequestInit): Promise<ToggleCommunityReaction200> => {
+
+  return customFetch<ToggleCommunityReaction200>(getToggleCommunityReactionUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(toggleCommunityReactionBody)
+  }
+);}
+
+
+
+
+export const getToggleCommunityReactionMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof toggleCommunityReaction>>, TError,{id: string;data: BodyType<ToggleCommunityReactionBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof toggleCommunityReaction>>, TError,{id: string;data: BodyType<ToggleCommunityReactionBody>}, TContext> => {
+
+const mutationKey = ['toggleCommunityReaction'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof toggleCommunityReaction>>, {id: string;data: BodyType<ToggleCommunityReactionBody>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  toggleCommunityReaction(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ToggleCommunityReactionMutationResult = NonNullable<Awaited<ReturnType<typeof toggleCommunityReaction>>>
+    export type ToggleCommunityReactionMutationBody = BodyType<ToggleCommunityReactionBody>
+    export type ToggleCommunityReactionMutationError = ErrorType<void>
+
+    /**
+ * @summary Toggle a reaction on a post (like/unlike)
+ */
+export const useToggleCommunityReaction = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof toggleCommunityReaction>>, TError,{id: string;data: BodyType<ToggleCommunityReactionBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof toggleCommunityReaction>>,
+        TError,
+        {id: string;data: BodyType<ToggleCommunityReactionBody>},
+        TContext
+      > => {
+      return useMutation(getToggleCommunityReactionMutationOptions(options));
+    }
+
+export const getAddCommunityCommentUrl = (id: string,) => {
+
+
+
+
+  return `/api/community/posts/${id}/comments`
+}
+
+/**
+ * @summary Add a comment to a post
+ */
+export const addCommunityComment = async (id: string,
+    addCommunityCommentBody: AddCommunityCommentBody, options?: RequestInit): Promise<CommunityCommentItem> => {
+
+  return customFetch<CommunityCommentItem>(getAddCommunityCommentUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(addCommunityCommentBody)
+  }
+);}
+
+
+
+
+export const getAddCommunityCommentMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addCommunityComment>>, TError,{id: string;data: BodyType<AddCommunityCommentBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addCommunityComment>>, TError,{id: string;data: BodyType<AddCommunityCommentBody>}, TContext> => {
+
+const mutationKey = ['addCommunityComment'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addCommunityComment>>, {id: string;data: BodyType<AddCommunityCommentBody>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  addCommunityComment(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddCommunityCommentMutationResult = NonNullable<Awaited<ReturnType<typeof addCommunityComment>>>
+    export type AddCommunityCommentMutationBody = BodyType<AddCommunityCommentBody>
+    export type AddCommunityCommentMutationError = ErrorType<void>
+
+    /**
+ * @summary Add a comment to a post
+ */
+export const useAddCommunityComment = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addCommunityComment>>, TError,{id: string;data: BodyType<AddCommunityCommentBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof addCommunityComment>>,
+        TError,
+        {id: string;data: BodyType<AddCommunityCommentBody>},
+        TContext
+      > => {
+      return useMutation(getAddCommunityCommentMutationOptions(options));
+    }
+
+export const getFollowUserUrl = (userId: string,) => {
+
+
+
+
+  return `/api/community/follows/${userId}`
+}
+
+/**
+ * @summary Follow a user
+ */
+export const followUser = async (userId: string, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getFollowUserUrl(userId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getFollowUserMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof followUser>>, TError,{userId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof followUser>>, TError,{userId: string}, TContext> => {
+
+const mutationKey = ['followUser'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof followUser>>, {userId: string}> = (props) => {
+          const {userId} = props ?? {};
+
+          return  followUser(userId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type FollowUserMutationResult = NonNullable<Awaited<ReturnType<typeof followUser>>>
+
+    export type FollowUserMutationError = ErrorType<void>
+
+    /**
+ * @summary Follow a user
+ */
+export const useFollowUser = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof followUser>>, TError,{userId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof followUser>>,
+        TError,
+        {userId: string},
+        TContext
+      > => {
+      return useMutation(getFollowUserMutationOptions(options));
+    }
+
+export const getUnfollowUserUrl = (userId: string,) => {
+
+
+
+
+  return `/api/community/follows/${userId}`
+}
+
+/**
+ * @summary Unfollow a user
+ */
+export const unfollowUser = async (userId: string, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getUnfollowUserUrl(userId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getUnfollowUserMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unfollowUser>>, TError,{userId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof unfollowUser>>, TError,{userId: string}, TContext> => {
+
+const mutationKey = ['unfollowUser'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unfollowUser>>, {userId: string}> = (props) => {
+          const {userId} = props ?? {};
+
+          return  unfollowUser(userId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnfollowUserMutationResult = NonNullable<Awaited<ReturnType<typeof unfollowUser>>>
+
+    export type UnfollowUserMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Unfollow a user
+ */
+export const useUnfollowUser = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unfollowUser>>, TError,{userId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof unfollowUser>>,
+        TError,
+        {userId: string},
+        TContext
+      > => {
+      return useMutation(getUnfollowUserMutationOptions(options));
+    }
+
+export const getReportCommunityPostUrl = (id: string,) => {
+
+
+
+
+  return `/api/community/posts/${id}/report`
+}
+
+/**
+ * @summary Report a post (hides it server-side for all users after threshold)
+ */
+export const reportCommunityPost = async (id: string,
+    reportCommunityPostBody: ReportCommunityPostBody, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getReportCommunityPostUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(reportCommunityPostBody)
+  }
+);}
+
+
+
+
+export const getReportCommunityPostMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reportCommunityPost>>, TError,{id: string;data: BodyType<ReportCommunityPostBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reportCommunityPost>>, TError,{id: string;data: BodyType<ReportCommunityPostBody>}, TContext> => {
+
+const mutationKey = ['reportCommunityPost'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reportCommunityPost>>, {id: string;data: BodyType<ReportCommunityPostBody>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  reportCommunityPost(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReportCommunityPostMutationResult = NonNullable<Awaited<ReturnType<typeof reportCommunityPost>>>
+    export type ReportCommunityPostMutationBody = BodyType<ReportCommunityPostBody>
+    export type ReportCommunityPostMutationError = ErrorType<void>
+
+    /**
+ * @summary Report a post (hides it server-side for all users after threshold)
+ */
+export const useReportCommunityPost = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reportCommunityPost>>, TError,{id: string;data: BodyType<ReportCommunityPostBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof reportCommunityPost>>,
+        TError,
+        {id: string;data: BodyType<ReportCommunityPostBody>},
+        TContext
+      > => {
+      return useMutation(getReportCommunityPostMutationOptions(options));
     }
 

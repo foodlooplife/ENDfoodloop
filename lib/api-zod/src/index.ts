@@ -8,3 +8,6 @@ export { AdminUpdateArticleBody } from "./generated/api";
 export { GenerateArticleTodayBody } from "./generated/api";
 export { MarkArticleReadBody } from "./generated/api";
 export { UpdateAdminArticleSettingsBody } from "./generated/api";
+export { AddCommunityCommentBody } from "./generated/api";
+export { ReportCommunityPostBody } from "./generated/api";
+export { ToggleCommunityReactionBody } from "./generated/api";

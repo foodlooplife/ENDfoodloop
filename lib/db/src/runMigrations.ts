@@ -199,6 +199,69 @@ const MIGRATIONS: Array<{ id: string; sql: string }> = [
         ON "wrapped_snapshots" ("user_id", "period_key");
     `,
   },
+  {
+    id: "0017_community",
+    sql: `
+      CREATE TABLE IF NOT EXISTS "community_posts" (
+        "id"              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        "user_id"         UUID NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "type"            TEXT NOT NULL DEFAULT 'progress',
+        "caption"         TEXT NOT NULL DEFAULT '',
+        "stats_json"      TEXT NOT NULL DEFAULT '[]',
+        "privacy"         TEXT NOT NULL DEFAULT 'achievement_only',
+        "pillar"          TEXT NOT NULL DEFAULT 'move',
+        "author_name"     TEXT NOT NULL DEFAULT '',
+        "author_username" TEXT NOT NULL DEFAULT '',
+        "created_at"      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        "hidden_at"       TIMESTAMPTZ
+      );
+
+      CREATE INDEX IF NOT EXISTS "community_posts_created_at_idx"
+        ON "community_posts" ("created_at" DESC)
+        WHERE "hidden_at" IS NULL;
+
+      CREATE INDEX IF NOT EXISTS "community_posts_user_id_idx"
+        ON "community_posts" ("user_id");
+
+      CREATE TABLE IF NOT EXISTS "community_reactions" (
+        "id"         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        "post_id"    UUID NOT NULL REFERENCES "community_posts"("id") ON DELETE CASCADE,
+        "user_id"    UUID NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "type"       TEXT NOT NULL DEFAULT 'like',
+        "created_at" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        UNIQUE ("post_id", "user_id", "type")
+      );
+
+      CREATE TABLE IF NOT EXISTS "community_comments" (
+        "id"          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        "post_id"     UUID NOT NULL REFERENCES "community_posts"("id") ON DELETE CASCADE,
+        "user_id"     UUID NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "author_name" TEXT NOT NULL DEFAULT '',
+        "content"     TEXT NOT NULL,
+        "created_at"  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+
+      CREATE INDEX IF NOT EXISTS "community_comments_post_id_idx"
+        ON "community_comments" ("post_id", "created_at");
+
+      CREATE TABLE IF NOT EXISTS "community_follows" (
+        "id"          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        "follower_id" UUID NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "followee_id" UUID NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "created_at"  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        UNIQUE ("follower_id", "followee_id")
+      );
+
+      CREATE TABLE IF NOT EXISTS "community_reports" (
+        "id"         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        "post_id"    UUID NOT NULL REFERENCES "community_posts"("id") ON DELETE CASCADE,
+        "user_id"    UUID NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "reason"     TEXT NOT NULL DEFAULT 'inappropriate',
+        "created_at" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        UNIQUE ("post_id", "user_id")
+      );
+    `,
+  },
 ];
 
 const BOOTSTRAP_SQL = `

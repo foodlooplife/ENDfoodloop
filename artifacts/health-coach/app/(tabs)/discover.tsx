@@ -43,6 +43,7 @@ import {
 } from "@/lib/demoData";
 import { useColors } from "@/hooks/useColors";
 import { useConnectStore } from "@/hooks/useConnectStore";
+import { useServerFeed } from "@/hooks/useServerFeed";
 import { loopFactors, rankPartners, topLoopMatch } from "@/lib/loopMatch";
 import {
   PARTNER_CATEGORIES,
@@ -51,6 +52,7 @@ import {
   type ConnectPost,
   type PartnerCategory,
   type ScoreResult,
+  type UserConnectPost,
 } from "@/lib/types";
 
 // ─── Types ─────────────────────────────────────────────────────────────────
@@ -94,6 +96,10 @@ export default function ConnectScreen() {
   const { score, history, bookings, profile } = useFoodLoop();
   const store = useConnectStoreContext();
   const toast = useToast();
+
+  // Server-backed feed (authenticated non-demo users)
+  const forYouFeed = useServerFeed("foryou");
+  const followingFeed = useServerFeed("following");
 
   const [mainTab, setMainTab] = useState<MainTab>(normalizeSub(params.sub));
   const [partnerSubTab, setPartnerSubTab] = useState<PartnerSubTab>(
@@ -147,17 +153,69 @@ export default function ConnectScreen() {
 
   const displayName = profile?.displayName ?? "Anna";
 
-  // Feed data
-  const allPosts = useMemo<ConnectPost[]>(
-    () => [...store.userPosts, ...demoConnectPosts].filter((p) => !store.isHidden(p.id)),
+  // Feed data — prefer server posts for authenticated users; fall back to demo posts
+  function mapServerPost(sp: import("@/lib/communityClient").ServerPost, isFollowing: boolean): ConnectPost {
+    return {
+      id: sp.id,
+      authorId: sp.userId,
+      authorName: sp.authorName,
+      authorUsername: sp.authorUsername,
+      initial: sp.authorName.charAt(0).toUpperCase(),
+      type: sp.type as UserConnectPost["type"],
+      caption: sp.caption,
+      stats: sp.stats as ConnectPost["stats"],
+      privacy: sp.privacy as ConnectPost["privacy"],
+      pillar: sp.pillar as ConnectPost["pillar"],
+      likeCount: sp.likeCount,
+      commentCount: sp.commentCount,
+      saveCount: 0,
+      timeAgo: new Date(sp.createdAt).toLocaleDateString("de-DE"),
+      createdAt: new Date(sp.createdAt).getTime(),
+      isFollowing,
+    };
+  }
+
+  const serverForYouPosts = useMemo<ConnectPost[]>(() => {
+    if (!forYouFeed.serverPosts) return [];
+    return forYouFeed.serverPosts.map((sp) => mapServerPost(sp, false));
+  }, [forYouFeed.serverPosts]);
+
+  const serverFollowingPosts = useMemo<ConnectPost[]>(() => {
+    if (!followingFeed.serverPosts) return [];
+    return followingFeed.serverPosts.map((sp) => mapServerPost(sp, true));
+  }, [followingFeed.serverPosts]);
+
+  // User-created posts always shown locally (optimistic)
+  const localUserPosts = useMemo<ConnectPost[]>(
+    () => store.userPosts,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [store.userPosts, store.hiddenPosts],
+    [store.userPosts],
   );
 
+  const allPosts = useMemo<ConnectPost[]>(() => {
+    // Server posts available: merge local user posts (optimistic) + server + no demo
+    if (forYouFeed.serverPosts !== null) {
+      const serverIds = new Set(serverForYouPosts.map((p) => p.id));
+      const localOnly = localUserPosts.filter((p) => !serverIds.has(p.id));
+      return [...localOnly, ...serverForYouPosts].filter((p) => !store.isHidden(p.id));
+    }
+    // Offline / demo fallback
+    return [...localUserPosts, ...demoConnectPosts].filter((p) => !store.isHidden(p.id));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [localUserPosts, serverForYouPosts, store.hiddenPosts, forYouFeed.serverPosts]);
+
   const forYouPosts = allPosts;
-  const followingPosts = allPosts.filter(
-    (p) => p.authorId === "me" || store.isFollowing(p.authorId) || p.isFollowing,
-  );
+  const followingPosts = useMemo<ConnectPost[]>(() => {
+    if (followingFeed.serverPosts !== null) {
+      const serverIds = new Set(serverFollowingPosts.map((p) => p.id));
+      const localOnly = localUserPosts.filter((p) => !serverIds.has(p.id));
+      return [...localOnly, ...serverFollowingPosts].filter((p) => !store.isHidden(p.id));
+    }
+    return allPosts.filter(
+      (p) => p.authorId === "me" || store.isFollowing(p.authorId) || p.isFollowing,
+    );
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [localUserPosts, serverFollowingPosts, followingFeed.serverPosts, allPosts, store.hiddenPosts]);
 
   // Typed club + event arrays
   const clubs = useMemo<Club[]>(
@@ -336,7 +394,26 @@ export default function ConnectScreen() {
       <CreatePostSheet
         visible={showCreatePost}
         onClose={() => setShowCreatePost(false)}
-        onCreatePost={store.addUserPost}
+        onCreatePost={async (post) => {
+          // For non-user-created posts, just add locally
+          if (post.type === "partner_post" || post.type === "event") {
+            store.addUserPost(post);
+            return;
+          }
+          const p = post as UserConnectPost;
+          await store.createPost(
+            {
+              type: p.type,
+              caption: p.caption,
+              stats: p.stats,
+              privacy: p.privacy,
+              pillar: p.pillar,
+              authorName: p.authorName,
+              authorUsername: p.authorUsername,
+            },
+            p,
+          );
+        }}
         displayName={displayName}
         showToast={toast.show}
       />

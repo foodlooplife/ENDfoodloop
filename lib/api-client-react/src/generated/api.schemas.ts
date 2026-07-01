@@ -844,6 +844,55 @@ export interface Product {
   currency: string;
 }
 
+export type CommunityPostItemStatsItem = { [key: string]: unknown };
+
+export interface CommunityPostItem {
+  id: string;
+  userId: string;
+  type: string;
+  caption: string;
+  stats: CommunityPostItemStatsItem[];
+  privacy: string;
+  pillar: string;
+  authorName: string;
+  authorUsername: string;
+  createdAt: string;
+  likeCount: number;
+  commentCount: number;
+  viewerLiked: boolean;
+}
+
+export interface CommunityFeedResponse {
+  posts: CommunityPostItem[];
+  /** ISO-8601 cursor for next page, null when no more pages */
+  nextCursor: string | null;
+}
+
+export type CreateCommunityPostInputStatsItem = { [key: string]: unknown };
+
+export interface CreateCommunityPostInput {
+  type?: string;
+  /**
+     * @minLength 1
+     * @maxLength 2000
+     */
+  caption: string;
+  stats?: CreateCommunityPostInputStatsItem[];
+  privacy?: string;
+  pillar?: string;
+  authorName?: string;
+  authorUsername?: string;
+}
+
+export interface CommunityCommentItem {
+  id: string;
+  postId: string;
+  userId: string;
+  authorName: string;
+  content: string;
+  createdAt: string;
+}
+
 export interface Challenge {
   id: string;
   title: string;
@@ -1502,5 +1551,43 @@ export type AdminGenerateArticleBodyScoreContext = { [key: string]: unknown };
 export type AdminGenerateArticleBody = {
   date?: string;
   scoreContext?: AdminGenerateArticleBodyScoreContext;
+};
+
+export type GetCommunityFeedParams = {
+tab?: GetCommunityFeedTab;
+/**
+ * ISO-8601 timestamp cursor for pagination (exclusive, older than this)
+ */
+cursor?: string;
+limit?: number;
+};
+
+export type GetCommunityFeedTab = typeof GetCommunityFeedTab[keyof typeof GetCommunityFeedTab];
+
+
+export const GetCommunityFeedTab = {
+  foryou: 'foryou',
+  following: 'following',
+} as const;
+
+export type ToggleCommunityReactionBody = {
+  type: string;
+};
+
+export type ToggleCommunityReaction200 = {
+  liked: boolean;
+  likeCount: number;
+};
+
+export type AddCommunityCommentBody = {
+  /**
+     * @minLength 1
+     * @maxLength 1000
+     */
+  content: string;
+};
+
+export type ReportCommunityPostBody = {
+  reason: string;
 };
 

@@ -2546,6 +2546,213 @@ paths:
         "403":
           description: Forbidden (admin only)
 
+  /community/feed:
+    get:
+      operationId: getCommunityFeed
+      tags: [community]
+      summary: Paginated community feed
+      description: Returns community posts for "For You" or "Following" tab, sorted by creation time. Hidden posts are excluded.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: tab
+          in: query
+          schema:
+            type: string
+            enum: [foryou, following]
+            default: foryou
+        - name: cursor
+          in: query
+          description: ISO-8601 timestamp cursor for pagination (exclusive, older than this)
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20 }
+      responses:
+        "200":
+          description: Feed page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommunityFeedResponse"
+        "401":
+          description: Unauthorized
+
+  /community/posts:
+    post:
+      operationId: createCommunityPost
+      tags: [community]
+      summary: Create a community post
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCommunityPostInput"
+      responses:
+        "201":
+          description: Created post
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommunityPostItem"
+        "401":
+          description: Unauthorized
+
+  /community/posts/{id}:
+    delete:
+      operationId: deleteCommunityPost
+      tags: [community]
+      summary: Delete own community post
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204":
+          description: Deleted
+        "403":
+          description: Not the post owner
+        "404":
+          description: Post not found
+
+  /community/posts/{id}/reactions:
+    post:
+      operationId: toggleCommunityReaction
+      tags: [community]
+      summary: Toggle a reaction on a post (like/unlike)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                type:
+                  type: string
+                  default: like
+              required: [type]
+      responses:
+        "200":
+          description: Reaction toggled
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  liked: { type: boolean }
+                  likeCount: { type: integer }
+                required: [liked, likeCount]
+        "404":
+          description: Post not found
+
+  /community/posts/{id}/comments:
+    post:
+      operationId: addCommunityComment
+      tags: [community]
+      summary: Add a comment to a post
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                content:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+              required: [content]
+      responses:
+        "201":
+          description: Comment created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommunityCommentItem"
+        "404":
+          description: Post not found
+
+  /community/follows/{userId}:
+    post:
+      operationId: followUser
+      tags: [community]
+      summary: Follow a user
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204":
+          description: Following
+        "400":
+          description: Cannot follow yourself
+    delete:
+      operationId: unfollowUser
+      tags: [community]
+      summary: Unfollow a user
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204":
+          description: Unfollowed
+
+  /community/posts/{id}/report:
+    post:
+      operationId: reportCommunityPost
+      tags: [community]
+      summary: Report a post (hides it server-side for all users after threshold)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                  default: inappropriate
+              required: [reason]
+      responses:
+        "204":
+          description: Reported
+        "404":
+          description: Post not found
+
 components:
   schemas:
     HealthStatus:
@@ -4246,7 +4453,79 @@ components:
         - userId
         - createdAt
 
-    # ----- Community -----
+    # ----- Community (server-backed feed) -----
+    CommunityPostItem:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        type: { type: string }
+        caption: { type: string }
+        stats:
+          type: array
+          items: { type: object, additionalProperties: true }
+        privacy: { type: string }
+        pillar: { type: string }
+        authorName: { type: string }
+        authorUsername: { type: string }
+        createdAt: { type: string, format: date-time }
+        likeCount: { type: integer }
+        commentCount: { type: integer }
+        viewerLiked: { type: boolean }
+      required:
+        - id
+        - userId
+        - type
+        - caption
+        - stats
+        - privacy
+        - pillar
+        - authorName
+        - authorUsername
+        - createdAt
+        - likeCount
+        - commentCount
+        - viewerLiked
+
+    CommunityFeedResponse:
+      type: object
+      properties:
+        posts:
+          type: array
+          items:
+            $ref: "#/components/schemas/CommunityPostItem"
+        nextCursor:
+          type: string
+          nullable: true
+          description: ISO-8601 cursor for next page, null when no more pages
+      required: [posts, nextCursor]
+
+    CreateCommunityPostInput:
+      type: object
+      properties:
+        type: { type: string }
+        caption: { type: string, minLength: 1, maxLength: 2000 }
+        stats:
+          type: array
+          items: { type: object, additionalProperties: true }
+        privacy: { type: string }
+        pillar: { type: string }
+        authorName: { type: string }
+        authorUsername: { type: string }
+      required: [caption]
+
+    CommunityCommentItem:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        postId: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        authorName: { type: string }
+        content: { type: string }
+        createdAt: { type: string, format: date-time }
+      required: [id, postId, userId, authorName, content, createdAt]
+
+    # ----- Community (legacy demo schemas) -----
     Challenge:
       type: object
       properties:

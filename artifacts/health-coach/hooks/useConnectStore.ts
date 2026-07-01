@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useAuth } from "@clerk/expo";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ConnectComment, ConnectPost } from "@/lib/types";
 import {
@@ -7,6 +8,13 @@ import {
   serializeState,
   type ConnectStoreState,
 } from "./useConnectStoreUtils";
+import {
+  toggleCommunityReaction,
+  followUser,
+  unfollowUser,
+  reportCommunityPost,
+  createCommunityPost,
+} from "@/lib/communityClient";
 
 export type { ConnectStoreState, Persisted } from "./useConnectStoreUtils";
 export { DEFAULT_CLUBS, DEFAULT_EVENTS, DEFAULT_FOLLOWING } from "./useConnectStoreUtils";
@@ -20,6 +28,19 @@ export interface ConnectStoreActions {
   toggleClub: (clubId: string) => void;
   toggleEvent: (eventId: string) => void;
   addUserPost: (post: ConnectPost) => void;
+  /** Create a post on the server (optimistic + server sync). Returns the created post or null. */
+  createPost: (
+    body: {
+      type: string;
+      caption: string;
+      stats: unknown[];
+      privacy: string;
+      pillar: string;
+      authorName: string;
+      authorUsername: string;
+    },
+    optimisticPost: ConnectPost,
+  ) => Promise<ConnectPost | null>;
   isLiked: (postId: string) => boolean;
   isSaved: (postId: string) => boolean;
   isFollowing: (userId: string) => boolean;
@@ -34,6 +55,7 @@ export type ConnectStore = ConnectStoreState & ConnectStoreActions;
 const STORAGE_KEY = "foodloop_connect_v1";
 
 export function useConnectStore(): ConnectStore {
+  const { getToken, isSignedIn } = useAuth();
   const defaults = makeDefaultState();
   const [likedPosts, setLikedPosts] = useState<Set<string>>(defaults.likedPosts);
   const [savedPosts, setSavedPosts] = useState<Set<string>>(defaults.savedPosts);
@@ -80,6 +102,20 @@ export function useConnectStore(): ConnectStore {
     AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(() => {});
   }, [likedPosts, savedPosts, followedUsers, hiddenPosts, comments, joinedClubs, joinedEvents, userPosts]);
 
+  // ── Helpers ────────────────────────────────────────────────────────────────
+
+  async function getAuthToken(): Promise<string | null> {
+    if (!isSignedIn) return null;
+    try {
+      return await getToken();
+    } catch {
+      return null;
+    }
+  }
+
+  // ── Actions ────────────────────────────────────────────────────────────────
+
+  /** Like/unlike — optimistic + server sync with rollback. */
   const toggleLike = useCallback((postId: string) => {
     setLikedPosts((prev) => {
       const next = new Set(prev);
@@ -87,7 +123,24 @@ export function useConnectStore(): ConnectStore {
       else next.add(postId);
       return next;
     });
-  }, []);
+
+    // Fire-and-forget server sync; rollback on failure
+    void (async () => {
+      const token = await getAuthToken();
+      if (!token) return;
+      const result = await toggleCommunityReaction(token, postId, "like");
+      if (!result) {
+        // Rollback
+        setLikedPosts((prev) => {
+          const next = new Set(prev);
+          if (next.has(postId)) next.delete(postId);
+          else next.add(postId);
+          return next;
+        });
+      }
+    })();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSignedIn]);
 
   const toggleSave = useCallback((postId: string) => {
     setSavedPosts((prev) => {
@@ -98,18 +151,48 @@ export function useConnectStore(): ConnectStore {
     });
   }, []);
 
+  /** Follow/unfollow — optimistic + server sync with rollback. */
   const toggleFollow = useCallback((userId: string) => {
+    let wasFollowing = false;
     setFollowedUsers((prev) => {
+      wasFollowing = prev.has(userId);
       const next = new Set(prev);
-      if (next.has(userId)) next.delete(userId);
+      if (wasFollowing) next.delete(userId);
       else next.add(userId);
       return next;
     });
-  }, []);
 
+    void (async () => {
+      const token = await getAuthToken();
+      if (!token) return;
+      const success = wasFollowing
+        ? await unfollowUser(token, userId)
+        : await followUser(token, userId);
+
+      if (!success) {
+        // Rollback
+        setFollowedUsers((prev) => {
+          const next = new Set(prev);
+          if (wasFollowing) next.add(userId);
+          else next.delete(userId);
+          return next;
+        });
+      }
+    })();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSignedIn]);
+
+  /** Hide/report a post — optimistic hide + server report. */
   const hidePost = useCallback((postId: string) => {
     setHiddenPosts((prev) => new Set([...prev, postId]));
-  }, []);
+
+    void (async () => {
+      const token = await getAuthToken();
+      if (!token) return;
+      await reportCommunityPost(token, postId, "inappropriate");
+    })();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSignedIn]);
 
   const addComment = useCallback((postId: string, text: string, authorName: string) => {
     const newComment: ConnectComment = {
@@ -143,9 +226,55 @@ export function useConnectStore(): ConnectStore {
     });
   }, []);
 
+  /** Legacy: add a locally-created post directly (demo/offline mode). */
   const addUserPost = useCallback((post: ConnectPost) => {
     setUserPosts((prev) => [post, ...prev]);
   }, []);
+
+  /**
+   * Create a post with optimistic local state + server sync.
+   * On success: replaces the optimistic post with the server-assigned id.
+   * On failure: removes the optimistic post and returns null.
+   */
+  const createPost = useCallback(
+    async (
+      body: {
+        type: string;
+        caption: string;
+        stats: unknown[];
+        privacy: string;
+        pillar: string;
+        authorName: string;
+        authorUsername: string;
+      },
+      optimisticPost: ConnectPost,
+    ): Promise<ConnectPost | null> => {
+      // Optimistic insert
+      setUserPosts((prev) => [optimisticPost, ...prev]);
+
+      const token = await getAuthToken();
+      if (!token) return optimisticPost; // offline/demo — keep local
+
+      const serverPost = await createCommunityPost(token, body);
+      if (!serverPost) {
+        // Remove optimistic entry on failure
+        setUserPosts((prev) => prev.filter((p) => p.id !== optimisticPost.id));
+        return null;
+      }
+
+      // Replace optimistic post with server-issued id so reactions/comments target the real id
+      const merged: ConnectPost = {
+        ...optimisticPost,
+        id: serverPost.id,
+      };
+      setUserPosts((prev) =>
+        prev.map((p) => (p.id === optimisticPost.id ? merged : p)),
+      );
+      return merged;
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isSignedIn],
+  );
 
   return {
     likedPosts,
@@ -164,6 +293,7 @@ export function useConnectStore(): ConnectStore {
     toggleClub,
     toggleEvent,
     addUserPost,
+    createPost,
     isLiked: (id) => likedPosts.has(id),
     isSaved: (id) => savedPosts.has(id),
     isFollowing: (id) => followedUsers.has(id),
