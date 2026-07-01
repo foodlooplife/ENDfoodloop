@@ -54,7 +54,13 @@
         "android.permission.health.READ_OXYGEN_SATURATION",
         "android.permission.health.READ_VO2_MAX",
         "android.permission.health.READ_WEIGHT",
-        "android.permission.health.READ_BODY_FAT"
+        "android.permission.health.READ_BODY_FAT",
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_CALENDAR",
+        "android.permission.WRITE_CALENDAR",
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.USE_FINGERPRINT"
       ]
     },
     "web": {
@@ -114,6 +120,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "fff9c502-50de-4ab1-a408-ec9276a42cc9"
+      }
+    },
+    "owner": "benebraun"
   }
 }
