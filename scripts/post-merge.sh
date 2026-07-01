@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-pnpm install --frozen-lockfile
+pnpm install --no-frozen-lockfile
 
 # Apply pending schema migrations to the development database using the
 # idempotent migration runner (the same runAppMigrations the api-server runs at
