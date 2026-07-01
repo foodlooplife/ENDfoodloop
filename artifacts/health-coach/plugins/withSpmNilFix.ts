@@ -3,19 +3,22 @@ import * as fs from "fs";
 import * as path from "path";
 
 /**
- * Patches react-native's spm.rb so that add_spm_to_target is a no-op
- * when the target cannot be found in the Pods project (returns nil).
+ * Two-part fix for @clerk/expo + Watch extension + React Native 0.81 SPM integration:
  *
- * Root cause: @clerk/expo ships ClerkKit as an SPM dependency. React Native's
- * cocoapods/spm.rb iterates over ALL user targets (including our Watch extension
- * which is registered in the Xcode project but NOT in the Pods project). When it
- * calls project.targets.find { |t| t.name == pod_name } for the Watch target it
- * gets nil, then crashes on nil.package_product_dependencies at line 80.
+ * PART A — spm.rb nil guards
+ * React Native's cocoapods/spm.rb crashes when project.targets.find returns nil.
+ * This happens because ClerkGoogleSignIn ships as a vendored xcframework (no compilable
+ * Pods target), so its name lookup in the Pods project returns nil. We add two guards.
  *
- * Fix: one-line guard at the top of add_spm_to_target.
+ * PART B — Podfile SWIFT_INCLUDE_PATHS fallback
+ * Because the nil guard skips the SWIFT_INCLUDE_PATHS setup that spm.rb would normally
+ * do, the ClerkExpo module can't be found by downstream consumers. We add an explicit
+ * post_install block to the Podfile that sets the search path on every pod target,
+ * which is the standard Clerk/CocoaPods workaround for "no such module 'ClerkExpo'".
  */
 const withSpmNilFix: ConfigPlugin = (config) => {
-  return withDangerousMod(config, [
+  // PART A: Patch spm.rb in react-native node_modules
+  config = withDangerousMod(config, [
     "ios",
     (modConfig) => {
       const rnRoot = path.dirname(
@@ -40,7 +43,7 @@ const withSpmNilFix: ConfigPlugin = (config) => {
         return modConfig;
       }
 
-      // Fix 1: nil guard at top of add_spm_to_target (crashes on .package_product_dependencies)
+      // Fix 1: nil guard at top of add_spm_to_target
       const TARGET_LINE = "  def add_spm_to_target(project, target, url, requirement, products)";
       if (!content.includes(TARGET_LINE)) {
         console.warn("[withSpmNilFix] add_spm_to_target signature not found — skipping fix 1");
@@ -50,7 +53,6 @@ const withSpmNilFix: ConfigPlugin = (config) => {
       }
 
       // Fix 2: nil guard before target.build_configurations in apply_on_post_install
-      // (same project.targets.find lookup repeated outside add_spm_to_target)
       const BUILD_CONFIG_LINE = "        target.build_configurations.each do |config|";
       const PATCHED_BUILD_CONFIG = `        next if target.nil?\n${BUILD_CONFIG_LINE}`;
       if (!content.includes(BUILD_CONFIG_LINE)) {
@@ -62,10 +64,61 @@ const withSpmNilFix: ConfigPlugin = (config) => {
 
       fs.writeFileSync(spmPath, content, "utf-8");
       console.log("[withSpmNilFix] spm.rb patched successfully");
-
       return modConfig;
     },
   ]);
+
+  // PART B: Patch the Podfile to add SWIFT_INCLUDE_PATHS to all pod targets.
+  // This is the standard workaround when spm.rb cannot find a vendored-framework
+  // pod's target (returns nil) and therefore skips the module search-path setup.
+  // Without this, "no such module 'ClerkExpo'" appears at Xcode build time.
+  config = withDangerousMod(config, [
+    "ios",
+    (modConfig) => {
+      const podfilePath = path.join(
+        modConfig.modRequest.platformProjectRoot,
+        "Podfile"
+      );
+
+      if (!fs.existsSync(podfilePath)) {
+        console.warn("[withSpmNilFix] Podfile not found — skipping SWIFT_INCLUDE_PATHS fix");
+        return modConfig;
+      }
+
+      let podfile = fs.readFileSync(podfilePath, "utf-8");
+
+      const MARKER = "# [withSpmNilFix] SWIFT_INCLUDE_PATHS";
+      if (podfile.includes(MARKER)) {
+        console.log("[withSpmNilFix] Podfile already patched — skipping");
+        return modConfig;
+      }
+
+      const postInstallBlock = `
+${MARKER}
+# Ensures the ClerkExpo Swift module (from ClerkGoogleSignIn vendored xcframework)
+# is resolvable by all pod targets. spm.rb skips this when the pod has no Pods
+# project target (vendored framework), so we do it unconditionally here.
+post_install do |installer|
+  installer.pods_project.targets.each do |target|
+    target.build_configurations.each do |config|
+      config.build_settings['SWIFT_INCLUDE_PATHS'] ||= ['$(inherited)']
+      spm_path = '${SYMROOT}/${CONFIGURATION}${EFFECTIVE_PLATFORM_NAME}/'
+      unless config.build_settings['SWIFT_INCLUDE_PATHS'].include?(spm_path)
+        config.build_settings['SWIFT_INCLUDE_PATHS'] << spm_path
+      end
+    end
+  end
+end
+`;
+
+      podfile = podfile + postInstallBlock;
+      fs.writeFileSync(podfilePath, podfile, "utf-8");
+      console.log("[withSpmNilFix] Podfile patched: SWIFT_INCLUDE_PATHS added to all pod targets");
+      return modConfig;
+    },
+  ]);
+
+  return config;
 };
 
 export default withSpmNilFix;
