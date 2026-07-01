@@ -202,4 +202,90 @@ export const PROTOCOL_LIBRARY: Protocol[] = [
     ["Augen schließen oder Blick senken.", "5 Atemzüge: nur Atem beobachten.", "Bei Gedanken: zurück zum Atem."],
     [],
     { breathworkDone: true }),
+
+  // ---------- MIND — Geführte Sitzungen (vollständig geskriptet) ----------
+  //
+  // These three sessions have fully scripted step text — they replace the
+  // short-placeholder versions and are the "real guided meditation flow".
+  // The ProtocolPlayer renders each step numbered, so more steps = richer session.
+
+  P(
+    "pr-body-scan-guided",
+    "Body Scan (Geführt)",
+    "mind",
+    "12-Minuten systematischer Körperscan vom Scheitel bis zu den Zehen — löst Anspannung Schicht für Schicht.",
+    12,
+    ["stress-hoch", "stimmung-niedrig", "müdigkeit"],
+    ["stress", "entspannung", "achtsamkeit"],
+    [
+      "Leg dich bequem auf den Rücken. Arme locker neben dem Körper, Handflächen nach oben. Augen schließen.",
+      "Drei tiefe Atemzüge: langsam ein, noch langsamer aus. Spüre, wie dein Körper bei jedem Ausatmen schwerer wird.",
+      "Bringe deine Aufmerksamkeit zu den Zehen des linken Fußes. Beobachte jede Empfindung — Wärme, Kribbeln, Druck — ohne etwas zu verändern.",
+      "Wandere langsam den linken Fuß hinauf: Fußsohle, Ferse, Knöchel, Unterschenkel, Knie, Oberschenkel. Beim Ausatmen lass jede Region los.",
+      "Wiederhole denselben Weg mit dem rechten Fuß und Bein. Nimm dir Zeit — es gibt kein Ziel außer Wahrnehmen.",
+      "Atme tief in den Bauch ein. Beobachte, wie sich der Bauch hebt und senkt. Spüre die Organe hinter der Bauchdecke — keine Bewertung, nur Kontakt.",
+      "Wandere durch den Brustkorb: Rippen, Sternum, Schulterblätter. Bemerke, ob du hier Enge oder Weite spürst.",
+      "Gehe weiter zu den Armen: Oberarme, Ellenbogen, Unterarme, Hände, jeden einzelnen Finger. Beim Ausatmen öffnen sich die Handflächen.",
+      "Neck und Nacken: Spüre die Kontaktfläche mit dem Boden. Beim Einatmen leicht lang werden, beim Ausatmen loslassen.",
+      "Gesicht: Kiefer entspannen, Zunge vom Gaumen lösen, Stirn glatt werden lassen, Augenlider sanft bleiben.",
+      "Mache einen letzten Scan vom Scheitel bis zu den Zehen in einem einzigen langen Ausatmen. Der gesamte Körper liegt schwer und entspannt.",
+      "Bleibe noch 1–2 Minuten in der Stille. Wenn du bereit bist, bewege sanft Finger und Zehen, öffne die Augen.",
+    ],
+    [
+      "Nicht als Einschlafhilfe üben, wenn du danach wach sein musst — wirkt sehr entspannend.",
+      "Schmerzen bei bestimmten Körperregionen: Aufmerksamkeit einfach weiterziehen, nicht verweilen.",
+    ],
+    { breathworkDone: true },
+  ),
+
+  P(
+    "pr-focus-breath-session",
+    "Fokus-Atemarbeit",
+    "mind",
+    "10-Minuten Atemsitzung zur gezielten Vorbereitung auf Deep Work — schärft die kognitive Klarheit.",
+    10,
+    ["fokus-niedrig", "stress-hoch", "niedrig-energie"],
+    ["fokus", "atmung", "produktivität"],
+    [
+      "Setze dich aufrecht hin — Rücken gerade, Füße flach auf dem Boden. Hände locker auf den Oberschenkeln.",
+      "Schließe die Augen oder senke den Blick auf einen fixen Punkt 45 Grad vor dir.",
+      "Phase 1 — Anker (2 Min): Atme natürlich und beobachte nur den Atem. Wenn Gedanken kommen, benenne sie still ('Planung', 'Erinnerung') und kehre zum Atem zurück.",
+      "Phase 2 — Aktivierung (3 Min): Schnappende Nasenatemzüge. Ein kurzes, kräftiges Einatmen durch die Nase, sofort gefolgt von einem ebenso kurzen Ausatmen. Tempo: ca. 1–2 Atemzüge pro Sekunde. Halte danach kurz inne — spüre die Energie.",
+      "Phase 3 — Kohärenz (3 Min): 5 Sekunden einatmen, 5 Sekunden ausatmen. Gleichmäßig und ruhig. Diese Balance synchronisiert Herzrhythmus und Gehirnwellen.",
+      "Phase 4 — Fokus-Intent (2 Min): Atme 4 Sek ein, 2 Sek halten, 6 Sek aus. Stelle dir bei jedem Ausatmen vor, wie mentaler Nebel abzieht. Dein Kopf wird klarer.",
+      "Abschluss: Drei tiefe Atemzüge. Öffne die Augen. Benenne die eine Aufgabe, auf die du dich jetzt konzentrierst — beginne innerhalb von 60 Sekunden.",
+    ],
+    [
+      "Phase 2 (Schnappatemzüge) nicht bei Schwangerschaft oder Herzerkrankungen.",
+      "Schwindel = sofort in ruhiges Atmen wechseln.",
+    ],
+    { breathworkDone: true },
+  ),
+
+  P(
+    "pr-sleep-meditation",
+    "Schlaf-Meditation",
+    "mind",
+    "12-Minuten Abendsitzung für schnelleres Einschlafen — beruhigt Gedanken und senkt Herzfrequenz.",
+    12,
+    ["schlaf-defizit", "stress-hoch", "stimmung-niedrig"],
+    ["schlaf", "stress", "entspannung"],
+    [
+      "Leg dich im Bett auf den Rücken. Handy weglegen oder auf Bitte-nicht-stören. Licht aus.",
+      "Lege eine Hand auf den Bauch. Atme dreimal tief ein — der Bauch hebt sich unter deiner Hand — und langsam aus. Länger ausatmen als einatmen.",
+      "4-7-8 Atemrunde (2 Min): Einatmen durch die Nase — 4 Sekunden. Atem halten — 7 Sekunden. Langsam durch den Mund ausatmen — 8 Sekunden. Viermal wiederholen.",
+      "Lass die 4-7-8 Technik los. Kehre zum natürlichen Rhythmus zurück und lass ihn immer langsamer werden — kein Zwang, nur Beobachten.",
+      "Gedanken-Garage: Stell dir vor, jeder Gedanke ist ein Auto. Du stehst am Rand und siehst sie vorbeifahren — du steigst in keines ein. Beim nächsten Ausatmen rollt es weg.",
+      "Körpergewicht: Spüre, wie dein Körper ins Bett sinkt. Stellen dir vor, du wirst nach unten gezogen — Schultern, Hüfte, Beine werden schwerer Stein.",
+      "Wärme-Visualisierung: Stell dir eine angenehme Wärme vor, die von der Brustmitte ausgeht und sich langsam über Arme und Beine ausbreitet — wie eine warme Decke von innen.",
+      "Dankbarkeit (1 Min): Nenne still drei Momente des heutigen Tages, für die du dankbar bist. Konkrete Bilder — nicht abstrakte Worte. Bleibe bei jedem 15–20 Sekunden.",
+      "Morgen-Ankerpunkt: Ein einziger Gedanke daran, worauf du dich morgen freust. Dann lass auch diesen los.",
+      "Kein weiterer Input nötig. Lass die Stille wirken. Schlaf kommt von selbst.",
+    ],
+    [
+      "Nicht ideal, wenn du danach noch aufstehen musst.",
+      "Reicht allein nicht bei klinischer Insomnie — ärztlichen Rat einholen.",
+    ],
+    { breathworkDone: true },
+  ),
 ];

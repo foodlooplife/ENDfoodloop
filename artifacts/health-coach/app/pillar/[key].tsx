@@ -85,6 +85,7 @@ import {
   interventionsMatcher,
   moodCorrelation,
   buildResilienzProgram,
+  suggestTodayProtocol,
   micronutrients,
   mobilityRoutine,
   periWorkout,
@@ -359,7 +360,7 @@ export default function PillarDetailScreen() {
 
             {tab === "plan" && (
               <View style={{ gap: 12, marginTop: 16 }}>
-                {(pk === "recover" || pk === "mind") && <GuidedProtocols pk={pk} />}
+                <GuidedProtocols pk={pk} />
                 {pk === "recover" && <RecoverFeatures view="plan" today={today} history={history} recoverScore={pillar.score} />}
                 {pk === "move" && <MoveFeatures view="plan" today={today} history={history} recoverScore={score.pillars.recover.score} />}
                 {pk === "fuel" && <FuelFeatures view="plan" today={today} history={history} score={score} />}
@@ -4662,10 +4663,12 @@ function MetricRow({ metric, color }: { metric: MetricBreakdown; color: string }
 // Geführte Protokolle (Plan): runnable protocolProvider playbooks.
 // Starting one opens the ProtocolPlayer; finishing it → completeProtocol,
 // whose effect the deterministic feedback loop folds into today's score.
+// A smart suggestion card is pinned at the top — deterministic ranking by
+// today's weakest driver; no LLM involved.
 // ============================================================
 function GuidedProtocols({ pk }: { pk: PillarKey }) {
   const c = useColors();
-  const { today, completeProtocol, protocolCompletions } = useFoodLoop();
+  const { today, history, score, completeProtocol, protocolCompletions } = useFoodLoop();
   const [active, setActive] = useState<Protocol | null>(null);
 
   const protocols = protocolProvider.list({ pillar: pk });
@@ -4674,6 +4677,17 @@ function GuidedProtocols({ pk }: { pk: PillarKey }) {
   const isBreath = (p: Protocol) =>
     !!p.effect.breathworkDone || p.goalTags.includes("atmung");
 
+  const recoverScore = score.pillars.recover.score;
+  const suggestion = React.useMemo(
+    () => suggestTodayProtocol(today, history, recoverScore, pk, protocols),
+    [today, history, recoverScore, pk, protocols],
+  );
+
+  const startProtocol = (p: Protocol) => {
+    tapFeedback();
+    setActive(p);
+  };
+
   return (
     <>
       <SectionTitle text="Geführte Protokolle" />
@@ -4681,16 +4695,90 @@ function GuidedProtocols({ pk }: { pk: PillarKey }) {
         Starte eine geführte Sitzung — sie schließt das Protokoll ab und der Effekt
         fließt in den heutigen Score.
       </Text>
-      <View style={{ gap: 10, marginTop: 4 }}>
+
+      {/* ── Smart Suggestion — pinned top card ── */}
+      {suggestion && (
+        <Pressable
+          onPress={() => startProtocol(suggestion.protocol)}
+          style={({ pressed }) => [
+            {
+              backgroundColor: c.ink,
+              borderRadius: c.radiusLg,
+              padding: 16,
+              marginTop: 8,
+              opacity: pressed ? 0.9 : 1,
+            },
+          ]}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 8 }}>
+            <View style={{
+              backgroundColor: "rgba(255,255,255,0.15)",
+              borderRadius: 6,
+              paddingHorizontal: 8,
+              paddingVertical: 3,
+            }}>
+              <Text style={{ fontFamily: "Inter_700Bold", fontSize: 10, color: "#fff", letterSpacing: 1.2 }}>
+                EMPFOHLEN FÜR HEUTE
+              </Text>
+            </View>
+            {doneToday(suggestion.protocol.id) && (
+              <View style={{ backgroundColor: "rgba(255,255,255,0.15)", borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 }}>
+                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 10, color: "rgba(255,255,255,0.8)", letterSpacing: 0.5 }}>
+                  Heute erledigt
+                </Text>
+              </View>
+            )}
+          </View>
+          <Text style={{ fontFamily: "Inter_700Bold", fontSize: 17, color: "#fff", letterSpacing: -0.3, marginBottom: 4 }}>
+            {suggestion.protocol.title}
+          </Text>
+          <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: "rgba(255,255,255,0.72)", lineHeight: 19, marginBottom: 10 }}>
+            {suggestion.reason}
+          </Text>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+            <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: "rgba(255,255,255,0.5)" }}>
+              {suggestion.protocol.durationMin} Min
+              {isBreath(suggestion.protocol) ? " · Atem-Sitzung" : ""}
+            </Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+              <Feather name={doneToday(suggestion.protocol.id) ? "rotate-ccw" : "play"} size={13} color="#fff" />
+              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: "#fff" }}>
+                {doneToday(suggestion.protocol.id) ? "Erneut starten" : "Jetzt starten"}
+              </Text>
+            </View>
+          </View>
+        </Pressable>
+      )}
+
+      {/* ── All protocols list ── */}
+      <View style={{ gap: 10, marginTop: suggestion ? 12 : 4 }}>
         {protocols.map((p) => {
           const done = doneToday(p.id);
+          const isSuggested = suggestion?.protocol.id === p.id;
           return (
             <View
               key={p.id}
-              style={[styles.libRow, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radius }]}
+              style={[
+                styles.libRow,
+                {
+                  backgroundColor: c.surface,
+                  borderColor: isSuggested ? c.ink : c.border,
+                  borderRadius: c.radius,
+                  borderWidth: isSuggested ? 1.5 : StyleSheet.hairlineWidth,
+                },
+              ]}
             >
               <View style={{ flex: 1 }}>
-                <Text style={[styles.libTitle, { color: c.ink }]}>{p.title}</Text>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                  <Text style={[styles.libTitle, { color: c.ink }]}>{p.title}</Text>
+                  {done && (
+                    <View style={{ backgroundColor: c.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: c.borderStrong, borderRadius: 4, paddingHorizontal: 5, paddingVertical: 1 }}>
+                      <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 9, color: c.tertiary, letterSpacing: 0.5 }}>
+                        Heute
+                      </Text>
+                    </View>
+                  )}
+                </View>
                 <Text style={[styles.libDetail, { color: c.secondary }]} numberOfLines={2}>
                   {p.summary}
                 </Text>
@@ -4700,10 +4788,7 @@ function GuidedProtocols({ pk }: { pk: PillarKey }) {
                 </Text>
               </View>
               <Pressable
-                onPress={() => {
-                  tapFeedback();
-                  setActive(p);
-                }}
+                onPress={() => startProtocol(p)}
                 style={({ pressed }) => [
                   styles.libBtn,
                   { backgroundColor: c.ink, borderColor: c.ink, opacity: pressed ? 0.8 : 1 },

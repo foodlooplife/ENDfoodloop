@@ -614,6 +614,77 @@ test("combined intakes: only same-day entries apply (multi-kind date-gating)", (
 
 // ---- end FuelIntake section ----
 
+// ---- Mind breathwork carryover regression (#41) ----
+//
+// Completing a Mind protocol with breathworkDone:true on day N must:
+//   (a) raise the SAME-DAY Mind score (same-day path, score engine reads today.breathworkDone)
+//   (b) persist breathworkDone=true in the applied DayMetrics that enters history,
+//       so the carryover plumbing is intact and future history-aware scoring can use it.
+//
+// The score engine's mind_adherence uses today's breathworkDone as the primary signal
+// (90 when done / 40 baseline) and adds a small history boost from the 6-day
+// breathwork rate (up to +20 pts) so yesterday's session measurably carries over.
+
+test("breathwork protocol on day N: same-day Mind score rises; next-day Mind score benefits from history (#41)", () => {
+  const hist = priorHistory(28); // 28 days, all breathworkDone=false
+
+  const dayN = baseDay({ date: DAY_N, breathworkDone: false });
+
+  // (a) Same-day score WITHOUT breathwork.
+  const dayNplain = applyActionsToDay(dayN, {});
+  const scoreWithout = computeScore(dayNplain, hist);
+
+  // (b) Same-day score WITH breathwork protocol.
+  const dayNWithBreath = applyActionsToDay(dayN, {
+    protocolCompletions: [protocol(DAY_N, { breathworkDone: true })],
+  });
+  const scoreWith = computeScore(dayNWithBreath, hist);
+
+  // Completing breathwork raises Mind pillar score today (breathworkDone false→true).
+  assert.ok(
+    scoreWith.pillars.mind.score > scoreWithout.pillars.mind.score,
+    `expected Mind score to rise on day N: ${scoreWithout.pillars.mind.score} → ${scoreWith.pillars.mind.score}`,
+  );
+  assert.ok(
+    scoreWith.total > scoreWithout.total,
+    `expected total score to rise on day N: ${scoreWithout.total} → ${scoreWith.total}`,
+  );
+
+  // (c) Plumbing check: the applied DayMetrics that rolls into history has breathworkDone=true.
+  assert.equal(
+    dayNWithBreath.breathworkDone,
+    true,
+    "the history entry for day N must carry breathworkDone=true",
+  );
+
+  // (d) A non-breathwork day must keep breathworkDone=false in history (date-gating).
+  assert.equal(
+    dayNplain.breathworkDone,
+    false,
+    "a day without a breathwork protocol must keep breathworkDone=false in history",
+  );
+
+  // (e) NEXT-DAY effect: day N+1 has breathworkDone=false today, but its history includes
+  //     day N with breathworkDone=true. The mind_adherence score uses the recent 6-day
+  //     breathwork rate as a context boost, so the Mind pillar score on N+1 is HIGHER
+  //     when day N's session is in history than when it is not.
+  const dayNext = baseDay({ date: DAY_N1, breathworkDone: false });
+
+  // History WITH day N breathwork (the applied, breathworkDone=true entry).
+  const histWithBreathCarry = [...hist, dayNWithBreath];
+  const nextScoreWithHistory = computeScore(dayNext, histWithBreathCarry);
+
+  // History WITHOUT day N breathwork (the plain, breathworkDone=false entry).
+  const histNoBreathCarry = [...hist, dayNplain];
+  const nextScoreNoHistory = computeScore(dayNext, histNoBreathCarry);
+
+  assert.ok(
+    nextScoreWithHistory.pillars.mind.score > nextScoreNoHistory.pillars.mind.score,
+    `day N+1 Mind score must be higher when day N had breathwork: ` +
+      `${nextScoreNoHistory.pillars.mind.score} → ${nextScoreWithHistory.pillars.mind.score}`,
+  );
+});
+
 test("the carried-over action does not double-count as a same-day action on N+1", () => {
   const dayNext = baseDay({ date: DAY_N1 });
   // The day-N action object is still present in the actions list on N+1 (the

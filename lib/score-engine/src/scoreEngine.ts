@@ -343,6 +343,13 @@ function buildFuel(day: DayMetrics, _hist: DayMetrics[]): PillarResult {
 function buildMind(day: DayMetrics, hist: DayMetrics[]): PillarResult {
   const hrvBase = baselineOf(hist.map((d) => d.hrv));
   const hrvZ = zScore(day.hrv, hrvBase.mean, hrvBase.std);
+  // Recent 6-day breathwork rate (history only, excluding today).
+  // When today has no breathwork session, good recent habit still contributes
+  // a small context boost (max +20 pts), so a session completed yesterday
+  // measurably carries into the next day's Mind score.
+  const last6 = hist.slice(-6);
+  const recentBreathRate =
+    last6.length > 0 ? last6.filter((d) => d.breathworkDone).length / last6.length : 0;
   const metrics: MetricBreakdown[] = [
     {
       key: "stress",
@@ -394,10 +401,14 @@ function buildMind(day: DayMetrics, hist: DayMetrics[]): PillarResult {
       label: "Atem/Routine",
       pillar: "mind",
       weight: 0.15,
-      rawValue: day.breathworkDone ? 1 : 0,
+      rawValue: day.breathworkDone ? 1 : recentBreathRate,
       displayValue: day.breathworkDone ? "Erledigt" : "Offen",
       direction: "higher_is_better",
-      score: day.breathworkDone ? 90 : 40,
+      // Today's session is the primary signal (90 when done).
+      // When today has no session, the 6-day habit rate provides a context
+      // boost (up to +50 pts, capped at 85 so today's session stays premium)
+      // — making even a single breathwork session yesterday visibly carry over.
+      score: day.breathworkDone ? 90 : clamp(round(40 + recentBreathRate * 50), 40, 85),
       explanation: "Atem-/Recovery-Routine eingehalten.",
     },
   ];

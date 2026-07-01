@@ -1957,6 +1957,177 @@ function buildInterventionReason(
 }
 
 // ============================================================
+// SMART PROTOCOL SUGGESTION
+// ------------------------------------------------------------
+// Deterministic per-pillar protocol ranking based on today's weakest driver.
+// Returns the single best-matching protocol from the given library for the
+// specified pillar. Called by GuidedProtocols to pin the top suggestion.
+// Never involves an LLM; rank is stable for the same day inputs.
+// ============================================================
+
+export interface ProtocolSuggestion {
+  protocol: Protocol;
+  reason: string;
+  matchScore: number;
+}
+
+/** Score every protocol for a given pillar using today's state signals. */
+export function suggestTodayProtocol(
+  day: DayMetrics,
+  hist: DayMetrics[],
+  recoverScore: number,
+  pillar: "recover" | "move" | "fuel" | "mind",
+  library: Protocol[],
+): ProtocolSuggestion | null {
+  const candidates = library.filter((p) => p.pillar === pillar);
+  if (!candidates.length) return null;
+
+  const priorHist = hist.length >= 2 ? hist.slice(0, -1) : hist;
+
+  // Build tag → weight map for the given pillar.
+  const tagWeights: Record<string, number> = {};
+  const addTag = (tag: string, weight: number) => {
+    tagWeights[tag] = Math.max(tagWeights[tag] ?? 0, weight);
+  };
+
+  if (pillar === "recover") {
+    const hrvBase = mean(priorHist.slice(-28).map((d) => d.hrv)) || day.hrv;
+    if (recoverScore < 50) { addTag("recover-low", 1.0); addTag("schlaf-defizit", 0.8); }
+    else if (recoverScore < 65) { addTag("recover-low", 0.6); addTag("recover-mittel", 0.4); }
+    else addTag("recover-mittel", 0.3);
+    if (day.sleepDuration < 360) addTag("schlaf-defizit", 1.0);
+    else if (day.sleepDuration < 420) addTag("schlaf-defizit", 0.6);
+    if (day.hrv < hrvBase * 0.9) addTag("hrv-niedrig", clamp((1 - day.hrv / hrvBase) * 2, 0, 1));
+    if (day.sleepConsistency < 70) addTag("rhythmus", 0.6);
+    if (recoverScore < 65) addTag("müdigkeit", 0.5);
+    addTag("schlaf", 0.25);
+    addTag("entspannung", 0.2);
+  } else if (pillar === "move") {
+    const loadWindow = priorHist.slice(-7).map((d) => d.trainingLoad);
+    const acl = mean(loadWindow.slice(-1));
+    const ctl = mean(loadWindow);
+    const acwr = ctl > 0 ? acl / ctl : 1;
+    if (acwr > 1.35) { addTag("acwr-hoch", 1.0); addTag("verletzungsrisiko", 0.7); }
+    else if (acwr > 1.2) addTag("acwr-hoch", 0.5);
+    if (day.soreness >= 4) addTag("verletzungsrisiko", 0.8);
+    if (day.steps < 5000) addTag("wenig-bewegung", 1.0);
+    else if (day.steps < 8000) addTag("wenig-bewegung", 0.5);
+    if (day.mobilityMinutes < 5) addTag("steifheit", 0.6);
+    if (day.activeMinutes < 20) addTag("wenig-bewegung", 0.5);
+    addTag("aufbau", 0.2);
+    addTag("prävention", 0.2);
+  } else if (pillar === "fuel") {
+    const pRatio = day.proteinTarget > 0 ? day.protein / day.proteinTarget : 1;
+    if (pRatio < 0.6) addTag("protein-niedrig", 1.0);
+    else if (pRatio < 0.8) addTag("protein-niedrig", 0.5);
+    if (day.fiber < 20) addTag("ballaststoffe-niedrig", 0.8);
+    else if (day.fiber < 28) addTag("ballaststoffe-niedrig", 0.4);
+    if (day.hydration < 1.5) addTag("hydration-niedrig", 1.0);
+    else if (day.hydration < 2.0) addTag("hydration-niedrig", 0.5);
+    if (day.supplementAdherence < 0.5) addTag("mikro-lücke", 0.7);
+    if (day.trainingLoad > 50) addTag("training-tag", 0.8);
+    addTag("protein", 0.2);
+    addTag("energie", 0.2);
+  } else {
+    // mind — reuse tag logic from interventionsMatcher
+    const hrvBase = mean(priorHist.slice(-28).map((d) => d.hrv)) || day.hrv;
+    const burn = burnoutRisk(day, hist);
+    const dop = dopamineState(day);
+    const en = energyLevel(day, hist);
+    const mt = mentalTracking(day, hist);
+    if (day.stress >= 4.0) addTag("stress-hoch", 1.0);
+    else if (day.stress >= 3.2) addTag("stress-hoch", 0.7);
+    else if (day.stress >= 2.5) addTag("stress-mittel", 0.4);
+    if (day.mood <= 2.0) addTag("stimmung-niedrig", 1.0);
+    else if (day.mood <= 2.8) addTag("stimmung-niedrig", 0.65);
+    if (day.focus <= 2.0) addTag("fokus-niedrig", 1.0);
+    else if (day.focus <= 3.0) addTag("fokus-niedrig", 0.55);
+    if (recoverScore < 50) { addTag("recover-low", 1.0); addTag("müdigkeit", 0.8); }
+    else if (recoverScore < 60) addTag("recover-low", 0.5);
+    if (day.hrv < hrvBase * 0.9) addTag("hrv-niedrig", clamp((1 - day.hrv / hrvBase) * 2, 0, 1));
+    if (burn.pct >= 55) addTag("burnout-risiko", 1.0);
+    else if (burn.pct >= 35) addTag("burnout-risiko", 0.55);
+    if (dop.level === "erschöpft") addTag("dopamin-erschoepft", 1.0);
+    else if (dop.level === "leicht erschöpft") addTag("dopamin-erschoepft", 0.5);
+    if (en.value < 35) addTag("niedrig-energie", 1.0);
+    else if (en.value < 50) addTag("niedrig-energie", 0.5);
+    if (day.sleepDuration < 360) addTag("schlaf-defizit", 1.0);
+    else if (day.sleepDuration < 420) addTag("schlaf-defizit", 0.6);
+    if (mt.overloadToday > 60) addTag("fokus-niedrig", Math.max(tagWeights["fokus-niedrig"] ?? 0, 0.4));
+    addTag("resilienz-aufbau", 0.25);
+  }
+
+  // Score each candidate by trigger-tag overlap + tiny deterministic tiebreaker.
+  const rng = rngFrom(hashStr(day.date + pillar + "suggest"));
+  const scored = candidates.map((proto) => {
+    let s = 0;
+    for (const tag of proto.triggerTags) {
+      const w = tagWeights[tag];
+      if (w !== undefined) s += w * 30;
+    }
+    s += rng() * 2;
+    s = clamp(round(s), 0, 100);
+
+    const matchedTags = proto.triggerTags.filter((t) => tagWeights[t] !== undefined);
+    const topTag = matchedTags.sort((a, b) => (tagWeights[b] ?? 0) - (tagWeights[a] ?? 0))[0];
+    const reason = buildSuggestionReason(topTag, pillar, day, recoverScore);
+
+    return { proto, score: s, reason };
+  });
+
+  scored.sort((a, b) => b.score - a.score);
+  const best = scored[0];
+  if (!best || best.score === 0) return null;
+
+  return { protocol: best.proto, reason: best.reason, matchScore: best.score };
+}
+
+function buildSuggestionReason(
+  tag: string | undefined,
+  pillar: string,
+  day: DayMetrics,
+  recoverScore: number,
+): string {
+  switch (tag) {
+    case "stress-hoch":
+      return `Stress bei ${day.stress.toFixed(1)}/5 — Atemarbeit beruhigt das Nervensystem sofort.`;
+    case "stimmung-niedrig":
+      return `Stimmung bei ${day.mood.toFixed(1)}/5 — Reflexion und Bewegung wirken messbar.`;
+    case "fokus-niedrig":
+      return `Fokus bei ${day.focus.toFixed(1)}/5 — strukturierter Block hebt die kognitive Leistung.`;
+    case "recover-low":
+      return `Recovery bei ${Math.round(recoverScore)}/100 — Erholung hat jetzt Priorität.`;
+    case "schlaf-defizit":
+      return `Schlafdefizit erkannt — Wind-Down schützt die nächste Nacht.`;
+    case "hrv-niedrig":
+      return `HRV unter Baseline — langsame Atmung hebt die Herzratenvariabilität.`;
+    case "protein-niedrig":
+      return `Protein noch unter Ziel — jetzt ist der beste Zeitpunkt nachzuliefern.`;
+    case "ballaststoffe-niedrig":
+      return `Ballaststoffe unter Ziel — Darm und Stimmung profitieren sofort.`;
+    case "hydration-niedrig":
+      return `Noch unter Wasseraufnahme-Ziel — Hydration verbessert Fokus und Energie.`;
+    case "acwr-hoch":
+      return `Akute Belastung hoch — Entlastung schützt vor Übertraining.`;
+    case "verletzungsrisiko":
+      return `Erhöhtes Verletzungsrisiko — Prehab und Mobilität jetzt priorisieren.`;
+    case "wenig-bewegung":
+      return `Noch wenig Bewegung heute — leichte Aktivierung steigert die Energie.`;
+    case "burnout-risiko":
+      return `Burnout-Risiko erhöht — Entlastung und Sinn-Reflexion helfen jetzt.`;
+    case "dopamin-erschoepft":
+      return `Dopamin-Balance erschöpft — Reizpause und Bewegung im Freien wirken nachweislich.`;
+    case "niedrig-energie":
+      return `Energie niedrig — sanfte Aktivierung ohne weitere Erschöpfung.`;
+    default:
+      if (pillar === "recover") return `Optimales Protokoll für deine heutige Erholungsphase.`;
+      if (pillar === "move") return `Passend zu deiner heutigen Trainingssituation.`;
+      if (pillar === "fuel") return `Ergänzung, die deinen heutigen Ernährungsstand verbessert.`;
+      return `Passend zu deinem heutigen Zustand.`;
+  }
+}
+
+// ============================================================
 // MIND — Mood-Korrelations-Engine
 // ------------------------------------------------------------
 // Computes Pearson correlations between the user's self-reported mood
