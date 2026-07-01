@@ -111,6 +111,7 @@
         }
       ],
       "expo-local-authentication",
+      "./plugins/withSpmNilFix",
       "./plugins/withSiriShortcuts",
       "./plugins/withFoodLoopWidgets",
       "./plugins/withPrivacyManifest",
