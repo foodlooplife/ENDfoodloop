@@ -1,10 +1,8 @@
 import { Feather } from "@expo/vector-icons";
-import { router } from "expo-router";
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { tapFeedback, withAlpha } from "@/components/ui";
-import { demoPartners } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { PILLAR_META } from "@/lib/scoreEngine";
 import {
@@ -268,12 +266,15 @@ export function ProductRow({
   inCart,
   onOpen,
   onAdd,
+  onPartnerPress,
 }: {
   product: Product;
   weakScore: number;
   inCart: boolean;
   onOpen: () => void;
   onAdd: () => void;
+  /** Called with the partner's id when the partner badge is tapped. */
+  onPartnerPress?: (partnerId: string) => void;
 }) {
   const c = useColors();
   const disabled = product.placeholder || !product.active;
@@ -307,12 +308,11 @@ export function ProductRow({
         >
           {disabled ? "Kommt später" : product.blurb}
         </Text>
-        {product.partner ? (
+        {product.partner && product.partnerId ? (
           <Pressable
             onPress={() => {
               tapFeedback();
-              const p = demoPartners.find((dp) => dp.name === product.partner);
-              if (p) router.push(`/partner/${p.id}` as never);
+              onPartnerPress?.(product.partnerId!);
             }}
             hitSlop={6}
           >

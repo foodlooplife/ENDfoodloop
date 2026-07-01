@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@clerk/expo";
 
 import { tapFeedback } from "@/components/ui";
+import { PartnerProfileSheet } from "@/components/connect/PartnerProfileSheet";
 import { demoPartners, useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { buildBookingLoopSuggestion, pillarLabel } from "@/lib/loopEngine";
@@ -78,6 +79,7 @@ export default function BookScreen() {
   const [bookingError, setBookingError] = useState<string | null>(null);
   const [extraValues, setExtraValues] = useState<string[]>([]);
   const [calState, setCalState] = useState<"idle" | "working" | "done" | "error">("idle");
+  const [partnerSheetId, setPartnerSheetId] = useState<string | null>(null);
   const [calMsg, setCalMsg] = useState("");
 
   const partner = useMemo(() => demoPartners.find((p) => p.id === partnerId), [partnerId]);
@@ -221,7 +223,7 @@ export default function BookScreen() {
               </Text>
             </View>
             <Pressable
-              onPress={() => router.push(`/partner/${partner.id}` as never)}
+              onPress={() => { tapFeedback(); setPartnerSheetId(partner.id); }}
               hitSlop={8}
               style={[styles.partnerCtxLink, { backgroundColor: c.surfaceSunken }]}
             >
@@ -234,6 +236,11 @@ export default function BookScreen() {
             </Text>
           ) : null}
         </View>
+        <PartnerProfileSheet
+          visible={partnerSheetId !== null}
+          partnerId={partnerSheetId}
+          onClose={() => setPartnerSheetId(null)}
+        />
 
         {confirmCode ? (
           <View style={[styles.codeBox, { backgroundColor: c.surfaceSunken }]}>

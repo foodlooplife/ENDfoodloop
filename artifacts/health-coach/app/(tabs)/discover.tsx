@@ -34,6 +34,7 @@ import { ExploreGrid } from "@/components/connect/ExploreGrid";
 import { PostCard } from "@/components/connect/PostCard";
 import { StoriesRow } from "@/components/connect/StoriesRow";
 import { EmptyState, tapFeedback } from "@/components/ui";
+import { PartnerProfileSheet } from "@/components/connect/PartnerProfileSheet";
 import { demoPartners, useFoodLoop } from "@/context/FoodLoopContext";
 import {
   demoClubs,
@@ -43,6 +44,7 @@ import {
 } from "@/lib/demoData";
 import { useColors } from "@/hooks/useColors";
 import { useConnectStore } from "@/hooks/useConnectStore";
+import { usePartners } from "@/hooks/usePartners";
 import { useServerFeed } from "@/hooks/useServerFeed";
 import { loopFactors, rankPartners, topLoopMatch } from "@/lib/loopMatch";
 import {
@@ -108,6 +110,7 @@ export default function ConnectScreen() {
   const [showPartnerPanel, setShowPartnerPanel] = useState(false);
   const [showCreatePost, setShowCreatePost] = useState(false);
   const [showReels, setShowReels] = useState(false);
+  const [feedSheetPartnerId, setFeedSheetPartnerId] = useState<string | null>(null);
 
   // Partner discovery state
   const [category, setCategory] = useState<PartnerCategory | "Alle">("Alle");
@@ -297,6 +300,7 @@ export default function ConnectScreen() {
           displayName={displayName}
           showToast={toast.show}
           bottomPad={bottomPad}
+          onPartnerPress={setFeedSheetPartnerId}
         />
       ) : mainTab === "clubs" ? (
         <ClubsTab clubs={clubs} store={store} displayName={displayName} allPosts={allPosts} showToast={toast.show} bottomPad={bottomPad} />
@@ -417,6 +421,13 @@ export default function ConnectScreen() {
         displayName={displayName}
         showToast={toast.show}
       />
+
+      {/* ── Partner profile sheet (feed partner cards) ─────────────── */}
+      <PartnerProfileSheet
+        visible={feedSheetPartnerId !== null}
+        partnerId={feedSheetPartnerId}
+        onClose={() => setFeedSheetPartnerId(null)}
+      />
     </View>
   );
 }
@@ -431,6 +442,7 @@ interface FeedTabProps {
   displayName: string;
   showToast: (msg: string) => void;
   bottomPad: number;
+  onPartnerPress: (id: string) => void;
 }
 
 const feedPartnerCardStyle = {
@@ -440,8 +452,9 @@ const feedPartnerCardStyle = {
   borderWidth: 1 as const,
 } as const;
 
-function FeedTab({ posts, tab, store, displayName, showToast, bottomPad }: FeedTabProps) {
+function FeedTab({ posts, tab, store, displayName, showToast, bottomPad, onPartnerPress }: FeedTabProps) {
   const c = useColors();
+  const { partners } = usePartners();
   return (
     <FlatList
       data={posts}
@@ -466,12 +479,12 @@ function FeedTab({ posts, tab, store, displayName, showToast, bottomPad }: FeedT
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={{ paddingHorizontal: 14, gap: 10 }}
               >
-                {demoPartners.slice(0, 6).map((p) => (
+                {partners.slice(0, 6).map((p) => (
                   <View
                     key={p.id}
                     style={[feedPartnerCardStyle, { backgroundColor: c.surface, borderColor: c.border }]}
                   >
-                    <Pressable onPress={() => { tapFeedback(); router.push(`/partner/${p.id}` as never); }}>
+                    <Pressable onPress={() => { tapFeedback(); onPartnerPress(p.id); }}>
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 6 }}>
                         <View style={{ width: 30, height: 30, borderRadius: 9, backgroundColor: c.surfaceSunken, alignItems: "center", justifyContent: "center" }}>
                           <Feather name={p.icon as never} size={14} color={c.ink} />
@@ -488,7 +501,7 @@ function FeedTab({ posts, tab, store, displayName, showToast, bottomPad }: FeedT
                       </View>
                     </Pressable>
                     <Pressable
-                      onPress={() => { tapFeedback(); router.push(`/partner/${p.id}` as never); }}
+                      onPress={() => { tapFeedback(); onPartnerPress(p.id); }}
                       style={{ backgroundColor: c.ink, borderRadius: 8, paddingVertical: 7, alignItems: "center" }}
                     >
                       <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: "#fff" }}>Buchen</Text>

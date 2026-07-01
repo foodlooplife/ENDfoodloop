@@ -312,7 +312,8 @@ export interface Product {
   id: string;
   name: string;
   brand: string;
-  partner?: string; // Connect partner that fulfils/sponsors (if any)
+  partner?: string; // Connect partner display name that fulfils/sponsors (if any)
+  partnerId?: string; // demoPartners / live partner id — keyed reference for sheet/navigation
   category: ProductCategory;
   pillar: PillarKey; // primary pillar
   pillarTags: PillarKey[]; // all pillars it can support
@@ -457,7 +458,8 @@ export type PartnerCategory =
   | "Pilates"
   | "Recovery"
   | "Laufen"
-  | "Calisthenics";
+  | "Calisthenics"
+  | "Nutrition";
 
 export const PARTNER_CATEGORIES: PartnerCategory[] = [
   "Yoga",
@@ -466,6 +468,7 @@ export const PARTNER_CATEGORIES: PartnerCategory[] = [
   "Recovery",
   "Laufen",
   "Calisthenics",
+  "Nutrition",
 ];
 
 export interface PartnerSession {

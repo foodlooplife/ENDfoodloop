@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import { Alert, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { tapFeedback } from "@/components/ui";
+import { PartnerProfileSheet } from "@/components/connect/PartnerProfileSheet";
 import { demoPartners, useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import {
@@ -29,6 +30,7 @@ export function Gebucht() {
   const c = useColors();
   const { bookings, cancelBooking } = useFoodLoop();
   const [calStatus, setCalStatus] = useState<Record<string, "working" | "done" | "error">>({});
+  const [partnerSheetId, setPartnerSheetId] = useState<string | null>(null);
 
   const addBookingToCalendar = async (b: Booking) => {
     if (calStatus[b.id] === "working" || calStatus[b.id] === "done") return;
@@ -113,6 +115,11 @@ export function Gebucht() {
 
   return (
     <View style={{ gap: 22 }}>
+      <PartnerProfileSheet
+        visible={partnerSheetId !== null}
+        partnerId={partnerSheetId}
+        onClose={() => setPartnerSheetId(null)}
+      />
       {active.length > 0 ? (
         <View>
           <SectionLabel label="AKTIV · ANSTEHEND" />
@@ -126,7 +133,10 @@ export function Gebucht() {
                   const partnerData = demoPartners.find((p) => p.id === b.partnerId);
                   const pillar = (partnerData?.pillar ?? "move") as PillarKey;
                   return (
-                    <View style={styles.cardTop}>
+                    <Pressable
+                      onPress={() => { tapFeedback(); setPartnerSheetId(b.partnerId); }}
+                      style={styles.cardTop}
+                    >
                       <View style={{ flex: 1 }}>
                         <View style={styles.pillarRow}>
                           <Feather
@@ -149,7 +159,7 @@ export function Gebucht() {
                       <View style={styles.statusPillLight}>
                         <Text style={styles.statusPillLightTxt}>Gebucht</Text>
                       </View>
-                    </View>
+                    </Pressable>
                   );
                 })()}
                 <View style={styles.actionRow}>
@@ -198,7 +208,10 @@ export function Gebucht() {
                   const partnerData = demoPartners.find((p) => p.id === b.partnerId);
                   const pillar = (partnerData?.pillar ?? "move") as PillarKey;
                   return (
-                    <View style={styles.cardTop}>
+                    <Pressable
+                      onPress={() => { tapFeedback(); setPartnerSheetId(b.partnerId); }}
+                      style={styles.cardTop}
+                    >
                       <View style={{ flex: 1 }}>
                         <View style={styles.pillarRow}>
                           <Feather
@@ -223,7 +236,7 @@ export function Gebucht() {
                           </Text>
                         ) : null}
                       </View>
-                    </View>
+                    </Pressable>
                   );
                 })()}
                 {b.rated ? (

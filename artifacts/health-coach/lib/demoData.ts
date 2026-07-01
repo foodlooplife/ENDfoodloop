@@ -462,6 +462,26 @@ export const demoPartners: PartnerLocation[] = [
       { id: "flc-s3", dayOffset: 3, time: "Flexibel", durationMin: 30, spotsLeft: 5, title: "Quick-Check (30 min)", description: "Kurz-Review Score, Protokoll und offene Fragen.", intensity: "Sanft" },
     ],
   },
+  {
+    id: "foodloop-kitchen",
+    name: "FoodLoop Kitchen",
+    category: "Nutrition",
+    pillar: "fuel",
+    quality: 4.7,
+    distanceKm: 0,
+    lat: 48.1374,
+    lng: 11.5755,
+    city: "München · Lieferung",
+    address: "Lieferung München & Umgebung",
+    bio: "Frisch zubereitete, makro-balancierte Mahlzeiten-Boxen – auf dein Fuel-Profil abgestimmt. Kein Meal-Prep nötig: einfach aufwärmen und tracken.",
+    priceEuro: 10,
+    icon: "package",
+    matchToday: true,
+    sessions: [
+      { id: "flk-s1", dayOffset: 0, time: "Lieferung", durationMin: 0, spotsLeft: 99, title: "Mahlzeiten-Box (5 Tage)", description: "5 ausgewogene Tagesboxen, vorgeplant nach deinem Fuel-Ziel.", intensity: "Sanft" },
+      { id: "flk-s2", dayOffset: 1, time: "Lieferung", durationMin: 0, spotsLeft: 99, title: "High-Protein Box (3 Tage)", description: "Proteinoptimierte Boxen für intensive Trainingsphasen.", intensity: "Sanft" },
+    ],
+  },
 ];
 
 // ---------- demo products ----------
@@ -542,6 +562,7 @@ interface ProductSeed {
   blurb: string;
   reason: string;
   usageInstructions: string;
+  partnerId?: string;
   requiresConsent?: boolean;
   safetyNotes?: string;
   freeAlternative?: FreeAlternative;
@@ -580,7 +601,7 @@ function buildProducts(): Product[] {
     { name: "Kreatin Monohydrat", brand: "Pure Form", category: "fuel", pillar: "fuel", pillarTags: ["fuel", "move"], triggerTags: ["micro_supplement", "load_balance"], evidenceTier: 1, priceCents: 1990, blurb: "5 g pro Portion", reason: "Eines der bestuntersuchten Supplemente für Trainingsleistung.", usageInstructions: "5 g täglich, Zeitpunkt egal.", dosageLabel: "5 g", takingTime: "Täglich", mechanism: ["Kreatin erhöht die Phosphokreatin-Speicher in Muskeln — Treibstoff für kurze, intensive Belastungen.", "Studien zeigen konsistent +5–15 % Kraftsteigerung über Wochen der Supplementierung.", "Neuere Forschung deutet auf kognitive Vorteile hin, besonders bei Schlafentzug."], faqItems: [{ question: "Brauche ich eine Ladephase?", answer: "Nein — 5 g täglich funktioniert genauso gut wie eine Ladephase; die Speicher sind nach 3–4 Wochen gesättigt." }, { question: "Nehme ich an Gewicht zu?", answer: "Typisch 0,5–2 kg in den ersten Wochen durch Wassereinlagerung im Muskelgewebe — kein Körperfett." }, { question: "Wann sollte ich es nehmen?", answer: "Der Zeitpunkt ist wissenschaftlich wenig relevant — wähle, was du täglich einhalten kannst." }] },
     { name: "Casein Nacht-Protein", brand: "Pure Form", category: "fuel", pillar: "fuel", pillarTags: ["fuel", "recover"], triggerTags: ["protein", "meal_timing"], evidenceTier: 2, priceCents: 3490, blurb: "Langsam verdaulich", reason: "Spätes Protein ohne schwere Mahlzeit vor dem Schlafen.", usageInstructions: "1 Portion 1–2 h vor dem Schlafen.", dosageLabel: "30 g", takingTime: "22:00 Uhr" },
     { name: "Haferflocken-Vorratspack", brand: "Terra", category: "fuel", pillar: "fuel", triggerTags: ["fiber", "calorie_consistency"], evidenceTier: 1, priceCents: 990, blurb: "Komplexe Kohlenhydrate", reason: "Günstige Basis für stabile Energie und Ballaststoffe.", usageInstructions: "60 g als Frühstück oder Pre-Workout." },
-    { name: "Mahlzeiten-Box (5 Tage)", brand: "FoodLoop Kitchen", partner: "FoodLoop Kitchen", category: "fuel", pillar: "fuel", pillarTags: ["fuel"], triggerTags: ["calorie_consistency", "protein"], evidenceTier: 2, priceCents: 4990, blurb: "Vorgeplant & ausgewogen", reason: "Stabilisiert Kalorien und Protein, wenn der Alltag eng ist.", usageInstructions: "Eine Box pro Tag, frisch zubereiten.", requiresConsent: true },
+    { name: "Mahlzeiten-Box (5 Tage)", brand: "FoodLoop Kitchen", partner: "FoodLoop Kitchen", partnerId: "foodloop-kitchen", category: "fuel", pillar: "fuel", pillarTags: ["fuel"], triggerTags: ["calorie_consistency", "protein"], evidenceTier: 2, priceCents: 4990, blurb: "Vorgeplant & ausgewogen", reason: "Stabilisiert Kalorien und Protein, wenn der Alltag eng ist.", usageInstructions: "Eine Box pro Tag, frisch zubereiten.", requiresConsent: true },
     { name: "Grüntee-Sortiment", brand: "Atmos", category: "fuel", pillar: "fuel", pillarTags: ["fuel", "mind"], triggerTags: ["hydration", "focus"], evidenceTier: 3, priceCents: 1690, blurb: "Sanftes Koffein", reason: "Hydration mit mildem, gleichmäßigem Koffein.", usageInstructions: "1–2 Tassen am Vormittag." },
 
     // ---------------- MOVE ----------------
@@ -626,10 +647,10 @@ function buildProducts(): Product[] {
     // ---------------- PROGRAMS ----------------
     { name: "8-Wochen Schlaf-Programm", brand: "FoodLoop", category: "programs", pillar: "recover", pillarTags: ["recover", "mind"], triggerTags: ["sleep_duration", "sleep_consistency"], evidenceTier: 2, priceCents: 3900, blurb: "Geführter Kurs", reason: "Strukturierter Plan, der Schlaf-Hebel Schritt für Schritt aufbaut.", usageInstructions: "Eine Lektion pro Woche, täglich kurze Aufgaben." },
     { name: "Protein-Meisterkurs", brand: "FoodLoop", category: "programs", pillar: "fuel", triggerTags: ["protein", "calorie_consistency"], evidenceTier: 2, priceCents: 2900, blurb: "Praktische Rezepte", reason: "Lernen, das Proteinziel ohne Pulver zu erreichen.", usageInstructions: "Wöchentliche Module plus Einkaufslisten." },
-    { name: "Lauf-Einstieg 6 Wochen", brand: "Stride", partner: "Stride Run Club", category: "programs", pillar: "move", triggerTags: ["activity", "goal_adherence"], evidenceTier: 1, priceCents: 3490, blurb: "Couch-to-5k", reason: "Progressiver Plan steigert Aktivität sicher.", usageInstructions: "Drei geführte Läufe pro Woche.", requiresConsent: true },
+    { name: "Lauf-Einstieg 6 Wochen", brand: "Stride", partner: "Stride Run Club", partnerId: "p4", category: "programs", pillar: "move", triggerTags: ["activity", "goal_adherence"], evidenceTier: 1, priceCents: 3490, blurb: "Couch-to-5k", reason: "Progressiver Plan steigert Aktivität sicher.", usageInstructions: "Drei geführte Läufe pro Woche.", requiresConsent: true },
     { name: "Stress-Resilienz Kurs", brand: "FoodLoop", category: "programs", pillar: "mind", pillarTags: ["mind", "recover"], triggerTags: ["stress", "hrv_stress"], evidenceTier: 2, priceCents: 3200, blurb: "Atem & Routinen", reason: "Baut praktische Stress-Werkzeuge über 4 Wochen auf.", usageInstructions: "Tägliche 10-min-Übung, wöchentliche Lektion." },
     { name: "Mobility-Reset 4 Wochen", brand: "Helix", category: "programs", pillar: "move", pillarTags: ["move", "recover"], triggerTags: ["mobility_balance", "soreness"], evidenceTier: 2, priceCents: 2700, blurb: "Tägliche Flows", reason: "Kurze tägliche Mobility-Routine mit Progression.", usageInstructions: "10 min Mobility pro Tag, geführt." },
-    { name: "Coaching-Call (60 min)", brand: "FoodLoop", partner: "FoodLoop Coaches", category: "programs", pillar: "mind", pillarTags: ["recover", "move", "fuel", "mind"], triggerTags: ["mind_adherence", "goal_adherence"], evidenceTier: 3, priceCents: 7900, blurb: "1:1 mit Coach", reason: "Persönliche Begleitung für deine schwächste Säule.", usageInstructions: "Einmaliger Termin nach Vereinbarung.", requiresConsent: true },
+    { name: "Coaching-Call (60 min)", brand: "FoodLoop", partner: "FoodLoop Coaches", partnerId: "foodloop-coaches", category: "programs", pillar: "mind", pillarTags: ["recover", "move", "fuel", "mind"], triggerTags: ["mind_adherence", "goal_adherence"], evidenceTier: 3, priceCents: 7900, blurb: "1:1 mit Coach", reason: "Persönliche Begleitung für deine schwächste Säule.", usageInstructions: "Einmaliger Termin nach Vereinbarung.", requiresConsent: true },
 
     // ---------------- HARDWARE (placeholders) ----------------
     { name: "Bluttest Basis", brand: "Helix Labs", category: "hardware", pillar: "fuel", pillarTags: ["fuel", "recover"], triggerTags: ["micro_supplement"], evidenceTier: 1, priceCents: 8900, blurb: "Kommt später", reason: "Optionale Standortbestimmung für mehr Score-Präzision.", usageInstructions: "Wird in einer späteren Version verfügbar.", placeholder: true },
@@ -677,6 +698,7 @@ function buildProducts(): Product[] {
       takingTime: s.takingTime,
       mechanism: s.mechanism,
       faqItems: s.faqItems,
+      partnerId: s.partnerId,
     } satisfies Product;
   });
 }

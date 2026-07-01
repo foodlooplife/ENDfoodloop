@@ -35,6 +35,7 @@ import {
   RecommendationCard,
   formatEuro,
 } from "@/components/shop/parts";
+import { PartnerProfileSheet } from "@/components/connect/PartnerProfileSheet";
 import { showToast } from "@/components/StatusToast";
 import { SectionHeader, withAlpha } from "@/components/ui";
 import {
@@ -299,6 +300,7 @@ export default function ShopScreen() {
   const [activeTab, setActiveTab] = useState<"recs" | "bundles" | "catalog">("recs");
   const [detailProduct, setDetailProduct] = useState<Product | null>(null);
   const [konfettiActive, setKonfettiActive] = useState(false);
+  const [partnerSheetId, setPartnerSheetId] = useState<string | null>(null);
 
   const cartCount = useMemo(
     () => cart.reduce((s, l) => s + l.qty, 0),
@@ -362,6 +364,11 @@ export default function ShopScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
       <KonfettiOverlay active={konfettiActive} onDone={() => setKonfettiActive(false)} />
+      <PartnerProfileSheet
+        visible={partnerSheetId !== null}
+        partnerId={partnerSheetId}
+        onClose={() => setPartnerSheetId(null)}
+      />
       <ProductDetailSheet
         product={detailProduct}
         visible={detailProduct !== null}
@@ -770,6 +777,7 @@ export default function ShopScreen() {
                     inCart={inCart(p.id)}
                     onOpen={() => setDetailProduct(p)}
                     onAdd={() => addToCart(p.id)}
+                    onPartnerPress={(id) => setPartnerSheetId(id)}
                   />
                 </View>
               ))}
