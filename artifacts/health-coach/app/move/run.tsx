@@ -19,14 +19,19 @@ import {
   simulatePace,
 } from "@/lib/moveEngine";
 import { RunKind } from "@/lib/types";
-
-interface Coord { lat: number; lng: number }
+import {
+  Coord,
+  clearActiveRun,
+  loadActiveRun,
+  saveActiveRun,
+} from "@/lib/activeSessionStore";
 
 const KIND_ORDER: RunKind[] = ["recovery", "easy", "zone2", "long", "tempo", "intervall"];
 const MAP_H = 140;
 const MAP_W = 340;
 const MAP_PAD = 18;
 
+// Re-export Coord so haversineKm etc. can use it — same shape as store
 function haversineKm(a: Coord, b: Coord): number {
   const R = 6371;
   const dLat = ((b.lat - a.lat) * Math.PI) / 180;
@@ -97,6 +102,70 @@ export default function RunPlayerScreen() {
   const gpsDistRef = useRef(0);
   const elapsedRef = useRef(0);
 
+  // Resume prompt: null = not yet checked, false = no saved session, object = pending decision
+  const [resumePrompt, setResumePrompt] = useState<{ savedAt: number } | null | false>(null);
+  const mountChecked = useRef(false);
+
+  // Throttle: only persist every 10 s during a run
+  const lastPersistRef = useRef(0);
+
+  // ── Check for a saved session on mount ──────────────────────────────────────
+  useEffect(() => {
+    if (mountChecked.current) return;
+    mountChecked.current = true;
+    loadActiveRun().then((saved) => {
+      if (!saved) { setResumePrompt(false); return; }
+      // Ignore stale sessions older than 24 h
+      const ageH = (Date.now() - saved.savedAt) / 3_600_000;
+      if (ageH > 24) { clearActiveRun(); setResumePrompt(false); return; }
+      setResumePrompt({ savedAt: saved.savedAt });
+    });
+  }, []);
+
+  const handleResume = () => {
+    loadActiveRun().then((saved) => {
+      if (!saved) { setResumePrompt(false); return; }
+      setKind(saved.kind);
+      setElapsed(saved.elapsed);
+      elapsedRef.current = saved.elapsed;
+      setDistance(saved.distance);
+      gpsDistRef.current = saved.distance;
+      setSplits(saved.splits);
+      // lastSplitMark must be the absolute elapsed time at the last completed km —
+      // i.e. the cumulative sum of all split durations recorded so far.
+      lastSplitMark.current = saved.splits.reduce((a, b) => a + b, 0);
+      setWaypoints(saved.waypoints);
+      setPace(paces[saved.kind]);
+      setPhase(saved.phase);
+      setResumePrompt(false);
+    });
+  };
+
+  const handleDiscard = () => {
+    clearActiveRun();
+    setResumePrompt(false);
+  };
+
+  // ── Persist active run every 10 s (and on pause) ─────────────────────────
+  useEffect(() => {
+    if (phase !== "running" && phase !== "paused") return;
+    const now = Date.now();
+    if (phase === "paused" || now - lastPersistRef.current >= 10_000) {
+      lastPersistRef.current = now;
+      saveActiveRun({
+        kind,
+        phase,
+        elapsed,
+        distance,
+        splits,
+        waypoints,
+        savedAt: now,
+      });
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, elapsed]);
+
+  // ── GPS permission ───────────────────────────────────────────────────────
   useEffect(() => {
     if (Platform.OS === "web") { setGpsGranted(false); return; }
     Location.requestForegroundPermissionsAsync()
@@ -190,6 +259,7 @@ export default function RunPlayerScreen() {
   };
 
   const save = (aborted?: boolean) => {
+    clearActiveRun(); // session is done — drop the snapshot
     const distanceKm = Math.max(0, Number(distance.toFixed(2)));
     const durationMin = Math.max(1, Math.round(elapsed / 60));
     const avgPace = distanceKm > 0 ? Math.round(elapsed / distanceKm) : pace;
@@ -210,6 +280,43 @@ export default function RunPlayerScreen() {
 
   const bottomPad = (Platform.OS === "web" ? 40 : insets.bottom) + 24;
 
+  // ── Resume prompt (loading) ──────────────────────────────────────────────
+  if (resumePrompt === null) {
+    return (
+      <View style={{ flex: 1, backgroundColor: c.background, alignItems: "center", justifyContent: "center" }}>
+        <Stack.Screen options={{ title: "Lauf" }} />
+      </View>
+    );
+  }
+
+  // ── Resume prompt (decision) ─────────────────────────────────────────────
+  if (resumePrompt !== false) {
+    const mins = Math.round((Date.now() - resumePrompt.savedAt) / 60_000);
+    const ago = mins < 2 ? "gerade eben" : `vor ${mins} Minuten`;
+    return (
+      <View style={{ flex: 1, backgroundColor: c.background, padding: 24, justifyContent: "center" }}>
+        <Stack.Screen options={{ title: "Lauf fortsetzen?" }} />
+        <View style={[styles.resumeCard, { backgroundColor: c.ink, borderRadius: c.radiusLg }]}>
+          <Feather name="refresh-cw" size={28} color="#fff" />
+          <Text style={{ fontFamily: "Inter_700Bold", fontSize: 20, color: "#fff", marginTop: 14 }}>
+            Lauf fortsetzen?
+          </Text>
+          <Text style={{ fontFamily: "Inter_400Regular", fontSize: 14, color: "rgba(255,255,255,0.8)", marginTop: 8, lineHeight: 21 }}>
+            Du hast {ago} einen Lauf unterbrochen. Möchtest du dort weitermachen?
+          </Text>
+        </View>
+        <View style={{ height: 18 }} />
+        <Pressable onPress={handleResume} style={[styles.bigBtn, { backgroundColor: c.ink }]}>
+          <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: "#fff" }}>Weiterlaufen</Text>
+        </Pressable>
+        <Pressable onPress={handleDiscard} style={{ alignItems: "center", paddingVertical: 16 }}>
+          <Text style={{ fontFamily: "Inter_500Medium", fontSize: 14, color: c.tertiary }}>Verwerfen & neu starten</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
+  // ── Ready ────────────────────────────────────────────────────────────────
   if (phase === "ready") {
     return (
       <View style={{ flex: 1, backgroundColor: c.background }}>
@@ -290,6 +397,7 @@ export default function RunPlayerScreen() {
     );
   }
 
+  // ── Finish ───────────────────────────────────────────────────────────────
   if (phase === "finish") {
     const svgData = computeSvgPoints(waypoints);
     return (
@@ -330,6 +438,7 @@ export default function RunPlayerScreen() {
     );
   }
 
+  // ── Active run (running / paused) ────────────────────────────────────────
   const svgLive = computeSvgPoints(waypoints);
 
   return (
@@ -451,4 +560,6 @@ const styles = StyleSheet.create({
   bigClock: { fontFamily: "Inter_700Bold", fontSize: 64, textAlign: "center", letterSpacing: -2, marginTop: 24, fontVariant: ["tabular-nums"] },
   ctrl: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 16, borderRadius: 16, borderWidth: 1 },
   scaleChip: { width: 44, height: 44, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, alignItems: "center", justifyContent: "center" },
+  resumeCard: { padding: 22 },
+  bigBtn: { alignItems: "center", paddingVertical: 18, borderRadius: 16 },
 });

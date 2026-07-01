@@ -1,16 +1,21 @@
 // Lightweight in-memory handoff for an in-progress Move session.
 //
 // The Workout Builder / templates set a pending workout, then navigate to the
-// Workout Player which reads it once on mount. Nothing here needs to persist —
-// a half-finished workout is intentionally ephemeral — so this stays out of the
-// AsyncStorage-backed FoodLoop context to avoid re-render churn.
+// Workout Player which reads it once on mount. The pending workout is also
+// written to AsyncStorage so it survives app reloads — the player reads from
+// AsyncStorage as a fallback when the in-memory value is null.
 
 import { BuiltWorkout } from "./moveEngine";
+import {
+  clearPendingWorkout as asyncClear,
+  savePendingWorkout,
+} from "./activeSessionStore";
 
 let pendingWorkout: BuiltWorkout | null = null;
 
 export function setPendingWorkout(w: BuiltWorkout) {
   pendingWorkout = w;
+  savePendingWorkout(w); // fire-and-forget; survives reload
 }
 
 export function getPendingWorkout(): BuiltWorkout | null {
@@ -19,4 +24,5 @@ export function getPendingWorkout(): BuiltWorkout | null {
 
 export function clearPendingWorkout() {
   pendingWorkout = null;
+  asyncClear(); // fire-and-forget
 }

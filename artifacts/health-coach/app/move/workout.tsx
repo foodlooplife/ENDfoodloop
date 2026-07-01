@@ -9,6 +9,13 @@ import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { BuiltWorkout, fmtClock } from "@/lib/moveEngine";
 import { clearPendingWorkout, getPendingWorkout } from "@/lib/moveStore";
+import {
+  PersistedBlockState,
+  clearActiveWorkout,
+  loadActiveWorkout,
+  loadPendingWorkout,
+  saveActiveWorkout,
+} from "@/lib/activeSessionStore";
 import { exerciseProvider } from "@/lib/providers";
 import { ExerciseSet } from "@/lib/types";
 
@@ -56,13 +63,22 @@ function toBlockState(w: BuiltWorkout): BlockState[] {
   });
 }
 
+function fromPersistedBlocks(pb: PersistedBlockState[]): BlockState[] {
+  return pb as BlockState[];
+}
+
 export default function WorkoutPlayerScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const { logWorkoutSession } = useFoodLoop();
 
-  const workout = useMemo(() => getPendingWorkout(), []);
-  const [blocks, setBlocks] = useState<BlockState[]>(() => (workout ? toBlockState(workout) : []));
+  // workout may come from in-memory store (same-session nav) or AsyncStorage (after reload)
+  const inMemoryWorkout = useMemo(() => getPendingWorkout(), []);
+
+  const [workout, setWorkout] = useState<BuiltWorkout | null>(inMemoryWorkout);
+  const [blocks, setBlocks] = useState<BlockState[]>(() =>
+    inMemoryWorkout ? toBlockState(inMemoryWorkout) : [],
+  );
   const [current, setCurrent] = useState(0);
   const [phase, setPhase] = useState<"play" | "finish">("play");
   const [sessionRpe, setSessionRpe] = useState(7);
@@ -76,6 +92,88 @@ export default function WorkoutPlayerScreen() {
   const [rest, setRest] = useState(0);
   const restTimer = useRef<ReturnType<typeof setInterval> | null>(null);
 
+  // Resume prompt: null = not yet checked, false = no saved session, object = pending decision
+  const [resumePrompt, setResumePrompt] = useState<{ savedAt: number } | null | false>(
+    inMemoryWorkout ? false : null, // if we already have an in-memory workout, skip check
+  );
+  const mountChecked = useRef(false);
+
+  // Persist throttle
+  const lastPersistRef = useRef(0);
+
+  // ── On mount: check for saved session (and fallback pending workout) ───────
+  useEffect(() => {
+    if (mountChecked.current) return;
+    mountChecked.current = true;
+
+    // If we already have an in-memory workout (same-session nav), skip resume check
+    if (inMemoryWorkout) return;
+
+    loadActiveWorkout().then(async (saved) => {
+      if (saved) {
+        const ageH = (Date.now() - saved.savedAt) / 3_600_000;
+        if (ageH <= 24) {
+          setResumePrompt({ savedAt: saved.savedAt });
+          return;
+        }
+        await clearActiveWorkout();
+      }
+
+      // No saved session — check if there's a persisted pending workout from a reload
+      const pending = await loadPendingWorkout();
+      if (pending) {
+        setWorkout(pending);
+        setBlocks(toBlockState(pending));
+      }
+      setResumePrompt(false);
+    });
+  }, [inMemoryWorkout]);
+
+  const handleResume = () => {
+    loadActiveWorkout().then((saved) => {
+      if (!saved) { setResumePrompt(false); return; }
+      setWorkout(saved.workout);
+      setBlocks(fromPersistedBlocks(saved.blocks));
+      setCurrent(saved.current);
+      setElapsed(saved.elapsed);
+      setResumePrompt(false);
+    });
+  };
+
+  const handleDiscard = () => {
+    clearActiveWorkout();
+    // After discarding, try to fall back to the pending workout
+    loadPendingWorkout().then((pending) => {
+      if (pending) {
+        setWorkout(pending);
+        setBlocks(toBlockState(pending));
+      }
+      setResumePrompt(false);
+    });
+  };
+
+  // ── Persist on meaningful state changes (throttled to every 5 s) ─────────
+  useEffect(() => {
+    if (!workout || phase !== "play" || resumePrompt !== false) return;
+    const now = Date.now();
+    if (now - lastPersistRef.current < 5_000) return;
+    lastPersistRef.current = now;
+    saveActiveWorkout({ workout, blocks, current, elapsed, savedAt: now });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [blocks, current, elapsed]);
+
+  // Also persist immediately on pause/phase changes
+  useEffect(() => {
+    if (!workout || resumePrompt !== false) return;
+    if (phase === "play") {
+      const now = Date.now();
+      lastPersistRef.current = now;
+      saveActiveWorkout({ workout, blocks, current, elapsed, savedAt: now });
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase]);
+
+  // ── Session clock ─────────────────────────────────────────────────────────
   useEffect(() => {
     if (phase === "play") {
       clock.current = setInterval(() => setElapsed((e) => e + 1), 1000);
@@ -85,6 +183,7 @@ export default function WorkoutPlayerScreen() {
     };
   }, [phase]);
 
+  // ── Rest timer ────────────────────────────────────────────────────────────
   useEffect(() => {
     if (rest > 0) {
       restTimer.current = setInterval(() => {
@@ -102,6 +201,42 @@ export default function WorkoutPlayerScreen() {
     };
   }, [rest > 0]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ── Loading / resume prompt ───────────────────────────────────────────────
+  if (resumePrompt === null) {
+    return (
+      <View style={{ flex: 1, backgroundColor: c.background, alignItems: "center", justifyContent: "center" }}>
+        <Stack.Screen options={{ title: "Workout" }} />
+      </View>
+    );
+  }
+
+  if (resumePrompt !== false) {
+    const mins = Math.round((Date.now() - resumePrompt.savedAt) / 60_000);
+    const ago = mins < 2 ? "gerade eben" : `vor ${mins} Minuten`;
+    return (
+      <View style={{ flex: 1, backgroundColor: c.background, padding: 24, justifyContent: "center" }}>
+        <Stack.Screen options={{ title: "Workout fortsetzen?" }} />
+        <View style={[styles.resumeCard, { backgroundColor: c.ink, borderRadius: c.radiusLg }]}>
+          <Feather name="refresh-cw" size={28} color="#fff" />
+          <Text style={{ fontFamily: "Inter_700Bold", fontSize: 20, color: "#fff", marginTop: 14 }}>
+            Workout fortsetzen?
+          </Text>
+          <Text style={{ fontFamily: "Inter_400Regular", fontSize: 14, color: "rgba(255,255,255,0.8)", marginTop: 8, lineHeight: 21 }}>
+            Du hast {ago} ein Workout unterbrochen. Möchtest du dort weitermachen?
+          </Text>
+        </View>
+        <View style={{ height: 18 }} />
+        <Pressable onPress={handleResume} style={[styles.bigBtn, { backgroundColor: c.ink }]}>
+          <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: "#fff" }}>Weitermachen</Text>
+        </Pressable>
+        <Pressable onPress={handleDiscard} style={{ alignItems: "center", paddingVertical: 16 }}>
+          <Text style={{ fontFamily: "Inter_500Medium", fontSize: 14, color: c.tertiary }}>Verwerfen & neu starten</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
+  // ── No workout available ──────────────────────────────────────────────────
   if (!workout) {
     return (
       <View style={{ flex: 1, backgroundColor: c.background, alignItems: "center", justifyContent: "center", padding: 24 }}>
@@ -134,7 +269,6 @@ export default function WorkoutPlayerScreen() {
     if (willBeDone) setRest(restSecForBlock);
   };
 
-  // Adjust weight of not-yet-done sets in the current block.
   const adjustLoad = (factor: number, label: string) => {
     tapFeedback();
     setBlocks((prev) =>
@@ -200,6 +334,8 @@ export default function WorkoutPlayerScreen() {
     );
 
   const save = (abortReason?: string) => {
+    clearActiveWorkout(); // drop snapshot — session is complete
+    clearPendingWorkout(); // also clear the handoff (in-memory + AsyncStorage)
     const sets = collectSets();
     const ex = (id: string) => exerciseProvider.get(id);
     const load = Math.round(sets.reduce((sum, s) => sum + (ex(s.exerciseId)?.loadPerSet ?? 8), 0));
@@ -213,14 +349,13 @@ export default function WorkoutPlayerScreen() {
       rpe: sessionRpe,
       abortedReason: abortReason,
     });
-    clearPendingWorkout();
     router.back();
   };
 
   const bottomPad = (Platform.OS === "web" ? 40 : insets.bottom) + 24;
   const doneCount = blocks.reduce((n, b) => n + (b.sets.every((s) => s.done) ? 1 : 0), 0);
 
-  // ---------- PAIN ABORT CONFIRM ----------
+  // ── Pain abort confirm ────────────────────────────────────────────────────
   if (confirmPain) {
     return (
       <View style={{ flex: 1, backgroundColor: c.background, padding: 24, justifyContent: "center" }}>
@@ -244,7 +379,7 @@ export default function WorkoutPlayerScreen() {
     );
   }
 
-  // ---------- FINISH ----------
+  // ── Finish ────────────────────────────────────────────────────────────────
   if (phase === "finish") {
     const sets = collectSets();
     return (
@@ -280,7 +415,7 @@ export default function WorkoutPlayerScreen() {
     );
   }
 
-  // ---------- PLAYER ----------
+  // ── Player ────────────────────────────────────────────────────────────────
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
       <Stack.Screen options={{ title: workout.title, headerBackVisible: false }} />
@@ -418,4 +553,5 @@ const styles = StyleSheet.create({
   scaleChip: { width: 44, height: 44, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, alignItems: "center", justifyContent: "center" },
   painCard: { padding: 22 },
   bigBtn: { alignItems: "center", paddingVertical: 18, borderRadius: 16 },
+  resumeCard: { padding: 22 },
 });
