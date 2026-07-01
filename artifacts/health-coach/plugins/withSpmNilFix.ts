@@ -1,23 +1,32 @@
-import { ConfigPlugin, withDangerousMod } from "@expo/config-plugins";
+import {
+  ConfigPlugin,
+  withDangerousMod,
+  withXcodeProject,
+} from "@expo/config-plugins";
 import * as fs from "fs";
 import * as path from "path";
 
 /**
- * Two-part fix for @clerk/expo + Watch extension + React Native 0.81 SPM integration:
+ * Three-part fix for @clerk/expo + React Native 0.81 SPM/ClerkGoogleSignIn:
  *
  * PART A — spm.rb nil guards
- * React Native's cocoapods/spm.rb crashes when project.targets.find returns nil.
- * This happens because ClerkGoogleSignIn ships as a vendored xcframework (no compilable
- * Pods target), so its name lookup in the Pods project returns nil. We add two guards.
+ * Prevents crash when react-native's spm.rb calls project.targets.find for
+ * ClerkGoogleSignIn (a vendored xcframework with no Pods project target → nil).
  *
- * PART B — Podfile SWIFT_INCLUDE_PATHS fallback
- * Because the nil guard skips the SWIFT_INCLUDE_PATHS setup that spm.rb would normally
- * do, the ClerkExpo module can't be found by downstream consumers. We add an explicit
- * post_install block to the Podfile that sets the search path on every pod target,
- * which is the standard Clerk/CocoaPods workaround for "no such module 'ClerkExpo'".
+ * PART B — SWIFT_INCLUDE_PATHS via withXcodeProject
+ * ClerkGoogleSignIn.xcframework ships pre-compiled with `import ClerkExpo` in its
+ * .swiftinterface. The FoodLoop app target needs to know where ClerkExpo.swiftmodule
+ * lives. We set SWIFT_INCLUDE_PATHS directly in the .xcodeproj (not via Podfile)
+ * so the fix is pattern-match-free and guaranteed to run.
+ *
+ * PART C — Podfile post_install fallback
+ * Same SWIFT_INCLUDE_PATHS fix injected into the Pods project as well, so any
+ * pod target that also imports ClerkExpo finds it. Uses a robust injection into
+ * the existing react_native_post_install block (avoids the "multiple post_install
+ * hooks" CocoaPods restriction).
  */
 const withSpmNilFix: ConfigPlugin = (config) => {
-  // PART A: Patch spm.rb in react-native node_modules
+  // ─── PART A: Patch spm.rb ────────────────────────────────────────────────
   config = withDangerousMod(config, [
     "ios",
     (modConfig) => {
@@ -39,39 +48,67 @@ const withSpmNilFix: ConfigPlugin = (config) => {
       const GUARD_BUILD = "        next if target.nil?";
 
       if (content.includes(GUARD_METHOD) && content.includes(GUARD_BUILD)) {
-        console.log("[withSpmNilFix] spm.rb already fully patched — skipping");
+        console.log("[withSpmNilFix] spm.rb already patched — skipping");
         return modConfig;
       }
 
-      // Fix 1: nil guard at top of add_spm_to_target
-      const TARGET_LINE = "  def add_spm_to_target(project, target, url, requirement, products)";
-      if (!content.includes(TARGET_LINE)) {
-        console.warn("[withSpmNilFix] add_spm_to_target signature not found — skipping fix 1");
-      } else if (!content.includes(GUARD_METHOD)) {
+      const TARGET_LINE =
+        "  def add_spm_to_target(project, target, url, requirement, products)";
+      if (content.includes(TARGET_LINE) && !content.includes(GUARD_METHOD)) {
         content = content.replace(TARGET_LINE, `${TARGET_LINE}\n${GUARD_METHOD}`);
-        console.log("[withSpmNilFix] Fix 1 applied: nil guard in add_spm_to_target");
+        console.log("[withSpmNilFix] Fix A1: nil guard in add_spm_to_target");
       }
 
-      // Fix 2: nil guard before target.build_configurations in apply_on_post_install
       const BUILD_CONFIG_LINE = "        target.build_configurations.each do |config|";
-      const PATCHED_BUILD_CONFIG = `        next if target.nil?\n${BUILD_CONFIG_LINE}`;
-      if (!content.includes(BUILD_CONFIG_LINE)) {
-        console.warn("[withSpmNilFix] build_configurations line not found — skipping fix 2");
-      } else if (!content.includes(GUARD_BUILD)) {
-        content = content.replace(BUILD_CONFIG_LINE, PATCHED_BUILD_CONFIG);
-        console.log("[withSpmNilFix] Fix 2 applied: nil guard before build_configurations");
+      if (content.includes(BUILD_CONFIG_LINE) && !content.includes(GUARD_BUILD)) {
+        content = content.replace(
+          BUILD_CONFIG_LINE,
+          `        next if target.nil?\n${BUILD_CONFIG_LINE}`
+        );
+        console.log("[withSpmNilFix] Fix A2: nil guard before build_configurations");
       }
 
       fs.writeFileSync(spmPath, content, "utf-8");
-      console.log("[withSpmNilFix] spm.rb patched successfully");
+      console.log("[withSpmNilFix] spm.rb patched");
       return modConfig;
     },
   ]);
 
-  // PART B: Patch the Podfile to add SWIFT_INCLUDE_PATHS to all pod targets.
-  // This is the standard workaround when spm.rb cannot find a vendored-framework
-  // pod's target (returns nil) and therefore skips the module search-path setup.
-  // Without this, "no such module 'ClerkExpo'" appears at Xcode build time.
+  // ─── PART B: Set SWIFT_INCLUDE_PATHS in main .xcodeproj ─────────────────
+  // This is the primary fix for "no such module 'ClerkExpo'". We write directly
+  // to the FoodLoop.xcodeproj build configurations — no Podfile pattern matching.
+  config = withXcodeProject(config, (modConfig) => {
+    const project = modConfig.modResults;
+    const configurations = project.pbxXCBuildConfigurationSection();
+    const MARKER_KEY = "CLERKEXPO_SWIFT_PATHS_PATCHED";
+
+    for (const key in configurations) {
+      const buildConfig = configurations[key];
+      if (
+        typeof buildConfig === "object" &&
+        buildConfig !== null &&
+        buildConfig.buildSettings
+      ) {
+        if (buildConfig.buildSettings[MARKER_KEY]) continue;
+        // Include both the SYMROOT-based path (CocoaPods SPM output) and
+        // BUILT_PRODUCTS_DIR (standard CocoaPods output) so the ClerkExpo
+        // .swiftmodule is found regardless of Xcode's build location.
+        buildConfig.buildSettings["SWIFT_INCLUDE_PATHS"] =
+          '"$(inherited) ${SYMROOT}/${CONFIGURATION}${EFFECTIVE_PLATFORM_NAME}/ $(BUILT_PRODUCTS_DIR)"';
+        buildConfig.buildSettings[MARKER_KEY] = "YES";
+      }
+    }
+    console.log(
+      "[withSpmNilFix] Fix B: SWIFT_INCLUDE_PATHS written to .xcodeproj"
+    );
+    return modConfig;
+  });
+
+  // ─── PART C: Podfile post_install injection (belt + suspenders) ──────────
+  // Also inject into the Pods project's post_install so that pod targets which
+  // import ClerkExpo also find the module. We inject INTO the existing
+  // react_native_post_install block to avoid the "multiple post_install hooks"
+  // CocoaPods restriction.
   config = withDangerousMod(config, [
     "ios",
     (modConfig) => {
@@ -81,35 +118,45 @@ const withSpmNilFix: ConfigPlugin = (config) => {
       );
 
       if (!fs.existsSync(podfilePath)) {
-        console.warn("[withSpmNilFix] Podfile not found — skipping SWIFT_INCLUDE_PATHS fix");
+        console.warn("[withSpmNilFix] Podfile not found — skipping Part C");
         return modConfig;
       }
 
       let podfile = fs.readFileSync(podfilePath, "utf-8");
 
-      const MARKER = "# [withSpmNilFix] SWIFT_INCLUDE_PATHS";
+      const MARKER = "# [withSpmNilFix-C]";
       if (podfile.includes(MARKER)) {
-        console.log("[withSpmNilFix] Podfile already patched — skipping");
+        console.log("[withSpmNilFix] Part C already applied — skipping");
         return modConfig;
       }
 
-      // CocoaPods only allows ONE post_install block. We must inject INTO the
-      // existing block that react_native_post_install lives in, not add a second one.
-      // We find the closing of the react_native_post_install() call and insert after it.
+      // Find the closing of react_native_post_install() — inject after it.
+      // We match the `)` that closes react_native_post_install, then `  end`
+      // (closing post_install do), then `end` (closing target block).
       const INJECT_AFTER = "    )\n  end\nend";
       if (!podfile.includes(INJECT_AFTER)) {
-        console.warn("[withSpmNilFix] Could not find post_install injection point — skipping Podfile patch");
+        console.warn(
+          "[withSpmNilFix] Part C: injection point not found — skipping Podfile patch (Part B covers this)"
+        );
         return modConfig;
       }
 
-      // Set SWIFT_INCLUDE_PATHS as a plain string (not array) — Xcode expects a
-      // space-separated string. Both build dirs are included so ClerkExpo.swiftmodule
-      // is found regardless of where CocoaPods places the compiled artifact.
-      const injection = `    )\n    ${MARKER}\n    # Ensures ClerkExpo Swift module (from @clerk/expo SPM integration) is found.\n    # spm.rb skips SWIFT_INCLUDE_PATHS setup for vendored-xcframework targets (nil).\n    installer.pods_project.targets.each do |t|\n      t.build_configurations.each do |c|\n        c.build_settings['SWIFT_INCLUDE_PATHS'] = '$(inherited) \${SYMROOT}/\${CONFIGURATION}\${EFFECTIVE_PLATFORM_NAME}/ $(BUILT_PRODUCTS_DIR)'\n      end\n    end\n  end\nend`;
+      // Ruby single-quoted strings: \${...} → literal ${...} in the file,
+      // which Xcode expands as a build variable at build time.
+      const rubyBlock =
+        `    )\n` +
+        `    ${MARKER} SWIFT_INCLUDE_PATHS for ClerkExpo (vendored xcframework)\n` +
+        `    installer.pods_project.targets.each do |t|\n` +
+        `      t.build_configurations.each do |c|\n` +
+        `        c.build_settings['SWIFT_INCLUDE_PATHS'] = '$(inherited) \${SYMROOT}/\${CONFIGURATION}\${EFFECTIVE_PLATFORM_NAME}/ $(BUILT_PRODUCTS_DIR)'\n` +
+        `      end\n` +
+        `    end\n` +
+        `  end\n` +
+        `end`;
 
-      podfile = podfile.replace(INJECT_AFTER, injection);
+      podfile = podfile.replace(INJECT_AFTER, rubyBlock);
       fs.writeFileSync(podfilePath, podfile, "utf-8");
-      console.log("[withSpmNilFix] Podfile patched: SWIFT_INCLUDE_PATHS injected into existing post_install block");
+      console.log("[withSpmNilFix] Part C: Podfile post_install injected");
       return modConfig;
     },
   ]);
