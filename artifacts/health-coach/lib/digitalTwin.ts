@@ -394,6 +394,8 @@ export interface SimulationResult {
   icon: string;
   scoreDelta: number;
   pillarDeltas: Record<PillarKey, number>;
+  /** Projected biological age delta in years (negative = younger). */
+  bioAgeDelta: number;
   description: string;
   disclaimer: string;
 }
@@ -494,6 +496,48 @@ function recoveryEvidence(prior: DayMetrics[]): { nDays: number; hrvDelta: numbe
   return { nDays: afterRest.length, hrvDelta: round(restHrv - hardHrv, 1) };
 }
 
+/**
+ * Projects a biological age delta (years, negative = younger) for a given
+ * simulation scenario. Coefficients are derived from the four biological-age
+ * factor weights (hrv 30%, sleep 25%, movement 25%, nutrition 20%) and
+ * MAX_DELTA=10, scaled for a 30-day sustained-change window.
+ *
+ * Empirical tuning: a realistic pillar delta of 5–15 pts → 0.3–1.5 yr saving.
+ */
+function scenarioBioAgeDelta(
+  scenario: SimulationScenario,
+  pillarDeltas: Record<PillarKey, number>,
+): number {
+  const r = pillarDeltas.recover;
+  const m = pillarDeltas.move;
+  const f = pillarDeltas.fuel;
+  const mi = pillarDeltas.mind;
+  let delta: number;
+  switch (scenario) {
+    case "better_sleep":
+      delta = -(r * 0.075 + mi * 0.015);
+      break;
+    case "more_zone2":
+      delta = -(m * 0.065 + r * 0.020);
+      break;
+    case "less_stress":
+      delta = -(mi * 0.070 + r * 0.025);
+      break;
+    case "more_protein":
+      delta = -(f * 0.055 + m * 0.025);
+      break;
+    case "more_recovery":
+      delta = -(r * 0.085 + mi * 0.010);
+      break;
+    case "longevity_routine":
+      delta = -(r * 0.050 + m * 0.040 + f * 0.030 + mi * 0.030);
+      break;
+    default:
+      delta = -(r * 0.050);
+  }
+  return round(delta, 1);
+}
+
 export function computeSimulation(
   scenario: SimulationScenario,
   score: ScoreResult,
@@ -525,7 +569,7 @@ export function computeSimulation(
   const GENERIC_DISCLAIMER =
     "Basierend auf deinen bisherigen Daten könnte diese Änderung deinen Score positiv beeinflussen — individuelle Effekte variieren.";
 
-  const SCENARIOS: Record<SimulationScenario, Omit<SimulationResult, "scenario">> = {
+  const SCENARIOS: Record<SimulationScenario, Omit<SimulationResult, "scenario" | "bioAgeDelta">> = {
     better_sleep: {
       label: "Besser schlafen +30 Min",
       icon: "moon",
@@ -629,7 +673,12 @@ export function computeSimulation(
     },
   };
 
-  return { scenario, ...SCENARIOS[scenario] };
+  const base = SCENARIOS[scenario];
+  return {
+    scenario,
+    ...base,
+    bioAgeDelta: scenarioBioAgeDelta(scenario, base.pillarDeltas),
+  };
 }
 
 // ────────────────────────────────────────────────────────────────────────────

@@ -2137,11 +2137,61 @@ function SimulationsTab() {
                     fontSize: 13.5,
                     color: "rgba(255,255,255,0.85)",
                     lineHeight: 20,
-                    marginBottom: 16,
+                    marginBottom: 14,
                   }}
                 >
                   {sim.description}
                 </Text>
+
+                {/* Biological age delta row */}
+                {sim.bioAgeDelta < 0 && (
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      backgroundColor: "rgba(255,255,255,0.10)",
+                      borderRadius: 12,
+                      paddingHorizontal: 14,
+                      paddingVertical: 10,
+                      marginBottom: 14,
+                      gap: 10,
+                    }}
+                  >
+                    <Feather name="clock" size={14} color="rgba(255,255,255,0.75)" />
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        style={{
+                          fontFamily: "Inter_500Medium",
+                          fontSize: 11,
+                          color: "rgba(255,255,255,0.55)",
+                          letterSpacing: 0.3,
+                          textTransform: "uppercase",
+                          marginBottom: 1,
+                        }}
+                      >
+                        Biol. Alter (30 Tage)
+                      </Text>
+                      <Text
+                        style={{
+                          fontFamily: "Inter_700Bold",
+                          fontSize: 13.5,
+                          color: "#fff",
+                        }}
+                      >
+                        {Math.abs(sim.bioAgeDelta).toFixed(1)} Jahre jünger
+                      </Text>
+                    </View>
+                    <Text
+                      style={{
+                        fontFamily: "Inter_700Bold",
+                        fontSize: 15,
+                        color: "#fff",
+                      }}
+                    >
+                      −{Math.abs(sim.bioAgeDelta).toFixed(1)}
+                    </Text>
+                  </View>
+                )}
 
                 {/* Per-pillar deltas */}
                 {(["recover", "move", "fuel", "mind"] as PillarKey[]).map((pk) => {
