@@ -1,7 +1,9 @@
 import { Feather } from "@expo/vector-icons";
+import * as Sharing from "expo-sharing";
 import { router, useLocalSearchParams } from "expo-router";
-import React, { useCallback, useMemo } from "react";
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import {
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -11,12 +13,16 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { captureRef } from "react-native-view-shot";
 
 import { Badge, Card, SectionHeader, tapFeedback, withAlpha } from "@/components/ui";
+import { ShareCardView } from "@/components/ShareCardView";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
-import { challengeFeed, challengeStatus } from "@/lib/community";
+import { challengeFeed, challengeStatus, challengeTargetDays } from "@/lib/community";
 import { demoChallenges } from "@/lib/demoData";
+import type { ChallengeShareData } from "@/lib/shareCard";
+import { challengeShareText } from "@/lib/shareCard";
 import type { PillarKey } from "@/lib/types";
 
 const PILLAR_ICON: Record<PillarKey, React.ComponentProps<typeof Feather>["name"]> = {
@@ -64,22 +70,43 @@ export default function ChallengeDetailScreen() {
   const dates = challengeCheckins.filter((x) => x.challengeId === challenge.id).map((x) => x.date);
   const st = challengeStatus(challenge, dates, joined, today.date);
   const feed = challengeFeed(challenge, 5);
+  const targetDays = challengeTargetDays(challenge);
 
-  const handleShare = useCallback(async () => {
-    tapFeedback();
-    const msg = joined
-      ? `Ich bin bei der "${challenge.title}" Challenge in FoodLoop!\n` +
-        `${st.daysLogged}/${st.targetDays} Tage — noch ${st.remainingDays} Tag${st.remainingDays === 1 ? "" : "e"}.\n` +
-        `https://foodloop.life`
-      : `Schau dir die "${challenge.title}" Challenge in FoodLoop an!\n` +
-        `${challenge.participants.toLocaleString("de-DE")} Leute sind bereits dabei.\n` +
-        `https://foodloop.life`;
-    if (Platform.OS === "web") {
-      try { await navigator.clipboard.writeText(msg); } catch { /* noop */ }
-    } else {
-      try { await Share.share({ message: msg, title: challenge.title }); } catch { /* cancelled */ }
+  const shareCardRef = useRef<View>(null);
+  const [showShareModal, setShowShareModal] = useState(false);
+
+  const shareData = useMemo<ChallengeShareData>(() => ({
+    kind: "challenge",
+    title: challenge.title,
+    pillar: challenge.pillar,
+    progress: joined ? Math.round((st.daysLogged / Math.max(1, st.targetDays)) * 100) : 0,
+    daysLogged: st.daysLogged,
+    targetDays: targetDays,
+    remainingDays: st.remainingDays,
+  }), [challenge, joined, st, targetDays]);
+
+  const doShareImage = useCallback(async () => {
+    try {
+      if (Platform.OS !== "web" && shareCardRef.current) {
+        const uri = await captureRef(shareCardRef, { format: "png", quality: 1 });
+        const canShare = await Sharing.isAvailableAsync();
+        if (canShare) {
+          await Sharing.shareAsync(uri, { mimeType: "image/png", dialogTitle: "Challenge teilen", UTI: "public.png" });
+          setShowShareModal(false);
+          return;
+        }
+      }
+      await Share.share({ message: challengeShareText(shareData), title: challenge.title });
+      setShowShareModal(false);
+    } catch {
+      setShowShareModal(false);
     }
-  }, [challenge, joined, st]);
+  }, [shareData, challenge.title]);
+
+  const handleShare = useCallback(() => {
+    tapFeedback();
+    setShowShareModal(true);
+  }, []);
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
@@ -266,6 +293,57 @@ export default function ChallengeDetailScreen() {
           </Text>
         </Pressable>
       </ScrollView>
+
+      {/* Challenge Share Modal */}
+      <Modal
+        visible={showShareModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowShareModal(false)}
+      >
+        <Pressable
+          style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "flex-end" }}
+          onPress={() => setShowShareModal(false)}
+        >
+          <Pressable
+            onPress={(e) => e.stopPropagation()}
+            style={{
+              backgroundColor: c.background,
+              borderTopLeftRadius: 28,
+              borderTopRightRadius: 28,
+              padding: 24,
+              paddingBottom: insets.bottom + 24,
+              alignItems: "center",
+              gap: 20,
+            }}
+          >
+            <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: c.border }} />
+            <Text style={{ fontFamily: "Inter_700Bold", fontSize: 18, color: c.ink, letterSpacing: -0.3 }}>
+              Challenge teilen
+            </Text>
+            <ShareCardView ref={shareCardRef} data={shareData} />
+            <Pressable
+              onPress={doShareImage}
+              style={({ pressed }) => ({
+                backgroundColor: c.ink,
+                borderRadius: 999,
+                paddingVertical: 14,
+                paddingHorizontal: 48,
+                opacity: pressed ? 0.8 : 1,
+              })}
+            >
+              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: "#fff" }}>
+                Teilen
+              </Text>
+            </Pressable>
+            <Pressable onPress={() => setShowShareModal(false)} hitSlop={8}>
+              <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.tertiary }}>
+                Abbrechen
+              </Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }

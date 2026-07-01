@@ -1,6 +1,9 @@
+import { useAuth } from "@clerk/expo";
 import { useEffect, useState } from "react";
 
 import type { PillarKey } from "@/lib/types";
+
+const API_BASE = (process.env["EXPO_PUBLIC_API_BASE_URL"] ?? "").replace(/\/$/, "");
 
 export type PulseEntry = {
   pillar: PillarKey;
@@ -44,18 +47,34 @@ function seededFallback(): WeeklyPulse {
 
 export function useWeeklyPulse(): WeeklyPulse {
   const [data, setData] = useState<WeeklyPulse>(seededFallback);
+  const { getToken } = useAuth();
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/community/weekly-pulse")
-      .then((r) => r.ok ? r.json() : null)
-      .then((json) => {
-        if (cancelled || !json?.pillars?.length) return;
-        setData(json as WeeklyPulse);
-      })
-      .catch(() => {});
+    (async () => {
+      try {
+        const token = await getToken().catch(() => null);
+        const headers: Record<string, string> = {};
+        if (token) headers["Authorization"] = `Bearer ${token}`;
+        const r = await fetch(`${API_BASE}/api/community/weekly-pulse`, { headers });
+        if (!r.ok) return;
+        const json: unknown = await r.json();
+        if (
+          !cancelled &&
+          json !== null &&
+          typeof json === "object" &&
+          "pillars" in json &&
+          Array.isArray((json as { pillars: unknown }).pillars) &&
+          (json as { pillars: unknown[] }).pillars.length > 0
+        ) {
+          setData(json as WeeklyPulse);
+        }
+      } catch {
+        // keep seeded fallback
+      }
+    })();
     return () => { cancelled = true; };
-  }, []);
+  }, [getToken]);
 
   return data;
 }

@@ -4,8 +4,8 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { tapFeedback, withAlpha } from "@/components/ui";
 import { useColors } from "@/hooks/useColors";
+import { useSocialProofCount } from "@/hooks/useSocialProofCount";
 import { PILLAR_META } from "@/lib/scoreEngine";
-import { localSocialProofCount } from "@/lib/shareCard";
 import {
   EvidenceTier,
   PillarKey,
@@ -260,6 +260,18 @@ export function RecommendationCard({
   );
 }
 
+/** Fetches + renders the social proof count for a product (API + local fallback). */
+function ProductSocialProof({ productId }: { productId: string }) {
+  const c = useColors();
+  const count = useSocialProofCount(productId);
+  if (count < 5) return null;
+  return (
+    <Text style={[styles.rowSocialProof, { color: c.tertiary }]} numberOfLines={1}>
+      {count} FoodLoop-User aktiv
+    </Text>
+  );
+}
+
 /** A compact catalog row used inside category sections. */
 export function ProductRow({
   product,
@@ -309,14 +321,7 @@ export function ProductRow({
         >
           {disabled ? "Kommt später" : product.blurb}
         </Text>
-        {(() => {
-          const proofCount = disabled ? 0 : localSocialProofCount(product.id);
-          return proofCount >= 5 ? (
-            <Text style={[styles.rowSocialProof, { color: c.tertiary }]} numberOfLines={1}>
-              {proofCount} FoodLoop-User aktiv
-            </Text>
-          ) : null;
-        })()}
+        {!disabled ? <ProductSocialProof productId={product.id} /> : null}
         {product.partnerId ? (
           <Pressable
             onPress={() => {

@@ -1,8 +1,11 @@
 import { Feather } from "@expo/vector-icons";
+import { captureRef } from "react-native-view-shot";
+import * as Sharing from "expo-sharing";
 import { router } from "expo-router";
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import {
   Alert,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -15,9 +18,12 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Badge, Card, SectionHeader, tapFeedback, withAlpha } from "@/components/ui";
+import { ShareCardView } from "@/components/ShareCardView";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { useWeeklyPulse } from "@/hooks/useWeeklyPulse";
+import type { ChallengeShareData, ScoreShareData } from "@/lib/shareCard";
+import { challengeShareText, scoreShareText } from "@/lib/shareCard";
 import {
   buildLeaderboard,
   challengeStatus,
@@ -83,6 +89,13 @@ export default function CommunityScreen() {
 
   const [reportFor, setReportFor] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+
+  // ── Share state ────────────────────────────────────────────────────────────
+  const challengeShareCardRef = useRef<View>(null);
+  const streakShareCardRef = useRef<View>(null);
+  const [showChallengeShare, setShowChallengeShare] = useState(false);
+  const [challengeShareData, setChallengeShareData] = useState<ChallengeShareData | null>(null);
+  const [showStreakShare, setShowStreakShare] = useState(false);
 
   // Invite flow state
   const [showInvite, setShowInvite] = useState(false);
@@ -262,20 +275,7 @@ export default function CommunityScreen() {
         {/* Streak milestone share prompt */}
         {rpi.streak >= 7 ? (
           <Pressable
-            onPress={async () => {
-              tapFeedback();
-              const milestones = [30, 14, 7];
-              const reached = milestones.find((m) => rpi.streak >= m) ?? 7;
-              const msg =
-                `${rpi.streak} Tage Serie in FoodLoop! ` +
-                `${reached}-Tage-Meilenstein erreicht 🔥\n` +
-                `Mein Gesundheits-Score: ${rpi.rpi} RPI · https://foodloop.life`;
-              if (Platform.OS === "web") {
-                try { await navigator.clipboard.writeText(msg); setToast("Text kopiert!"); } catch { setToast(msg); }
-              } else {
-                try { await Share.share({ message: msg, title: "FoodLoop Serie" }); } catch { /* cancelled */ }
-              }
-            }}
+            onPress={() => { tapFeedback(); setShowStreakShare(true); }}
             style={({ pressed }) => [{
               marginTop: 10,
               flexDirection: "row" as const,
@@ -451,20 +451,23 @@ export default function CommunityScreen() {
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                         <Badge label="Dabei" color={c.ink} />
                         <Pressable
-                          onPress={async (e) => {
+                          onPress={(e) => {
                             e.stopPropagation();
                             tapFeedback();
-                            const dates = challengeCheckins.filter((x) => x.challengeId === ch.id).map((x) => x.date);
-                            const st = challengeStatus(ch, dates, true, today.date);
-                            const msg =
-                              `Ich bin bei der "${ch.title}" Challenge in FoodLoop!\n` +
-                              `${st.daysLogged}/${st.targetDays} Tage — noch ${st.remainingDays} Tag${st.remainingDays === 1 ? "" : "e"}.\n` +
-                              `https://foodloop.life`;
-                            if (Platform.OS === "web") {
-                              try { await navigator.clipboard.writeText(msg); setToast("Text kopiert!"); } catch { /* noop */ }
-                            } else {
-                              try { await Share.share({ message: msg, title: ch.title }); } catch { /* cancelled */ }
-                            }
+                            const cDates = challengeCheckins.filter((x) => x.challengeId === ch.id).map((x) => x.date);
+                            const cSt = challengeStatus(ch, cDates, true, today.date);
+                            const tDays = challengeTargetDays(ch);
+                            const data: ChallengeShareData = {
+                              kind: "challenge",
+                              title: ch.title,
+                              pillar: ch.pillar,
+                              progress: Math.round((cSt.daysLogged / Math.max(1, cSt.targetDays)) * 100),
+                              daysLogged: cSt.daysLogged,
+                              targetDays: tDays,
+                              remainingDays: cSt.remainingDays,
+                            };
+                            setChallengeShareData(data);
+                            setShowChallengeShare(true);
                           }}
                           hitSlop={8}
                         >
@@ -834,7 +837,120 @@ export default function CommunityScreen() {
           Einladungscodes sind lokal — ohne Server-Synchronisation. Echte Buddys werden auf diesem Gerät gespeichert und bleiben nach einem Demo-Reset erhalten.
         </Text>
       </ScrollView>
+
+      {/* Challenge Share Modal */}
+      {challengeShareData ? (
+        <CommunityShareModal
+          visible={showChallengeShare}
+          onClose={() => setShowChallengeShare(false)}
+          cardRef={challengeShareCardRef}
+          data={challengeShareData}
+          title="Challenge teilen"
+          c={c}
+          insets={insets}
+        />
+      ) : null}
+
+      {/* Streak Share Modal */}
+      <CommunityShareModal
+        visible={showStreakShare}
+        onClose={() => setShowStreakShare(false)}
+        cardRef={streakShareCardRef}
+        data={{
+          kind: "score",
+          total: rpi.rpi,
+          topPillar: "move",
+          topPillarScore: rpi.rpi,
+          streakDays: rpi.streak,
+          name: profile.displayName ?? "Ich",
+        } as ScoreShareData}
+        title={`${rpi.streak} Tage Serie teilen`}
+        c={c}
+        insets={insets}
+      />
     </View>
+  );
+}
+
+// ── Shared share-sheet modal ───────────────────────────────────────────────
+type CommunityShareModalProps = {
+  visible: boolean;
+  onClose: () => void;
+  cardRef: React.RefObject<View | null>;
+  data: import("@/lib/shareCard").ShareData;
+  title: string;
+  c: ReturnType<typeof import("@/hooks/useColors").useColors>;
+  insets: { bottom: number };
+};
+
+function CommunityShareModal({ visible, onClose, cardRef, data, title, c, insets }: CommunityShareModalProps) {
+  const doShare = useCallback(async () => {
+    try {
+      if (Platform.OS !== "web" && cardRef.current) {
+        const uri = await captureRef(cardRef, { format: "png", quality: 1 });
+        const canShare = await Sharing.isAvailableAsync();
+        if (canShare) {
+          await Sharing.shareAsync(uri, { mimeType: "image/png", dialogTitle: title, UTI: "public.png" });
+          onClose();
+          return;
+        }
+      }
+      const text = data.kind === "challenge"
+        ? (import("@/lib/shareCard").then(({ challengeShareText }) => challengeShareText(data as import("@/lib/shareCard").ChallengeShareData)))
+        : (import("@/lib/shareCard").then(({ scoreShareText }) => scoreShareText(data as import("@/lib/shareCard").ScoreShareData)));
+      const msg = await text;
+      await Share.share({ message: msg, title });
+      onClose();
+    } catch {
+      onClose();
+    }
+  }, [cardRef, data, title, onClose]);
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable
+        style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "flex-end" }}
+        onPress={onClose}
+      >
+        <Pressable
+          onPress={(e) => e.stopPropagation()}
+          style={{
+            backgroundColor: c.background,
+            borderTopLeftRadius: 28,
+            borderTopRightRadius: 28,
+            padding: 24,
+            paddingBottom: insets.bottom + 24,
+            alignItems: "center",
+            gap: 20,
+          }}
+        >
+          <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: c.border }} />
+          <Text style={{ fontFamily: "Inter_700Bold", fontSize: 18, color: c.ink, letterSpacing: -0.3 }}>
+            {title}
+          </Text>
+          <ShareCardView ref={cardRef} data={data} />
+          <Pressable
+            onPress={doShare}
+            style={({ pressed }) => ({
+              backgroundColor: c.ink,
+              borderRadius: 999,
+              paddingVertical: 14,
+              paddingHorizontal: 48,
+              opacity: pressed ? 0.8 : 1,
+            })}
+          >
+            <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: "#fff" }}>
+              Teilen
+            </Text>
+          </Pressable>
+          <Pressable onPress={onClose} hitSlop={8}>
+            <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.tertiary }}>
+              Abbrechen
+            </Text>
+          </Pressable>
+        </Pressable>
+      </Pressable>
+    </Modal>
   );
 }
 
