@@ -72,6 +72,7 @@ export default function CommunityScreen() {
   const {
     profile,
     rpi,
+    score,
     leaderboardOptIn,
     setLeaderboardOptIn,
     joinedChallenges,
@@ -89,6 +90,20 @@ export default function CommunityScreen() {
 
   const [reportFor, setReportFor] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+
+  // Compute top pillar for streak share card
+  const streakTopPillar = useMemo<PillarKey>(() => {
+    const keys: PillarKey[] = ["recover", "move", "fuel", "mind"];
+    return keys.reduce((best, pk) =>
+      score.pillars[pk].score > score.pillars[best].score ? pk : best,
+      keys[0],
+    );
+  }, [score.pillars]);
+
+  // Whether streak is exactly at a milestone boundary (show once per milestone)
+  const STREAK_MILESTONES = [7, 14, 30] as const;
+  const atStreakMilestone = STREAK_MILESTONES.includes(rpi.streak as (typeof STREAK_MILESTONES)[number])
+    || (rpi.streak > 30 && rpi.streak % 30 === 0);
 
   // ── Share state ────────────────────────────────────────────────────────────
   const challengeShareCardRef = useRef<View>(null);
@@ -272,8 +287,8 @@ export default function CommunityScreen() {
           </View>
         ) : null}
 
-        {/* Streak milestone share prompt */}
-        {rpi.streak >= 7 ? (
+        {/* Streak milestone share prompt — only on exact milestone days */}
+        {atStreakMilestone ? (
           <Pressable
             onPress={() => { tapFeedback(); setShowStreakShare(true); }}
             style={({ pressed }) => [{
@@ -859,8 +874,8 @@ export default function CommunityScreen() {
         data={{
           kind: "score",
           total: rpi.rpi,
-          topPillar: "move",
-          topPillarScore: rpi.rpi,
+          topPillar: streakTopPillar,
+          topPillarScore: Math.round(score.pillars[streakTopPillar].score),
           streakDays: rpi.streak,
           name: profile.displayName ?? "Ich",
         } as ScoreShareData}
