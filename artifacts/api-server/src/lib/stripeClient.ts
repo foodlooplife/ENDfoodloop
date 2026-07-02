@@ -26,7 +26,7 @@ async function getStripeCredentials(): Promise<{
   const resp = await fetch(
     `https://${hostname}/api/v2/connection?include_secrets=true&connector_names=stripe`,
     {
-      headers: { Accept: "application/json", X_REPLIT_TOKEN: xReplitToken },
+      headers: { Accept: "application/json", "x-replit-token": xReplitToken },
       signal: AbortSignal.timeout(10_000),
     },
   );
@@ -39,12 +39,12 @@ async function getStripeCredentials(): Promise<{
 
   const data = (await resp.json()) as {
     items?: Array<{
-      settings?: { secret_key?: string; webhook_secret?: string };
+      settings?: { secret?: string; webhook_secret?: string };
     }>;
   };
   const settings = data.items?.[0]?.settings;
 
-  if (!settings?.secret_key) {
+  if (!settings?.secret) {
     throw new Error(
       "Stripe integration not connected or missing secret key. " +
         "Connect Stripe via the Integrations tab first.",
@@ -52,7 +52,7 @@ async function getStripeCredentials(): Promise<{
   }
 
   return {
-    secretKey: settings.secret_key,
+    secretKey: settings.secret,
     webhookSecret: settings.webhook_secret,
   };
 }

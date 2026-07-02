@@ -45,9 +45,14 @@ async function initStripe(): Promise<void> {
       logger.warn("REPLIT_DOMAINS not set — skipping managed webhook setup");
     }
 
-    // Backfill in the background so startup is not blocked.
-    stripeSync
-      .syncBackfill()
+    // Backfill in the background so startup is not blocked. Explicit sync
+    // methods are used instead of syncBackfill(), which has been observed to
+    // complete instantly without actually populating the local tables.
+    Promise.all([
+      stripeSync.syncProducts(),
+      stripeSync.syncPrices(),
+      stripeSync.syncSubscriptions(),
+    ])
       .then(() => logger.info("Stripe data backfill complete"))
       .catch((err) => logger.error({ err }, "Stripe backfill failed"));
   } catch (err) {

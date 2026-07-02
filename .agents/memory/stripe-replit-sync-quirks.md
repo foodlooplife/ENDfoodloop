@@ -24,6 +24,10 @@ Call `syncProducts()`, `syncPrices()`, `syncSubscriptions()` in parallel instead
 
 **Why:** `syncBackfill()` completed instantly and left tables empty. The targeted sync methods reliably pulled data from the Stripe API (verified: "4 items synced" in logs).
 
+## Symptom if this regresses
+
+Membership/plans screen shows ONLY the Free plan even though Stripe products exist and `isStripeConfigured()` is true. `isStripeConfigured()` only checks env presence, not that credential fetch actually succeeds — a wrong field name fails silently inside `syncProducts`/`syncBackfill`, leaving `stripe.products`/`stripe.prices` empty while startup logs still say "Stripe schema ready". Diagnose by querying `stripe.products`/`stripe.prices` directly, not just checking `isStripeConfigured()`.
+
 ## How to apply
 
 In `artifacts/api-server/src/index.ts` `initStripe`:
