@@ -39,6 +39,7 @@ import { useColors } from "@/hooks/useColors";
 import {
   buildRehabCoachContext,
   coachContextEntry,
+  supplementReminderHint,
   coachRole as resolveRole,
   COACH_ROLE_ORDER,
   COACH_ROLES,
@@ -194,6 +195,7 @@ export default function CoachScreen() {
     toggleConsent,
     loopSuggestions,
     fuelIntakes,
+    userSupplements,
   } = useFoodLoop();
 
   // Weakest pillar — derived deterministically from score.
@@ -283,14 +285,18 @@ export default function CoachScreen() {
     const weekScores = buildScoreSeries(history, 7).map((s) => s.total);
     const activeLoops = computeActiveLoops(loopSuggestions, fuelIntakes, today.date);
     const loopHint = buildLoopHintLine(activeLoops) ?? undefined;
+    const supplementHint =
+      supplementReminderHint(userSupplements, fuelIntakes, today.date, now.getHours()) ??
+      undefined;
     return coachContextEntry(score, coachRole, {
       hour: now.getHours(),
       weekday: now.getDay(),
       weekScores,
       loopHint,
+      supplementHint,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [score, coachRole, history, loopSuggestions, fuelIntakes, today.date]);
+  }, [score, coachRole, history, loopSuggestions, fuelIntakes, userSupplements, today.date]);
   const { intent, productId, partnerId, protocolId, q } = useLocalSearchParams<{ intent?: string; productId?: string; partnerId?: string; protocolId?: string; q?: string }>();
 
   // Build a compact, read-only rehab snapshot for the Coach when an active

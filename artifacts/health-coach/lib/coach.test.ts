@@ -17,6 +17,8 @@ import assert from "node:assert/strict";
 
 import type {
   ConsentBlock,
+  CustomSupplement,
+  FuelIntake,
   LifeScoreResult,
   PillarKey,
   PillarResult,
@@ -41,6 +43,7 @@ import {
   explainProductRecommendation,
   generateCoachResponse,
   suggestedQuestions,
+  supplementReminderHint,
   COACH_ROLE_ORDER,
   RED_FLAG_RESPONSE,
   MEDICAL_RESPONSE,
@@ -632,6 +635,63 @@ test("proactive entry kind is chosen deterministically from the clock", () => {
   assert.equal(coachContextEntry(score, "balanced", { hour: 16, weekday: 1 }).kind, "postworkout");
   assert.equal(coachContextEntry(score, "balanced", { hour: 21, weekday: 1 }).kind, "evening");
   assert.equal(coachContextEntry(score, "balanced", { hour: 10, weekday: 0 }).kind, "weekly");
+});
+
+// ============================================================
+// Evening supplement reminder — derived, never persisted.
+// Mirrors customSupplementAdherence's counting: FuelIntake with
+// kind === "supplement", label === stack name, date === today.
+// ============================================================
+
+function mkSupp(name: string, idx = 0): CustomSupplement {
+  return { id: `supp-${idx}-${name}`, name, targetAmount: 1, unit: "Kapsel" };
+}
+
+function mkSuppIntake(label: string, date = TODAY): FuelIntake {
+  return { id: `fi-${date}-${label}`, date, kind: "supplement", label, amount: 1, at: 0 };
+}
+
+test("supplement reminder: fires after 19h when the own stack is not fully checked", () => {
+  const stack = [mkSupp("Magnesium", 0), mkSupp("Omega-3", 1), mkSupp("Vitamin D3", 2), mkSupp("Zink", 3)];
+  const intakes = [mkSuppIntake("Magnesium"), mkSuppIntake("Omega-3")];
+  const hint = supplementReminderHint(stack, intakes, TODAY, 20);
+  assert.ok(hint, "hint must fire at 20h with 2/4 open");
+  assert.ok(hint.includes("2 von 4 Supplementen noch offen"), `expected count line, got: ${hint}`);
+  assert.ok(hint.includes("Vitamin D3") && hint.includes("Zink"), "open items must be named");
+  assert.ok(!hint.includes("Magnesium"), "taken items must not be listed as open");
+});
+
+test("supplement reminder: silent before 19h, without a stack, or when fully done", () => {
+  const stack = [mkSupp("Magnesium")];
+  assert.equal(supplementReminderHint(stack, [], TODAY, 18), null, "before 19h → silent");
+  assert.equal(supplementReminderHint([], [], TODAY, 21), null, "no own stack → silent");
+  assert.equal(
+    supplementReminderHint(stack, [mkSuppIntake("Magnesium")], TODAY, 21),
+    null,
+    "fully checked off → silent",
+  );
+});
+
+test("supplement reminder: yesterday's intakes never count (midnight reset)", () => {
+  const stack = [mkSupp("Magnesium")];
+  const yesterday = [mkSuppIntake("Magnesium", "2026-06-27")];
+  const hint = supplementReminderHint(stack, yesterday, TODAY, 20);
+  assert.ok(hint, "yesterday's check-off must not silence today's reminder");
+});
+
+test("supplement reminder: deterministic and appended to the proactive evening entry", () => {
+  const score = mkDriverScore();
+  const stack = [mkSupp("Magnesium", 0), mkSupp("Omega-3", 1)];
+  const hint = supplementReminderHint(stack, [], TODAY, 20);
+  assert.ok(hint);
+  assert.equal(hint, supplementReminderHint(stack, [], TODAY, 20), "same inputs → same hint");
+
+  const withHint = coachContextEntry(score, "balanced", { hour: 20, weekday: 1, supplementHint: hint });
+  assert.equal(withHint.kind, "evening");
+  assert.ok(withHint.response.text.includes(hint), "entry body must contain the reminder");
+
+  const without = coachContextEntry(score, "balanced", { hour: 20, weekday: 1 });
+  assert.ok(!without.response.text.includes("Supplemente"), "no hint → no reminder text");
 });
 
 // ============================================================

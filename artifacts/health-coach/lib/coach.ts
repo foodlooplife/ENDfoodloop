@@ -29,6 +29,7 @@ import {
   MEDICAL_FLAGS,
 } from "@workspace/coach-core";
 import type { TravelPlan } from "./pillarEngines";
+import type { CustomSupplement, FuelIntake } from "./types";
 
 // Re-exported so existing imports from "./coach" keep working; the canonical
 // definitions live in @workspace/coach-core (shared with the api-server LLM Coach).
@@ -1692,6 +1693,41 @@ export interface CoachContextEntry {
   response: CoachResponse; // the body the user can act on / send into chat
 }
 
+/**
+ * Gentle evening reminder for the personal supplement stack. Pure & derived:
+ * counts today's checked-off stack items exactly like
+ * `customSupplementAdherence` (FuelIntake kind === "supplement", label ===
+ * stack name, date === today — the date filter IS the midnight reset).
+ * Returns a one-line hint when after `SUPPLEMENT_REMINDER_HOUR` the own stack
+ * is not fully checked off, otherwise null. Nothing is persisted and the
+ * score is never touched — this only decorates the proactive entry text.
+ */
+export const SUPPLEMENT_REMINDER_HOUR = 19;
+
+export function supplementReminderHint(
+  stack: CustomSupplement[],
+  intakes: FuelIntake[],
+  todayDate: string,
+  hour: number,
+): string | null {
+  if (hour < SUPPLEMENT_REMINDER_HOUR) return null;
+  if (!stack.length) return null;
+  const takenLabels = new Set(
+    intakes
+      .filter((i) => i.date === todayDate && i.kind === "supplement")
+      .map((i) => i.label),
+  );
+  const open = stack.filter((s) => !takenLabels.has(s.name));
+  if (open.length === 0) return null;
+  const openNames = open.slice(0, 3).map((s) => s.name).join(", ");
+  const suffix = open.length > 3 ? ", …" : "";
+  const countLine =
+    open.length === stack.length
+      ? `Deine ${stack.length === 1 ? "Supplement-Routine ist" : `${stack.length} Supplemente sind`} heute noch offen`
+      : `${open.length} von ${stack.length} Supplementen noch offen`;
+  return `Kurzer Check vor dem Abend: ${countLine} (${openNames}${suffix}). In Fuel → Track kannst du sie in einer Minute abhaken.`;
+}
+
 /** Deterministically pick the relevant entry kind from the clock. */
 export function pickContextKind(hour: number, weekday: number): CoachContextKind {
   if (weekday === 0) return "weekly"; // Sunday → weekly review
@@ -1717,7 +1753,13 @@ const KIND_TITLE: Record<CoachContextKind, string> = {
 export function coachContextEntry(
   score: ScoreResult,
   roleId: CoachRoleId,
-  opts: { hour: number; weekday: number; weekScores?: number[]; loopHint?: string },
+  opts: {
+    hour: number;
+    weekday: number;
+    weekScores?: number[];
+    loopHint?: string;
+    supplementHint?: string;
+  },
 ): CoachContextEntry {
   const kind = pickContextKind(opts.hour, opts.weekday);
   const role = coachRole(roleId);
@@ -1821,6 +1863,13 @@ export function coachContextEntry(
     body = {
       ...body,
       text: body.text + "\n\n" + opts.loopHint,
+    };
+  }
+
+  if (opts.supplementHint) {
+    body = {
+      ...body,
+      text: body.text + "\n\n" + opts.supplementHint,
     };
   }
 
