@@ -1292,6 +1292,7 @@ export const ListHealthConnectionsResponseItem = zod.object({
   "grantedPermissions": zod.array(zod.string()).optional(),
   "expiresAt": zod.coerce.date().nullish(),
   "lastSyncAt": zod.coerce.date().nullish(),
+  "pendingProviderSwitch": zod.boolean().optional(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -1314,6 +1315,7 @@ export const ConnectHealthSourceResponse = zod.object({
   "grantedPermissions": zod.array(zod.string()).optional(),
   "expiresAt": zod.coerce.date().nullish(),
   "lastSyncAt": zod.coerce.date().nullish(),
+  "pendingProviderSwitch": zod.boolean().optional(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -1334,6 +1336,7 @@ export const DisconnectHealthSourceResponse = zod.object({
   "grantedPermissions": zod.array(zod.string()).optional(),
   "expiresAt": zod.coerce.date().nullish(),
   "lastSyncAt": zod.coerce.date().nullish(),
+  "pendingProviderSwitch": zod.boolean().optional(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })

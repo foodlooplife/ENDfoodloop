@@ -28,6 +28,7 @@ interface FakeServerScore {
   loading: boolean;
   error: boolean;
   retry: () => void;
+  pendingProviderSwitch: boolean;
   total: number;
   category: string;
   categoryLabel: string;
@@ -56,6 +57,7 @@ function makeServerScore(overrides: Partial<FakeServerScore> = {}): FakeServerSc
     loading: false,
     error: false,
     retry: () => {},
+    pendingProviderSwitch: false,
     total: 72,
     category: "good",
     categoryLabel: "Gut",

@@ -253,6 +253,16 @@ async function runImportPipeline(
   // Recompute scores
   const scores = affected.length ? await recomputeScoresForUser(userId, affected) : [];
 
+  // Clear pending-provider-switch for ALL the user's connections so that the
+  // common switch flow (disconnect A → connect/import B) exits the migration
+  // window as soon as B delivers data, even though A's row still has the flag.
+  if (metrics.length > 0) {
+    await db
+      .update(healthConnectionsTable)
+      .set({ pendingProviderSwitch: false, updatedAt: new Date() })
+      .where(eq(healthConnectionsTable.userId, userId));
+  }
+
   return { metricsNormalized: metrics.length, daysAffected: affected, scoresRecomputed: scores.length };
 }
 
@@ -283,6 +293,7 @@ async function upsertConnection(
         refreshTokenEncrypted: encRefresh,
         expiresAt,
         lastSyncAt: new Date(),
+        pendingProviderSwitch: false,
         updatedAt: new Date(),
       })
       .where(eq(healthConnectionsTable.id, existing[0].id));
@@ -296,6 +307,7 @@ async function upsertConnection(
       refreshTokenEncrypted: encRefresh,
       expiresAt,
       lastSyncAt: new Date(),
+      pendingProviderSwitch: false,
     });
   }
 }
@@ -314,7 +326,7 @@ async function upsertDemoConnection(
   if (existing[0]) {
     await db
       .update(healthConnectionsTable)
-      .set({ status: "connected", grantedPermissions, lastSyncAt: new Date(), updatedAt: new Date() })
+      .set({ status: "connected", grantedPermissions, lastSyncAt: new Date(), pendingProviderSwitch: false, updatedAt: new Date() })
       .where(eq(healthConnectionsTable.id, existing[0].id));
   } else {
     await db.insert(healthConnectionsTable).values({
@@ -323,6 +335,7 @@ async function upsertDemoConnection(
       status: "connected",
       grantedPermissions,
       lastSyncAt: new Date(),
+      pendingProviderSwitch: false,
     });
   }
 }
@@ -817,11 +830,14 @@ router.post("/wearable-sync", requireAuth, requireConsent("wearable_sync"), asyn
 
     const { metricsNormalized, daysAffected, scoresRecomputed } = await runImportPipeline(userId, provider, samples);
 
-    // Stamp lastSyncAt
+    // Stamp lastSyncAt and clear the pending-provider-switch flag.
+    // runImportPipeline already clears it user-wide when metrics arrive, but
+    // we also clear it here as a belt-and-suspenders guard in case samples was
+    // empty (no new data window) so the sync still signals "provider is live."
     const syncedAt = new Date();
     await db
       .update(healthConnectionsTable)
-      .set({ lastSyncAt: syncedAt, updatedAt: syncedAt })
+      .set({ lastSyncAt: syncedAt, pendingProviderSwitch: false, updatedAt: syncedAt })
       .where(eq(healthConnectionsTable.id, conn.id));
 
     await writeAudit(userId, "health_data_synced", provider);

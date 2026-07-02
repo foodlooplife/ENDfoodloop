@@ -575,20 +575,33 @@ export default function HomeScreen() {
                   <View style={[s.scoreBadge, { backgroundColor: c.surfaceSunken }]}>
                     <Text style={[s.scoreBadgeTxt, { color: c.tertiary }]}>WIRD GELADEN</Text>
                   </View>
+                ) : serverScoreRaw.pendingProviderSwitch ? (
+                  <View style={[s.scoreBadge, { backgroundColor: c.surfaceSunken }]}>
+                    <Text style={[s.scoreBadgeTxt, { color: c.tertiary }]}>SYNC LÄUFT</Text>
+                  </View>
                 ) : serverScoreRaw.source === "server" ? (
                   <View style={[s.scoreBadge, { backgroundColor: c.ink }]}>
                     <Text style={[s.scoreBadgeTxt, { color: c.background }]}>ECHTE DATEN</Text>
                   </View>
                 ) : null}
               </View>
-              <Animated.View style={[s.scoreNumRow, { opacity: shimmerAnim }]}>
-                <Animated.Text
-                  style={[s.scoreNum, { color: c.ink, transform: [{ scale: scoreAnim }] }]}
-                >
-                  {Math.round(lifeScore.total)}
-                </Animated.Text>
-                <Text style={[s.scoreMax, { color: c.tertiary }]}>/100</Text>
-              </Animated.View>
+              {serverScoreRaw.pendingProviderSwitch ? (
+                // Score is transiently degraded during a provider migration gap —
+                // show a neutral placeholder instead of a misleading low number.
+                <View style={s.scoreNumRow}>
+                  <Text style={[s.scoreNum, { color: c.border }]}>–</Text>
+                  <Text style={[s.scoreMax, { color: c.tertiary }]}>/100</Text>
+                </View>
+              ) : (
+                <Animated.View style={[s.scoreNumRow, { opacity: shimmerAnim }]}>
+                  <Animated.Text
+                    style={[s.scoreNum, { color: c.ink, transform: [{ scale: scoreAnim }] }]}
+                  >
+                    {Math.round(lifeScore.total)}
+                  </Animated.Text>
+                  <Text style={[s.scoreMax, { color: c.tertiary }]}>/100</Text>
+                </Animated.View>
+              )}
               {/* ── Error / status row ── */}
               {serverScoreRaw.error ? (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 2 }}>
@@ -607,6 +620,10 @@ export default function HomeScreen() {
                     </Text>
                   </Pressable>
                 </View>
+              ) : serverScoreRaw.pendingProviderSwitch ? (
+                <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11.5, color: c.tertiary, marginTop: 2 }}>
+                  Neuer Datenimport läuft — Score wird aktualisiert.
+                </Text>
               ) : (
                 <Text style={[s.scoreStatus, { color: c.secondary }]}>{twinStatus.label}</Text>
               )}

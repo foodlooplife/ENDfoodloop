@@ -4,9 +4,11 @@ import {
   useGetScoreExplanation,
   useListScoreHistory,
   useListRecommendationsToday,
+  useListHealthConnections,
   getGetScoreExplanationQueryKey,
   getListScoreHistoryQueryKey,
   getListRecommendationsTodayQueryKey,
+  getListHealthConnectionsQueryKey,
   type ScoreExplanation,
 } from "@workspace/api-client-react";
 
@@ -39,6 +41,12 @@ export interface ServerScore {
   error: boolean;
   /** Retry function — triggers a fresh fetch when called. No-op in demo mode. */
   retry: () => void;
+  /**
+   * True when a provider was just disconnected but the replacement provider's
+   * first import has not arrived yet. The score may be transiently low during
+   * this window — UIs should show a "syncing" indicator instead of the value.
+   */
+  pendingProviderSwitch: boolean;
   total: number;
   category: string;
   categoryLabel: string;
@@ -99,13 +107,14 @@ function demoShape(
   score: ScoreResult,
   trend: { date: string; total: number }[],
   recommendations: Recommendation[],
-  opts: { loading?: boolean; error?: boolean; retry?: () => void } = {},
+  opts: { loading?: boolean; error?: boolean; retry?: () => void; pendingProviderSwitch?: boolean } = {},
 ): ServerScore {
   return {
     source: "demo",
     loading: opts.loading ?? false,
     error: opts.error ?? false,
     retry: opts.retry ?? (() => {}),
+    pendingProviderSwitch: opts.pendingProviderSwitch ?? false,
     total: score.total,
     category: score.category,
     categoryLabel: score.category,
@@ -157,6 +166,11 @@ export function useServerScore(): ServerScore {
   const recsQ = useListRecommendationsToday(undefined, {
     query: { enabled, queryKey: getListRecommendationsTodayQueryKey() },
   });
+  // Used only to detect the pending-provider-switch window; the query is
+  // already cached by useWearableConnect so this is a near-zero-cost read.
+  const connectionsQ = useListHealthConnections({
+    query: { enabled, queryKey: getListHealthConnectionsQueryKey() },
+  });
 
   const demoTrend = useMemo(
     () => buildScoreSeries(demo.history, 30),
@@ -169,6 +183,11 @@ export function useServerScore(): ServerScore {
     const isError = enabled && explanationQ.isError;
     const retry = () => { void explanationQ.refetch(); };
 
+    // True when a provider was disconnected but a replacement hasn't finished
+    // importing yet — the score may be transiently low during this window.
+    const pendingProviderSwitch =
+      enabled && (connectionsQ.data ?? []).some((c) => c.pendingProviderSwitch === true);
+
     if (enabled && exp) {
       const { pillars, drivers } = fromExplanation(exp);
       if (!hasAllPillars(pillars)) {
@@ -180,13 +199,14 @@ export function useServerScore(): ServerScore {
           "[useServerScore] server explanation missing pillar keys; staying on demo. got:",
           pillars.map((p) => p.key),
         );
-        return demoShape(demo.score, demoTrend, demo.recommendations, { loading: isLoading, error: false, retry });
+        return demoShape(demo.score, demoTrend, demo.recommendations, { loading: isLoading, error: false, retry, pendingProviderSwitch });
       }
       return {
         source: "server",
         loading: isLoading,
         error: false,
         retry,
+        pendingProviderSwitch,
         total: exp.total,
         category: exp.category,
         categoryLabel: exp.categoryLabel,
@@ -209,13 +229,13 @@ export function useServerScore(): ServerScore {
     // If the server returned an error, surface it via the demo shape so the
     // UI can display a retry prompt without showing a broken score.
     if (isError) {
-      return demoShape(demo.score, demoTrend, demo.recommendations, { loading: false, error: true, retry });
+      return demoShape(demo.score, demoTrend, demo.recommendations, { loading: false, error: true, retry, pendingProviderSwitch });
     }
 
     // Offline / demo fallback (same deterministic engine). When enabled but
     // still loading (first fetch in flight), forward loading:true so the UI
     // shows the "wird geladen" indicator.
-    return demoShape(demo.score, demoTrend, demo.recommendations, { loading: isLoading, error: false, retry });
+    return demoShape(demo.score, demoTrend, demo.recommendations, { loading: isLoading, error: false, retry, pendingProviderSwitch });
   }, [
     enabled,
     explanationQ.data,
@@ -226,6 +246,7 @@ export function useServerScore(): ServerScore {
     historyQ.isLoading,
     recsQ.data,
     recsQ.isLoading,
+    connectionsQ.data,
     demo.score,
     demo.recommendations,
     demoTrend,

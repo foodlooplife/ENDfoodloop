@@ -591,6 +591,7 @@ export interface HealthConnection {
   grantedPermissions?: string[];
   expiresAt?: string | null;
   lastSyncAt?: string | null;
+  pendingProviderSwitch?: boolean;
   createdAt: string;
   updatedAt: string;
 }

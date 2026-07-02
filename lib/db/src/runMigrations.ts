@@ -410,6 +410,16 @@ const MIGRATIONS: Array<{ id: string; sql: string }> = [
         ON "raw_health_data" ("user_id", "provider", "date");
     `,
   },
+  {
+    id: "0024_health_connection_pending_provider_switch",
+    sql: `
+      -- Flag set when a provider is disconnected and cleared on the next
+      -- successful import/sync so the UI can suppress a misleading score dip
+      -- during the gap between disconnect and new-provider first import.
+      ALTER TABLE "health_connections"
+        ADD COLUMN IF NOT EXISTS "pending_provider_switch" BOOLEAN NOT NULL DEFAULT false;
+    `,
+  },
 ];
 
 const BOOTSTRAP_SQL = `

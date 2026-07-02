@@ -43,6 +43,8 @@ export interface WearableConnectionState {
   status: string;
   lastSyncAt: string | null;
   grantedPermissions: string[];
+  /** True when the provider was recently disconnected and no new import has arrived yet. */
+  pendingProviderSwitch: boolean;
 }
 
 export interface WearableConnectOutcome {
@@ -70,6 +72,13 @@ export interface UseWearableConnect {
   syncStates: Partial<Record<WearableProviderId, WearableSyncState>>;
   /** True when any provider is actively syncing. */
   anyActive: boolean;
+  /**
+   * True when at least one connection has `pendingProviderSwitch` set — i.e.
+   * a provider was disconnected but the replacement provider has not yet
+   * delivered its first successful import. The score may be temporarily low
+   * during this window; the UI should show a syncing indicator instead.
+   */
+  anyPendingSwitch: boolean;
   connect: (provider: WearableProviderId) => Promise<WearableConnectOutcome>;
   sync: (provider: WearableProviderId) => Promise<WearableConnectOutcome>;
   disconnect: (provider: WearableProviderId) => Promise<void>;
@@ -110,6 +119,7 @@ export function useWearableConnect(): UseWearableConnect {
         status: row?.status ?? "disconnected",
         lastSyncAt: row?.lastSyncAt ? new Date(row.lastSyncAt).toISOString() : null,
         grantedPermissions: row?.grantedPermissions ?? meta.grantedPermissions,
+        pendingProviderSwitch: row?.pendingProviderSwitch ?? false,
       };
     });
   }, [connectionsQ.data]);
@@ -117,6 +127,11 @@ export function useWearableConnect(): UseWearableConnect {
   const anyActive = useMemo(
     () => Object.values(syncStates).some((s) => s?.phase === "syncing"),
     [syncStates],
+  );
+
+  const anyPendingSwitch = useMemo(
+    () => connections.some((c) => c.pendingProviderSwitch),
+    [connections],
   );
 
   const setSyncPhase = useCallback(
@@ -325,6 +340,7 @@ export function useWearableConnect(): UseWearableConnect {
     busyProvider,
     syncStates,
     anyActive,
+    anyPendingSwitch,
     connect,
     sync,
     disconnect,

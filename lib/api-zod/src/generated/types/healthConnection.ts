@@ -16,6 +16,7 @@ export interface HealthConnection {
   grantedPermissions?: string[];
   expiresAt?: Date | null;
   lastSyncAt?: Date | null;
+  pendingProviderSwitch?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }

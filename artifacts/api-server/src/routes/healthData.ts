@@ -102,6 +102,7 @@ router.post("/connect", requireConsent("wearable_sync"), async (req, res) => {
       .set({
         status: "connected",
         grantedPermissions: body.grantedPermissions ?? existing[0].grantedPermissions,
+        pendingProviderSwitch: false,
         updatedAt: new Date(),
       })
       .where(eq(healthConnectionsTable.id, existing[0].id))
@@ -114,6 +115,7 @@ router.post("/connect", requireConsent("wearable_sync"), async (req, res) => {
         provider: body.provider,
         status: "connected",
         grantedPermissions: body.grantedPermissions ?? null,
+        pendingProviderSwitch: false,
       })
       .returning();
   }
@@ -128,7 +130,7 @@ router.post("/disconnect", requireConsent("wearable_sync"), async (req, res) => 
 
   const [row] = await db
     .update(healthConnectionsTable)
-    .set({ status: "disconnected", lastSyncAt: null, updatedAt: new Date() })
+    .set({ status: "disconnected", lastSyncAt: null, pendingProviderSwitch: true, updatedAt: new Date() })
     .where(
       and(
         eq(healthConnectionsTable.userId, userId),
@@ -346,6 +348,18 @@ router.post("/import", requireConsent("health_metrics"), async (req, res) => {
     ? await recomputeScoresForUser(userId, affected)
     : [];
 
+  // 5. Clear the pending-provider-switch flag for ALL of the user's connections
+  //    now that real data has arrived. This handles the common switch pattern
+  //    where Provider A was disconnected (flag set on A) and Provider B is now
+  //    importing (flag must clear on A, not just B). Once any provider has
+  //    delivered metrics the migration gap is over for the user.
+  if (metrics.length > 0) {
+    await db
+      .update(healthConnectionsTable)
+      .set({ pendingProviderSwitch: false, updatedAt: new Date() })
+      .where(eq(healthConnectionsTable.userId, userId));
+  }
+
   await writeAudit(userId, "health_data_imported", body.provider, {
     rawStored: body.samples.length,
     metricsNormalized: metrics.length,
@@ -380,12 +394,13 @@ router.post("/sync", requireConsent("wearable_sync"), async (req, res) => {
   }
   const scores = await recomputeScoresForUser(userId);
 
-  // Stamp lastSyncAt on the affected connections.
+  // Stamp lastSyncAt on the affected connections and clear the
+  // pending-provider-switch flag — a successful sync means data is present.
   const now = new Date();
   if (body.provider) {
     await db
       .update(healthConnectionsTable)
-      .set({ lastSyncAt: now, updatedAt: now })
+      .set({ lastSyncAt: now, pendingProviderSwitch: false, updatedAt: now })
       .where(
         and(
           eq(healthConnectionsTable.userId, userId),
@@ -395,7 +410,7 @@ router.post("/sync", requireConsent("wearable_sync"), async (req, res) => {
   } else {
     await db
       .update(healthConnectionsTable)
-      .set({ lastSyncAt: now, updatedAt: now })
+      .set({ lastSyncAt: now, pendingProviderSwitch: false, updatedAt: now })
       .where(eq(healthConnectionsTable.userId, userId));
   }
 

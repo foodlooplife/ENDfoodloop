@@ -145,6 +145,7 @@ function mkServerScore(over: Partial<ServerScore> = {}): ServerScore {
     loading: false,
     error: false,
     retry: () => {},
+    pendingProviderSwitch: false,
     total: 71,
     category: "Solid",
     categoryLabel: "Solid",
