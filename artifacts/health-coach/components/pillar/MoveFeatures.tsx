@@ -376,7 +376,7 @@ export function MoveFeatures({
 
       {/* ---- Running Dashboard Hero ---- */}
       {plan && (
-      <FeatureSection icon="navigation" title="Lauf-Dashboard" tag="LAUFEN" summary={`${dashboard.weekKm} km diese Woche · Ø ${dashboard.avgPaceSecPerKm > 0 ? fmtPace(dashboard.avgPaceSecPerKm) : "–"}/km`} defaultOpen>
+      <FeatureSection icon="navigation" title="Lauf-Dashboard" tag="LAUFEN" summary={`${dashboard.weekKm} km diese Woche · Ø ${dashboard.avgPaceSecPerKm > 0 ? fmtPace(dashboard.avgPaceSecPerKm) : "–"}/km`}>
         {/* KM-Trio */}
         <StatGrid
           items={[
@@ -531,7 +531,7 @@ export function MoveFeatures({
 
       {/* ---- Trainingsplan Wochenansicht ---- */}
       {plan && runningPlan && (
-      <FeatureSection icon="calendar" title="Wochenplan" tag={`WOCHE ${planWeek}/${runningPlan.totalWeeks}`} summary={`${runningPlan.title} · ${weekWorkouts.length} Einheiten diese Woche`} defaultOpen>
+      <FeatureSection icon="calendar" title="Wochenplan" tag={`WOCHE ${planWeek}/${runningPlan.totalWeeks}`} summary={`${runningPlan.title} · ${weekWorkouts.length} Einheiten diese Woche`}>
         <Callout icon="info" text={runningPlan.rationale} />
 
         {/* 7-day compact grid: Mo – So */}
@@ -681,7 +681,7 @@ export function MoveFeatures({
 
       {/* ---- Trainingsarten-Bibliothek ---- */}
       {plan && (
-      <FeatureSection icon="play-circle" title="Trainingsarten" tag="BIBLIOTHEK" summary="Alle 7 Einheitstypen — wähle oder starte frei." defaultOpen>
+      <FeatureSection icon="play-circle" title="Trainingsarten" tag="BIBLIOTHEK" summary="Alle 7 Einheitstypen — wähle oder starte frei.">
         <View style={{ gap: 8 }}>
           {(["recovery", "easy", "zone2", "long", "tempo", "intervall"] as const).map((k) => (
             <Pressable
@@ -733,7 +733,6 @@ export function MoveFeatures({
             ? `${sportLabel(moveGoal.sport)} · ${moveGoal.goalLabel} · ${periodWeeksLeft} Wo. verbleibend`
             : "Makro- / Meso- / Mikrozyklen planen"
         }
-        defaultOpen
       >
         {!moveGoal ? (
           <>
@@ -1138,7 +1137,7 @@ export function MoveFeatures({
 
       {/* ---- Krafttraining ---- */}
       {plan && (
-      <FeatureSection icon="layers" title="Krafttraining" tag="BUILDER" summary="Workout zusammenstellen oder Vorlage starten — Score-gesteuert." defaultOpen>
+      <FeatureSection icon="layers" title="Krafttraining" tag="BUILDER" summary="Workout zusammenstellen oder Vorlage starten — Score-gesteuert.">
         <Text style={[styles.bodyText, { color: c.secondary }]}>
           Der Builder wählt Übungen, Sätze und RPE passend zu Ziel, Equipment und deiner heutigen Erholung.
         </Text>
@@ -1201,7 +1200,7 @@ export function MoveFeatures({
 
       {/* ---- Trainings-Kalibrierung ---- */}
       {plan && (
-      <FeatureSection icon="sliders" title="Trainings-Kalibrierung" summary={`Heute: ${cal.cap}`} defaultOpen>
+      <FeatureSection icon="sliders" title="Trainings-Kalibrierung" summary={`Heute: ${cal.cap}`}>
         <Callout emphasis icon="target" text={cal.reason} />
         <View style={styles.capRow}>
           {[1, 2, 3].map((lvl) => (
@@ -1256,7 +1255,7 @@ export function MoveFeatures({
       {/* ---- Lauf-Statistik (erweitert mit RunActivity-Daten) ---- */}
       {/* MOVED from Messen: analysis of logged runs → Einblicke */}
       {insights && (
-      <FeatureSection icon="activity" title="Lauf-Statistik" tag="LÄUFE" summary={`${dashboard.weekKm} km diese Woche · ${dashboard.totalKm} km gesamt`} defaultOpen>
+      <FeatureSection icon="activity" title="Lauf-Statistik" tag="LÄUFE" summary={`${dashboard.weekKm} km diese Woche · ${dashboard.totalKm} km gesamt`}>
         <StatGrid
           items={[
             { label: "Diese Woche", value: `${dashboard.weekKm} km` },
@@ -1452,7 +1451,7 @@ export function MoveFeatures({
 
       {/* ---- Belastungssteuerung ACWR ---- */}
       {insights && (
-      <FeatureSection icon="trending-up" title="Belastungssteuerung" tag="ACWR" summary={load.note} defaultOpen>
+      <FeatureSection icon="trending-up" title="Belastungssteuerung" tag="ACWR" summary={load.note}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginBottom: 6 }}>
           <Text style={[styles.captionText, { color: c.tertiary }]}>ACWR (Akut-/Chronik-Belastungsverhältnis)</Text>
           <InfoIcon glossaryId="acwr" size={11} />

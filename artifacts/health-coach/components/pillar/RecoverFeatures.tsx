@@ -113,7 +113,6 @@ export function RecoverFeatures({
         icon="sunrise"
         title="Schlaf & Readiness"
         summary={`Readiness ${readiness.band} · Recover ${readiness.recoverScore}`}
-        defaultOpen
       >
         <StatGrid
           items={[
@@ -142,7 +141,6 @@ export function RecoverFeatures({
           icon="repeat"
           title="Feedback-Schleife"
           summary={lastDone.date === today.date ? "Heute abgeschlossen" : "Aus den letzten Tagen"}
-          defaultOpen
         >
           <Callout
             icon="check"
@@ -161,7 +159,7 @@ export function RecoverFeatures({
         </FeatureSection>
       ) : null}
 
-      <FeatureSection icon="bar-chart-2" title="Schlafphasen-Analyse" tag="DEMO" summary={arch.note} defaultOpen>
+      <FeatureSection icon="bar-chart-2" title="Schlafphasen-Analyse" tag="DEMO" summary={arch.note}>
         <StackedBar
           segments={arch.stages.map((s) => ({
             label: s.label,
@@ -273,7 +271,6 @@ export function RecoverFeatures({
         icon="moon"
         title="Abend-Wind-Down"
         summary={`Routine ab ${wind.steps[0].time} Uhr bis Schlafenszeit ${wind.bedtime}.`}
-        defaultOpen
       >
         <View style={{ gap: 12 }}>
           {wind.steps.map((s) => (
@@ -332,7 +329,7 @@ export function RecoverFeatures({
         </Pressable>
       </FeatureSection>
 
-      <FeatureSection icon="clock" title="Koffein-Timing" summary={caf.note} defaultOpen>
+      <FeatureSection icon="clock" title="Koffein-Timing" summary={caf.note}>
         <StatGrid
           items={[
             { label: "Koffein-Stopp", value: `${caf.cutoff}` },
@@ -478,7 +475,7 @@ function SleepTracker({ today }: { today: import("@/lib/types").DayMetrics }) {
     : `${today.sleepDuration >= 60 ? fmtSleepDuration(today.sleepDuration) : "–"} · aus Demo`;
 
   return (
-    <FeatureSection icon="moon" title="Schlaf eintragen" tag="MESSEN" summary={summary} defaultOpen>
+    <FeatureSection icon="moon" title="Schlaf eintragen" tag="MESSEN" summary={summary}>
       <Text style={[styles.bodyText, { color: c.secondary }]}>
         Trage Zubettgeh- und Aufwachzeit ein — sie fließen direkt in deinen Recover-Score. Kein Wearable nötig.
       </Text>

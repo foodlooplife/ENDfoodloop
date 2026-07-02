@@ -106,7 +106,6 @@ export function MindFeatures({
         icon="sliders"
         title="Mentales Tracking"
         summary={`Energie ${mt.energy}/100 · ${mt.energyLabel}`}
-        defaultOpen
       >
         <StatGrid
           items={[
@@ -141,7 +140,7 @@ export function MindFeatures({
       {/* ── EINBLICKE (analytical content MOVED from Messen/Plan) ── */}
       {insights && (
       <>
-      <FeatureSection icon="activity" title="Überlastungs-Trend" summary={mt.note} defaultOpen>
+      <FeatureSection icon="activity" title="Überlastungs-Trend" summary={mt.note}>
         <View style={styles.rowBetween}>
           <Text style={[styles.bigPct, { color: c.ink }]}>{mt.overloadToday}%</Text>
           <StatusPill
@@ -255,7 +254,6 @@ export function MindFeatures({
         icon="list"
         title="Interventions-Matcher"
         summary={`Top-Match: ${interventions[0]?.protocol.title ?? "—"}`}
-        defaultOpen
       >
         {interventions.map((m, i) => (
           <InterventionRow key={m.protocol.id} match={m} isFirst={i === 0} />
