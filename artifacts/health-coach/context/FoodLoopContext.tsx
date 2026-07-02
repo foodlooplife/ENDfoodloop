@@ -194,6 +194,7 @@ import {
   buildTravelPlan,
   customSupplementAdherence,
   migrateSupplementStrings,
+  renameSupplementIntakes,
   TravelPlan,
 } from "@/lib/pillarEngines";
 import {
@@ -1772,12 +1773,27 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const updateUserSupplement = useCallback(
     (id: string, patch: Partial<Omit<CustomSupplement, "id">>) => {
       setUserSupplements((prev) => {
+        const existing = prev.find((s) => s.id === id);
         const next = prev.map((s) => (s.id === id ? { ...s, ...patch, id } : s));
         persist({ userSupplements: next });
+        // "Taken today" matches via FuelIntake.label === CustomSupplement.name.
+        // On rename, carry today's matching supplement intakes over to the new
+        // name so the checkmark and adherence survive the edit.
+        const oldName = existing?.name;
+        const newName = patch.name;
+        if (oldName && newName && newName !== oldName) {
+          const todayDate = baseHistory[baseHistory.length - 1].date;
+          setFuelIntakes((prevIntakes) => {
+            const nextIntakes = renameSupplementIntakes(prevIntakes, oldName, newName, todayDate);
+            if (nextIntakes === prevIntakes) return prevIntakes;
+            persist({ fuelIntakes: nextIntakes });
+            return nextIntakes;
+          });
+        }
         return next;
       });
     },
-    [persist],
+    [persist, baseHistory],
   );
 
   const removeUserSupplement = useCallback(

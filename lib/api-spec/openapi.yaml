@@ -4498,6 +4498,12 @@ components:
           type: string
           format: date-time
           nullable: true
+        pendingProviderSwitch:
+          type: boolean
+          description: >
+            True when this provider was just disconnected but the replacement
+            provider's first import has not arrived yet. UIs should show a
+            "syncing" indicator instead of the (transiently low) score.
         createdAt:
           type: string
           format: date-time

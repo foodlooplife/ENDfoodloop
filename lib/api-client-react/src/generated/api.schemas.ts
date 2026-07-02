@@ -591,6 +591,7 @@ export interface HealthConnection {
   grantedPermissions?: string[];
   expiresAt?: string | null;
   lastSyncAt?: string | null;
+  /** True when this provider was just disconnected but the replacement provider's first import has not arrived yet. UIs should show a "syncing" indicator instead of the (transiently low) score. */
   pendingProviderSwitch?: boolean;
   createdAt: string;
   updatedAt: string;

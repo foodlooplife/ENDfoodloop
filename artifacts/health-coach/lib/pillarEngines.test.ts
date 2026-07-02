@@ -56,6 +56,7 @@ import {
   buildResilienzProgram,
   customSupplementAdherence,
   migrateSupplementStrings,
+  renameSupplementIntakes,
 } from "./pillarEngines";
 import type { CustomSupplement, FuelIntake, Protocol, Trip } from "./types";
 import { PROTOCOL_LIBRARY } from "./data/protocols";
@@ -1110,6 +1111,52 @@ test("customSupplementAdherence: result is always clamped to 0..1", () => {
   const intakes = [mkSuppIntake({ label: "Kreatin" }), mkSuppIntake({ label: "Kreatin" })];
   const v = customSupplementAdherence(stack, intakes, SUPP_TODAY);
   assert.ok(v !== null && v >= 0 && v <= 1);
+});
+
+// ============================================================
+// renameSupplementIntakes — rename keeps today's checkmark
+// ============================================================
+
+test("renameSupplementIntakes: today's matching intake follows the new name (checkmark survives)", () => {
+  const stack = [mkSupp("a", "Omega-3 Premium")];
+  const intakes = [mkSuppIntake({ label: "Kreatin" }), mkSuppIntake({ label: "Omega-3" })];
+  const renamed = renameSupplementIntakes(intakes, "Omega-3", "Omega-3 Premium", SUPP_TODAY);
+  assert.equal(renamed.filter((i) => i.label === "Omega-3 Premium").length, 1);
+  assert.equal(renamed.filter((i) => i.label === "Omega-3").length, 0);
+  assert.equal(renamed.find((i) => i.label === "Kreatin")?.label, "Kreatin");
+  // The whole point: adherence stays 1 after the rename instead of dropping to 0.
+  assert.equal(customSupplementAdherence(stack, renamed, SUPP_TODAY), 1);
+  assert.equal(customSupplementAdherence(stack, intakes, SUPP_TODAY), 0);
+});
+
+test("renameSupplementIntakes: past days, other kinds and other labels stay untouched", () => {
+  const yesterday = mkSuppIntake({ label: "Omega-3", date: "2026-07-01" });
+  const hydration = mkSuppIntake({ label: "Omega-3", kind: "hydration" });
+  const other = mkSuppIntake({ label: "Magnesium" });
+  const renamed = renameSupplementIntakes(
+    [yesterday, hydration, other],
+    "Omega-3",
+    "Omega-3 Premium",
+    SUPP_TODAY,
+  );
+  assert.equal(renamed[0]!.label, "Omega-3", "yesterday's history must stay honest");
+  assert.equal(renamed[1]!.label, "Omega-3", "non-supplement kinds must not be renamed");
+  assert.equal(renamed[2]!.label, "Magnesium");
+});
+
+test("renameSupplementIntakes: no match / no-op rename returns the same array reference", () => {
+  const intakes = [mkSuppIntake({ label: "Kreatin" })];
+  assert.equal(renameSupplementIntakes(intakes, "Omega-3", "Omega-3 Premium", SUPP_TODAY), intakes);
+  assert.equal(renameSupplementIntakes(intakes, "Kreatin", "Kreatin", SUPP_TODAY), intakes);
+  assert.equal(renameSupplementIntakes(intakes, "", "Neu", SUPP_TODAY), intakes);
+  assert.equal(renameSupplementIntakes(intakes, "Kreatin", "", SUPP_TODAY), intakes);
+});
+
+test("renameSupplementIntakes: idempotent — applying the rename twice changes nothing more", () => {
+  const intakes = [mkSuppIntake({ label: "Omega-3" })];
+  const once = renameSupplementIntakes(intakes, "Omega-3", "Omega-3 Premium", SUPP_TODAY);
+  const twice = renameSupplementIntakes(once, "Omega-3", "Omega-3 Premium", SUPP_TODAY);
+  assert.equal(twice, once, "second application must be a no-op (same reference)");
 });
 
 // ============================================================

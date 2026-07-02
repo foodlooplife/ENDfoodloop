@@ -1326,6 +1326,32 @@ export function customSupplementAdherence(
 }
 
 /**
+ * Rename-safe intake carry-over: when a stack supplement is renamed, today's
+ * matching FuelIntake entries (kind === "supplement", date === todayDate,
+ * label === oldName) must be renamed too — otherwise the checkbox and the
+ * adherence silently drop although the user did take it. Past days are left
+ * untouched (history stays honest). Returns the SAME array reference when
+ * nothing matched so callers can skip persisting.
+ */
+export function renameSupplementIntakes(
+  intakes: FuelIntake[],
+  oldName: string,
+  newName: string,
+  todayDate: string,
+): FuelIntake[] {
+  if (!oldName || !newName || oldName === newName) return intakes;
+  let changed = false;
+  const next = intakes.map((i) => {
+    if (i.kind === "supplement" && i.date === todayDate && i.label === oldName) {
+      changed = true;
+      return { ...i, label: newName };
+    }
+    return i;
+  });
+  return changed ? next : intakes;
+}
+
+/**
  * One-time hydration migration: legacy free-text supplement names (the old
  * `NutritionProfile.supplements: string[]`) become structured goals with a
  * neutral default dose of 1 Kapsel/Tag. Deterministic ids so repeated
