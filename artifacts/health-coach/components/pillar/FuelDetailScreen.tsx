@@ -41,7 +41,7 @@ import {
   StatusPill,
 } from "@/components/pillars/parts";
 import { MetricCorridor, TargetBand, ZoneScale } from "@/components/viz";
-import { ErrorState, ProgressBar, shadow, Skeleton, tapFeedback, withAlpha } from "@/components/ui";
+import { EmptyState, ErrorState, ProgressBar, shadow, Skeleton, tapFeedback, withAlpha } from "@/components/ui";
 import { LockedFeatureCard } from "@/components/LockedFeatureCard";
 import { PillarScoreExplainer } from "@/components/pillar/ScoreExplainer";
 import { showToast } from "@/components/StatusToast";
@@ -849,6 +849,14 @@ function MicroFoodSheet({ nutrient, onClose }: { nutrient: Micronutrient | null;
           {nutrient ? `Heute bei ${nutrient.pctRda} % des Tagesbedarfs${nutrient.status !== "gut" ? " — diese Lebensmittel schließen die Lücke" : ""}.` : ""}
         </Text>
 
+        {suggestions.length === 0 ? (
+          <EmptyState
+            icon="coffee"
+            title="Keine Vorschläge verfügbar"
+            message="Für diesen Nährstoff liegen gerade keine Lebensmittel-Vorschläge vor. Schau später noch einmal vorbei."
+            compact
+          />
+        ) : (
         <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 380 }}>
           <View style={{ gap: 8 }}>
             {suggestions.map((s) => {
@@ -914,6 +922,7 @@ function MicroFoodSheet({ nutrient, onClose }: { nutrient: Micronutrient | null;
             Statische Empfehlungen aus der FoodLoop-Bibliothek — Portionsangaben sind Richtwerte, Makros fließen direkt in deinen Score.
           </Text>
         </ScrollView>
+        )}
       </View>
     </Modal>
   );
