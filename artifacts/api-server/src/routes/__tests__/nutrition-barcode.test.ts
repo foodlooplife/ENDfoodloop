@@ -275,4 +275,48 @@ describe("GET /nutrition/barcode — status-code contract", () => {
     expect(second.status).toBe(200);
     expect(second.body.item.barcode).toBe(code);
   });
+
+  it("negative-caches 404s — repeated scans of an unknown barcode skip upstream", async () => {
+    const code = "9999999900008";
+    const fetchSpy = vi
+      .fn()
+      .mockImplementation(() => jsonFetch(offProductNotFound()));
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const app = await buildApp();
+
+    // First scan reaches upstream and returns 404.
+    const first = await app.get(`/nutrition/barcode?code=${code}`);
+    expect(first.status).toBe(404);
+    expect(first.body).toEqual({ error: "product_not_found" });
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    // Subsequent scans are answered from the negative cache — no extra upstream call.
+    for (let i = 0; i < 3; i++) {
+      const repeat = await app.get(`/nutrition/barcode?code=${code}`);
+      expect(repeat.status).toBe(404);
+      expect(repeat.body).toEqual({ error: "product_not_found" });
+    }
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("negative-caches unmappable products (found but no name) — repeat scans skip upstream", async () => {
+    const code = "9999999900009";
+    const fetchSpy = vi
+      .fn()
+      .mockImplementation(() =>
+        jsonFetch(offProductFound(code, { product_name: "", product_name_de: "" })),
+      );
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const app = await buildApp();
+
+    const first = await app.get(`/nutrition/barcode?code=${code}`);
+    expect(first.status).toBe(404);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    const second = await app.get(`/nutrition/barcode?code=${code}`);
+    expect(second.status).toBe(404);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
 });

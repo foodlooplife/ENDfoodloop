@@ -70,14 +70,17 @@ interface NutritionItem {
 // ---------- tiny in-memory TTL cache ----------------------------------------
 // External nutrition data is effectively static, so a short-lived cache spares
 // the upstream APIs (and respects their rate limits) across users/sessions.
-const CACHE_TTL_MS = 1000 * 60 * 60 * 6; // 6h
+// Each entry stores its own TTL so successful lookups (6 h) and negative
+// not-found results (10 min) can coexist in the same map.
+const CACHE_TTL_MS = 1000 * 60 * 60 * 6;  // 6 h — successful lookups
+const NOT_FOUND_TTL_MS = 1000 * 60 * 10;  // 10 min — negative (404) results
 const CACHE_MAX = 500;
-const cache = new Map<string, { at: number; data: unknown }>();
+const cache = new Map<string, { at: number; ttl: number; data: unknown }>();
 
 function cacheGet<T>(key: string): T | undefined {
   const hit = cache.get(key);
   if (!hit) return undefined;
-  if (Date.now() - hit.at > CACHE_TTL_MS) {
+  if (Date.now() - hit.at > hit.ttl) {
     cache.delete(key);
     return undefined;
   }
@@ -87,12 +90,12 @@ function cacheGet<T>(key: string): T | undefined {
   return hit.data as T;
 }
 
-function cacheSet(key: string, data: unknown): void {
+function cacheSet(key: string, data: unknown, ttl = CACHE_TTL_MS): void {
   if (cache.size >= CACHE_MAX) {
     const oldest = cache.keys().next().value;
     if (oldest !== undefined) cache.delete(oldest);
   }
-  cache.set(key, { at: Date.now(), data });
+  cache.set(key, { at: Date.now(), ttl, data });
 }
 
 // ---------- helpers ----------------------------------------------------------
@@ -588,6 +591,17 @@ router.get("/barcode", nutritionRateLimit, async (req, res) => {
     return;
   }
 
+  // Negative cache: absorb repeated scans of a barcode that OFF doesn't know.
+  // 404s are cached for NOT_FOUND_TTL_MS (10 min) so a user repeatedly scanning
+  // an unknown product doesn't generate a burst of identical upstream calls.
+  // 502s (upstream errors) are deliberately never cached so transient failures
+  // are always retried on the next scan.
+  const notFoundKey = `barcode-notfound:${code}`;
+  if (cacheGet<null>(notFoundKey) !== undefined) {
+    res.status(404).json({ error: "product_not_found" });
+    return;
+  }
+
   const url = new URL(`${OFF_PRODUCT_URL}/${code}.json`);
   url.searchParams.set("fields", OFF_PRODUCT_FIELDS);
   const r = await fetchJson(url);
@@ -599,6 +613,7 @@ router.get("/barcode", nutritionRateLimit, async (req, res) => {
   const body = r.json as { status?: number; product?: OffProduct };
   const item = body.status === 1 && body.product ? mapOffProduct(body.product) : null;
   if (!item) {
+    cacheSet(notFoundKey, null, NOT_FOUND_TTL_MS);
     res.status(404).json({ error: "product_not_found" });
     return;
   }
