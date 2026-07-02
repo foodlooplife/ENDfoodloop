@@ -6,7 +6,6 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -14,12 +13,11 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { captureRef } from "react-native-view-shot";
-import * as Sharing from "expo-sharing";
 
 import { SocialShareCard, SOCIAL_CARD_W, SOCIAL_CARD_H } from "@/components/SocialShareCard";
 import { tapFeedback } from "@/components/ui";
 import { useColors } from "@/hooks/useColors";
+import { captureAndShare } from "@/lib/shareCapture";
 import { shareCardText, shareTaglineOptions, type ShareCardPayload } from "@/lib/shareStats";
 import type { ConnectPost, ConnectStatItem, UserConnectPost, UserConnectPostType } from "@/lib/types";
 import { SharePrivacySheet } from "./SharePrivacySheet";
@@ -128,22 +126,10 @@ export function CreatePostSheet({
     tapFeedback();
     setCapturing(true);
     try {
-      if (Platform.OS !== "web" && cardRef.current) {
-        const uri = await captureRef(cardRef, { format: "png", quality: 1 });
-        const canShare = await Sharing.isAvailableAsync();
-        if (canShare) {
-          await Sharing.shareAsync(uri, {
-            mimeType: "image/png",
-            dialogTitle: "Beitrag teilen",
-            UTI: "public.png",
-          });
-          setCapturing(false);
-          onClose();
-          return;
-        }
-      }
-      // Web / no native sharing available → plain-text share fallback.
-      await Share.share({ message: shareCardText(effectiveCard) });
+      await captureAndShare(cardRef, {
+        title: "Beitrag teilen",
+        fallbackText: shareCardText(effectiveCard),
+      });
       setCapturing(false);
       onClose();
     } catch {

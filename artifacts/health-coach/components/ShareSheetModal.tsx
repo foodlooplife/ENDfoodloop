@@ -1,11 +1,10 @@
-import * as Sharing from "expo-sharing";
 import React, { useCallback, useRef, useState } from "react";
-import { Modal, Platform, Pressable, Share, Text, View } from "react-native";
+import { Modal, Platform, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { captureRef } from "react-native-view-shot";
 
 import { SocialShareCard, SocialShareCardPreview, SOCIAL_CARD_W } from "@/components/SocialShareCard";
 import { useColors } from "@/hooks/useColors";
+import { captureAndShare } from "@/lib/shareCapture";
 import { shareCardText } from "@/lib/shareStats";
 import type { ShareCardPayload } from "@/lib/shareStats";
 
@@ -14,8 +13,8 @@ import type { ShareCardPayload } from "@/lib/shareStats";
  * full-size capture host (react-native-view-shot + expo-sharing) and a
  * text-only fallback via the native Share API (`shareCardText`).
  *
- * Any change to the share flow (watermark, format, …) lives here — not in the
- * individual screens.
+ * The capture-&-share pipeline itself lives in `lib/shareCapture.ts`
+ * (shared with Wrapped and the Connect post composer) — change it there.
  */
 export function ShareSheetModal({
   visible,
@@ -35,20 +34,7 @@ export function ShareSheetModal({
 
   const doShare = useCallback(async () => {
     try {
-      if (Platform.OS !== "web" && cardRef.current) {
-        const uri = await captureRef(cardRef, { format: "png", quality: 1 });
-        const canShare = await Sharing.isAvailableAsync();
-        if (canShare) {
-          await Sharing.shareAsync(uri, {
-            mimeType: "image/png",
-            dialogTitle: title,
-            UTI: "public.png",
-          });
-          onClose();
-          return;
-        }
-      }
-      await Share.share({ message: shareCardText(card), title });
+      await captureAndShare(cardRef, { title, fallbackText: shareCardText(card) });
       onClose();
     } catch {
       setToast("Teilen abgebrochen.");

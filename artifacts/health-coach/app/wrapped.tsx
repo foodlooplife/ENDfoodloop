@@ -1,22 +1,20 @@
 import { Feather } from "@expo/vector-icons";
-import * as Sharing from "expo-sharing";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useRef, useState } from "react";
 import {
   Dimensions,
   Platform,
   Pressable,
-  Share,
   StyleSheet,
   Text,
   View,
 } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { captureRef } from "react-native-view-shot";
 
 import { tapFeedback, withAlpha } from "@/components/ui";
 import { useColors } from "@/hooks/useColors";
+import { captureAndShare } from "@/lib/shareCapture";
 import {
   useServerWrapped,
   type ServerWrapped,
@@ -130,22 +128,10 @@ export default function WrappedScreen() {
   const handleShare = async () => {
     tapFeedback();
     try {
-      if (Platform.OS !== "web" && captureArea.current) {
-        const uri = await captureRef(captureArea, {
-          format: "png",
-          quality: 1,
-        });
-        const canShareImage = await Sharing.isAvailableAsync();
-        if (canShareImage) {
-          await Sharing.shareAsync(uri, {
-            mimeType: "image/png",
-            dialogTitle: "FoodLoop Wrapped teilen",
-            UTI: "public.png",
-          });
-          return;
-        }
-      }
-      await Share.share({ message: wrapped.data.shareText });
+      await captureAndShare(captureArea, {
+        title: "FoodLoop Wrapped teilen",
+        fallbackText: wrapped.data.shareText,
+      });
     } catch {
       setToast("Teilen abgebrochen.");
       setTimeout(() => setToast(null), 2500);
