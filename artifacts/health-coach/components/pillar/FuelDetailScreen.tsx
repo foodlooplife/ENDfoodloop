@@ -746,6 +746,15 @@ function MicronutrientSection({ micro }: { micro: ReturnType<typeof micronutrien
   const [selected, setSelected] = useState<Micronutrient | null>(null);
   return (
     <FeatureSection icon="grid" title="Mikronährstoffe" tag={`${micro.items.length}`} summary={micro.summary}>
+      {micro.items.length === 0 ? (
+        <EmptyState
+          icon="grid"
+          title="Noch keine Mikronährstoff-Daten"
+          message="Logge Mahlzeiten, damit FoodLoop deine Mikronährstoff-Versorgung abschätzen kann."
+          compact
+        />
+      ) : (
+      <>
       <View style={{ gap: 14 }}>
         {micro.items
           .slice()
@@ -772,6 +781,8 @@ function MicronutrientSection({ micro }: { micro: ReturnType<typeof micronutrien
       <Text style={[styles.captionText, { color: c.tertiary }]}>
         Markierung bei 100 % Tagesbedarf. Zeigt die 14 niedrigsten von {micro.items.length}. Tippe eine Zeile für passende Lebensmittel.
       </Text>
+      </>
+      )}
       <MicroFoodSheet nutrient={selected} onClose={() => setSelected(null)} />
     </FeatureSection>
   );
@@ -961,6 +972,14 @@ function ManualMealSection() {
       title="Mahlzeit manuell eintragen"
       summary="Aus der Bibliothek wählen oder eigene Mahlzeit eingeben — Makros fließen live in deinen Score."
     >
+      {MEAL_LIBRARY.length === 0 ? (
+        <EmptyState
+          icon="book-open"
+          title="Bibliothek nicht verfügbar"
+          message="Die Mahlzeiten-Bibliothek konnte nicht geladen werden. Du kannst unten trotzdem eine eigene Mahlzeit eingeben."
+          compact
+        />
+      ) : (
       <View style={styles.mealChips}>
         {MEAL_LIBRARY.map((m) => {
           const isSelected = m.id === selectedId;
@@ -988,6 +1007,7 @@ function ManualMealSection() {
           );
         })}
       </View>
+      )}
 
       {selected ? (
         <View style={[styles.loggedRow, { backgroundColor: c.surfaceSunken, flexWrap: "wrap" }]}>
@@ -1500,9 +1520,18 @@ function FuelInsightsTab({
         </View>
       </StaggerIn>
 
-      {drivers.map((d, i) => (
-        <FuelDriverCard key={d.m.key} metric={d.m} delta={d.delta} index={i + 1} />
-      ))}
+      {drivers.length === 0 ? (
+        <EmptyState
+          icon="bar-chart-2"
+          title="Noch keine Score-Treiber"
+          message="Sobald Fuel-Daten für heute vorliegen, siehst du hier, welche Metriken deinen Score bewegen."
+          compact
+        />
+      ) : (
+        drivers.map((d, i) => (
+          <FuelDriverCard key={d.m.key} metric={d.m} delta={d.delta} index={i + 1} />
+        ))
+      )}
 
       <StaggerIn index={4}>
         <View style={[fuelStyles.card, shadow.sm, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
@@ -1575,6 +1604,14 @@ function FuelVerlaufTab({
 
       <StaggerIn index={1}>
         <View style={[fuelStyles.card, shadow.sm, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
+          {rows.length === 0 ? (
+            <EmptyState
+              icon="calendar"
+              title="Noch kein Verlauf"
+              message="Sobald erste Tagesdaten vorliegen, erscheint hier dein Fuel-Score-Verlauf."
+              compact
+            />
+          ) : (
           <View style={{ gap: 14 }}>
             {rows.map((r, i) => (
               <View key={r.date} style={fuelStyles.historyRow}>
@@ -1593,6 +1630,7 @@ function FuelVerlaufTab({
               </View>
             ))}
           </View>
+          )}
         </View>
       </StaggerIn>
 
@@ -2387,15 +2425,32 @@ function MealPlanner({
       </View>
 
       {mode === "tag" && (
+        dayPlan.meals.length === 0 ? (
+          <EmptyState
+            icon="calendar"
+            title="Kein Tagesplan möglich"
+            message="Für deinen Ernährungsstil liegen gerade keine passenden Rezept-Vorlagen vor. Passe deinen Stil im Profil an oder logge Mahlzeiten manuell."
+            compact
+          />
+        ) : (
         <View style={{ gap: 10 }}>
           {dayPlan.meals.map((m) => (
             <PlannedMealCard key={m.template.id} meal={m} onLog={logMeal} onLogPlan={logPlanMeal} />
           ))}
           <Callout icon="zap" text={`Tagessumme: ${dayPlan.calories} kcal · ${dayPlan.protein} g Protein · ${dayPlan.fiber} g Ballaststoffe.`} />
         </View>
+        )
       )}
 
       {mode === "woche" && (
+        week.every((w) => w.plan.meals.length === 0) ? (
+          <EmptyState
+            icon="calendar"
+            title="Kein Wochenplan möglich"
+            message="Für deinen Ernährungsstil liegen gerade keine passenden Rezept-Vorlagen vor. Passe deinen Stil im Profil an oder logge Mahlzeiten manuell."
+            compact
+          />
+        ) : (
         <View style={{ gap: 10 }}>
           {week.map((w) => (
             <View key={w.offset} style={[styles.weekRow, { borderColor: c.border }]}>
@@ -2413,9 +2468,18 @@ function MealPlanner({
             </View>
           ))}
         </View>
+        )
       )}
 
       {mode === "einkauf" && (
+        shopping.length === 0 ? (
+          <EmptyState
+            icon="shopping-bag"
+            title="Einkaufsliste ist leer"
+            message="Sobald ein Wochenplan mit passenden Rezepten vorliegt, findest du hier die zusammengefasste Einkaufsliste."
+            compact
+          />
+        ) : (
         <View style={{ gap: 8 }}>
           <Text style={[styles.bodyText, { color: c.secondary }]}>
             Aus dem Wochenplan zusammengefasst — {shopping.length} Positionen.
@@ -2432,6 +2496,7 @@ function MealPlanner({
             </View>
           ))}
         </View>
+        )
       )}
     </FeatureSection>
 
@@ -2472,9 +2537,12 @@ function MealPlanner({
           })}
         </View>
       ) : (
-        <Text style={[styles.captionText, { color: c.tertiary }]}>
-          Noch keine Favoriten. Logge eine Mahlzeit und tippe „Als Favorit“, um sie hier zu speichern.
-        </Text>
+        <EmptyState
+          icon="star"
+          title="Noch keine Favoriten"
+          message="Logge eine Mahlzeit und tippe „Als Favorit“, um sie hier zu speichern."
+          compact
+        />
       )}
     </FeatureSection>
     <FavoriteTweakSheet
