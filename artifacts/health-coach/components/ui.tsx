@@ -504,12 +504,14 @@ export function PrimaryButton({
   onPress,
   icon,
   color,
+  disabled,
   testID,
 }: {
   label: string;
   onPress: () => void;
   icon?: React.ComponentProps<typeof Feather>["name"];
   color?: string;
+  disabled?: boolean;
   testID?: string;
 }) {
   const c = useColors();
@@ -519,10 +521,13 @@ export function PrimaryButton({
       testID={testID}
       onPress={onPress}
       onPressIn={tapFeedback}
+      disabled={disabled}
+      accessibilityState={{ disabled }}
       style={({ pressed }) => [
         styles.primaryBtn,
         { backgroundColor: bg },
-        pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] },
+        pressed && !disabled && { opacity: 0.9, transform: [{ scale: 0.98 }] },
+        disabled && { opacity: 0.55 },
       ]}
     >
       {icon ? <Feather name={icon} size={18} color="#fff" /> : null}

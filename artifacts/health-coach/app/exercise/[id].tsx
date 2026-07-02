@@ -1,7 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import * as WebBrowser from "expo-web-browser";
 import { Stack, router, useLocalSearchParams } from "expo-router";
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -9,6 +9,7 @@ import { Card, PrimaryButton, tapFeedback } from "@/components/ui";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { exerciseProvider } from "@/lib/providers";
+import { QUICK_LOG_DEBOUNCE_MS } from "@/lib/standardMealUtils";
 
 function uid() {
   return Math.random().toString(36).slice(2, 10);
@@ -20,6 +21,18 @@ export default function ExerciseDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { logWorkoutSession } = useFoodLoop();
   const ex = id ? exerciseProvider.get(id) : undefined;
+
+  // Briefly disable after a tap so a fast double-tap can't log the same
+  // workout twice.  The context guard (isDuplicateWorkoutQuickLog) is the
+  // source of truth; this is the complementary visual / UX layer.
+  const [justLogged, setJustLogged] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    },
+    [],
+  );
 
   if (!ex) {
     return (
@@ -113,10 +126,15 @@ export default function ExerciseDetailScreen() {
 
         <View style={{ height: 24 }} />
         <PrimaryButton
-          label="Schnell loggen (3 Sätze)"
-          icon="check-circle"
+          label={justLogged ? "Geloggt ✓" : "Schnell loggen (3 Sätze)"}
+          icon={justLogged ? "check" : "check-circle"}
+          disabled={justLogged}
           onPress={() => {
+            if (justLogged) return;
             tapFeedback();
+            setJustLogged(true);
+            if (timerRef.current) clearTimeout(timerRef.current);
+            timerRef.current = setTimeout(() => setJustLogged(false), QUICK_LOG_DEBOUNCE_MS);
             logWorkoutSession({
               title: ex.name,
               category: ex.category,

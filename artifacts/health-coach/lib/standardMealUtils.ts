@@ -81,6 +81,28 @@ export function isDuplicateQuickLog(
 }
 
 /**
+ * Decide whether a workout quick-log call is an accidental duplicate.
+ *
+ * Mirrors isDuplicateQuickLog — same pure contract, keyed on exerciseId instead
+ * of mealId so the two guards can coexist without type confusion.
+ *
+ * Contracts:
+ *   - Pure: same inputs → same output; no clock access (caller passes `now`).
+ *   - Only the SAME exercise id within the debounce window is a duplicate; a
+ *     different exercise is never blocked.
+ *   - `last === null` (nothing logged yet) is never a duplicate.
+ */
+export function isDuplicateWorkoutQuickLog(
+  last: { exerciseId: string; at: number } | null,
+  exerciseId: string,
+  now: number,
+  windowMs: number = QUICK_LOG_DEBOUNCE_MS,
+): boolean {
+  if (!last) return false;
+  return last.exerciseId === exerciseId && now - last.at < windowMs;
+}
+
+/**
  * Build a FoodLog entry from a StandardMeal template.
  *
  * Contracts:

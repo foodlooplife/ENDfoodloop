@@ -205,6 +205,7 @@ import {
   applyStandardMealUpdate,
   buildFoodLogFromMeal,
   isDuplicateQuickLog,
+  isDuplicateWorkoutQuickLog,
   removeStandardMealById,
 } from "@/lib/standardMealUtils";
 import {
@@ -1885,8 +1886,19 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     [standardMeals, persist, baseHistory],
   );
 
+  // A fast double-tap on "Schnell loggen (3 Sätze)" is swallowed by a
+  // per-exercise debounce (isDuplicateWorkoutQuickLog) so the same session
+  // can never be logged twice in one tap.  The exercise id is taken from the
+  // first set's exerciseId (quick-log always sends a single exercise); for
+  // full-workout flows that mix exercises the guard key falls back to the
+  // workout title so semantically different sessions still pass through.
+  const lastWorkoutQuickLogRef = useRef<{ exerciseId: string; at: number } | null>(null);
   const logWorkoutSession = useCallback(
     (s: Omit<WorkoutSession, "id" | "at" | "date">) => {
+      const now = Date.now();
+      const guardKey = s.sets[0]?.exerciseId ?? s.title;
+      if (isDuplicateWorkoutQuickLog(lastWorkoutQuickLogRef.current, guardKey, now)) return;
+      lastWorkoutQuickLogRef.current = { exerciseId: guardKey, at: now };
       setWorkoutSessions((prev) => {
         const next: WorkoutSession[] = [
           ...prev,
@@ -1894,7 +1906,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
             ...s,
             id: uid(),
             date: baseHistory[baseHistory.length - 1].date,
-            at: Date.now(),
+            at: now,
           },
         ];
         persist({ workoutSessions: next });
