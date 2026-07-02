@@ -11,6 +11,16 @@ import {
   Text,
   View,
 } from "react-native";
+import Animated, {
+  FadeIn,
+  FadeOut,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
@@ -32,7 +42,7 @@ import {
   type ConnectOutcome,
   type NativeConnectionState,
 } from "@/hooks/useConnectedHealth";
-import { useWearableConnect, type WearableConnectionState, type WearableConnectOutcome } from "@/hooks/useWearableConnect";
+import { useWearableConnect, type WearableConnectionState, type WearableSyncState } from "@/hooks/useWearableConnect";
 import {
   HEALTH_DATA_TYPES,
   openNativeHealthSettings,
@@ -78,6 +88,7 @@ export default function ConnectedAppsScreen() {
   const router = useRouter();
   const health = useConnectedHealth();
   const wearable = useWearableConnect();
+  const { syncStates, clearSyncState } = wearable;
 
   // Per-provider import summary: last sync, sample count and the canonical
   // metric types actually imported. Only fetched once signed in.
@@ -178,52 +189,28 @@ export default function ConnectedAppsScreen() {
   };
 
   // ---------- Wearable handlers ----------
-
-  const showWearableOutcome = (name: string, o: WearableConnectOutcome) => {
-    if (!o.ok) {
-      if (o.reason === "signed_out") {
-        Alert.alert("Anmeldung nötig", "Melde dich an, um Wearables zu verbinden.");
-        return;
-      }
-      if (o.reason === "browser_cancelled") return;
-      if (o.reason === "not_connected") {
-        Alert.alert(name, "Verbindung fehlgeschlagen — bitte erneut versuchen");
-        return;
-      }
-      Alert.alert(name, "Verbindung konnte nicht hergestellt werden. Bitte versuche es erneut.");
-      return;
-    }
-    if (o.demoMode) {
-      Alert.alert(
-        `${name} verbunden (Demo)`,
-        `Die Verbindung wurde mit synthetischen Demo-Daten simuliert. In der Live-App öffnet sich der echte ${name}-Login.`,
-      );
-    }
-  };
+  // Errors are surfaced inline on the WearableCard — no Alert dialogs for sync.
 
   const onWearableConnect = async (conn: WearableConnectionState) => {
     tapFeedback();
     const o = await wearable.connect(conn.provider);
-    showWearableOutcome(conn.name, o);
+    // "browser_cancelled" and "signed_out" still warrant a brief notification.
+    if (!o.ok && o.reason === "signed_out") {
+      Alert.alert("Anmeldung nötig", "Melde dich an, um Wearables zu verbinden.");
+    }
+    // Demo-mode success: user might not see server success page, confirm inline.
+    if (o.ok && o.demoMode) {
+      Alert.alert(
+        `${conn.name} verbunden (Demo)`,
+        `Die Verbindung wurde mit synthetischen Demo-Daten simuliert. In der Live-App öffnet sich der echte ${conn.name}-Login.`,
+      );
+    }
   };
 
   const onWearableSync = async (conn: WearableConnectionState) => {
     tapFeedback();
-    const o = await wearable.sync(conn.provider);
-    if (!o.ok) {
-      if (o.reason === "expired") {
-        Alert.alert(
-          "Verbindung abgelaufen",
-          `Die Verbindung zu ${conn.name} ist abgelaufen. Bitte verbinde dich erneut, um deine Daten weiter zu synchronisieren.`,
-          [
-            { text: "Später", style: "cancel" },
-            { text: "Erneut verbinden", onPress: () => void onWearableConnect(conn) },
-          ],
-        );
-        return;
-      }
-      Alert.alert(conn.name, "Sync fehlgeschlagen. Bitte versuche es erneut.");
-    }
+    // Outcome state is tracked in syncStates; WearableCard renders it inline.
+    await wearable.sync(conn.provider);
   };
 
   const onWearableDisconnect = (conn: WearableConnectionState) => {
@@ -350,11 +337,13 @@ export default function ConnectedAppsScreen() {
                 conn={conn}
                 summary={summaryByProvider.get(conn.provider)}
                 busy={wearable.busyProvider === conn.provider}
+                syncState={syncStates[conn.provider] ?? null}
                 disabled={!health.signedIn}
                 onConnect={() => onWearableConnect(conn)}
                 onSync={() => onWearableSync(conn)}
                 onDisconnect={() => onWearableDisconnect(conn)}
                 onDelete={() => onWearableDelete(conn)}
+                onClearSyncState={() => clearSyncState(conn.provider)}
               />
             ))}
           </View>
@@ -492,25 +481,63 @@ function WearableCard({
   conn,
   summary,
   busy,
+  syncState,
   disabled,
   onConnect,
   onSync,
   onDisconnect,
   onDelete,
+  onClearSyncState,
 }: {
   conn: WearableConnectionState;
   summary?: HealthImportSummary;
   busy: boolean;
+  syncState: WearableSyncState | null;
   disabled: boolean;
   onConnect: () => void;
   onSync: () => void;
   onDisconnect: () => void;
   onDelete: () => void;
+  onClearSyncState: () => void;
 }) {
   const c = useColors();
+  const reducedMotion = useReducedMotion();
   const [expanded, setExpanded] = useState(false);
   const perms = conn.grantedPermissions;
   const expired = conn.status === "expired";
+
+  const phase = syncState?.phase ?? "idle";
+  const syncing = busy && phase === "syncing";
+
+  // Pulsing opacity animation for the "Synchronisiert..." row.
+  const pulseOpacity = useSharedValue(1);
+  useEffect(() => {
+    if (syncing && !reducedMotion) {
+      pulseOpacity.value = withRepeat(
+        withSequence(
+          withTiming(0.4, { duration: 600 }),
+          withTiming(1, { duration: 600 }),
+        ),
+        -1,
+        false,
+      );
+    } else {
+      pulseOpacity.value = withTiming(1, { duration: 200 });
+    }
+  }, [syncing, reducedMotion, pulseOpacity]);
+
+  const pulseStyle = useAnimatedStyle(() => ({ opacity: pulseOpacity.value }));
+
+  // "Gerade eben" label: use optimistic local timestamp for up to 5 min, then
+  // fall back to server-provided lastSyncAt once the query refreshes.
+  function syncTimeLabel(): string {
+    if (phase === "success" && syncState?.justSyncedAt) {
+      const mins = Math.round((Date.now() - syncState.justSyncedAt) / 60000);
+      if (mins < 1) return "Gerade eben synchronisiert";
+      if (mins < 5) return `Vor ${mins} Min synchronisiert`;
+    }
+    return relativeSync(conn.lastSyncAt);
+  }
 
   return (
     <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
@@ -536,14 +563,68 @@ function WearableCard({
             </Text>
           )}
         </View>
-        {busy ? <ActivityIndicator color={c.ink} /> : null}
+        {busy && <ActivityIndicator color={c.ink} size="small" />}
       </View>
+
+      {/* ── Inline sync progress strip ──────────────────────────────── */}
+      {syncing && (
+        <Animated.View
+          entering={reducedMotion ? undefined : FadeIn.duration(180)}
+          exiting={reducedMotion ? undefined : FadeOut.duration(180)}
+          style={[styles.syncStrip, { backgroundColor: c.surfaceSunken }]}
+        >
+          <Animated.View style={[{ flexDirection: "row", alignItems: "center", gap: 8 }, pulseStyle]}>
+            <ActivityIndicator size="small" color={c.secondary} />
+            <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.secondary }}>
+              Synchronisiert Daten …
+            </Text>
+          </Animated.View>
+        </Animated.View>
+      )}
+
+      {/* ── Inline error strip ──────────────────────────────────────── */}
+      {!busy && phase === "error" && (
+        <Animated.View
+          entering={reducedMotion ? undefined : FadeIn.duration(200)}
+          style={[styles.syncStrip, { backgroundColor: c.surfaceSunken, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }]}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1 }}>
+            <Feather name="alert-circle" size={14} color={c.ink} />
+            <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.secondary, flex: 1 }}>
+              {syncState?.errorReason === "expired"
+                ? "Verbindung abgelaufen — bitte erneut verbinden"
+                : "Sync fehlgeschlagen"}
+            </Text>
+          </View>
+          <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}>
+            {syncState?.errorReason === "expired" ? (
+              <Pressable onPress={onConnect} hitSlop={8}>
+                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: c.ink }}>
+                  Verbinden
+                </Text>
+              </Pressable>
+            ) : (
+              <Pressable onPress={onSync} hitSlop={8}>
+                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: c.ink }}>
+                  Erneut versuchen
+                </Text>
+              </Pressable>
+            )}
+            <Pressable onPress={onClearSyncState} hitSlop={8}>
+              <Feather name="x" size={14} color={c.tertiary} />
+            </Pressable>
+          </View>
+        </Animated.View>
+      )}
 
       {conn.connected ? (
         <>
           {/* Sync info */}
           <View style={{ marginTop: 14, gap: 8 }}>
-            <InfoLine icon="refresh-cw" text={relativeSync(conn.lastSyncAt)} />
+            <InfoLine
+              icon={phase === "success" ? "check-circle" : "refresh-cw"}
+              text={syncing ? "Synchronisiert …" : syncTimeLabel()}
+            />
             <InfoLine
               icon="database"
               text={`${perms.length} Datentypen importiert`}
@@ -1017,6 +1098,15 @@ const styles = StyleSheet.create({
   card: {
     padding: 16,
     borderWidth: StyleSheet.hairlineWidth,
+  },
+  syncStrip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 10,
   },
   iconBox: {
     width: 40,

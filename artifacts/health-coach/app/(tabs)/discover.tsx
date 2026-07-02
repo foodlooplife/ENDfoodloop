@@ -8,6 +8,7 @@ import React, {
   useState,
 } from "react";
 import {
+  ActivityIndicator,
   FlatList,
   Modal,
   Platform,
@@ -17,7 +18,7 @@ import {
   Text,
   View,
 } from "react-native";
-import Animated, { FadeIn, useReducedMotion } from "react-native-reanimated";
+import Animated, { FadeIn, FadeOut, useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { LogoMark } from "@/components/Logo";
@@ -37,6 +38,7 @@ import { EmptyState, tapFeedback } from "@/components/ui";
 import { PartnerProfileSheet } from "@/components/connect/PartnerProfileSheet";
 import { demoPartners, useFoodLoop } from "@/context/FoodLoopContext";
 import { getListPartnerRecommendationsQueryKey, useListPartnerRecommendations } from "@workspace/api-client-react";
+import { useWearableConnect } from "@/hooks/useWearableConnect";
 import {
   demoClubs,
   demoConnectEvents,
@@ -142,6 +144,7 @@ export default function ConnectScreen() {
   const params = useLocalSearchParams<{ sub?: string; partnerTab?: string }>();
   const { score, history, bookings, profile } = useFoodLoop();
   const store = useConnectStoreContext();
+  const { anyActive: wearableSyncing } = useWearableConnect();
   const toast = useToast();
 
   // Live partners for partner profile sheet
@@ -294,6 +297,19 @@ export default function ConnectScreen() {
           <Text style={[styles.topBarTitle, { color: c.ink }]}>Community</Text>
         </View>
         <View style={styles.topBarActions}>
+          {/* Wearable sync indicator — appears when any sync is in flight */}
+          {wearableSyncing && (
+            <Animated.View
+              entering={reducedMotion ? undefined : FadeIn.duration(200)}
+              exiting={reducedMotion ? undefined : FadeOut.duration(200)}
+              style={[styles.syncChip, { backgroundColor: c.surfaceSunken }]}
+            >
+              <ActivityIndicator size="small" color={c.secondary} style={{ transform: [{ scale: 0.7 }] }} />
+              <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.secondary }}>
+                Synchronisiert
+              </Text>
+            </Animated.View>
+          )}
           {upcomingBookings > 0 && (
             <Pressable
               onPress={() => { tapFeedback(); setShowPartnerPanel(true); setPartnerSubTab("gebucht"); }}
@@ -1148,6 +1164,7 @@ const styles = StyleSheet.create({
   topBarTitle: { fontFamily: "Inter_700Bold", fontSize: 22, letterSpacing: -0.3 },
   topBarActions: { flexDirection: "row", gap: 8, alignItems: "center" },
   topBarIconBtn: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+  syncChip: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
   notifBadge: { position: "absolute", top: -2, right: -2, width: 15, height: 15, borderRadius: 8, alignItems: "center", justifyContent: "center" },
   notifTxt: { fontFamily: "Inter_700Bold", fontSize: 9, color: "#fff" },
   tabStrip: { borderBottomWidth: StyleSheet.hairlineWidth },

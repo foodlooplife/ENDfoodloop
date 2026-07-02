@@ -12,9 +12,12 @@
  *  3. The server handles the callback: exchanges code → token, imports data.
  *  4. Browser shows a success page; user closes it.
  *  5. This hook invalidates the connections query so the UI refreshes.
+ *
+ * Sync outcomes per provider are tracked so the UI can show inline progress
+ * and result feedback without relying on server data refresh timing.
  */
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import * as WebBrowser from "expo-web-browser";
 import { useAuth } from "@clerk/expo";
 import { useQueryClient } from "@tanstack/react-query";
@@ -48,15 +51,34 @@ export interface WearableConnectOutcome {
   reason?: "signed_out" | "fetch_error" | "browser_cancelled" | "sync_error" | "not_connected" | "expired";
 }
 
+/** Real-time outcome state for a single provider's last sync/connect operation. */
+export type WearableSyncPhase = "idle" | "syncing" | "success" | "error";
+
+export interface WearableSyncState {
+  phase: WearableSyncPhase;
+  /** Unix timestamp (ms) of when the last successful sync completed. */
+  justSyncedAt: number | null;
+  /** Why the last sync/connect failed. */
+  errorReason: WearableConnectOutcome["reason"] | null;
+}
+
 export interface UseWearableConnect {
   loading: boolean;
   connections: WearableConnectionState[];
   busyProvider: WearableProviderId | null;
+  /** Per-provider real-time sync outcome. Keyed by WearableProviderId. */
+  syncStates: Partial<Record<WearableProviderId, WearableSyncState>>;
+  /** True when any provider is actively syncing. */
+  anyActive: boolean;
   connect: (provider: WearableProviderId) => Promise<WearableConnectOutcome>;
   sync: (provider: WearableProviderId) => Promise<WearableConnectOutcome>;
   disconnect: (provider: WearableProviderId) => Promise<void>;
   deleteData: (provider: WearableProviderId) => Promise<void>;
+  /** Clear the outcome state for a provider (e.g. after user dismisses error). */
+  clearSyncState: (provider: WearableProviderId) => void;
 }
+
+const IDLE: WearableSyncState = { phase: "idle", justSyncedAt: null, errorReason: null };
 
 export function useWearableConnect(): UseWearableConnect {
   const { isSignedIn, getToken } = useAuth();
@@ -65,6 +87,10 @@ export function useWearableConnect(): UseWearableConnect {
   const disconnectM = useDisconnectHealthSource();
   const deleteM = useDeleteHealthData();
   const [busyProvider, setBusyProvider] = useState<WearableProviderId | null>(null);
+  const [syncStates, setSyncStates] = useState<Partial<Record<WearableProviderId, WearableSyncState>>>({});
+  // Auto-clear success state after 5 minutes so the "gerade eben" label doesn't
+  // persist indefinitely.
+  const clearTimers = useRef<Partial<Record<WearableProviderId, ReturnType<typeof setTimeout>>>>({});
 
   const connectionsQ = useListHealthConnections({
     query: { enabled: !!isSignedIn, queryKey: getListHealthConnectionsQueryKey() },
@@ -87,6 +113,34 @@ export function useWearableConnect(): UseWearableConnect {
       };
     });
   }, [connectionsQ.data]);
+
+  const anyActive = useMemo(
+    () => Object.values(syncStates).some((s) => s?.phase === "syncing"),
+    [syncStates],
+  );
+
+  const setSyncPhase = useCallback(
+    (provider: WearableProviderId, state: WearableSyncState) => {
+      setSyncStates((prev) => ({ ...prev, [provider]: state }));
+      // Schedule auto-clear for success state after 5 minutes.
+      if (state.phase === "success") {
+        clearTimeout(clearTimers.current[provider]);
+        clearTimers.current[provider] = setTimeout(() => {
+          setSyncStates((prev) => {
+            const cur = prev[provider];
+            if (cur?.phase === "success") return { ...prev, [provider]: IDLE };
+            return prev;
+          });
+        }, 5 * 60 * 1000);
+      }
+    },
+    [],
+  );
+
+  const clearSyncState = useCallback((provider: WearableProviderId) => {
+    clearTimeout(clearTimers.current[provider]);
+    setSyncStates((prev) => ({ ...prev, [provider]: IDLE }));
+  }, []);
 
   const invalidate = useCallback(() => {
     void qc.invalidateQueries({ queryKey: getListHealthConnectionsQueryKey() });
@@ -143,9 +197,13 @@ export function useWearableConnect(): UseWearableConnect {
     async (provider: WearableProviderId): Promise<WearableConnectOutcome> => {
       if (!isSignedIn) return { ok: false, reason: "signed_out" };
       setBusyProvider(provider);
+      setSyncPhase(provider, { phase: "syncing", justSyncedAt: null, errorReason: null });
       try {
         const oauthData = await fetchOAuthUrl(provider);
-        if (!oauthData) return { ok: false, reason: "fetch_error" };
+        if (!oauthData) {
+          setSyncPhase(provider, { phase: "error", justSyncedAt: null, errorReason: "fetch_error" });
+          return { ok: false, reason: "fetch_error" };
+        }
 
         // Snapshot the connection state BEFORE the browser flow so we can tell
         // afterwards whether the callback actually created/refreshed it.
@@ -162,6 +220,7 @@ export function useWearableConnect(): UseWearableConnect {
         });
 
         if (result.type === "cancel") {
+          setSyncPhase(provider, IDLE);
           return { ok: false, reason: "browser_cancelled" };
         }
 
@@ -182,33 +241,40 @@ export function useWearableConnect(): UseWearableConnect {
           // for the first time or its lastSyncAt moved forward (fresh import).
           const connected = nowConnected && (!wasConnected || syncAdvanced);
           if (!connected) {
+            setSyncPhase(provider, { phase: "error", justSyncedAt: null, errorReason: "not_connected" });
             return { ok: false, reason: "not_connected" };
           }
         }
 
+        setSyncPhase(provider, { phase: "success", justSyncedAt: Date.now(), errorReason: null });
         return { ok: true, demoMode: oauthData.demoMode };
       } catch {
+        setSyncPhase(provider, { phase: "error", justSyncedAt: null, errorReason: "fetch_error" });
         return { ok: false, reason: "fetch_error" };
       } finally {
         setBusyProvider(null);
       }
     },
-    [isSignedIn, fetchOAuthUrl, fetchConnectionsSnapshot, invalidate],
+    [isSignedIn, fetchOAuthUrl, fetchConnectionsSnapshot, invalidate, setSyncPhase],
   );
 
   const sync = useCallback(
     async (provider: WearableProviderId): Promise<WearableConnectOutcome> => {
       if (!isSignedIn) return { ok: false, reason: "signed_out" };
       setBusyProvider(provider);
+      setSyncPhase(provider, { phase: "syncing", justSyncedAt: null, errorReason: null });
       try {
         await syncM.mutateAsync({ data: { provider } });
+        setSyncPhase(provider, { phase: "success", justSyncedAt: Date.now(), errorReason: null });
         return { ok: true };
       } catch (err) {
         // The server marks a connection "expired" (HTTP 409) when its OAuth
         // token can no longer be refreshed; surface that so the UI can prompt
         // a reconnect rather than a generic retry.
         const status = (err as { status?: number } | null)?.status;
-        return { ok: false, reason: status === 409 ? "expired" : "sync_error" };
+        const reason: WearableConnectOutcome["reason"] = status === 409 ? "expired" : "sync_error";
+        setSyncPhase(provider, { phase: "error", justSyncedAt: null, errorReason: reason });
+        return { ok: false, reason };
       } finally {
         // Always refresh the connection list — on an expired sync the server
         // has flipped the row's status, which the cards render reactively.
@@ -216,13 +282,14 @@ export function useWearableConnect(): UseWearableConnect {
         setBusyProvider(null);
       }
     },
-    [isSignedIn, syncM, invalidate],
+    [isSignedIn, syncM, invalidate, setSyncPhase],
   );
 
   const disconnect = useCallback(
     async (provider: WearableProviderId): Promise<void> => {
       if (!isSignedIn) return;
       setBusyProvider(provider);
+      clearSyncState(provider);
       try {
         await disconnectM.mutateAsync({ data: { provider } });
         invalidate();
@@ -232,13 +299,14 @@ export function useWearableConnect(): UseWearableConnect {
         setBusyProvider(null);
       }
     },
-    [isSignedIn, disconnectM, invalidate],
+    [isSignedIn, disconnectM, invalidate, clearSyncState],
   );
 
   const deleteData = useCallback(
     async (provider: WearableProviderId): Promise<void> => {
       if (!isSignedIn) return;
       setBusyProvider(provider);
+      clearSyncState(provider);
       try {
         await deleteM.mutateAsync({ data: { provider } });
         invalidate();
@@ -248,16 +316,19 @@ export function useWearableConnect(): UseWearableConnect {
         setBusyProvider(null);
       }
     },
-    [isSignedIn, deleteM, invalidate],
+    [isSignedIn, deleteM, invalidate, clearSyncState],
   );
 
   return {
     loading: connectionsQ.isLoading,
     connections,
     busyProvider,
+    syncStates,
+    anyActive,
     connect,
     sync,
     disconnect,
     deleteData,
+    clearSyncState,
   };
 }
