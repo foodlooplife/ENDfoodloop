@@ -1812,19 +1812,35 @@ export interface CoachContextEntry {
  * counts today's checked-off stack items exactly like
  * `customSupplementAdherence` (FuelIntake kind === "supplement", label ===
  * stack name, date === today — the date filter IS the midnight reset).
- * Returns a one-line hint when after `SUPPLEMENT_REMINDER_HOUR` the own stack
- * is not fully checked off, otherwise null. Nothing is persisted and the
- * score is never touched — this only decorates the proactive entry text.
+ * Returns a one-line hint when — from the personal reminder hour on — the own
+ * stack is not fully checked off, otherwise null. The threshold comes from the
+ * user's `reminderTime` ("HH:MM", FoodLoopContext); if none is given or it is
+ * unparsable, `SUPPLEMENT_REMINDER_HOUR` (19) applies. Nothing is persisted
+ * and the score is never touched — this only decorates the proactive entry
+ * text.
  */
 export const SUPPLEMENT_REMINDER_HOUR = 19;
+
+/**
+ * Resolve the hour threshold for the supplement reminder from a personal
+ * "HH:MM" reminder time. Pure; returns `SUPPLEMENT_REMINDER_HOUR` when the
+ * input is missing or not a valid 0–23 hour.
+ */
+export function supplementReminderThresholdHour(reminderTime?: string): number {
+  if (!reminderTime) return SUPPLEMENT_REMINDER_HOUR;
+  const h = Number.parseInt(reminderTime.split(":")[0] ?? "", 10);
+  if (!Number.isInteger(h) || h < 0 || h > 23) return SUPPLEMENT_REMINDER_HOUR;
+  return h;
+}
 
 export function supplementReminderHint(
   stack: CustomSupplement[],
   intakes: FuelIntake[],
   todayDate: string,
   hour: number,
+  reminderTime?: string,
 ): string | null {
-  if (hour < SUPPLEMENT_REMINDER_HOUR) return null;
+  if (hour < supplementReminderThresholdHour(reminderTime)) return null;
   if (!stack.length) return null;
   const takenLabels = new Set(
     intakes

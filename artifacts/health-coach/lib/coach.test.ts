@@ -44,6 +44,8 @@ import {
   generateCoachResponse,
   suggestedQuestions,
   supplementReminderHint,
+  supplementReminderThresholdHour,
+  SUPPLEMENT_REMINDER_HOUR,
   COACH_ROLE_ORDER,
   RED_FLAG_RESPONSE,
   MEDICAL_RESPONSE,
@@ -663,13 +665,53 @@ test("supplement reminder: fires after 19h when the own stack is not fully check
 
 test("supplement reminder: silent before 19h, without a stack, or when fully done", () => {
   const stack = [mkSupp("Magnesium")];
-  assert.equal(supplementReminderHint(stack, [], TODAY, 18), null, "before 19h → silent");
+  assert.equal(supplementReminderHint(stack, [], TODAY, 18), null, "before 19h (fallback) → silent");
   assert.equal(supplementReminderHint([], [], TODAY, 21), null, "no own stack → silent");
   assert.equal(
     supplementReminderHint(stack, [mkSuppIntake("Magnesium")], TODAY, 21),
     null,
     "fully checked off → silent",
   );
+});
+
+test("supplement reminder: personal reminderTime moves the threshold", () => {
+  const stack = [mkSupp("Magnesium")];
+  // Late sleeper: reminder at 21:00 → nothing at 20h, fires from 21h on.
+  assert.equal(
+    supplementReminderHint(stack, [], TODAY, 20, "21:00"),
+    null,
+    "before personal 21:00 → silent even though after 19h",
+  );
+  assert.ok(
+    supplementReminderHint(stack, [], TODAY, 21, "21:00"),
+    "at personal 21:00 → fires",
+  );
+  // Early sleeper: reminder at 17:30 → already fires at 17h (hour granularity).
+  assert.ok(
+    supplementReminderHint(stack, [], TODAY, 17, "17:30"),
+    "personal 17:30 → fires at 17h, earlier than the 19h default",
+  );
+  assert.equal(
+    supplementReminderHint(stack, [], TODAY, 16, "17:30"),
+    null,
+    "before personal 17:30 → silent",
+  );
+  // No / invalid reminderTime → fallback 19h.
+  assert.equal(supplementReminderHint(stack, [], TODAY, 18, undefined), null, "no reminderTime → 19h fallback");
+  assert.ok(supplementReminderHint(stack, [], TODAY, 19, undefined), "no reminderTime → fires at 19h");
+  assert.equal(supplementReminderHint(stack, [], TODAY, 18, "kaputt"), null, "invalid reminderTime → 19h fallback");
+  assert.ok(supplementReminderHint(stack, [], TODAY, 19, "kaputt"), "invalid reminderTime → fires at 19h");
+});
+
+test("supplementReminderThresholdHour parses HH:MM with 19h fallback", () => {
+  assert.equal(supplementReminderThresholdHour("21:00"), 21);
+  assert.equal(supplementReminderThresholdHour("07:15"), 7);
+  assert.equal(supplementReminderThresholdHour("0:30"), 0);
+  assert.equal(supplementReminderThresholdHour(undefined), SUPPLEMENT_REMINDER_HOUR);
+  assert.equal(supplementReminderThresholdHour(""), SUPPLEMENT_REMINDER_HOUR);
+  assert.equal(supplementReminderThresholdHour("abc"), SUPPLEMENT_REMINDER_HOUR);
+  assert.equal(supplementReminderThresholdHour("24:00"), SUPPLEMENT_REMINDER_HOUR);
+  assert.equal(supplementReminderThresholdHour("-1:00"), SUPPLEMENT_REMINDER_HOUR);
 });
 
 test("supplement reminder: yesterday's intakes never count (midnight reset)", () => {

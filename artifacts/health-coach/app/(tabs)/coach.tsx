@@ -196,6 +196,7 @@ export default function CoachScreen() {
     loopSuggestions,
     fuelIntakes,
     userSupplements,
+    reminderTime,
   } = useFoodLoop();
 
   // Weakest pillar — derived deterministically from score.
@@ -291,7 +292,7 @@ export default function CoachScreen() {
     );
     const loopHint = buildLoopHintLine(activeLoops) ?? undefined;
     const supplementHint =
-      supplementReminderHint(userSupplements, fuelIntakes, today.date, now.getHours()) ??
+      supplementReminderHint(userSupplements, fuelIntakes, today.date, now.getHours(), reminderTime) ??
       undefined;
     return coachContextEntry(score, coachRole, {
       hour: now.getHours(),
@@ -301,7 +302,7 @@ export default function CoachScreen() {
       supplementHint,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [score, coachRole, history, loopSuggestions, fuelIntakes, userSupplements, today.date]);
+  }, [score, coachRole, history, loopSuggestions, fuelIntakes, userSupplements, reminderTime, today.date]);
   const { intent, productId, partnerId, protocolId, q } = useLocalSearchParams<{ intent?: string; productId?: string; partnerId?: string; protocolId?: string; q?: string }>();
 
   // Build a compact, read-only rehab snapshot for the Coach when an active
