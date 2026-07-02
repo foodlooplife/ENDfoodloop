@@ -18,12 +18,16 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Badge, Card, SectionHeader, tapFeedback, withAlpha } from "@/components/ui";
-import { ShareCardView } from "@/components/ShareCardView";
+import { SocialShareCard, SocialShareCardPreview, SOCIAL_CARD_W } from "@/components/SocialShareCard";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { useWeeklyPulse } from "@/hooks/useWeeklyPulse";
-import type { ChallengeShareData, ScoreShareData } from "@/lib/shareCard";
-import { challengeShareText, scoreShareText } from "@/lib/shareCard";
+import {
+  buildChallengeShareCardPayload,
+  buildStreakShareCardPayload,
+  shareCardText,
+  type ShareCardPayload,
+} from "@/lib/shareStats";
 import {
   buildLeaderboard,
   challengeStatus,
@@ -91,26 +95,20 @@ export default function CommunityScreen() {
   const [reportFor, setReportFor] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
-  // Compute top pillar for streak share card
-  const streakTopPillar = useMemo<PillarKey>(() => {
-    const keys: PillarKey[] = ["recover", "move", "fuel", "mind"];
-    return keys.reduce((best, pk) =>
-      score.pillars[pk].score > score.pillars[best].score ? pk : best,
-      keys[0],
-    );
-  }, [score.pillars]);
-
   // Whether streak is exactly at a milestone boundary (show once per milestone)
   const STREAK_MILESTONES = [7, 14, 30] as const;
   const atStreakMilestone = STREAK_MILESTONES.includes(rpi.streak as (typeof STREAK_MILESTONES)[number])
     || (rpi.streak > 30 && rpi.streak % 30 === 0);
 
   // ── Share state ────────────────────────────────────────────────────────────
-  const challengeShareCardRef = useRef<View>(null);
-  const streakShareCardRef = useRef<View>(null);
   const [showChallengeShare, setShowChallengeShare] = useState(false);
-  const [challengeShareData, setChallengeShareData] = useState<ChallengeShareData | null>(null);
+  const [challengeShareCard, setChallengeShareCard] = useState<ShareCardPayload | null>(null);
   const [showStreakShare, setShowStreakShare] = useState(false);
+
+  const streakShareCard = useMemo(
+    () => buildStreakShareCardPayload(rpi.streak, score),
+    [rpi.streak, score],
+  );
 
   // Invite flow state
   const [showInvite, setShowInvite] = useState(false);
@@ -472,16 +470,14 @@ export default function CommunityScreen() {
                             const cDates = challengeCheckins.filter((x) => x.challengeId === ch.id).map((x) => x.date);
                             const cSt = challengeStatus(ch, cDates, true, today.date);
                             const tDays = challengeTargetDays(ch);
-                            const data: ChallengeShareData = {
-                              kind: "challenge",
+                            setChallengeShareCard(buildChallengeShareCardPayload({
                               title: ch.title,
                               pillar: ch.pillar,
                               progress: Math.round((cSt.daysLogged / Math.max(1, cSt.targetDays)) * 100),
                               daysLogged: cSt.daysLogged,
                               targetDays: tDays,
                               remainingDays: cSt.remainingDays,
-                            };
-                            setChallengeShareData(data);
+                            }));
                             setShowChallengeShare(true);
                           }}
                           hitSlop={8}
@@ -854,12 +850,11 @@ export default function CommunityScreen() {
       </ScrollView>
 
       {/* Challenge Share Modal */}
-      {challengeShareData ? (
+      {challengeShareCard ? (
         <CommunityShareModal
           visible={showChallengeShare}
           onClose={() => setShowChallengeShare(false)}
-          cardRef={challengeShareCardRef}
-          data={challengeShareData}
+          card={challengeShareCard}
           title="Challenge teilen"
           c={c}
           insets={insets}
@@ -870,15 +865,7 @@ export default function CommunityScreen() {
       <CommunityShareModal
         visible={showStreakShare}
         onClose={() => setShowStreakShare(false)}
-        cardRef={streakShareCardRef}
-        data={{
-          kind: "score",
-          total: Math.round(score.total),
-          topPillar: streakTopPillar,
-          topPillarScore: Math.round(score.pillars[streakTopPillar].score),
-          streakDays: rpi.streak,
-          name: profile.displayName ?? "Ich",
-        } as ScoreShareData}
+        card={streakShareCard}
         title={`${rpi.streak} Tage Serie teilen`}
         c={c}
         insets={insets}
@@ -891,14 +878,15 @@ export default function CommunityScreen() {
 type CommunityShareModalProps = {
   visible: boolean;
   onClose: () => void;
-  cardRef: React.RefObject<View | null>;
-  data: import("@/lib/shareCard").ShareData;
+  card: ShareCardPayload;
   title: string;
   c: ReturnType<typeof import("@/hooks/useColors").useColors>;
   insets: { bottom: number };
 };
 
-function CommunityShareModal({ visible, onClose, cardRef, data, title, c, insets }: CommunityShareModalProps) {
+function CommunityShareModal({ visible, onClose, card, title, c, insets }: CommunityShareModalProps) {
+  const cardRef = useRef<View | null>(null);
+
   const doShare = useCallback(async () => {
     try {
       if (Platform.OS !== "web" && cardRef.current) {
@@ -910,16 +898,12 @@ function CommunityShareModal({ visible, onClose, cardRef, data, title, c, insets
           return;
         }
       }
-      const text = data.kind === "challenge"
-        ? (import("@/lib/shareCard").then(({ challengeShareText }) => challengeShareText(data as import("@/lib/shareCard").ChallengeShareData)))
-        : (import("@/lib/shareCard").then(({ scoreShareText }) => scoreShareText(data as import("@/lib/shareCard").ScoreShareData)));
-      const msg = await text;
-      await Share.share({ message: msg, title });
+      await Share.share({ message: shareCardText(card), title });
       onClose();
     } catch {
       onClose();
     }
-  }, [cardRef, data, title, onClose]);
+  }, [card, title, onClose]);
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -943,7 +927,8 @@ function CommunityShareModal({ visible, onClose, cardRef, data, title, c, insets
           <Text style={{ fontFamily: "Inter_700Bold", fontSize: 18, color: c.ink, letterSpacing: -0.3 }}>
             {title}
           </Text>
-          <ShareCardView ref={cardRef} data={data} />
+          {/* Scaled preview — the full-size card below is what gets captured */}
+          <SocialShareCardPreview card={card} width={210} />
           <Pressable
             onPress={doShare}
             style={({ pressed }) => ({
@@ -965,6 +950,16 @@ function CommunityShareModal({ visible, onClose, cardRef, data, title, c, insets
           </Pressable>
         </Pressable>
       </Pressable>
+
+      {/* Off-screen full-size story card rendered for view-shot capture. */}
+      {Platform.OS !== "web" ? (
+        <View
+          style={{ position: "absolute", top: 0, left: -SOCIAL_CARD_W - 200, opacity: 0.011 }}
+          pointerEvents="none"
+        >
+          <SocialShareCard ref={cardRef} card={card} />
+        </View>
+      ) : null}
     </Modal>
   );
 }

@@ -75,6 +75,17 @@ export function shareTagline(pillar: ShareCardPillar, value: number): string {
   return LINES[pillar][band];
 }
 
+/** Plain-text fallback when image capture / native sharing is unavailable (web). */
+export function shareCardText(card: ShareCardPayload): string {
+  const statsLine = card.stats.map((s) => `${s.label}: ${s.value}`).join(" · ");
+  return (
+    `${card.pillarLabel} ${card.heroValue}${card.heroUnit ?? ""}\n` +
+    `${card.tagline}\n` +
+    (statsLine ? `${statsLine}\n` : "") +
+    `\nMein KI-Gesundheitscoach: https://foodloop.life`
+  );
+}
+
 /** Assembles the SocialShareCard props from raw pillar/score numbers. */
 export function buildShareCardPayload(
   pillar: ShareCardPillar,
@@ -187,4 +198,77 @@ export function buildPillarSharePayload(
       };
     }
   }
+}
+
+const PILLAR_LABEL_SHORT: Record<PillarKey, string> = {
+  recover: "Recover",
+  move: "Move",
+  fuel: "Fuel",
+  mind: "Mind",
+};
+
+const PILLAR_ICON_NAME: Record<PillarKey, string> = {
+  recover: "moon",
+  move: "zap",
+  fuel: "coffee",
+  mind: "wind",
+};
+
+/** Challenge variant of the story card: progress as hero, challenge title as tagline. */
+export function buildChallengeShareCardPayload(input: {
+  title: string;
+  pillar: PillarKey;
+  progress: number;
+  daysLogged: number;
+  targetDays: number;
+  remainingDays: number;
+}): ShareCardPayload {
+  const progress = Math.max(0, Math.min(100, Math.round(input.progress)));
+  return {
+    pillar: input.pillar,
+    pillarLabel: "CHALLENGE",
+    heroValue: String(progress),
+    heroUnit: "%",
+    tagline: input.title,
+    stats: [
+      { label: "Tage geschafft", value: `${input.daysLogged}/${input.targetDays}`, icon: "check-circle" },
+      { label: "Verbleibend", value: `${input.remainingDays} Tag${input.remainingDays === 1 ? "" : "e"}`, icon: "clock" },
+      { label: "Säule", value: PILLAR_LABEL_SHORT[input.pillar], icon: PILLAR_ICON_NAME[input.pillar] },
+    ],
+  };
+}
+
+/** Run variant of the story card: distance as hero, run stats at the bottom. */
+export function buildRunShareCardPayload(
+  distanceKm: number,
+  moveScore: number,
+  stats: ConnectStatItem[],
+): ShareCardPayload {
+  return {
+    pillar: "move",
+    pillarLabel: "LAUF",
+    heroValue: distanceKm.toFixed(2).replace(".", ","),
+    heroUnit: "km",
+    tagline: shareTagline("move", Math.round(moveScore)),
+    stats: stats.slice(0, 3),
+  };
+}
+
+/** Streak variant of the story card: streak days as hero, score context below. */
+export function buildStreakShareCardPayload(streakDays: number, score: ScoreResult): ShareCardPayload {
+  const keys: PillarKey[] = ["recover", "move", "fuel", "mind"];
+  const top = keys.reduce((best, pk) =>
+    score.pillars[pk].score > score.pillars[best].score ? pk : best, keys[0]);
+  return {
+    pillar: "score",
+    pillarLabel: "TAGE-SERIE",
+    heroValue: String(streakDays),
+    heroUnit: streakDays === 1 ? "Tag" : "Tage",
+    tagline: shareTagline("score", Math.round(score.total)),
+    stats: [
+      { label: "Biological Score", value: String(Math.round(score.total)), icon: "activity" },
+      { label: `Stärkste Säule · ${PILLAR_LABEL_SHORT[top]}`, value: String(Math.round(score.pillars[top].score)), icon: PILLAR_ICON_NAME[top] },
+      { label: "Status", value: score.category, icon: "trending-up" },
+    ],
+  };
 }

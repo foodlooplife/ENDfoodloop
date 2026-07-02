@@ -56,7 +56,7 @@ import {
   RUN_KIND_META,
 } from "@/lib/moveEngine";
 import { analyzeRun } from "@/lib/runningEngine";
-import { buildPillarSharePayload } from "@/lib/shareStats";
+import { buildPillarSharePayload, buildRunShareCardPayload } from "@/lib/shareStats";
 import { CreatePostSheet } from "@/components/connect/CreatePostSheet";
 import { showToast } from "@/components/StatusToast";
 import type {
@@ -150,16 +150,23 @@ export default function ActiveRunScreen() {
   const sharePayload = useMemo(() => {
     if (!savedActivity) return null;
     const base = buildPillarSharePayload("move", score, today);
+    const runStats = [
+      { label: "Distanz", value: `${savedActivity.distanceKm.toFixed(2)} km`, icon: "map-pin" },
+      { label: "Zeit", value: fmtClock(savedActivity.durationSec), icon: "clock" },
+      { label: "Ø Pace", value: `${fmtPace(savedActivity.avgPaceSecPerKm)} /km`, icon: "wind" },
+      { label: "Belastung", value: String(savedActivity.load), icon: "activity" },
+    ];
     return {
       ...base,
       type: "run" as const,
-      stats: [
-        { label: "Distanz", value: `${savedActivity.distanceKm.toFixed(2)} km`, icon: "map-pin" },
-        { label: "Zeit", value: fmtClock(savedActivity.durationSec), icon: "clock" },
-        { label: "Ø Pace", value: `${fmtPace(savedActivity.avgPaceSecPerKm)} /km`, icon: "wind" },
-        { label: "Belastung", value: String(savedActivity.load), icon: "activity" },
-      ],
+      stats: runStats,
       caption: `${RUN_KIND_META[savedActivity.kind].label} · ${savedActivity.distanceKm.toFixed(2)} km · ${fmtPace(savedActivity.avgPaceSecPerKm)} /km`,
+      // Story card: distance as hero, time/pace/load as supporting stats.
+      card: buildRunShareCardPayload(
+        savedActivity.distanceKm,
+        score.pillars.move.score,
+        runStats.slice(1),
+      ),
     };
   }, [savedActivity, score, today]);
 
@@ -228,6 +235,7 @@ export default function ActiveRunScreen() {
           prefilledType="run"
           prefilledStats={sharePayload.stats}
           prefilledCaption={sharePayload.caption}
+          prefilledCard={sharePayload.card}
           contextSuggestion={sharePayload.contextSuggestion}
           showToast={(msg) => showToast({ message: msg })}
         />

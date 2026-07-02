@@ -39,7 +39,9 @@ export const SocialShareCard = forwardRef<View, { card: ShareCardPayload }>(
         <View style={styles.hero}>
           <Text style={styles.eyebrow}>{card.pillarLabel}</Text>
           <View style={styles.heroRow}>
-            <Text style={styles.heroValue}>{card.heroValue}</Text>
+            <Text style={styles.heroValue} numberOfLines={1} adjustsFontSizeToFit>
+              {card.heroValue}
+            </Text>
             {card.heroUnit ? <Text style={styles.heroUnit}>{card.heroUnit}</Text> : null}
           </View>
           <Text style={styles.tagline}>{card.tagline}</Text>
@@ -77,6 +79,41 @@ export const SocialShareCard = forwardRef<View, { card: ShareCardPayload }>(
 );
 
 SocialShareCard.displayName = "SocialShareCard";
+
+/**
+ * Scaled-down in-sheet preview of the story card. Purely visual — capture the
+ * full-size off-screen card (not this preview) with react-native-view-shot.
+ */
+export function SocialShareCardPreview({
+  card,
+  width = 200,
+}: {
+  card: ShareCardPayload;
+  width?: number;
+}) {
+  const scale = width / SOCIAL_CARD_W;
+  return (
+    <View
+      style={{
+        width,
+        height: SOCIAL_CARD_H * scale,
+        borderRadius: 18,
+        overflow: "hidden",
+      }}
+    >
+      <View
+        style={{
+          width: SOCIAL_CARD_W,
+          height: SOCIAL_CARD_H,
+          transform: [{ scale }],
+          transformOrigin: "top left",
+        }}
+      >
+        <SocialShareCard card={card} />
+      </View>
+    </View>
+  );
+}
 
 const styles = StyleSheet.create({
   card: {

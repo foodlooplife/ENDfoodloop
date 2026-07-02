@@ -19,7 +19,7 @@ import * as Sharing from "expo-sharing";
 import { SocialShareCard, SOCIAL_CARD_W, SOCIAL_CARD_H } from "@/components/SocialShareCard";
 import { tapFeedback } from "@/components/ui";
 import { useColors } from "@/hooks/useColors";
-import type { ShareCardPayload } from "@/lib/shareStats";
+import { shareCardText, type ShareCardPayload } from "@/lib/shareStats";
 import type { ConnectPost, ConnectStatItem, UserConnectPost, UserConnectPostType } from "@/lib/types";
 import { SharePrivacySheet } from "./SharePrivacySheet";
 
@@ -45,17 +45,6 @@ const CREATE_ACTIONS: CreateAction[] = [
   { id: "challenge", label: "Challenge-Update", icon: "target" },
   { id: "progress", label: "Fortschritt teilen", icon: "trending-up" },
 ];
-
-/** Plain-text fallback when image capture / native sharing is unavailable (web). */
-function cardShareText(card: ShareCardPayload): string {
-  const statsLine = card.stats.map((s) => `${s.label}: ${s.value}`).join(" · ");
-  return (
-    `${card.pillarLabel} ${card.heroValue}${card.heroUnit ?? ""}\n` +
-    `${card.tagline}\n` +
-    (statsLine ? `${statsLine}\n` : "") +
-    `\nMein KI-Gesundheitscoach: https://foodloop.life`
-  );
-}
 
 interface CreatePostSheetProps {
   visible: boolean;
@@ -133,7 +122,7 @@ export function CreatePostSheet({
         }
       }
       // Web / no native sharing available → plain-text share fallback.
-      await Share.share({ message: cardShareText(prefilledCard) });
+      await Share.share({ message: shareCardText(prefilledCard) });
       setCapturing(false);
       onClose();
     } catch {

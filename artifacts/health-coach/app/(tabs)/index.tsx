@@ -18,8 +18,8 @@ import { useReducedMotion } from "react-native-reanimated";
 import { captureRef } from "react-native-view-shot";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { ShareCardView } from "@/components/ShareCardView";
-import { scoreShareText, type ScoreShareData } from "@/lib/shareCard";
+import { SocialShareCard, SocialShareCardPreview, SOCIAL_CARD_W } from "@/components/SocialShareCard";
+import { buildScoreSharePayload, shareCardText } from "@/lib/shareStats";
 
 import { LogoMark } from "@/components/Logo";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
@@ -459,23 +459,10 @@ export default function HomeScreen() {
   );
 
   // ── Score share ────────────────────────────────────────────────────────────
-  const topPillarKey = useMemo<PillarKey>(() => {
-    let best: PillarKey = "move";
-    let bestVal = -1;
-    (["recover", "move", "fuel", "mind"] as PillarKey[]).forEach((pk) => {
-      if (pillarScores[pk] > bestVal) { bestVal = pillarScores[pk]; best = pk; }
-    });
-    return best;
-  }, [pillarScores]);
-
-  const scoreShareData = useMemo<ScoreShareData>(() => ({
-    kind: "score",
-    total: Math.round(score.total),
-    topPillar: topPillarKey,
-    topPillarScore: Math.round(pillarScores[topPillarKey]),
-    streakDays: rpi.streak,
-    name: displayName,
-  }), [score.total, topPillarKey, pillarScores, rpi.streak, displayName]);
+  const scoreShareCard = useMemo(
+    () => buildScoreSharePayload(score, today).card,
+    [score, today],
+  );
 
   const handleShareScore = useCallback(async () => {
     tapFeedback();
@@ -497,14 +484,14 @@ export default function HomeScreen() {
           return;
         }
       }
-      await Share.share({ message: scoreShareText(scoreShareData) });
+      await Share.share({ message: shareCardText(scoreShareCard) });
       setShowScoreShare(false);
     } catch {
       setShareToast("Teilen abgebrochen.");
       setTimeout(() => setShareToast(null), 2000);
       setShowScoreShare(false);
     }
-  }, [scoreShareData]);
+  }, [scoreShareCard]);
 
   const donePlan = planActions.filter((a) => a.done).length;
   const totalPlan = planActions.length;
@@ -1255,8 +1242,8 @@ export default function HomeScreen() {
               Score teilen
             </Text>
 
-            {/* Capturable share card */}
-            <ShareCardView ref={shareCardRef} data={scoreShareData} />
+            {/* Scaled preview — the full-size card below is what gets captured */}
+            <SocialShareCardPreview card={scoreShareCard} width={210} />
 
             {shareToast ? (
               <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary }}>
@@ -1285,6 +1272,16 @@ export default function HomeScreen() {
             </Pressable>
           </Pressable>
         </Pressable>
+
+        {/* Off-screen full-size story card rendered for view-shot capture. */}
+        {Platform.OS !== "web" ? (
+          <View
+            style={{ position: "absolute", top: 0, left: -SOCIAL_CARD_W - 200, opacity: 0.011 }}
+            pointerEvents="none"
+          >
+            <SocialShareCard ref={shareCardRef} card={scoreShareCard} />
+          </View>
+        ) : null}
       </Modal>
     </View>
   );

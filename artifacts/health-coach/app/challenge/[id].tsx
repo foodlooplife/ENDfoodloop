@@ -16,13 +16,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { captureRef } from "react-native-view-shot";
 
 import { Badge, Card, SectionHeader, tapFeedback, withAlpha } from "@/components/ui";
-import { ShareCardView } from "@/components/ShareCardView";
+import { SocialShareCard, SocialShareCardPreview, SOCIAL_CARD_W } from "@/components/SocialShareCard";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { challengeFeed, challengeStatus, challengeTargetDays } from "@/lib/community";
 import { demoChallenges } from "@/lib/demoData";
-import type { ChallengeShareData } from "@/lib/shareCard";
-import { challengeShareText } from "@/lib/shareCard";
+import { buildChallengeShareCardPayload, shareCardText } from "@/lib/shareStats";
 import type { PillarKey } from "@/lib/types";
 
 const PILLAR_ICON: Record<PillarKey, React.ComponentProps<typeof Feather>["name"]> = {
@@ -75,8 +74,7 @@ export default function ChallengeDetailScreen() {
   const shareCardRef = useRef<View>(null);
   const [showShareModal, setShowShareModal] = useState(false);
 
-  const shareData = useMemo<ChallengeShareData>(() => ({
-    kind: "challenge",
+  const shareCard = useMemo(() => buildChallengeShareCardPayload({
     title: challenge.title,
     pillar: challenge.pillar,
     progress: joined ? Math.round((st.daysLogged / Math.max(1, st.targetDays)) * 100) : 0,
@@ -96,12 +94,12 @@ export default function ChallengeDetailScreen() {
           return;
         }
       }
-      await Share.share({ message: challengeShareText(shareData), title: challenge.title });
+      await Share.share({ message: shareCardText(shareCard), title: challenge.title });
       setShowShareModal(false);
     } catch {
       setShowShareModal(false);
     }
-  }, [shareData, challenge.title]);
+  }, [shareCard, challenge.title]);
 
   const handleShare = useCallback(() => {
     tapFeedback();
@@ -321,7 +319,8 @@ export default function ChallengeDetailScreen() {
             <Text style={{ fontFamily: "Inter_700Bold", fontSize: 18, color: c.ink, letterSpacing: -0.3 }}>
               Challenge teilen
             </Text>
-            <ShareCardView ref={shareCardRef} data={shareData} />
+            {/* Scaled preview — the full-size card below is what gets captured */}
+            <SocialShareCardPreview card={shareCard} width={210} />
             <Pressable
               onPress={doShareImage}
               style={({ pressed }) => ({
@@ -343,6 +342,16 @@ export default function ChallengeDetailScreen() {
             </Pressable>
           </Pressable>
         </Pressable>
+
+        {/* Off-screen full-size story card rendered for view-shot capture. */}
+        {Platform.OS !== "web" ? (
+          <View
+            style={{ position: "absolute", top: 0, left: -SOCIAL_CARD_W - 200, opacity: 0.011 }}
+            pointerEvents="none"
+          >
+            <SocialShareCard ref={shareCardRef} card={shareCard} />
+          </View>
+        ) : null}
       </Modal>
     </View>
   );
