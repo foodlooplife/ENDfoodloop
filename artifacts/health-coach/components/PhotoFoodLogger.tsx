@@ -202,8 +202,16 @@ export function PhotoFoodLogger({
   const [logged, setLogged] = useState<Set<number>>(new Set());
   // Per-item portion multiplier (1 = AI estimate). Keyed by index.
   const [portions, setPortions] = useState<Record<number, number>>({});
+  // Per-item gram text buffer for the direct gram TextInput in the review sheet.
+  // Empty string = unset (display is derived from portions[i]).
+  const [gramInputs, setGramInputs] = useState<Record<number, string>>({});
 
   const portionOf = (i: number) => portions[i] ?? 1;
+  // Grams = multiplier × 100 (1× ≙ 100 g — consistent with the barcode flow).
+  const gramsOf = (i: number) => Math.round(portionOf(i) * 100);
+
+  const PHOTO_MIN_G = 1;
+  const PHOTO_MAX_G = 1000;
 
   // Voice recording state
   type VoiceState = "idle" | "recording" | "transcribing" | "error";
@@ -216,6 +224,41 @@ export function PhotoFoodLogger({
       const next = Math.round(((prev[i] ?? 1) + delta) * 100) / 100;
       return { ...prev, [i]: Math.min(10, Math.max(0.25, next)) };
     });
+    // Clear the gram buffer so the displayed value re-derives from the new multiplier.
+    setGramInputs((prev) => {
+      const next = { ...prev };
+      delete next[i];
+      return next;
+    });
+  };
+
+  // Live-edit the per-item gram field; keep the buffer even while briefly empty.
+  const onItemGramChange = (i: number, text: string) => {
+    const cleaned = text.replace(/[^\d]/g, "").slice(0, 4);
+    setGramInputs((prev) => ({ ...prev, [i]: cleaned }));
+    const n = parseInt(cleaned, 10);
+    if (Number.isFinite(n) && n >= PHOTO_MIN_G) {
+      const mult = Math.min(10, Math.max(0.25, Math.round((n / 100) * 100) / 100));
+      setPortions((prev) => ({ ...prev, [i]: mult }));
+    }
+  };
+
+  // On blur, snap an empty / out-of-range gram field back to the committed value.
+  const onItemGramBlur = (i: number) => {
+    const text = gramInputs[i] ?? "";
+    const n = parseInt(text, 10);
+    if (!Number.isFinite(n) || n < PHOTO_MIN_G) {
+      setGramInputs((prev) => {
+        const next = { ...prev };
+        delete next[i];
+        return next;
+      });
+    } else {
+      const clamped = Math.min(PHOTO_MAX_G, Math.max(PHOTO_MIN_G, n));
+      const mult = Math.min(10, Math.max(0.25, Math.round((clamped / 100) * 100) / 100));
+      setPortions((prev) => ({ ...prev, [i]: mult }));
+      setGramInputs((prev) => ({ ...prev, [i]: String(Math.round(mult * 100)) }));
+    }
   };
 
   // Scale an item's macros by its current multiplier (rounded to whole units).
@@ -421,6 +464,7 @@ export function PhotoFoodLogger({
     const result = await analyzePhoto(shots, authToken, description);
     if (result.status === "ok") {
       setFoods(result.foods);
+      setGramInputs({});
       setPhase("review");
     } else if (result.status === "unavailable") {
       setPhase("unavailable");
@@ -453,6 +497,7 @@ export function PhotoFoodLogger({
     setFoods([]);
     setLogged(new Set());
     setPortions({});
+    setGramInputs({});
   };
 
   const handleMicPress = async () => {
@@ -901,7 +946,7 @@ export function PhotoFoodLogger({
                     {!isLogged && (
                       <View style={[styles.portionRow, { borderTopColor: c.border }]}>
                         <Text style={[styles.portionLabel, { color: c.tertiary }]}>Portion</Text>
-                        <View style={styles.stepper}>
+                        <View style={[styles.stepper, { gap: 6 }]}>
                           <Pressable
                             onPress={() => adjustPortion(i, -0.25)}
                             disabled={mult <= 0.25}
@@ -933,6 +978,18 @@ export function PhotoFoodLogger({
                           >
                             <Feather name="plus" size={16} color={c.ink} />
                           </Pressable>
+                          <View style={[styles.photoGramWrap, { borderColor: c.border, backgroundColor: c.surfaceSunken }]}>
+                            <TextInput
+                              value={gramInputs[i] ?? String(gramsOf(i))}
+                              onChangeText={(t) => onItemGramChange(i, t)}
+                              onBlur={() => onItemGramBlur(i)}
+                              keyboardType="number-pad"
+                              maxLength={4}
+                              style={[styles.photoGramInput, { color: c.ink }]}
+                              accessibilityLabel="Gramm eingeben"
+                            />
+                            <Text style={[styles.photoGramUnit, { color: c.tertiary }]}>g</Text>
+                          </View>
                         </View>
                       </View>
                     )}
@@ -1718,6 +1775,26 @@ const styles = StyleSheet.create({
     fontSize: 15,
     minWidth: 44,
     textAlign: "center",
+  },
+  photoGramWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    gap: 2,
+  },
+  photoGramInput: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 14,
+    minWidth: 36,
+    textAlign: "right",
+    padding: 0,
+  },
+  photoGramUnit: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 13,
   },
   barcodeThumb: {
     width: 72,

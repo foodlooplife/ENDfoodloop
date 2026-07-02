@@ -3,7 +3,9 @@ import { Stack, router, useLocalSearchParams } from "expo-router";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Image,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,6 +14,7 @@ import {
   View,
 } from "react-native";
 import Animated, {
+  interpolate,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -5684,12 +5687,128 @@ type HistoryEntry = {
   explanation?: string;
   /** Captured Foto-KI thumbnails (data URIs). */
   photoUris?: string[];
+  /** Macro totals for the day-header summary (Fuel only). */
+  protein?: number;
+  calories?: number;
+  /** Original FoodLog — present enables the edit sheet on this entry. */
+  foodLog?: FoodLog;
   onRemove: () => void;
 };
+
+// ── Day label helper (Heute / Gestern / "12. Juli") ──────────────────────────
+function histDayLabel(date: string, todayDate: string): string {
+  const yesterday = addDaysIso(todayDate, -1);
+  if (date === todayDate) return "Heute";
+  if (date === yesterday) return "Gestern";
+  const d = new Date(`${date}T00:00:00Z`);
+  return d.toLocaleDateString("de-DE", { day: "numeric", month: "long", timeZone: "UTC" });
+}
+
+// ── Collapsible day section ───────────────────────────────────────────────────
+function DaySection({
+  date,
+  todayDate,
+  entries,
+  pk,
+}: {
+  date: string;
+  todayDate: string;
+  entries: HistoryEntry[];
+  pk: PillarKey;
+}) {
+  const c = useColors();
+  const reduce = useReducedMotion();
+  const [open, setOpen] = useState(true);
+  const anim = useSharedValue(1);
+
+  const toggle = () => {
+    tapFeedback();
+    const next = !open;
+    setOpen(next);
+    if (!reduce) anim.value = withTiming(next ? 1 : 0, { duration: 220 });
+    else anim.value = next ? 1 : 0;
+  };
+
+  const contentStyle = useAnimatedStyle(() => ({
+    maxHeight: interpolate(anim.value, [0, 1], [0, 4000]),
+    overflow: "hidden",
+    opacity: anim.value,
+  }));
+
+  const dayLabel = histDayLabel(date, todayDate);
+  const totalProtein = entries.reduce((s, e) => s + (e.protein ?? 0), 0);
+  const totalCalories = entries.reduce((s, e) => s + (e.calories ?? 0), 0);
+  const hasMacros = pk === "fuel" && totalCalories > 0;
+
+  return (
+    <View style={{ gap: 8 }}>
+      <Pressable
+        onPress={toggle}
+        style={[styles.dayHeader, { borderColor: c.border }]}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={`${dayLabel} ${open ? "einklappen" : "ausklappen"}`}
+      >
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={[styles.dayHeaderLabel, { color: c.ink }]}>{dayLabel}</Text>
+          {hasMacros ? (
+            <Text style={[styles.dayHeaderMeta, { color: c.tertiary }]}>
+              {totalProtein} g P · {totalCalories} kcal
+            </Text>
+          ) : null}
+        </View>
+        <Feather
+          name={open ? "chevron-up" : "chevron-down"}
+          size={15}
+          color={c.tertiary}
+        />
+      </Pressable>
+
+      <Animated.View style={contentStyle}>
+        <View style={{ gap: 8 }}>
+          {entries.map((e) =>
+            e.explanation ? (
+              <FuelHistoryRow key={e.id} entry={e} />
+            ) : (
+              <View
+                key={e.id}
+                style={[styles.libRow, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radius }]}
+              >
+                <View style={{ flex: 1 }}>
+                  <View style={styles.histTitleRow}>
+                    <Text style={[styles.libTitle, { color: c.ink }]}>{e.title}</Text>
+                    {e.badge ? (
+                      <View style={[styles.sourceBadge, { borderColor: c.borderStrong }]}>
+                        <Feather name={e.badge.icon} size={10} color={c.secondary} />
+                        <Text style={[styles.sourceBadgeText, { color: c.secondary }]}>{e.badge.label}</Text>
+                      </View>
+                    ) : null}
+                  </View>
+                  <Text style={[styles.libMeta, { color: c.tertiary }]}>{e.meta}</Text>
+                  <Text style={[styles.libMeta, { color: c.tertiary }]}>{e.time ? `${e.time} Uhr` : e.date}</Text>
+                </View>
+                <Pressable
+                  onPress={() => { tapFeedback(); e.onRemove(); }}
+                  hitSlop={8}
+                  style={({ pressed }) => [styles.histDel, { opacity: pressed ? 0.6 : 1 }]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Eintrag entfernen"
+                >
+                  <Feather name="x" size={16} color={c.tertiary} />
+                </Pressable>
+              </View>
+            ),
+          )}
+        </View>
+      </Animated.View>
+    </View>
+  );
+}
 
 function HistoryTab({ pk }: { pk: PillarKey }) {
   const c = useColors();
   const {
+    today: todayMetrics,
     workoutSessions,
     runSessions,
     foodLogs,
@@ -5704,6 +5823,7 @@ function HistoryTab({ pk }: { pk: PillarKey }) {
     removeProtocolCompletion,
   } = useFoodLoop();
 
+  const todayDate = todayMetrics.date;
   const entries: HistoryEntry[] = [];
 
   if (pk === "move") {
@@ -5741,6 +5861,9 @@ function HistoryTab({ pk }: { pk: PillarKey }) {
         time: clockHM(f.at),
         explanation: buildFuelExplanation({ type: "food", log: f }),
         photoUris: f.photoUris,
+        protein: f.protein,
+        calories: f.calories,
+        foodLog: f,
         onRemove: () => removeFoodLog(f.id),
       });
     }
@@ -5755,6 +5878,8 @@ function HistoryTab({ pk }: { pk: PillarKey }) {
         badge: { label: "Plan", icon: "calendar" },
         time: clockHM(m.at),
         explanation: buildFuelExplanation({ type: "mealPlan", log: m }),
+        protein: m.protein,
+        calories: m.calories,
         onRemove: () => removeMealPlanLog(m.id),
       });
     }
@@ -5825,51 +5950,205 @@ function HistoryTab({ pk }: { pk: PillarKey }) {
     );
   }
 
+  // Group entries by date, newest date first. Within each date entries are
+  // already sorted by `at` descending (from the sort above).
+  const grouped = entries.reduce<Record<string, HistoryEntry[]>>((acc, e) => {
+    (acc[e.date] ??= []).push(e);
+    return acc;
+  }, {});
+  const dates = Object.keys(grouped).sort((a, b) => b.localeCompare(a));
+
   return (
-    <View style={{ marginTop: 16, gap: 10 }}>
-      {entries.map((e) =>
-        e.explanation ? (
-          <FuelHistoryRow key={e.id} entry={e} />
-        ) : (
-          <View key={e.id} style={[styles.libRow, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radius }]}>
-            <View style={{ flex: 1 }}>
-              <View style={styles.histTitleRow}>
-                <Text style={[styles.libTitle, { color: c.ink }]}>{e.title}</Text>
-                {e.badge ? (
-                  <View style={[styles.sourceBadge, { borderColor: c.borderStrong }]}>
-                    <Feather name={e.badge.icon} size={10} color={c.secondary} />
-                    <Text style={[styles.sourceBadgeText, { color: c.secondary }]}>{e.badge.label}</Text>
-                  </View>
-                ) : null}
-              </View>
-              <Text style={[styles.libMeta, { color: c.tertiary }]}>{e.meta}</Text>
-              <Text style={[styles.libMeta, { color: c.tertiary }]}>{e.date}</Text>
-            </View>
-            <Pressable
-              onPress={() => {
-                tapFeedback();
-                e.onRemove();
-              }}
-              hitSlop={8}
-              style={({ pressed }) => [styles.histDel, { opacity: pressed ? 0.6 : 1 }]}
-              accessibilityRole="button"
-              accessibilityLabel="Eintrag entfernen"
-            >
-              <Feather name="x" size={16} color={c.tertiary} />
-            </Pressable>
-          </View>
-        ),
-      )}
+    <View style={{ marginTop: 16, gap: 16 }}>
+      {dates.map((d) => (
+        <DaySection
+          key={d}
+          date={d}
+          todayDate={todayDate}
+          entries={grouped[d]!}
+          pk={pk}
+        />
+      ))}
     </View>
   );
 }
 
+// ── Edit sheet for FoodLog entries (#269) ────────────────────────────────────
+const MEAL_TYPE_OPTIONS: FoodLog["mealType"][] = ["Frühstück", "Mittag", "Abend", "Snack"];
+
+function EditFoodLogSheet({
+  visible,
+  foodLog,
+  onSave,
+  onClose,
+}: {
+  visible: boolean;
+  foodLog: FoodLog | null;
+  onSave: (
+    id: string,
+    patch: Partial<Pick<FoodLog, "mealType" | "servings" | "grams" | "protein" | "carbs" | "fat" | "fiber" | "calories">>,
+  ) => void;
+  onClose: () => void;
+}) {
+  const c = useColors();
+  const [mealType, setMealType] = useState<FoodLog["mealType"]>("Mittag");
+  const [quantityText, setQuantityText] = useState("");
+
+  React.useEffect(() => {
+    if (visible && foodLog) {
+      setMealType(foodLog.mealType);
+      setQuantityText(
+        foodLog.grams != null ? String(foodLog.grams) : String(foodLog.servings),
+      );
+    }
+  }, [visible, foodLog]);
+
+  const isGramBased = foodLog?.grams != null;
+
+  // Compute preview macros from the entered quantity.
+  const computedMacros = React.useMemo(() => {
+    if (!foodLog) return null;
+    if (isGramBased) {
+      const newG = Math.max(1, Math.min(2000, parseInt(quantityText, 10) || foodLog.grams!));
+      const ratio = newG / foodLog.grams!;
+      return {
+        grams: newG,
+        servings: foodLog.servings,
+        protein: Math.round(foodLog.protein * ratio),
+        carbs: Math.round(foodLog.carbs * ratio),
+        fat: Math.round(foodLog.fat * ratio),
+        fiber: Math.round(foodLog.fiber * ratio),
+        calories: Math.round(foodLog.calories * ratio),
+      };
+    } else {
+      const newS = Math.max(0.25, Math.min(20, parseFloat(quantityText) || foodLog.servings));
+      const ratio = newS / foodLog.servings;
+      return {
+        grams: undefined as undefined,
+        servings: newS,
+        protein: Math.round(foodLog.protein * ratio),
+        carbs: Math.round(foodLog.carbs * ratio),
+        fat: Math.round(foodLog.fat * ratio),
+        fiber: Math.round(foodLog.fiber * ratio),
+        calories: Math.round(foodLog.calories * ratio),
+      };
+    }
+  }, [foodLog, isGramBased, quantityText]);
+
+  const handleSave = () => {
+    if (!foodLog || !computedMacros) return;
+    const patch: Partial<Pick<FoodLog, "mealType" | "servings" | "grams" | "protein" | "carbs" | "fat" | "fiber" | "calories">> = {
+      mealType,
+      servings: computedMacros.servings,
+      protein: computedMacros.protein,
+      carbs: computedMacros.carbs,
+      fat: computedMacros.fat,
+      fiber: computedMacros.fiber,
+      calories: computedMacros.calories,
+    };
+    if (isGramBased) patch.grams = computedMacros.grams;
+    onSave(foodLog.id, patch);
+    onClose();
+  };
+
+  return (
+    <Modal
+      visible={visible}
+      animationType="slide"
+      transparent
+      onRequestClose={onClose}
+    >
+      <Pressable style={styles.editSheetOverlay} onPress={onClose} />
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        style={styles.editSheetKAV}
+      >
+        <View style={[styles.editSheet, { backgroundColor: c.background }]}>
+          <View style={[styles.sheetHandle, { backgroundColor: c.border }]} />
+
+          <View style={[styles.editSheetHeader, { borderBottomColor: c.border }]}>
+            <Text style={[styles.editSheetTitle, { color: c.ink }]} numberOfLines={1}>
+              {foodLog?.name ?? "Eintrag bearbeiten"}
+            </Text>
+            <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Schließen">
+              <Feather name="x" size={20} color={c.secondary} />
+            </Pressable>
+          </View>
+
+          {/* Mahlzeittyp */}
+          <Text style={[styles.editSheetLabel, { color: c.secondary }]}>Mahlzeit</Text>
+          <View style={styles.mealTypeRow}>
+            {MEAL_TYPE_OPTIONS.map((mt) => (
+              <Pressable
+                key={mt}
+                onPress={() => { tapFeedback(); setMealType(mt); }}
+                style={[
+                  styles.mealTypeChip,
+                  { borderColor: mealType === mt ? c.ink : c.border, backgroundColor: mealType === mt ? c.ink : c.surface },
+                ]}
+              >
+                <Text style={[styles.mealTypeChipText, { color: mealType === mt ? c.primaryForeground : c.secondary }]}>
+                  {mt}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+
+          {/* Menge */}
+          <Text style={[styles.editSheetLabel, { color: c.secondary, marginTop: 16 }]}>
+            {isGramBased ? "Menge (g)" : "Portionen"}
+          </Text>
+          <View style={[styles.editSheetInput, { borderColor: c.border, backgroundColor: c.surface }]}>
+            <TextInput
+              value={quantityText}
+              onChangeText={setQuantityText}
+              keyboardType="decimal-pad"
+              style={[styles.editSheetInputText, { color: c.ink }]}
+              placeholder={isGramBased ? "100" : "1"}
+              placeholderTextColor={c.tertiary}
+            />
+            <Text style={[styles.editSheetUnit, { color: c.tertiary }]}>
+              {isGramBased ? "g" : "×"}
+            </Text>
+          </View>
+
+          {/* Makro-Vorschau */}
+          {computedMacros ? (
+            <View style={[styles.editMacroRow, { borderColor: c.border }]}>
+              <Text style={[styles.editMacroItem, { color: c.ink }]}>{computedMacros.calories} kcal</Text>
+              <Text style={[styles.editMacroSep, { color: c.border }]}>·</Text>
+              <Text style={[styles.editMacroItem, { color: c.ink }]}>{computedMacros.protein} g P</Text>
+              <Text style={[styles.editMacroSep, { color: c.border }]}>·</Text>
+              <Text style={[styles.editMacroItem, { color: c.ink }]}>{computedMacros.carbs} g K</Text>
+              <Text style={[styles.editMacroSep, { color: c.border }]}>·</Text>
+              <Text style={[styles.editMacroItem, { color: c.ink }]}>{computedMacros.fat} g F</Text>
+            </View>
+          ) : null}
+
+          <Pressable
+            onPress={handleSave}
+            style={({ pressed }) => [
+              styles.editSaveBtn,
+              { backgroundColor: c.ink, opacity: pressed ? 0.85 : 1, marginTop: 20 },
+            ]}
+          >
+            <Feather name="check" size={16} color="#fff" />
+            <Text style={styles.editSaveBtnText}>Speichern</Text>
+          </Pressable>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
 // One expandable Fuel-Verlauf row: tap the chevron to reveal a deterministic
-// German explanation, optional Foto-KI thumbnails, and the delete action.
+// German explanation, optional Foto-KI thumbnails, and the delete / edit actions.
 function FuelHistoryRow({ entry }: { entry: HistoryEntry }) {
   const c = useColors();
   const reduce = useReducedMotion();
+  const { updateFoodLog } = useFoodLoop();
   const [open, setOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
   const rot = useSharedValue(0);
   const chevStyle = useAnimatedStyle(() => ({
     transform: [{ rotate: `${rot.value}deg` }],
@@ -5934,20 +6213,40 @@ function FuelHistoryRow({ entry }: { entry: HistoryEntry }) {
               ))}
             </ScrollView>
           ) : null}
-          <Pressable
-            onPress={() => {
-              tapFeedback();
-              entry.onRemove();
-            }}
-            hitSlop={8}
-            style={({ pressed }) => [styles.fuelDeleteBtn, { opacity: pressed ? 0.6 : 1 }]}
-            accessibilityRole="button"
-            accessibilityLabel="Eintrag entfernen"
-          >
-            <Feather name="trash-2" size={14} color={c.tertiary} />
-            <Text style={[styles.fuelDeleteText, { color: c.tertiary }]}>Eintrag entfernen</Text>
-          </Pressable>
+          <View style={styles.fuelHistActions}>
+            {entry.foodLog ? (
+              <Pressable
+                onPress={() => { tapFeedback(); setEditOpen(true); }}
+                hitSlop={8}
+                style={({ pressed }) => [styles.fuelDeleteBtn, { opacity: pressed ? 0.6 : 1 }]}
+                accessibilityRole="button"
+                accessibilityLabel="Eintrag bearbeiten"
+              >
+                <Feather name="edit-2" size={14} color={c.secondary} />
+                <Text style={[styles.fuelDeleteText, { color: c.secondary }]}>Bearbeiten</Text>
+              </Pressable>
+            ) : null}
+            <Pressable
+              onPress={() => { tapFeedback(); entry.onRemove(); }}
+              hitSlop={8}
+              style={({ pressed }) => [styles.fuelDeleteBtn, { opacity: pressed ? 0.6 : 1 }]}
+              accessibilityRole="button"
+              accessibilityLabel="Eintrag entfernen"
+            >
+              <Feather name="trash-2" size={14} color={c.tertiary} />
+              <Text style={[styles.fuelDeleteText, { color: c.tertiary }]}>Entfernen</Text>
+            </Pressable>
+          </View>
         </View>
+      ) : null}
+
+      {entry.foodLog ? (
+        <EditFoodLogSheet
+          visible={editOpen}
+          foodLog={entry.foodLog}
+          onSave={(id, patch) => updateFoodLog(id, patch)}
+          onClose={() => setEditOpen(false)}
+        />
       ) : null}
     </View>
   );
@@ -6789,7 +7088,79 @@ const styles = StyleSheet.create({
   fuelPhotoThumb: { width: 80, height: 80, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth },
   fuelDeleteBtn: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", paddingVertical: 2 },
   fuelDeleteText: { fontFamily: "Inter_500Medium", fontSize: 12 },
+  fuelHistActions: { flexDirection: "row", alignItems: "center", gap: 16, flexWrap: "wrap" },
   histTitleRow: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
+  // Day-grouped history sections
+  dayHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 8,
+    paddingHorizontal: 2,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  dayHeaderLabel: { fontFamily: "Inter_700Bold", fontSize: 14 },
+  dayHeaderMeta: { fontFamily: "Inter_400Regular", fontSize: 12, marginTop: 1 },
+  // EditFoodLog sheet
+  editSheetOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.40)" },
+  editSheetKAV: { position: "absolute", left: 0, right: 0, bottom: 0 },
+  editSheet: {
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingHorizontal: 20,
+    paddingBottom: 36,
+    paddingTop: 12,
+  },
+  editSheetHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingBottom: 16,
+    marginBottom: 16,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  editSheetTitle: { fontFamily: "Inter_600SemiBold", fontSize: 16, flex: 1, marginRight: 12 },
+  editSheetLabel: { fontFamily: "Inter_500Medium", fontSize: 12, marginBottom: 8 },
+  editSheetInput: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    gap: 6,
+  },
+  editSheetInputText: { fontFamily: "Inter_500Medium", fontSize: 16, flex: 1 },
+  editSheetUnit: { fontFamily: "Inter_400Regular", fontSize: 14 },
+  editMacroRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    marginTop: 12,
+    flexWrap: "wrap",
+  },
+  editMacroItem: { fontFamily: "Inter_500Medium", fontSize: 12 },
+  editMacroSep: { fontFamily: "Inter_400Regular", fontSize: 12 },
+  editSaveBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 14,
+    borderRadius: 12,
+  },
+  editSaveBtnText: { fontFamily: "Inter_700Bold", fontSize: 14, color: "#fff" },
+  mealTypeRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  mealTypeChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  mealTypeChipText: { fontFamily: "Inter_500Medium", fontSize: 13 },
   sourceBadge: {
     flexDirection: "row",
     alignItems: "center",

@@ -335,6 +335,7 @@ interface FoodLoopState {
   removeMeal: (id: string) => void;
   addFoodLog: (f: Omit<FoodLog, "id" | "at" | "date">) => void;
   removeFoodLog: (id: string) => void;
+  updateFoodLog: (id: string, patch: Partial<Pick<FoodLog, "mealType" | "servings" | "grams" | "protein" | "carbs" | "fat" | "fiber" | "calories">>) => void;
   addMealPlanLog: (m: Omit<MealPlanLog, "id" | "at" | "date">) => void;
   removeMealPlanLog: (id: string) => void;
   saveMealFavorite: (f: Omit<MealFavorite, "id" | "createdAt">) => void;
@@ -1543,6 +1544,20 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     (id: string) => {
       setFoodLogs((prev) => {
         const next = prev.filter((x) => x.id !== id);
+        persist({ foodLogs: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  const updateFoodLog = useCallback(
+    (
+      id: string,
+      patch: Partial<Pick<FoodLog, "mealType" | "servings" | "grams" | "protein" | "carbs" | "fat" | "fiber" | "calories">>,
+    ) => {
+      setFoodLogs((prev) => {
+        const next = prev.map((f) => (f.id === id ? { ...f, ...patch } : f));
         persist({ foodLogs: next });
         return next;
       });
@@ -3472,6 +3487,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     removeMeal,
     addFoodLog,
     removeFoodLog,
+    updateFoodLog,
     addMealPlanLog,
     removeMealPlanLog,
     saveMealFavorite,
