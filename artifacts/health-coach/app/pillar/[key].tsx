@@ -95,7 +95,7 @@ function uid() {
 
 export default function PillarDetailScreen() {
   const c = useColors();
-  const { key, tab: tabParam } = useLocalSearchParams<{ key: string; tab?: string }>();
+  const { key, tab: tabParam, gut: gutParam } = useLocalSearchParams<{ key: string; tab?: string; gut?: string }>();
   const { score, history, today, profile, standardMeals, logStandardMeal, removeFoodLog } = useFoodLoop();
 
   const pk = (VALID.includes(key as PillarKey) ? key : "recover") as PillarKey;
@@ -142,7 +142,7 @@ export default function PillarDetailScreen() {
   // Insights/Verlauf tabs). All hooks above still run unconditionally so the
   // hook order stays stable; `pk` never changes for a mounted screen instance.
   if (pk === "fuel") {
-    return <FuelDetailScreen tabParam={tabParam} />;
+    return <FuelDetailScreen tabParam={tabParam} gutParam={gutParam} />;
   }
 
   return (

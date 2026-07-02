@@ -420,6 +420,15 @@ const MIGRATIONS: Array<{ id: string; sql: string }> = [
         ADD COLUMN IF NOT EXISTS "pending_provider_switch" BOOLEAN NOT NULL DEFAULT false;
     `,
   },
+  {
+    id: "0025_shop_products_dosage_label",
+    sql: `
+      -- Short dosage description (e.g. "1 TL (5 g)") shown on the product
+      -- detail sheet and used to prefill gut-health quick-tracking entries.
+      ALTER TABLE "shop_products"
+        ADD COLUMN IF NOT EXISTS "dosage_label" TEXT;
+    `,
+  },
 ];
 
 const BOOTSTRAP_SQL = `

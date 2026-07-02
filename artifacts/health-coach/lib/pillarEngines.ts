@@ -3308,3 +3308,54 @@ export function gutBrainInsight(hist: DayMetrics[]): GutBrainInsight {
     mindLink,
   };
 }
+
+// ── Gut contributions & recommendation (informational, score untouched) ──
+
+/** One logged gut entry's contribution to today's fiber fold-in. */
+export interface GutContribution {
+  id: string;
+  label: string;
+  kind: "fermented" | "prebiotic";
+  /** Fiber-equivalent grams folded in by the feedback loop (2 g / 5 g per serving). */
+  fiberG: number;
+  /** Share of today's total gut-tracked fiber fold-in (0–100, 0 when nothing logged). */
+  sharePct: number;
+}
+
+/**
+ * Per-entry breakdown of today's gut-tracked fiber fold-in, largest first.
+ * `fuelIntakesToday` should be pre-filtered to today's date. Purely
+ * informational — mirrors the feedback-loop constants (fermented 2 g,
+ * prebiotic 5 g per serving) without touching the score path.
+ */
+export function gutContributions(fuelIntakesToday: FuelIntake[]): GutContribution[] {
+  const rows = fuelIntakesToday
+    .filter((i) => i.kind === "fermented" || i.kind === "prebiotic")
+    .map((i) => ({
+      id: i.id,
+      label: i.label,
+      kind: i.kind as "fermented" | "prebiotic",
+      fiberG: (i.kind === "fermented" ? 2 : 5) * i.amount,
+    }));
+  const total = rows.reduce((s, r) => s + r.fiberG, 0);
+  return rows
+    .map((r) => ({
+      ...r,
+      sharePct: total > 0 ? Math.round((r.fiberG / total) * 100) : 0,
+    }))
+    .sort((a, b) => b.fiberG - a.fiberG);
+}
+
+/**
+ * Deterministic "was du noch tracken könntest" line for the insight card.
+ * Priority: fermented gap → prebiotic gap → fiber gap → all covered.
+ */
+export function gutRecommendation(status: GutHealthStatus): string {
+  if (status.fermentedCount === 0)
+    return "Heute noch nicht getrackt: eine fermentierte Quelle — z. B. ein Glas Kefir oder eine Portion Naturjoghurt.";
+  if (status.prebioticCount === 0)
+    return "Heute noch nicht getrackt: eine präbiotische Quelle — z. B. Flohsamenschalen oder Chicorée.";
+  if (status.fiberPct < 90)
+    return "Ballaststoffe noch unter Ziel — eine ballaststoffreiche Portion (Linsen, Haferflocken oder Beeren) schließt die Lücke.";
+  return "Alle drei Bereiche heute abgedeckt — Vielfalt zählt mehr als Menge, weiter so.";
+}

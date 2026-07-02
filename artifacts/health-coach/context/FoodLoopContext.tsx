@@ -142,6 +142,8 @@ import {
   FuelRoutine,
   FuelRoutineProgress,
   FuelRoutineStepStatus,
+  GutHealthQuickSource,
+  GutSourceCategory,
   HealthProfile,
   WeightLog,
   SleepLog,
@@ -157,6 +159,7 @@ import {
   PillarLoopSuggestion,
   PillarProtocolCompletion,
   PlanAction,
+  Product,
   ProductRecommendation,
   ProductUsageEvent,
   PurchaseEvent,
@@ -197,6 +200,7 @@ import {
   renameSupplementIntakes,
   TravelPlan,
 } from "@/lib/pillarEngines";
+import { DEFAULT_GUT_HEALTH_SOURCES } from "@/constants/gutHealthInfo";
 import {
   buildAutopilotProposals,
   buildAutopilotWeek,
@@ -305,20 +309,12 @@ interface FoodLoopState {
   mealFavorites: MealFavorite[];
   standardMeals: StandardMeal[];
   fuelIntakes: FuelIntake[];
-  /**
-   * The user's own daily supplement stack. When non-empty it takes precedence
-   * over AI recommendations everywhere (Protokoll checklist, quick chips) and
-   * `today.supplementAdherence` becomes taken/total from TODAY's intakes.
-   */
   userSupplements: CustomSupplement[];
-  addUserSupplement: (s: Omit<CustomSupplement, "id">) => void;
-  updateUserSupplement: (id: string, patch: Partial<Omit<CustomSupplement, "id">>) => void;
-  removeUserSupplement: (id: string) => void;
-
   /** The user's single saved Fuel routine (KI-Coach slot), or null. */
   fuelRoutine: FuelRoutine | null;
   /** Day-keyed completion progress for the Fuel routine (today only). */
   fuelRoutineProgress: FuelRoutineProgress | null;
+  gutHealthQuickSources: GutHealthQuickSource[];
   weightLogs: WeightLog[];
   sleepLogs: SleepLog[];
   workoutSessions: WorkoutSession[];
@@ -394,6 +390,9 @@ interface FoodLoopState {
   logStandardMeal: (id: string) => string | null;
   addFuelIntake: (i: Omit<FuelIntake, "id" | "at" | "date">) => void;
   removeFuelIntake: (id: string) => void;
+  addUserSupplement: (s: Omit<CustomSupplement, "id">) => void;
+  updateUserSupplement: (id: string, patch: Partial<Omit<CustomSupplement, "id">>) => void;
+  removeUserSupplement: (id: string) => void;
   /** Save (create or replace) the single Fuel routine; resets day progress. */
   saveFuelRoutine: (routine: FuelRoutine) => void;
   deleteFuelRoutine: () => void;
@@ -405,6 +404,20 @@ interface FoodLoopState {
   completeFuelRoutine: (
     results: { stepId: string; status: FuelRoutineStepStatus; value?: number }[],
   ) => void;
+  /** Add a user-defined gut-health quick source (custom food). */
+  addCustomGutHealthSource: (input: {
+    name: string;
+    unit: string;
+    amount: number;
+    category: GutSourceCategory;
+  }) => void;
+  /**
+   * Add a gut-tagged shop product as quick source (id `shop-<productId>`).
+   * Returns false when the product is already in the list (dedupe).
+   */
+  addGutHealthSourceFromProduct: (product: Product) => boolean;
+  /** Remove a custom/shop-added quick source (curated defaults stay). */
+  removeGutHealthQuickSource: (id: string) => void;
   logWeight: (kg: number) => void;
   removeWeightLog: (id: string) => void;
   logSleep: (entry: Omit<SleepLog, "id" | "at" | "date">) => void;
@@ -629,6 +642,7 @@ interface Persisted {
   userSupplements?: CustomSupplement[];
   fuelRoutine?: FuelRoutine | null;
   fuelRoutineProgress?: FuelRoutineProgress | null;
+  gutHealthQuickSources?: GutHealthQuickSource[];
   workoutSessions: WorkoutSession[];
   runSessions: RunSession[];
   savedWorkoutTemplates?: WorkoutTemplate[];
@@ -696,6 +710,11 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const [userSupplements, setUserSupplements] = useState<CustomSupplement[]>([]);
   const [fuelRoutine, setFuelRoutine] = useState<FuelRoutine | null>(null);
   const [fuelRoutineProgress, setFuelRoutineProgress] = useState<FuelRoutineProgress | null>(null);
+  // Curated defaults always come fresh from code (info texts stay updatable);
+  // hydration re-appends persisted custom/shop entries by id.
+  const [gutHealthQuickSources, setGutHealthQuickSources] = useState<GutHealthQuickSource[]>(
+    DEFAULT_GUT_HEALTH_SOURCES,
+  );
   const [weightLogs, setWeightLogs] = useState<WeightLog[]>([]);
   const [sleepLogs, setSleepLogs] = useState<SleepLog[]>([]);
   const [workoutSessions, setWorkoutSessions] = useState<WorkoutSession[]>([]);
@@ -1319,6 +1338,16 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           if ("fuelRoutine" in p) setFuelRoutine(p.fuelRoutine ?? null);
           if ("fuelRoutineProgress" in p)
             setFuelRoutineProgress(p.fuelRoutineProgress ?? null);
+          // Curated defaults come fresh from code (so info texts / new
+          // defaults always appear); persisted custom & shop entries are
+          // re-appended by id — same merge idea as the consent blocks.
+          if (p.gutHealthQuickSources?.length) {
+            const defaultIds = new Set(DEFAULT_GUT_HEALTH_SOURCES.map((d) => d.id));
+            setGutHealthQuickSources([
+              ...DEFAULT_GUT_HEALTH_SOURCES,
+              ...p.gutHealthQuickSources.filter((s) => !defaultIds.has(s.id)),
+            ]);
+          }
           if (p.weightLogs?.length) setWeightLogs(p.weightLogs);
           if (p.sleepLogs?.length) setSleepLogs(p.sleepLogs);
           if (p.workoutSessions?.length) setWorkoutSessions(p.workoutSessions);
@@ -1480,11 +1509,11 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         foodLogs,
         mealPlanLogs,
         mealFavorites,
-        standardMeals,
         fuelIntakes,
         userSupplements,
         fuelRoutine,
         fuelRoutineProgress,
+        gutHealthQuickSources,
         weightLogs,
         sleepLogs,
         workoutSessions,
@@ -1525,7 +1554,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ ...data, _localUpdatedAt: now })).catch(() => {});
       setLastPersistAt(now);
     },
-    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealPlanLogs, mealFavorites, standardMeals, fuelIntakes, userSupplements, fuelRoutine, fuelRoutineProgress, weightLogs, sleepLogs, workoutSessions, runSessions, savedWorkoutTemplates, labEntries, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, autopilotNotifications, selectedTier, subscriptionStatus, isTestPlan, resilienzStartDate, seenGuidance, reminderTime, loopSuggestions],
+    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealPlanLogs, mealFavorites, standardMeals, fuelIntakes, userSupplements, fuelRoutine, fuelRoutineProgress, gutHealthQuickSources, weightLogs, sleepLogs, workoutSessions, runSessions, savedWorkoutTemplates, labEntries, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, autopilotNotifications, selectedTier, subscriptionStatus, isTestPlan, resilienzStartDate, seenGuidance, reminderTime, loopSuggestions],
   );
 
   const submitCheckin = useCallback(
@@ -1770,6 +1799,27 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     [persist],
   );
 
+  const addCustomGutHealthSource = useCallback(
+    (input: { name: string; unit: string; amount: number; category: GutSourceCategory }) => {
+      setGutHealthQuickSources((prev) => {
+        const next: GutHealthQuickSource[] = [
+          ...prev,
+          {
+            id: `custom-${Date.now().toString(36)}`,
+            name: input.name.trim(),
+            unit: input.unit.trim(),
+            amount: input.amount,
+            category: input.category,
+            isCustom: true,
+          },
+        ];
+        persist({ gutHealthQuickSources: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
   const updateUserSupplement = useCallback(
     (id: string, patch: Partial<Omit<CustomSupplement, "id">>) => {
       setUserSupplements((prev) => {
@@ -1801,6 +1851,53 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       setUserSupplements((prev) => {
         const next = prev.filter((s) => s.id !== id);
         persist({ userSupplements: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  const addGutHealthSourceFromProduct = useCallback(
+    (product: Product): boolean => {
+      const id = `shop-${product.id}`;
+      if (gutHealthQuickSources.some((s) => s.id === id)) return false;
+      // Parse "5 g" / "30 g" style dosage labels into amount + unit; anything
+      // non-numeric falls back to one Portion.
+      const m = product.dosageLabel?.match(/^(\d+(?:[.,]\d+)?)\s*(.+)$/);
+      const amount = m ? Number(m[1]!.replace(",", ".")) : 1;
+      const unit = m ? m[2]!.trim() : "Portion";
+      setGutHealthQuickSources((prev) => {
+        if (prev.some((s) => s.id === id)) return prev;
+        const next: GutHealthQuickSource[] = [
+          ...prev,
+          {
+            id,
+            name: product.name,
+            unit,
+            amount: Number.isFinite(amount) && amount > 0 ? amount : 1,
+            // Shop gut products are fiber/prebiotic supplements → prebiotic
+            // fold-in path (+5 g); no new intake kind, score path unchanged.
+            category: "prebiotic",
+            isCustom: true,
+            optimalDose: product.dosageLabel,
+            productId: product.id,
+          },
+        ];
+        persist({ gutHealthQuickSources: next });
+        return next;
+      });
+      return true;
+    },
+    [persist, gutHealthQuickSources],
+  );
+
+  const removeGutHealthQuickSource = useCallback(
+    (id: string) => {
+      setGutHealthQuickSources((prev) => {
+        const target = prev.find((s) => s.id === id);
+        if (!target || !target.isCustom) return prev; // curated defaults stay
+        const next = prev.filter((s) => s.id !== id);
+        persist({ gutHealthQuickSources: next });
         return next;
       });
     },
@@ -3397,6 +3494,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       userSupplements: typeof userSupplements;
       fuelRoutine: typeof fuelRoutine;
       fuelRoutineProgress: typeof fuelRoutineProgress;
+      gutHealthQuickSources: typeof gutHealthQuickSources;
       weightLogs: typeof weightLogs;
       sleepLogs: typeof sleepLogs;
       workoutSessions: typeof workoutSessions;
@@ -3489,6 +3587,13 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       if (has("fuelRoutine")) setFuelRoutine(parsed.fuelRoutine ?? null);
       if (has("fuelRoutineProgress"))
         setFuelRoutineProgress(parsed.fuelRoutineProgress ?? null);
+      if (has("gutHealthQuickSources")) {
+        const defaultIds = new Set(DEFAULT_GUT_HEALTH_SOURCES.map((d) => d.id));
+        setGutHealthQuickSources([
+          ...DEFAULT_GUT_HEALTH_SOURCES,
+          ...(parsed.gutHealthQuickSources ?? []).filter((s) => !defaultIds.has(s.id)),
+        ]);
+      }
       if (has("weightLogs")) setWeightLogs(parsed.weightLogs ?? []);
       if (has("sleepLogs")) setSleepLogs(parsed.sleepLogs ?? []);
       if (has("workoutSessions")) setWorkoutSessions(parsed.workoutSessions ?? []);
@@ -3868,6 +3973,10 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     mealFavorites,
     standardMeals,
     fuelIntakes,
+    gutHealthQuickSources,
+    addCustomGutHealthSource,
+    addGutHealthSourceFromProduct,
+    removeGutHealthQuickSource,
     weightLogs,
     sleepLogs,
     workoutSessions,

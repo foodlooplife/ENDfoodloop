@@ -51,17 +51,14 @@ import {
   caffeineModel,
   chronoNutrition,
   GUT_RELEVANT_TAGS,
-  gutBrainInsight,
-  gutHealthDeepDive,
   macroSplit,
   MEAL_LIBRARY,
   metabolismFingerprint,
   micronutrients,
   periWorkout,
   supplementIntelligence,
-  FERMENTED_SOURCES,
-  PREBIOTIC_SOURCES,
 } from "@/lib/pillarEngines";
+import { GutHealthInsightCard } from "./GutHealth";
 import {
   adaptiveFuelFrame,
   buildDayMealPlan,
@@ -362,8 +359,8 @@ export function FuelFeatures({
         )}
       </FeatureSection>
 
-      {/* MOVED from Plan: fiber ↔ mood/focus correlation is pure analysis */}
-      <GutBrainInsightSection history={history} />
+      {/* MOVED from Plan: gut coverage + fiber ↔ mood/focus correlation is pure analysis */}
+      <GutHealthInsightCard today={today} history={history} />
 
       {/* MOVED from Plan: explains today's fuel→recovery link, not actionable planning */}
       <FeatureSection icon="moon" title="Food-to-Recovery" tag="VERKNÜPFT" summary={f2r.headline}>
@@ -1776,266 +1773,6 @@ export function SupplementTracker({
   );
 }
 
-function GutHealthTracker({ today }: { today: DayMetrics }) {
-  const c = useColors();
-  const { fuelIntakes, addFuelIntake, removeFuelIntake } = useFoodLoop();
-  const todayIntakes = fuelIntakes.filter(
-    (i) => i.date === today.date && (i.kind === "fermented" || i.kind === "prebiotic"),
-  );
-  const gut = gutHealthDeepDive(today, fuelIntakes.filter((i) => i.date === today.date));
-
-  return (
-    <FeatureSection
-      icon="activity"
-      title="Darmgesundheit"
-      tag="GUT-BRAIN"
-      summary={gut.summary}
-    >
-      <Text style={[styles.bodyText, { color: c.secondary }]}>
-        Ballaststoffe, fermentierte Lebensmittel und Präbiotika fördern die Gut-Brain-Achse.
-        Geloggte Einträge erhöhen deinen Ballaststoff-Score live.
-      </Text>
-
-      {/* Coverage indicators */}
-      <View style={{ gap: 10, marginTop: 4 }}>
-        <View>
-          <View style={styles.rowBetween}>
-            <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.secondary }}>
-              Ballaststoffe
-            </Text>
-            <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: c.ink }}>
-              {gut.fiberG} / 30 g
-            </Text>
-          </View>
-          <View style={{ marginTop: 4 }}>
-            <ProgressBar value={Math.min(gut.fiberPct, 100)} color={c.g1} />
-          </View>
-        </View>
-
-        <View style={{ flexDirection: "row", gap: 10 }}>
-          <View style={[styles.gutPill, { backgroundColor: c.surfaceSunken, flex: 1 }]}>
-            <Text style={{ fontFamily: "Inter_700Bold", fontSize: 18, color: c.ink, textAlign: "center" }}>
-              {gut.fermentedCount}
-            </Text>
-            <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.secondary, textAlign: "center" }}>
-              Fermentiert
-            </Text>
-            <StatusPill
-              label={gut.fermentedStatus === "aktiv" ? "aktiv" : gut.fermentedStatus === "ein" ? "ein" : "keine"}
-              tone={gut.fermentedStatus === "keine" ? "warn" : "good"}
-            />
-          </View>
-          <View style={[styles.gutPill, { backgroundColor: c.surfaceSunken, flex: 1 }]}>
-            <Text style={{ fontFamily: "Inter_700Bold", fontSize: 18, color: c.ink, textAlign: "center" }}>
-              {gut.prebioticCount}
-            </Text>
-            <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.secondary, textAlign: "center" }}>
-              Präbiotika
-            </Text>
-            <StatusPill
-              label={gut.prebioticCount > 0 ? "erfasst" : "keine"}
-              tone={gut.prebioticCount > 0 ? "good" : "warn"}
-            />
-          </View>
-          <View style={[styles.gutPill, { backgroundColor: c.surfaceSunken, flex: 1 }]}>
-            <Text style={{ fontFamily: "Inter_700Bold", fontSize: 18, color: c.ink, textAlign: "center" }}>
-              {gut.gutScore}
-            </Text>
-            <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.secondary, textAlign: "center" }}>
-              Gut-Score
-            </Text>
-            <StatusPill
-              label={gut.gutBand}
-              tone={gut.gutBand === "optimal" || gut.gutBand === "aktiv" ? "good" : "warn"}
-            />
-          </View>
-        </View>
-      </View>
-
-      {/* Quick-add: fermented */}
-      <Text style={[styles.subLabel, { color: c.ink, marginTop: 12 }]}>Fermentierte Lebensmittel</Text>
-      <View style={styles.mealChips}>
-        {FERMENTED_SOURCES.map((s) => (
-          <Pressable
-            key={s.label}
-            onPress={() => {
-              tapFeedback();
-              addFuelIntake({ kind: s.kind, label: s.label, amount: 1 });
-            }}
-            style={({ pressed }) => [styles.mealChip, { borderColor: c.borderStrong, opacity: pressed ? 0.6 : 1 }]}
-          >
-            <Feather name="plus" size={13} color={c.ink} />
-            <Text style={[styles.mealChipText, { color: c.ink }]}>{s.label}</Text>
-          </Pressable>
-        ))}
-      </View>
-
-      {/* Quick-add: prebiotic */}
-      <Text style={[styles.subLabel, { color: c.ink, marginTop: 8 }]}>Präbiotika</Text>
-      <View style={styles.mealChips}>
-        {PREBIOTIC_SOURCES.map((s) => (
-          <Pressable
-            key={s.label}
-            onPress={() => {
-              tapFeedback();
-              addFuelIntake({ kind: s.kind, label: s.label, amount: 1 });
-            }}
-            style={({ pressed }) => [styles.mealChip, { borderColor: c.borderStrong, opacity: pressed ? 0.6 : 1 }]}
-          >
-            <Feather name="plus" size={13} color={c.ink} />
-            <Text style={[styles.mealChipText, { color: c.ink }]}>{s.label}</Text>
-          </Pressable>
-        ))}
-      </View>
-
-      {/* Logged entries */}
-      {todayIntakes.length > 0 && (
-        <View style={{ gap: 6, marginTop: 4 }}>
-          {todayIntakes.map((i) => (
-            <View key={i.id} style={[styles.loggedRow, { backgroundColor: c.surfaceSunken }]}>
-              <Text style={[styles.loggedName, { color: c.ink, flex: 1 }]}>
-                {i.label}
-                <Text style={{ color: c.tertiary, fontFamily: "Inter_400Regular", fontSize: 11 }}>
-                  {" "}·{" "}{i.kind === "fermented" ? "+2 g Ballast." : "+5 g Ballast."}
-                </Text>
-              </Text>
-              <Pressable
-                onPress={() => { tapFeedback(); removeFuelIntake(i.id); }}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel={`${i.label} entfernen`}
-              >
-                <Feather name="x" size={17} color={c.tertiary} />
-              </Pressable>
-            </View>
-          ))}
-          <Callout icon="zap" text={gut.tip} />
-        </View>
-      )}
-
-      {todayIntakes.length === 0 && (
-        <Callout icon="info" text={gut.tip} />
-      )}
-    </FeatureSection>
-  );
-}
-
-function GutBrainInsightSection({ history }: { history: DayMetrics[] }) {
-  const c = useColors();
-  const insight = gutBrainInsight(history);
-
-  if (insight.status === "insufficient") {
-    return (
-      <FeatureSection
-        icon="cpu"
-        title="Gut-Brain-Analyse"
-        tag="ACHSE"
-        summary={insight.insight}
-      >
-        <Text style={[styles.bodyText, { color: c.secondary }]}>
-          Die Gut-Brain-Achse verknüpft deine Darmgesundheit mit Stimmung, Fokus und kognitiver Leistung.
-          FoodLoop analysiert deine Verlaufsdaten deterministisch — keine Schätzung, nur deine eigenen Werte.
-        </Text>
-        <Callout icon="clock" text={insight.insight} />
-      </FeatureSection>
-    );
-  }
-
-  const moodDelta = insight.moodHighFiber && insight.moodLowFiber
-    ? insight.moodHighFiber - insight.moodLowFiber
-    : 0;
-  const focusDelta = insight.focusHighFiber && insight.focusLowFiber
-    ? insight.focusHighFiber - insight.focusLowFiber
-    : 0;
-
-  return (
-    <FeatureSection
-      icon="cpu"
-      title="Gut-Brain-Analyse"
-      tag={`${insight.daysAnalyzed} TAGE`}
-      summary={insight.insight}
-    >
-      <Text style={[styles.bodyText, { color: c.secondary }]}>
-        Deterministische Korrelation deiner Ballaststoff-Zufuhr mit Stimmung & Fokus — aus deinen eigenen Verlaufsdaten.
-      </Text>
-
-      <StatGrid
-        items={[
-          { label: "Tage analysiert", value: `${insight.daysAnalyzed}` },
-          { label: "Ballaststoff-reich", value: `${insight.highFiberDays}` },
-          { label: "Konfidenz", value: insight.confidence },
-        ]}
-      />
-
-      {insight.highFiberDays >= 3 && insight.lowFiberDays >= 3 && (
-        <View style={{ gap: 10, marginTop: 4 }}>
-          <Text style={[styles.subLabel, { color: c.ink }]}>Stimmung an Tagen mit viel vs. wenig Ballaststoffen</Text>
-          <View style={{ flexDirection: "row", gap: 8 }}>
-            <View style={[styles.gutCompareBox, { backgroundColor: c.surfaceSunken, flex: 1 }]}>
-              <Text style={{ fontFamily: "Inter_700Bold", fontSize: 20, color: c.ink, textAlign: "center" }}>
-                {insight.moodHighFiber.toString().replace(".", ",")}
-              </Text>
-              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary, textAlign: "center" }}>
-                viel Ballast. (≥ 25 g)
-              </Text>
-            </View>
-            <View style={{ justifyContent: "center", alignItems: "center" }}>
-              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 16, color: moodDelta >= 0 ? c.ink : c.secondary }}>
-                {moodDelta >= 0 ? "+" : ""}{moodDelta.toFixed(1).replace(".", ",")}
-              </Text>
-            </View>
-            <View style={[styles.gutCompareBox, { backgroundColor: c.surfaceSunken, flex: 1 }]}>
-              <Text style={{ fontFamily: "Inter_700Bold", fontSize: 20, color: c.secondary, textAlign: "center" }}>
-                {insight.moodLowFiber.toString().replace(".", ",")}
-              </Text>
-              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary, textAlign: "center" }}>
-                wenig Ballast. ({"<"} 15 g)
-              </Text>
-            </View>
-          </View>
-
-          <Text style={[styles.subLabel, { color: c.ink }]}>Fokus an Tagen mit viel vs. wenig Ballaststoffen</Text>
-          <View style={{ flexDirection: "row", gap: 8 }}>
-            <View style={[styles.gutCompareBox, { backgroundColor: c.surfaceSunken, flex: 1 }]}>
-              <Text style={{ fontFamily: "Inter_700Bold", fontSize: 20, color: c.ink, textAlign: "center" }}>
-                {insight.focusHighFiber.toString().replace(".", ",")}
-              </Text>
-              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary, textAlign: "center" }}>
-                viel Ballast.
-              </Text>
-            </View>
-            <View style={{ justifyContent: "center", alignItems: "center" }}>
-              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 16, color: focusDelta >= 0 ? c.ink : c.secondary }}>
-                {focusDelta >= 0 ? "+" : ""}{focusDelta.toFixed(1).replace(".", ",")}
-              </Text>
-            </View>
-            <View style={[styles.gutCompareBox, { backgroundColor: c.surfaceSunken, flex: 1 }]}>
-              <Text style={{ fontFamily: "Inter_700Bold", fontSize: 20, color: c.secondary, textAlign: "center" }}>
-                {insight.focusLowFiber.toString().replace(".", ",")}
-              </Text>
-              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary, textAlign: "center" }}>
-                wenig Ballast.
-              </Text>
-            </View>
-          </View>
-        </View>
-      )}
-
-      <Callout icon="zap" text={insight.mindLink} />
-
-      <Pressable
-        onPress={() => { tapFeedback(); router.push("/(tabs)/pillars" as any); }}
-        style={({ pressed }) => [styles.inlineCta, { backgroundColor: c.surfaceSunken, borderColor: c.border, borderWidth: 1, marginTop: 4, opacity: pressed ? 0.7 : 1 }]}
-      >
-        <Feather name="cpu" size={14} color={c.ink} />
-        <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.ink }}>
-          Mind-Säule anzeigen
-        </Text>
-        <Feather name="arrow-right" size={13} color={c.secondary} />
-      </Pressable>
-    </FeatureSection>
-  );
-}
 
 function PredictiveMealFrame({
   frame,

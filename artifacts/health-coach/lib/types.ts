@@ -1455,6 +1455,30 @@ export interface FuelRoutineProgress {
   loggedStepIds: string[];
 }
 
+/** Category of a gut-health quick source (drives the fiber fold-in kind). */
+export type GutSourceCategory = "fermented" | "prebiotic" | "fiber";
+
+/**
+ * A quick-add entry in the gut-health tracker. Defaults ship with the app
+ * (constants/gutHealthInfo.ts); users can add custom foods and shop products.
+ * Purely a logging convenience — the score fold-in stays the existing
+ * fermented (+2 g) / prebiotic (+5 g) fiber path.
+ */
+export interface GutHealthQuickSource {
+  id: string;
+  name: string;
+  unit: string; // e.g. "Glas", "Portion", "g"
+  amount: number; // default serving amount in `unit`
+  category: GutSourceCategory;
+  isCustom: boolean;
+  /** Short German info text (≤ 3 sentences) — only for curated entries. */
+  infoText?: string;
+  /** Optimal daily dose as display string, e.g. "1 Glas (250 ml) täglich". */
+  optimalDose?: string;
+  /** Set when the entry was added from a shop product. */
+  productId?: string;
+}
+
 /** A daily body-weight measurement logged by the user. */
 export interface WeightLog {
   id: string;

@@ -71,6 +71,7 @@ function toProduct(raw: Record<string, unknown>): Product {
     requiresConsent: Boolean(raw["requiresConsent"]),
     freeAlternative: { title: "Kostenlose Alternative", detail: "Eigene Recherche" },
     usageInstructions: typeof raw["usageInstructions"] === "string" ? raw["usageInstructions"] : "",
+    dosageLabel: typeof raw["dosageLabel"] === "string" ? raw["dosageLabel"] : undefined,
     observe: "",
     safetyNotes: typeof raw["safetyNotes"] === "string" ? raw["safetyNotes"] : undefined,
     active: Boolean(raw["active"]),

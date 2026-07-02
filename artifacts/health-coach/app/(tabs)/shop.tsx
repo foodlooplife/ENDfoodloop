@@ -277,7 +277,8 @@ export default function ShopScreen() {
   const insets = useSafeAreaInsets();
   const nav = useRouter();
   const canGoBack = nav.canGoBack();
-  const { openProduct: openProductId } = useLocalSearchParams<{ openProduct?: string }>();
+  const { openProduct: openProductId, filter: filterParam } = useLocalSearchParams<{ openProduct?: string; filter?: string }>();
+  const gutFilter = filterParam === "gut_health";
   const {
     cart,
     addToCart,
@@ -367,6 +368,15 @@ export default function ShopScreen() {
     if (product) handleOpenProduct(product);
   }, [openProductId, catalogProducts, handleOpenProduct]);
 
+  // Navigated here with ?filter=gut_health (gut-health feedback loop):
+  // jump straight into the catalog with gut-relevant products sorted first.
+  useEffect(() => {
+    if (gutFilter) {
+      setActiveTab("catalog");
+      setActiveCat("all");
+    }
+  }, [gutFilter]);
+
   const { partners: livePartners } = usePartners();
 
   const cartCount = useMemo(
@@ -392,11 +402,14 @@ export default function ShopScreen() {
     const list = catalogProducts.filter((p) =>
       activeCat === "all" ? true : p.category === activeCat,
     );
+    const isGut = (p: Product) => p.triggerTags.includes("gut_health");
     return [...list].sort((a, b) => {
       if (a.placeholder !== b.placeholder) return a.placeholder ? 1 : -1;
+      // Gut-health context: gut-tagged products first, then existing relevance.
+      if (gutFilter && isGut(a) !== isGut(b)) return isGut(a) ? -1 : 1;
       return score.pillars[a.pillar].score - score.pillars[b.pillar].score;
     });
-  }, [activeCat, score, catalogProducts]);
+  }, [activeCat, score, catalogProducts, gutFilter]);
 
   const refillReminders = useMemo(
     () => getActiveRefillReminders({ purchases, products: catalogProducts, todayDate: today.date }),
@@ -771,6 +784,27 @@ export default function ShopScreen() {
         {/* Tab: Catalog */}
         {activeTab === "catalog" ? (
           <>
+            {gutFilter ? (
+              <View
+                style={[
+                  styles.listCard,
+                  {
+                    backgroundColor: c.surfaceSunken,
+                    borderColor: c.border,
+                    marginTop: 16,
+                    padding: 12,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 10,
+                  },
+                ]}
+              >
+                <Feather name="activity" size={15} color={c.ink} />
+                <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12.5, color: c.ink, flex: 1, lineHeight: 18 }}>
+                  Darmgesundheits-Sortiment: passende Produkte werden zuerst angezeigt.
+                </Text>
+              </View>
+            ) : null}
             <View style={{ height: 16 }} />
             <ScrollView
               horizontal

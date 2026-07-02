@@ -33,6 +33,7 @@ export const shopProductsTable = pgTable(
     reason: text("reason"),
     usageInstructions: text("usage_instructions"),
     safetyNotes: text("safety_notes"),
+    dosageLabel: text("dosage_label"),
     category: text("category").notNull(),
     pillar: text("pillar").notNull(),
     pillarTags: jsonb("pillar_tags").$type<string[]>().notNull().default([]),

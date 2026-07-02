@@ -26,6 +26,8 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { tapFeedback, withAlpha } from "@/components/ui";
+import { showToast } from "@/components/StatusToast";
+import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { PILLAR_META } from "@/lib/scoreEngine";
 import { Product, PillarKey, EvidenceTier } from "@/lib/types";
@@ -151,8 +153,20 @@ export function ProductDetailSheet({
   const c = useColors();
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
+  const { addGutHealthSourceFromProduct } = useFoodLoop();
 
   if (!p) return null;
+
+  const isGutProduct = p.triggerTags.includes("gut_health");
+  const handleAddToGutTracking = () => {
+    tapFeedback();
+    const added = addGutHealthSourceFromProduct(p);
+    showToast({
+      message: added
+        ? "Zu deinem Darmgesundheits-Tracking hinzugefügt"
+        : "Bereits in deinem Darmgesundheits-Tracking",
+    });
+  };
 
   const pillarMeta = PILLAR_META[p.pillar];
 
@@ -374,6 +388,17 @@ export function ProductDetailSheet({
               ) : null}
             </>
           )}
+          {isGutProduct ? (
+            <Pressable
+              onPress={handleAddToGutTracking}
+              accessibilityRole="button"
+              accessibilityLabel="Zum Darmgesundheitstracking hinzufügen"
+              style={[sh.ctaBtn, { backgroundColor: "transparent", borderWidth: StyleSheet.hairlineWidth, borderColor: c.borderStrong }]}
+            >
+              <Feather name="activity" size={16} color={c.ink} />
+              <Text style={[sh.ctaBtnTxt, { color: c.ink }]}>Zum Darmgesundheitstracking hinzufügen</Text>
+            </Pressable>
+          ) : null}
         </View>
       </Animated.View>
     </Modal>

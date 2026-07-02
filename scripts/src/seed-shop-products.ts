@@ -29,6 +29,7 @@ interface ProductSeed {
   reason: string | null;
   usage_instructions: string | null;
   safety_notes: string | null;
+  dosage_label?: string | null;
   is_service: boolean;
   active: boolean;
   placeholder: boolean;
@@ -44,8 +45,8 @@ const PRODUCTS: ProductSeed[] = [
   { name: "Veganes Protein 3-Komplex", brand: "Terra", category: "fuel", pillar: "fuel", pillar_tags: [], trigger_tags: ["protein"], evidence_tier: 1, price_cents: 3490, blurb: "Erbse, Reis & Hanf", reason: "Pflanzliche Proteinquelle für dein tägliches Eiweißziel.", usage_instructions: "1 Portion (35 g) in Wasser oder Pflanzendrink.", safety_notes: null, is_service: false, active: true, placeholder: false, requires_consent: false, tier_access: "free", refill_after_days: null, partner_id: null },
   { name: "Protein-Riegel 12er-Box", brand: "Pure Form", category: "fuel", pillar: "fuel", pillar_tags: [], trigger_tags: ["protein"], evidence_tier: 2, price_cents: 2490, blurb: "20 g Protein, unterwegs", reason: "Praktische Proteinquelle für Tage mit wenig Zeit.", usage_instructions: "1 Riegel als Snack zwischen den Mahlzeiten.", safety_notes: null, is_service: false, active: true, placeholder: false, requires_consent: false, tier_access: "free", refill_after_days: null, partner_id: null },
   { name: "Kollagen-Peptide", brand: "Pure Form", category: "fuel", pillar: "fuel", pillar_tags: ["fuel", "move"], trigger_tags: ["protein", "soreness"], evidence_tier: 3, price_cents: 2990, blurb: "Geschmacksneutral", reason: "Ergänzt Protein und wird mit Bindegewebe in Verbindung gebracht.", usage_instructions: "10 g täglich in Kaffee oder Wasser, idealerweise vor Aktivität.", safety_notes: null, is_service: false, active: true, placeholder: false, requires_consent: false, tier_access: "free", refill_after_days: null, partner_id: null },
-  { name: "Prebiotic Fiber Blend", brand: "Terra", category: "fuel", pillar: "fuel", pillar_tags: [], trigger_tags: ["fiber"], evidence_tier: 2, price_cents: 2250, blurb: "Lösliche Ballaststoffe", reason: "Wenn Ballaststoffe knapp sind, ergänzt dieser Blend gezielt.", usage_instructions: "1 TL in Wasser, langsam einschleichen.", safety_notes: null, is_service: false, active: true, placeholder: false, requires_consent: false, tier_access: "free", refill_after_days: null, partner_id: null },
-  { name: "Flohsamenschalen", brand: "Terra", category: "fuel", pillar: "fuel", pillar_tags: [], trigger_tags: ["fiber"], evidence_tier: 1, price_cents: 1290, blurb: "Reine Ballaststoffe", reason: "Einfache, gut belegte Ballaststoffquelle.", usage_instructions: "1 TL mit reichlich Wasser, langsam steigern.", safety_notes: "Immer mit viel Flüssigkeit einnehmen.", is_service: false, active: true, placeholder: false, requires_consent: false, tier_access: "free", refill_after_days: null, partner_id: null },
+  { name: "Prebiotic Fiber Blend", brand: "Terra", category: "fuel", pillar: "fuel", pillar_tags: [], trigger_tags: ["fiber", "gut_health"], evidence_tier: 2, price_cents: 2250, blurb: "Lösliche Ballaststoffe", reason: "Wenn Ballaststoffe knapp sind, ergänzt dieser Blend gezielt.", usage_instructions: "1 TL in Wasser, langsam einschleichen.", safety_notes: null, dosage_label: "1 TL (5 g)", is_service: false, active: true, placeholder: false, requires_consent: false, tier_access: "free", refill_after_days: null, partner_id: null },
+  { name: "Flohsamenschalen", brand: "Terra", category: "fuel", pillar: "fuel", pillar_tags: [], trigger_tags: ["fiber", "gut_health"], evidence_tier: 1, price_cents: 1290, blurb: "Reine Ballaststoffe", reason: "Einfache, gut belegte Ballaststoffquelle.", usage_instructions: "1 TL mit reichlich Wasser, langsam steigern.", safety_notes: "Immer mit viel Flüssigkeit einnehmen.", dosage_label: "1 TL (5 g)", is_service: false, active: true, placeholder: false, requires_consent: false, tier_access: "free", refill_after_days: null, partner_id: null },
   { name: "Elektrolyt-Komplex", brand: "Atmos", category: "fuel", pillar: "fuel", pillar_tags: [], trigger_tags: ["hydration"], evidence_tier: 2, price_cents: 1990, blurb: "Ohne Zucker", reason: "Unterstützt die Flüssigkeitsbalance an Trainingstagen.", usage_instructions: "1 Stick in 0,5 l Wasser an intensiven Tagen.", safety_notes: null, is_service: false, active: true, placeholder: false, requires_consent: false, tier_access: "free", refill_after_days: null, partner_id: null },
   { name: "Trinkflasche 1 l mit Markierung", brand: "Atmos", category: "fuel", pillar: "fuel", pillar_tags: [], trigger_tags: ["hydration"], evidence_tier: 3, price_cents: 1490, blurb: "Tagesziel im Blick", reason: "Macht deine Trinkmenge sichtbar — simpler Nudge.", usage_instructions: "Zweimal täglich auffüllen und leeren.", safety_notes: null, is_service: false, active: true, placeholder: false, requires_consent: false, tier_access: "free", refill_after_days: null, partner_id: null },
   { name: "Omega-3 Algenöl", brand: "Terra", category: "fuel", pillar: "fuel", pillar_tags: ["fuel", "mind"], trigger_tags: ["micro_supplement"], evidence_tier: 1, price_cents: 3290, blurb: "Vegan, EPA/DHA", reason: "Deckt eine häufige Lücke in der Fettsäureversorgung.", usage_instructions: "1 Portion täglich zu einer Mahlzeit.", safety_notes: null, is_service: false, active: true, placeholder: false, requires_consent: false, tier_access: "free", refill_after_days: 90, partner_id: null },
@@ -127,15 +128,15 @@ async function run() {
         `INSERT INTO shop_products (
           name, brand, category, pillar, pillar_tags, trigger_tags,
           evidence_tier, price_cents, currency,
-          blurb, reason, usage_instructions, safety_notes,
+          blurb, reason, usage_instructions, safety_notes, dosage_label,
           is_service, active, placeholder, requires_consent,
           tier_access, refill_after_days, partner_id
         ) VALUES (
           $1, $2, $3, $4, $5::jsonb, $6::jsonb,
           $7, $8, 'eur',
-          $9, $10, $11, $12,
-          $13, $14, $15, $16,
-          $17, $18, $19
+          $9, $10, $11, $12, $13,
+          $14, $15, $16, $17,
+          $18, $19, $20
         )
         ON CONFLICT (name, brand) DO NOTHING
         RETURNING id`,
@@ -143,7 +144,7 @@ async function run() {
           p.name, p.brand, p.category, p.pillar,
           JSON.stringify(p.pillar_tags), JSON.stringify(p.trigger_tags),
           p.evidence_tier, p.price_cents,
-          p.blurb, p.reason, p.usage_instructions, p.safety_notes,
+          p.blurb, p.reason, p.usage_instructions, p.safety_notes, p.dosage_label ?? null,
           p.is_service, p.active, p.placeholder, p.requires_consent,
           p.tier_access, p.refill_after_days ?? null, p.partner_id ?? null,
         ],
