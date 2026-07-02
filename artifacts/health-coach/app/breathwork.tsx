@@ -2,7 +2,7 @@ import { Feather } from "@expo/vector-icons";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { donateSiriActivity } from "@/lib/siriIntents";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -150,9 +150,42 @@ export default function BreathworkScreen() {
     Math.round((prog.cycle * pattern.cycleSeconds) / 60),
   );
 
+  const onClosePress = () => {
+    tapFeedback();
+    if (stage !== "running") {
+      router.back();
+      return;
+    }
+    // Pause the session while the user decides.
+    setRunning(false);
+    Alert.alert(
+      "Session beenden?",
+      `Du hast ${prog.cycle} ${prog.cycle === 1 ? "Runde" : "Runden"} abgeschlossen.`,
+      [
+        { text: "Fortsetzen", style: "cancel", onPress: () => setRunning(true) },
+        { text: "Abbrechen", style: "destructive", onPress: () => router.back() },
+        { text: "Abschließen", onPress: finishEarly },
+      ],
+    );
+  };
+
   return (
     <>
-      <Stack.Screen options={{ title: "Atem-Player" }} />
+      <Stack.Screen
+        options={{
+          title: "Atem-Player",
+          headerRight: () => (
+            <Pressable
+              onPress={onClosePress}
+              hitSlop={10}
+              style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1, padding: 8 })}
+              accessibilityLabel="Atem-Player schließen"
+            >
+              <Feather name="x" size={22} color={c.ink} />
+            </Pressable>
+          ),
+        }}
+      />
       <PostProtocolUpgradeSheet
         visible={showUpgradeSheet}
         pillarLabel="Atemübungs"
