@@ -99,33 +99,6 @@ export default function InvestorScreen() {
           ))}
         </View>
 
-        {/* B2B pipeline */}
-        <Text style={styles.section}>Corporate Pipeline</Text>
-        <View style={[styles.panel, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
-          {investorPipeline.map((stage, i) => (
-            <View key={stage.label} style={{ marginBottom: i < investorPipeline.length - 1 ? 16 : 0 }}>
-              <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 7 }}>
-                <Text style={{ fontFamily: "Inter_500Medium", fontSize: 14, color: c.secondary }}>
-                  {stage.label}
-                </Text>
-                <Text style={{ fontFamily: "Inter_700Bold", fontSize: 14, color: c.ink }}>
-                  {stage.count}
-                </Text>
-              </View>
-              <View style={{ height: 10, borderRadius: 999, backgroundColor: c.surfaceSunken, overflow: "hidden" }}>
-                <View
-                  style={{
-                    width: `${(stage.count / pipelineTotal) * 100}%`,
-                    height: "100%",
-                    borderRadius: 999,
-                    backgroundColor: stage.color,
-                  }}
-                />
-              </View>
-            </View>
-          ))}
-        </View>
-
         {/* Moat / thesis */}
         <Text style={styles.section}>Warum FoodLoop</Text>
         <View style={{ gap: 10 }}>
@@ -142,7 +115,7 @@ export default function InvestorScreen() {
           <ThesisRow
             icon="layers"
             title="Ökosystem-Umsatz"
-            detail="Shop, Connect und Corporate Seats über einem Engagement-Kern."
+            detail="Shop und Connect über einem Engagement-Kern."
           />
         </View>
 

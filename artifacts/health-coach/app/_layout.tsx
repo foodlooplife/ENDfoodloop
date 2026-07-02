@@ -256,10 +256,6 @@ function RootLayoutNav() {
           options={{ title: "Fokus", presentation: "modal" }}
         />
         <Stack.Screen
-          name="prevention"
-          options={{ headerShown: false, presentation: "card" }}
-        />
-        <Stack.Screen
           name="rewards"
           options={{ title: "Rewards", presentation: "card" }}
         />
@@ -286,10 +282,6 @@ function RootLayoutNav() {
         <Stack.Screen
           name="wallet"
           options={{ title: "Wallet", presentation: "card" }}
-        />
-        <Stack.Screen
-          name="corporate"
-          options={{ title: "Corporate", presentation: "card" }}
         />
         <Stack.Screen
           name="lab-timeline"

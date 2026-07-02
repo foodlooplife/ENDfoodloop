@@ -3,7 +3,7 @@
 // used to read and flip consent state.
 //
 // Why this exists: every feature gate (analytics, AI coach, partner
-// recommendations, prevention sharing, push reminders) used to inline its own
+// recommendations, push reminders) used to inline its own
 // `consents.find((c) => c.id === "X")?.enabled` check with a hardcoded id. That
 // made it possible for a regression in one gate to silently read or mutate the
 // wrong block. Centralising the block ids and the toggle reducer here means:
@@ -26,7 +26,6 @@ export const CONSENT_BLOCK_IDS = {
   mentalCheckins: "E",
   partnerRecommendations: "F",
   anonymousResearch: "G",
-  prevention: "H",
   pushReminders: "I",
   aiProcessing: "J",
   shopPersonalization: "K",
@@ -66,7 +65,7 @@ export function setConsentEnabled(
 }
 
 // ---- Per-feature selectors -------------------------------------------------
-// Each carries the historical default for its block: analytics / AI / prevention
+// Each carries the historical default for its block: analytics / AI
 // / push default to OFF (opt-in), partner recommendations default to ON when the
 // block is missing (the shop engine has always defaulted to allowed).
 
@@ -85,11 +84,6 @@ export function partnerRecommendationsConsentGranted(
   consents: ConsentBlock[],
 ): boolean {
   return isConsentEnabled(consents, CONSENT_BLOCK_IDS.partnerRecommendations, true);
-}
-
-/** Privacy Center block H — prevention / reimbursement data sharing (opt-in). */
-export function preventionSharingConsentGranted(consents: ConsentBlock[]): boolean {
-  return isConsentEnabled(consents, CONSENT_BLOCK_IDS.prevention, false);
 }
 
 /** Privacy Center block I — push reminders. */

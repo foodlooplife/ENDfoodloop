@@ -87,15 +87,6 @@ function buildTierFeatures(tier: EntitlementTier): string[] {
   ];
 }
 
-const ADD_ONS = [
-  {
-    icon: "briefcase" as const,
-    name: "Corporate Dashboard",
-    desc: "Aggregiertes, anonymisiertes Arbeitgeber-Dashboard (n≥10). Für Unternehmen.",
-    price: "Auf Anfrage",
-  },
-];
-
 const FAQS = [
   {
     q: "Kann ich jederzeit kündigen?",
@@ -401,43 +392,6 @@ export default function PricingScreen() {
           ))}
         </View>
 
-        {/* Add-ons */}
-        <Text style={[styles.sectionTitle, { color: c.tertiary }]}>
-          ADD-ONS
-        </Text>
-        <View style={{ gap: 10, marginBottom: 32 }}>
-          {ADD_ONS.map((addon) => (
-            <View
-              key={addon.name}
-              style={[
-                styles.addonCard,
-                { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radius },
-              ]}
-            >
-              <View
-                style={[styles.addonIcon, { backgroundColor: withAlpha(c.ink, 0.07) }]}
-              >
-                <Feather name={addon.icon} size={18} color={c.ink} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <View style={styles.addonNameRow}>
-                  <Text style={[styles.addonName, { color: c.ink }]}>
-                    {addon.name}
-                  </Text>
-                  <View style={[styles.addonPricePill, { borderColor: c.border }]}>
-                    <Text style={[styles.addonPrice, { color: c.secondary }]}>
-                      {addon.price}
-                    </Text>
-                  </View>
-                </View>
-                <Text style={[styles.addonDesc, { color: c.secondary }]}>
-                  {addon.desc}
-                </Text>
-              </View>
-            </View>
-          ))}
-        </View>
-
         {/* FAQ */}
         <Text style={[styles.sectionTitle, { color: c.tertiary }]}>
           HÄUFIGE FRAGEN
@@ -574,46 +528,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     letterSpacing: 1.2,
     marginBottom: 12,
-  },
-  addonCard: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 14,
-    padding: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  addonIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    flexShrink: 0,
-  },
-  addonNameRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    marginBottom: 4,
-  },
-  addonName: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 15,
-  },
-  addonPricePill: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 8,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  addonPrice: {
-    fontFamily: "Inter_500Medium",
-    fontSize: 12,
-  },
-  addonDesc: {
-    fontFamily: "Inter_400Regular",
-    fontSize: 13,
-    lineHeight: 19,
   },
   faqItem: {
     paddingVertical: 16,

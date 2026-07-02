@@ -25,7 +25,7 @@ export const GetMeResponse = zod.object({
   "id": zod.string().uuid(),
   "email": zod.string(),
   "name": zod.string().nullish(),
-  "role": zod.enum(['user', 'coach', 'partner', 'admin', 'corporate_admin', 'insurance_admin', 'physio', 'lab_partner']).describe('Server-enforced role of a user'),
+  "role": zod.enum(['user', 'coach', 'partner', 'admin', 'physio', 'lab_partner']).describe('Server-enforced role of a user'),
   "dateOfBirth": zod.coerce.date().nullish(),
   "gender": zod.string().nullish(),
   "height": zod.number().nullish(),
@@ -52,7 +52,7 @@ export const UpdateMeResponse = zod.object({
   "id": zod.string().uuid(),
   "email": zod.string(),
   "name": zod.string().nullish(),
-  "role": zod.enum(['user', 'coach', 'partner', 'admin', 'corporate_admin', 'insurance_admin', 'physio', 'lab_partner']).describe('Server-enforced role of a user'),
+  "role": zod.enum(['user', 'coach', 'partner', 'admin', 'physio', 'lab_partner']).describe('Server-enforced role of a user'),
   "dateOfBirth": zod.coerce.date().nullish(),
   "gender": zod.string().nullish(),
   "height": zod.number().nullish(),
@@ -97,7 +97,7 @@ export const ListUsersResponseItem = zod.object({
   "id": zod.string().uuid(),
   "email": zod.string(),
   "name": zod.string().nullish(),
-  "role": zod.enum(['user', 'coach', 'partner', 'admin', 'corporate_admin', 'insurance_admin', 'physio', 'lab_partner']).describe('Server-enforced role of a user'),
+  "role": zod.enum(['user', 'coach', 'partner', 'admin', 'physio', 'lab_partner']).describe('Server-enforced role of a user'),
   "dateOfBirth": zod.coerce.date().nullish(),
   "gender": zod.string().nullish(),
   "height": zod.number().nullish(),
@@ -118,7 +118,7 @@ export const GetAdminOverviewResponse = zod.object({
   "usersActive30d": zod.number(),
   "usersNewThisWeek": zod.number(),
   "usersByRole": zod.array(zod.object({
-  "role": zod.enum(['user', 'coach', 'partner', 'admin', 'corporate_admin', 'insurance_admin', 'physio', 'lab_partner']).describe('Server-enforced role of a user'),
+  "role": zod.enum(['user', 'coach', 'partner', 'admin', 'physio', 'lab_partner']).describe('Server-enforced role of a user'),
   "count": zod.number()
 })),
   "partnersTotal": zod.number(),
@@ -428,7 +428,7 @@ export const submitPartnerApplicationBodyAvailabilityItemDayOfWeekMax = 6;
 
 
 export const SubmitPartnerApplicationBody = zod.object({
-  "partnerType": zod.enum(['gym', 'run_club', 'coach', 'nutrition_expert', 'physiotherapist', 'recovery_studio', 'supplement_brand', 'health_brand', 'lab', 'corporate', 'insurance', 'medical_practice', 'other']),
+  "partnerType": zod.enum(['gym', 'run_club', 'coach', 'nutrition_expert', 'physiotherapist', 'recovery_studio', 'supplement_brand', 'health_brand', 'lab', 'medical_practice', 'other']),
   "companyName": zod.string().min(submitPartnerApplicationBodyCompanyNameMin).max(submitPartnerApplicationBodyCompanyNameMax),
   "legalEntityName": zod.string().nullish(),
   "contactPerson": zod.string().min(submitPartnerApplicationBodyContactPersonMin).max(submitPartnerApplicationBodyContactPersonMax),
@@ -441,7 +441,7 @@ export const SubmitPartnerApplicationBody = zod.object({
   "address": zod.string().nullish(),
   "offerDescription": zod.string().min(submitPartnerApplicationBodyOfferDescriptionMin).max(submitPartnerApplicationBodyOfferDescriptionMax),
   "targetAudience": zod.string().nullish(),
-  "supportedPillars": zod.array(zod.enum(['fuel', 'move', 'recover', 'mind', 'longevity', 'connect', 'shop', 'corporate'])).min(1),
+  "supportedPillars": zod.array(zod.enum(['fuel', 'move', 'recover', 'mind', 'longevity', 'connect', 'shop'])).min(1),
   "documents": zod.array(zod.object({
   "name": zod.string(),
   "url": zod.string()
@@ -1169,7 +1169,7 @@ export const ExportPrivacyDataResponse = zod.object({
   "id": zod.string().uuid(),
   "email": zod.string(),
   "name": zod.string().nullish(),
-  "role": zod.enum(['user', 'coach', 'partner', 'admin', 'corporate_admin', 'insurance_admin', 'physio', 'lab_partner']).describe('Server-enforced role of a user'),
+  "role": zod.enum(['user', 'coach', 'partner', 'admin', 'physio', 'lab_partner']).describe('Server-enforced role of a user'),
   "dateOfBirth": zod.coerce.date().nullish(),
   "gender": zod.string().nullish(),
   "height": zod.number().nullish(),

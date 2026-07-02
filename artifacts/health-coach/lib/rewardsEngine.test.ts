@@ -188,15 +188,8 @@ test("redemption with credit produces a wallet credit of the right cents", () =>
   assert.equal(redemption.walletEntryId, walletEntry!.id);
 });
 
-test("perk-only redemption produces no wallet credit", () => {
-  const item = rewardCatalogItem("rc_corporate")!;
-  assert.equal(item.creditCents, 0);
-  const { walletEntry } = buildRedemption(item, TODAY, 7);
-  assert.equal(walletEntry, null);
-});
-
 test("canRedeem guards spending beyond the balance", () => {
-  const item = REWARD_CATALOG.find((r) => r.pointsCost === 3000)!;
-  assert.equal(canRedeem(item, 2999), false);
-  assert.equal(canRedeem(item, 3000), true);
+  const item = REWARD_CATALOG.find((r) => r.pointsCost === 2500)!;
+  assert.equal(canRedeem(item, 2499), false);
+  assert.equal(canRedeem(item, 2500), true);
 });

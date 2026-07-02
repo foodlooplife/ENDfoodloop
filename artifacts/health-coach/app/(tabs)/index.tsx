@@ -42,8 +42,7 @@ import {
 } from "@/lib/digitalTwin";
 import { PILLAR_META } from "@/lib/scoreEngine";
 import { serverScoreToScoreResult } from "@/lib/serverScoreAdapter";
-import { buildPreventionMatches } from "@/lib/preventionHub";
-import { demoPreventionOffers, demoChallenges } from "@/lib/demoData";
+import { demoChallenges } from "@/lib/demoData";
 import { ActionMetricEffect, PillarKey } from "@/lib/types";
 import { toWeatherContext } from "@/lib/weatherUtils";
 
@@ -459,11 +458,6 @@ export default function HomeScreen() {
       recoverScore: score.pillars.recover.score,
     });
   }, [rehabCase, rehabEntries, score.date, score.pillars.recover.score]);
-
-  const preventionMatches = useMemo(
-    () => buildPreventionMatches(score, profile, demoPreventionOffers).slice(0, 3),
-    [score, profile],
-  );
 
   const bioAge = useMemo(
     () => computeBiologicalAge(score, history, healthProfile?.dateOfBirth ?? ""),
@@ -1074,52 +1068,6 @@ export default function HomeScreen() {
           );
         })()}
 
-        {/* ── Prävention für dich ── */}
-        {preventionMatches.length > 0 ? (
-          <View>
-            <Text style={[s.sectionLabel, { color: c.tertiary }]}>PRÄVENTION FÜR DICH</Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ gap: 12, paddingRight: 4 }}
-              style={{ marginHorizontal: -20, paddingHorizontal: 20, marginBottom: 6 }}
-            >
-              {preventionMatches.map((m) => (
-                <Pressable
-                  key={m.offer.id}
-                  onPress={() => navigate("/prevention")}
-                  onPressIn={tapFeedback}
-                  style={({ pressed }) => [
-                    s.preventionCard,
-                    { backgroundColor: c.surface, borderColor: c.border },
-                    pressed && { opacity: 0.85 },
-                  ]}
-                >
-                  <View style={[s.preventionIcon, { backgroundColor: c.surfaceSunken }]}>
-                    <Feather name="shield" size={14} color={c.secondary} />
-                  </View>
-                  <Text style={[s.preventionTitle, { color: c.ink }]} numberOfLines={2}>
-                    {m.offer.title}
-                  </Text>
-                  <Text style={[s.preventionProvider, { color: c.tertiary }]} numberOfLines={1}>
-                    {m.offer.provider}
-                  </Text>
-                  {m.offer.subsidyCents > 0 ? (
-                    <View style={[s.preventionBadge, { backgroundColor: c.surfaceSunken }]}>
-                      <Text style={[s.preventionBadgeTxt, { color: c.secondary }]}>
-                        {m.offer.subsidyLabel}
-                      </Text>
-                    </View>
-                  ) : null}
-                  <Text style={[s.preventionAction, { color: c.ink }]}>
-                    {m.offer.actionLabel} →
-                  </Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-          </View>
-        ) : null}
-
         {/* ── Coach Card (with reward points mini-line) ── */}
         <Pressable
           onPress={() => navigate("/(tabs)/coach")}
@@ -1663,47 +1611,6 @@ const s = StyleSheet.create({
     letterSpacing: 1.2,
     marginTop: 18,
     marginBottom: 10,
-  },
-
-  preventionCard: {
-    width: 180,
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 14,
-    gap: 6,
-  },
-  preventionIcon: {
-    width: 30,
-    height: 30,
-    borderRadius: 8,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  preventionTitle: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 13.5,
-    letterSpacing: -0.1,
-    lineHeight: 18,
-  },
-  preventionProvider: {
-    fontFamily: "Inter_400Regular",
-    fontSize: 11.5,
-    lineHeight: 15,
-  },
-  preventionBadge: {
-    alignSelf: "flex-start",
-    borderRadius: 6,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-  },
-  preventionBadgeTxt: {
-    fontFamily: "Inter_500Medium",
-    fontSize: 10.5,
-  },
-  preventionAction: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 12,
-    marginTop: 2,
   },
 
   quickRow: {

@@ -33,7 +33,7 @@ import { useServerRole } from "@/hooks/useServerRole";
 import { useEntitlement } from "@/hooks/useEntitlement";
 import { useColors } from "@/hooks/useColors";
 import { ConsentGate } from "@/components/ConsentGate";
-import { CONSENT_BLOCK_IDS, preventionSharingConsentGranted, clinicalDataConsentGranted } from "@/lib/consentGates";
+import { CONSENT_BLOCK_IDS, clinicalDataConsentGranted } from "@/lib/consentGates";
 import { canAccessFeature, type EntitlementTier } from "@/lib/featureAccess";
 import * as Speech from "expo-speech";
 import { SPEECH_RATES, SPEECH_RATE_LABELS, useSpeechSettings } from "@/hooks/useSpeechSettings";
@@ -43,8 +43,6 @@ const ROLE_LABELS: Record<string, string> = {
   coach: "Coach",
   partner: "Partner",
   admin: "Administrator",
-  corporate_admin: "Corporate-Admin",
-  insurance_admin: "Versicherungs-Admin",
   physio: "Physiotherapeut",
   lab_partner: "Labor-Partner",
 };
@@ -337,7 +335,6 @@ export default function ProfileScreen() {
 
   // Consent-gate visibility states — shown in-place when the user navigates
   // to a sensitive section without having opted in.
-  const [showPreventionGate, setShowPreventionGate] = React.useState(false);
   const [showClinicalGate, setShowClinicalGate] = React.useState(false);
 
   // Role-based automatic routing: non-user roles are routed to their
@@ -1147,28 +1144,6 @@ export default function ProfileScreen() {
             color={c.ink}
             onPress={() => router.push("/rehab")}
           />
-          {/* Prevention / insurance data sharing — dual-gated at render time:
-              1. featureAccess: canAccessFeature("athlete"+) — entitlement check
-              2. ConsentGate: block H (prevention) — DSGVO consent check
-              Both must pass before the route is accessible. */}
-          <ConsentGate
-            granted={
-              canAccessFeature(entitlementStatus as EntitlementTier, "prevention_sharing") &&
-              preventionSharingConsentGranted(consents)
-            }
-            icon="shield"
-            title="Prävention & Versicherung"
-            description="Verfügbar ab Athlete-Tarif. Teile anonymisierte Gesundheitsdaten mit Versicherungen und Präventionsprogrammen — jederzeit widerrufbar."
-            enableLabel="Freigabe aktivieren"
-            onEnable={() => toggleConsent(CONSENT_BLOCK_IDS.prevention)}
-          >
-            <ControlRow
-              icon="shield"
-              label="Prävention & Versicherung"
-              color={c.ink}
-              onPress={() => router.push("/prevention")}
-            />
-          </ConsentGate>
           {/* Clinical / lab data — dual-gated at render time:
               1. featureAccess: canAccessFeature("longevity"+) — entitlement check
               2. ConsentGate: block M (clinicalData) — DSGVO consent check
@@ -1235,19 +1210,13 @@ export default function ProfileScreen() {
         </View>
 
         {/* Account & Abo */}
-        <SectionLabel icon="briefcase" title="Account & Abo" subtitle="Mitgliedschaft, Corporate & Investor" />
+        <SectionLabel icon="briefcase" title="Account & Abo" subtitle="Mitgliedschaft & Investor" />
         <View style={{ gap: 10 }}>
           <ControlRow
             icon="award"
             label="Mitgliedschaft & Pläne"
             color={c.ink}
             onPress={() => router.push("/membership")}
-          />
-          <ControlRow
-            icon="briefcase"
-            label="Corporate-Dashboard"
-            color={c.ink}
-            onPress={() => router.push("/corporate")}
           />
           <ControlRow
             icon="trending-up"
@@ -1334,8 +1303,6 @@ export default function ProfileScreen() {
 
 const ROLE_DASHBOARD_URLS: Partial<Record<string, string>> = {
   admin:            "/admin-dashboard/",
-  corporate_admin:  "/admin-dashboard/",
-  insurance_admin:  "/admin-dashboard/",
   partner:          "/partners/",
   gym:              "/partners/",
   physio:           "/partners/",
@@ -1352,16 +1319,6 @@ const ROLE_CTA_LABELS: Partial<Record<string, { icon: React.ComponentProps<typeo
     icon: "shield",
     label: "Admin-Dashboard öffnen",
     sublabel: "Nutzerverwaltung, Rollen & Systemkonfiguration",
-  },
-  corporate_admin: {
-    icon: "briefcase",
-    label: "Admin-Dashboard öffnen",
-    sublabel: "Corporate-Nutzerverwaltung & Aggregat-Reports",
-  },
-  insurance_admin: {
-    icon: "activity",
-    label: "Admin-Dashboard öffnen",
-    sublabel: "Versicherungsportal & Präventionstransparenz",
   },
   partner: {
     icon: "external-link",

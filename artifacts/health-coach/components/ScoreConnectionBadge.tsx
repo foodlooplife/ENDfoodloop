@@ -33,7 +33,7 @@ interface Props {
   pillar?: PillarKey;
   subScore?: SubScoreKey;
   text: string;
-  /** Neutral = kein Score-Bezug (z. B. Corporate-Analytics), nur Hinweis. */
+  /** Neutral = kein Score-Bezug, nur Hinweis. */
   neutral?: boolean;
   onPress?: () => void;
 }

@@ -117,15 +117,6 @@ export const REWARD_CATALOG: RewardCatalogItem[] = [
     creditCents: 2500,
     icon: "message-circle",
   },
-  {
-    id: "rc_corporate",
-    title: "Corporate Wellness-Tag",
-    detail: "Arbeitgeber-Benefit — als Wellness-Tag eingelöst (kein Guthaben).",
-    category: "corporate",
-    pointsCost: 3000,
-    creditCents: 0,
-    icon: "briefcase",
-  },
 ];
 
 export function rewardCatalogItem(id: string): RewardCatalogItem | undefined {

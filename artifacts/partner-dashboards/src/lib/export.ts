@@ -70,7 +70,7 @@ function cohortsToCsv(title: string, cohorts: Cohort[], metricKeys: string[], me
 
 // ─── Role-specific serialisers ────────────────────────────────────────────────
 
-import type { GymDashboard, RunClubDashboard, CorporateDashboard, InsuranceDashboard, PhysioDashboard } from "./types";
+import type { GymDashboard, RunClubDashboard, PhysioDashboard } from "./types";
 
 export function gymToCsvSections(d: GymDashboard): CsvSection[] {
   return [
@@ -99,32 +99,6 @@ export function runclubToCsvSections(d: RunClubDashboard): CsvSection[] {
       headers: ["Titel", "Zeitpunkt", "Plätze", "Gebucht"],
       rows: d.events.map((e) => [e.title, e.dayLabel, e.spots, e.booked]),
     },
-  ];
-}
-
-export function corporateToCsvSections(d: CorporateDashboard): CsvSection[] {
-  return [
-    seriesToCsv("Stress-Trend", d.stressTrend),
-    seriesToCsv("Schlaf-Trend (Ø Score)", d.sleepTrend),
-    seriesToCsv("Recovery-Trend (Ø Score)", d.recoveryTrend),
-    stackedToCsv("Burnout-Risiko Verteilung (%)", d.burnoutBands),
-    {
-      title: "Präventions-Indikatoren",
-      headers: ["Indikator", "Ist (%)", "Ziel (%)"],
-      rows: d.preventionIndicators.map((i) => [i.label, i.value, i.target]),
-    },
-    barsToCsv("Challenge-Beteiligung", d.challengeParticipation),
-    cohortsToCsv("Team-Kohorten", d.cohorts, ["avgScore", "recover", "move", "fuel", "mind", "stress"], ["Ø Score", "Recover", "Move", "Fuel", "Mind", "Stress"]),
-  ];
-}
-
-export function insuranceToCsvSections(d: InsuranceDashboard): CsvSection[] {
-  return [
-    barsToCsv("Präventionsprogramm-Nutzung", d.preventionUsage),
-    seriesToCsv("Adhärenz-Trend", d.adherenceTrend),
-    seriesToCsv("Outcome-Trend", d.outcomeTrend),
-    stackedToCsv("Risikotrend-Verteilung (%)", d.riskTrends),
-    cohortsToCsv("Teilnahme-Segmente", d.participationSegments, ["participation", "adherence"], ["Teilnahme (%)", "Adhärenz (%)"]),
   ];
 }
 

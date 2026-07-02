@@ -19,8 +19,6 @@ export const SubmitPartnerInputPartnerType = {
   supplement_brand: 'supplement_brand',
   health_brand: 'health_brand',
   lab: 'lab',
-  corporate: 'corporate',
-  insurance: 'insurance',
   medical_practice: 'medical_practice',
   other: 'other',
 } as const;

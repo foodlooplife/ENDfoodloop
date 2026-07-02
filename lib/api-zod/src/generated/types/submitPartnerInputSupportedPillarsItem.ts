@@ -17,5 +17,4 @@ export const SubmitPartnerInputSupportedPillarsItem = {
   longevity: 'longevity',
   connect: 'connect',
   shop: 'shop',
-  corporate: 'corporate',
 } as const;

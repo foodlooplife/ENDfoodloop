@@ -970,8 +970,7 @@ export type RewardCategory =
   | "supplement"
   | "partner"
   | "recover"
-  | "coaching"
-  | "corporate";
+  | "coaching";
 
 /** A redeemable catalog option (demo). */
 export interface RewardCatalogItem {
@@ -995,91 +994,6 @@ export interface RewardRedemption {
   date: string; // YYYY-MM-DD
   at: number;
   walletEntryId?: string; // links to the wallet credit it created (if any)
-}
-
-/** Aggregated, anonymized corporate cohort. avgScore is null when members < minN. */
-export interface CorporateCohort {
-  id: string;
-  label: string;
-  members: number;
-  avgScore: number | null;
-  recover: number | null;
-  move: number | null;
-  fuel: number | null;
-  mind: number | null;
-  trend: number; // signed pp change vs last period
-}
-
-export interface CorporateOrg {
-  name: string;
-  totalSeats: number;
-  activeSeats: number;
-  minN: number; // anonymization threshold (default 10)
-  participation: number; // 0-100
-  avgScore: number;
-  scoreTrend: number; // signed pp
-  cohorts: CorporateCohort[];
-}
-
-// ============================================================
-// Prevention Hub (Prävention / Versicherung)
-// ------------------------------------------------------------
-// Connects the user to prevention, insurers, employers and supplemental
-// insurance — DSGVO-by-design, opt-in only. All offers are a deterministic
-// demo catalog; nothing is ever shared without an explicit consent opt-in.
-// ============================================================
-
-export type PreventionCategory =
-  | "kurs" // Präventionskurs (§20 SGB V)
-  | "erstattung" // erstattungsfähiges Angebot
-  | "kasse" // Krankenkassenprogramm
-  | "corporate" // Corporate Benefit (BGM)
-  | "versicherung" // Zusatzversicherung
-  | "vorsorge" // Vorsorge-Reminder / Check-up
-  | "bonus"; // Bonusprogramm
-
-export const PREVENTION_CATEGORIES: PreventionCategory[] = [
-  "kurs",
-  "erstattung",
-  "kasse",
-  "corporate",
-  "versicherung",
-  "vorsorge",
-  "bonus",
-];
-
-/**
- * A deterministic demo prevention/insurance offer. It declares which pillar(s)
- * it pays into, which metric/goal triggers justify it, and the possible
- * (demo) subsidy/reimbursement. `requiresConsent` offers can only be SHARED
- * after an explicit opt-in (consent block H) — browsing is always allowed.
- */
-export interface PreventionOffer {
-  id: string;
-  title: string;
-  provider: string; // Kasse / Anbieter / Arbeitgeber / Versicherer
-  category: PreventionCategory;
-  pillar: PillarKey; // primary pillar it pays into
-  pillarTags: PillarKey[]; // all pillars it supports
-  triggerTags: string[]; // metric keys / goal tags that justify it
-  summary: string; // claim-free description
-  payoff: string; // "worauf es einzahlt" — plain language
-  subsidyCents: number; // possible Zuschuss/Erstattung (demo), 0 = none
-  subsidyLabel: string; // e.g. "bis zu 80 % erstattet"
-  requiresConsent: boolean; // sharing needs explicit opt-in (consent H)
-  evidenceNote: string; // medizin-sicher / claim-free framing
-  actionLabel: string; // e.g. "Erstattung beantragen"
-  reminderCadence?: string; // for Vorsorge reminders, e.g. "jährlich"
-}
-
-/** An explainable, ranked prevention match derived from the score. */
-export interface PreventionMatch {
-  offer: PreventionOffer;
-  pillar: PillarKey;
-  reason: string; // why it fits today (claim-free)
-  strength: number; // 0-1 normalized ranking
-  isLimiting: boolean; // pays into the weakest pillar today
-  pillarScore: number; // the targeted pillar's current sub-score
 }
 
 // ============================================================

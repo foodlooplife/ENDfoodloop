@@ -80,7 +80,6 @@ import {
   demoFeedPosts,
   demoGroups,
   demoPartners,
-  demoPreventionOffers,
   demoProducts,
   demoRunActivities,
   demoRunningGoal,
@@ -95,7 +94,6 @@ import {
   demoHealthProfile,
   mergeHealthProfile,
 } from "@/lib/onboardingData";
-import { tryShareOffer } from "@/lib/preventionHub";
 import { DEFAULT_RECOVERY_CONFIG } from "@/lib/recoveryMode";
 import {
   CompletedProtocol,
@@ -285,7 +283,6 @@ interface FoodLoopState {
   sessionRatings: SessionRating[];
   partnerSuggestions: PartnerSuggestion[];
   matchFeedback: MatchFeedback[];
-  preventionRequests: string[];
   shopRequests: ShopRequest[];
 
   hydrated: boolean;
@@ -495,7 +492,6 @@ interface FoodLoopState {
   rateSession: (r: Omit<SessionRating, "createdAt">) => void;
   suggestPartner: (s: Omit<PartnerSuggestion, "id" | "createdAt">) => void;
   sendMatchFeedback: (f: Omit<MatchFeedback, "id" | "createdAt">) => void;
-  requestPrevention: (offerId: string) => boolean;
   requestShopItem: (productId: string, productName: string) => void;
   withdrawShopRequest: (id: string) => void;
   updateProfile: (p: Partial<UserProfile>) => void;
@@ -646,7 +642,6 @@ interface Persisted {
   sessionRatings: SessionRating[];
   partnerSuggestions: PartnerSuggestion[];
   matchFeedback: MatchFeedback[];
-  preventionRequests: string[];
   shopRequests?: ShopRequest[];
   onboarded: boolean;
   joinedChallenges: string[];
@@ -965,7 +960,6 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     PartnerSuggestion[]
   >([]);
   const [matchFeedback, setMatchFeedback] = useState<MatchFeedback[]>([]);
-  const [preventionRequests, setPreventionRequests] = useState<string[]>([]);
   const [shopRequests, setShopRequests] = useState<ShopRequest[]>([]);
   const [hydrated, setHydrated] = useState(false);
   const [onboarded, setOnboarded] = useState(false);
@@ -1337,8 +1331,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           if (p.healthProfile)
             setHealthProfile(mergeHealthProfile(p.healthProfile));
           if (p.consents) {
-            // Merge any consent blocks added since the cache was written (e.g.
-            // the Prevention opt-in "H") so new opt-ins always appear.
+            // Merge any consent blocks added since the cache was written so
+            // new opt-ins always appear.
             const byId = new Map(p.consents.map((b) => [b.id, b]));
             setConsents(
               defaultConsents.map((d) => byId.get(d.id) ?? d),
@@ -1356,7 +1350,6 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           if (p.sessionRatings) setSessionRatings(p.sessionRatings);
           if (p.partnerSuggestions) setPartnerSuggestions(p.partnerSuggestions);
           if (p.matchFeedback) setMatchFeedback(p.matchFeedback);
-          if (p.preventionRequests) setPreventionRequests(p.preventionRequests);
           if (p.shopRequests?.length) setShopRequests(p.shopRequests);
           if (p.onboarded) setOnboarded(true);
           if (p.joinedChallenges) setJoinedChallenges(p.joinedChallenges);
@@ -1581,7 +1574,6 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         sessionRatings,
         partnerSuggestions,
         matchFeedback,
-        preventionRequests,
         shopRequests,
         onboarded,
         joinedChallenges,
@@ -1661,7 +1653,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ ...data, _localUpdatedAt: now })).catch(() => {});
       setLastPersistAt(now);
     },
-    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealPlanLogs, mealFavorites, standardMeals, fuelIntakes, userSupplements, pillarRoutines, pillarRoutineProgress, gutHealthQuickSources, gutSourceTombstones, supplementTombstones, fuelIntakeTombstones, mealFavoriteTombstones, standardMealTombstones, workoutTemplateTombstones, weightLogs, sleepLogs, workoutSessions, runSessions, savedWorkoutTemplates, labEntries, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, autopilotNotifications, selectedTier, subscriptionStatus, isTestPlan, resilienzStartDate, seenGuidance, reminderTime, routineReminders, loopSuggestions],
+    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealPlanLogs, mealFavorites, standardMeals, fuelIntakes, userSupplements, pillarRoutines, pillarRoutineProgress, gutHealthQuickSources, gutSourceTombstones, supplementTombstones, fuelIntakeTombstones, mealFavoriteTombstones, standardMealTombstones, workoutTemplateTombstones, weightLogs, sleepLogs, workoutSessions, runSessions, savedWorkoutTemplates, labEntries, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, autopilotNotifications, selectedTier, subscriptionStatus, isTestPlan, resilienzStartDate, seenGuidance, reminderTime, routineReminders, loopSuggestions],
   );
 
   const submitCheckin = useCallback(
@@ -2759,26 +2751,6 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     [persist],
   );
 
-  // Opt-in gated: applying for an offer only shares data when consent block H
-  // is enabled. Returns whether the request went through (false = blocked by
-  // missing opt-in or unknown offer). The reducer lives in lib/preventionHub.
-  const requestPrevention = useCallback(
-    (offerId: string) => {
-      const res = tryShareOffer(
-        consents,
-        demoPreventionOffers,
-        preventionRequests,
-        offerId,
-      );
-      if (res.ok && res.next !== preventionRequests) {
-        setPreventionRequests(res.next);
-        persist({ preventionRequests: res.next });
-      }
-      return res.ok;
-    },
-    [consents, preventionRequests, persist],
-  );
-
   const requestShopItem = useCallback(
     (productId: string, productName: string) => {
       const alreadyPending = shopRequests.some(
@@ -3535,7 +3507,6 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     setSessionRatings([]);
     setPartnerSuggestions([]);
     setMatchFeedback([]);
-    setPreventionRequests([]);
     setShopRequests([]);
     setLikedPosts([]);
     setFeedPosts([]);
@@ -3586,7 +3557,6 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       sessionRatings: [],
       partnerSuggestions: [],
       matchFeedback: [],
-      preventionRequests: [],
       likedPosts: [],
       feedPosts: [],
       postReactions: {},
@@ -3648,7 +3618,6 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       sessionRatings: typeof sessionRatings;
       partnerSuggestions: typeof partnerSuggestions;
       matchFeedback: typeof matchFeedback;
-      preventionRequests: typeof preventionRequests;
       onboarded: boolean;
       joinedChallenges: string[];
       likedPosts: string[];
@@ -3737,7 +3706,6 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       if (has("sessionRatings")) setSessionRatings(parsed.sessionRatings ?? []);
       if (has("partnerSuggestions")) setPartnerSuggestions(parsed.partnerSuggestions ?? []);
       if (has("matchFeedback")) setMatchFeedback(parsed.matchFeedback ?? []);
-      if (has("preventionRequests")) setPreventionRequests(parsed.preventionRequests ?? []);
       if (has("onboarded")) setOnboarded(Boolean(parsed.onboarded));
       if (has("joinedChallenges")) setJoinedChallenges(parsed.joinedChallenges ?? []);
       if (has("likedPosts")) setLikedPosts(parsed.likedPosts ?? []);
@@ -4211,7 +4179,6 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     sessionRatings,
     partnerSuggestions,
     matchFeedback,
-    preventionRequests,
     shopRequests,
     hydrated,
     onboarded,
@@ -4365,7 +4332,6 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     rateSession,
     suggestPartner,
     sendMatchFeedback,
-    requestPrevention,
     requestShopItem,
     withdrawShopRequest,
     updateProfile,

@@ -92,12 +92,6 @@ const FEATURE_CATEGORIES: FeatureCategory[] = [
       { label: "Shop & Supplement-Empfehlungen", free: true, athlete: true, longevity: true },
     ],
   },
-  {
-    title: "Hardware & Diagnostics",
-    rows: [
-      { label: "Corporate-Dashboard (n≥10)", free: false, athlete: false, longevity: "addon" },
-    ],
-  },
 ];
 
 function CellIcon({

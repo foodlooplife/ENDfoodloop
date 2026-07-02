@@ -384,7 +384,7 @@ export default function ProductScreen() {
           <Text style={[styles.body, { color: c.secondary }]}>
             {product.requiresConsent
               ? "Dieses Produkt nutzt einen Partner. Es werden keine Gesundheitsdaten ohne dein separates Opt-in geteilt."
-              : "Lokale Empfehlung ohne Datenweitergabe. Arbeitgeber/Corporate sehen keine individuellen Käufe."}
+              : "Lokale Empfehlung ohne Datenweitergabe. Niemand sieht deine individuellen Käufe."}
           </Text>
         </Section>
 

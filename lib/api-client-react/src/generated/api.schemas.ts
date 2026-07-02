@@ -73,8 +73,6 @@ export const UserRole = {
   coach: 'coach',
   partner: 'partner',
   admin: 'admin',
-  corporate_admin: 'corporate_admin',
-  insurance_admin: 'insurance_admin',
   physio: 'physio',
   lab_partner: 'lab_partner',
 } as const;
@@ -1282,8 +1280,6 @@ export const SubmitPartnerInputPartnerType = {
   supplement_brand: 'supplement_brand',
   health_brand: 'health_brand',
   lab: 'lab',
-  corporate: 'corporate',
-  insurance: 'insurance',
   medical_practice: 'medical_practice',
   other: 'other',
 } as const;
@@ -1299,7 +1295,6 @@ export const SubmitPartnerInputSupportedPillarsItem = {
   longevity: 'longevity',
   connect: 'connect',
   shop: 'shop',
-  corporate: 'corporate',
 } as const;
 
 export type SubmitPartnerInputDocumentsItem = {

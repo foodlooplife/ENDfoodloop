@@ -5,8 +5,6 @@
 export type PartnerRoleId =
   | "gym"
   | "runclub"
-  | "corporate"
-  | "insurance"
   | "physio";
 
 export interface PartnerRoleMeta {
@@ -92,24 +90,6 @@ export interface RunClubDashboard {
   events: { id: string; title: string; dayLabel: string; spots: number; booked: number }[];
 }
 
-export interface CorporateDashboard {
-  stressTrend: SeriesPoint[]; // group avg stress index (lower better)
-  sleepTrend: SeriesPoint[]; // group avg sleep score
-  recoveryTrend: SeriesPoint[]; // group avg recovery score
-  burnoutBands: StackedPoint[]; // burnout-risk distribution over months
-  preventionIndicators: { id: string; label: string; value: number; target: number }[];
-  challengeParticipation: BarDatum[]; // participation by department challenge
-  cohorts: Cohort[]; // teams with avgScore/recover/move/fuel/mind/stress + suppression
-}
-
-export interface InsuranceDashboard {
-  preventionUsage: BarDatum[]; // usage by program
-  adherenceTrend: SeriesPoint[]; // program adherence over quarters
-  outcomeTrend: SeriesPoint[]; // anonymized aggregate outcome index over quarters
-  riskTrends: StackedPoint[]; // population risk bands over quarters
-  participationSegments: Cohort[]; // by region/segment with participation + suppression
-}
-
 export interface PhysioDashboard {
   painTrend: SeriesPoint[]; // cohort avg pain (0-10, lower better) over weeks
   mobilityTrend: SeriesPoint[]; // cohort avg mobility (0-100) over weeks
@@ -124,8 +104,6 @@ export interface PhysioDashboard {
 export interface PartnerDashboards {
   gym: GymDashboard;
   runclub: RunClubDashboard;
-  corporate: CorporateDashboard;
-  insurance: InsuranceDashboard;
   physio: PhysioDashboard;
 }
 

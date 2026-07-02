@@ -109,7 +109,6 @@ test("free tier: pillar premium features are all blocked", () => {
     "pillar_plan_full",
     "score_trend_30d",
     "score_trend_90d",
-    "corporate_dashboard",
   ];
   for (const key of premiumPillarFeatures) {
     assert.equal(

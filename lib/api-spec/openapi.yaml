@@ -3474,8 +3474,6 @@ components:
         - coach
         - partner
         - admin
-        - corporate_admin
-        - insurance_admin
         - physio
         - lab_partner
     User:
@@ -5940,8 +5938,6 @@ components:
             - supplement_brand
             - health_brand
             - lab
-            - corporate
-            - insurance
             - medical_practice
             - other
         companyName:
@@ -5998,7 +5994,6 @@ components:
               - longevity
               - connect
               - shop
-              - corporate
         documents:
           type: array
           items:

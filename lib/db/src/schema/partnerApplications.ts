@@ -20,8 +20,6 @@ export const PARTNER_TYPES = [
   "supplement_brand",
   "health_brand",
   "lab",
-  "corporate",
-  "insurance",
   "medical_practice",
   "other",
 ] as const;
@@ -51,7 +49,6 @@ export const SUPPORTED_PILLARS = [
   "longevity",
   "connect",
   "shop",
-  "corporate",
 ] as const;
 export type SupportedPillar = (typeof SUPPORTED_PILLARS)[number];
 

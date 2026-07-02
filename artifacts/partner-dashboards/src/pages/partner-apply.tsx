@@ -20,7 +20,7 @@ const PARTNER_TYPES = [
   { value: "dietitian",       label: "Ernährung / Coaching",   desc: "Ernährungsberatung, Personal Coach" },
   { value: "run_club",        label: "Run Club",                desc: "Laufgruppen, Outdoor-Training" },
   { value: "recovery_studio", label: "Recovery / Wellness",     desc: "Sauna, Kältekammer, Yoga, Spa" },
-  { value: "other",           label: "Sonstiges",               desc: "Labor, Food-Marke, Corporate, App" },
+  { value: "other",           label: "Sonstiges",               desc: "Labor, Food-Marke, App" },
 ];
 
 const PILLAR_OPTIONS = [

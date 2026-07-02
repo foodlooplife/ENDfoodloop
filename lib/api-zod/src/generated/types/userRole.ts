@@ -17,8 +17,6 @@ export const UserRole = {
   coach: 'coach',
   partner: 'partner',
   admin: 'admin',
-  corporate_admin: 'corporate_admin',
-  insurance_admin: 'insurance_admin',
   physio: 'physio',
   lab_partner: 'lab_partner',
 } as const;

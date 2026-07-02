@@ -301,7 +301,6 @@ test("E2E: longevity test-phase user can access longevity-exclusive features", (
     "mind_dopamine_state",
     "ai_coach_roles",
     "move_run_plans",
-    "corporate_dashboard",
   ] as const;
 
   for (const key of longevityFeatures) {

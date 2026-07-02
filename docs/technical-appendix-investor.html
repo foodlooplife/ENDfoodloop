@@ -700,7 +700,7 @@ Trust Proxy: 1 (Replit Reverse Proxy)</code></pre>
 <li class="ol"><strong>cookie-parser</strong> — Session-Cookie-Parsing</li>
 <li class="ol"><strong>Clerk-Proxy-Middleware</strong> — JWT-Validierung via <code class="inline">@clerk/express</code></li>
 <li class="ol"><strong>requireAuth</strong> — Route-Guard (wirft 401 wenn kein gültiger JWT)</li>
-<li class="ol"><strong>requireRole(role)</strong> — Rollen-Guard (user / partner / admin / corporate_admin usw.)</li>
+<li class="ol"><strong>requireRole(role)</strong> — Rollen-Guard (user / partner / admin usw.)</li>
 <li class="ol"><strong>Zod-Validierung</strong> — Request-Body-Validierung mit generierten <code class="inline">*Body</code>-Schemas aus <code class="inline">@workspace/api-zod</code></li>
 <p class="spacer"></p>
 <h3>LLM-Coach-Transport (SSE über XHR)</h3>
@@ -734,7 +734,7 @@ Trust Proxy: 1 (Replit Reverse Proxy)</code></pre>
 <p class="spacer"></p>
 <p><strong>Benutzerrollen:</strong></p>
 <pre><code>user | coach | partner | admin |
-corporate_admin | insurance_admin | physio | lab_partner</code></pre>
+physio | lab_partner</code></pre>
 <p class="spacer"></p>
 <h4>Gesundheitsdaten</h4>
 <table><thead><tr><th>Tabelle</th><th>Beschreibung</th></tr></thead><tbody><tr><td>`health_connections`</td><td>OAuth-Verbindungen zu Wearables (Provider, verschlüsselte Token, Permission-Liste, Sync-Timestamp)</td></tr>
@@ -1068,7 +1068,7 @@ Aggregations-Pipeline
 <table><thead><tr><th>Tier</th><th>Monatspreis</th><th>Key Features</th></tr></thead><tbody><tr><td>Free</td><td>0 €</td><td>Basis-Score, 7-Tage-Verlauf, Community (lesend)</td></tr>
 <tr><td>Athlete</td><td>14,99 €</td><td>Vollständiger Score, Coach, Shop-Discount, Wearable-Sync</td></tr>
 <tr><td>Longevity</td><td>29,99 €</td><td>Alle Athlete-Features + Biologisches Alter, Prävention, Lab-Timeline, Wrapped</td></tr>
-<tr><td>Corporate</td><td>B2B</td><td>Alle Longevity-Features + Admin-Dashboard, Cohort-Analytics, Corporate-Seats</td></tr></tbody></table>
+</tbody></table>
 <p class="spacer"></p>
 <h3>Billing-Sicherheitsmechanismen</h3>
 <p class="spacer"></p>

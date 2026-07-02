@@ -1,7 +1,7 @@
 /**
  * CoreNavBar — der wiederkehrende Rückweg zum Kernbereich der App.
  *
- * Wird an das Ende jedes Nebenbereich-Screens gesetzt (Rehab, Corporate,
+ * Wird an das Ende jedes Nebenbereich-Screens gesetzt (Rehab,
  * Travel, Wallet, Rewards, Wrapped, Community, Artikel, Challenges,
  * Checkout, Booking, Settings, …) und ersetzt die reine "Zurück"-Pfeil-
  * Navigation durch drei klare, immer gleiche Ziele:

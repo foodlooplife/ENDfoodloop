@@ -22,8 +22,6 @@ import NotFound from "@/pages/not-found";
 import Landing from "@/pages/landing";
 import GymDashboardPage from "@/pages/gym";
 import RunClubDashboardPage from "@/pages/runclub";
-import CorporateDashboardPage from "@/pages/corporate";
-import InsuranceDashboardPage from "@/pages/insurance";
 import PhysioDashboardPage from "@/pages/physio";
 import AdminPage from "@/pages/admin";
 import PartnerApplyPage from "@/pages/partner-apply";
@@ -193,20 +191,6 @@ function ClerkProviderWithRoutes() {
               <TimeRangeProvider>
                 <Layout>
                   <RunClubDashboardPage />
-                </Layout>
-              </TimeRangeProvider>
-            </Route>
-            <Route path="/corporate">
-              <TimeRangeProvider>
-                <Layout>
-                  <CorporateDashboardPage />
-                </Layout>
-              </TimeRangeProvider>
-            </Route>
-            <Route path="/insurance">
-              <TimeRangeProvider>
-                <Layout>
-                  <InsuranceDashboardPage />
                 </Layout>
               </TimeRangeProvider>
             </Route>

@@ -1,20 +1,19 @@
 /**
  * Consent isolation tests — Privacy Center cross-block safety.
  *
- * The Privacy Center has 10 consent blocks (A–J), each gating a different
+ * The Privacy Center has consent blocks (A–J), each gating a different
  * feature (analytics = G, AI coach = J, partner recommendations = F,
- * prevention sharing = H, push reminders = I, …). A regression that let
- * revoking one block accidentally read or mutate another would silently
- * disable a feature the user never touched (e.g. turning off analytics
- * disabling the LLM coach).
+ * push reminders = I, …). A regression that let revoking one block
+ * accidentally read or mutate another would silently disable a feature
+ * the user never touched (e.g. turning off analytics disabling the LLM
+ * coach).
  *
  * These tests exercise the REAL gate code paths used by the app:
  *   - `toggleConsentBlock` — the pure reducer behind `toggleConsent` in
  *     FoodLoopContext.
  *   - the per-feature selectors (`analyticsConsentGranted`,
  *     `aiProcessingConsentGranted`, …) that every consumer reads through.
- *   - `canSharePreventionData` (preventionHub) and the shop engine's partner
- *     gate via `partnerRecommendationsConsentGranted`.
+ *   - the shop engine's partner gate via `partnerRecommendationsConsentGranted`.
  *
  * Run with: pnpm --filter @workspace/health-coach run test
  */
@@ -28,13 +27,11 @@ import {
   aiProcessingConsentGranted,
   isConsentEnabled,
   partnerRecommendationsConsentGranted,
-  preventionSharingConsentGranted,
   pushRemindersConsentGranted,
   setConsentEnabled,
   toggleConsentBlock,
 } from "./consentGates.js";
 import { defaultConsents } from "./demoData.js";
-import { canSharePreventionData } from "./preventionHub.js";
 import type { ConsentBlock } from "./types.js";
 
 // All Privacy Center block ids, taken from the actual default catalog so the
@@ -52,7 +49,6 @@ function freshConsents(): ConsentBlock[] {
 const FEATURE_SELECTORS: Record<string, (c: ConsentBlock[]) => boolean> = {
   [CONSENT_BLOCK_IDS.partnerRecommendations]: partnerRecommendationsConsentGranted,
   [CONSENT_BLOCK_IDS.anonymousResearch]: analyticsConsentGranted,
-  [CONSENT_BLOCK_IDS.prevention]: preventionSharingConsentGranted,
   [CONSENT_BLOCK_IDS.pushReminders]: pushRemindersConsentGranted,
   [CONSENT_BLOCK_IDS.aiProcessing]: aiProcessingConsentGranted,
 };
@@ -197,9 +193,8 @@ describe("explicit cross-block regressions", () => {
     );
   });
 
-  test("revoking partner recommendations (F) does NOT change prevention (H) or AI (J)", () => {
+  test("revoking partner recommendations (F) does NOT change AI (J)", () => {
     let consents = setConsentEnabled(freshConsents(), CONSENT_BLOCK_IDS.partnerRecommendations, true);
-    consents = setConsentEnabled(consents, CONSENT_BLOCK_IDS.prevention, true);
     consents = setConsentEnabled(consents, CONSENT_BLOCK_IDS.aiProcessing, true);
 
     const afterRevokeF = setConsentEnabled(
@@ -209,20 +204,7 @@ describe("explicit cross-block regressions", () => {
     );
 
     assert.equal(partnerRecommendationsConsentGranted(afterRevokeF), false, "F is now off");
-    assert.equal(canSharePreventionData(afterRevokeF), true, "H sharing must be unaffected");
     assert.equal(aiProcessingConsentGranted(afterRevokeF), true, "J must be unaffected");
-  });
-
-  test("revoking prevention (H) does NOT change partner (F) or push (I)", () => {
-    let consents = setConsentEnabled(freshConsents(), CONSENT_BLOCK_IDS.prevention, true);
-    consents = setConsentEnabled(consents, CONSENT_BLOCK_IDS.partnerRecommendations, true);
-    consents = setConsentEnabled(consents, CONSENT_BLOCK_IDS.pushReminders, true);
-
-    const afterRevokeH = setConsentEnabled(consents, CONSENT_BLOCK_IDS.prevention, false);
-
-    assert.equal(canSharePreventionData(afterRevokeH), false, "H is now off");
-    assert.equal(partnerRecommendationsConsentGranted(afterRevokeH), true, "F unaffected");
-    assert.equal(pushRemindersConsentGranted(afterRevokeH), true, "I unaffected");
   });
 });
 
@@ -235,7 +217,6 @@ describe("selector defaults when a block is absent", () => {
     const none: ConsentBlock[] = [];
     assert.equal(analyticsConsentGranted(none), false);
     assert.equal(aiProcessingConsentGranted(none), false);
-    assert.equal(preventionSharingConsentGranted(none), false);
     assert.equal(pushRemindersConsentGranted(none), false);
     assert.equal(partnerRecommendationsConsentGranted(none), true);
   });

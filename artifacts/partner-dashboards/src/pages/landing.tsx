@@ -50,7 +50,6 @@ const CATEGORIES = [
   { label: "Sportmedizin", emoji: "⚕️" },
   { label: "Supplement-Marke", emoji: "💊" },
   { label: "Food-Marke", emoji: "🥙" },
-  { label: "Corporate Wellness", emoji: "🏢" },
 ];
 
 const TESTIMONIALS = [

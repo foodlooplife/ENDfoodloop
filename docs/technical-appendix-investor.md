@@ -214,7 +214,7 @@ Trust Proxy: 1 (Replit Reverse Proxy)
 3. **cookie-parser** — Session-Cookie-Parsing
 4. **Clerk-Proxy-Middleware** — JWT-Validierung via `@clerk/express`
 5. **requireAuth** — Route-Guard (wirft 401 wenn kein gültiger JWT)
-6. **requireRole(role)** — Rollen-Guard (user / partner / admin / corporate_admin usw.)
+6. **requireRole(role)** — Rollen-Guard (user / partner / admin usw.)
 7. **Zod-Validierung** — Request-Body-Validierung mit generierten `*Body`-Schemas aus `@workspace/api-zod`
 
 ### LLM-Coach-Transport (SSE über XHR)
@@ -252,8 +252,7 @@ React Native `fetch` unterstützt kein `response.body` (Streaming). FoodLoop lö
 
 **Benutzerrollen:**
 ```
-user | coach | partner | admin |
-corporate_admin | insurance_admin | physio | lab_partner
+user | coach | partner | admin | physio | lab_partner
 ```
 
 #### Gesundheitsdaten
@@ -644,7 +643,6 @@ function reconcileEntitlement(user: User): EntitlementTier {
 | Free | 0 € | Basis-Score, 7-Tage-Verlauf, Community (lesend) |
 | Athlete | 14,99 € | Vollständiger Score, Coach, Shop-Discount, Wearable-Sync |
 | Longevity | 29,99 € | Alle Athlete-Features + Biologisches Alter, Prävention, Lab-Timeline, Wrapped |
-| Corporate | B2B | Alle Longevity-Features + Admin-Dashboard, Cohort-Analytics, Corporate-Seats |
 
 ### Billing-Sicherheitsmechanismen
 

@@ -30,11 +30,9 @@ const FEATURE_SCREENS = [
   { icon: "activity" as const,     label: "Lab Timeline",                  route: "/lab-timeline"        as never },
   { icon: "activity" as const,     label: "Reha-Modus",                    route: "/rehab"               as never },
   { icon: "compass" as const,      label: "Autopilot",                     route: "/autopilot"           as never },
-  { icon: "shield" as const,       label: "Prävention & Versicherung",     route: "/prevention"          as never },
   { icon: "award" as const,        label: "Mitgliedschaft",                route: "/membership"          as never },
   { icon: "gift" as const,         label: "Rewards",                       route: "/rewards"             as never },
   { icon: "credit-card" as const,  label: "Wallet",                        route: "/wallet"              as never },
-  { icon: "briefcase" as const,    label: "Corporate Dashboard",           route: "/corporate"           as never },
   { icon: "trending-up" as const,  label: "Investor Dashboard",            route: "/investor"            as never },
   { icon: "cpu" as const,          label: "Connected Apps & Devices",      route: "/connected-apps"      as never },
   { icon: "bell" as const,         label: "Benachrichtigungen",            route: "/notifications"       as never },
@@ -49,7 +47,6 @@ const CONSENT_LABELS: Record<string, string> = {
   E: "Drittanbieter",
   F: "Forschungsfreigabe",
   G: "Anonyme Forschung",
-  H: "Prävention & Versicherung",
   J: "KI-Verarbeitung (LLM Coach)",
 };
 

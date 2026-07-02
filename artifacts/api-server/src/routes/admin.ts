@@ -110,12 +110,6 @@ async function seedFeatureFlags(): Promise<void> {
       enabled: false,
     },
     {
-      key: "corporate_dashboard",
-      label: "Corporate-Dashboard",
-      description: "Aggregiertes, anonymisiertes Arbeitgeber-Dashboard (n≥10).",
-      enabled: true,
-    },
-    {
       key: "photo_food_logging",
       label: "Foto-Ernährungsanalyse",
       description: "Mahlzeiten per Kamera erfassen (GPT-4o Vision).",
@@ -265,8 +259,6 @@ const DEMO_BASELINE = {
     coach: 32,
     partner: 48,
     admin: 3,
-    corporate_admin: 12,
-    insurance_admin: 4,
     physio: 3,
     lab_partner: 2,
   } as Record<UserRole, number>,
@@ -363,8 +355,6 @@ router.get("/overview", async (_req, res) => {
     { label: "Move-Fokus", members: 98, avgScore: 71 },
     { label: "Fuel-Fokus", members: 60, avgScore: 58 },
     { label: "Mind-Fokus", members: 8, avgScore: 55 },
-    { label: "Corporate · Acme GmbH", members: 23, avgScore: 69 },
-    { label: "Corporate · Nova AG", members: 6, avgScore: 73 },
   ];
   const cohorts = rawCohorts.map((c) => {
     const suppressed = c.members < MIN_COHORT_N;

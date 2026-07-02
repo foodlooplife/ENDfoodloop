@@ -45,8 +45,6 @@ export type FeatureKey =
   | "connect_loop_match"
   | "shop_supplements"
   | "rewards_program"
-  | "corporate_dashboard"
-  | "prevention_sharing"
   | "lab_timeline_clinical"
   | "digital_twin"
   | "community_challenges";
@@ -262,13 +260,6 @@ export const FEATURE_MATRIX: Record<FeatureKey, FeatureDefinition> = {
     requiredTier: null,
     tiers: ["free", "athlete", "longevity", "demo"],
   },
-  corporate_dashboard: {
-    label: "Corporate-Dashboard",
-    description: "Aggregiertes, anonymisiertes Arbeitgeber-Dashboard (n≥10).",
-    requiredTier: "longevity",
-    tiers: ["longevity", "demo"],
-    addOn: true,
-  },
   mind_mood_correlation: {
     label: "Stimmungs-Biomarker-Korrelation",
     description: "Pearson-Korrelation zwischen Stimmung und deinen Gesundheitsmetriken.",
@@ -278,13 +269,6 @@ export const FEATURE_MATRIX: Record<FeatureKey, FeatureDefinition> = {
   mind_resilience_program: {
     label: "Resilienz-Aufbauprogramm",
     description: "12-Wochen progressives Hormese-Programm mit HRV-Tracking.",
-    requiredTier: "athlete",
-    tiers: ["athlete", "longevity", "demo"],
-  },
-  prevention_sharing: {
-    label: "Prävention & Versicherung",
-    description:
-      "Teile anonymisierte Gesundheitsdaten mit Versicherungen und Präventionsprogrammen. Erfordert Athlete-Tarif + DSGVO-Einwilligung (Block H).",
     requiredTier: "athlete",
     tiers: ["athlete", "longevity", "demo"],
   },

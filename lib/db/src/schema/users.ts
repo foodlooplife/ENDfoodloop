@@ -7,8 +7,6 @@ export const USER_ROLES = [
   "coach",
   "partner",
   "admin",
-  "corporate_admin",
-  "insurance_admin",
   "physio",
   "lab_partner",
 ] as const;
