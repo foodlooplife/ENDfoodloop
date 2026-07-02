@@ -1,14 +1,15 @@
-// FoodLoop — Fuel KI-Coach Slot.
+// FoodLoop — per-pillar KI-Coach Slot (Recover / Move / Fuel / Mind).
 //
-// Lives directly below the FuelHeroCard on the Fuel detail screen. Offers
-// quick-prompt chips + a free-text field. Answers stream from the existing
-// Coach LLM pipeline (XHR-SSE via streamCoachMessage) into a bottom sheet;
-// on missing token / consent / network the deterministic Coach answers.
+// Lives on every pillar detail screen. Offers quick-prompt chips + a free-text
+// field. Answers stream from the existing Coach LLM pipeline (XHR-SSE via
+// streamCoachMessage) into a bottom sheet; on missing token / consent /
+// network the deterministic Coach answers.
 //
 // The "Routine erstellen" chip runs the routine flow: the answer is parsed
-// DETERMINISTICALLY into structured steps (lib/fuelRoutine.ts), shown as a
-// timeline, iteratively adjustable, and saved via FoodLoopContext. When the
-// LLM is unavailable the rule-based fallback routine is offered instead.
+// DETERMINISTICALLY into structured steps (lib/pillarRoutine.ts), shown as a
+// timeline, iteratively adjustable, and saved via FoodLoopContext (max. ONE
+// routine per pillar). When the LLM is unavailable the rule-based fallback
+// routine is offered instead.
 //
 // Strictly monochrome; every animation honors useReducedMotion.
 
@@ -41,22 +42,27 @@ import {
 } from "@/lib/coachStream";
 import { macroTargets } from "@/lib/fuelPlanner";
 import {
-  FUEL_SLOT_CHIPS,
+  ROUTINE_CONFIG,
   buildAdjustPrompt,
-  buildFuelSlotContext,
   buildFallbackRoutine,
+  buildSlotContext,
   makeRoutine,
   parseRoutineFromText,
-  type FuelCoachSlotContext,
+  slotChips,
   type ParsedRoutine,
-} from "@/lib/fuelRoutine";
-import type { FuelRoutineStepKind } from "@/lib/types";
+  type RoutineSlotContext,
+} from "@/lib/pillarRoutine";
+import type { PillarKey, RoutineStepKind } from "@/lib/types";
 
-const STEP_ICON: Record<FuelRoutineStepKind, keyof typeof Feather.glyphMap> = {
+const STEP_ICON: Record<RoutineStepKind, keyof typeof Feather.glyphMap> = {
   weigh: "activity",
   hydration: "droplet",
   supplement: "check-circle",
   meal: "coffee",
+  breathwork: "wind",
+  mobility: "refresh-cw",
+  walk: "map",
+  winddown: "moon",
   custom: "star",
 };
 
@@ -70,7 +76,13 @@ interface SheetState {
   note: string | null;
 }
 
-export function FuelCoachSlot({ onOpenQuickRun }: { onOpenQuickRun: () => void }) {
+export function PillarCoachSlot({
+  pillar,
+  onOpenQuickRun,
+}: {
+  pillar: PillarKey;
+  onOpenQuickRun: () => void;
+}) {
   const c = useColors();
   const reduce = useReducedMotion();
   const insets = useSafeAreaInsets();
@@ -83,21 +95,27 @@ export function FuelCoachSlot({ onOpenQuickRun }: { onOpenQuickRun: () => void }
     coachRole,
     lifeScore,
     coachMemory,
-    fuelRoutine,
-    fuelRoutineProgress,
-    saveFuelRoutine,
-    deleteFuelRoutine,
+    pillarRoutines,
+    pillarRoutineProgress,
+    saveRoutine,
+    deleteRoutine,
   } = useFoodLoop();
 
-  const slotCtx: FuelCoachSlotContext = useMemo(
+  const routine = pillarRoutines[pillar];
+  const progress = pillarRoutineProgress[pillar];
+
+  const slotCtx: RoutineSlotContext = useMemo(
     () =>
-      buildFuelSlotContext(
+      buildSlotContext(
+        pillar,
         today,
-        macroTargets(today, profile.primaryGoal),
-        score.pillars.fuel.score,
+        score.pillars[pillar].score,
+        pillar === "fuel" ? macroTargets(today, profile.primaryGoal) : undefined,
       ),
-    [today, profile.primaryGoal, score.pillars.fuel.score],
+    [pillar, today, profile.primaryGoal, score.pillars],
   );
+
+  const chips = slotChips(pillar);
 
   const [input, setInput] = useState("");
   const [sheet, setSheet] = useState<SheetState | null>(null);
@@ -107,8 +125,8 @@ export function FuelCoachSlot({ onOpenQuickRun }: { onOpenQuickRun: () => void }
 
   // Today's routine progress (done + skipped count).
   const progressToday =
-    fuelRoutine && fuelRoutineProgress && fuelRoutineProgress.date === today.date
-      ? fuelRoutine.steps.filter((s) => fuelRoutineProgress.steps[s.id] !== undefined).length
+    routine && progress && progress.date === today.date
+      ? routine.steps.filter((s) => progress.steps[s.id] !== undefined).length
       : 0;
 
   const runPrompt = useCallback(
@@ -149,7 +167,7 @@ export function FuelCoachSlot({ onOpenQuickRun }: { onOpenQuickRun: () => void }
       if (mode === "routine") {
         // Parse the answer deterministically; fall back to the rule-based
         // routine when the LLM was unavailable or the format didn't parse.
-        const parsed = result.ok ? parseRoutineFromText(result.text) : null;
+        const parsed = result.ok ? parseRoutineFromText(result.text, pillar) : null;
         if (parsed) {
           historyRef.current = [
             ...historyRef.current,
@@ -208,17 +226,17 @@ export function FuelCoachSlot({ onOpenQuickRun }: { onOpenQuickRun: () => void }
       }
       busyRef.current = false;
     },
-    [getToken, score, profile, coachRole, lifeScore, coachMemory, consents, slotCtx],
+    [getToken, score, profile, coachRole, lifeScore, coachMemory, consents, slotCtx, pillar],
   );
 
   const handleChip = useCallback(
     (chipId: string) => {
-      const chip = FUEL_SLOT_CHIPS.find((ch) => ch.id === chipId);
+      const chip = chips.find((ch) => ch.id === chipId);
       if (!chip) return;
       tapFeedback();
       runPrompt(chip.label, chip.buildPrompt(slotCtx), chip.routine ? "routine" : "chat", true);
     },
-    [runPrompt, slotCtx],
+    [chips, runPrompt, slotCtx],
   );
 
   const handleSend = useCallback(() => {
@@ -226,7 +244,7 @@ export function FuelCoachSlot({ onOpenQuickRun }: { onOpenQuickRun: () => void }
     if (!q) return;
     setInput("");
     tapFeedback();
-    runPrompt(q, `${q}\n\n(Kontext: mein Fuel-Status heute — ${slotCtx.fuelScore}/100.)`, "chat", true);
+    runPrompt(q, `${q}\n\n(Kontext: ${slotCtx.statusLine}.)`, "chat", true);
   }, [input, runPrompt, slotCtx]);
 
   const handleAdjust = useCallback(() => {
@@ -234,22 +252,22 @@ export function FuelCoachSlot({ onOpenQuickRun }: { onOpenQuickRun: () => void }
     if (!feedback || !sheet?.parsed) return;
     setAdjustInput("");
     tapFeedback();
-    runPrompt("Routine anpassen", buildAdjustPrompt(sheet.parsed, feedback), "routine", false);
-  }, [adjustInput, sheet, runPrompt]);
+    runPrompt("Routine anpassen", buildAdjustPrompt(pillar, sheet.parsed, feedback), "routine", false);
+  }, [adjustInput, sheet, runPrompt, pillar]);
 
   const handleSaveRoutine = useCallback(() => {
     if (!sheet?.parsed) return;
     tapFeedback();
-    saveFuelRoutine(makeRoutine(sheet.parsed, fuelRoutine, Date.now()));
+    saveRoutine(makeRoutine(pillar, sheet.parsed, routine, Date.now()));
     setSheet(null);
     showToast({
       message: "Routine gespeichert",
       detail: "Du findest sie auf dem Home-Screen unter Nächste Aktionen.",
     });
-  }, [sheet, fuelRoutine, saveFuelRoutine]);
+  }, [sheet, pillar, routine, saveRoutine]);
 
   const openAdjustExisting = useCallback(() => {
-    if (!fuelRoutine) return;
+    if (!routine) return;
     tapFeedback();
     historyRef.current = [];
     setSheet({
@@ -257,10 +275,10 @@ export function FuelCoachSlot({ onOpenQuickRun }: { onOpenQuickRun: () => void }
       question: "Routine anpassen",
       text: "",
       busy: false,
-      parsed: { name: fuelRoutine.name, steps: fuelRoutine.steps },
+      parsed: { name: routine.name, steps: routine.steps },
       note: "Beschreibe unten, was du ändern möchtest — der Coach passt die Routine an.",
     });
-  }, [fuelRoutine]);
+  }, [routine]);
 
   const closeSheet = useCallback(() => {
     if (busyRef.current) return;
@@ -275,17 +293,17 @@ export function FuelCoachSlot({ onOpenQuickRun }: { onOpenQuickRun: () => void }
         </View>
         <Text style={[styles.eyebrow, { color: c.tertiary }]}>KI-COACH</Text>
       </View>
-      <Text style={[styles.title, { color: c.ink }]}>Frag den Coach zu deinem Fuel</Text>
+      <Text style={[styles.title, { color: c.ink }]}>{ROUTINE_CONFIG[pillar].slotTitle}</Text>
 
       {/* Saved routine mini-card */}
-      {fuelRoutine ? (
+      {routine ? (
         <View style={[styles.routineBox, { borderColor: c.border, backgroundColor: c.surfaceSunken }]}>
           <View style={{ flex: 1 }}>
             <Text style={[styles.routineName, { color: c.ink }]} numberOfLines={1}>
-              {fuelRoutine.name}
+              {routine.name}
             </Text>
             <Text style={[styles.routineMeta, { color: c.secondary }]}>
-              {fuelRoutine.steps.length} Schritte · heute {progressToday}/{fuelRoutine.steps.length} erledigt
+              {routine.steps.length} Schritte · heute {progressToday}/{routine.steps.length} erledigt
             </Text>
           </View>
           <Pressable
@@ -315,7 +333,7 @@ export function FuelCoachSlot({ onOpenQuickRun }: { onOpenQuickRun: () => void }
           <Pressable
             onPress={() => {
               tapFeedback();
-              deleteFuelRoutine();
+              deleteRoutine(pillar);
               showToast({ message: "Routine gelöscht", icon: "trash-2" });
             }}
             accessibilityRole="button"
@@ -335,7 +353,7 @@ export function FuelCoachSlot({ onOpenQuickRun }: { onOpenQuickRun: () => void }
         contentContainerStyle={styles.chipRow}
         style={{ marginHorizontal: -16 }}
       >
-        {FUEL_SLOT_CHIPS.filter((ch) => !(ch.routine && fuelRoutine)).map((chip) => (
+        {chips.filter((ch) => !(ch.routine && routine)).map((chip) => (
           <Pressable
             key={chip.id}
             onPress={() => handleChip(chip.id)}
@@ -636,16 +654,16 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   stepNum: { fontFamily: "Inter_700Bold", fontSize: 11 },
-  stepLine: { width: 2, flex: 1, marginTop: 2 },
+  stepLine: { flex: 1, width: 2, marginTop: 2 },
   stepLabel: { fontFamily: "Inter_600SemiBold", fontSize: 13.5, lineHeight: 19 },
-  stepWindow: { fontFamily: "Inter_500Medium", fontSize: 11.5, marginTop: 2 },
+  stepWindow: { fontFamily: "Inter_500Medium", fontSize: 12, marginTop: 2 },
   saveBtn: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    paddingVertical: 13,
     borderRadius: 14,
+    paddingVertical: 13,
   },
-  saveBtnText: { fontFamily: "Inter_600SemiBold", fontSize: 14 },
+  saveBtnText: { fontFamily: "Inter_700Bold", fontSize: 14 },
 });

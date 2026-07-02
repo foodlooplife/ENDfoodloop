@@ -1412,23 +1412,36 @@ export interface FuelIntake {
   at: number;
 }
 
-// ── Fuel-Routine (KI-Coach Slot) ─────────────────────────────────────────────
+// ── Pillar-Routinen (KI-Coach Slot) ──────────────────────────────────────────
 
-/** Step kinds a Fuel routine can contain — each maps to exactly one logger effect. */
-export type FuelRoutineStepKind =
+/**
+ * Step kinds a routine can contain — each maps to exactly one logger effect.
+ * Fuel:    weigh / hydration / supplement / meal
+ * Move:    mobility (min) / walk (min)
+ * Recover: winddown (kept evening wind-down; logs a Recover protocol
+ *          completion with an EMPTY effect — no metric back-door)
+ * Mind:    breathwork (min; sets the honest breathworkDone input)
+ * custom:  checklist-only, no logger effect.
+ */
+export type RoutineStepKind =
   | "weigh"
   | "hydration"
   | "supplement"
   | "meal"
+  | "breathwork"
+  | "mobility"
+  | "walk"
+  | "winddown"
   | "custom";
 
 /**
- * One ordered step of the saved Fuel routine. `amount` semantics per kind:
- *   hydration → liters, meal → grams protein, weigh/supplement/custom → unused.
+ * One ordered step of a saved routine. `amount` semantics per kind:
+ *   hydration → liters, meal → grams protein,
+ *   breathwork/mobility/walk → minutes, others → unused.
  */
-export interface FuelRoutineStep {
+export interface RoutineStep {
   id: string;
-  kind: FuelRoutineStepKind;
+  kind: RoutineStepKind;
   /** Short user-facing step label, e.g. "0,5 L Wasser trinken". */
   label: string;
   amount?: number;
@@ -1437,29 +1450,30 @@ export interface FuelRoutineStep {
 }
 
 /**
- * The user's single saved Fuel routine (exactly one; parsed deterministically
+ * A saved per-pillar routine (max. ONE per pillar; parsed deterministically
  * from the Coach answer or built rule-based as fallback).
  */
-export interface FuelRoutine {
+export interface PillarRoutine {
   id: string;
+  pillar: PillarKey;
   name: string;
-  steps: FuelRoutineStep[];
+  steps: RoutineStep[];
   createdAt: number;
   updatedAt: number;
 }
 
 /** Per-day completion status of a routine step. Skipped counts as handled but logs nothing. */
-export type FuelRoutineStepStatus = "done" | "skipped";
+export type RoutineStepStatus = "done" | "skipped";
 
 /**
  * Day-keyed routine progress. `loggedStepIds` records which steps already ran
  * through the context loggers TODAY — the idempotency guard that prevents
  * double-logging when the quick-run popup is reopened.
  */
-export interface FuelRoutineProgress {
+export interface RoutineProgress {
   date: string; // YYYY-MM-DD
-  steps: Record<string, FuelRoutineStepStatus>;
-  /** Per-step value overrides chosen at completion time (weight kg, water liters). */
+  steps: Record<string, RoutineStepStatus>;
+  /** Per-step value overrides chosen at completion time (weight kg, water liters, minutes). */
   values: Record<string, number>;
   loggedStepIds: string[];
 }
@@ -1487,6 +1501,9 @@ export interface GutHealthQuickSource {
   /** Set when the entry was added from a shop product. */
   productId?: string;
 }
+
+/** Legacy single-Fuel-routine persisted shape (pre pillar-routines) — kept for hydration migration only. */
+export type LegacyFuelRoutine = Omit<PillarRoutine, "pillar">;
 
 /** A daily body-weight measurement logged by the user. */
 export interface WeightLog {

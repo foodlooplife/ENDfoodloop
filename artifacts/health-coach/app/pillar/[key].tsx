@@ -29,6 +29,8 @@ import Svg, { Circle, Line, Polyline } from "react-native-svg";
 import { UpgradeGate } from "@/components/UpgradeGate";
 import { LockedFeatureCard } from "@/components/LockedFeatureCard";
 import { CreatePostSheet } from "@/components/connect/CreatePostSheet";
+import { PillarCoachSlot } from "@/components/pillar/PillarCoachSlot";
+import { RoutineQuickRun } from "@/components/RoutineQuickRun";
 import { buildPillarSharePayload } from "@/lib/shareStats";
 import { useConnectStoreContext } from "@/context/ConnectStoreContext";
 import { donateSiriActivity } from "@/lib/siriIntents";
@@ -128,6 +130,7 @@ export default function PillarDetailScreen() {
     }
   }, [pk, tab]);
   const [shareOpen, setShareOpen] = useState(false);
+  const [quickRunOpen, setQuickRunOpen] = useState(false);
   const [shareToastMsg, setShareToastMsg] = useState<string | null>(null);
   const shareToastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const showShareToast = useCallback((msg: string) => {
@@ -257,6 +260,9 @@ export default function PillarDetailScreen() {
           pillarScore={Math.round(pillar.score)}
         />
 
+        {/* ── KI-Coach slot: chips + free text + routine flow ── */}
+        <PillarCoachSlot pillar={pk} onOpenQuickRun={() => setQuickRunOpen(true)} />
+
         {/* ── Alle Details toggle ── */}
         <Pressable
           onPress={() => {
@@ -335,6 +341,9 @@ export default function PillarDetailScreen() {
           </>
         )}
       </ScrollView>
+
+      {/* ── Routine quick-run checklist ── */}
+      <RoutineQuickRun pillar={pk} visible={quickRunOpen} onClose={() => setQuickRunOpen(false)} />
 
       {/* ── Share sheet ── */}
       <CreatePostSheet

@@ -11,13 +11,13 @@ import { useFuelRoutineReminder } from "@/hooks/useFuelRoutineReminder";
  * reminderTime from context and the plan's top action.
  */
 export function LocalDailyReminderScheduler() {
-  const { consents, reminderTime, plan, fuelRoutine, fuelRoutineReminderEnabled } = useFoodLoop();
+  const { consents, reminderTime, plan, pillarRoutines, fuelRoutineReminderEnabled } = useFoodLoop();
 
   const pushConsentGranted = consents.find((c) => c.id === "I")?.enabled ?? false;
   const topAction = plan.find((a) => !a.done) ?? plan[0] ?? null;
 
   useLocalDailyReminder(pushConsentGranted, reminderTime, topAction);
-  useFuelRoutineReminder(pushConsentGranted, fuelRoutineReminderEnabled, reminderTime, fuelRoutine);
+  useFuelRoutineReminder(pushConsentGranted, fuelRoutineReminderEnabled, reminderTime, pillarRoutines.fuel ?? null);
 
   return null;
 }

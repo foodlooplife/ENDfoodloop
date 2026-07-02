@@ -277,7 +277,7 @@ export default function ProfileScreen() {
     resetGuidance,
     reminderTime,
     setReminderTime,
-    fuelRoutine,
+    pillarRoutines,
     fuelRoutineReminderEnabled,
     setFuelRoutineReminderEnabled,
     demoMode,
@@ -769,14 +769,14 @@ export default function ProfileScreen() {
           </View>
 
           {/* Fuel-routine reminder toggle — opt-in, requires a saved routine */}
-          {fuelRoutine && fuelRoutine.steps.length > 0 ? (
+          {pillarRoutines.fuel && pillarRoutines.fuel.steps.length > 0 ? (
             <View style={[styles.consentRow, { borderBottomColor: c.border, borderBottomWidth: StyleSheet.hairlineWidth }]}>
               <View style={{ flex: 1, paddingRight: 12 }}>
                 <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: c.ink }}>
                   Routine-Erinnerung
                 </Text>
                 <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary, marginTop: 2, lineHeight: 17 }}>
-                  Sanfte Erinnerung an „{fuelRoutine.name}" nach dem Aufstehen (benötigt Block I)
+                  Sanfte Erinnerung an „{pillarRoutines.fuel.name}" nach dem Aufstehen (benötigt Block I)
                 </Text>
               </View>
               <Switch

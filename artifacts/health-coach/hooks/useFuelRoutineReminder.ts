@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Platform } from "react-native";
 import * as Notifications from "expo-notifications";
-import type { FuelRoutine } from "@/lib/types";
+import type { PillarRoutine } from "@/lib/types";
 
 const FUEL_ROUTINE_REMINDER_ID = "foodloop_fuel_routine";
 
@@ -23,7 +23,7 @@ export function useFuelRoutineReminder(
   consentGranted: boolean,
   reminderEnabled: boolean,
   reminderTime: string,
-  routine: FuelRoutine | null,
+  routine: PillarRoutine | null,
 ) {
   const lastScheduledRef = useRef<string | null>(null);
 

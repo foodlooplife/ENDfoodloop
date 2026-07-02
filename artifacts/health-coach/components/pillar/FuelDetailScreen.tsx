@@ -102,8 +102,8 @@ import type {
 import { styles } from "./pillarStyles";
 import { addDaysIso } from "./pillarUtils";
 import { LoopSuggestionCards, HistoryTab } from "./HistoryComponents";
-import { FuelCoachSlot } from "./FuelCoachSlot";
-import { FuelRoutineQuickRun } from "@/components/FuelRoutineQuickRun";
+import { PillarCoachSlot } from "./PillarCoachSlot";
+import { RoutineQuickRun } from "@/components/RoutineQuickRun";
 import { FuelFeatures, PhotoBarcodeLogger, FoodSearchAdd, NutritionGoalsSheet, FavoriteTweakSheet, SupplementTracker } from "./FuelFeatures";
 
 type PillarView = "plan" | "track" | "insights";
@@ -297,7 +297,7 @@ export function FuelDetailScreen({ tabParam, gutParam }: { tabParam?: string; gu
           />
 
           {/* ── KI-Coach slot: chips + free text + routine flow ── */}
-          <FuelCoachSlot onOpenQuickRun={() => setQuickRunOpen(true)} />
+          <PillarCoachSlot pillar="fuel" onOpenQuickRun={() => setQuickRunOpen(true)} />
 
           <View style={{ marginTop: 20 }}>
             <FuelTabBar active={tab} onChange={setTab} />
@@ -317,7 +317,7 @@ export function FuelDetailScreen({ tabParam, gutParam }: { tabParam?: string; gu
       </View>
 
       {/* ── Routine quick-run checklist ── */}
-      <FuelRoutineQuickRun visible={quickRunOpen} onClose={() => setQuickRunOpen(false)} />
+      <RoutineQuickRun pillar="fuel" visible={quickRunOpen} onClose={() => setQuickRunOpen(false)} />
 
       {/* ── Share sheet ── */}
       <CreatePostSheet

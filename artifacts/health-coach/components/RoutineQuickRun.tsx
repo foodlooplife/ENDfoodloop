@@ -1,12 +1,13 @@
-// FoodLoop — Fuel-Routine Quick-Run.
+// FoodLoop — Pillar-Routine Quick-Run.
 //
-// A modal checklist for the saved Fuel routine: each step can be checked off,
-// adjusted (weight in kg, water in liters) or skipped ("übersprungen").
-// "Fertig" applies everything via completeFuelRoutine — logger effects run
-// through the existing context loggers and are idempotent per day+step, so
-// reopening the popup can never double-log.
+// A modal checklist for one pillar's saved routine: each step can be checked
+// off, adjusted (weight in kg, water in liters, minutes for breathwork /
+// mobility / walk) or skipped ("übersprungen"). "Fertig" applies everything
+// via completeRoutine — logger effects run through the existing context
+// loggers and are idempotent per day+step, so reopening the popup can never
+// double-log.
 //
-// Used from the Home "Nächste Aktionen" card and the Fuel KI-Coach slot.
+// Used from the Home "Nächste Aktionen" card and the pillar KI-Coach slots.
 // Strictly monochrome; no new animations beyond the OS modal transition
 // (suppressed under reduced motion).
 
@@ -30,16 +31,25 @@ import { showToast } from "@/components/StatusToast";
 import { tapFeedback } from "@/components/ui";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
-import type { FuelRoutineStep, FuelRoutineStepStatus } from "@/lib/types";
+import type { PillarKey, RoutineStep, RoutineStepStatus } from "@/lib/types";
 
 function fmtLiters(v: number): string {
   return `${v.toFixed(2).replace(/\.?0+$/, "").replace(".", ",")} L`;
 }
 
-export function FuelRoutineQuickRun({
+/** Step kinds whose amount is a minute count with a stepper UI. */
+const MINUTE_KINDS: ReadonlySet<RoutineStep["kind"]> = new Set([
+  "breathwork",
+  "mobility",
+  "walk",
+]);
+
+export function RoutineQuickRun({
+  pillar,
   visible,
   onClose,
 }: {
+  pillar: PillarKey;
   visible: boolean;
   onClose: () => void;
 }) {
@@ -48,18 +58,20 @@ export function FuelRoutineQuickRun({
   const insets = useSafeAreaInsets();
   const {
     today,
-    fuelRoutine,
-    fuelRoutineProgress,
-    completeFuelRoutine,
+    pillarRoutines,
+    pillarRoutineProgress,
+    completeRoutine,
     weightLogs,
   } = useFoodLoop();
 
-  const steps: FuelRoutineStep[] = fuelRoutine?.steps ?? [];
+  const routine = pillarRoutines[pillar];
+  const steps: RoutineStep[] = routine?.steps ?? [];
 
   // Today's already-persisted progress (statuses + logged guard).
+  const progressForPillar = pillarRoutineProgress[pillar];
   const progress =
-    fuelRoutineProgress && fuelRoutineProgress.date === today.date
-      ? fuelRoutineProgress
+    progressForPillar && progressForPillar.date === today.date
+      ? progressForPillar
       : null;
   const loggedIds = useMemo(
     () => new Set(progress?.loggedStepIds ?? []),
@@ -67,20 +79,23 @@ export function FuelRoutineQuickRun({
   );
 
   // Local draft state, re-seeded each time the modal opens.
-  const [statuses, setStatuses] = useState<Record<string, FuelRoutineStepStatus | undefined>>({});
+  const [statuses, setStatuses] = useState<Record<string, RoutineStepStatus | undefined>>({});
   const [values, setValues] = useState<Record<string, number>>({});
   const [weightText, setWeightText] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    if (!visible || !fuelRoutine) return;
-    const st: Record<string, FuelRoutineStepStatus | undefined> = {};
+    if (!visible || !routine) return;
+    const st: Record<string, RoutineStepStatus | undefined> = {};
     const vals: Record<string, number> = {};
     const wt: Record<string, string> = {};
     const lastWeight = weightLogs.length > 0 ? weightLogs[weightLogs.length - 1].kg : undefined;
-    for (const step of fuelRoutine.steps) {
+    for (const step of routine.steps) {
       st[step.id] = progress?.steps[step.id];
       if (step.kind === "hydration") {
         vals[step.id] = progress?.values[step.id] ?? step.amount ?? 0.5;
+      }
+      if (MINUTE_KINDS.has(step.kind)) {
+        vals[step.id] = progress?.values[step.id] ?? step.amount ?? 5;
       }
       if (step.kind === "weigh") {
         const v = progress?.values[step.id] ?? lastWeight;
@@ -95,7 +110,7 @@ export function FuelRoutineQuickRun({
   }, [visible]);
 
   const toggleDone = useCallback(
-    (step: FuelRoutineStep) => {
+    (step: RoutineStep) => {
       tapFeedback();
       // A weigh step needs a valid weight BEFORE it can be checked — otherwise
       // its logger effect couldn't fire and the checkmark would be a lie.
@@ -131,6 +146,14 @@ export function FuelRoutineQuickRun({
     });
   }, []);
 
+  const bumpMinutes = useCallback((id: string, delta: number) => {
+    tapFeedback();
+    setValues((prev) => {
+      const next = Math.max(1, Math.min(60, Math.round((prev[id] ?? 5) + delta)));
+      return { ...prev, [id]: next };
+    });
+  }, []);
+
   const setWeight = useCallback((id: string, text: string) => {
     setWeightText((prev) => ({ ...prev, [id]: text }));
     const num = Number(text.replace(",", "."));
@@ -142,20 +165,20 @@ export function FuelRoutineQuickRun({
   const decidedCount = steps.filter((s) => statuses[s.id] !== undefined).length;
 
   const handleFinish = useCallback(() => {
-    if (!fuelRoutine) return;
+    if (!routine) return;
     tapFeedback();
     const results = steps
       .filter((s) => statuses[s.id] !== undefined)
       .map((s) => ({
         stepId: s.id,
-        status: statuses[s.id] as FuelRoutineStepStatus,
+        status: statuses[s.id] as RoutineStepStatus,
         value: values[s.id],
       }));
     // Steps whose logger effect will fire now (done, not yet logged today).
     const newlyLogged = results.filter(
       (r) => r.status === "done" && !loggedIds.has(r.stepId),
     ).length;
-    completeFuelRoutine(results);
+    completeRoutine(pillar, results);
     onClose();
     const doneCount = results.filter((r) => r.status === "done").length;
     showToast({
@@ -165,9 +188,9 @@ export function FuelRoutineQuickRun({
           ? `${doneCount} von ${steps.length} Schritten erledigt — ${newlyLogged} ${newlyLogged === 1 ? "Eintrag" : "Einträge"} geloggt.`
           : `${doneCount} von ${steps.length} Schritten erledigt.`,
     });
-  }, [fuelRoutine, steps, statuses, values, loggedIds, completeFuelRoutine, onClose]);
+  }, [routine, pillar, steps, statuses, values, loggedIds, completeRoutine, onClose]);
 
-  if (!fuelRoutine) return null;
+  if (!routine) return null;
 
   return (
     <Modal
@@ -190,7 +213,7 @@ export function FuelRoutineQuickRun({
               <View style={{ flex: 1 }}>
                 <Text style={[styles.eyebrow, { color: c.tertiary }]}>ROUTINE</Text>
                 <Text style={[styles.title, { color: c.ink }]} numberOfLines={1}>
-                  {fuelRoutine.name}
+                  {routine.name}
                 </Text>
               </View>
               <Pressable
@@ -324,6 +347,40 @@ export function FuelRoutineQuickRun({
                             onPress={() => bumpWater(step.id, 0.25)}
                             accessibilityRole="button"
                             accessibilityLabel="Wassermenge erhöhen"
+                            style={({ pressed }) => [
+                              styles.stepperBtn,
+                              { borderColor: c.borderStrong, opacity: pressed ? 0.6 : 1 },
+                            ]}
+                          >
+                            <Feather name="plus" size={13} color={c.ink} />
+                          </Pressable>
+                        </View>
+                      </View>
+                    ) : null}
+
+                    {/* Minutes stepper (breathwork / mobility / walk) */}
+                    {MINUTE_KINDS.has(step.kind) && !skipped ? (
+                      <View style={[styles.adjustRow, { borderTopColor: c.border }]}>
+                        <Text style={[styles.adjustLabel, { color: c.secondary }]}>Dauer</Text>
+                        <View style={styles.stepper}>
+                          <Pressable
+                            onPress={() => bumpMinutes(step.id, -1)}
+                            accessibilityRole="button"
+                            accessibilityLabel="Dauer verringern"
+                            style={({ pressed }) => [
+                              styles.stepperBtn,
+                              { borderColor: c.borderStrong, opacity: pressed ? 0.6 : 1 },
+                            ]}
+                          >
+                            <Feather name="minus" size={13} color={c.ink} />
+                          </Pressable>
+                          <Text style={[styles.stepperValue, { color: c.ink }]}>
+                            {Math.round(values[step.id] ?? 5)} min
+                          </Text>
+                          <Pressable
+                            onPress={() => bumpMinutes(step.id, 1)}
+                            accessibilityRole="button"
+                            accessibilityLabel="Dauer erhöhen"
                             style={({ pressed }) => [
                               styles.stepperBtn,
                               { borderColor: c.borderStrong, opacity: pressed ? 0.6 : 1 },

@@ -30,7 +30,7 @@ import {
   toggleConsentBlock,
 } from "@/lib/consentGates";
 import { applyActionsToDay } from "@/lib/feedbackLoop";
-import { applyRoutineCompletion } from "@/lib/fuelRoutine";
+import { applyRoutineCompletion } from "@/lib/pillarRoutine";
 import { buildDailyPlan, buildRecommendations } from "@/lib/recommendations";
 import { buildScoreSeries, computeScore } from "@/lib/scoreEngine";
 import { applySleepLogOverride } from "@/lib/sleepOverride";
@@ -140,12 +140,13 @@ import {
   FeedReactionId,
   FoodLog,
   FuelIntake,
-  FuelRoutine,
-  FuelRoutineProgress,
-  FuelRoutineStepStatus,
   GutHealthQuickSource,
   GutSourceCategory,
   HealthProfile,
+  LegacyFuelRoutine,
+  PillarRoutine,
+  RoutineProgress,
+  RoutineStepStatus,
   WeightLog,
   SleepLog,
   LifeScoreResult,
@@ -313,11 +314,11 @@ interface FoodLoopState {
   standardMeals: StandardMeal[];
   fuelIntakes: FuelIntake[];
   userSupplements: CustomSupplement[];
-  /** The user's single saved Fuel routine (KI-Coach slot), or null. */
-  fuelRoutine: FuelRoutine | null;
-  /** Day-keyed completion progress for the Fuel routine (today only). */
-  fuelRoutineProgress: FuelRoutineProgress | null;
   gutHealthQuickSources: GutHealthQuickSource[];
+  /** Saved routines per pillar (KI-Coach slots), max. ONE per pillar. */
+  pillarRoutines: Partial<Record<PillarKey, PillarRoutine>>;
+  /** Day-keyed completion progress per pillar routine (today only). */
+  pillarRoutineProgress: Partial<Record<PillarKey, RoutineProgress>>;
   weightLogs: WeightLog[];
   sleepLogs: SleepLog[];
   workoutSessions: WorkoutSession[];
@@ -397,16 +398,17 @@ interface FoodLoopState {
   updateUserSupplement: (id: string, patch: Partial<Omit<CustomSupplement, "id">>) => void;
   removeUserSupplement: (id: string) => void;
   restoreUserSupplement: (supplement: CustomSupplement, index: number) => void;
-  /** Save (create or replace) the single Fuel routine; resets day progress. */
-  saveFuelRoutine: (routine: FuelRoutine) => void;
-  deleteFuelRoutine: () => void;
+  /** Save (create or replace) a pillar's single routine; resets its day progress. */
+  saveRoutine: (routine: PillarRoutine) => void;
+  deleteRoutine: (pillar: PillarKey) => void;
   /**
-   * Apply quick-run results for TODAY. Idempotent: each done step runs its
-   * logger effect at most once per day (tracked via loggedStepIds); skipped
-   * steps log nothing. May be called multiple times per day.
+   * Apply quick-run results for TODAY for one pillar's routine. Idempotent:
+   * each done step runs its logger effect at most once per day (tracked via
+   * loggedStepIds); skipped steps log nothing. May be called multiple times per day.
    */
-  completeFuelRoutine: (
-    results: { stepId: string; status: FuelRoutineStepStatus; value?: number }[],
+  completeRoutine: (
+    pillar: PillarKey,
+    results: { stepId: string; status: RoutineStepStatus; value?: number }[],
   ) => void;
   /** Add a user-defined gut-health quick source (custom food). */
   addCustomGutHealthSource: (input: {
@@ -653,8 +655,11 @@ interface Persisted {
   standardMeals?: StandardMeal[];
   fuelIntakes: FuelIntake[];
   userSupplements?: CustomSupplement[];
-  fuelRoutine?: FuelRoutine | null;
-  fuelRoutineProgress?: FuelRoutineProgress | null;
+  /** Legacy single-Fuel-routine keys (pre pillar-routines) — read for migration only. */
+  fuelRoutine?: LegacyFuelRoutine | null;
+  fuelRoutineProgress?: RoutineProgress | null;
+  pillarRoutines?: Partial<Record<PillarKey, PillarRoutine>>;
+  pillarRoutineProgress?: Partial<Record<PillarKey, RoutineProgress>>;
   gutHealthQuickSources?: GutHealthQuickSource[];
   workoutSessions: WorkoutSession[];
   runSessions: RunSession[];
@@ -722,8 +727,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const [standardMeals, setStandardMeals] = useState<StandardMeal[]>(demoStandardMeals);
   const [fuelIntakes, setFuelIntakes] = useState<FuelIntake[]>([]);
   const [userSupplements, setUserSupplements] = useState<CustomSupplement[]>([]);
-  const [fuelRoutine, setFuelRoutine] = useState<FuelRoutine | null>(null);
-  const [fuelRoutineProgress, setFuelRoutineProgress] = useState<FuelRoutineProgress | null>(null);
+  const [pillarRoutines, setPillarRoutines] = useState<Partial<Record<PillarKey, PillarRoutine>>>({});
+  const [pillarRoutineProgress, setPillarRoutineProgress] = useState<Partial<Record<PillarKey, RoutineProgress>>>({});
   // Curated defaults always come fresh from code (info texts stay updatable);
   // hydration re-appends persisted custom/shop entries by id.
   const [gutHealthQuickSources, setGutHealthQuickSources] = useState<GutHealthQuickSource[]>(
@@ -1348,11 +1353,22 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
               migrateSupplementStrings(p.healthProfile?.nutrition?.supplements);
             if (legacy.length) setUserSupplements(legacy);
           }
-          // Key-presence guards so an explicitly deleted routine (null)
-          // survives a reload instead of falling back to the default.
-          if ("fuelRoutine" in p) setFuelRoutine(p.fuelRoutine ?? null);
-          if ("fuelRoutineProgress" in p)
-            setFuelRoutineProgress(p.fuelRoutineProgress ?? null);
+          // Key-presence guards so explicitly deleted routines survive a
+          // reload. New keyed records win; legacy single-Fuel keys migrate.
+          if ("pillarRoutines" in p) {
+            setPillarRoutines(p.pillarRoutines ?? {});
+          } else if ("fuelRoutine" in p) {
+            setPillarRoutines(
+              p.fuelRoutine ? { fuel: { ...p.fuelRoutine, pillar: "fuel" } } : {},
+            );
+          }
+          if ("pillarRoutineProgress" in p) {
+            setPillarRoutineProgress(p.pillarRoutineProgress ?? {});
+          } else if ("fuelRoutineProgress" in p) {
+            setPillarRoutineProgress(
+              p.fuelRoutineProgress ? { fuel: p.fuelRoutineProgress } : {},
+            );
+          }
           // Curated defaults come fresh from code (so info texts / new
           // defaults always appear); persisted custom & shop entries are
           // re-appended by id — same merge idea as the consent blocks.
@@ -1528,8 +1544,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         mealFavorites,
         fuelIntakes,
         userSupplements,
-        fuelRoutine,
-        fuelRoutineProgress,
+        pillarRoutines,
+        pillarRoutineProgress,
         gutHealthQuickSources,
         weightLogs,
         sleepLogs,
@@ -1580,7 +1596,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ ...data, _localUpdatedAt: now })).catch(() => {});
       setLastPersistAt(now);
     },
-    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealPlanLogs, mealFavorites, standardMeals, fuelIntakes, userSupplements, fuelRoutine, fuelRoutineProgress, gutHealthQuickSources, weightLogs, sleepLogs, workoutSessions, runSessions, savedWorkoutTemplates, labEntries, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, autopilotNotifications, selectedTier, subscriptionStatus, isTestPlan, resilienzStartDate, seenGuidance, reminderTime, fuelRoutineReminderEnabled, loopSuggestions],
+    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealPlanLogs, mealFavorites, standardMeals, fuelIntakes, userSupplements, pillarRoutines, pillarRoutineProgress, gutHealthQuickSources, weightLogs, sleepLogs, workoutSessions, runSessions, savedWorkoutTemplates, labEntries, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, autopilotNotifications, selectedTier, subscriptionStatus, isTestPlan, resilienzStartDate, seenGuidance, reminderTime, fuelRoutineReminderEnabled, loopSuggestions],
   );
 
   const submitCheckin = useCallback(
@@ -2018,45 +2034,6 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     [persist],
   );
 
-  // ---- Fuel-Routine (KI-Coach Slot) -----------------------------------------
-  // The routine itself and only user DECISIONS (per-day step statuses +
-  // loggedStepIds) persist. Logger effects run through the existing loggers so
-  // the score reacts identically to manual tracking; loggedStepIds is the
-  // per-day idempotency guard against double-logging.
-
-  const saveFuelRoutine = useCallback(
-    (routine: FuelRoutine) => {
-      setFuelRoutine(routine);
-      // A new/changed step set invalidates old per-step statuses.
-      setFuelRoutineProgress(null);
-      persist({ fuelRoutine: routine, fuelRoutineProgress: null });
-    },
-    [persist],
-  );
-
-  const deleteFuelRoutine = useCallback(() => {
-    setFuelRoutine(null);
-    setFuelRoutineProgress(null);
-    persist({ fuelRoutine: null, fuelRoutineProgress: null });
-  }, [persist]);
-
-  const completeFuelRoutine = useCallback(
-    (results: { stepId: string; status: FuelRoutineStepStatus; value?: number }[]) => {
-      if (!fuelRoutine) return;
-      const date = baseHistory[baseHistory.length - 1].date;
-      // Pure, tested helper enforces the per-day loggedStepIds idempotency
-      // contract; logger effects run through the existing context loggers.
-      const next = applyRoutineCompletion(fuelRoutine, fuelRoutineProgress, date, results, {
-        logWeight,
-        addFuelIntake,
-        addFoodLog,
-      });
-      setFuelRoutineProgress(next);
-      persist({ fuelRoutineProgress: next });
-    },
-    [fuelRoutine, fuelRoutineProgress, baseHistory, logWeight, addFuelIntake, addFoodLog, persist],
-  );
-
   const logSleep = useCallback(
     (entry: Omit<SleepLog, "id" | "at" | "date">) => {
       const date = baseHistory[baseHistory.length - 1].date;
@@ -2440,6 +2417,73 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       });
     },
     [persist, baseHistory],
+  );
+
+  // ---- Pillar-Routinen (KI-Coach Slots) --------------------------------------
+  // Max. ONE routine per pillar. The routine itself and only user DECISIONS
+  // (per-day step statuses + loggedStepIds) persist. Logger effects run through
+  // the existing loggers (logWeight / addFuelIntake / addFoodLog /
+  // completeProtocol) so the score reacts identically to manual tracking;
+  // loggedStepIds is the per-day idempotency guard against double-logging.
+
+  const saveRoutine = useCallback(
+    (routine: PillarRoutine) => {
+      setPillarRoutines((prevR) => {
+        const nextRoutines = { ...prevR, [routine.pillar]: routine };
+        setPillarRoutineProgress((prevP) => {
+          // A new/changed step set invalidates old per-step statuses.
+          const nextProgress = { ...prevP };
+          delete nextProgress[routine.pillar];
+          persist({ pillarRoutines: nextRoutines, pillarRoutineProgress: nextProgress });
+          return nextProgress;
+        });
+        return nextRoutines;
+      });
+    },
+    [persist],
+  );
+
+  const deleteRoutine = useCallback(
+    (pillar: PillarKey) => {
+      setPillarRoutines((prevR) => {
+        const nextRoutines = { ...prevR };
+        delete nextRoutines[pillar];
+        setPillarRoutineProgress((prevP) => {
+          const nextProgress = { ...prevP };
+          delete nextProgress[pillar];
+          persist({ pillarRoutines: nextRoutines, pillarRoutineProgress: nextProgress });
+          return nextProgress;
+        });
+        return nextRoutines;
+      });
+    },
+    [persist],
+  );
+
+  const completeRoutine = useCallback(
+    (
+      pillar: PillarKey,
+      results: { stepId: string; status: RoutineStepStatus; value?: number }[],
+    ) => {
+      const routine = pillarRoutines[pillar];
+      if (!routine) return;
+      const date = baseHistory[baseHistory.length - 1].date;
+      // Pure, tested helper enforces the per-day loggedStepIds idempotency
+      // contract; logger effects run through the existing context loggers.
+      const nextForPillar = applyRoutineCompletion(
+        routine,
+        pillarRoutineProgress[pillar],
+        date,
+        results,
+        { logWeight, addFuelIntake, addFoodLog, completeProtocol },
+      );
+      setPillarRoutineProgress((prevP) => {
+        const nextProgress = { ...prevP, [pillar]: nextForPillar };
+        persist({ pillarRoutineProgress: nextProgress });
+        return nextProgress;
+      });
+    },
+    [pillarRoutines, pillarRoutineProgress, baseHistory, logWeight, addFuelIntake, addFoodLog, completeProtocol, persist],
   );
 
   const removeProtocolCompletion = useCallback(
@@ -3363,8 +3407,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     setStandardMeals(demoStandardMeals);
     setFuelIntakes([]);
     setUserSupplements([]);
-    setFuelRoutine(null);
-    setFuelRoutineProgress(null);
+    setPillarRoutines({});
+    setPillarRoutineProgress({});
     setWeightLogs([]);
     setSleepLogs([]);
     setWorkoutSessions([]);
@@ -3413,8 +3457,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       standardMeals: demoStandardMeals,
       fuelIntakes: [],
       userSupplements: [],
-      fuelRoutine: null,
-      fuelRoutineProgress: null,
+      pillarRoutines: {},
+      pillarRoutineProgress: {},
       weightLogs: [],
       sleepLogs: [],
       workoutSessions: [],
@@ -3477,8 +3521,11 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       standardMeals: typeof standardMeals;
       fuelIntakes: typeof fuelIntakes;
       userSupplements: typeof userSupplements;
-      fuelRoutine: typeof fuelRoutine;
-      fuelRoutineProgress: typeof fuelRoutineProgress;
+      pillarRoutines: typeof pillarRoutines;
+      pillarRoutineProgress: typeof pillarRoutineProgress;
+      /** Legacy single-Fuel keys from old snapshots — migrated on read. */
+      fuelRoutine: LegacyFuelRoutine | null;
+      fuelRoutineProgress: RoutineProgress | null;
       gutHealthQuickSources: typeof gutHealthQuickSources;
       weightLogs: typeof weightLogs;
       sleepLogs: typeof sleepLogs;
@@ -3569,9 +3616,21 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       if (has("standardMeals")) setStandardMeals(parsed.standardMeals ?? demoStandardMeals);
       if (has("fuelIntakes")) setFuelIntakes(parsed.fuelIntakes ?? []);
       if (has("userSupplements")) setUserSupplements(parsed.userSupplements ?? []);
-      if (has("fuelRoutine")) setFuelRoutine(parsed.fuelRoutine ?? null);
-      if (has("fuelRoutineProgress"))
-        setFuelRoutineProgress(parsed.fuelRoutineProgress ?? null);
+      if (has("pillarRoutines")) {
+        setPillarRoutines(parsed.pillarRoutines ?? {});
+      } else if (has("fuelRoutine")) {
+        // Legacy snapshot: migrate the single Fuel routine into the keyed record.
+        setPillarRoutines(
+          parsed.fuelRoutine ? { fuel: { ...parsed.fuelRoutine, pillar: "fuel" } } : {},
+        );
+      }
+      if (has("pillarRoutineProgress")) {
+        setPillarRoutineProgress(parsed.pillarRoutineProgress ?? {});
+      } else if (has("fuelRoutineProgress")) {
+        setPillarRoutineProgress(
+          parsed.fuelRoutineProgress ? { fuel: parsed.fuelRoutineProgress } : {},
+        );
+      }
       if (has("gutHealthQuickSources")) {
         const defaultIds = new Set(DEFAULT_GUT_HEALTH_SOURCES.map((d) => d.id));
         setGutHealthQuickSources([
@@ -4035,11 +4094,11 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     updateUserSupplement,
     removeUserSupplement,
     restoreUserSupplement,
-    fuelRoutine,
-    fuelRoutineProgress,
-    saveFuelRoutine,
-    deleteFuelRoutine,
-    completeFuelRoutine,
+    pillarRoutines,
+    pillarRoutineProgress,
+    saveRoutine,
+    deleteRoutine,
+    completeRoutine,
     logWeight,
     removeWeightLog,
     logSleep,
