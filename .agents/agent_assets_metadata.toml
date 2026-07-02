@@ -77,3 +77,9 @@ id = "Zz65F7nC0ugslJgLNRYJJ"
 uri = "file://docs/technical-appendix-investor.md"
 type = "text"
 title = "FoodLoop — Technischer Anhang für Investoren"
+
+[[outputs]]
+id = "DV4_-WX8-OC8OmEWhm3m8"
+uri = "file://docs/FoodLoop_Technical_Appendix_Investor.pdf"
+type = "pdf"
+title = "FoodLoop — Technischer Anhang für Investoren (PDF)"
