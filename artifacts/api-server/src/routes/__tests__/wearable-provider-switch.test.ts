@@ -430,6 +430,55 @@ describe("provider disconnect — stale data purge (#870)", () => {
     expect(all("raw_health_data").filter((r) => r.provider === "oura")).toHaveLength(0);
   });
 
+  it("GET /connections reflects status=disconnected immediately after disconnect", async () => {
+    seedConnection("oura");
+    const client = buildApp();
+
+    // Before disconnect: the provider row must appear as "connected".
+    const before = await client.get("/api/health/connections");
+    expect(before.status).toBe(200);
+    const beforeOura = (before.body as { provider: string; status: string }[]).find(
+      (r) => r.provider === "oura",
+    );
+    expect(beforeOura?.status).toBe("connected");
+
+    // Disconnect via the API.
+    const disconnectRes = await client.post("/api/health/disconnect").send({ provider: "oura" });
+    expect(disconnectRes.status).toBe(200);
+
+    // Immediately after disconnect: GET /connections must return status="disconnected"
+    // so the Connect UI can hide the active-state chip and show a reconnect CTA.
+    const after = await client.get("/api/health/connections");
+    expect(after.status).toBe(200);
+    const afterOura = (after.body as { provider: string; status: string }[]).find(
+      (r) => r.provider === "oura",
+    );
+    expect(afterOura?.status).toBe("disconnected");
+  });
+
+  it("GET /connections only shows disconnected for the disconnected provider — other providers stay connected", async () => {
+    seedConnection("oura");
+    seedConnection("whoop");
+    const client = buildApp();
+
+    await client.post("/api/health/disconnect").send({ provider: "oura" });
+
+    const res = await client.get("/api/health/connections");
+    expect(res.status).toBe(200);
+    const body = res.body as { provider: string; status: string }[];
+    const oura = body.find((r) => r.provider === "oura");
+    const whoop = body.find((r) => r.provider === "whoop");
+    expect(oura?.status).toBe("disconnected");
+    expect(whoop?.status).toBe("connected");
+  });
+
+  it("GET /connections returns an empty array — not a 404 — when the user has no connections", async () => {
+    const res = await buildApp().get("/api/health/connections");
+    expect(res.status).toBe(200);
+    expect(Array.isArray(res.body)).toBe(true);
+    expect((res.body as unknown[]).length).toBe(0);
+  });
+
   it("provider switch: scores after WHOOP connect do not include Oura data", async () => {
     // Phase 1 — Oura connected and data imported via /import.
     seedConnection("oura");

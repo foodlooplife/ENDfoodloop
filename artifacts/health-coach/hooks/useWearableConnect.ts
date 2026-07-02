@@ -34,6 +34,7 @@ import {
 } from "@workspace/api-client-react";
 
 import { WEARABLE_PROVIDERS, type WearableProviderId } from "@/lib/wearableProviders";
+import { buildConnectionStates } from "@/lib/wearableConnectUtils";
 
 export interface WearableConnectionState {
   provider: WearableProviderId;
@@ -105,24 +106,10 @@ export function useWearableConnect(): UseWearableConnect {
     query: { enabled: !!isSignedIn, queryKey: getListHealthConnectionsQueryKey() },
   });
 
-  const connections = useMemo<WearableConnectionState[]>(() => {
-    const byProvider = new Map<string, HealthConnection>(
-      (connectionsQ.data ?? []).map((c) => [c.provider, c]),
-    );
-    return WEARABLE_PROVIDERS.map((meta) => {
-      const row = byProvider.get(meta.id);
-      return {
-        provider: meta.id,
-        name: meta.name,
-        tagline: meta.tagline,
-        connected: row?.status === "connected",
-        status: row?.status ?? "disconnected",
-        lastSyncAt: row?.lastSyncAt ? new Date(row.lastSyncAt).toISOString() : null,
-        grantedPermissions: row?.grantedPermissions ?? meta.grantedPermissions,
-        pendingProviderSwitch: row?.pendingProviderSwitch ?? false,
-      };
-    });
-  }, [connectionsQ.data]);
+  const connections = useMemo<WearableConnectionState[]>(
+    () => buildConnectionStates(connectionsQ.data ?? [], WEARABLE_PROVIDERS),
+    [connectionsQ.data],
+  );
 
   const anyActive = useMemo(
     () => Object.values(syncStates).some((s) => s?.phase === "syncing"),
