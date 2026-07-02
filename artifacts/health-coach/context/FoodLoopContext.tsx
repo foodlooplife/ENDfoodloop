@@ -147,6 +147,7 @@ import {
   LegacyFuelRoutine,
   PillarRoutine,
   RoutineProgress,
+  RoutineReminderSetting,
   RoutineStepStatus,
   WeightLog,
   SleepLog,
@@ -570,21 +571,15 @@ interface FoodLoopState {
   setReminderTime: (t: string) => void;
 
   /**
-   * Opt-in for the local Fuel-routine reminder notification ("nach dem
-   * Aufstehen"). Default false — the user must explicitly enable it in the
-   * profile settings, and delivery additionally requires consent block "I".
+   * Per-pillar opt-in for the local routine reminder notification (max. one
+   * reminder per day per pillar). Default: no entry = off — the user must
+   * explicitly enable it per pillar in the profile settings, and delivery
+   * additionally requires consent block "I". `time: null` means "automatic":
+   * derived from the routine's earliest step time window.
    */
-  fuelRoutineReminderEnabled: boolean;
-  /** Toggle the Fuel-routine reminder. Persisted to AsyncStorage. */
-  setFuelRoutineReminderEnabled: (v: boolean) => void;
-
-  /**
-   * Custom time ("HH:MM", 24-hour) for the Fuel-routine reminder. `null` means
-   * "automatic": the reminder fires 15 minutes after the morning reminder.
-   */
-  fuelRoutineReminderTime: string | null;
-  /** Set (or clear with null) the custom Fuel-routine reminder time. Persisted. */
-  setFuelRoutineReminderTime: (t: string | null) => void;
+  routineReminders: Partial<Record<PillarKey, RoutineReminderSetting>>;
+  /** Patch a pillar's routine reminder setting. Persisted to AsyncStorage. */
+  setRoutineReminder: (pillar: PillarKey, patch: Partial<RoutineReminderSetting>) => void;
 
   selectedTier: EntitlementTier;
   subscriptionStatus: SubscriptionStatus;
@@ -714,8 +709,11 @@ interface Persisted {
   resilienzStartDate: string | null;
   seenGuidance?: string[];
   reminderTime?: string;
+  /** Legacy (pre per-pillar reminders): migrated into `routineReminders.fuel` on hydrate. */
   fuelRoutineReminderEnabled?: boolean;
+  /** Legacy (pre per-pillar reminders): migrated into `routineReminders.fuel` on hydrate. */
   fuelRoutineReminderTime?: string | null;
+  routineReminders?: Partial<Record<PillarKey, RoutineReminderSetting>>;
   loopSuggestions?: PillarLoopSuggestion[];
   demoExpiresAt: string | null;
 }
@@ -810,8 +808,9 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
 
   // ---- Notification Settings -------------------------------------------------
   const [reminderTime, setReminderTimeState] = useState("08:00");
-  const [fuelRoutineReminderEnabled, setFuelRoutineReminderEnabledState] = useState(false);
-  const [fuelRoutineReminderTime, setFuelRoutineReminderTimeState] = useState<string | null>(null);
+  const [routineReminders, setRoutineRemindersState] = useState<
+    Partial<Record<PillarKey, RoutineReminderSetting>>
+  >({});
 
   // Real tandem buddies — stored under a separate key so they survive demo resets.
   const [myInviteCode, setMyInviteCode] = useState<string>(() => generateInviteCode());
@@ -1453,10 +1452,18 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           // New guidance IDs (added in later releases) start as unseen for all users.
           if (p.seenGuidance?.length) setSeenGuidance(p.seenGuidance);
           if (p.reminderTime) setReminderTimeState(p.reminderTime);
-          if (typeof p.fuelRoutineReminderEnabled === "boolean")
-            setFuelRoutineReminderEnabledState(p.fuelRoutineReminderEnabled);
-          if (typeof p.fuelRoutineReminderTime === "string")
-            setFuelRoutineReminderTimeState(p.fuelRoutineReminderTime);
+          if (p.routineReminders && typeof p.routineReminders === "object") {
+            setRoutineRemindersState(p.routineReminders);
+          } else if (typeof p.fuelRoutineReminderEnabled === "boolean") {
+            // Migrate the legacy Fuel-only reminder fields into the
+            // per-pillar map so existing opt-ins survive the upgrade.
+            setRoutineRemindersState({
+              fuel: {
+                enabled: p.fuelRoutineReminderEnabled,
+                time: typeof p.fuelRoutineReminderTime === "string" ? p.fuelRoutineReminderTime : null,
+              },
+            });
+          }
           if (p.loopSuggestions?.length) setLoopSuggestions(p.loopSuggestions);
         } catch {
           // ignore corrupt cache — keep defaults
@@ -1601,8 +1608,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         resilienzStartDate,
         seenGuidance,
         reminderTime,
-        fuelRoutineReminderEnabled,
-        fuelRoutineReminderTime,
+        routineReminders,
         loopSuggestions,
         ...patch,
       };
@@ -1621,7 +1627,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ ...data, _localUpdatedAt: now })).catch(() => {});
       setLastPersistAt(now);
     },
-    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealPlanLogs, mealFavorites, standardMeals, fuelIntakes, userSupplements, pillarRoutines, pillarRoutineProgress, gutHealthQuickSources, gutSourceTombstones, weightLogs, sleepLogs, workoutSessions, runSessions, savedWorkoutTemplates, labEntries, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, autopilotNotifications, selectedTier, subscriptionStatus, isTestPlan, resilienzStartDate, seenGuidance, reminderTime, fuelRoutineReminderEnabled, fuelRoutineReminderTime, loopSuggestions],
+    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealPlanLogs, mealFavorites, standardMeals, fuelIntakes, userSupplements, pillarRoutines, pillarRoutineProgress, gutHealthQuickSources, gutSourceTombstones, weightLogs, sleepLogs, workoutSessions, runSessions, savedWorkoutTemplates, labEntries, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, autopilotNotifications, selectedTier, subscriptionStatus, isTestPlan, resilienzStartDate, seenGuidance, reminderTime, routineReminders, loopSuggestions],
   );
 
   const submitCheckin = useCallback(
@@ -3995,18 +4001,14 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     [persist],
   );
 
-  const setFuelRoutineReminderEnabled = useCallback(
-    (v: boolean) => {
-      setFuelRoutineReminderEnabledState(v);
-      persist({ fuelRoutineReminderEnabled: v });
-    },
-    [persist],
-  );
-
-  const setFuelRoutineReminderTime = useCallback(
-    (t: string | null) => {
-      setFuelRoutineReminderTimeState(t);
-      persist({ fuelRoutineReminderTime: t });
+  const setRoutineReminder = useCallback(
+    (pillar: PillarKey, patch: Partial<RoutineReminderSetting>) => {
+      setRoutineRemindersState((prev) => {
+        const current = prev[pillar] ?? { enabled: false, time: null };
+        const next = { ...prev, [pillar]: { ...current, ...patch } };
+        persist({ routineReminders: next });
+        return next;
+      });
     },
     [persist],
   );
@@ -4268,10 +4270,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     resetGuidance,
     reminderTime,
     setReminderTime,
-    fuelRoutineReminderEnabled,
-    setFuelRoutineReminderEnabled,
-    fuelRoutineReminderTime,
-    setFuelRoutineReminderTime,
+    routineReminders,
+    setRoutineReminder,
     selectedTier,
     subscriptionStatus,
     isTestPlan,

@@ -1478,6 +1478,17 @@ export interface RoutineProgress {
   loggedStepIds: string[];
 }
 
+/**
+ * Per-pillar opt-in setting for the local routine reminder notification
+ * (max. one reminder per day per pillar; delivery additionally requires
+ * consent block "I"). `time` is a custom "HH:MM" (24-hour); `null` means
+ * "automatic" — derived from the routine's earliest step time window.
+ */
+export interface RoutineReminderSetting {
+  enabled: boolean;
+  time: string | null;
+}
+
 /** Category of a gut-health quick source (drives the fiber fold-in kind). */
 export type GutSourceCategory = "fermented" | "prebiotic" | "fiber";
 

@@ -463,6 +463,79 @@ export function slotChips(pillar: PillarKey): RoutineSlotChip[] {
   return ROUTINE_CONFIG[pillar].chips;
 }
 
+// ── Reminder time derivation (pure, tested) ─────────────────────────────────
+//
+// A routine reminder should fire at the START of the routine's earliest time
+// window (e.g. an evening Recover routine reminds in the evening, not at
+// breakfast). Window strings are free-form German ("nach dem Aufstehen",
+// "abends", …) so we map them to coarse slots by keyword.
+
+export type RoutineReminderSlot = "morning" | "noon" | "afternoon" | "evening" | "night";
+
+const SLOT_ORDER: RoutineReminderSlot[] = ["morning", "noon", "afternoon", "evening", "night"];
+
+/** Fixed default times per slot (morning derives from the profile reminder). */
+const SLOT_TIMES: Record<Exclude<RoutineReminderSlot, "morning">, string> = {
+  noon: "12:30",
+  afternoon: "15:30",
+  evening: "19:00",
+  night: "21:00",
+};
+
+/**
+ * Default reminder time for morning-slot routines: 15 minutes after the
+ * profile's morning reminder, so both notifications don't stack at the exact
+ * same moment. Returns "HH:MM" (24-hour, zero-padded).
+ */
+export function defaultRoutineReminderTime(reminderTime: string): string {
+  const [hourStr, minuteStr] = reminderTime.split(":");
+  const baseHour = parseInt(hourStr ?? "8", 10);
+  const baseMinute = parseInt(minuteStr ?? "0", 10);
+  const total = (baseHour * 60 + baseMinute + 15) % (24 * 60);
+  const hour = Math.floor(total / 60);
+  const minute = total % 60;
+  return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+}
+
+/**
+ * Map a free-form German step window to a coarse reminder slot.
+ * Order matters: "nachmittags" must win over the contained "mittag", and
+ * sleep/bed cues win over the contained "abend" ("vor dem Schlafen").
+ */
+export function windowToReminderSlot(window?: string): RoutineReminderSlot | null {
+  if (!window) return null;
+  const w = window.toLowerCase();
+  if (/schlaf|bett|nachts?\b/.test(w)) return "night";
+  if (/nachmittag/.test(w)) return "afternoon";
+  if (/abend/.test(w)) return "evening";
+  if (/mittag/.test(w)) return "noon";
+  if (/aufstehen|aufwachen|morgen|frühstück|früh\b/.test(w)) return "morning";
+  return null;
+}
+
+/**
+ * Derive the default reminder time ("HH:MM") for a routine from its step
+ * windows: the EARLIEST slot among all steps wins (the reminder marks the
+ * start of the routine). Steps without a recognizable window are ignored;
+ * a routine with no recognizable windows falls back to the morning slot.
+ */
+export function defaultReminderTimeForRoutine(
+  routine: { steps: Array<Pick<RoutineStep, "window">> },
+  morningReminderTime: string,
+): string {
+  let earliest: RoutineReminderSlot | null = null;
+  for (const step of routine.steps) {
+    const slot = windowToReminderSlot(step.window);
+    if (!slot) continue;
+    if (earliest === null || SLOT_ORDER.indexOf(slot) < SLOT_ORDER.indexOf(earliest)) {
+      earliest = slot;
+    }
+  }
+  const slot = earliest ?? "morning";
+  if (slot === "morning") return defaultRoutineReminderTime(morningReminderTime);
+  return SLOT_TIMES[slot];
+}
+
 // ── Completion (pure, tested) ────────────────────────────────────────────────
 
 /** One quick-run decision for a single routine step. */

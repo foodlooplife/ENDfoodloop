@@ -27,7 +27,7 @@ import { CoachMark } from "@/components/CoachMark";
 import { LEGAL_URLS, openLegalUrl } from "@/constants/legal";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { usePrivacyCenter } from "@/hooks/usePrivacyCenter";
-import { defaultRoutineReminderTime } from "@/hooks/useFuelRoutineReminder";
+import { defaultReminderTimeForRoutine } from "@/lib/pillarRoutine";
 import { useWrappedList } from "@/hooks/useServerWrapped";
 import { useServerRole } from "@/hooks/useServerRole";
 import { useEntitlement } from "@/hooks/useEntitlement";
@@ -279,10 +279,8 @@ export default function ProfileScreen() {
     reminderTime,
     setReminderTime,
     pillarRoutines,
-    fuelRoutineReminderEnabled,
-    setFuelRoutineReminderEnabled,
-    fuelRoutineReminderTime,
-    setFuelRoutineReminderTime,
+    routineReminders,
+    setRoutineReminder,
     demoMode,
     demoExpiresAt,
   } = useFoodLoop();
@@ -771,94 +769,100 @@ export default function ProfileScreen() {
             </Pressable>
           </View>
 
-          {/* Fuel-routine reminder toggle — opt-in, requires a saved routine */}
-          {pillarRoutines.fuel && pillarRoutines.fuel.steps.length > 0 ? (
-            <>
-              <View style={[styles.consentRow, { borderBottomColor: c.border, borderBottomWidth: StyleSheet.hairlineWidth }]}>
-                <View style={{ flex: 1, paddingRight: 12 }}>
-                  <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: c.ink }}>
-                    Routine-Erinnerung
-                  </Text>
-                  <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary, marginTop: 2, lineHeight: 17 }}>
-                    Sanfte Erinnerung an „{pillarRoutines.fuel.name}" (benötigt Block I)
-                  </Text>
-                </View>
-                <Switch
-                  value={fuelRoutineReminderEnabled}
-                  onValueChange={(v) => {
-                    tapFeedback();
-                    setFuelRoutineReminderEnabled(v);
-                    showToast({
-                      message: v
-                        ? "Routine-Erinnerung aktiviert"
-                        : "Routine-Erinnerung deaktiviert",
-                    });
-                  }}
-                  trackColor={{ false: c.surfaceSunken, true: c.ink }}
-                  thumbColor="#fff"
-                  ios_backgroundColor={c.surfaceSunken}
-                />
-              </View>
-
-              {/* Routine reminder time — own time or automatic (morning + 15 min) */}
-              {fuelRoutineReminderEnabled ? (
+          {/* Per-pillar routine reminders — opt-in, require a saved routine */}
+          {(["recover", "move", "fuel", "mind"] as const).map((pk) => {
+            const routine = pillarRoutines[pk];
+            if (!routine || routine.steps.length === 0) return null;
+            const setting = routineReminders[pk] ?? { enabled: false, time: null };
+            const pillarLabel = { recover: "Recover", move: "Move", fuel: "Fuel", mind: "Mind" }[pk];
+            const autoTime = defaultReminderTimeForRoutine(routine, reminderTime);
+            return (
+              <React.Fragment key={pk}>
                 <View style={[styles.consentRow, { borderBottomColor: c.border, borderBottomWidth: StyleSheet.hairlineWidth }]}>
                   <View style={{ flex: 1, paddingRight: 12 }}>
                     <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: c.ink }}>
-                      Routine-Zeit
+                      {pillarLabel}-Routine-Erinnerung
                     </Text>
                     <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary, marginTop: 2, lineHeight: 17 }}>
-                      {fuelRoutineReminderTime
-                        ? "Eigene Uhrzeit für die Routine-Erinnerung"
-                        : `Automatisch: 15 Min nach der Morgen-Erinnerung (${defaultRoutineReminderTime(reminderTime)} Uhr)`}
+                      Sanfte Erinnerung an „{routine.name}" (benötigt Block I)
                     </Text>
                   </View>
-                  <Pressable
-                    onPress={() => {
+                  <Switch
+                    value={setting.enabled}
+                    onValueChange={(v) => {
                       tapFeedback();
-                      const autoTime = defaultRoutineReminderTime(reminderTime);
-                      const times = ["06:00", "07:00", "08:00", "09:00", "10:00", "12:00", "16:00", "18:00", "20:00"];
-                      Alert.alert(
-                        "Routine-Erinnerungszeit",
-                        "Wann soll FoodLoop dich an deine Routine erinnern?",
-                        [
-                          {
-                            text: `Automatisch (${autoTime} Uhr)${fuelRoutineReminderTime === null ? " ✓" : ""}`,
-                            onPress: () => {
-                              setFuelRoutineReminderTime(null);
-                              showToast({ message: `Routine-Erinnerung folgt der Morgen-Erinnerung (${autoTime} Uhr)` });
-                            },
-                          },
-                          ...times.map((t) => ({
-                            text: `${t} Uhr${t === fuelRoutineReminderTime ? " ✓" : ""}`,
-                            onPress: () => {
-                              setFuelRoutineReminderTime(t);
-                              showToast({ message: `Routine-Erinnerung auf ${t} Uhr gesetzt` });
-                            },
-                          })),
-                          { text: "Abbrechen", style: "cancel" as const },
-                        ],
-                      );
+                      setRoutineReminder(pk, { enabled: v });
+                      showToast({
+                        message: v
+                          ? `${pillarLabel}-Routine-Erinnerung aktiviert`
+                          : `${pillarLabel}-Routine-Erinnerung deaktiviert`,
+                      });
                     }}
-                    hitSlop={12}
-                    style={({ pressed }) => ({
-                      opacity: pressed ? 0.7 : 1,
-                      flexDirection: "row" as const,
-                      alignItems: "center" as const,
-                      gap: 4,
-                    })}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Routine-Erinnerungszeit: ${fuelRoutineReminderTime ?? defaultRoutineReminderTime(reminderTime)} Uhr`}
-                  >
-                    <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: c.ink }}>
-                      {fuelRoutineReminderTime ?? defaultRoutineReminderTime(reminderTime)}
-                    </Text>
-                    <Feather name="chevron-down" size={14} color={c.secondary} />
-                  </Pressable>
+                    trackColor={{ false: c.surfaceSunken, true: c.ink }}
+                    thumbColor="#fff"
+                    ios_backgroundColor={c.surfaceSunken}
+                  />
                 </View>
-              ) : null}
-            </>
-          ) : null}
+
+                {/* Reminder time — own time or automatic (earliest step window) */}
+                {setting.enabled ? (
+                  <View style={[styles.consentRow, { borderBottomColor: c.border, borderBottomWidth: StyleSheet.hairlineWidth }]}>
+                    <View style={{ flex: 1, paddingRight: 12 }}>
+                      <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: c.ink }}>
+                        Routine-Zeit
+                      </Text>
+                      <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary, marginTop: 2, lineHeight: 17 }}>
+                        {setting.time
+                          ? "Eigene Uhrzeit für die Routine-Erinnerung"
+                          : `Automatisch: zum frühesten Zeitfenster der Routine (${autoTime} Uhr)`}
+                      </Text>
+                    </View>
+                    <Pressable
+                      onPress={() => {
+                        tapFeedback();
+                        const times = ["06:00", "07:00", "08:00", "09:00", "10:00", "12:00", "16:00", "18:00", "20:00"];
+                        Alert.alert(
+                          "Routine-Erinnerungszeit",
+                          `Wann soll FoodLoop dich an deine ${pillarLabel}-Routine erinnern?`,
+                          [
+                            {
+                              text: `Automatisch (${autoTime} Uhr)${setting.time === null ? " ✓" : ""}`,
+                              onPress: () => {
+                                setRoutineReminder(pk, { time: null });
+                                showToast({ message: `Routine-Erinnerung folgt dem Zeitfenster (${autoTime} Uhr)` });
+                              },
+                            },
+                            ...times.map((t) => ({
+                              text: `${t} Uhr${t === setting.time ? " ✓" : ""}`,
+                              onPress: () => {
+                                setRoutineReminder(pk, { time: t });
+                                showToast({ message: `Routine-Erinnerung auf ${t} Uhr gesetzt` });
+                              },
+                            })),
+                            { text: "Abbrechen", style: "cancel" as const },
+                          ],
+                        );
+                      }}
+                      hitSlop={12}
+                      style={({ pressed }) => ({
+                        opacity: pressed ? 0.7 : 1,
+                        flexDirection: "row" as const,
+                        alignItems: "center" as const,
+                        gap: 4,
+                      })}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Routine-Erinnerungszeit: ${setting.time ?? autoTime} Uhr`}
+                    >
+                      <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: c.ink }}>
+                        {setting.time ?? autoTime}
+                      </Text>
+                      <Feather name="chevron-down" size={14} color={c.secondary} />
+                    </Pressable>
+                  </View>
+                ) : null}
+              </React.Fragment>
+            );
+          })}
 
           {/* Transactional email toggle — consent block "N" */}
           {(() => {

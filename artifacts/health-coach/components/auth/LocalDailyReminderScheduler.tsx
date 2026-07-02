@@ -1,13 +1,14 @@
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useLocalDailyReminder } from "@/hooks/useLocalDailyReminder";
-import { useFuelRoutineReminder } from "@/hooks/useFuelRoutineReminder";
+import { usePillarRoutineReminders } from "@/hooks/usePillarRoutineReminders";
 
 /**
  * Renderless component that wires up the local daily push notifications:
  *  - the morning reminder (consent block "I" + reminderTime)
- *  - the optional Fuel-routine reminder (additionally opt-in via
- *    fuelRoutineReminderEnabled, default off); suppressed for today when
- *    every routine step is already completed/skipped
+ *  - the optional per-pillar routine reminders (additionally opt-in per
+ *    pillar via routineReminders, default off, max. 1/Tag/Pillar); a pillar's
+ *    reminder is suppressed for today when every routine step is already
+ *    completed/skipped
  * Mount inside FoodLoopProvider (after hydration) so it can read consent +
  * reminderTime from context and the plan's top action.
  */
@@ -18,35 +19,21 @@ export function LocalDailyReminderScheduler() {
     plan,
     pillarRoutines,
     pillarRoutineProgress,
-    fuelRoutineReminderEnabled,
-    fuelRoutineReminderTime,
+    routineReminders,
     today,
   } = useFoodLoop();
 
   const pushConsentGranted = consents.find((c) => c.id === "I")?.enabled ?? false;
   const topAction = plan.find((a) => !a.done) ?? plan[0] ?? null;
 
-  const fuelRoutine = pillarRoutines.fuel ?? null;
-  const fuelProgress = pillarRoutineProgress.fuel ?? null;
-
-  // Today's routine counts as done when every step is handled (done or
-  // skipped) in today's progress entry.
-  const routineDoneToday =
-    !!fuelRoutine &&
-    fuelRoutine.steps.length > 0 &&
-    !!fuelProgress &&
-    fuelProgress.date === today.date &&
-    fuelRoutine.steps.every((s) => fuelProgress.steps[s.id] !== undefined);
-
   useLocalDailyReminder(pushConsentGranted, reminderTime, topAction);
-  useFuelRoutineReminder(
+  usePillarRoutineReminders(
     pushConsentGranted,
-    fuelRoutineReminderEnabled,
     reminderTime,
-    fuelRoutine,
-    routineDoneToday,
+    pillarRoutines,
+    pillarRoutineProgress,
+    routineReminders,
     today.date,
-    fuelRoutineReminderTime,
   );
 
   return null;

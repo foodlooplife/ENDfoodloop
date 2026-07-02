@@ -289,15 +289,24 @@ export default function HomeScreen() {
   // Which pillar's routine quick-run is open (null = closed).
   const [routineRunPillar, setRoutineRunPillar] = useState<PillarKey | null>(null);
 
-  // Notification deep-link: "/?openRoutine=1" (Fuel-routine reminder tap)
-  // lands here and should open the quick-run popup directly.
+  // Notification deep-link: "/?openRoutine=<pillar>" (routine reminder tap)
+  // lands here and should open that pillar's quick-run popup directly.
+  // "1" is the legacy Fuel-only payload from older scheduled notifications.
   const { openRoutine } = useLocalSearchParams<{ openRoutine?: string }>();
   useEffect(() => {
-    if (openRoutine === "1") {
-      if (pillarRoutines.fuel && pillarRoutines.fuel.steps.length > 0) setRoutineRunPillar("fuel");
-      // Clear the param so back-navigation / re-focus doesn't reopen the popup.
-      router.setParams({ openRoutine: undefined });
+    if (!openRoutine) return;
+    const pillar: PillarKey | null =
+      openRoutine === "1"
+        ? "fuel"
+        : openRoutine === "recover" || openRoutine === "move" || openRoutine === "fuel" || openRoutine === "mind"
+          ? openRoutine
+          : null;
+    if (pillar) {
+      const routine = pillarRoutines[pillar];
+      if (routine && routine.steps.length > 0) setRoutineRunPillar(pillar);
     }
+    // Clear the param so back-navigation / re-focus doesn't reopen the popup.
+    router.setParams({ openRoutine: undefined });
   }, [openRoutine, pillarRoutines, router]);
 
   const checkinToday = !!checkin && checkin.date === today.date;

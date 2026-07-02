@@ -10,10 +10,13 @@ import {
   buildFallbackRoutine,
   buildRoutinePrompt,
   buildSlotContext,
+  defaultReminderTimeForRoutine,
+  defaultRoutineReminderTime,
   makeRoutine,
   parseRoutineFromText,
   routineToText,
   slotChips,
+  windowToReminderSlot,
 } from "./pillarRoutine";
 import { generateHistory } from "./demoData";
 import type { PillarKey } from "./types";
@@ -182,4 +185,70 @@ test("parseRoutineFromText: junk lines don't count against the 6-step cap", () =
   assert.ok(parsed);
   assert.equal(parsed.steps.length, 6);
   assert.equal(parsed.steps[5].label, "Schritt 6");
+});
+
+// ── Reminder time derivation ─────────────────────────────────────────────────
+
+test("defaultRoutineReminderTime adds 15 minutes and wraps midnight", () => {
+  assert.equal(defaultRoutineReminderTime("08:00"), "08:15");
+  assert.equal(defaultRoutineReminderTime("09:50"), "10:05");
+  assert.equal(defaultRoutineReminderTime("23:55"), "00:10");
+});
+
+test("windowToReminderSlot maps German windows to slots (order-sensitive)", () => {
+  assert.equal(windowToReminderSlot("nach dem Aufstehen"), "morning");
+  assert.equal(windowToReminderSlot("zum Frühstück"), "morning");
+  assert.equal(windowToReminderSlot("morgens"), "morning");
+  assert.equal(windowToReminderSlot("mittags"), "noon");
+  // "nachmittags" contains "mittag" — the afternoon check must win.
+  assert.equal(windowToReminderSlot("nachmittags"), "afternoon");
+  assert.equal(windowToReminderSlot("abends"), "evening");
+  assert.equal(windowToReminderSlot("nach dem Abendessen"), "evening");
+  // Sleep/bed cues win over the contained "abend".
+  assert.equal(windowToReminderSlot("60 min vor dem Schlafen"), "night");
+  assert.equal(windowToReminderSlot("im Bett"), "night");
+  assert.equal(windowToReminderSlot(undefined), null);
+  assert.equal(windowToReminderSlot("über den Tag"), null);
+});
+
+test("defaultReminderTimeForRoutine uses the EARLIEST step window", () => {
+  // Evening Recover routine: walk (evening) + winddown (night) + breathwork (night)
+  const recover = {
+    steps: [
+      { window: "nach dem Abendessen" },
+      { window: "60 min vor dem Schlafen" },
+      { window: "im Bett" },
+    ],
+  };
+  assert.equal(defaultReminderTimeForRoutine(recover, "08:00"), "19:00");
+
+  // Mixed Move routine: morning wins over noon/evening.
+  const move = {
+    steps: [{ window: "morgens" }, { window: "mittags" }, { window: "abends" }],
+  };
+  assert.equal(defaultReminderTimeForRoutine(move, "08:00"), "08:15");
+
+  // Noon-first routine.
+  const mind = { steps: [{ window: "mittags" }, { window: "nachmittags" }] };
+  assert.equal(defaultReminderTimeForRoutine(mind, "08:00"), "12:30");
+});
+
+test("defaultReminderTimeForRoutine falls back to morning without windows", () => {
+  assert.equal(
+    defaultReminderTimeForRoutine({ steps: [{ window: undefined }, {}] }, "07:30"),
+    "07:45",
+  );
+  assert.equal(defaultReminderTimeForRoutine({ steps: [] }, "08:00"), "08:15");
+});
+
+test("fallback routines derive a plausible reminder time per pillar", () => {
+  for (const p of PILLARS) {
+    const ctx = buildSlotContext(p, today, 60);
+    const fb = buildFallbackRoutine(ctx);
+    const t = defaultReminderTimeForRoutine(fb, "08:00");
+    assert.match(t, /^\d{2}:\d{2}$/);
+  }
+  // Recover's fallback is an evening routine — must NOT remind in the morning.
+  const recoverFb = buildFallbackRoutine(buildSlotContext("recover", today, 60));
+  assert.equal(defaultReminderTimeForRoutine(recoverFb, "08:00"), "19:00");
 });
