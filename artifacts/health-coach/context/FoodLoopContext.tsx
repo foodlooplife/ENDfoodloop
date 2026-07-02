@@ -30,7 +30,7 @@ import {
   toggleConsentBlock,
 } from "@/lib/consentGates";
 import { applyActionsToDay } from "@/lib/feedbackLoop";
-import { applyRoutineCompletion } from "@/lib/pillarRoutine";
+import { applyRoutineCompletion, restorePillarRoutine } from "@/lib/pillarRoutine";
 import { buildDailyPlan, buildRecommendations } from "@/lib/recommendations";
 import { buildScoreSeries, computeScore } from "@/lib/scoreEngine";
 import { applySleepLogOverride } from "@/lib/sleepOverride";
@@ -401,6 +401,13 @@ interface FoodLoopState {
   /** Save (create or replace) a pillar's single routine; resets its day progress. */
   saveRoutine: (routine: PillarRoutine) => void;
   deleteRoutine: (pillar: PillarKey) => void;
+  /**
+   * Undo for a routine deletion: restores the EXACT same routine (same id)
+   * together with today's step progress captured at deletion time, so
+   * checkmarks and the per-day loggedStepIds guard survive. Idempotent — a
+   * double-tap on "Rückgängig" (or a newer routine on the pillar) is a no-op.
+   */
+  restoreRoutine: (routine: PillarRoutine, savedProgress: RoutineProgress | null) => void;
   /**
    * Apply quick-run results for TODAY for one pillar's routine. Idempotent:
    * each done step runs its logger effect at most once per day (tracked via
@@ -2496,6 +2503,28 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     [persist],
   );
 
+  // Undo for a routine deletion: restores the EXACT same routine plus today's
+  // step progress captured at deletion time. Idempotent — a double-tap on
+  // "Rückgängig" can't duplicate state or overwrite a newer routine.
+  const restoreRoutine = useCallback(
+    (routine: PillarRoutine, savedProgress: RoutineProgress | null) => {
+      setPillarRoutines((prevR) => {
+        let nextRoutines = prevR;
+        setPillarRoutineProgress((prevP) => {
+          const restored = restorePillarRoutine(prevR, prevP, routine, savedProgress);
+          nextRoutines = restored.routines;
+          persist({
+            pillarRoutines: restored.routines,
+            pillarRoutineProgress: restored.progress,
+          });
+          return restored.progress;
+        });
+        return nextRoutines;
+      });
+    },
+    [persist],
+  );
+
   const completeRoutine = useCallback(
     (
       pillar: PillarKey,
@@ -4154,6 +4183,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     pillarRoutineProgress,
     saveRoutine,
     deleteRoutine,
+    restoreRoutine,
     completeRoutine,
     logWeight,
     removeWeightLog,

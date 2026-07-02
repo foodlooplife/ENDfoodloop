@@ -99,6 +99,7 @@ export function PillarCoachSlot({
     pillarRoutineProgress,
     saveRoutine,
     deleteRoutine,
+    restoreRoutine,
   } = useFoodLoop();
 
   const routine = pillarRoutines[pillar];
@@ -333,8 +334,19 @@ export function PillarCoachSlot({
           <Pressable
             onPress={() => {
               tapFeedback();
+              // Capture the exact routine + today's step progress BEFORE the
+              // delete so "Rückgängig" restores both (checkmarks survive).
+              const removed = routine;
+              const removedProgress = progress ?? null;
               deleteRoutine(pillar);
-              showToast({ message: "Routine gelöscht", icon: "trash-2" });
+              showToast({
+                message: "Routine gelöscht",
+                icon: "trash-2",
+                action: {
+                  label: "Rückgängig",
+                  onPress: () => restoreRoutine(removed, removedProgress),
+                },
+              });
             }}
             accessibilityRole="button"
             accessibilityLabel="Routine löschen"

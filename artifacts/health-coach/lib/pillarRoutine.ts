@@ -631,3 +631,44 @@ export function applyRoutineCompletion(
 
   return { date, steps, values, loggedStepIds: Array.from(logged) };
 }
+
+// ── Undo after delete ────────────────────────────────────────────────────────
+
+/**
+ * Re-insert a previously deleted pillar routine (Undo after delete).
+ *
+ * Mirrors restoreStandardMeal / restoreUserSupplement in standardMealUtils —
+ * same contracts, adapted to the per-pillar maps:
+ *   - The returned maps are new references; the originals are not mutated.
+ *   - The routine is restored EXACTLY as it was (same `id`, `createdAt`,
+ *     `updatedAt`, same steps object) so nothing downstream changes.
+ *   - Today's step progress (`savedProgress`, captured at deletion time) is
+ *     restored alongside it, so checkmarks and the per-day loggedStepIds
+ *     idempotency guard survive the round-trip — no step can double-log after
+ *     an Undo.
+ *   - Idempotent: if the pillar already holds a routine (double-tap on
+ *     "Rückgängig", or the user already created a new routine in the
+ *     meantime), BOTH maps are returned with unchanged content — a stale Undo
+ *     never overwrites newer state.
+ */
+export function restorePillarRoutine(
+  routines: Partial<Record<PillarKey, PillarRoutine>>,
+  progress: Partial<Record<PillarKey, RoutineProgress>>,
+  routine: PillarRoutine,
+  savedProgress: RoutineProgress | null,
+): {
+  routines: Partial<Record<PillarKey, PillarRoutine>>;
+  progress: Partial<Record<PillarKey, RoutineProgress>>;
+} {
+  if (routines[routine.pillar]) {
+    return { routines: { ...routines }, progress: { ...progress } };
+  }
+  const nextRoutines = { ...routines, [routine.pillar]: routine };
+  const nextProgress = { ...progress };
+  if (savedProgress) {
+    nextProgress[routine.pillar] = savedProgress;
+  } else {
+    delete nextProgress[routine.pillar];
+  }
+  return { routines: nextRoutines, progress: nextProgress };
+}
