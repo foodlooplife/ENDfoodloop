@@ -47,6 +47,17 @@ function NativeTabLayout() {
         <Icon sf={{ default: "person.crop.circle", selected: "person.crop.circle.fill" }} />
         <Label>Profil</Label>
       </NativeTabs.Trigger>
+      {/* Not shown in the bottom bar, but registered so router.push("/(tabs)/coach")
+          and router.push("/(tabs)/pillars") remain reachable (mirrors the
+          `href: null` behaviour of ClassicTabLayout's Tabs.Screen entries). */}
+      <NativeTabs.Trigger name="coach" hidden>
+        <Icon sf={{ default: "message.fill", selected: "message.fill" }} />
+        <Label>Coach</Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="pillars" hidden>
+        <Icon sf={{ default: "square.grid.2x2", selected: "square.grid.2x2.fill" }} />
+        <Label>Pillars</Label>
+      </NativeTabs.Trigger>
     </NativeTabs>
   );
 }
