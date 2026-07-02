@@ -1177,14 +1177,20 @@ test("generateCoachResponse filters gated products from shopRecs when consent F 
 });
 
 // ============================================================
-// Fuel quick question: "Wie kann ich meinen Score jetzt verbessern?"
+// Quick question: "Wie kann ich meinen Score jetzt verbessern?"
+// (limiting pillar → weakest metric → immediate actions)
 // ============================================================
 
-function mkFuelMetric(key: string, label: string, score: number): import("./types").MetricBreakdown {
+function mkMetric(
+  pillar: PillarKey,
+  key: string,
+  label: string,
+  score: number,
+): import("./types").MetricBreakdown {
   return {
     key,
     label,
-    pillar: "fuel",
+    pillar,
     weight: 0.15,
     rawValue: score,
     displayValue: `${score}`,
@@ -1194,10 +1200,22 @@ function mkFuelMetric(key: string, label: string, score: number): import("./type
   };
 }
 
-function mkScoreWithFuelMetrics(metrics: import("./types").MetricBreakdown[]): ScoreResult {
-  const s = mkScore();
-  s.pillars.fuel = { key: "fuel", score: 45, metrics };
+function mkFuelMetric(key: string, label: string, score: number): import("./types").MetricBreakdown {
+  return mkMetric("fuel", key, label, score);
+}
+
+/** A score where `pillar` is the limiting pillar (45) and all others are 70. */
+function mkScoreWithPillarMetrics(
+  pillar: PillarKey,
+  metrics: import("./types").MetricBreakdown[],
+): ScoreResult {
+  const s = mkScore({ pillars: { recover: 70, move: 70, fuel: 70, mind: 70 } });
+  s.pillars[pillar] = { key: pillar, score: 45, metrics };
   return s;
+}
+
+function mkScoreWithFuelMetrics(metrics: import("./types").MetricBreakdown[]): ScoreResult {
+  return mkScoreWithPillarMetrics("fuel", metrics);
 }
 
 test("score-jetzt-verbessern reply prioritises the weakest Fuel metric", () => {
@@ -1236,4 +1254,73 @@ test("the 'morgen' base question does not hit the 'jetzt' handler", () => {
   const score = mkScoreWithFuelMetrics([mkFuelMetric("hydration", "Hydration", 22)]);
   const res = generateCoachResponse("Wie verbessere ich morgen meinen Score?", score, []);
   assert.ok(!res.text.includes("Sofort umsetzbar:"), "morgen question routes elsewhere");
+});
+
+test("score-jetzt-verbessern answers for the limiting Recover pillar", () => {
+  const score = mkScoreWithPillarMetrics("recover", [
+    mkMetric("recover", "hrv", "HRV", 60),
+    mkMetric("recover", "sleep_duration", "Schlafdauer", 25),
+    mkMetric("recover", "resting_hr", "Ruhepuls", 55),
+  ]);
+  const res = generateCoachResponse("Wie kann ich meinen Score jetzt verbessern?", score, []);
+  assert.ok(res.text.includes("Recover-Score liegt bei 45/100"), "current recover score referenced");
+  assert.ok(res.text.includes("Schlafdauer"), "weakest metric (sleep_duration) named as the lever");
+  assert.ok(res.text.includes("45–60 Minuten nach vorn"), "sleep-duration action is immediately actionable");
+  assert.ok(
+    res.chips.some((c) => c.kind === "route" && String(c.value).startsWith("/pillar/recover")),
+    "reply links to the Recover pillar",
+  );
+});
+
+test("score-jetzt-verbessern answers for the limiting Move pillar", () => {
+  const score = mkScoreWithPillarMetrics("move", [
+    mkMetric("move", "activity", "Aktivität", 20),
+    mkMetric("move", "goal_adherence", "Zielerfüllung", 65),
+  ]);
+  const res = generateCoachResponse("Wie kann ich meinen Score jetzt verbessern?", score, []);
+  assert.ok(res.text.includes("Move-Score liegt bei 45/100"), "current move score referenced");
+  assert.ok(res.text.includes("Aktivität"), "weakest metric (activity) named as the lever");
+  assert.ok(res.text.includes("spazieren"), "activity action is immediately actionable");
+  assert.ok(
+    res.chips.some((c) => c.kind === "route" && String(c.value).startsWith("/pillar/move")),
+    "reply links to the Move pillar",
+  );
+});
+
+test("score-jetzt-verbessern answers for the limiting Mind pillar", () => {
+  const score = mkScoreWithPillarMetrics("mind", [
+    mkMetric("mind", "stress", "Stress", 18),
+    mkMetric("mind", "mood", "Stimmung", 70),
+  ]);
+  const res = generateCoachResponse("Wie kann ich meinen Score jetzt verbessern?", score, []);
+  assert.ok(res.text.includes("Mind-Score liegt bei 45/100"), "current mind score referenced");
+  assert.ok(res.text.includes("Stress"), "weakest metric (stress) named as the lever");
+  assert.ok(res.text.includes("Atemprotokoll"), "stress action is immediately actionable");
+  assert.ok(
+    res.chips.some((c) => c.kind === "route" && String(c.value).startsWith("/pillar/mind")),
+    "reply links to the Mind pillar",
+  );
+});
+
+test("score-jetzt-verbessern falls back to a per-pillar prompt when the limiting pillar has no metrics", () => {
+  const score = mkScoreWithPillarMetrics("recover", []);
+  const res = generateCoachResponse("Wie kann ich meinen Score jetzt verbessern?", score, []);
+  assert.ok(res.text.includes("mehr Daten"), "reply asks for more data");
+  assert.ok(res.text.includes("Check-in"), "recover fallback points at the daily check-in");
+  assert.ok(
+    res.chips.some((c) => c.kind === "route" && String(c.value).startsWith("/pillar/recover")),
+    "reply still links to the Recover pillar",
+  );
+});
+
+test("score-jetzt-verbessern is deterministic for a non-Fuel limiting pillar", () => {
+  const score = mkScoreWithPillarMetrics("mind", [
+    mkMetric("mind", "mind_adherence", "Mind-Routine", 30),
+    mkMetric("mind", "focus", "Fokus", 80),
+  ]);
+  const a = generateCoachResponse("Wie kann ich meinen Score jetzt verbessern?", score, []);
+  const b = generateCoachResponse("Wie kann ich meinen Score jetzt verbessern?", score, []);
+  assert.equal(a.text, b.text);
+  assert.deepEqual(a.chips, b.chips);
+  assert.ok(a.text.includes("Mind-Routine"), "weakest metric (mind_adherence) named as the lever");
 });

@@ -1200,11 +1200,89 @@ function buildOffTopicResponse(q: string): CoachResponse {
 }
 
 /**
- * Immediately actionable steps per Fuel metric key, used by the
- * "Wie kann ich meinen Score jetzt verbessern?" quick question. Keys match
- * the Fuel metric keys emitted by the score engine; content is static and
- * deterministic — the Coach only explains, it never recomputes the score.
+ * Immediately actionable steps per metric key, used by the
+ * "Wie kann ich meinen Score jetzt verbessern?" quick question. One action
+ * map per pillar; keys match the metric keys emitted by the score engine.
+ * Content is static and deterministic — the Coach only explains, it never
+ * recomputes the score.
  */
+const RECOVER_IMPROVE_ACTIONS: Record<string, string[]> = {
+  hrv: [
+    "Mach jetzt 8 Minuten ruhige Atmung (z. B. 4-6-Atmung) — das ist der schnellste Hebel für dein autonomes Nervensystem.",
+    "Streiche für heute Koffein und plane die nächste harte Einheit erst nach einer erholsamen Nacht.",
+  ],
+  resting_hr: [
+    "Reduziere heute bewusst die Belastung: Mobility oder ein lockerer Spaziergang statt Training.",
+    "Trink ausreichend Wasser und vermeide Alkohol — beides treibt den Ruhepuls sichtbar hoch.",
+  ],
+  sleep_duration: [
+    "Lege deine Schlafenszeit heute 45–60 Minuten nach vorn — schon eine Nacht mit mehr Schlaf hebt Recover spürbar.",
+    "Dimme eine Stunde vor dem Zubettgehen Licht und Bildschirme, damit du die frühere Zeit auch wirklich nutzt.",
+  ],
+  sleep_efficiency: [
+    "Sorge heute Abend für ein kühles, dunkles Schlafzimmer und lass das Handy draußen.",
+    "Vermeide schweres Essen und Alkohol in den letzten 3 Stunden vor dem Schlafen — beides fragmentiert den Schlaf.",
+  ],
+  sleep_consistency: [
+    "Geh heute zur selben Zeit ins Bett wie gestern — Konstanz ist hier der ganze Hebel.",
+    "Stell dir eine Zubettgeh-Erinnerung, damit die Schlafenszeit nicht wieder nach hinten rutscht.",
+  ],
+  subjective_recovery: [
+    "Nimm dir jetzt 10 Minuten echte Pause: kurzer Spaziergang, Atemübung oder Powernap.",
+    "Streiche heute eine nicht zwingende Verpflichtung — weniger Last heute zahlt direkt auf morgen ein.",
+  ],
+};
+
+const MOVE_IMPROVE_ACTIONS: Record<string, string[]> = {
+  activity: [
+    "Geh jetzt 15–20 Minuten zügig spazieren — Schritte sind der schnellste Move-Hebel.",
+    "Baue heute 2–3 kurze Bewegungspausen ein (Treppe, Weg zu Fuß), statt alles auf eine Einheit zu schieben.",
+  ],
+  load_balance: [
+    "Gleiche heute mit einer lockeren Zone-2- oder Mobility-Einheit aus statt hart zu trainieren.",
+    "Plane die Woche so, dass auf harte Tage bewusst leichte folgen — der Wechsel ist der Hebel.",
+  ],
+  acwr: [
+    "Halte die heutige Einheit bewusst moderat — dein Belastungsverhältnis braucht gerade Stabilität statt Spitzen.",
+    "Steigere Umfang und Intensität diese Woche um höchstens ~10 % gegenüber deinem Schnitt.",
+  ],
+  goal_adherence: [
+    "Starte jetzt die kleinste geplante Einheit des Tages — 20 Minuten zählen voll für deine Zielerfüllung.",
+    "Leg den Termin für dein nächstes Training konkret fest, statt ihn offen zu lassen.",
+  ],
+  mobility_balance: [
+    "Mach jetzt 10 Minuten Mobility (Hüfte, Brustwirbelsäule, Schultern) — das schließt die Lücke sofort.",
+    "Hänge an jede Trainingseinheit 5 Minuten Beweglichkeit an, statt sie separat aufzuschieben.",
+  ],
+  soreness: [
+    "Fahre heute die Intensität runter: lockere Bewegung und leichtes Dehnen fördern die Regeneration.",
+    "Trink ausreichend, iss proteinreich und gönn der betroffenen Muskulatur 24–48 h ohne harte Reize.",
+  ],
+};
+
+const MIND_IMPROVE_ACTIONS: Record<string, string[]> = {
+  stress: [
+    "Mach jetzt ein 8-Minuten-Atemprotokoll — der schnellste Weg, dein Stresslevel messbar zu senken.",
+    "Blocke dir heute 15 Minuten ohne Bildschirm und Verpflichtungen — ein kurzer Reset reicht oft.",
+  ],
+  mood: [
+    "Geh 10 Minuten an die frische Luft — Tageslicht und Bewegung sind der schnellste Stimmungs-Hebel.",
+    "Ruf kurz eine Person an, die dir guttut, oder notiere drei Dinge, die heute funktioniert haben.",
+  ],
+  focus: [
+    "Arbeite jetzt 25 Minuten fokussiert an einer einzigen Aufgabe — Handy in einen anderen Raum.",
+    "Plane nach dem Fokusblock 5 Minuten echte Pause ein, statt direkt weiterzuscrollen.",
+  ],
+  hrv_stress: [
+    "Mach jetzt 5–8 Minuten langsame Atmung (längeres Ausatmen) — das beruhigt dein Nervensystem direkt.",
+    "Verzichte heute auf spätes Koffein und intensive Reize am Abend, damit sich die HRV erholen kann.",
+  ],
+  mind_adherence: [
+    "Starte jetzt die kürzeste Mind-Session aus deinem Plan — 5 Minuten Atmung zählen voll.",
+    "Kopple deine Mind-Routine an einen festen Anker (z. B. nach dem Zähneputzen), damit sie nicht untergeht.",
+  ],
+};
+
 const FUEL_IMPROVE_ACTIONS: Record<string, string[]> = {
   protein: [
     "Iss jetzt eine proteinreiche Mahlzeit oder einen Snack mit 30–40 g Protein (z. B. Skyr, Eier, Hähnchen oder Tofu).",
@@ -1558,33 +1636,69 @@ function buildBaseResponse(
     };
   }
 
-  // Intent: "Wie kann ich meinen Score jetzt verbessern?" (Fuel quick chip).
-  // Deterministic: reads the weakest Fuel metric from the already-computed
-  // pillar output and turns it into 1–2 immediately actionable steps. The
-  // Coach only explains — it never recomputes the score.
+  // Intent: "Wie kann ich meinen Score jetzt verbessern?" (limiting-pillar
+  // quick chip). Deterministic: finds the limiting pillar from the
+  // already-computed scores, reads its weakest metric and turns it into 1–2
+  // immediately actionable steps. The Coach only explains — it never
+  // recomputes the score.
   if (q.includes("score") && q.includes("jetzt") && q.includes("verbesser")) {
-    const fuel = score.pillars.fuel;
-    const fuelScore = Math.round(fuel.score);
-    const weakest = [...fuel.metrics].sort((a, b) => a.score - b.score)[0];
+    const limiting = (["recover", "move", "fuel", "mind"] as const).reduce((a, b) =>
+      score.pillars[a].score <= score.pillars[b].score ? a : b,
+    );
+    const meta: Record<
+      PillarKey,
+      { label: string; icon: string; actions: Record<string, string[]>; unknownAction: string; emptyAction: string }
+    > = {
+      recover: {
+        label: "Recover",
+        icon: "moon",
+        actions: RECOVER_IMPROVE_ACTIONS,
+        unknownAction: "Starte mit dem einfachsten Recover-Hebel: heute früher ins Bett und abends ein kurzes Atemprotokoll.",
+        emptyAction: "Mach jetzt deinen Check-in (Schlaf, Erholung) — dann sehe ich, wo dein größter Hebel liegt.",
+      },
+      move: {
+        label: "Move",
+        icon: "activity",
+        actions: MOVE_IMPROVE_ACTIONS,
+        unknownAction: "Starte mit dem einfachsten Move-Hebel: 15–20 Minuten zügig spazieren gehen.",
+        emptyAction: "Logge deine heutige Aktivität — dann sehe ich, wo dein größter Hebel liegt.",
+      },
+      fuel: {
+        label: "Fuel",
+        icon: "coffee",
+        actions: FUEL_IMPROVE_ACTIONS,
+        unknownAction: "Starte mit der einfachsten offenen Fuel-Aufgabe: ein Glas Wasser und eine proteinreiche Mahlzeit.",
+        emptyAction: "Logge deine nächste Mahlzeit — dann sehe ich, wo dein größter Hebel liegt.",
+      },
+      mind: {
+        label: "Mind",
+        icon: "wind",
+        actions: MIND_IMPROVE_ACTIONS,
+        unknownAction: "Starte mit dem einfachsten Mind-Hebel: 5 Minuten ruhige Atmung, jetzt sofort.",
+        emptyAction: "Mach jetzt deinen Check-in (Stimmung, Stress) — dann sehe ich, wo dein größter Hebel liegt.",
+      },
+    };
+    const m = meta[limiting];
+    const pillar = score.pillars[limiting];
+    const pillarScore = Math.round(pillar.score);
+    const weakest = [...pillar.metrics].sort((a, b) => a.score - b.score)[0];
     const actions = weakest
-      ? FUEL_IMPROVE_ACTIONS[weakest.key] ?? [
-          "Starte mit der einfachsten offenen Fuel-Aufgabe: ein Glas Wasser und eine proteinreiche Mahlzeit.",
-        ]
-      : ["Logge deine nächste Mahlzeit — dann sehe ich, wo dein größter Hebel liegt."];
+      ? m.actions[weakest.key] ?? [m.unknownAction]
+      : [m.emptyAction];
     return {
       text: [
-        `Dein Fuel-Score liegt bei ${fuelScore}/100. Dein größter Hebel gerade: ${weakest ? `${weakest.label} (${Math.round(weakest.score)}/100)` : "mehr Daten"}.`,
+        `Dein ${m.label}-Score liegt bei ${pillarScore}/100. Dein größter Hebel gerade: ${weakest ? `${weakest.label} (${Math.round(weakest.score)}/100)` : "mehr Daten"}.`,
         weakest ? `Aktueller Stand: ${weakest.explanation}` : "",
         "",
         "Sofort umsetzbar:",
         ...actions.map((a, i) => `${i + 1}. ${a}`),
         "",
-        "Der Effekt landet direkt in deinem Fuel-Pillar, sobald du es trackst.",
+        `Der Effekt landet direkt in deinem ${m.label}-Pillar, sobald du es trackst.`,
       ]
         .filter(Boolean)
         .join("\n"),
       chips: [
-        { id: "to-fuel", label: "Fuel öffnen", icon: "coffee", kind: "route", value: "/pillar/fuel?tab=track" } as CoachChip,
+        { id: `to-${limiting}`, label: `${m.label} öffnen`, icon: m.icon, kind: "route", value: `/pillar/${limiting}?tab=track` } as CoachChip,
         CHIP.toScore,
       ],
     };
