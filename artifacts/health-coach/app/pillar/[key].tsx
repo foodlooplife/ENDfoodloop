@@ -202,6 +202,9 @@ export default function PillarDetailScreen() {
   const TABS = [
     { key: "uebersicht", label: "Übersicht" },
     { key: "plan", label: "Plan" },
+    // Fuel only: dedicated Einblicke (Insights) tab between Plan and Messen for
+    // all explanatory/analytical content (see Feature Assignment Notes at FuelFeatures).
+    ...(pk === "fuel" ? [{ key: "insights", label: "Einblicke" }] : []),
     { key: "track", label: "Messen" },
     { key: "library", label: "Bibliothek" },
     { key: "history", label: "Verlauf" },
@@ -365,6 +368,8 @@ export default function PillarDetailScreen() {
 
             {tab === "plan" && (
               <View style={{ gap: 12, marginTop: 16 }}>
+                {/* MOVED from Messen (Fuel only): loop suggestions propose future shop/booking actions → Plan */}
+                {pk === "fuel" && <LoopSuggestionCards pillarKey={pk} />}
                 <GuidedProtocols pk={pk} />
                 {pk === "recover" && <RecoverFeatures view="plan" today={today} history={history} recoverScore={pillar.score} />}
                 {pk === "move" && <MoveFeatures view="plan" today={today} history={history} recoverScore={score.pillars.recover.score} />}
@@ -381,9 +386,16 @@ export default function PillarDetailScreen() {
               </View>
             )}
 
+            {tab === "insights" && pk === "fuel" && (
+              <View style={{ gap: 12, marginTop: 16 }}>
+                <FuelFeatures view="insights" today={today} history={history} score={score} />
+              </View>
+            )}
+
             {tab === "track" && (
               <View style={{ gap: 12, marginTop: 16 }}>
-                <LoopSuggestionCards pillarKey={pk} />
+                {/* Fuel: LoopSuggestionCards MOVED to Plan (they propose future actions, not recording) */}
+                {pk !== "fuel" && <LoopSuggestionCards pillarKey={pk} />}
                 {pk === "recover" && <RecoverFeatures view="track" today={today} history={history} recoverScore={pillar.score} />}
                 {pk === "move" && <MoveFeatures view="track" today={today} history={history} recoverScore={score.pillars.recover.score} />}
                 {pk === "fuel" && <FuelFeatures view="track" today={today} history={history} score={score} />}
@@ -443,7 +455,10 @@ export default function PillarDetailScreen() {
 }
 
 // ============================================================
-// Score-Feedback-Kreislauf: loop suggestion cards (top of Track tab)
+// Score-Feedback-Kreislauf: loop suggestion cards.
+// Rendered at the top of the Track tab for Recover/Move/Mind; for Fuel they
+// live at the top of the Plan tab instead (they propose future shop/booking
+// actions — see Feature Assignment Notes at FuelFeatures).
 // ============================================================
 function LoopSuggestionCards({ pillarKey }: { pillarKey: PillarKey }) {
   const c = useColors();
@@ -2394,13 +2409,43 @@ function MoveFeatures({
 // ============================================================
 // FUEL features
 // ============================================================
+// Feature Assignment Notes — strict tab responsibility for the Fuel pillar:
+//
+// Plan (future-oriented content only):
+//   - LoopSuggestionCards (rendered by the parent tab, Fuel only) — MOVED from Messen:
+//     proposes future shop/booking actions, not a recording action.
+//   - PredictiveMealFrame — forward-looking 7-day adaptive fuel frame.
+//   - MealPlanner — plans upcoming meals (day/week plans, shopping list).
+//   - Supplement-Intelligenz — recommendations for what to take next.
+//   - Chrono-Ernährung — recommended meal timing windows for today/tomorrow.
+//   - Peri-Workout-Nutrition — what to eat around the next training session.
+//
+// Einblicke (explanatory & analytical content only, derived from existing data):
+//   - Stoffwechsel-Fingerprint — MOVED from Plan: explains measured TDEE/energy
+//     balance from logged history; analysis, not planning.
+//   - Gut-Brain-Analyse (GutBrainInsightSection) — MOVED from Plan: correlates
+//     fiber history with mood/focus; pure analysis.
+//   - Food-to-Recovery — MOVED from Plan: explains how today's fuel signals
+//     link to recovery; explanatory, not actionable planning.
+//   - Score-Treiber — weakest Fuel metrics from the existing score breakdown.
+//   - Makro- & Mikronährstoff-Trends — 14-day patterns from already-logged data.
+//
+// Messen / Track (recording actions + today's intake summaries only):
+//   - Makro-Tracker, Foto/Barcode/Search-Logging, Standardmahlzeiten (favorites),
+//     HydrationTracker, CaffeineTracker, SupplementTracker, GutHealthTracker,
+//     WeightTracker — all log/record actions.
+//   - Makro-Aufschlüsselung & Mikronährstoffe — today's intake summaries
+//     (immediate feedback on what was just recorded).
+//
+// Bibliothek & Verlauf: unchanged. Verlauf keeps per-entry buildFuelExplanation
+// context (historical context is allowed there).
 function FuelFeatures({
   view,
   today,
   history,
   score,
 }: {
-  view: PillarView;
+  view: PillarView | "insights";
   today: DayMetrics;
   history: DayMetrics[];
   score: ScoreResult;
@@ -2441,10 +2486,19 @@ function FuelFeatures({
   const f2r = foodToRecovery(today);
   const track = view === "track";
   const plan = view === "plan";
+  const insights = view === "insights";
 
   const weakPillar = (Object.keys(score.pillars) as PillarKey[]).sort(
     (a, b) => score.pillars[a].score - score.pillars[b].score,
   )[0];
+
+  // Einblicke: score drivers + 14-day macro/micro trends — everything derived
+  // from the existing score breakdown and already-logged history (no new data).
+  const fuelMetricsByScore = [...score.pillars.fuel.metrics].sort((a, b) => a.score - b.score);
+  const hist14 = history.slice(-14);
+  const proteinSeries = hist14.map((d) => macroSplit(d).proteinG);
+  const fiberSeries = hist14.map((d) => Math.round(d.fiber));
+  const microLowSeries = hist14.map((d) => micronutrients(d).lowCount);
 
   const todaysMeals = loggedMeals.filter((m) => m.date === today.date);
 
@@ -2634,6 +2688,103 @@ function FuelFeatures({
 
       <MealPlanner today={today} profile={profile} weakPillar={weakPillar} frame={activeFrame} planDate={activePlanDate} planDayLabel={activeDay.shortLabel} />
 
+      <FeatureSection icon="package" title="Supplement-Intelligenz" summary={supps.length ? `${supps.length} priorisierte Empfehlungen.` : "Keine Lücken — keine Supplemente nötig."}>
+        {supps.length ? (
+          <View style={{ gap: 12 }}>
+            {supps.map((s) => (
+              <View key={s.name} style={[styles.protoRow, { borderColor: c.border }]}>
+                <View style={{ flex: 1 }}>
+                  <View style={styles.rowStart}>
+                    <Text style={[styles.protoName, { color: c.ink }]}>{s.name}</Text>
+                    <StatusPill label={s.evidence} tone={s.evidence === "Stark" ? "good" : "neutral"} />
+                  </View>
+                  <Text style={[styles.protoDetail, { color: c.secondary }]}>{s.reason}</Text>
+                  <Text style={[styles.microLink, { color: c.tertiary }]}>{s.timing}</Text>
+                </View>
+              </View>
+            ))}
+            <Pressable
+              onPress={() => { tapFeedback(); router.push("/(tabs)/shop" as any); }}
+              style={({ pressed }) => [styles.scoreToCart, { backgroundColor: c.ink, opacity: pressed ? 0.85 : 1 }]}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.nextLabel, { color: withAlpha("#ffffff", 0.6) }]}>Score-to-Cart</Text>
+                <Text style={[styles.nextText, { color: "#fff" }]}>Passende Produkte im Shop ansehen</Text>
+              </View>
+              <Feather name="shopping-bag" size={17} color="#fff" />
+            </Pressable>
+          </View>
+        ) : (
+          <Callout icon="check" text="Deine Nährstoffabdeckung ist solide — Supplemente aktuell nicht erforderlich." />
+        )}
+      </FeatureSection>
+
+      <FeatureSection icon="clock" title="Chrono-Ernährung" summary={chrono.note}>
+        <View style={{ gap: 8 }}>
+          {chrono.meals.map((m) => (
+            <View key={m.label} style={[styles.mealSlot, { borderColor: c.border }]}>
+              <View style={{ flex: 1 }}>
+                <View style={styles.rowStart}>
+                  <Text style={[styles.zoneLabel, { color: c.ink }]}>{m.label}</Text>
+                  <StatusPill label={m.status} tone={m.status === "optimal" ? "good" : m.status === "spät" ? "warn" : "neutral"} />
+                </View>
+                <Text style={[styles.protoDetail, { color: c.secondary }]}>{m.note}</Text>
+              </View>
+              <Text style={[styles.mealTime, { color: c.ink }]}>{m.time}</Text>
+            </View>
+          ))}
+        </View>
+      </FeatureSection>
+
+      <FeatureSection icon="zap" title="Peri-Workout-Nutrition" summary={`Angepasst an ${peri.intensityLabel.toLowerCase()}.`}>
+        <View style={{ gap: 10 }}>
+          {peri.items.map((it) => (
+            <View key={it.phase} style={[styles.zoneRow, { borderColor: c.border, alignItems: "flex-start" }]}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.zoneLabel, { color: c.ink }]}>{it.title}</Text>
+                <Text style={[styles.protoDetail, { color: c.secondary }]}>{it.detail}</Text>
+              </View>
+            </View>
+          ))}
+        </View>
+      </FeatureSection>
+      </>
+      )}
+
+      {insights && (
+      <>
+      {/* Score-Treiber: weakest Fuel metrics straight from the existing score breakdown */}
+      <FeatureSection
+        icon="bar-chart-2"
+        title="Score-Treiber"
+        tag="ANALYSE"
+        summary={
+          fuelMetricsByScore.length
+            ? `Größter Hebel aktuell: ${fuelMetricsByScore[0].label}.`
+            : "Keine Fuel-Metriken verfügbar."
+        }
+        defaultOpen
+      >
+        <Text style={[styles.bodyText, { color: c.secondary }]}>
+          Diese Metriken bestimmen deinen Fuel-Score heute — sortiert vom schwächsten zum stärksten Treiber. Der Score selbst wird hier nur erklärt, nie neu berechnet.
+        </Text>
+        <View style={{ gap: 12, marginTop: 4 }}>
+          {fuelMetricsByScore.map((m) => (
+            <View key={m.key}>
+              <View style={styles.rowBetween}>
+                <Text style={[styles.zoneLabel, { color: c.ink }]}>{m.label}</Text>
+                <Text style={[styles.mealTime, { color: c.ink }]}>{m.displayValue}</Text>
+              </View>
+              <View style={{ marginTop: 6 }}>
+                <ProgressBar value={m.score} color={c.ink} />
+              </View>
+              <Text style={[styles.captionText, { color: c.tertiary, marginTop: 4 }]}>{m.explanation}</Text>
+            </View>
+          ))}
+        </View>
+      </FeatureSection>
+
+      {/* MOVED from Plan: analysis of measured TDEE/energy balance, not planning */}
       <FeatureSection
         icon="trending-down"
         title="Stoffwechsel-Fingerprint"
@@ -2704,8 +2855,10 @@ function FuelFeatures({
         )}
       </FeatureSection>
 
+      {/* MOVED from Plan: fiber ↔ mood/focus correlation is pure analysis */}
       <GutBrainInsightSection history={history} />
 
+      {/* MOVED from Plan: explains today's fuel→recovery link, not actionable planning */}
       <FeatureSection icon="moon" title="Food-to-Recovery" tag="VERKNÜPFT" summary={f2r.headline} defaultOpen>
         <Text style={[styles.bodyText, { color: c.secondary }]}>{f2r.detail}</Text>
         <View style={[styles.f2rRow, { borderColor: c.border }]}>
@@ -2718,65 +2871,30 @@ function FuelFeatures({
         </View>
       </FeatureSection>
 
-      <FeatureSection icon="package" title="Supplement-Intelligenz" summary={supps.length ? `${supps.length} priorisierte Empfehlungen.` : "Keine Lücken — keine Supplemente nötig."}>
-        {supps.length ? (
-          <View style={{ gap: 12 }}>
-            {supps.map((s) => (
-              <View key={s.name} style={[styles.protoRow, { borderColor: c.border }]}>
-                <View style={{ flex: 1 }}>
-                  <View style={styles.rowStart}>
-                    <Text style={[styles.protoName, { color: c.ink }]}>{s.name}</Text>
-                    <StatusPill label={s.evidence} tone={s.evidence === "Stark" ? "good" : "neutral"} />
-                  </View>
-                  <Text style={[styles.protoDetail, { color: c.secondary }]}>{s.reason}</Text>
-                  <Text style={[styles.microLink, { color: c.tertiary }]}>{s.timing}</Text>
-                </View>
-              </View>
-            ))}
-            <Pressable
-              onPress={() => { tapFeedback(); router.push("/(tabs)/shop" as any); }}
-              style={({ pressed }) => [styles.scoreToCart, { backgroundColor: c.ink, opacity: pressed ? 0.85 : 1 }]}
-            >
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.nextLabel, { color: withAlpha("#ffffff", 0.6) }]}>Score-to-Cart</Text>
-                <Text style={[styles.nextText, { color: "#fff" }]}>Passende Produkte im Shop ansehen</Text>
-              </View>
-              <Feather name="shopping-bag" size={17} color="#fff" />
-            </Pressable>
+      {/* Makro- & Mikronährstoff-Trends: 14-day patterns from already-logged data */}
+      <FeatureSection
+        icon="trending-up"
+        title="Makro- & Mikronährstoff-Trends"
+        tag="14 TAGE"
+        summary={`Ø Protein ${Math.round(proteinSeries.reduce((s, v) => s + v, 0) / Math.max(1, proteinSeries.length))} g · Ø Ballaststoffe ${Math.round(fiberSeries.reduce((s, v) => s + v, 0) / Math.max(1, fiberSeries.length))} g pro Tag.`}
+      >
+        <Text style={[styles.bodyText, { color: c.secondary }]}>
+          Muster aus deinen bereits geloggten Daten der letzten {hist14.length} Tage — keine neuen Messungen, nur dein Verlauf.
+        </Text>
+        <View style={{ gap: 14, marginTop: 4 }}>
+          <View>
+            <Text style={[styles.captionText, { color: c.tertiary }]}>Protein pro Tag</Text>
+            <MetricCorridor data={proteinSeries} unit="g" />
           </View>
-        ) : (
-          <Callout icon="check" text="Deine Nährstoffabdeckung ist solide — Supplemente aktuell nicht erforderlich." />
-        )}
-      </FeatureSection>
-
-      <FeatureSection icon="clock" title="Chrono-Ernährung" summary={chrono.note}>
-        <View style={{ gap: 8 }}>
-          {chrono.meals.map((m) => (
-            <View key={m.label} style={[styles.mealSlot, { borderColor: c.border }]}>
-              <View style={{ flex: 1 }}>
-                <View style={styles.rowStart}>
-                  <Text style={[styles.zoneLabel, { color: c.ink }]}>{m.label}</Text>
-                  <StatusPill label={m.status} tone={m.status === "optimal" ? "good" : m.status === "spät" ? "warn" : "neutral"} />
-                </View>
-                <Text style={[styles.protoDetail, { color: c.secondary }]}>{m.note}</Text>
-              </View>
-              <Text style={[styles.mealTime, { color: c.ink }]}>{m.time}</Text>
-            </View>
-          ))}
+          <View>
+            <Text style={[styles.captionText, { color: c.tertiary }]}>Ballaststoffe pro Tag</Text>
+            <MetricCorridor data={fiberSeries} unit="g" />
+          </View>
         </View>
-      </FeatureSection>
-
-      <FeatureSection icon="zap" title="Peri-Workout-Nutrition" summary={`Angepasst an ${peri.intensityLabel.toLowerCase()}.`}>
-        <View style={{ gap: 10 }}>
-          {peri.items.map((it) => (
-            <View key={it.phase} style={[styles.zoneRow, { borderColor: c.border, alignItems: "flex-start" }]}>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.zoneLabel, { color: c.ink }]}>{it.title}</Text>
-                <Text style={[styles.protoDetail, { color: c.secondary }]}>{it.detail}</Text>
-              </View>
-            </View>
-          ))}
-        </View>
+        <Callout
+          icon={microLowSeries[microLowSeries.length - 1] <= Math.min(...microLowSeries) ? "check" : "alert-triangle"}
+          text={`Mikronährstoffe: heute ${micro.lowCount} niedrig abgedeckt (14-Tage-Spanne: ${Math.min(...microLowSeries)}–${Math.max(...microLowSeries)}). Details siehst du unter Messen → Mikronährstoffe.`}
+        />
       </FeatureSection>
       </>
       )}
