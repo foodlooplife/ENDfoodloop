@@ -1166,22 +1166,6 @@ export default function HomeScreen() {
         </View>
       </ScrollView>
 
-      {/* ── FAB — Quick Loop (all 12 actions) ── */}
-      <Pressable
-        onPress={() => { tapFeedback(); setQuickLoopOpen(true); }}
-        accessibilityRole="button"
-        accessibilityLabel="Quick Loop öffnen"
-        style={[
-          s.fab,
-          {
-            backgroundColor: c.ink,
-            bottom: insets.bottom + 80,
-          },
-        ]}
-      >
-        <Feather name="plus" size={22} color={c.background} />
-      </Pressable>
-
       {/* ── Feedback nudge banner ── */}
       {showNudge ? (
         <View style={{ position: "absolute", bottom: insets.bottom + 136, left: 16, right: 16 }}>
@@ -1742,21 +1726,6 @@ const s = StyleSheet.create({
   quickLabel: {
     fontFamily: "Inter_500Medium",
     fontSize: 11.5,
-  },
-
-  fab: {
-    position: "absolute",
-    right: 20,
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#000",
-    shadowOpacity: 0.2,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
   },
 
   quickLoopGrid: {
