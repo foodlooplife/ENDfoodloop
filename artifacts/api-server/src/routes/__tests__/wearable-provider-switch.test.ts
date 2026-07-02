@@ -479,6 +479,93 @@ describe("provider disconnect — stale data purge (#870)", () => {
     expect((res.body as unknown[]).length).toBe(0);
   });
 
+  it("GET /connections includes pendingProviderSwitch=true after a disconnect (regression: field was stripped by the response schema)", async () => {
+    seedConnection("oura");
+    const client = buildApp();
+
+    // Sanity: the flag actually got set in the store by the disconnect route.
+    await client.post("/api/health/disconnect").send({ provider: "oura" });
+    const stored = all("health_connections").find((r) => r.provider === "oura");
+    expect(stored?.pendingProviderSwitch).toBe(true);
+
+    // Core regression: the field must survive ListHealthConnectionsResponse.parse
+    // and arrive in the API response — previously it was silently stripped
+    // because it was missing from the OpenAPI HealthConnection schema, so the
+    // app could never show its "syncing" state after a provider switch.
+    const res = await client.get("/api/health/connections");
+    expect(res.status).toBe(200);
+    const oura = (res.body as { provider: string; pendingProviderSwitch?: boolean }[]).find(
+      (r) => r.provider === "oura",
+    );
+    expect(oura).toBeDefined();
+    expect(Object.prototype.hasOwnProperty.call(oura, "pendingProviderSwitch")).toBe(true);
+    expect(oura?.pendingProviderSwitch).toBe(true);
+  });
+
+  it("GET /connections reports pendingProviderSwitch=false again after reconnecting via /connect", async () => {
+    seedConnection("oura");
+    const client = buildApp();
+
+    await client.post("/api/health/disconnect").send({ provider: "oura" });
+    const reconnect = await client.post("/api/health/connect").send({ provider: "oura" });
+    expect(reconnect.status).toBe(200);
+
+    const res = await client.get("/api/health/connections");
+    const oura = (res.body as { provider: string; pendingProviderSwitch?: boolean; status: string }[]).find(
+      (r) => r.provider === "oura",
+    );
+    expect(oura?.status).toBe("connected");
+    expect(oura?.pendingProviderSwitch).toBe(false);
+  });
+
+  it("provider switch end-to-end: flag is true during the migration gap and cleared on ALL connections once the new provider imports", async () => {
+    // Phase 1 — Oura connected, then disconnected → migration gap begins.
+    seedConnection("oura");
+    const client = buildApp();
+    await client.post("/api/health/disconnect").send({ provider: "oura" });
+
+    // During the gap the app must be able to see the flag via GET /connections
+    // (this is what useServerScore's pendingProviderSwitch and the Home
+    // "SYNC LÄUFT" badge key off).
+    const during = await client.get("/api/health/connections");
+    const gapConns = during.body as { provider: string; pendingProviderSwitch?: boolean }[];
+    expect(gapConns.some((c) => c.pendingProviderSwitch === true)).toBe(true);
+
+    // Phase 2 — WHOOP connects and delivers its first import.
+    seedConnection("whoop");
+    const importRes = await client.post("/api/health/import").send({
+      provider: "whoop",
+      samples: [
+        { metricType: "hrv", value: 55, unit: "ms", startTime: "2026-06-20T02:00:00.000Z", endTime: "2026-06-20T03:00:00.000Z" },
+      ],
+    });
+    expect(importRes.status).toBe(200);
+
+    // The gap is over: the flag must be cleared on ALL connections — including
+    // the disconnected Oura row where it was originally set.
+    const after = await client.get("/api/health/connections");
+    const conns = after.body as { provider: string; pendingProviderSwitch?: boolean }[];
+    expect(conns.some((c) => c.pendingProviderSwitch === true)).toBe(false);
+    const oura = conns.find((c) => c.provider === "oura");
+    expect(oura?.pendingProviderSwitch).toBe(false);
+  });
+
+  it("an import with zero normalized metrics does NOT end the migration gap", async () => {
+    seedConnection("oura");
+    const client = buildApp();
+    await client.post("/api/health/disconnect").send({ provider: "oura" });
+
+    seedConnection("whoop");
+    // Empty import — no real data arrived, so the score is still in the gap.
+    await client.post("/api/health/import").send({ provider: "whoop", samples: [] });
+
+    const res = await client.get("/api/health/connections");
+    const oura = (res.body as { provider: string; pendingProviderSwitch?: boolean }[]).find(
+      (r) => r.provider === "oura",
+    );
+    expect(oura?.pendingProviderSwitch).toBe(true);
+  });
+
   it("provider switch: scores after WHOOP connect do not include Oura data", async () => {
     // Phase 1 — Oura connected and data imported via /import.
     seedConnection("oura");
