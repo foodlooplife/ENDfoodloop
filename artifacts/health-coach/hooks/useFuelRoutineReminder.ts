@@ -12,6 +12,15 @@ const FUEL_ROUTINE_REMINDER_ID = "foodloop_fuel_routine";
  *  - the profile `reminderTime` ("HH:MM") — the routine fires shortly after,
  *    matching the "nach dem Aufstehen" window
  *  - the saved Fuel routine (no routine → nothing to remind about)
+ *  - `routineDoneToday` — when every step of today's routine is already
+ *    completed or skipped, today's instance is suppressed: the repeating
+ *    trigger is cancelled and a one-shot for tomorrow at the same time is
+ *    scheduled instead. On the next app activity after the day rolls over
+ *    (`todayDate` changes) the normal repeating schedule is restored.
+ *
+ * The whole flow is idempotent: everything runs under one notification
+ * identifier, each reschedule cancels first, and a key ref prevents
+ * redundant rescheduling for unchanged inputs.
  *
  * The notification payload carries `route: "/?openRoutine=1"` so the deep-link
  * handler in `_layout.tsx` lands on the Today tab and the Home screen opens
@@ -24,13 +33,15 @@ export function useFuelRoutineReminder(
   reminderEnabled: boolean,
   reminderTime: string,
   routine: PillarRoutine | null,
+  routineDoneToday: boolean,
+  todayDate: string,
 ) {
   const lastScheduledRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (Platform.OS === "web") return;
 
-    const key = `${consentGranted}|${reminderEnabled}|${reminderTime}|${routine?.id ?? "none"}|${routine?.steps.length ?? 0}`;
+    const key = `${consentGranted}|${reminderEnabled}|${reminderTime}|${routine?.id ?? "none"}|${routine?.steps.length ?? 0}|${routineDoneToday}|${todayDate}`;
     if (lastScheduledRef.current === key) return;
 
     async function reschedule() {
@@ -58,25 +69,46 @@ export function useFuelRoutineReminder(
           ? `„${routine.name}" wartet — 1 Schritt, in unter einer Minute erledigt.`
           : `„${routine.name}" wartet — ${stepCount} Schritte, in unter einer Minute erledigt.`;
 
-      await Notifications.scheduleNotificationAsync({
-        identifier: FUEL_ROUTINE_REMINDER_ID,
-        content: {
-          title: "Zeit für deine Routine",
-          body,
-          data: { route: "/?openRoutine=1" },
-          sound: true,
-        },
-        trigger: {
-          type: Notifications.SchedulableTriggerInputTypes.CALENDAR,
-          repeats: true,
-          hour,
-          minute,
-        },
-      }).catch(() => {});
+      const content = {
+        title: "Zeit für deine Routine",
+        body,
+        data: { route: "/?openRoutine=1" },
+        sound: true,
+      };
+
+      if (routineDoneToday) {
+        // Routine already fully handled today — suppress today's instance by
+        // replacing the repeating trigger with a one-shot for tomorrow at the
+        // same time. The repeating schedule is restored on the next app
+        // activity after the day changes (the effect key includes todayDate).
+        const next = new Date();
+        next.setDate(next.getDate() + 1);
+        next.setHours(hour, minute, 0, 0);
+
+        await Notifications.scheduleNotificationAsync({
+          identifier: FUEL_ROUTINE_REMINDER_ID,
+          content,
+          trigger: {
+            type: Notifications.SchedulableTriggerInputTypes.DATE,
+            date: next,
+          },
+        }).catch(() => {});
+      } else {
+        await Notifications.scheduleNotificationAsync({
+          identifier: FUEL_ROUTINE_REMINDER_ID,
+          content,
+          trigger: {
+            type: Notifications.SchedulableTriggerInputTypes.CALENDAR,
+            repeats: true,
+            hour,
+            minute,
+          },
+        }).catch(() => {});
+      }
 
       lastScheduledRef.current = key;
     }
 
     void reschedule();
-  }, [consentGranted, reminderEnabled, reminderTime, routine]);
+  }, [consentGranted, reminderEnabled, reminderTime, routine, routineDoneToday, todayDate]);
 }
