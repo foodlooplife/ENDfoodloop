@@ -97,11 +97,47 @@ export function MindFeatures({
   const plan = view === "plan";
   const insights = view === "insights";
 
+  // Persönliches Learning in Alltagssprache: vergleicht deterministisch den
+  // Folgetags-Stress nach Tagen mit vs. ohne Atemübung (nur bestehende Daten,
+  // keine neue Metrik — reine Anzeige, fließt nirgends in den Score).
+  const breathworkLearning = React.useMemo(() => {
+    const withBreath: number[] = [];
+    const withoutBreath: number[] = [];
+    for (let i = 0; i < history.length - 1; i++) {
+      const day = history[i]!;
+      const nextStress = history[i + 1]!.stress;
+      if (day.breathworkDone) withBreath.push(nextStress);
+      else withoutBreath.push(nextStress);
+    }
+    if (withBreath.length < 3 || withoutBreath.length < 3) return null;
+    const avg = (a: number[]) => a.reduce((s, v) => s + v, 0) / a.length;
+    const diff = avg(withoutBreath) - avg(withBreath);
+    if (diff < 0.15) return null;
+    return `Persönliches Learning: Nach Tagen mit Atemübung ist dein Stress am Folgetag im Schnitt ${diff
+      .toFixed(1)
+      .replace(".", ",")} Punkte niedriger — Atemarbeit wirkt bei dir spürbar nach.`;
+  }, [history]);
+
   return (
     <>
-      {/* ── TRACK ── */}
+      {/* ── TRACK (Check-in zuerst, dann alles Aktive) ── */}
       {track && (
       <>
+      {/* Täglicher Check-in — der primäre Erfassungsweg für Mind, deshalb ganz oben. */}
+      <Pressable
+        onPress={() => {
+          tapFeedback();
+          router.push("/checkin" as any);
+        }}
+        style={({ pressed }) => [styles.nextAction, { backgroundColor: c.ink, opacity: pressed ? 0.85 : 1 }]}
+      >
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.nextLabel, { color: withAlpha("#ffffff", 0.6) }]}>Täglicher Check-in</Text>
+          <Text style={[styles.nextText, { color: "#fff" }]}>Stress, Stimmung & Fokus erfassen</Text>
+        </View>
+        <Feather name="edit-3" size={18} color="#fff" />
+      </Pressable>
+
       <FeatureSection
         icon="sliders"
         title="Mentales Tracking"
@@ -137,9 +173,13 @@ export function MindFeatures({
       </>
       )}
 
-      {/* ── EINBLICKE (analytical content MOVED from Messen/Plan) ── */}
+      {/* ── EINBLICKE (analytical content MOVED from Messen/Plan) ──
+          Nur Muster, Korrelationen und persönliche Learnings — keine Start-Buttons. */}
       {insights && (
       <>
+      {breathworkLearning ? (
+        <Callout icon="zap" text={breathworkLearning} />
+      ) : null}
       <FeatureSection icon="activity" title="Überlastungs-Trend" summary={mt.note}>
         <View style={styles.rowBetween}>
           <Text style={[styles.bigPct, { color: c.ink }]}>{mt.overloadToday}%</Text>

@@ -58,6 +58,7 @@ import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import {
   clamp,
+  mentalTracking,
   suggestTodayProtocol,
 } from "@/lib/pillarEngines";
 import { buildFuelExplanation, fuelIntakeBadge } from "@/lib/fuelExplanations";
@@ -107,17 +108,31 @@ export default function PillarDetailScreen() {
   const color = c[pk];
   const displayName = profile.displayName ?? "Anna";
 
-  const TABS = [
-    { key: "uebersicht", label: "Übersicht" },
-    { key: "plan", label: "Plan" },
-    // Dedicated Einblicke (Insights) tab between Plan and Messen for all pillars —
-    // all explanatory/analytical content (see Feature Assignment Notes at each *Features component).
-    { key: "insights", label: "Einblicke" },
-    { key: "track", label: "Messen" },
-    { key: "library", label: "Bibliothek" },
-    { key: "history", label: "Verlauf" },
-  ];
-  const initialTab = TABS.some((t) => t.key === tabParam) ? (tabParam as string) : "uebersicht";
+  // Mind IA-Redesign: 4 klare Bereiche — Übersicht (Status + nächste Aktion),
+  // Track (alles Aktive inkl. Plan- & Bibliothek-Inhalte), Einblicke (Muster),
+  // Verlauf (Chronik). Andere Säulen behalten vorerst die 6-Tab-Struktur.
+  const TABS =
+    pk === "mind"
+      ? [
+          { key: "uebersicht", label: "Übersicht" },
+          { key: "track", label: "Track" },
+          { key: "insights", label: "Einblicke" },
+          { key: "history", label: "Verlauf" },
+        ]
+      : [
+          { key: "uebersicht", label: "Übersicht" },
+          { key: "plan", label: "Plan" },
+          // Dedicated Einblicke (Insights) tab between Plan and Messen —
+          // all explanatory/analytical content (see Feature Assignment Notes at each *Features component).
+          { key: "insights", label: "Einblicke" },
+          { key: "track", label: "Messen" },
+          { key: "library", label: "Bibliothek" },
+          { key: "history", label: "Verlauf" },
+        ];
+  // Legacy deep links: Mind kennt Plan/Bibliothek nicht mehr → beides landet in Track.
+  const normalizedTabParam =
+    pk === "mind" && (tabParam === "plan" || tabParam === "library") ? "track" : tabParam;
+  const initialTab = TABS.some((t) => t.key === normalizedTabParam) ? (normalizedTabParam as string) : "uebersicht";
   const { addUserPost } = useConnectStoreContext();
   const [tab, setTab] = useState(initialTab);
   const [showAllDetails, setShowAllDetails] = useState(true);
@@ -291,20 +306,13 @@ export default function PillarDetailScreen() {
               <OverviewTab pk={pk} pillar={pillar} score={score} today={today} history={history} color={color} />
             )}
 
-            {tab === "plan" && (
+            {tab === "plan" && pk !== "mind" && (
               <View style={{ gap: 12, marginTop: 16 }}>
-                {/* MOVED from Messen (all pillars): loop suggestions propose future shop/booking actions → Plan */}
+                {/* MOVED from Messen: loop suggestions propose future shop/booking actions → Plan */}
                 <LoopSuggestionCards pillarKey={pk} />
                 <GuidedProtocols pk={pk} />
                 {pk === "recover" && <RecoverFeatures view="plan" today={today} history={history} recoverScore={pillar.score} />}
                 {pk === "move" && <MoveFeatures view="plan" today={today} history={history} recoverScore={score.pillars.recover.score} />}
-                {pk === "mind" && <MindFeatures view="plan" today={today} history={history} recoverScore={score.pillars.recover.score} />}
-                {pk === "mind" && (
-                  <View>
-                    <SectionTitle text="Tagesartikel" />
-                    <DailyArticleCard />
-                  </View>
-                )}
                 <SectionTitle text="Protokoll heute" />
                 <ProtocolCard pk={pk} score={score} today={today} />
               </View>
@@ -318,12 +326,11 @@ export default function PillarDetailScreen() {
               </View>
             )}
 
-            {tab === "track" && (
+            {tab === "track" && pk !== "mind" && (
               <View style={{ gap: 12, marginTop: 16 }}>
-                {/* LoopSuggestionCards MOVED to Plan for all pillars (they propose future actions, not recording) */}
+                {/* LoopSuggestionCards MOVED to Plan (they propose future actions, not recording) */}
                 {pk === "recover" && <RecoverFeatures view="track" today={today} history={history} recoverScore={pillar.score} />}
                 {pk === "move" && <MoveFeatures view="track" today={today} history={history} recoverScore={score.pillars.recover.score} />}
-                {pk === "mind" && <MindFeatures view="track" today={today} history={history} recoverScore={score.pillars.recover.score} />}
                 <SectionTitle text="Metriken" />
                 <View style={{ gap: 12 }}>
                   {[...pillar.metrics]
@@ -335,7 +342,35 @@ export default function PillarDetailScreen() {
               </View>
             )}
 
-            {tab === "library" && <LibraryTab pk={pk} />}
+            {tab === "track" && pk === "mind" && (
+              <View style={{ gap: 12, marginTop: 16 }}>
+                {/* ── Mind-Track: alles Aktive an einem Ort ──
+                    Reihenfolge: Check-in zuerst, dann geführte Protokolle,
+                    dann Tools (Atem, Fokus, Journal, Resilienz), dann Metriken.
+                    Bibliothek als kollabierbare Suchsektion am Ende. */}
+                <MindFeatures view="track" today={today} history={history} recoverScore={score.pillars.recover.score} />
+                <LoopSuggestionCards pillarKey={pk} />
+                <GuidedProtocols pk={pk} />
+                <MindFeatures view="plan" today={today} history={history} recoverScore={score.pillars.recover.score} />
+                <View>
+                  <SectionTitle text="Tagesartikel" />
+                  <DailyArticleCard />
+                </View>
+                <SectionTitle text="Protokoll heute" />
+                <ProtocolCard pk={pk} score={score} today={today} />
+                <SectionTitle text="Metriken" />
+                <View style={{ gap: 12 }}>
+                  {[...pillar.metrics]
+                    .sort((a, b) => a.score - b.score)
+                    .map((m) => (
+                      <MetricRow key={m.key} metric={m} color={color} />
+                    ))}
+                </View>
+                <CollapsibleLibrarySection pk={pk} />
+              </View>
+            )}
+
+            {tab === "library" && pk !== "mind" && <LibraryTab pk={pk} />}
 
             {tab === "history" && <HistoryTab pk={pk} />}
           </>
@@ -405,6 +440,9 @@ function OverviewTab({
   const recent = history.slice(-14);
   const weakest = [...pillar.metrics].sort((a, b) => a.score - b.score)[0];
   const proto = pillarProtocol(pk, score, today);
+  // Mind-Übersicht: mentale Statuskarte aus den heutigen Check-in-Werten
+  // (ehemaliger Messen-Tab, kompakt zusammengefasst).
+  const mt = pk === "mind" ? mentalTracking(today, history) : null;
 
   return (
     <View style={{ marginTop: 16, gap: 12 }}>
@@ -413,6 +451,24 @@ function OverviewTab({
         <Text style={[styles.miniHeadline, { color: c.ink }]}>{proto.headline}</Text>
         <Text style={[styles.miniBody, { color: c.secondary }]}>{proto.rationale}</Text>
       </View>
+
+      {mt ? (
+        <View style={[styles.miniCard, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
+          <Text style={[styles.miniLabel, { color: c.tertiary }]}>Mentaler Status heute</Text>
+          <Text style={[styles.miniHeadline, { color: c.ink }]}>{mt.energyLabel}</Text>
+          <View style={{ marginTop: 10 }}>
+            <StatGrid
+              items={[
+                { label: "Stress", value: `${mt.stress.toFixed(1)}/5` },
+                { label: "Stimmung", value: `${mt.mood.toFixed(1)}/5` },
+                { label: "Fokus", value: `${mt.focus.toFixed(1)}/5` },
+                { label: "Energie", value: `${mt.energy}/100` },
+              ]}
+            />
+          </View>
+          <Text style={[styles.miniBody, { color: c.secondary, marginTop: 10 }]}>{mt.note}</Text>
+        </View>
+      ) : null}
 
       <Pressable
         onPress={() => {
@@ -715,6 +771,39 @@ function GuidedProtocols({ pk }: { pk: PillarKey }) {
         }
       />
     </>
+  );
+}
+
+// Bibliothek als kollabierbare Such-/Filtersektion innerhalb von Track (Mind-IA):
+// kein eigener Tab mehr, aber alle Inhalte bleiben durchsuchbar erreichbar.
+function CollapsibleLibrarySection({ pk }: { pk: PillarKey }) {
+  const c = useColors();
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={{ marginTop: 8 }}>
+      <Pressable
+        onPress={() => {
+          tapFeedback();
+          setOpen((v) => !v);
+        }}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        style={({ pressed }) => [
+          styles.detailToggle,
+          { backgroundColor: c.surface, borderColor: c.border },
+          pressed && { opacity: 0.75 },
+        ]}
+      >
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <Feather name="book-open" size={15} color={c.ink} />
+          <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: c.ink }}>
+            Bibliothek durchsuchen
+          </Text>
+        </View>
+        <Feather name={open ? "chevron-up" : "chevron-down"} size={16} color={c.secondary} />
+      </Pressable>
+      {open && <LibraryTab pk={pk} />}
+    </View>
   );
 }
 

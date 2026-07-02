@@ -27,6 +27,7 @@ import {
   pillarLabel,
   resolveCurrentSupplementName,
 } from "@/lib/loopEngine";
+import { PROTOCOL_LIBRARY } from "@/lib/data/protocols";
 import type { FoodLog, PillarKey } from "@/lib/types";
 import { tapFeedback } from "@/components/ui";
 import { styles } from "./pillarStyles";
@@ -171,6 +172,8 @@ type HistoryEntry = {
   calories?: number;
   /** Original FoodLog — present enables the edit sheet on this entry. */
   foodLog?: FoodLog;
+  /** True hides the delete button (e.g. today's check-in — not removable). */
+  hideRemove?: boolean;
   onRemove: () => void;
 };
 
@@ -266,15 +269,17 @@ function DaySection({
                   <Text style={[styles.libMeta, { color: c.tertiary }]}>{e.meta}</Text>
                   <Text style={[styles.libMeta, { color: c.tertiary }]}>{e.time ? `${e.time} Uhr` : e.date}</Text>
                 </View>
-                <Pressable
-                  onPress={() => { tapFeedback(); e.onRemove(); }}
-                  hitSlop={8}
-                  style={({ pressed }) => [styles.histDel, { opacity: pressed ? 0.6 : 1 }]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Eintrag entfernen"
-                >
-                  <Feather name="x" size={16} color={c.tertiary} />
-                </Pressable>
+                {e.hideRemove ? null : (
+                  <Pressable
+                    onPress={() => { tapFeedback(); e.onRemove(); }}
+                    hitSlop={8}
+                    style={({ pressed }) => [styles.histDel, { opacity: pressed ? 0.6 : 1 }]}
+                    accessibilityRole="button"
+                    accessibilityLabel="Eintrag entfernen"
+                  >
+                    <Feather name="x" size={16} color={c.tertiary} />
+                  </Pressable>
+                )}
               </View>
             ),
           )}
@@ -301,6 +306,7 @@ export function HistoryTab({ pk }: { pk: PillarKey }) {
     removeFuelIntake,
     removeProtocolCompletion,
     userSupplements,
+    checkin,
   } = useFoodLoop();
 
   const todayDate = todayMetrics.date;
@@ -409,14 +415,36 @@ export function HistoryTab({ pk }: { pk: PillarKey }) {
       });
     }
   }
+  // Protokoll-Abschlüsse (Atemübungen, Meditationen, Journaling, …) — mit
+  // Uhrzeit, Dauer (aus der Protokoll-Bibliothek) und optionalem Effekt.
   for (const p of protocolCompletions.filter((x) => x.pillar === pk)) {
+    const libProto = PROTOCOL_LIBRARY.find((x) => x.id === p.protocolId);
+    const metaParts = ["Protokoll abgeschlossen"];
+    if (libProto) metaParts.push(`${libProto.durationMin} Min`);
+    if (p.feeling) metaParts.push(`danach: ${p.feeling}`);
     entries.push({
       id: p.id,
       at: p.at,
       date: p.date,
       title: p.title,
-      meta: `Protokoll abgeschlossen`,
+      meta: metaParts.join(" · "),
+      time: clockHM(p.at),
       onRemove: () => removeProtocolCompletion(p.id),
+    });
+  }
+
+  // Mind: der heutige Check-in gehört in die Chronik (Werte + Uhrzeit).
+  if (pk === "mind" && checkin && checkin.date === todayDate) {
+    entries.push({
+      id: `checkin-${checkin.date}`,
+      at: checkin.at,
+      date: checkin.date,
+      title: "Täglicher Check-in",
+      meta: `Stress ${checkin.stress.toFixed(1)}/5 · Stimmung ${checkin.mood.toFixed(1)}/5 · Fokus ${checkin.focus.toFixed(1)}/5`,
+      badge: { label: "Check-in", icon: "edit-3" },
+      time: clockHM(checkin.at),
+      hideRemove: true,
+      onRemove: () => {},
     });
   }
 
