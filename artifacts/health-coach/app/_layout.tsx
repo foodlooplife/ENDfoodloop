@@ -321,7 +321,6 @@ function RootLayoutNav() {
         <Stack.Screen name="profile" options={{ headerShown: false, presentation: "card" }} />
         <Stack.Screen name="profile-edit" options={{ headerShown: false, presentation: "modal" }} />
         <Stack.Screen name="protocol/[id]" options={{ headerShown: false, presentation: "modal" }} />
-        <Stack.Screen name="shop" options={{ headerShown: false, presentation: "card" }} />
         <Stack.Screen name="product/[id]" options={{ headerShown: false, presentation: "card" }} />
         <Stack.Screen name="purchase-success" options={{ headerShown: false, presentation: "card" }} />
         <Stack.Screen name="product-feedback" options={{ headerShown: false, presentation: "modal" }} />

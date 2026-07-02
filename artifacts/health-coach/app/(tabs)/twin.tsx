@@ -54,6 +54,7 @@ import { TwinZoneSheet } from "@/components/twin/TwinZoneSheet";
 import { CoachMark } from "@/components/CoachMark";
 import { DigitalTwinBody3D } from "@/components/DigitalTwinBody3D";
 import { ScreenBackground, tapFeedback, withAlpha } from "@/components/ui";
+import { showToast } from "@/components/StatusToast";
 import { COACH_NAME } from "@/constants/coach";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
@@ -1120,6 +1121,7 @@ function HomeTab({
   patternNeg,
   patterns,
   onScrollY,
+  onIgnorePattern,
 }: {
   onAsk: (q: string) => void;
   onSimulate: () => void;
@@ -1127,9 +1129,11 @@ function HomeTab({
   patternNeg: PatternNegativeMap;
   patterns: TwinPattern[];
   onScrollY: (y: number) => void;
+  onIgnorePattern: (patternId: string | null) => void;
 }) {
   const c = useColors();
   const { today, history, score, healthProfile } = useFoodLoop();
+  const [loopyDismissed, setLoopyDismissed] = useState(false);
 
   // Zone sheet state
   const [activeZone, setActiveZone] = useState<ZoneKey | null>(null);
@@ -1703,6 +1707,7 @@ function HomeTab({
         </Animated.View>
 
         {/* ── 4. LOOPY INTELLIGENCE CARD ───────────────────── */}
+        {!loopyDismissed && (
         <Animated.View entering={FadeIn.duration(400).delay(290)} style={{ marginHorizontal: 16, marginTop: 12 }}>
           <View
             style={{
@@ -1823,6 +1828,15 @@ function HomeTab({
                 </Text>
               </Pressable>
               <Pressable
+                onPress={() => {
+                  setLoopyDismissed(true);
+                  onIgnorePattern(patterns.length > 0 ? patterns[0].id : null);
+                  showToast({
+                    message: "Hinweis ausgeblendet",
+                    detail: patterns.length > 0 ? "Loopy gewichtet dieses Muster künftig geringer." : undefined,
+                    icon: "eye-off",
+                  });
+                }}
                 onPressIn={tapFeedback}
                 style={({ pressed }) => ({
                   backgroundColor: "rgba(255,255,255,0.08)",
@@ -1840,6 +1854,7 @@ function HomeTab({
             </View>
           </View>
         </Animated.View>
+        )}
 
         {/* ── 5. BIOLOGISCHES ALTER ────────────────────────── */}
         <Animated.View entering={FadeIn.duration(400).delay(340)} style={{ marginHorizontal: 16, marginTop: 12 }}>
@@ -2791,6 +2806,12 @@ export default function DigitalTwinScreen() {
                 patternNeg={patternNeg}
                 patterns={patterns}
                 onScrollY={handleScrollY}
+                onIgnorePattern={(patternId) => {
+                  if (!patternId) return;
+                  incrementPatternNegative(patternId, consents)
+                    .then(setPatternNeg)
+                    .catch(() => {});
+                }}
               />
             )}
             {tab === "system" && <SystemTab />}

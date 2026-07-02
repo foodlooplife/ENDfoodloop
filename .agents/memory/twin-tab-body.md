@@ -101,6 +101,15 @@ parent when the user tracks something; the render loop adds a Gauss envelope
 `uScore` is clamped to 1 so the shader never exceeds its own range; score is
 untouched. Guard with reducedMotion check.
 
+**GLView web render-throw needs an error boundary (durable):** on web, expo-gl's
+`CanvasWrapper` throws SYNCHRONOUSLY during render when no WebGL context is
+available (headless browsers, blocked GPU) — that throw bypasses
+`onContextCreate`'s try/catch entirely and crashes the whole `/twin` screen to
+the root error overlay. The fix is the `GlErrorBoundary` wrapped around
+`<GLView>` inside `DigitalTwinBody3D`: `componentDidCatch` → `cleanupGl()` +
+`setFailed(true)` → 2D fallback. No remount loop: once `failed`, the GLView is
+never rendered again. Keep the boundary when refactoring the stage markup.
+
 **Invariants:**
 - The body only VISUALIZES the score (breathing rate + hologram glow/density via
   `uScore`; warning → warm edge via `uWarn`). It NEVER recomputes the score.

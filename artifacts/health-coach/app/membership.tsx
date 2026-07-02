@@ -79,9 +79,9 @@ const TIER_META: Record<
     icon: "circle",
     tagline: "Dein Einstieg in den Biological Score",
     features: [
-      "Täglicher Biological Score",
-      "Vier Säulen-Übersicht",
-      "Täglicher Check-in",
+      "Täglicher Biological Score (4 Säulen)",
+      "7-Tage Score-Verlauf & täglicher Check-in",
+      "5 Coach-Nachrichten pro Woche",
     ],
   },
   athlete: {
@@ -89,9 +89,9 @@ const TIER_META: Record<
     tagline: "Für ambitionierte Performance",
     features: [
       "Alles aus Free",
-      "Voller AI-Coach mit Tagesplan",
-      "Trainings-Kalibrierung & Belastungssteuerung",
-      "Detaillierte Säulen-Protokolle",
+      "Voller AI-Coach — unbegrenzte Nachrichten",
+      "30-Tage Score-Verlauf & HRV-Analyse",
+      "Trainings-Kalibrierung & ACWR",
     ],
   },
   longevity: {
@@ -99,9 +99,9 @@ const TIER_META: Record<
     tagline: "Maximale Tiefe für ein langes Leben",
     features: [
       "Alles aus Athlete",
-      "Longevity-Protokolle & Biohacking",
-      "Vollständige Ernährungsplattform",
-      "Priorisierte Coach-Empfehlungen",
+      "90-Tage Score-Verlauf & Longevity-Protokolle",
+      "Metabolismus-Fingerprint & Foto-Analyse",
+      "Coach-Rollen & Laufpläne",
     ],
   },
   demo: {

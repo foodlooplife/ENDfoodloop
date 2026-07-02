@@ -45,7 +45,7 @@ import {
 } from "expo-file-system/legacy";
 import { GLView, type ExpoWebGLRenderingContext } from "expo-gl";
 import { Renderer } from "expo-three";
-import { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { useReducedMotion } from "react-native-reanimated";
@@ -62,6 +62,31 @@ import { useColors } from "@/hooks/useColors";
 import type { FaceMeshData } from "@/modules/ARFaceScan";
 
 export type { TwinBodyParams };
+
+// GLView on web (CanvasWrapper) can throw synchronously during render when no
+// WebGL context is available (e.g. headless browsers, blocked GPU). That throw
+// bypasses onContextCreate's try/catch entirely, so it must be caught by a
+// boundary — otherwise the whole screen crashes to the root error overlay.
+class GlErrorBoundary extends React.Component<
+  { onError: () => void; children: React.ReactNode },
+  { hasError: boolean }
+> {
+  state = { hasError: false };
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(err: unknown) {
+    console.warn("[DigitalTwinBody3D] GLView render failed, falling back:", err);
+    this.props.onError();
+  }
+
+  render() {
+    if (this.state.hasError) return null;
+    return this.props.children;
+  }
+}
 
 // Realistic neutral human base mesh (static, un-rigged) — see
 // assets/models/twin/LICENSE.md.
@@ -825,11 +850,13 @@ export function DigitalTwinBody3D({
             { height, backgroundColor: STAGE_HEX, borderColor: c.border },
           ]}
         >
-          <GLView
-            key={`${body?.heightCm ?? "-"}|${body?.weightKg ?? "-"}|${body?.bodyFatPct ?? "-"}|${body?.gender ?? "-"}|face:${faceMeshVersion}`}
-            style={StyleSheet.absoluteFill}
-            onContextCreate={onContextCreate}
-          />
+          <GlErrorBoundary onError={() => { cleanupGl(); setFailed(true); }}>
+            <GLView
+              key={`${body?.heightCm ?? "-"}|${body?.weightKg ?? "-"}|${body?.bodyFatPct ?? "-"}|${body?.gender ?? "-"}|face:${faceMeshVersion}`}
+              style={StyleSheet.absoluteFill}
+              onContextCreate={onContextCreate}
+            />
+          </GlErrorBoundary>
           {/* Loading indicator — shown while model loads */}
           {!ready ? (
             <View pointerEvents="none" style={styles.loading}>

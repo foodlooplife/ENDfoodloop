@@ -16,10 +16,17 @@ import { useEntitlement } from "@/hooks/useEntitlement";
 import {
   FEATURE_MATRIX,
   featuresForTier,
+  PRICE_CENTS,
   upgradeFeatures,
   type EntitlementTier,
   type FeatureDefinition,
 } from "@/lib/featureAccess";
+
+// Derive display prices from the single source of truth (lib/featureAccess.ts)
+// so this screen can never drift from the actual checkout prices again.
+function euro(cents: number): string {
+  return `€${(cents / 100).toFixed(2).replace(".", ",")}`;
+}
 
 const TIERS: {
   key: EntitlementTier;
@@ -41,7 +48,7 @@ const TIERS: {
   {
     key: "athlete",
     name: "Athlete",
-    price: "€11,99",
+    price: euro(PRICE_CENTS.athlete),
     priceNote: "pro Monat",
     tagline: "Für ambitionierte Performance",
     badge: "Empfohlen",
@@ -50,7 +57,7 @@ const TIERS: {
   {
     key: "longevity",
     name: "Longevity",
-    price: "€99",
+    price: euro(PRICE_CENTS.longevity),
     priceNote: "pro Monat",
     tagline: "Maximale Tiefe für ein langes Leben",
     badge: "Most Advanced",
@@ -96,7 +103,7 @@ const FAQS = [
   },
   {
     q: "Gibt es einen Probetest?",
-    a: "Ja. Neue Nutzer können Athlete 7 Tage lang kostenlos testen. Danach 11,99 € / Monat.",
+    a: "Ja. Neue Nutzer können Athlete 7 Tage lang kostenlos testen. Danach 9,99 € / Monat.",
   },
   {
     q: "Was ist der Demo-Account?",
