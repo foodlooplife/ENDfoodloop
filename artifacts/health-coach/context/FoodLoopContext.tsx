@@ -31,6 +31,7 @@ import {
 } from "@/lib/consentGates";
 import { applyActionsToDay } from "@/lib/feedbackLoop";
 import { applyRoutineCompletion, restorePillarRoutine } from "@/lib/pillarRoutine";
+import { migratePillarRoutines, migratePillarRoutineProgress } from "@/lib/routineMigration";
 import { buildDailyPlan, buildRecommendations } from "@/lib/recommendations";
 import { buildScoreSeries, computeScore } from "@/lib/scoreEngine";
 import { applySleepLogOverride } from "@/lib/sleepOverride";
@@ -1381,19 +1382,12 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           }
           // Key-presence guards so explicitly deleted routines survive a
           // reload. New keyed records win; legacy single-Fuel keys migrate.
-          if ("pillarRoutines" in p) {
-            setPillarRoutines(p.pillarRoutines ?? {});
-          } else if ("fuelRoutine" in p) {
-            setPillarRoutines(
-              p.fuelRoutine ? { fuel: { ...p.fuelRoutine, pillar: "fuel" } } : {},
-            );
-          }
-          if ("pillarRoutineProgress" in p) {
-            setPillarRoutineProgress(p.pillarRoutineProgress ?? {});
-          } else if ("fuelRoutineProgress" in p) {
-            setPillarRoutineProgress(
-              p.fuelRoutineProgress ? { fuel: p.fuelRoutineProgress } : {},
-            );
+          // (Pure logic in lib/routineMigration.ts, shared with the snapshot path.)
+          {
+            const migratedRoutines = migratePillarRoutines(p);
+            if (migratedRoutines !== undefined) setPillarRoutines(migratedRoutines);
+            const migratedProgress = migratePillarRoutineProgress(p);
+            if (migratedProgress !== undefined) setPillarRoutineProgress(migratedProgress);
           }
           // Curated defaults come fresh from code (so info texts / new
           // defaults always appear); persisted custom & shop entries are
@@ -3682,20 +3676,13 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       if (has("standardMeals")) setStandardMeals(parsed.standardMeals ?? demoStandardMeals);
       if (has("fuelIntakes")) setFuelIntakes(parsed.fuelIntakes ?? []);
       if (has("userSupplements")) setUserSupplements(parsed.userSupplements ?? []);
-      if (has("pillarRoutines")) {
-        setPillarRoutines(parsed.pillarRoutines ?? {});
-      } else if (has("fuelRoutine")) {
-        // Legacy snapshot: migrate the single Fuel routine into the keyed record.
-        setPillarRoutines(
-          parsed.fuelRoutine ? { fuel: { ...parsed.fuelRoutine, pillar: "fuel" } } : {},
-        );
-      }
-      if (has("pillarRoutineProgress")) {
-        setPillarRoutineProgress(parsed.pillarRoutineProgress ?? {});
-      } else if (has("fuelRoutineProgress")) {
-        setPillarRoutineProgress(
-          parsed.fuelRoutineProgress ? { fuel: parsed.fuelRoutineProgress } : {},
-        );
+      // Legacy snapshot: migrate single-Fuel keys into the keyed records.
+      // (Pure logic in lib/routineMigration.ts, shared with the hydrate path.)
+      {
+        const migratedRoutines = migratePillarRoutines(parsed);
+        if (migratedRoutines !== undefined) setPillarRoutines(migratedRoutines);
+        const migratedProgress = migratePillarRoutineProgress(parsed);
+        if (migratedProgress !== undefined) setPillarRoutineProgress(migratedProgress);
       }
       if (has("gutHealthQuickSources")) {
         const defaultIds = new Set(DEFAULT_GUT_HEALTH_SOURCES.map((d) => d.id));
