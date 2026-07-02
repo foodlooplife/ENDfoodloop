@@ -1627,6 +1627,7 @@ export function SupplementTracker({
     addUserSupplement,
     updateUserSupplement,
     removeUserSupplement,
+    restoreUserSupplement,
   } = useFoodLoop();
   const [formVisible, setFormVisible] = useState(false);
   const [editing, setEditing] = useState<CustomSupplement | null>(null);
@@ -1734,8 +1735,17 @@ export function SupplementTracker({
               onPress={() => {
                 tapFeedback();
                 if (menuFor) {
-                  removeUserSupplement(menuFor.id);
-                  showToast({ message: `${menuFor.name} entfernt`, icon: "trash-2" });
+                  const removed = menuFor;
+                  const index = userSupplements.findIndex((s) => s.id === removed.id);
+                  removeUserSupplement(removed.id);
+                  // Undo restores the EXACT same entry (same id) at its
+                  // original position; restore is idempotent, so a double-tap
+                  // on "Rückgängig" can't duplicate it.
+                  showToast({
+                    message: `${removed.name} entfernt`,
+                    icon: "trash-2",
+                    action: { label: "Rückgängig", onPress: () => restoreUserSupplement(removed, index) },
+                  });
                 }
                 setMenuFor(null);
               }}

@@ -19,8 +19,9 @@ import {
   removeStandardMealById,
   restoreMealFavorite,
   restoreStandardMeal,
+  restoreUserSupplement,
 } from "./standardMealUtils";
-import type { MealFavorite, StandardMeal } from "./types";
+import type { CustomSupplement, MealFavorite, StandardMeal } from "./types";
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -441,6 +442,83 @@ test("restoreMealFavorite: delete → restore round-trip leaves the list byte-id
   const roundTrip = restoreMealFavorite(
     original.filter((f) => f.id !== "fav-a"),
     a,
+  );
+  assert.deepEqual(roundTrip, original);
+});
+
+// ---------------------------------------------------------------------------
+// restoreUserSupplement — Undo after an accidental supplement removal
+// ---------------------------------------------------------------------------
+
+function makeSupplement(overrides: Partial<CustomSupplement> = {}): CustomSupplement {
+  return {
+    id: "supp-1",
+    name: "Kreatin",
+    targetAmount: 5,
+    unit: "g",
+    ...overrides,
+  };
+}
+
+test("restoreUserSupplement: restored supplement is the exact same object (id preserved)", () => {
+  const a = makeSupplement({ id: "supp-a" });
+  const b = makeSupplement({ id: "supp-b", name: "Magnesium", targetAmount: 400, unit: "mg" });
+
+  const afterDelete = [a, b].filter((s) => s.id !== "supp-a");
+  const restored = restoreUserSupplement(afterDelete, a, 0);
+  const found = restored.find((s) => s.id === "supp-a");
+  assert.ok(found, "restored supplement must be present again");
+  assert.equal(found, a, "must re-insert the identical object reference");
+});
+
+test("restoreUserSupplement: restores original position via captured index", () => {
+  const a = makeSupplement({ id: "supp-a" });
+  const b = makeSupplement({ id: "supp-b" });
+  const cSupp = makeSupplement({ id: "supp-c" });
+
+  const afterDelete = [a, b, cSupp].filter((s) => s.id !== "supp-b");
+  const restored = restoreUserSupplement(afterDelete, b, 1);
+  assert.deepEqual(
+    restored.map((s) => s.id),
+    ["supp-a", "supp-b", "supp-c"],
+    "restored supplement must reappear at its original position",
+  );
+});
+
+test("restoreUserSupplement: idempotent — double-tap on Undo cannot duplicate", () => {
+  const a = makeSupplement({ id: "supp-a" });
+  const once = restoreUserSupplement([], a, 0);
+  const twice = restoreUserSupplement(once, a, 0);
+  assert.equal(twice.length, 1);
+  assert.deepEqual(twice.map((s) => s.id), ["supp-a"]);
+});
+
+test("restoreUserSupplement: out-of-range index is clamped (list shrank meanwhile)", () => {
+  const a = makeSupplement({ id: "supp-a" });
+  const b = makeSupplement({ id: "supp-b" });
+  const restored = restoreUserSupplement([b], a, 5);
+  assert.deepEqual(restored.map((s) => s.id), ["supp-b", "supp-a"]);
+  const restoredNeg = restoreUserSupplement([b], a, -1);
+  assert.deepEqual(restoredNeg.map((s) => s.id), ["supp-a", "supp-b"]);
+});
+
+test("restoreUserSupplement: does not mutate the input array", () => {
+  const a = makeSupplement({ id: "supp-a" });
+  const b = makeSupplement({ id: "supp-b" });
+  const input = [b];
+  const result = restoreUserSupplement(input, a, 0);
+  assert.notEqual(result, input, "must return a new array reference");
+  assert.deepEqual(input.map((s) => s.id), ["supp-b"], "input stays untouched");
+});
+
+test("restoreUserSupplement: delete → restore round-trip leaves the list byte-identical", () => {
+  const a = makeSupplement({ id: "supp-a" });
+  const b = makeSupplement({ id: "supp-b" });
+  const original = [a, b];
+  const roundTrip = restoreUserSupplement(
+    original.filter((s) => s.id !== "supp-a"),
+    a,
+    0,
   );
   assert.deepEqual(roundTrip, original);
 });

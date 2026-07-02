@@ -5,7 +5,7 @@
  * environment.  The context delegates to these instead of inlining the logic.
  */
 
-import type { FoodLog, MealFavorite, StandardMeal } from "./types";
+import type { CustomSupplement, FoodLog, MealFavorite, StandardMeal } from "./types";
 
 /**
  * Apply a patch to one template inside a meals array.
@@ -81,6 +81,32 @@ export function restoreMealFavorite(
 ): MealFavorite[] {
   if (favorites.some((f) => f.id === favorite.id)) return [...favorites];
   return [...favorites, favorite].sort((a, b) => a.createdAt - b.createdAt);
+}
+
+/**
+ * Re-insert a previously removed supplement (Undo after delete from the stack).
+ *
+ * Mirrors restoreStandardMeal / restoreMealFavorite — same contracts:
+ *   - The returned array is a new reference; the original is not mutated.
+ *   - The supplement is restored EXACTLY as it was (same `id`, same object)
+ *     so nothing downstream changes — today's taken-state re-matches via
+ *     `FuelIntake.label === name` automatically.
+ *   - Idempotent: if a supplement with the same id already exists (double-tap
+ *     on "Rückgängig"), the array is returned with unchanged content.
+ *   - `CustomSupplement` has no `createdAt`, so the caller passes the original
+ *     `index` captured at removal time; the entry is re-inserted there
+ *     (clamped to the current list length) to restore its position.
+ */
+export function restoreUserSupplement(
+  supplements: CustomSupplement[],
+  supplement: CustomSupplement,
+  index: number,
+): CustomSupplement[] {
+  if (supplements.some((s) => s.id === supplement.id)) return [...supplements];
+  const next = [...supplements];
+  const at = Math.max(0, Math.min(index, next.length));
+  next.splice(at, 0, supplement);
+  return next;
 }
 
 /**

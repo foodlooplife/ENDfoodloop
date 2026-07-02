@@ -225,6 +225,7 @@ import {
   removeStandardMealById,
   restoreStandardMeal as restoreStandardMealById,
   restoreMealFavorite as restoreMealFavoriteById,
+  restoreUserSupplement as restoreUserSupplementById,
 } from "@/lib/standardMealUtils";
 import {
   computeLoopyBadgeCount,
@@ -395,6 +396,7 @@ interface FoodLoopState {
   addUserSupplement: (s: Omit<CustomSupplement, "id">) => void;
   updateUserSupplement: (id: string, patch: Partial<Omit<CustomSupplement, "id">>) => void;
   removeUserSupplement: (id: string) => void;
+  restoreUserSupplement: (supplement: CustomSupplement, index: number) => void;
   /** Save (create or replace) the single Fuel routine; resets day progress. */
   saveFuelRoutine: (routine: FuelRoutine) => void;
   deleteFuelRoutine: () => void;
@@ -1876,6 +1878,20 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     (id: string) => {
       setUserSupplements((prev) => {
         const next = prev.filter((s) => s.id !== id);
+        persist({ userSupplements: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  // Undo for a supplement deletion: re-inserts the EXACT same supplement
+  // (same id) at its original position. Idempotent — a double-tap on
+  // "Rückgängig" can't duplicate the entry.
+  const restoreUserSupplement = useCallback(
+    (supplement: CustomSupplement, index: number) => {
+      setUserSupplements((prev) => {
+        const next = restoreUserSupplementById(prev, supplement, index);
         persist({ userSupplements: next });
         return next;
       });
@@ -4010,6 +4026,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     addUserSupplement,
     updateUserSupplement,
     removeUserSupplement,
+    restoreUserSupplement,
     fuelRoutine,
     fuelRoutineProgress,
     saveFuelRoutine,
