@@ -182,7 +182,7 @@ import { computeActiveLoops, pillarLabel } from "@/lib/loopEngine";
 
 const VALID: PillarKey[] = ["recover", "move", "fuel", "mind"];
 
-type PillarView = "plan" | "track";
+type PillarView = "plan" | "track" | "insights";
 
 function uid() {
   return Math.random().toString(36).slice(2, 10);
@@ -202,9 +202,9 @@ export default function PillarDetailScreen() {
   const TABS = [
     { key: "uebersicht", label: "Übersicht" },
     { key: "plan", label: "Plan" },
-    // Fuel only: dedicated Einblicke (Insights) tab between Plan and Messen for
-    // all explanatory/analytical content (see Feature Assignment Notes at FuelFeatures).
-    ...(pk === "fuel" ? [{ key: "insights", label: "Einblicke" }] : []),
+    // Dedicated Einblicke (Insights) tab between Plan and Messen for all pillars —
+    // all explanatory/analytical content (see Feature Assignment Notes at each *Features component).
+    { key: "insights", label: "Einblicke" },
     { key: "track", label: "Messen" },
     { key: "library", label: "Bibliothek" },
     { key: "history", label: "Verlauf" },
@@ -368,8 +368,8 @@ export default function PillarDetailScreen() {
 
             {tab === "plan" && (
               <View style={{ gap: 12, marginTop: 16 }}>
-                {/* MOVED from Messen (Fuel only): loop suggestions propose future shop/booking actions → Plan */}
-                {pk === "fuel" && <LoopSuggestionCards pillarKey={pk} />}
+                {/* MOVED from Messen (all pillars): loop suggestions propose future shop/booking actions → Plan */}
+                <LoopSuggestionCards pillarKey={pk} />
                 <GuidedProtocols pk={pk} />
                 {pk === "recover" && <RecoverFeatures view="plan" today={today} history={history} recoverScore={pillar.score} />}
                 {pk === "move" && <MoveFeatures view="plan" today={today} history={history} recoverScore={score.pillars.recover.score} />}
@@ -386,16 +386,18 @@ export default function PillarDetailScreen() {
               </View>
             )}
 
-            {tab === "insights" && pk === "fuel" && (
+            {tab === "insights" && (
               <View style={{ gap: 12, marginTop: 16 }}>
-                <FuelFeatures view="insights" today={today} history={history} score={score} />
+                {pk === "recover" && <RecoverFeatures view="insights" today={today} history={history} recoverScore={pillar.score} />}
+                {pk === "move" && <MoveFeatures view="insights" today={today} history={history} recoverScore={score.pillars.recover.score} />}
+                {pk === "fuel" && <FuelFeatures view="insights" today={today} history={history} score={score} />}
+                {pk === "mind" && <MindFeatures view="insights" today={today} history={history} recoverScore={score.pillars.recover.score} />}
               </View>
             )}
 
             {tab === "track" && (
               <View style={{ gap: 12, marginTop: 16 }}>
-                {/* Fuel: LoopSuggestionCards MOVED to Plan (they propose future actions, not recording) */}
-                {pk !== "fuel" && <LoopSuggestionCards pillarKey={pk} />}
+                {/* LoopSuggestionCards MOVED to Plan for all pillars (they propose future actions, not recording) */}
                 {pk === "recover" && <RecoverFeatures view="track" today={today} history={history} recoverScore={pillar.score} />}
                 {pk === "move" && <MoveFeatures view="track" today={today} history={history} recoverScore={score.pillars.recover.score} />}
                 {pk === "fuel" && <FuelFeatures view="track" today={today} history={history} score={score} />}
@@ -456,9 +458,8 @@ export default function PillarDetailScreen() {
 
 // ============================================================
 // Score-Feedback-Kreislauf: loop suggestion cards.
-// Rendered at the top of the Track tab for Recover/Move/Mind; for Fuel they
-// live at the top of the Plan tab instead (they propose future shop/booking
-// actions — see Feature Assignment Notes at FuelFeatures).
+// Rendered at the top of the Plan tab for all pillars (they propose future
+// shop/booking actions — see Feature Assignment Notes at FuelFeatures).
 // ============================================================
 function LoopSuggestionCards({ pillarKey }: { pillarKey: PillarKey }) {
   const c = useColors();
@@ -611,6 +612,33 @@ function OverviewTab({
 // ============================================================
 // RECOVER features
 // ============================================================
+// Feature Assignment Notes — strict tab responsibility for the Recover pillar:
+//
+// Plan (future-oriented content only):
+//   - Protokoll-Player-CTA — starts the recommended recovery protocol.
+//   - Abend-Wind-Down — tonight's routine steps up to bedtime.
+//   - Smart-Alarm — tomorrow's recommended wake window.
+//   - Schlafroutine — consistency recommendation for upcoming nights.
+//   - Recovery mit Begleitung — future Connect sessions/partners.
+//   - Koffein-Timing — today's caffeine cutoff recommendation.
+//   - Biohacking-Bibliothek — recommended protocols to do next.
+//
+// Einblicke (explanatory & analytical content only, derived from existing data):
+//   - Schlaf & Readiness — MOVED from Messen: explains readiness from measured
+//     data (why, what's different, 14-day RHR corridor); analysis, not recording.
+//   - Feedback-Schleife — MOVED from Messen: explains the effect of the last
+//     completed protocol on tomorrow's score.
+//   - Schlafphasen-Analyse — MOVED from Messen: sleep-stage breakdown analysis.
+//   - Schlaf-Ursachenanalyse — MOVED from Messen: root-cause factor analysis.
+//   - HRV-Fingerabdruck — MOVED from Messen: HRV baseline-deviation analysis.
+//   - Verbindungen zu anderen Pillars — MOVED from Plan: explains cross-pillar
+//     correlations (sleep ↔ fuel/move); pure analysis.
+//
+// Messen / Track (recording actions only):
+//   - Recover has no manual recording actions in this component; the parent tab
+//     keeps the measured Metriken list.
+//
+// Bibliothek & Verlauf: unchanged.
 function RecoverFeatures({
   view,
   today,
@@ -642,12 +670,12 @@ function RecoverFeatures({
   const lastEffect = lastProto ? protocolEffectEstimate(lastProto) : undefined;
 
   const shades = { deep: c.g1, rem: c.g4, light: c.g6, awake: c.g7 };
-  const track = view === "track";
   const plan = view === "plan";
+  const insights = view === "insights";
 
   return (
     <>
-      {track && (
+      {insights && (
       <>
       <FeatureSection
         icon="sunrise"
@@ -765,6 +793,31 @@ function RecoverFeatures({
           </View>
         </LockedFeatureCard>
       </FeatureSection>
+
+      {/* MOVED from Plan: explains cross-pillar correlations — analysis, not planning */}
+      <FeatureSection icon="link" title="Verbindungen zu anderen Pillars" summary="Schlaf hängt an Ernährung & Belastung.">
+        <View style={{ gap: 10 }}>
+          {links.map((l) => (
+            <Pressable
+              key={l.id}
+              onPress={() => {
+                tapFeedback();
+                router.push(l.route as any);
+              }}
+              style={({ pressed }) => [styles.linkRow, { borderColor: c.border, opacity: pressed ? 0.7 : 1 }]}
+            >
+              <View style={{ flex: 1 }}>
+                <View style={styles.rowStart}>
+                  <Text style={[styles.zoneLabel, { color: c.ink }]}>{l.title}</Text>
+                  <StatusPill label={l.pillar === "fuel" ? "Fuel" : "Move"} tone={l.tone} />
+                </View>
+                <Text style={[styles.protoDetail, { color: c.secondary }]}>{l.detail}</Text>
+              </View>
+              <Feather name="chevron-right" size={18} color={c.tertiary} />
+            </Pressable>
+          ))}
+        </View>
+      </FeatureSection>
       </>
       )}
 
@@ -829,30 +882,6 @@ function RecoverFeatures({
 
       <FeatureSection icon="repeat" title="Schlafroutine" summary="Konsistente Zeiten stabilisieren den Rhythmus.">
         <Callout emphasis icon="target" text={wind.routineNote} />
-      </FeatureSection>
-
-      <FeatureSection icon="link" title="Verbindungen zu anderen Pillars" summary="Schlaf hängt an Ernährung & Belastung.">
-        <View style={{ gap: 10 }}>
-          {links.map((l) => (
-            <Pressable
-              key={l.id}
-              onPress={() => {
-                tapFeedback();
-                router.push(l.route as any);
-              }}
-              style={({ pressed }) => [styles.linkRow, { borderColor: c.border, opacity: pressed ? 0.7 : 1 }]}
-            >
-              <View style={{ flex: 1 }}>
-                <View style={styles.rowStart}>
-                  <Text style={[styles.zoneLabel, { color: c.ink }]}>{l.title}</Text>
-                  <StatusPill label={l.pillar === "fuel" ? "Fuel" : "Move"} tone={l.tone} />
-                </View>
-                <Text style={[styles.protoDetail, { color: c.secondary }]}>{l.detail}</Text>
-              </View>
-              <Feather name="chevron-right" size={18} color={c.tertiary} />
-            </Pressable>
-          ))}
-        </View>
       </FeatureSection>
 
       <FeatureSection icon="users" title="Recovery mit Begleitung" summary="Passende Recovery-Sessions & Partner in Connect.">
@@ -936,6 +965,35 @@ function addDaysIso(iso: string, n: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+// Feature Assignment Notes — strict tab responsibility for the Move pillar:
+//
+// Plan (future-oriented content only):
+//   - Lauf-Dashboard — today's/upcoming adapted workout + goal setup CTA.
+//   - Wochenplan — this week's planned running sessions.
+//   - Trainingsarten — pick & start a session type.
+//   - Periodisierung — upcoming training phases.
+//   - Krafttraining — workout builder / templates to start.
+//   - Trainings-Kalibrierung — today's recommended load cap.
+//   - Herzfrequenz-Zonen — target zones for upcoming sessions.
+//   - Mobility-Routine — recommended routine to do next.
+//
+// Einblicke (explanatory & analytical content only, derived from existing data):
+//   - Leistungsmodell — MOVED from Plan: explains modelled fitness (VDOT/FTP/
+//     1RM zones) from logged history; analysis, not planning.
+//   - Pillar-Verbindungen — MOVED from Plan: explains cross-pillar effects.
+//   - Lauf-Statistik — MOVED from Messen: PBs, streaks, pace trends, HF zones —
+//     analysis of already-logged runs.
+//   - Lauf-Verletzungsrisiko — MOVED from Messen: risk analysis.
+//   - Kraft-Fortschritt — MOVED from Messen: PR/1RM & volume analysis.
+//   - Belastungssteuerung (ACWR) — MOVED from Messen: load-ratio analysis.
+//   - Allgemeines Verletzungsrisiko — MOVED from Messen: risk analysis.
+//   - VO₂max & Fitnessalter — MOVED from Messen: derived fitness analysis.
+//
+// Messen / Track (recording actions only):
+//   - Runs & strength sets are recorded in the Workout-Player screens; the
+//     parent tab keeps the measured Metriken list.
+//
+// Bibliothek & Verlauf: unchanged.
 function MoveFeatures({
   view,
   today,
@@ -976,8 +1034,8 @@ function MoveFeatures({
   const zones = hrZones(today, recoverScore);
   const fit = fitnessEstimate(today, history);
   const mob = mobilityRoutine(today);
-  const track = view === "track";
   const plan = view === "plan";
+  const insights = view === "insights";
 
   // --- Running goal sheet state ---
   const [showGoalSheet, setShowGoalSheet] = useState(false);
@@ -1703,7 +1761,8 @@ function MoveFeatures({
           SPORT-SPECIFIC PERFORMANCE MODEL
           ================================================================ */}
 
-      {plan && moveGoal && periodizedPlan && (() => {
+      {/* MOVED from Plan: modelled fitness analysis → Einblicke */}
+      {insights && moveGoal && periodizedPlan && (() => {
         const perf = periodizedPlan.performanceModel;
         return (
           <FeatureSection
@@ -1957,7 +2016,8 @@ function MoveFeatures({
       )}
 
       {/* ---- Cross-Pillar-Links (Laufen) ---- */}
-      {plan && (
+      {/* MOVED from Plan: cross-pillar effect analysis → Einblicke */}
+      {insights && (
       <FeatureSection icon="link" title="Pillar-Verbindungen" tag="LAUFEN" summary="Wie Laufen auf Recover, Fuel und Mind wirkt">
         <Text style={[styles.bodyText, { color: c.secondary, marginBottom: 10 }]}>
           Laufen ist der stärkste Hebel für deinen gesamten Biological Score — hier siehst du die direkten Wirkpfade.
@@ -2056,7 +2116,8 @@ function MoveFeatures({
           ================================================================ */}
 
       {/* ---- Lauf-Statistik (erweitert mit RunActivity-Daten) ---- */}
-      {track && (
+      {/* MOVED from Messen: analysis of logged runs → Einblicke */}
+      {insights && (
       <FeatureSection icon="activity" title="Lauf-Statistik" tag="LÄUFE" summary={`${dashboard.weekKm} km diese Woche · ${dashboard.totalKm} km gesamt`} defaultOpen>
         <StatGrid
           items={[
@@ -2199,7 +2260,7 @@ function MoveFeatures({
       )}
 
       {/* ---- Lauf-Verletzungsrisiko (Running-specific) ---- */}
-      {track && (
+      {insights && (
       <FeatureSection icon="alert-triangle" title="Lauf-Verletzungsrisiko" tag="LAUFEN" summary={runInjuryRisk.note} featureKey="move_injury_risk">
         <LockedFeatureCard featureKey="move_injury_risk" minHeight={120}>
           <View style={styles.rowBetween}>
@@ -2213,7 +2274,7 @@ function MoveFeatures({
       )}
 
       {/* ---- Kraft-Fortschritt ---- */}
-      {track && (
+      {insights && (
       <FeatureSection icon="bar-chart" title="Kraft-Fortschritt" tag="PR · 1RM" summary={prs.length ? `${prs.length} Übungen mit Bestwerten` : "Noch keine Kraftwerte geloggt"}>
         {prs.length ? (
           <>
@@ -2252,7 +2313,7 @@ function MoveFeatures({
       )}
 
       {/* ---- Belastungssteuerung ACWR ---- */}
-      {track && (
+      {insights && (
       <FeatureSection icon="trending-up" title="Belastungssteuerung" tag="ACWR" summary={load.note} defaultOpen>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginBottom: 6 }}>
           <Text style={[styles.captionText, { color: c.tertiary }]}>ACWR (Akut-/Chronik-Belastungsverhältnis)</Text>
@@ -2273,7 +2334,7 @@ function MoveFeatures({
       )}
 
       {/* ---- Allgemeines Verletzungsrisiko ---- */}
-      {track && (
+      {insights && (
       <FeatureSection icon="shield" title="Allgemeines Verletzungsrisiko" summary={risk.note} featureKey="move_injury_risk">
         <LockedFeatureCard featureKey="move_injury_risk" minHeight={120}>
           <View style={styles.rowBetween}>
@@ -2287,7 +2348,7 @@ function MoveFeatures({
       )}
 
       {/* ---- VO₂max & Fitnessalter ---- */}
-      {track && (
+      {insights && (
       <FeatureSection icon="award" title="VO₂max & Fitnessalter" summary={fit.note}>
         <StatGrid
           items={[
@@ -4694,6 +4755,30 @@ function CustomMealForm({
 // ============================================================
 // MIND features
 // ============================================================
+// Feature Assignment Notes — strict tab responsibility for the Mind pillar:
+//
+// Plan (future-oriented content only):
+//   - MindNextActionCard — the next recommended mental action.
+//   - Interventions-Matcher — ranked protocols to do next.
+//   - Resilienz-Aufbauprogramm — 12-week program (start/continue).
+//   - Atem-Player — breathing sessions to start.
+//   - Fokus & Planung — deep-work / walk / NSDR tools to start.
+//   - JournalPrompt — guided reflection to do now.
+//
+// Einblicke (explanatory & analytical content only, derived from existing data):
+//   - Überlastungs-Trend — MOVED from Messen: 14-day mental-load analysis.
+//   - Kognitive Tagesprognose — MOVED from Messen: modelled focus curve.
+//   - Burnout-Früherkennung — MOVED from Messen: risk-driver analysis.
+//   - Stimmungs-Biomarker-Korrelation — MOVED from Messen: correlation analysis
+//     (the duplicate "Stimmungs-Korrelation" summary card in Plan was removed —
+//     the full analysis lives here).
+//   - Dopamin-Balance — MOVED from Plan: state analysis from today's signals.
+//
+// Messen / Track (recording actions + today's check-in feedback only):
+//   - Mentales Tracking — today's check-in values (stress/mood/focus/energy)
+//     with a pointer to the daily check-in as the recording surface.
+//
+// Bibliothek & Verlauf: unchanged.
 function MindFeatures({
   view,
   today,
@@ -4724,6 +4809,7 @@ function MindFeatures({
   );
   const track = view === "track";
   const plan = view === "plan";
+  const insights = view === "insights";
 
   return (
     <>
@@ -4763,7 +4849,12 @@ function MindFeatures({
           text="Werte stammen aus deinem täglichen Check-in — aktualisiere sie dort, um den Score live zu bewegen."
         />
       </FeatureSection>
+      </>
+      )}
 
+      {/* ── EINBLICKE (analytical content MOVED from Messen/Plan) ── */}
+      {insights && (
+      <>
       <FeatureSection icon="activity" title="Überlastungs-Trend" summary={mt.note} defaultOpen>
         <View style={styles.rowBetween}>
           <Text style={[styles.bigPct, { color: c.ink }]}>{mt.overloadToday}%</Text>
@@ -4805,7 +4896,7 @@ function MindFeatures({
         </LockedFeatureCard>
       </FeatureSection>
 
-      {/* Mood-Biomarker-Korrelation — Track tab */}
+      {/* Mood-Biomarker-Korrelation — Einblicke */}
       <FeatureSection
         icon="bar-chart-2"
         title="Stimmungs-Biomarker-Korrelation"
@@ -4851,6 +4942,20 @@ function MindFeatures({
           )}
         </LockedFeatureCard>
       </FeatureSection>
+
+      {/* MOVED from Plan: dopamine state analysis from today's signals */}
+      <FeatureSection icon="battery" title="Dopamin-Balance" summary={`Zustand: ${dop.level}`} featureKey="mind_dopamine_state">
+        <LockedFeatureCard featureKey="mind_dopamine_state" minHeight={140}>
+          <View style={styles.rowBetween}>
+            <Text style={[styles.bigPct, { color: c.ink }]}>{dop.pct}</Text>
+            <StatusPill label={dop.level} tone={dop.level === "ausgeglichen" ? "good" : "warn"} />
+          </View>
+          <RangeMeter value={dop.pct} />
+          <BulletList items={dop.signals} />
+          <Text style={[styles.captionText, { color: c.secondary, marginTop: 4 }]}>Protokoll:</Text>
+          <BulletList items={dop.protocol} ordered />
+        </LockedFeatureCard>
+      </FeatureSection>
       </>
       )}
 
@@ -4891,33 +4996,8 @@ function MindFeatures({
         </LockedFeatureCard>
       </FeatureSection>
 
-      {/* Mood-Biomarker-Korrelation — Plan tab summary */}
-      <FeatureSection
-        icon="bar-chart-2"
-        title="Stimmungs-Korrelation"
-        summary={moodCorr.status === "ok" && moodCorr.topFactor ? `Stärkster Einfluss: ${moodCorr.topFactor.label}` : "Biomarker-Analyse"}
-        featureKey="mind_mood_correlation"
-      >
-        <LockedFeatureCard featureKey="mind_mood_correlation" minHeight={80}>
-          {moodCorr.status === "insufficient" ? (
-            <>
-              <Callout icon="clock" text={`Noch ${moodCorr.minDaysRequired - moodCorr.daysAnalyzed} Tage Check-in nötig für die Stimmungs-Biomarker-Analyse.`} />
-              <ProgressBar value={Math.round((moodCorr.daysAnalyzed / moodCorr.minDaysRequired) * 100)} color={c.ink} />
-            </>
-          ) : moodCorr.topFactor ? (
-            <>
-              <Callout icon="trending-up" text={moodCorr.topFactor.insight} />
-              {moodCorr.factors.slice(1, 3).map((f) => (
-                <Text key={f.key} style={[styles.correlInsight, { color: c.secondary, marginTop: 4 }]}>
-                  {f.direction === "positive" ? "↑" : "↓"} {f.label}: {f.insight.split("—")[0].trim()}
-                </Text>
-              ))}
-            </>
-          ) : (
-            <Callout icon="info" text={moodCorr.summary} />
-          )}
-        </LockedFeatureCard>
-      </FeatureSection>
+      {/* "Stimmungs-Korrelation" summary REMOVED from Plan — the full
+          Stimmungs-Biomarker-Korrelation analysis lives in Einblicke. */}
 
       <FeatureSection
         icon="wind"
@@ -4975,19 +5055,6 @@ function MindFeatures({
       </FeatureSection>
 
       <JournalPrompt today={today} />
-
-      <FeatureSection icon="battery" title="Dopamin-Balance" summary={`Zustand: ${dop.level}`} featureKey="mind_dopamine_state">
-        <LockedFeatureCard featureKey="mind_dopamine_state" minHeight={140}>
-          <View style={styles.rowBetween}>
-            <Text style={[styles.bigPct, { color: c.ink }]}>{dop.pct}</Text>
-            <StatusPill label={dop.level} tone={dop.level === "ausgeglichen" ? "good" : "warn"} />
-          </View>
-          <RangeMeter value={dop.pct} />
-          <BulletList items={dop.signals} />
-          <Text style={[styles.captionText, { color: c.secondary, marginTop: 4 }]}>Protokoll:</Text>
-          <BulletList items={dop.protocol} ordered />
-        </LockedFeatureCard>
-      </FeatureSection>
       </>
       )}
     </>
