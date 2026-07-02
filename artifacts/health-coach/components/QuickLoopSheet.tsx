@@ -23,6 +23,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BlurView } from "expo-blur";
 
 import { tapFeedback, withAlpha } from "@/components/ui";
+import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 
 const AnimatedBlurView = Animated.createAnimatedComponent(BlurView);
@@ -80,6 +81,17 @@ export function QuickLoopSheet({ visible, onClose, onNavigate }: Props) {
   const c = useColors();
   const reduce = useReducedMotion();
   const insets = useSafeAreaInsets();
+  const { userSupplements, fuelIntakes, addFuelIntake, removeFuelIntake, today } = useFoodLoop();
+
+  // Personal supplement quick chips (only when the user defined an own stack):
+  // one tap logs the full daily dose without leaving the sheet; tapping again
+  // removes today's entry. Date-gated via today.date = automatic daily reset.
+  const todaysSupps = fuelIntakes.filter(
+    (i) => i.date === today.date && i.kind === "supplement",
+  );
+  const suppAmount = userSupplements.length
+    ? Math.round((1 / userSupplements.length) * 100) / 100
+    : 1;
 
   const translateY = useSharedValue(600);
   const backdropOpacity = useSharedValue(0);
@@ -221,6 +233,42 @@ export function QuickLoopSheet({ visible, onClose, onNavigate }: Props) {
                     <Feather name="chevron-right" size={16} color={c.g6} />
                   </Pressable>
                 ))}
+                {group.group === "Gesundheit" && userSupplements.length ? (
+                  <View style={styles.suppChipWrap}>
+                    {userSupplements.map((s) => {
+                      const entry = todaysSupps.find((i) => i.label === s.name);
+                      const taken = Boolean(entry);
+                      return (
+                        <Pressable
+                          key={s.id}
+                          onPress={() => {
+                            tapFeedback();
+                            if (entry) removeFuelIntake(entry.id);
+                            else addFuelIntake({ kind: "supplement", label: s.name, amount: suppAmount });
+                          }}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${s.name} ${taken ? "als nicht genommen markieren" : "als genommen loggen"}`}
+                          style={({ pressed }) => [
+                            styles.suppChip,
+                            {
+                              borderColor: taken ? c.ink : c.border,
+                              backgroundColor: taken ? c.ink : withAlpha(c.ink, 0.04),
+                            },
+                            pressed && { opacity: 0.75 },
+                          ]}
+                        >
+                          {taken ? <Feather name="check" size={13} color={c.primaryForeground} /> : null}
+                          <Text
+                            style={[styles.suppChipLabel, { color: taken ? c.primaryForeground : c.ink }]}
+                            numberOfLines={1}
+                          >
+                            {s.name}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                ) : null}
               </View>
             ))}
           </ScrollView>
@@ -324,6 +372,29 @@ const styles = StyleSheet.create({
     flex: 1,
     fontFamily: "Inter_500Medium",
     fontSize: 15,
+    letterSpacing: -0.1,
+  },
+  suppChipWrap: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    paddingHorizontal: 20,
+    paddingTop: 4,
+    paddingBottom: 10,
+  },
+  suppChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    maxWidth: "100%",
+  },
+  suppChipLabel: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 13,
     letterSpacing: -0.1,
   },
   fab: {

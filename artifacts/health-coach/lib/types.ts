@@ -176,6 +176,26 @@ export interface ActivityProfile {
   fitnessSelf: number; // 1-5 self-assessment
 }
 
+/** Allowed dose units for a user-defined supplement goal. */
+export type SupplementUnit = "g" | "mg" | "ml" | "IU" | "Kapsel";
+
+/**
+ * A user-defined daily supplement goal (e.g. „Kreatin Monohydrat – 2 g/Tag").
+ * One tap in the Supplement-Protokoll = full daily dose taken (no intra-day
+ * splitting). The daily reset is date-based: taken-state derives from TODAY's
+ * `FuelIntake` entries (`kind === "supplement"`, matched by `label === name`),
+ * so yesterday's checkmarks never appear today.
+ */
+export interface CustomSupplement {
+  id: string;
+  name: string;
+  /** Daily target amount in `unit` (display only — one tap = full dose). */
+  targetAmount: number;
+  unit: SupplementUnit;
+  /** Optional free-text timing, e.g. "morgens" or "zum Training". */
+  timing?: string;
+}
+
 export interface NutritionProfile {
   dietType: string;
   mealsPerDay: number;
@@ -190,7 +210,14 @@ export interface NutritionProfile {
   calorieTarget: number;
   preferences: string[];
   noGos: string[];
+  /**
+   * Legacy free-text supplement names from onboarding. Migrated once at
+   * hydration into `userSupplements` (context state) via
+   * `migrateSupplementStrings` when no persisted stack exists yet.
+   */
   supplements: string[];
+  /** Structured user supplement stack (successor of `supplements`). */
+  customSupplements?: CustomSupplement[];
   cookingTime: "wenig" | "mittel" | "viel";
 }
 

@@ -44,12 +44,16 @@ type TestStorePricesResponse = {
   prices: { amount_micros: number; currency: string }[];
 };
 
+type SubscriptionDuration = NonNullable<
+  NonNullable<CreateProductData["body"]["subscription"]>["duration"]
+>;
+
 interface TierConfig {
   productIdentifier: string;
   playStoreIdentifier: string;
   displayName: string;
   userFacingTitle: string;
-  duration: string;
+  duration: SubscriptionDuration;
   packageIdentifier: string;
   packageDisplayName: string;
   prices: { amount_micros: number; currency: string }[];
@@ -177,7 +181,7 @@ async function seedRevenueCat() {
     productIdentifier: string,
     displayName: string,
     userFacingTitle: string,
-    duration: string,
+    duration: SubscriptionDuration,
     isTestStore: boolean,
   ): Promise<Product> => {
     const existing = existingProducts.items?.find(

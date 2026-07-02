@@ -102,7 +102,7 @@ import type {
 import { styles } from "./pillarStyles";
 import { addDaysIso } from "./pillarUtils";
 import { LoopSuggestionCards, HistoryTab } from "./HistoryComponents";
-import { FuelFeatures, PhotoBarcodeLogger, FoodSearchAdd, NutritionGoalsSheet, FavoriteTweakSheet } from "./FuelFeatures";
+import { FuelFeatures, PhotoBarcodeLogger, FoodSearchAdd, NutritionGoalsSheet, FavoriteTweakSheet, SupplementTracker } from "./FuelFeatures";
 
 type PillarView = "plan" | "track" | "insights";
 
@@ -1784,60 +1784,6 @@ function CaffeineTracker({ today, recoverScore }: { today: DayMetrics; recoverSc
           <Callout icon="moon" text={`Koffein wirkt auf Recover, nicht direkt auf den Fuel-Score. Letzte Tasse bis ${caf.cutoff} Uhr für ungestörten Tiefschlaf.`} />
         </View>
       ) : null}
-    </FeatureSection>
-  );
-}
-
-function SupplementTracker({
-  today,
-  supps,
-}: {
-  today: DayMetrics;
-  supps: { name: string; timing: string }[];
-}) {
-  const c = useColors();
-  const { fuelIntakes, addFuelIntake, removeFuelIntake } = useFoodLoop();
-  const todays = fuelIntakes.filter((i) => i.date === today.date && i.kind === "supplement");
-  const stack = supps.length
-    ? supps.map((s) => s.name)
-    : ["Vitamin D3 + K2", "Omega-3", "Magnesium"];
-  const perItem = Math.round((1 / stack.length) * 100) / 100;
-  const takenNames = new Set(todays.map((i) => i.label));
-  const pct = Math.min(100, Math.round(today.supplementAdherence * 100));
-
-  return (
-    <FeatureSection
-      icon="check-circle"
-      title="Supplement-Protokoll"
-      tag="LIVE"
-      summary={`${takenNames.size}/${stack.length} genommen · Adhärenz ${pct}%`}
-    >
-      <View style={{ marginBottom: 12 }}>
-        <ProgressBar value={pct} color={c.g1} />
-      </View>
-      <View style={{ gap: 8 }}>
-        {stack.map((name) => {
-          const taken = takenNames.has(name);
-          const entry = todays.find((i) => i.label === name);
-          return (
-            <Pressable
-              key={name}
-              onPress={() => {
-                tapFeedback();
-                if (taken && entry) removeFuelIntake(entry.id);
-                else addFuelIntake({ kind: "supplement", label: name, amount: perItem });
-              }}
-              style={({ pressed }) => [styles.suppRow, { borderColor: taken ? c.ink : c.border, backgroundColor: taken ? c.surfaceSunken : "transparent", opacity: pressed ? 0.7 : 1 }]}
-            >
-              <View style={[styles.checkbox, { borderColor: taken ? c.ink : c.borderStrong, backgroundColor: taken ? c.ink : "transparent" }]}>
-                {taken ? <Feather name="check" size={12} color="#fff" /> : null}
-              </View>
-              <Text style={[styles.suppName, { color: c.ink }]}>{name}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
-      <Text style={[styles.captionText, { color: c.tertiary }]}>Abhaken erhöht die Supplement-Adhärenz und damit den Fuel-Score live.</Text>
     </FeatureSection>
   );
 }

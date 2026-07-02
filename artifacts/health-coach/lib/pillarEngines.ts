@@ -7,7 +7,7 @@
 // The Biological Score in scoreEngine.ts remains the single source of truth;
 // these engines never change it, they interpret it.
 
-import { DayMetrics, FuelIntake, Protocol, Trip } from "./types";
+import { CustomSupplement, DayMetrics, FuelIntake, Protocol, Trip } from "./types";
 
 // ---------- math + deterministic helpers ----------
 export function clamp(v: number, min = 0, max = 100) {
@@ -1292,6 +1292,55 @@ export function supplementIntelligence(
     });
   }
   return recs.sort((a, b) => b.priority - a.priority).slice(0, 5);
+}
+
+// ---------- Persönliches Supplement-Protokoll ------------------------------
+//
+// When the user has defined an own stack (CustomSupplement[]), the daily
+// supplement adherence is computed EXCLUSIVELY from that stack:
+//   adherence = (# stack items taken today) / (stack size)
+// "Taken today" derives from FuelIntake entries with kind === "supplement"
+// whose `label` equals the supplement's `name` AND whose `date` equals today.
+// The date filter IS the daily reset: on a new calendar day no entry matches,
+// so every checkbox starts unchecked — yesterday's intakes never carry over.
+// Without an own stack the function returns null and the caller keeps the
+// existing AI-recommendation / additive adherence path unchanged.
+
+/**
+ * Pure adherence from the user's own supplement stack, or null when no stack
+ * is defined (fallback to the AI-recommended path).
+ */
+export function customSupplementAdherence(
+  stack: CustomSupplement[],
+  intakes: FuelIntake[],
+  todayDate: string,
+): number | null {
+  if (!stack.length) return null;
+  const takenLabels = new Set(
+    intakes
+      .filter((i) => i.date === todayDate && i.kind === "supplement")
+      .map((i) => i.label),
+  );
+  const taken = stack.filter((s) => takenLabels.has(s.name)).length;
+  return clamp(taken / stack.length, 0, 1);
+}
+
+/**
+ * One-time hydration migration: legacy free-text supplement names (the old
+ * `NutritionProfile.supplements: string[]`) become structured goals with a
+ * neutral default dose of 1 Kapsel/Tag. Deterministic ids so repeated
+ * migrations of the same list yield identical entries.
+ */
+export function migrateSupplementStrings(names: string[] | undefined): CustomSupplement[] {
+  return (names ?? [])
+    .map((n) => n.trim())
+    .filter((n) => n.length > 0)
+    .map((name, idx) => ({
+      id: `migrated-supp-${idx}-${name.toLowerCase().replace(/[^a-z0-9äöüß]+/gi, "-")}`,
+      name,
+      targetAmount: 1,
+      unit: "Kapsel" as const,
+    }));
 }
 
 export interface MealSlot {

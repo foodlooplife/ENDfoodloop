@@ -54,8 +54,10 @@ import {
   interventionsMatcher,
   moodCorrelation,
   buildResilienzProgram,
+  customSupplementAdherence,
+  migrateSupplementStrings,
 } from "./pillarEngines";
-import type { FuelIntake, Protocol, Trip } from "./types";
+import type { CustomSupplement, FuelIntake, Protocol, Trip } from "./types";
 import { PROTOCOL_LIBRARY } from "./data/protocols";
 import type { ScoreResult, PillarResult } from "@workspace/score-engine";
 import { generateCoachResponse } from "./coach";
@@ -1038,4 +1040,99 @@ test("buildResilienzProgram: score is unaffected (does not call computeScore)", 
   const hist = histWithLoads(Array.from({ length: 20 }, () => 80));
   const result = buildResilienzProgram("2026-06-08", hist) as unknown as Record<string, unknown>;
   assert.ok(!("score" in result), "buildResilienzProgram must not return a score field");
+});
+
+// ============================================================
+// customSupplementAdherence — personal supplement stack
+// ============================================================
+
+const SUPP_TODAY = "2026-07-02";
+
+function mkSupp(id: string, name: string): CustomSupplement {
+  return { id, name, targetAmount: 1, unit: "Kapsel" };
+}
+
+function mkSuppIntake(over: Partial<FuelIntake>): FuelIntake {
+  return {
+    id: over.id ?? `fi-${Math.random().toString(36).slice(2)}`,
+    date: SUPP_TODAY,
+    kind: "supplement",
+    label: "X",
+    amount: 0.5,
+    at: 0,
+    ...over,
+  } as FuelIntake;
+}
+
+test("customSupplementAdherence: empty stack returns null (fallback path)", () => {
+  assert.equal(customSupplementAdherence([], [], SUPP_TODAY), null);
+  assert.equal(
+    customSupplementAdherence([], [mkSuppIntake({ label: "Magnesium" })], SUPP_TODAY),
+    null,
+  );
+});
+
+test("customSupplementAdherence: adherence = taken/total from own stack", () => {
+  const stack = [mkSupp("a", "Kreatin"), mkSupp("b", "Magnesium"), mkSupp("c", "Omega-3"), mkSupp("d", "Zink")];
+  const intakes = [
+    mkSuppIntake({ label: "Kreatin" }),
+    mkSuppIntake({ label: "Magnesium" }),
+  ];
+  assert.equal(customSupplementAdherence(stack, intakes, SUPP_TODAY), 0.5);
+  // All taken → 1, none taken → 0
+  const all = stack.map((s) => mkSuppIntake({ label: s.name }));
+  assert.equal(customSupplementAdherence(stack, all, SUPP_TODAY), 1);
+  assert.equal(customSupplementAdherence(stack, [], SUPP_TODAY), 0);
+});
+
+test("customSupplementAdherence: daily reset — yesterday's intakes never count", () => {
+  const stack = [mkSupp("a", "Kreatin"), mkSupp("b", "Magnesium")];
+  const intakes = [
+    mkSuppIntake({ label: "Kreatin", date: "2026-07-01" }),
+    mkSuppIntake({ label: "Magnesium", date: "2026-07-01" }),
+  ];
+  assert.equal(customSupplementAdherence(stack, intakes, SUPP_TODAY), 0);
+});
+
+test("customSupplementAdherence: unknown labels and non-supplement kinds are ignored", () => {
+  const stack = [mkSupp("a", "Kreatin"), mkSupp("b", "Magnesium")];
+  const intakes = [
+    mkSuppIntake({ label: "Vitamin C" }), // not in stack
+    mkSuppIntake({ label: "Kreatin", kind: "hydration" }), // wrong kind
+    mkSuppIntake({ label: "Kreatin" }), // counts
+    mkSuppIntake({ label: "Kreatin" }), // duplicate — still one stack item
+  ];
+  assert.equal(customSupplementAdherence(stack, intakes, SUPP_TODAY), 0.5);
+});
+
+test("customSupplementAdherence: result is always clamped to 0..1", () => {
+  const stack = [mkSupp("a", "Kreatin")];
+  const intakes = [mkSuppIntake({ label: "Kreatin" }), mkSuppIntake({ label: "Kreatin" })];
+  const v = customSupplementAdherence(stack, intakes, SUPP_TODAY);
+  assert.ok(v !== null && v >= 0 && v <= 1);
+});
+
+// ============================================================
+// migrateSupplementStrings — legacy free-text migration
+// ============================================================
+
+test("migrateSupplementStrings: deterministic ids, default 1 Kapsel", () => {
+  const a = migrateSupplementStrings(["Vitamin D3", "Omega-3"]);
+  const b = migrateSupplementStrings(["Vitamin D3", "Omega-3"]);
+  assert.deepEqual(a, b, "same input must yield byte-identical migration");
+  assert.equal(a.length, 2);
+  for (const s of a) {
+    assert.equal(s.targetAmount, 1);
+    assert.equal(s.unit, "Kapsel");
+    assert.ok(s.id.startsWith("migrated-supp-"));
+  }
+  assert.notEqual(a[0]!.id, a[1]!.id);
+});
+
+test("migrateSupplementStrings: trims, drops empties, handles undefined", () => {
+  assert.deepEqual(migrateSupplementStrings(undefined), []);
+  assert.deepEqual(migrateSupplementStrings([]), []);
+  const out = migrateSupplementStrings(["  Magnesium  ", "", "   "]);
+  assert.equal(out.length, 1);
+  assert.equal(out[0]!.name, "Magnesium");
 });

@@ -80,12 +80,14 @@ import { plannedTrainingForDate } from "@/lib/periodizationEngine";
 import type { PlannedTrainingDay } from "@/lib/periodizationEngine";
 import { foodProvider } from "@/lib/providers";
 import type {
+  CustomSupplement,
   DayMetrics,
   FoodLog,
   HealthProfile,
   MealFavorite,
   PillarKey,
   ScoreResult,
+  SupplementUnit,
 } from "@/lib/types";
 import { styles } from "./pillarStyles";
 import { addDaysIso } from "./pillarUtils";
@@ -1430,7 +1432,177 @@ function CaffeineTracker({ today, recoverScore }: { today: DayMetrics; recoverSc
   );
 }
 
-function SupplementTracker({
+// ============================================================
+// SupplementTracker — Supplement-Protokoll with a personal stack.
+// When the user has defined own supplements (userSupplements), the checklist
+// shows THEIR stack (name + Tagesziel + optionales Timing) and the adherence
+// is taken/total — computed centrally in FoodLoopContext via
+// customSupplementAdherence, date-gated so it resets automatically at
+// midnight. Without an own stack the AI recommendations (or generic defaults)
+// remain the checklist. Long-press on an own supplement opens Bearbeiten/
+// Löschen; the "+"-row opens the add sheet. One tap = full daily dose.
+// ============================================================
+
+const SUPPLEMENT_UNITS: SupplementUnit[] = ["g", "mg", "ml", "IU", "Kapsel"];
+
+function formatSupplementTarget(s: CustomSupplement): string {
+  const amount = Number.isInteger(s.targetAmount)
+    ? String(s.targetAmount)
+    : String(Math.round(s.targetAmount * 100) / 100);
+  return `${amount} ${s.unit}${s.timing ? ` · ${s.timing}` : ""}`;
+}
+
+function SupplementFormSheet({
+  visible,
+  editing,
+  onSave,
+  onClose,
+}: {
+  visible: boolean;
+  editing: CustomSupplement | null;
+  onSave: (s: Omit<CustomSupplement, "id">) => void;
+  onClose: () => void;
+}) {
+  const c = useColors();
+  const [name, setName] = useState("");
+  const [amount, setAmount] = useState("");
+  const [unit, setUnit] = useState<SupplementUnit>("mg");
+  const [timing, setTiming] = useState("");
+
+  // Re-seed the form whenever the sheet opens (add = empty, edit = prefilled).
+  useEffect(() => {
+    if (visible) {
+      setName(editing?.name ?? "");
+      setAmount(editing ? String(editing.targetAmount) : "");
+      setUnit(editing?.unit ?? "mg");
+      setTiming(editing?.timing ?? "");
+    }
+  }, [visible, editing]);
+
+  const handleSave = () => {
+    const trimmed = name.trim();
+    const parsed = parseFloat(amount.replace(",", "."));
+    if (!trimmed) {
+      showToast({ message: "Bitte einen Namen eingeben", icon: "alert-circle" });
+      return;
+    }
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      showToast({ message: "Bitte eine gültige Menge eingeben", icon: "alert-circle" });
+      return;
+    }
+    const t = timing.trim();
+    onSave({
+      name: trimmed,
+      targetAmount: Math.round(parsed * 100) / 100,
+      unit,
+      ...(t ? { timing: t } : {}),
+    });
+  };
+
+  return (
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+      <Pressable style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.4)" }} onPress={onClose} />
+      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <View style={{ backgroundColor: c.background, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 24, paddingBottom: 40 }}>
+          <View style={[styles.sheetHandle, { backgroundColor: c.border }]} />
+          <View style={[styles.sheetHeader, { borderBottomColor: c.border, paddingHorizontal: 0, marginBottom: 20 }]}>
+            <Text style={{ fontFamily: "Inter_700Bold", fontSize: 18, color: c.ink, letterSpacing: -0.3 }}>
+              {editing ? "Supplement bearbeiten" : "Supplement hinzufügen"}
+            </Text>
+            <Pressable onPress={onClose} hitSlop={12}>
+              <Feather name="x" size={20} color={c.secondary} />
+            </Pressable>
+          </View>
+
+          <View style={{ gap: 16 }}>
+            <View style={{ gap: 6 }}>
+              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.secondary }}>Name</Text>
+              <View style={[styles.searchBox, { backgroundColor: c.surface, borderColor: c.border }]}>
+                <TextInput
+                  value={name}
+                  onChangeText={setName}
+                  placeholder="z. B. Kreatin Monohydrat"
+                  placeholderTextColor={c.tertiary}
+                  style={[styles.searchInput, { color: c.ink }]}
+                />
+              </View>
+            </View>
+
+            <View style={{ gap: 6 }}>
+              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.secondary }}>Tagesdosis</Text>
+              <View style={[styles.searchBox, { backgroundColor: c.surface, borderColor: c.border }]}>
+                <TextInput
+                  value={amount}
+                  onChangeText={setAmount}
+                  keyboardType="decimal-pad"
+                  placeholder="z. B. 5"
+                  placeholderTextColor={c.tertiary}
+                  style={[styles.searchInput, { color: c.ink }]}
+                />
+                <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.tertiary }}>{unit}</Text>
+              </View>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 }}>
+                {SUPPLEMENT_UNITS.map((u) => {
+                  const active = u === unit;
+                  return (
+                    <Pressable
+                      key={u}
+                      onPress={() => { tapFeedback(); setUnit(u); }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Einheit ${u}`}
+                      style={({ pressed }) => ({
+                        paddingHorizontal: 14,
+                        paddingVertical: 7,
+                        borderRadius: 999,
+                        borderWidth: 1,
+                        borderColor: active ? c.ink : c.border,
+                        backgroundColor: active ? c.ink : "transparent",
+                        opacity: pressed ? 0.7 : 1,
+                      })}
+                    >
+                      <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: active ? c.primaryForeground : c.secondary }}>{u}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            <View style={{ gap: 6 }}>
+              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.secondary }}>Timing (optional)</Text>
+              <View style={[styles.searchBox, { backgroundColor: c.surface, borderColor: c.border }]}>
+                <TextInput
+                  value={timing}
+                  onChangeText={setTiming}
+                  placeholder="z. B. morgens, zum Training"
+                  placeholderTextColor={c.tertiary}
+                  style={[styles.searchInput, { color: c.ink }]}
+                />
+              </View>
+            </View>
+          </View>
+
+          <Pressable
+            onPress={() => { tapFeedback(); handleSave(); }}
+            style={({ pressed }) => ({
+              backgroundColor: c.ink,
+              borderRadius: 14,
+              paddingVertical: 15,
+              alignItems: "center" as const,
+              marginTop: 24,
+              opacity: pressed ? 0.85 : 1,
+            })}
+          >
+            <Text style={{ fontFamily: "Inter_700Bold", fontSize: 15, color: c.primaryForeground }}>
+              {editing ? "Speichern" : "Hinzufügen"}
+            </Text>
+          </Pressable>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+export function SupplementTracker({
   today,
   supps,
 }: {
@@ -1438,48 +1610,156 @@ function SupplementTracker({
   supps: { name: string; timing: string }[];
 }) {
   const c = useColors();
-  const { fuelIntakes, addFuelIntake, removeFuelIntake } = useFoodLoop();
+  const {
+    fuelIntakes,
+    addFuelIntake,
+    removeFuelIntake,
+    userSupplements,
+    addUserSupplement,
+    updateUserSupplement,
+    removeUserSupplement,
+  } = useFoodLoop();
+  const [formVisible, setFormVisible] = useState(false);
+  const [editing, setEditing] = useState<CustomSupplement | null>(null);
+  const [menuFor, setMenuFor] = useState<CustomSupplement | null>(null);
+
   const todays = fuelIntakes.filter((i) => i.date === today.date && i.kind === "supplement");
-  const stack = supps.length
-    ? supps.map((s) => s.name)
-    : ["Vitamin D3 + K2", "Omega-3", "Magnesium"];
-  const perItem = Math.round((1 / stack.length) * 100) / 100;
+  const hasOwnStack = userSupplements.length > 0;
+
+  type Row = { key: string; name: string; detail?: string; custom?: CustomSupplement };
+  const rows: Row[] = hasOwnStack
+    ? userSupplements.map((s) => ({ key: s.id, name: s.name, detail: formatSupplementTarget(s), custom: s }))
+    : supps.length
+      ? supps.map((s) => ({ key: s.name, name: s.name, detail: s.timing }))
+      : ["Vitamin D3 + K2", "Omega-3", "Magnesium"].map((name) => ({ key: name, name }));
+
+  const perItem = Math.round((1 / rows.length) * 100) / 100;
   const takenNames = new Set(todays.map((i) => i.label));
+  const takenCount = rows.filter((r) => takenNames.has(r.name)).length;
   const pct = Math.min(100, Math.round(today.supplementAdherence * 100));
+
+  const closeForm = () => { setFormVisible(false); setEditing(null); };
 
   return (
     <FeatureSection
       icon="check-circle"
       title="Supplement-Protokoll"
-      tag="LIVE"
-      summary={`${takenNames.size}/${stack.length} genommen · Adhärenz ${pct}%`}
+      tag={hasOwnStack ? "EIGENER STACK" : "LIVE"}
+      summary={`${takenCount}/${rows.length} genommen · Adhärenz ${pct}%`}
     >
       <View style={{ marginBottom: 12 }}>
         <ProgressBar value={pct} color={c.g1} />
       </View>
       <View style={{ gap: 8 }}>
-        {stack.map((name) => {
-          const taken = takenNames.has(name);
-          const entry = todays.find((i) => i.label === name);
+        {rows.map((row) => {
+          const taken = takenNames.has(row.name);
+          const entry = todays.find((i) => i.label === row.name);
           return (
             <Pressable
-              key={name}
+              key={row.key}
               onPress={() => {
                 tapFeedback();
                 if (taken && entry) removeFuelIntake(entry.id);
-                else addFuelIntake({ kind: "supplement", label: name, amount: perItem });
+                else addFuelIntake({ kind: "supplement", label: row.name, amount: perItem });
               }}
+              onLongPress={row.custom ? () => { tapFeedback(); setMenuFor(row.custom!); } : undefined}
+              accessibilityRole="button"
+              accessibilityLabel={`${row.name} ${taken ? "abhaken rückgängig" : "abhaken"}`}
               style={({ pressed }) => [styles.suppRow, { borderColor: taken ? c.ink : c.border, backgroundColor: taken ? c.surfaceSunken : "transparent", opacity: pressed ? 0.7 : 1 }]}
             >
               <View style={[styles.checkbox, { borderColor: taken ? c.ink : c.borderStrong, backgroundColor: taken ? c.ink : "transparent" }]}>
                 {taken ? <Feather name="check" size={12} color="#fff" /> : null}
               </View>
-              <Text style={[styles.suppName, { color: c.ink }]}>{name}</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.suppName, { color: c.ink }]}>{row.name}</Text>
+                {row.detail ? (
+                  <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.tertiary, marginTop: 1 }}>{row.detail}</Text>
+                ) : null}
+              </View>
+              {row.custom ? <Feather name="more-horizontal" size={16} color={c.tertiary} /> : null}
             </Pressable>
           );
         })}
+
+        <Pressable
+          onPress={() => { tapFeedback(); setEditing(null); setFormVisible(true); }}
+          accessibilityRole="button"
+          accessibilityLabel="Eigenes Supplement hinzufügen"
+          style={({ pressed }) => [styles.suppRow, { borderColor: c.border, borderStyle: "dashed" as const, backgroundColor: "transparent", opacity: pressed ? 0.7 : 1 }]}
+        >
+          <View style={[styles.checkbox, { borderColor: c.borderStrong, backgroundColor: "transparent", alignItems: "center", justifyContent: "center" }]}>
+            <Feather name="plus" size={12} color={c.secondary} />
+          </View>
+          <Text style={[styles.suppName, { color: c.secondary }]}>Eigenes Supplement hinzufügen</Text>
+        </Pressable>
       </View>
-      <Text style={[styles.captionText, { color: c.tertiary }]}>Abhaken erhöht die Supplement-Adhärenz und damit den Fuel-Score live.</Text>
+      <Text style={[styles.captionText, { color: c.tertiary }]}>
+        {hasOwnStack
+          ? "Ein Tap = Tagesdosis genommen. Adhärenz = genommen/geplant aus deinem Stack — setzt sich um Mitternacht automatisch zurück. Lange drücken zum Bearbeiten oder Löschen."
+          : "Abhaken erhöht die Supplement-Adhärenz und damit den Fuel-Score live. Über die Plus-Zeile definierst du deinen eigenen Stack."}
+      </Text>
+
+      {/* Long-press action menu for own supplements (Bearbeiten / Löschen). */}
+      <Modal visible={menuFor !== null} animationType="fade" transparent onRequestClose={() => setMenuFor(null)}>
+        <Pressable style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.4)" }} onPress={() => setMenuFor(null)} />
+        <View style={{ backgroundColor: c.background, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 24, paddingBottom: 40 }}>
+          <View style={[styles.sheetHandle, { backgroundColor: c.border }]} />
+          <Text style={{ fontFamily: "Inter_700Bold", fontSize: 16, color: c.ink, marginBottom: 4 }}>{menuFor?.name}</Text>
+          {menuFor ? (
+            <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.tertiary, marginBottom: 16 }}>{formatSupplementTarget(menuFor)}</Text>
+          ) : null}
+          <View style={{ gap: 10 }}>
+            <Pressable
+              onPress={() => {
+                tapFeedback();
+                setEditing(menuFor);
+                setMenuFor(null);
+                setFormVisible(true);
+              }}
+              style={({ pressed }) => [styles.suppRow, { borderColor: c.border, opacity: pressed ? 0.7 : 1 }]}
+            >
+              <Feather name="edit-2" size={16} color={c.ink} />
+              <Text style={[styles.suppName, { color: c.ink }]}>Bearbeiten</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                tapFeedback();
+                if (menuFor) {
+                  removeUserSupplement(menuFor.id);
+                  showToast({ message: `${menuFor.name} entfernt`, icon: "trash-2" });
+                }
+                setMenuFor(null);
+              }}
+              style={({ pressed }) => [styles.suppRow, { borderColor: c.border, opacity: pressed ? 0.7 : 1 }]}
+            >
+              <Feather name="trash-2" size={16} color={c.ink} />
+              <Text style={[styles.suppName, { color: c.ink }]}>Löschen</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => { tapFeedback(); setMenuFor(null); }}
+              style={({ pressed }) => [styles.suppRow, { borderColor: c.border, justifyContent: "center" as const, opacity: pressed ? 0.7 : 1 }]}
+            >
+              <Text style={[styles.suppName, { color: c.secondary, flex: 0 }]}>Abbrechen</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
+      <SupplementFormSheet
+        visible={formVisible}
+        editing={editing}
+        onSave={(s) => {
+          if (editing) {
+            updateUserSupplement(editing.id, s);
+            showToast({ message: `${s.name} aktualisiert`, icon: "check" });
+          } else {
+            addUserSupplement(s);
+            showToast({ message: `${s.name} zum Stack hinzugefügt`, icon: "plus" });
+          }
+          closeForm();
+        }}
+        onClose={closeForm}
+      />
     </FeatureSection>
   );
 }

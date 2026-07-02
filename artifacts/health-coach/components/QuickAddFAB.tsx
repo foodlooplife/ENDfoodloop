@@ -44,7 +44,17 @@ function QuickAddSheet({
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
-  const { addFuelIntake, today } = useFoodLoop();
+  const { addFuelIntake, removeFuelIntake, fuelIntakes, userSupplements, today } = useFoodLoop();
+
+  // Personal supplement quick chips: one tap = full daily dose logged (toggle
+  // off removes today's entry again). Date-gated via today.date, so the taken
+  // state resets automatically on day rollover.
+  const todaysSupps = fuelIntakes.filter(
+    (i) => i.date === today.date && i.kind === "supplement",
+  );
+  const suppAmount = userSupplements.length
+    ? Math.round((1 / userSupplements.length) * 100) / 100
+    : 1;
 
   const translateY = useSharedValue(500);
   const backdropOpacity = useSharedValue(0);
@@ -214,6 +224,46 @@ function QuickAddSheet({
               </Pressable>
             ))}
           </View>
+
+          {userSupplements.length ? (
+            <View style={styles.suppSection}>
+              <Text style={[styles.suppTitle, { color: c.tertiary }]}>Supplemente heute</Text>
+              <View style={styles.suppChipRow}>
+                {userSupplements.map((s) => {
+                  const entry = todaysSupps.find((i) => i.label === s.name);
+                  const taken = Boolean(entry);
+                  return (
+                    <Pressable
+                      key={s.id}
+                      onPress={() => {
+                        tapFeedback();
+                        if (entry) removeFuelIntake(entry.id);
+                        else addFuelIntake({ kind: "supplement", label: s.name, amount: suppAmount });
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${s.name} ${taken ? "als nicht genommen markieren" : "als genommen loggen"}`}
+                      style={({ pressed }) => [
+                        styles.suppChip,
+                        {
+                          borderColor: taken ? c.ink : c.border,
+                          backgroundColor: taken ? c.ink : c.surfaceSunken,
+                        },
+                        pressed && { opacity: 0.75 },
+                      ]}
+                    >
+                      {taken ? <Feather name="check" size={13} color="#fff" /> : null}
+                      <Text
+                        style={[styles.suppChipLabel, { color: taken ? "#fff" : c.ink }]}
+                        numberOfLines={1}
+                      >
+                        {s.name}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          ) : null}
         </Animated.View>
       </View>
     </Modal>
@@ -349,5 +399,37 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_400Regular",
     fontSize: 11,
     textAlign: "center",
+  },
+  suppSection: {
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 8,
+    gap: 8,
+  },
+  suppTitle: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 11,
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+  },
+  suppChipRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  suppChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    maxWidth: "100%",
+  },
+  suppChipLabel: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 13,
+    letterSpacing: -0.1,
   },
 });

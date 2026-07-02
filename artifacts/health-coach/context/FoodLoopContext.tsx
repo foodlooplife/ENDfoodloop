@@ -130,6 +130,7 @@ import {
   CoachRoleId,
   ChallengeCheckin,
   ConsentBlock,
+  CustomSupplement,
   DailyCheckin,
   DataSource,
   DayMetrics,
@@ -186,7 +187,12 @@ import {
   DEFAULT_WIDGET_ORDER,
 } from "@/lib/types";
 
-import { buildTravelPlan, TravelPlan } from "@/lib/pillarEngines";
+import {
+  buildTravelPlan,
+  customSupplementAdherence,
+  migrateSupplementStrings,
+  TravelPlan,
+} from "@/lib/pillarEngines";
 import {
   buildAutopilotProposals,
   buildAutopilotWeek,
@@ -294,6 +300,15 @@ interface FoodLoopState {
   mealFavorites: MealFavorite[];
   standardMeals: StandardMeal[];
   fuelIntakes: FuelIntake[];
+  /**
+   * The user's own daily supplement stack. When non-empty it takes precedence
+   * over AI recommendations everywhere (Protokoll checklist, quick chips) and
+   * `today.supplementAdherence` becomes taken/total from TODAY's intakes.
+   */
+  userSupplements: CustomSupplement[];
+  addUserSupplement: (s: Omit<CustomSupplement, "id">) => void;
+  updateUserSupplement: (id: string, patch: Partial<Omit<CustomSupplement, "id">>) => void;
+  removeUserSupplement: (id: string) => void;
   weightLogs: WeightLog[];
   sleepLogs: SleepLog[];
   workoutSessions: WorkoutSession[];
@@ -589,6 +604,7 @@ interface Persisted {
   mealFavorites: MealFavorite[];
   standardMeals?: StandardMeal[];
   fuelIntakes: FuelIntake[];
+  userSupplements?: CustomSupplement[];
   workoutSessions: WorkoutSession[];
   runSessions: RunSession[];
   savedWorkoutTemplates?: WorkoutTemplate[];
@@ -653,6 +669,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   // (including an explicitly emptied list) always wins after hydration.
   const [standardMeals, setStandardMeals] = useState<StandardMeal[]>(demoStandardMeals);
   const [fuelIntakes, setFuelIntakes] = useState<FuelIntake[]>([]);
+  const [userSupplements, setUserSupplements] = useState<CustomSupplement[]>([]);
   const [weightLogs, setWeightLogs] = useState<WeightLog[]>([]);
   const [sleepLogs, setSleepLogs] = useState<SleepLog[]>([]);
   const [workoutSessions, setWorkoutSessions] = useState<WorkoutSession[]>([]);
@@ -766,6 +783,13 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       protocolCompletions,
       recoveryLogs,
     });
+    // Own supplement stack defined → supplement adherence is taken/total from
+    // TODAY's intakes (date-gated = daily reset), replacing the seeded/additive
+    // value. No stack → null → keep the existing AI/demo path untouched.
+    const ownAdherence = customSupplementAdherence(userSupplements, fuelIntakes, base.date);
+    if (ownAdherence !== null) {
+      day = { ...day, supplementAdherence: ownAdherence };
+    }
     // If the user logged a weight for today, override the seeded value so
     // metabolismFingerprint sees the real measurement. Most-recent entry wins.
     const todayWeightLog = weightLogs
@@ -786,6 +810,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     loggedMeals,
     foodLogs,
     fuelIntakes,
+    userSupplements,
     weightLogs,
     sleepLogs,
     workoutSessions,
@@ -1252,6 +1277,17 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           // written before this feature existed keep the demo seeds.
           if (p.standardMeals) setStandardMeals(p.standardMeals);
           if (p.fuelIntakes?.length) setFuelIntakes(p.fuelIntakes);
+          // Own supplement stack: key-presence guard (a user-emptied stack must
+          // survive a reload). Blobs written before this feature existed migrate
+          // the legacy free-text supplement names from the health profile once.
+          if ("userSupplements" in p) {
+            setUserSupplements(p.userSupplements ?? []);
+          } else {
+            const legacy =
+              p.healthProfile?.nutrition?.customSupplements ??
+              migrateSupplementStrings(p.healthProfile?.nutrition?.supplements);
+            if (legacy.length) setUserSupplements(legacy);
+          }
           if (p.weightLogs?.length) setWeightLogs(p.weightLogs);
           if (p.sleepLogs?.length) setSleepLogs(p.sleepLogs);
           if (p.workoutSessions?.length) setWorkoutSessions(p.workoutSessions);
@@ -1415,6 +1451,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         mealFavorites,
         standardMeals,
         fuelIntakes,
+        userSupplements,
         weightLogs,
         sleepLogs,
         workoutSessions,
@@ -1455,7 +1492,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ ...data, _localUpdatedAt: now })).catch(() => {});
       setLastPersistAt(now);
     },
-    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealPlanLogs, mealFavorites, standardMeals, fuelIntakes, weightLogs, sleepLogs, workoutSessions, runSessions, savedWorkoutTemplates, labEntries, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, autopilotNotifications, selectedTier, subscriptionStatus, isTestPlan, resilienzStartDate, seenGuidance, reminderTime, loopSuggestions],
+    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealPlanLogs, mealFavorites, standardMeals, fuelIntakes, userSupplements, weightLogs, sleepLogs, workoutSessions, runSessions, savedWorkoutTemplates, labEntries, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, autopilotNotifications, selectedTier, subscriptionStatus, isTestPlan, resilienzStartDate, seenGuidance, reminderTime, loopSuggestions],
   );
 
   const submitCheckin = useCallback(
@@ -1680,6 +1717,42 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       setFuelIntakes((prev) => {
         const next = prev.filter((x) => x.id !== id);
         persist({ fuelIntakes: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  const addUserSupplement = useCallback(
+    (s: Omit<CustomSupplement, "id">) => {
+      setUserSupplements((prev) => {
+        const next: CustomSupplement[] = [
+          ...prev,
+          { ...s, id: `supp-${Date.now().toString(36)}-${prev.length}` },
+        ];
+        persist({ userSupplements: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  const updateUserSupplement = useCallback(
+    (id: string, patch: Partial<Omit<CustomSupplement, "id">>) => {
+      setUserSupplements((prev) => {
+        const next = prev.map((s) => (s.id === id ? { ...s, ...patch, id } : s));
+        persist({ userSupplements: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  const removeUserSupplement = useCallback(
+    (id: string) => {
+      setUserSupplements((prev) => {
+        const next = prev.filter((s) => s.id !== id);
+        persist({ userSupplements: next });
         return next;
       });
     },
@@ -3041,6 +3114,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     setMealFavorites([]);
     setStandardMeals(demoStandardMeals);
     setFuelIntakes([]);
+    setUserSupplements([]);
     setWeightLogs([]);
     setSleepLogs([]);
     setWorkoutSessions([]);
@@ -3088,6 +3162,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       mealFavorites: [],
       standardMeals: demoStandardMeals,
       fuelIntakes: [],
+      userSupplements: [],
       weightLogs: [],
       sleepLogs: [],
       workoutSessions: [],
@@ -3149,6 +3224,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       mealFavorites: typeof mealFavorites;
       standardMeals: typeof standardMeals;
       fuelIntakes: typeof fuelIntakes;
+      userSupplements: typeof userSupplements;
       weightLogs: typeof weightLogs;
       sleepLogs: typeof sleepLogs;
       workoutSessions: typeof workoutSessions;
@@ -3237,6 +3313,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       if (has("mealFavorites")) setMealFavorites(parsed.mealFavorites ?? []);
       if (has("standardMeals")) setStandardMeals(parsed.standardMeals ?? demoStandardMeals);
       if (has("fuelIntakes")) setFuelIntakes(parsed.fuelIntakes ?? []);
+      if (has("userSupplements")) setUserSupplements(parsed.userSupplements ?? []);
       if (has("weightLogs")) setWeightLogs(parsed.weightLogs ?? []);
       if (has("sleepLogs")) setSleepLogs(parsed.sleepLogs ?? []);
       if (has("workoutSessions")) setWorkoutSessions(parsed.workoutSessions ?? []);
@@ -3675,6 +3752,10 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     logStandardMeal,
     addFuelIntake,
     removeFuelIntake,
+    userSupplements,
+    addUserSupplement,
+    updateUserSupplement,
+    removeUserSupplement,
     logWeight,
     removeWeightLog,
     logSleep,
