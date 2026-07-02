@@ -611,8 +611,8 @@ export default function ProfileScreen() {
 
         {/* Goal chips */}
         <View style={styles.chips}>
-          <Chip icon="target" label={profile.primaryGoal} color={c.indigo} />
-          <Chip icon="coffee" label={profile.dietaryStyle} color={c.green} />
+          <Chip icon="target" label={profile.primaryGoal} color={c.ink} />
+          <Chip icon="coffee" label={profile.dietaryStyle} color={c.ink} />
         </View>
 
         {/* Membership tier card */}
@@ -642,7 +642,7 @@ export default function ProfileScreen() {
                 value={block.enabled}
                 disabled={block.required}
                 onValueChange={() => toggleConsent(block.id)}
-                trackColor={{ false: c.surfaceSunken, true: c.green }}
+                trackColor={{ false: c.surfaceSunken, true: c.ink }}
                 thumbColor="#fff"
                 ios_backgroundColor={c.surfaceSunken}
               />
@@ -702,7 +702,7 @@ export default function ProfileScreen() {
                 i < audit.length - 1 && { borderBottomColor: c.border, borderBottomWidth: StyleSheet.hairlineWidth },
               ]}
             >
-              <View style={[styles.auditDot, { backgroundColor: c.indigo }]} />
+              <View style={[styles.auditDot, { backgroundColor: c.ink }]} />
               <View style={{ flex: 1 }}>
                 <Text style={{ fontFamily: "Inter_500Medium", fontSize: 14, color: c.ink }}>
                   {a.event}
@@ -784,7 +784,7 @@ export default function ProfileScreen() {
                 <Switch
                   value={emailBlock.enabled}
                   onValueChange={() => toggleConsent(emailBlock.id)}
-                  trackColor={{ false: c.surfaceSunken, true: c.green }}
+                  trackColor={{ false: c.surfaceSunken, true: c.ink }}
                   thumbColor="#fff"
                   ios_backgroundColor={c.surfaceSunken}
                 />
@@ -1033,26 +1033,20 @@ export default function ProfileScreen() {
           ) : null}
         </View>
 
-        {/* Demo & more */}
-        <SectionLabel icon="grid" title="Demo & Mehr" subtitle="Zusätzliche FoodLoop-Bereiche" />
+        {/* Gesundheit & Protokolle */}
+        <SectionLabel icon="heart" title="Gesundheit & Protokolle" subtitle="Recovery, Reha, Prävention & Reisen" />
         <View style={{ gap: 10 }}>
           <ControlRow
-            icon="mic"
-            label="Siri & Sprachbefehle"
+            icon="moon"
+            label="Recovery Mode"
             color={c.ink}
-            onPress={() => router.push("/siri-shortcuts" as any)}
+            onPress={() => router.push("/recovery")}
           />
           <ControlRow
-            icon="settings"
-            label="Demo-Einstellungen"
+            icon="activity"
+            label="Reha-Modus öffnen"
             color={c.ink}
-            onPress={() => router.push("/demo-settings")}
-          />
-          <ControlRow
-            icon="compass"
-            label="Autopilot öffnen"
-            color={c.ink}
-            onPress={() => router.push("/autopilot")}
+            onPress={() => router.push("/rehab")}
           />
           {/* Prevention / insurance data sharing — dual-gated at render time:
               1. featureAccess: canAccessFeature("athlete"+) — entitlement check
@@ -1072,58 +1066,10 @@ export default function ProfileScreen() {
             <ControlRow
               icon="shield"
               label="Prävention & Versicherung"
-              color={c.green}
+              color={c.ink}
               onPress={() => router.push("/prevention")}
             />
           </ConsentGate>
-          <ControlRow
-            icon="bell"
-            label="Benachrichtigungen"
-            color={c.ink}
-            onPress={() => router.push("/notifications")}
-          />
-          <ControlRow
-            icon="award"
-            label="Mitgliedschaft & Pläne"
-            color={c.ink}
-            onPress={() => router.push("/membership")}
-          />
-          <ControlRow
-            icon="gift"
-            label="Rewards öffnen"
-            color={c.ink}
-            onPress={() => router.push("/rewards")}
-          />
-          <ControlRow
-            icon="users"
-            label="Community öffnen"
-            color={c.ink}
-            onPress={() => router.push("/community")}
-          />
-          <ControlRow
-            icon="credit-card"
-            label="Wallet öffnen"
-            color={c.green}
-            onPress={() => router.push("/wallet")}
-          />
-          <ControlRow
-            icon="briefcase"
-            label="Corporate-Dashboard"
-            color={c.teal}
-            onPress={() => router.push("/corporate")}
-          />
-          <ControlRow
-            icon="moon"
-            label="Recovery Mode"
-            color={c.ink}
-            onPress={() => router.push("/recovery")}
-          />
-          <ControlRow
-            icon="book-open"
-            label="Artikel & Wissen"
-            color={c.ink}
-            onPress={() => router.push("/article/archive" as any)}
-          />
           {/* Clinical / lab data — dual-gated at render time:
               1. featureAccess: canAccessFeature("longevity"+) — entitlement check
               2. ConsentGate: block M (clinicalData) — DSGVO consent check
@@ -1142,7 +1088,7 @@ export default function ProfileScreen() {
             <ControlRow
               icon="activity"
               label="Lab Timeline öffnen"
-              color={c.indigo}
+              color={c.ink}
               onPress={() => router.push("/lab-timeline")}
             />
           </ConsentGate>
@@ -1153,21 +1099,90 @@ export default function ProfileScreen() {
             onPress={() => router.push("/travel" as never)}
           />
           <ControlRow
-            icon="activity"
-            label="Reha-Modus öffnen"
-            color={c.recover}
-            onPress={() => router.push("/rehab")}
+            icon="book-open"
+            label="Artikel & Wissen"
+            color={c.ink}
+            onPress={() => router.push("/article/archive" as any)}
+          />
+        </View>
+
+        {/* Features */}
+        <SectionLabel icon="zap" title="Features" subtitle="Autopilot, Community, Rewards & Wallet" />
+        <View style={{ gap: 10 }}>
+          <ControlRow
+            icon="compass"
+            label="Autopilot öffnen"
+            color={c.ink}
+            onPress={() => router.push("/autopilot")}
+          />
+          <ControlRow
+            icon="users"
+            label="Community öffnen"
+            color={c.ink}
+            onPress={() => router.push("/community")}
+          />
+          <ControlRow
+            icon="gift"
+            label="Rewards öffnen"
+            color={c.ink}
+            onPress={() => router.push("/rewards")}
+          />
+          <ControlRow
+            icon="credit-card"
+            label="Wallet öffnen"
+            color={c.ink}
+            onPress={() => router.push("/wallet")}
+          />
+        </View>
+
+        {/* Account & Abo */}
+        <SectionLabel icon="briefcase" title="Account & Abo" subtitle="Mitgliedschaft, Corporate & Investor" />
+        <View style={{ gap: 10 }}>
+          <ControlRow
+            icon="award"
+            label="Mitgliedschaft & Pläne"
+            color={c.ink}
+            onPress={() => router.push("/membership")}
+          />
+          <ControlRow
+            icon="briefcase"
+            label="Corporate-Dashboard"
+            color={c.ink}
+            onPress={() => router.push("/corporate")}
           />
           <ControlRow
             icon="trending-up"
             label="Investor-Demo öffnen"
-            color={c.indigo}
+            color={c.ink}
             onPress={() => router.push("/investor")}
+          />
+        </View>
+
+        {/* Einstellungen */}
+        <SectionLabel icon="settings" title="App-Einstellungen" subtitle="Benachrichtigungen, Siri & Demo" />
+        <View style={{ gap: 10 }}>
+          <ControlRow
+            icon="bell"
+            label="Benachrichtigungen"
+            color={c.ink}
+            onPress={() => router.push("/notifications")}
+          />
+          <ControlRow
+            icon="mic"
+            label="Siri & Sprachbefehle"
+            color={c.ink}
+            onPress={() => router.push("/siri-shortcuts" as any)}
+          />
+          <ControlRow
+            icon="settings"
+            label="Demo-Einstellungen"
+            color={c.ink}
+            onPress={() => router.push("/demo-settings")}
           />
           <ControlRow
             icon="play-circle"
             label="Onboarding erneut starten"
-            color={c.blue}
+            color={c.ink}
             onPress={resetOnboarding}
           />
           <ControlRow
@@ -1184,8 +1199,8 @@ export default function ProfileScreen() {
         {/* Data controls */}
         <SectionLabel icon="sliders" title="Datenkontrolle" />
         <View style={{ gap: 10 }}>
-          <ControlRow icon="download" label="Daten exportieren" color={c.blue} onPress={() => void onExport()} />
-          <ControlRow icon="refresh-ccw" label="Demo zurücksetzen" color={c.orange} onPress={reseed} />
+          <ControlRow icon="download" label="Daten exportieren" color={c.ink} onPress={() => void onExport()} />
+          <ControlRow icon="refresh-ccw" label="Demo zurücksetzen" color={c.ink} onPress={reseed} />
           <ControlRow icon="trash-2" label="Alle Daten löschen" color={c.red} onPress={onDeleteAccount} />
         </View>
 

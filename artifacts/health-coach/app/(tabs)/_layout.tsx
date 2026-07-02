@@ -43,6 +43,10 @@ function NativeTabLayout() {
         <Badge hidden={cartBadge.hidden}>{cartBadge.label}</Badge>
         <Label>Shop</Label>
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="profile">
+        <Icon sf={{ default: "person.crop.circle", selected: "person.crop.circle.fill" }} />
+        <Label>Profil</Label>
+      </NativeTabs.Trigger>
     </NativeTabs>
   );
 }
@@ -206,6 +210,13 @@ function ClassicTabLayout() {
             height: 16,
             borderRadius: 8,
           },
+        }}
+      />
+      <Tabs.Screen
+        name="profile"
+        options={{
+          title: "Profil",
+          tabBarIcon: ({ color }) => icon("person.crop.circle", "user", color),
         }}
       />
       <Tabs.Screen name="coach" options={{ href: null }} />
