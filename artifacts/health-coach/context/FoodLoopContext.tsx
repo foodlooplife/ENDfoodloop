@@ -198,6 +198,7 @@ import {
   buildTravelPlan,
   customSupplementAdherence,
   migrateSupplementStrings,
+  recordSupplementAlias,
   renameSupplementIntakes,
   TravelPlan,
 } from "@/lib/pillarEngines";
@@ -1839,7 +1840,17 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     (id: string, patch: Partial<Omit<CustomSupplement, "id">>) => {
       setUserSupplements((prev) => {
         const existing = prev.find((s) => s.id === id);
-        const next = prev.map((s) => (s.id === id ? { ...s, ...patch, id } : s));
+        const next = prev.map((s) => {
+          if (s.id !== id) return s;
+          const merged = { ...s, ...patch, id };
+          // Rename: remember the old name as alias so multi-day label matchers
+          // (loop streaks, history grouping) keep matching past FuelIntake
+          // entries that deliberately retain the old label.
+          if (patch.name && existing?.name && patch.name !== existing.name) {
+            merged.aliases = recordSupplementAlias(s.aliases, existing.name, patch.name);
+          }
+          return merged;
+        });
         persist({ userSupplements: next });
         // "Taken today" matches via FuelIntake.label === CustomSupplement.name.
         // On rename, carry today's matching supplement intakes over to the new

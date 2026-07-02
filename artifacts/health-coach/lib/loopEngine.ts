@@ -1,4 +1,4 @@
-import type { FuelIntake, PillarKey, PillarLoopSuggestion } from "./types";
+import type { CustomSupplement, FuelIntake, PillarKey, PillarLoopSuggestion } from "./types";
 
 const PILLAR_LABELS: Record<PillarKey, string> = {
   recover: "Recover",
@@ -88,19 +88,47 @@ function prevDateISO(date: string): string {
   return `${yy}-${mm}-${dd}`;
 }
 
+/**
+ * Lookup from a lowercased intake label to ALL labels the same supplement has
+ * ever carried (current name + rename aliases, lowercased). Every member of a
+ * variant group maps to the full group, so matching works in both directions:
+ * past intakes keep old labels (history stays honest) while today's intake
+ * carries the new name — both must keep counting toward the same streak.
+ */
+export type SupplementAliasIndex = Map<string, string[]>;
+
+/**
+ * Build the alias index from the user's supplement stack. Supplements without
+ * rename history contribute nothing — the index only carries entries that
+ * actually have variants, so it stays empty for most users.
+ */
+export function buildSupplementAliasIndex(
+  stack: Pick<CustomSupplement, "name" | "aliases">[],
+): SupplementAliasIndex {
+  const index: SupplementAliasIndex = new Map();
+  for (const s of stack) {
+    if (!s.aliases?.length) continue;
+    const group = [s.name, ...s.aliases].map((n) => n.toLowerCase());
+    for (const member of group) index.set(member, group);
+  }
+  return index;
+}
+
 export function computeLoopStreak(
   label: string,
   todayDate: string,
   fuelIntakes: FuelIntake[],
+  aliasIndex?: SupplementAliasIndex,
 ): number {
   const prefix = label.toLowerCase().slice(0, 6);
+  const matchesPrefix = (intakeLabel: string): boolean => {
+    const lower = intakeLabel.toLowerCase();
+    const variants = aliasIndex?.get(lower) ?? [lower];
+    return variants.some((v) => v.slice(0, 6) === prefix);
+  };
   const loggedDates = new Set(
     fuelIntakes
-      .filter(
-        (f) =>
-          f.kind === "supplement" &&
-          f.label.toLowerCase().slice(0, 6) === prefix,
-      )
+      .filter((f) => f.kind === "supplement" && matchesPrefix(f.label))
       .map((f) => f.date),
   );
 
@@ -128,12 +156,13 @@ export function computeActiveLoops(
   suggestions: PillarLoopSuggestion[],
   fuelIntakes: FuelIntake[],
   todayDate: string,
+  aliasIndex?: SupplementAliasIndex,
 ): ActiveLoop[] {
   return suggestions
     .filter((s) => s.activatedAt !== undefined && s.trackingType === "supplement")
     .map((s) => ({
       suggestion: s,
-      streak: computeLoopStreak(s.label, todayDate, fuelIntakes),
+      streak: computeLoopStreak(s.label, todayDate, fuelIntakes, aliasIndex),
     }))
     .filter((l) => l.streak >= 2)
     .sort((a, b) => b.streak - a.streak);

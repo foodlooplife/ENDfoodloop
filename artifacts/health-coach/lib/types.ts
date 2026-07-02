@@ -194,6 +194,15 @@ export interface CustomSupplement {
   unit: SupplementUnit;
   /** Optional free-text timing, e.g. "morgens" or "zum Training". */
   timing?: string;
+  /**
+   * Former names of this supplement (rename history, oldest first, deduped,
+   * never containing the current `name`). Past FuelIntake entries deliberately
+   * keep their old label (history stays honest), so every matcher that works
+   * across multiple days (loop streaks, history grouping) must treat these
+   * aliases as equivalent to `name` — otherwise a rename silently breaks
+   * streaks. Maintained by `recordSupplementAlias` on rename.
+   */
+  aliases?: string[];
 }
 
 export interface NutritionProfile {

@@ -21,7 +21,7 @@ import Animated, {
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { buildFuelExplanation, fuelIntakeBadge } from "@/lib/fuelExplanations";
-import { computeActiveLoops, pillarLabel } from "@/lib/loopEngine";
+import { buildSupplementAliasIndex, computeActiveLoops, pillarLabel } from "@/lib/loopEngine";
 import type { FoodLog, PillarKey } from "@/lib/types";
 import { tapFeedback } from "@/components/ui";
 import { styles } from "./pillarStyles";
@@ -36,16 +36,20 @@ export function LoopSuggestionCards({ pillarKey }: { pillarKey: PillarKey }) {
     dismissLoopSuggestion,
     addFuelIntake,
     fuelIntakes,
+    userSupplements,
     today,
   } = useFoodLoop();
 
   const pending = loopSuggestions.filter(
     (s) => s.pillar === pillarKey && s.activatedAt === undefined,
   );
+  // Alias-aware: renamed stack supplements keep counting toward the streak
+  // even though past intakes retain the old label (history stays honest).
   const activeLoops = computeActiveLoops(
     loopSuggestions.filter((s) => s.pillar === pillarKey),
     fuelIntakes,
     today.date,
+    buildSupplementAliasIndex(userSupplements),
   );
 
   if (pending.length === 0 && activeLoops.length === 0) return null;

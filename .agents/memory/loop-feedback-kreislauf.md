@@ -8,6 +8,7 @@ description: Shop-Käufe/Bookings → Pillar-Tracking; PillarLoopSuggestion in C
 - `PillarLoopSuggestion` (types.ts): source/refId/label/pillar/trackingType(supplement|session)/dateISO/activatedAt?
 - `lib/loopEngine.ts`: buildLoopSuggestionsFromOrder, buildBookingLoopSuggestion, computeLoopStreak, computeActiveLoops, buildLoopHintLine
 - Streak = consecutive days mit FuelIntake kind="supplement" + 6-char prefix-match auf label
+- Rename-Überleben: vergangene Intakes behalten bewusst das alte Label (Historie ehrlich); `CustomSupplement.aliases` (via `recordSupplementAlias` bei Rename in updateUserSupplement) + `buildSupplementAliasIndex(userSupplements)` als optionaler Param an computeLoopStreak/computeActiveLoops überbrücken alt↔neu. Jeder neue multi-day Label-Matcher MUSS den Alias-Index nutzen, sonst bricht er beim Rename
 
 ## Regeln
 

@@ -1,7 +1,11 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { computeLoopStreak, computeActiveLoops } from "./loopEngine.js";
-import type { FuelIntake, PillarLoopSuggestion } from "./types.js";
+import {
+  buildSupplementAliasIndex,
+  computeLoopStreak,
+  computeActiveLoops,
+} from "./loopEngine.js";
+import type { CustomSupplement, FuelIntake, PillarLoopSuggestion } from "./types.js";
 
 function intake(date: string, label: string): FuelIntake {
   return { id: `${date}-${label}`, date, kind: "supplement", label, amount: 1, at: 0 };
@@ -107,5 +111,86 @@ describe("computeActiveLoops", () => {
     const intakes: FuelIntake[] = [];
     const result = computeActiveLoops([s], intakes, "2025-07-02");
     assert.equal(result.length, 0);
+  });
+});
+
+// ============================================================
+// Rename survival — past intakes keep the OLD label (history stays
+// honest), today's intake carries the NEW name. The alias index from
+// CustomSupplement.aliases must bridge the two so streaks never break.
+// ============================================================
+
+function supp(name: string, aliases?: string[]): Pick<CustomSupplement, "name" | "aliases"> {
+  return { name, aliases };
+}
+
+describe("buildSupplementAliasIndex", () => {
+  it("is empty when no supplement has rename history", () => {
+    const index = buildSupplementAliasIndex([supp("Magnesium"), supp("Omega-3", [])]);
+    assert.equal(index.size, 0);
+  });
+
+  it("maps every variant (lowercased) to the full group", () => {
+    const index = buildSupplementAliasIndex([supp("Fischöl Premium", ["Omega-3"])]);
+    assert.deepEqual(index.get("fischöl premium"), ["fischöl premium", "omega-3"]);
+    assert.deepEqual(index.get("omega-3"), ["fischöl premium", "omega-3"]);
+  });
+});
+
+describe("computeLoopStreak with alias index (rename survival)", () => {
+  // The loop tracks the shop product "Omega-3 Fischöl". The user logged it as
+  // "Omega-3" for two days, then renamed the stack item to "Fischöl Premium":
+  // past intakes keep "Omega-3", today's intake is "Fischöl Premium".
+  const renamedIntakes = [
+    intake("2025-06-30", "Omega-3"),
+    intake("2025-07-01", "Omega-3"),
+    intake("2025-07-02", "Fischöl Premium"),
+  ];
+  const aliasIndex = buildSupplementAliasIndex([supp("Fischöl Premium", ["Omega-3"])]);
+
+  it("without the index the rename breaks the streak (the old bug)", () => {
+    assert.equal(computeLoopStreak("Omega-3 Fischöl", "2025-07-02", renamedIntakes), 0);
+  });
+
+  it("with the index the streak survives the rename", () => {
+    assert.equal(
+      computeLoopStreak("Omega-3 Fischöl", "2025-07-02", renamedIntakes, aliasIndex),
+      3,
+    );
+  });
+
+  it("matches when the loop label corresponds to the NEW name and past intakes carry the old one", () => {
+    assert.equal(
+      computeLoopStreak("Fischöl Premium", "2025-07-02", renamedIntakes, aliasIndex),
+      3,
+    );
+  });
+
+  it("survives a second rename (alias chain)", () => {
+    const chained = [
+      intake("2025-06-30", "Omega-3"),
+      intake("2025-07-01", "Fischöl Premium"),
+      intake("2025-07-02", "Fischöl Ultra"),
+    ];
+    const index = buildSupplementAliasIndex([
+      supp("Fischöl Ultra", ["Omega-3", "Fischöl Premium"]),
+    ]);
+    assert.equal(computeLoopStreak("Omega-3 Fischöl", "2025-07-02", chained, index), 3);
+  });
+
+  it("does not create false matches for unrelated supplements", () => {
+    const index = buildSupplementAliasIndex([supp("Fischöl Premium", ["Omega-3"])]);
+    const unrelated = [intake("2025-07-01", "Magnesium"), intake("2025-07-02", "Magnesium")];
+    assert.equal(computeLoopStreak("Omega-3 Fischöl", "2025-07-02", unrelated, index), 0);
+    assert.equal(computeLoopStreak("Magnesium", "2025-07-02", unrelated, index), 2);
+  });
+
+  it("computeActiveLoops keeps the active loop alive across a rename", () => {
+    const s = suggestion("Omega-3 Fischöl", "fuel");
+    const without = computeActiveLoops([s], renamedIntakes, "2025-07-02");
+    assert.equal(without.length, 0, "without index the loop drops (old bug)");
+    const withIndex = computeActiveLoops([s], renamedIntakes, "2025-07-02", aliasIndex);
+    assert.equal(withIndex.length, 1);
+    assert.equal(withIndex[0]!.streak, 3);
   });
 });

@@ -1547,6 +1547,29 @@ export function renameSupplementIntakes(
 }
 
 /**
+ * Alias bookkeeping for a supplement rename: past FuelIntake entries keep the
+ * old label on purpose (history stays honest), so the supplement must remember
+ * its former names — every multi-day label matcher (loop streaks, history
+ * grouping) treats aliases as equivalent to the current name. Rules:
+ *   - the old name is appended (oldest first), deduped
+ *   - the new name never appears in the alias list (rename back → alias drops)
+ * Pure; returns undefined when the resulting list is empty.
+ */
+export function recordSupplementAlias(
+  aliases: string[] | undefined,
+  oldName: string,
+  newName: string,
+): string[] | undefined {
+  if (!oldName || !newName || oldName === newName) {
+    return aliases?.length ? aliases : undefined;
+  }
+  const next = [...(aliases ?? []), oldName].filter(
+    (a, idx, arr) => a !== newName && arr.indexOf(a) === idx,
+  );
+  return next.length ? next : undefined;
+}
+
+/**
  * One-time hydration migration: legacy free-text supplement names (the old
  * `NutritionProfile.supplements: string[]`) become structured goals with a
  * neutral default dose of 1 Kapsel/Tag. Deterministic ids so repeated

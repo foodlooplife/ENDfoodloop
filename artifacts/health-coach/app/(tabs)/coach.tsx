@@ -62,7 +62,7 @@ import { coachRole as resolveCoachRole } from "@/lib/coach";
 import { buildScoreSeries } from "@/lib/scoreEngine";
 import { aiProcessingConsentGranted, CONSENT_BLOCK_IDS } from "@/lib/consentGates";
 import { CoachChip, CoachMessage } from "@/lib/types";
-import { buildLoopHintLine, computeActiveLoops } from "@/lib/loopEngine";
+import { buildLoopHintLine, buildSupplementAliasIndex, computeActiveLoops } from "@/lib/loopEngine";
 import { usePaywallTriggers } from "@/hooks/usePaywallTriggers";
 
 const FREE_COACH_LIMIT = 5;
@@ -283,7 +283,12 @@ export default function CoachScreen() {
   const entry = React.useMemo(() => {
     const now = new Date();
     const weekScores = buildScoreSeries(history, 7).map((s) => s.total);
-    const activeLoops = computeActiveLoops(loopSuggestions, fuelIntakes, today.date);
+    const activeLoops = computeActiveLoops(
+      loopSuggestions,
+      fuelIntakes,
+      today.date,
+      buildSupplementAliasIndex(userSupplements),
+    );
     const loopHint = buildLoopHintLine(activeLoops) ?? undefined;
     const supplementHint =
       supplementReminderHint(userSupplements, fuelIntakes, today.date, now.getHours()) ??

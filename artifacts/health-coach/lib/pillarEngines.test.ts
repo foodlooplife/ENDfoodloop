@@ -56,6 +56,7 @@ import {
   buildResilienzProgram,
   customSupplementAdherence,
   migrateSupplementStrings,
+  recordSupplementAlias,
   renameSupplementIntakes,
 } from "./pillarEngines";
 import type { CustomSupplement, FuelIntake, Protocol, Trip } from "./types";
@@ -1157,6 +1158,37 @@ test("renameSupplementIntakes: idempotent — applying the rename twice changes 
   const once = renameSupplementIntakes(intakes, "Omega-3", "Omega-3 Premium", SUPP_TODAY);
   const twice = renameSupplementIntakes(once, "Omega-3", "Omega-3 Premium", SUPP_TODAY);
   assert.equal(twice, once, "second application must be a no-op (same reference)");
+});
+
+// ============================================================
+// recordSupplementAlias — rename history so multi-day matchers
+// (loop streaks, history grouping) survive a rename
+// ============================================================
+
+test("recordSupplementAlias: rename appends the old name", () => {
+  assert.deepEqual(recordSupplementAlias(undefined, "Omega-3", "Fischöl Premium"), ["Omega-3"]);
+});
+
+test("recordSupplementAlias: chained renames accumulate oldest-first, deduped", () => {
+  const first = recordSupplementAlias(undefined, "Omega-3", "Fischöl Premium");
+  const second = recordSupplementAlias(first, "Fischöl Premium", "Fischöl Ultra");
+  assert.deepEqual(second, ["Omega-3", "Fischöl Premium"]);
+  // Renaming through an already-known alias must not duplicate it.
+  const third = recordSupplementAlias(second, "Fischöl Ultra", "Omega-3 Gold");
+  const fourth = recordSupplementAlias(third, "Omega-3 Gold", "Fischöl Ultra");
+  assert.deepEqual(fourth, ["Omega-3", "Fischöl Premium", "Omega-3 Gold"]);
+});
+
+test("recordSupplementAlias: renaming back to a former name drops it from the aliases", () => {
+  const aliases = recordSupplementAlias(["Omega-3"], "Fischöl Premium", "Omega-3");
+  assert.deepEqual(aliases, ["Fischöl Premium"], "current name must never be its own alias");
+});
+
+test("recordSupplementAlias: no-op inputs leave the aliases unchanged", () => {
+  assert.equal(recordSupplementAlias(undefined, "Kreatin", "Kreatin"), undefined);
+  assert.equal(recordSupplementAlias(undefined, "", "Neu"), undefined);
+  assert.equal(recordSupplementAlias(undefined, "Alt", ""), undefined);
+  assert.deepEqual(recordSupplementAlias(["Alt"], "Kreatin", "Kreatin"), ["Alt"]);
 });
 
 // ============================================================
