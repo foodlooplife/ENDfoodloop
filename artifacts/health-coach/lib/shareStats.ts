@@ -38,41 +38,58 @@ export const SHARE_PILLAR_LABEL: Record<ShareCardPillar, string> = {
  * Deterministic German tagline for a share card, derived purely from the
  * score band (no randomness — same value always yields the same line).
  */
+const TAGLINE_LINES: Record<ShareCardPillar, [string, string, string, string]> = {
+  score: [
+    "Jeder Tag ist ein Neustart.",
+    "Nicht perfekt. Aber konsequent.",
+    "Bewusste Entscheidungen.",
+    "Kein Zufall. System.",
+  ],
+  fuel: [
+    "Heute zählt jede Mahlzeit.",
+    "Nicht perfekt. Aber konsequent.",
+    "Bewusste Entscheidungen.",
+    "Essen als Werkzeug.",
+  ],
+  move: [
+    "Der erste Schritt zählt doppelt.",
+    "Dranbleiben schlägt Motivation.",
+    "Bewegung ist mein Standard.",
+    "Stärke ist eine Gewohnheit.",
+  ],
+  recover: [
+    "Erholung ist kein Luxus.",
+    "Schlaf ist mein Fundament.",
+    "Regeneration als Strategie.",
+    "Ausgeruht ist unschlagbar.",
+  ],
+  mind: [
+    "Ein ruhiger Atemzug reicht.",
+    "Klarheit wächst täglich.",
+    "Fokus ist trainierbar.",
+    "Ruhe ist meine Stärke.",
+  ],
+};
+
 export function shareTagline(pillar: ShareCardPillar, value: number): string {
   const band = value >= 85 ? 3 : value >= 70 ? 2 : value >= 50 ? 1 : 0;
-  const LINES: Record<ShareCardPillar, [string, string, string, string]> = {
-    score: [
-      "Jeder Tag ist ein Neustart.",
-      "Nicht perfekt. Aber konsequent.",
-      "Bewusste Entscheidungen.",
-      "Kein Zufall. System.",
-    ],
-    fuel: [
-      "Heute zählt jede Mahlzeit.",
-      "Nicht perfekt. Aber konsequent.",
-      "Bewusste Entscheidungen.",
-      "Essen als Werkzeug.",
-    ],
-    move: [
-      "Der erste Schritt zählt doppelt.",
-      "Dranbleiben schlägt Motivation.",
-      "Bewegung ist mein Standard.",
-      "Stärke ist eine Gewohnheit.",
-    ],
-    recover: [
-      "Erholung ist kein Luxus.",
-      "Schlaf ist mein Fundament.",
-      "Regeneration als Strategie.",
-      "Ausgeruht ist unschlagbar.",
-    ],
-    mind: [
-      "Ein ruhiger Atemzug reicht.",
-      "Klarheit wächst täglich.",
-      "Fokus ist trainierbar.",
-      "Ruhe ist meine Stärke.",
-    ],
-  };
-  return LINES[pillar][band];
+  return TAGLINE_LINES[pillar][band];
+}
+
+/**
+ * Suggested tagline variants for a card, shown as chips before sharing.
+ * The card's current (default) tagline comes first, followed by up to two
+ * alternatives from the same pillar's deterministic line set. Order is
+ * stable — no randomness.
+ */
+export function shareTaglineOptions(card: ShareCardPayload): string[] {
+  const pool = TAGLINE_LINES[card.pillar] ?? TAGLINE_LINES.score;
+  const options: string[] = [card.tagline];
+  for (const line of pool) {
+    if (options.length >= 3) break;
+    if (!options.includes(line)) options.push(line);
+  }
+  return options;
 }
 
 /** Plain-text fallback when image capture / native sharing is unavailable (web). */

@@ -1,5 +1,5 @@
 import { Feather } from "@expo/vector-icons";
-import React, { useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Modal,
@@ -9,6 +9,7 @@ import {
   Share,
   StyleSheet,
   Text,
+  TextInput,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -19,7 +20,7 @@ import * as Sharing from "expo-sharing";
 import { SocialShareCard, SOCIAL_CARD_W, SOCIAL_CARD_H } from "@/components/SocialShareCard";
 import { tapFeedback } from "@/components/ui";
 import { useColors } from "@/hooks/useColors";
-import { shareCardText, type ShareCardPayload } from "@/lib/shareStats";
+import { shareCardText, shareTaglineOptions, type ShareCardPayload } from "@/lib/shareStats";
 import type { ConnectPost, ConnectStatItem, UserConnectPost, UserConnectPostType } from "@/lib/types";
 import { SharePrivacySheet } from "./SharePrivacySheet";
 
@@ -83,7 +84,27 @@ export function CreatePostSheet({
   // When true the pending post uses the prefilled payload; when false (user picked a different type) defaults are used.
   const [usePrefill, setUsePrefill] = useState(false);
   const [capturing, setCapturing] = useState(false);
+  // User-editable tagline for the story card. Reset to the card's default
+  // whenever the sheet opens or a different card payload comes in.
+  const [tagline, setTagline] = useState(prefilledCard?.tagline ?? "");
   const cardRef = useRef<View | null>(null);
+
+  useEffect(() => {
+    if (visible) setTagline(prefilledCard?.tagline ?? "");
+  }, [visible, prefilledCard]);
+
+  const taglineChips = useMemo(
+    () => (prefilledCard ? shareTaglineOptions(prefilledCard) : []),
+    [prefilledCard],
+  );
+
+  // Card actually rendered in the preview and captured for sharing — the
+  // prefilled payload with the user's chosen/typed tagline applied.
+  const effectiveCard: ShareCardPayload | undefined = useMemo(() => {
+    if (!prefilledCard) return undefined;
+    const trimmed = tagline.trim();
+    return { ...prefilledCard, tagline: trimmed.length > 0 ? trimmed : prefilledCard.tagline };
+  }, [prefilledCard, tagline]);
 
   const handleAction = (action: CreateAction) => {
     tapFeedback();
@@ -103,7 +124,7 @@ export function CreatePostSheet({
   // "Beitrag erstellen": capture the off-screen story card and hand it straight
   // to the native share sheet — no extra dialog in between.
   const handleImageShare = async () => {
-    if (!prefilledCard || capturing) return;
+    if (!effectiveCard || capturing) return;
     tapFeedback();
     setCapturing(true);
     try {
@@ -122,7 +143,7 @@ export function CreatePostSheet({
         }
       }
       // Web / no native sharing available → plain-text share fallback.
-      await Share.share({ message: shareCardText(prefilledCard) });
+      await Share.share({ message: shareCardText(effectiveCard) });
       setCapturing(false);
       onClose();
     } catch {
@@ -195,14 +216,73 @@ export function CreatePostSheet({
 
           <ScrollView contentContainerStyle={{ padding: 20, gap: 12 }} showsVerticalScrollIndicator={false}>
             {/* Live preview of the story card (scaled transform — no second capture). */}
-            {isPrefilled && prefilledCard && (
+            {isPrefilled && effectiveCard && (
               <View style={styles.previewWrap} pointerEvents="none">
                 <View style={[styles.previewFrame, { borderColor: c.border }]}>
                   <View style={styles.previewScaleBox}>
-                    <SocialShareCard card={prefilledCard} />
+                    <SocialShareCard card={effectiveCard} />
                   </View>
                 </View>
                 <Text style={[styles.previewLabel, { color: c.tertiary }]}>VORSCHAU</Text>
+              </View>
+            )}
+
+            {/* Tagline picker: suggested chips + free-text field, updates the preview live. */}
+            {isPrefilled && effectiveCard && (
+              <View style={styles.taglineSection}>
+                <Text style={[styles.sectionLabel, { color: c.tertiary }]}>TAGLINE ANPASSEN</Text>
+                <View style={styles.taglineChips}>
+                  {taglineChips.map((line) => {
+                    const selected = effectiveCard.tagline === line;
+                    return (
+                      <Pressable
+                        key={line}
+                        onPress={() => {
+                          tapFeedback();
+                          setTagline(line);
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Tagline wählen: ${line}`}
+                        accessibilityState={{ selected }}
+                        style={({ pressed }) => [
+                          styles.taglineChip,
+                          {
+                            backgroundColor: selected ? c.ink : c.surface,
+                            borderColor: selected ? c.ink : c.borderStrong,
+                            opacity: pressed ? 0.85 : 1,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.taglineChipTxt,
+                            { color: selected ? c.primaryForeground : c.ink },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {line}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <TextInput
+                  value={tagline}
+                  onChangeText={setTagline}
+                  placeholder="Eigene Tagline schreiben…"
+                  placeholderTextColor={c.tertiary}
+                  maxLength={60}
+                  accessibilityLabel="Eigene Tagline eingeben"
+                  style={[
+                    styles.taglineInput,
+                    {
+                      color: c.ink,
+                      borderColor: c.border,
+                      backgroundColor: c.surfaceSunken,
+                      borderRadius: c.radiusSm,
+                    },
+                  ]}
+                />
               </View>
             )}
 
@@ -331,9 +411,9 @@ export function CreatePostSheet({
         </View>
 
         {/* Off-screen story card rendered for view-shot capture. */}
-        {prefilledCard && Platform.OS !== "web" ? (
+        {effectiveCard && Platform.OS !== "web" ? (
           <View style={styles.captureHost} pointerEvents="none">
-            <SocialShareCard ref={cardRef} card={prefilledCard} />
+            <SocialShareCard ref={cardRef} card={effectiveCard} />
           </View>
         ) : null}
       </Modal>
@@ -410,6 +490,23 @@ const styles = StyleSheet.create({
     transform: [{ scale: PREVIEW_SCALE }],
   },
   previewLabel: { fontFamily: "Inter_600SemiBold", fontSize: 10, letterSpacing: 1.4 },
+  taglineSection: { gap: 10 },
+  taglineChips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  taglineChip: {
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+    maxWidth: "100%",
+  },
+  taglineChipTxt: { fontFamily: "Inter_500Medium", fontSize: 12.5 },
+  taglineInput: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 13.5,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
   captureHost: {
     position: "absolute",
     top: 0,
