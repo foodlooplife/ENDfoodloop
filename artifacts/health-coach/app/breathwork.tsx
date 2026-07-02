@@ -36,6 +36,7 @@ const FEEDBACK = [
   { v: 2, label: "Ruhiger" },
   { v: 1, label: "Etwas ruhiger" },
   { v: 0, label: "Gleich" },
+  { v: -1, label: "Unruhiger" },
 ];
 
 export default function BreathworkScreen() {
@@ -398,6 +399,13 @@ export default function BreathworkScreen() {
               })}
             </View>
 
+            {feedback === -1 ? (
+              <Text style={[styles.fbHint, { color: c.secondary }]}>
+                Danke für dein ehrliches Feedback. Vielleicht passt morgen ein anderes
+                Protokoll besser zu dir — dein Coach berücksichtigt das.
+              </Text>
+            ) : null}
+
             <View style={{ flex: 1 }} />
             <Pressable onPress={save} style={[styles.primaryBtn, { backgroundColor: c.ink }]}>
               <Feather name="save" size={18} color={c.primaryForeground} />
@@ -483,4 +491,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   fbText: { fontFamily: "Inter_500Medium", fontSize: 15 },
+  fbHint: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 12,
+  },
 });

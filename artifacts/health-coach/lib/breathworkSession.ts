@@ -96,16 +96,19 @@ export type BreathFeeling = NonNullable<PillarProtocolCompletion["feeling"]>;
 
 /**
  * Maps the "Wie fühlst du dich?" selection (2 = Ruhiger, 1 = Etwas ruhiger,
- * 0 = Gleich) to the persisted feeling. "Etwas ruhiger" is deliberately
- * mapped to "ruhiger" — it is directionally calmer, and the coarse persisted
- * scale only distinguishes calmer / same / more restless. No selection stays
- * undefined (feedback is never forced).
+ * 0 = Gleich, -1 = Unruhiger) to the persisted feeling. "Etwas ruhiger" is
+ * deliberately mapped to "ruhiger" — it is directionally calmer, and the
+ * coarse persisted scale only distinguishes calmer / same / more restless.
+ * Honest negative feedback ("Unruhiger") persists as "unruhiger" so the
+ * coach gets the signal. No selection stays undefined (feedback is never
+ * forced).
  */
 export function feelingFromFeedback(
   feedback: number | null,
 ): BreathFeeling | undefined {
   if (feedback === null) return undefined;
-  return feedback >= 1 ? "ruhiger" : "gleich";
+  if (feedback >= 1) return "ruhiger";
+  return feedback === 0 ? "gleich" : "unruhiger";
 }
 
 export function breathworkCompletionPayload(

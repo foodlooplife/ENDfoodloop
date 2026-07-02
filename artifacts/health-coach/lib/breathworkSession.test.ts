@@ -199,11 +199,13 @@ test("applyCloseAction routet jede Aktion auf genau einen Effekt", () => {
   }
 });
 
-test("feelingFromFeedback: 2→ruhiger, 1→ruhiger, 0→gleich, keine Auswahl→undefined", () => {
+test("feelingFromFeedback: 2→ruhiger, 1→ruhiger, 0→gleich, -1→unruhiger, keine Auswahl→undefined", () => {
   assert.equal(feelingFromFeedback(2), "ruhiger");
   // "Etwas ruhiger" (1) is directionally calmer → maps to "ruhiger".
   assert.equal(feelingFromFeedback(1), "ruhiger");
   assert.equal(feelingFromFeedback(0), "gleich");
+  // Honest negative feedback stays honest — persisted as "unruhiger".
+  assert.equal(feelingFromFeedback(-1), "unruhiger");
   assert.equal(feelingFromFeedback(null), undefined);
 });
 
@@ -218,6 +220,13 @@ test("breathworkCompletionPayload: feeling wird persistiert, ohne Auswahl bleibt
 
   const same = breathworkCompletionPayload("478", BREATHWORK_PATTERNS["478"], feelingFromFeedback(0));
   assert.equal(same.feeling, "gleich");
+
+  const worse = breathworkCompletionPayload(
+    "box",
+    BREATHWORK_PATTERNS.box,
+    feelingFromFeedback(-1),
+  );
+  assert.equal(worse.feeling, "unruhiger");
 
   const none = breathworkCompletionPayload(
     "box",
