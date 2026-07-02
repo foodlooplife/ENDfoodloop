@@ -83,13 +83,20 @@ export function CreatePostSheet({
   const [usePrefill, setUsePrefill] = useState(false);
   const [capturing, setCapturing] = useState(false);
   // User-editable tagline for the story card. Reset to the card's default
-  // whenever the sheet opens or a different card payload comes in.
+  // whenever the sheet opens.
   const [tagline, setTagline] = useState(prefilledCard?.tagline ?? "");
   const cardRef = useRef<View | null>(null);
 
+  // Keep the latest prefilledCard in a ref so the reset effect below can read
+  // it at sheet-open time without listing the (referentially unstable) object
+  // prop as a dependency — otherwise every parent re-render would fire the
+  // effect and overwrite the user's chip/text selection.
+  const prefilledCardRef = useRef(prefilledCard);
+  prefilledCardRef.current = prefilledCard;
+
   useEffect(() => {
-    if (visible) setTagline(prefilledCard?.tagline ?? "");
-  }, [visible, prefilledCard]);
+    if (visible) setTagline(prefilledCardRef.current?.tagline ?? "");
+  }, [visible]);
 
   const taglineChips = useMemo(
     () => (prefilledCard ? shareTaglineOptions(prefilledCard) : []),
@@ -229,7 +236,7 @@ export function CreatePostSheet({
                 <Text style={[styles.sectionLabel, { color: c.tertiary }]}>TAGLINE ANPASSEN</Text>
                 <View style={styles.taglineChips}>
                   {taglineChips.map((line) => {
-                    const selected = effectiveCard.tagline === line;
+                    const selected = tagline === line;
                     return (
                       <Pressable
                         key={line}
