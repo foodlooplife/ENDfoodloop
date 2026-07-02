@@ -34,7 +34,15 @@ export function ShareSheetModal({
 
   const doShare = useCallback(async () => {
     try {
-      await captureAndShare(cardRef, { title, fallbackText: shareCardText(card) });
+      const outcome = await captureAndShare(cardRef, { title, fallbackText: shareCardText(card) });
+      if (outcome === "copied") {
+        setToast("In Zwischenablage kopiert");
+        setTimeout(() => {
+          setToast(null);
+          onClose();
+        }, 1600);
+        return;
+      }
       onClose();
     } catch {
       setToast("Teilen abgebrochen.");

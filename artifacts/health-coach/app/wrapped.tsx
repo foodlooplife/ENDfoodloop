@@ -128,10 +128,14 @@ export default function WrappedScreen() {
   const handleShare = async () => {
     tapFeedback();
     try {
-      await captureAndShare(captureArea, {
+      const outcome = await captureAndShare(captureArea, {
         title: "FoodLoop Wrapped teilen",
         fallbackText: wrapped.data.shareText,
       });
+      if (outcome === "copied") {
+        setToast("In Zwischenablage kopiert");
+        setTimeout(() => setToast(null), 2500);
+      }
     } catch {
       setToast("Teilen abgebrochen.");
       setTimeout(() => setToast(null), 2500);

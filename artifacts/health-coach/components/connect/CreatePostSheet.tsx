@@ -126,11 +126,12 @@ export function CreatePostSheet({
     tapFeedback();
     setCapturing(true);
     try {
-      await captureAndShare(cardRef, {
+      const outcome = await captureAndShare(cardRef, {
         title: "Beitrag teilen",
         fallbackText: shareCardText(effectiveCard),
       });
       setCapturing(false);
+      if (outcome === "copied") showToast("In Zwischenablage kopiert");
       onClose();
     } catch {
       setCapturing(false);
