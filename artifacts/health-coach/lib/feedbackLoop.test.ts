@@ -188,6 +188,64 @@ test("logged meals and food logs both add Fuel macros and nothing else", () => {
   assert.equal(out.breathworkDone, base.breathworkDone);
 });
 
+// ---- scaled portions (MicroFoodSheet portion multiplier) ----
+//
+// CONTRACT: A FoodLog's macros (protein/fiber/calories/carbs/fat) are FINAL,
+// already scaled by the portion multiplier at logging time. `servings` is
+// pure METADATA (for display/re-logging) and must NEVER be multiplied into
+// the score path — doing so would double-count the scaling.
+
+test("a 0.5x FoodLog adds exactly its (already halved) macros — servings is metadata", () => {
+  const base = baseDay();
+  // MicroFoodSheet halves the macros itself before logging a 0.5x portion.
+  const out = applyActionsToDay(base, {
+    foodLogs: [
+      foodLog(TODAY, { servings: 0.5, protein: 15, carbs: 20, fat: 5, fiber: 4, calories: 225 }),
+    ],
+  });
+  assert.equal(out.protein, base.protein + 15, "protein must be added as-is (no servings scaling)");
+  assert.equal(out.fiber, base.fiber + 4, "fiber must be added as-is (no servings scaling)");
+  assert.equal(out.calories, base.calories + 225, "calories must be added as-is (no servings scaling)");
+});
+
+test("servings never multiplies macros in the score path (0.5x vs 2x with equal macros)", () => {
+  const base = baseDay();
+  // Same final macros, wildly different servings metadata. If anyone ever
+  // multiplies by servings in applyActionsToDay, these two outputs diverge.
+  const macros = { protein: 30, carbs: 40, fat: 10, fiber: 8, calories: 450 };
+  const half = applyActionsToDay(base, {
+    foodLogs: [foodLog(TODAY, { servings: 0.5, ...macros })],
+  });
+  const double = applyActionsToDay(base, {
+    foodLogs: [foodLog(TODAY, { servings: 2, ...macros })],
+  });
+  assert.deepEqual(half, double, "identical macros must yield identical days regardless of servings");
+  assert.equal(half.protein, base.protein + 30);
+  assert.equal(half.fiber, base.fiber + 8);
+  assert.equal(half.calories, base.calories + 450);
+});
+
+test("scaled FoodLog flows through the recompute path with its final macros only", () => {
+  const base = baseDay();
+  // End-to-end guard: a 0.5x log of a 60g-protein / 12g-fiber / 800-kcal item
+  // (i.e. logged as 30/6/400) must move the score exactly like a plain
+  // 30/6/400 full-portion log — the multiplier is fully baked in upstream.
+  const hist = priorHistory();
+  const scaledHalf = computeScore(
+    applyActionsToDay(base, {
+      foodLogs: [foodLog(TODAY, { servings: 0.5, protein: 30, fiber: 6, calories: 400 })],
+    }),
+    hist,
+  );
+  const plainFull = computeScore(
+    applyActionsToDay(base, {
+      foodLogs: [foodLog(TODAY, { servings: 1, protein: 30, fiber: 6, calories: 400 })],
+    }),
+    hist,
+  );
+  assert.deepEqual(scaledHalf, plainFull, "score must depend only on the final macros, never on servings");
+});
+
 // ---- Move ----
 
 test("workoutEffect maps a strength session to load + active minutes only", () => {
