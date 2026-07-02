@@ -315,6 +315,7 @@ export function FuelDetailScreen({ tabParam }: { tabParam?: string }) {
         prefilledType={sharePayload.type}
         prefilledStats={sharePayload.stats}
         prefilledCaption={sharePayload.caption}
+        prefilledCard={sharePayload.card}
       />
 
       {/* ── Toast ── */}

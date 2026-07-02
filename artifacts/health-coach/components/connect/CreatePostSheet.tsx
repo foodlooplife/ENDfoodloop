@@ -1,17 +1,25 @@
 import { Feather } from "@expo/vector-icons";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
+  ActivityIndicator,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { captureRef } from "react-native-view-shot";
+import * as Sharing from "expo-sharing";
 
+import { SocialShareCard, SOCIAL_CARD_W } from "@/components/SocialShareCard";
 import { tapFeedback } from "@/components/ui";
 import { useColors } from "@/hooks/useColors";
+import type { ShareCardPayload } from "@/lib/shareStats";
 import type { ConnectPost, ConnectStatItem, UserConnectPost, UserConnectPostType } from "@/lib/types";
 import { SharePrivacySheet } from "./SharePrivacySheet";
 
@@ -33,6 +41,17 @@ const CREATE_ACTIONS: CreateAction[] = [
   { id: "progress", label: "Fortschritt teilen", icon: "trending-up" },
 ];
 
+/** Plain-text fallback when image capture / native sharing is unavailable (web). */
+function cardShareText(card: ShareCardPayload): string {
+  const statsLine = card.stats.map((s) => `${s.label}: ${s.value}`).join(" · ");
+  return (
+    `${card.pillarLabel} ${card.heroValue}${card.heroUnit ?? ""}\n` +
+    `${card.tagline}\n` +
+    (statsLine ? `${statsLine}\n` : "") +
+    `\nMein KI-Gesundheitscoach: https://foodloop.life`
+  );
+}
+
 interface CreatePostSheetProps {
   visible: boolean;
   onClose: () => void;
@@ -46,6 +65,8 @@ interface CreatePostSheetProps {
   prefilledStats?: ConnectStatItem[];
   /** Caption hint pre-filled in the post. */
   prefilledCaption?: string;
+  /** When set, "Beitrag erstellen" renders this premium story card and opens the native share sheet. */
+  prefilledCard?: ShareCardPayload;
 }
 
 export function CreatePostSheet({
@@ -58,13 +79,17 @@ export function CreatePostSheet({
   prefilledType,
   prefilledStats,
   prefilledCaption,
+  prefilledCard,
 }: CreatePostSheetProps) {
   const c = useColors();
   const insets = useSafeAreaInsets();
+  const { height: screenHeight } = useWindowDimensions();
   const [showPrivacy, setShowPrivacy] = useState(false);
   const [pendingType, setPendingType] = useState<UserConnectPostType | null>(null);
   // When true the pending post uses the prefilled payload; when false (user picked a different type) defaults are used.
   const [usePrefill, setUsePrefill] = useState(false);
+  const [capturing, setCapturing] = useState(false);
+  const cardRef = useRef<View | null>(null);
 
   const handleAction = (action: CreateAction) => {
     tapFeedback();
@@ -73,12 +98,43 @@ export function CreatePostSheet({
     setShowPrivacy(true);
   };
 
-  const handleDirectShare = () => {
+  const handleCommunityShare = () => {
     if (!prefilledType) return;
     tapFeedback();
     setPendingType(prefilledType);
     setUsePrefill(true); // user confirmed the prefilled type — use real data
     setShowPrivacy(true);
+  };
+
+  // "Beitrag erstellen": capture the off-screen story card and hand it straight
+  // to the native share sheet — no extra dialog in between.
+  const handleImageShare = async () => {
+    if (!prefilledCard || capturing) return;
+    tapFeedback();
+    setCapturing(true);
+    try {
+      if (Platform.OS !== "web" && cardRef.current) {
+        const uri = await captureRef(cardRef, { format: "png", quality: 1 });
+        const canShare = await Sharing.isAvailableAsync();
+        if (canShare) {
+          await Sharing.shareAsync(uri, {
+            mimeType: "image/png",
+            dialogTitle: "Beitrag teilen",
+            UTI: "public.png",
+          });
+          setCapturing(false);
+          onClose();
+          return;
+        }
+      }
+      // Web / no native sharing available → plain-text share fallback.
+      await Share.share({ message: cardShareText(prefilledCard) });
+      setCapturing(false);
+      onClose();
+    } catch {
+      setCapturing(false);
+      showToast("Teilen abgebrochen.");
+    }
   };
 
   const pillarForType = (type: UserConnectPostType): UserConnectPost["pillar"] => {
@@ -118,15 +174,27 @@ export function CreatePostSheet({
 
   const isPrefilled = !!prefilledType;
 
+  // Cap the sheet so the header (title + X) never slides under the notch /
+  // status bar — long content scrolls inside instead.
+  const sheetMaxHeight = Math.min(
+    screenHeight * 0.88,
+    screenHeight - insets.top - 8,
+  );
+
   return (
     <>
       <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
         <Pressable style={styles.backdrop} onPress={onClose} />
-        <View style={[styles.sheet, { backgroundColor: c.surface, paddingBottom: insets.bottom + 16 }]}>
+        <View
+          style={[
+            styles.sheet,
+            { backgroundColor: c.surface, paddingBottom: insets.bottom + 16, maxHeight: sheetMaxHeight },
+          ]}
+        >
           <View style={[styles.handle, { backgroundColor: c.border }]} />
           <View style={[styles.header, { borderBottomColor: c.border }]}>
             <Text style={[styles.headerTitle, { color: c.ink }]}>Beitrag teilen</Text>
-            <Pressable onPress={onClose} hitSlop={8}>
+            <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Schließen">
               <Feather name="x" size={20} color={c.secondary} />
             </Pressable>
           </View>
@@ -159,28 +227,56 @@ export function CreatePostSheet({
             {isPrefilled ? (
               /* Quick-share path: single CTA when type is pre-selected */
               <>
-                <Text style={[styles.sectionLabel, { color: c.tertiary }]}>DATENSCHUTZ WÄHLEN UND TEILEN</Text>
-                <Pressable
-                  onPress={handleDirectShare}
-                  style={({ pressed }) => [
-                    styles.primaryBtn,
-                    { backgroundColor: c.ink, borderRadius: c.radiusSm, opacity: pressed ? 0.85 : 1 },
-                  ]}
-                >
-                  <Feather name="share-2" size={18} color={c.primaryForeground} />
-                  <Text style={[styles.primaryBtnTxt, { color: c.primaryForeground }]}>Beitrag erstellen</Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => {
-                    tapFeedback();
-                    setPendingType(null);
-                  }}
-                  style={{ alignItems: "center", paddingVertical: 6 }}
-                >
-                  <Text style={[styles.privacyNote, { color: c.tertiary }]}>
-                    Anderen Typ wählen ↓
-                  </Text>
-                </Pressable>
+                {prefilledCard ? (
+                  <>
+                    <Text style={[styles.sectionLabel, { color: c.tertiary }]}>ALS BILD TEILEN</Text>
+                    <Pressable
+                      onPress={handleImageShare}
+                      disabled={capturing}
+                      accessibilityRole="button"
+                      accessibilityLabel="Beitrag erstellen und teilen"
+                      style={({ pressed }) => [
+                        styles.primaryBtn,
+                        { backgroundColor: c.ink, borderRadius: c.radiusSm, opacity: pressed || capturing ? 0.85 : 1 },
+                      ]}
+                    >
+                      {capturing ? (
+                        <ActivityIndicator size="small" color={c.primaryForeground} />
+                      ) : (
+                        <Feather name="share-2" size={18} color={c.primaryForeground} />
+                      )}
+                      <Text style={[styles.primaryBtnTxt, { color: c.primaryForeground }]}>
+                        {capturing ? "Wird erstellt…" : "Beitrag erstellen"}
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={handleCommunityShare}
+                      accessibilityRole="button"
+                      accessibilityLabel="In der Community teilen"
+                      style={({ pressed }) => [
+                        styles.secondaryBtn,
+                        { borderColor: c.borderStrong, borderRadius: c.radiusSm, opacity: pressed ? 0.8 : 1 },
+                      ]}
+                    >
+                      <Feather name="users" size={16} color={c.ink} />
+                      <Text style={[styles.secondaryBtnTxt, { color: c.ink }]}>In der Community teilen</Text>
+                    </Pressable>
+                  </>
+                ) : (
+                  <>
+                    <Text style={[styles.sectionLabel, { color: c.tertiary }]}>DATENSCHUTZ WÄHLEN UND TEILEN</Text>
+                    <Pressable
+                      onPress={handleCommunityShare}
+                      style={({ pressed }) => [
+                        styles.primaryBtn,
+                        { backgroundColor: c.ink, borderRadius: c.radiusSm, opacity: pressed ? 0.85 : 1 },
+                      ]}
+                    >
+                      <Feather name="share-2" size={18} color={c.primaryForeground} />
+                      <Text style={[styles.primaryBtnTxt, { color: c.primaryForeground }]}>Beitrag erstellen</Text>
+                    </Pressable>
+                  </>
+                )}
                 <Text style={[styles.sectionLabel, { color: c.tertiary, marginTop: 4 }]}>ODER ANDEREN TYP WÄHLEN</Text>
                 {CREATE_ACTIONS.map((action) => (
                   <Pressable
@@ -227,6 +323,13 @@ export function CreatePostSheet({
             </Text>
           </ScrollView>
         </View>
+
+        {/* Off-screen story card rendered for view-shot capture. */}
+        {prefilledCard && Platform.OS !== "web" ? (
+          <View style={styles.captureHost} pointerEvents="none">
+            <SocialShareCard ref={cardRef} card={prefilledCard} />
+          </View>
+        ) : null}
       </Modal>
 
       <SharePrivacySheet
@@ -270,8 +373,24 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   primaryBtnTxt: { fontFamily: "Inter_700Bold", fontSize: 15 },
+  secondaryBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  secondaryBtnTxt: { fontFamily: "Inter_600SemiBold", fontSize: 14 },
   actionRow: { flexDirection: "row", alignItems: "center", gap: 14, padding: 14, borderWidth: StyleSheet.hairlineWidth },
   actionIcon: { width: 40, height: 40, borderRadius: 13, alignItems: "center", justifyContent: "center" },
   actionLabel: { flex: 1, fontFamily: "Inter_600SemiBold", fontSize: 15 },
   privacyNote: { fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 17, textAlign: "center", paddingHorizontal: 12, marginTop: 4 },
+  captureHost: {
+    position: "absolute",
+    top: 0,
+    left: -SOCIAL_CARD_W - 200,
+    opacity: 0.011,
+  },
 });

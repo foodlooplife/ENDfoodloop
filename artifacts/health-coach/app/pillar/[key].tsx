@@ -341,6 +341,7 @@ export default function PillarDetailScreen() {
         prefilledType={sharePayload.type}
         prefilledStats={sharePayload.stats}
         prefilledCaption={sharePayload.caption}
+        prefilledCard={sharePayload.card}
       />
 
       {/* ── Toast ── */}

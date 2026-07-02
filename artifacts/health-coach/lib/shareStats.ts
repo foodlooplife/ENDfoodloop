@@ -1,10 +1,96 @@
 import type { ConnectStatItem, DayMetrics, PillarKey, ScoreResult, UserConnectPostType } from "@/lib/types";
 
+export type ShareCardPillar = PillarKey | "score";
+
+/** Everything the SocialShareCard needs to render one premium 9:16 story card. */
+export interface ShareCardPayload {
+  pillar: ShareCardPillar;
+  /** Uppercase German pillar label shown as eyebrow (ERNÄHRUNG / BEWEGUNG / …). */
+  pillarLabel: string;
+  /** The hero number rendered huge in the middle of the card. */
+  heroValue: string;
+  /** Optional unit rendered next to the hero value (e.g. "/100"). */
+  heroUnit?: string;
+  /** Deterministic German tagline derived from the score band. */
+  tagline: string;
+  /** Up to three supporting stats shown at the bottom of the card. */
+  stats: ConnectStatItem[];
+}
+
 export interface SharePayload {
   type: UserConnectPostType;
   stats: ConnectStatItem[];
   caption: string;
   contextSuggestion: string;
+  /** Payload for the shareable social-media story card. */
+  card: ShareCardPayload;
+}
+
+export const SHARE_PILLAR_LABEL: Record<ShareCardPillar, string> = {
+  recover: "ERHOLUNG",
+  move: "BEWEGUNG",
+  fuel: "ERNÄHRUNG",
+  mind: "MENTAL",
+  score: "BIOLOGICAL SCORE",
+};
+
+/**
+ * Deterministic German tagline for a share card, derived purely from the
+ * score band (no randomness — same value always yields the same line).
+ */
+export function shareTagline(pillar: ShareCardPillar, value: number): string {
+  const band = value >= 85 ? 3 : value >= 70 ? 2 : value >= 50 ? 1 : 0;
+  const LINES: Record<ShareCardPillar, [string, string, string, string]> = {
+    score: [
+      "Jeder Tag ist ein Neustart.",
+      "Nicht perfekt. Aber konsequent.",
+      "Bewusste Entscheidungen.",
+      "Kein Zufall. System.",
+    ],
+    fuel: [
+      "Heute zählt jede Mahlzeit.",
+      "Nicht perfekt. Aber konsequent.",
+      "Bewusste Entscheidungen.",
+      "Essen als Werkzeug.",
+    ],
+    move: [
+      "Der erste Schritt zählt doppelt.",
+      "Dranbleiben schlägt Motivation.",
+      "Bewegung ist mein Standard.",
+      "Stärke ist eine Gewohnheit.",
+    ],
+    recover: [
+      "Erholung ist kein Luxus.",
+      "Schlaf ist mein Fundament.",
+      "Regeneration als Strategie.",
+      "Ausgeruht ist unschlagbar.",
+    ],
+    mind: [
+      "Ein ruhiger Atemzug reicht.",
+      "Klarheit wächst täglich.",
+      "Fokus ist trainierbar.",
+      "Ruhe ist meine Stärke.",
+    ],
+  };
+  return LINES[pillar][band];
+}
+
+/** Assembles the SocialShareCard props from raw pillar/score numbers. */
+export function buildShareCardPayload(
+  pillar: ShareCardPillar,
+  heroScore: number,
+  stats: ConnectStatItem[],
+): ShareCardPayload {
+  const rounded = Math.round(heroScore);
+  return {
+    pillar,
+    pillarLabel: SHARE_PILLAR_LABEL[pillar],
+    heroValue: String(rounded),
+    heroUnit: "/100",
+    tagline: shareTagline(pillar, rounded),
+    // Bottom stats: skip the first item (that's the hero score itself).
+    stats: stats.slice(1, 4),
+  };
 }
 
 /** Builds a share payload pre-filled with the real Biological Score. */
@@ -22,6 +108,7 @@ export function buildScoreSharePayload(score: ScoreResult, _today: DayMetrics): 
     stats,
     caption: `Biological Score heute: ${total} (${score.category}) — alle 4 Säulen im Überblick.`,
     contextSuggestion: `Score ${total} · ${score.category} · Recover ${Math.round(score.pillars.recover.score)} · Move ${Math.round(score.pillars.move.score)}`,
+    card: buildShareCardPayload("score", score.total, stats),
   };
 }
 
@@ -47,6 +134,7 @@ export function buildPillarSharePayload(
         stats,
         caption: `Recovery heute: ${Math.round(score.pillars.recover.score)}/100 · HRV ${Math.round(today.hrv)} ms · Schlaf ${sleepH}h ${sleepM}m`,
         contextSuggestion: `Recovery ${Math.round(score.pillars.recover.score)} · HRV ${Math.round(today.hrv)} ms · Schlafeffizienz ${Math.round(today.sleepEfficiency)} %`,
+        card: buildShareCardPayload("recover", score.pillars.recover.score, stats),
       };
     }
     case "move": {
@@ -63,6 +151,7 @@ export function buildPillarSharePayload(
         stats,
         caption: `Move heute: ${Math.round(score.pillars.move.score)}/100 · ${steps} Schritte · ${today.activeMinutes} aktive Minuten`,
         contextSuggestion: `Move Score ${Math.round(score.pillars.move.score)} · ${steps} Schritte · ${today.activeMinutes} min aktiv`,
+        card: buildShareCardPayload("move", score.pillars.move.score, stats),
       };
     }
     case "fuel": {
@@ -78,6 +167,7 @@ export function buildPillarSharePayload(
         stats,
         caption: `Fuel heute: ${Math.round(score.pillars.fuel.score)}/100 · ${Math.round(today.protein)} g Protein · ${Math.round(today.calories)} kcal`,
         contextSuggestion: `Fuel Score ${Math.round(score.pillars.fuel.score)} · ${Math.round(today.calories)} kcal · Protein ${Math.round(today.protein)} g`,
+        card: buildShareCardPayload("fuel", score.pillars.fuel.score, stats),
       };
     }
     case "mind": {
@@ -93,6 +183,7 @@ export function buildPillarSharePayload(
         stats,
         caption: `Mind heute: ${Math.round(score.pillars.mind.score)}/100 · Stimmung ${today.mood.toFixed(1)}/5 · Fokus ${today.focus.toFixed(1)}/5`,
         contextSuggestion: `Mind Score ${Math.round(score.pillars.mind.score)} · Stimmung ${today.mood.toFixed(1)}/5 · Fokus ${today.focus.toFixed(1)}/5`,
+        card: buildShareCardPayload("mind", score.pillars.mind.score, stats),
       };
     }
   }
