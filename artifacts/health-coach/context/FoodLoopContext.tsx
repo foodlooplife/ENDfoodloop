@@ -346,6 +346,7 @@ interface FoodLoopState {
   logMealFavorite: (id: string) => void;
   addStandardMeal: (m: Omit<StandardMeal, "id" | "createdAt">) => void;
   removeStandardMeal: (id: string) => void;
+  updateStandardMeal: (id: string, patch: Omit<StandardMeal, "id" | "createdAt">) => void;
   /**
    * Quick-log a Standardmahlzeit: applies its summed macros as ONE FoodLog for
    * today (same deterministic path as every logged meal). Returns the created
@@ -1786,6 +1787,19 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     (id: string) => {
       setStandardMeals((prev) => {
         const next = prev.filter((m) => m.id !== id);
+        persist({ standardMeals: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  const updateStandardMeal = useCallback(
+    (id: string, patch: Omit<StandardMeal, "id" | "createdAt">) => {
+      setStandardMeals((prev) => {
+        const next = prev.map((m) =>
+          m.id === id ? { ...m, ...patch } : m,
+        );
         persist({ standardMeals: next });
         return next;
       });
@@ -3586,6 +3600,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     logMealFavorite,
     addStandardMeal,
     removeStandardMeal,
+    updateStandardMeal,
     logStandardMeal,
     addFuelIntake,
     removeFuelIntake,

@@ -59,9 +59,10 @@ function QuickLogButton({ meal, onLogged }: { meal: StandardMeal; onLogged: () =
 
 export function StandardMealsSection() {
   const c = useColors();
-  const { standardMeals, addStandardMeal, removeStandardMeal, logStandardMeal, removeFoodLog } =
+  const { standardMeals, addStandardMeal, updateStandardMeal, removeStandardMeal, logStandardMeal, removeFoodLog } =
     useFoodLoop();
   const [createOpen, setCreateOpen] = useState(false);
+  const [editMeal, setEditMeal] = useState<import("@/lib/types").StandardMeal | undefined>(undefined);
 
   const quickLog = (meal: StandardMeal) => {
     const logId = logStandardMeal(meal.id);
@@ -119,17 +120,30 @@ export function StandardMealsSection() {
                       {meal.ingredients.map((i) => i.name).join(" · ")}
                     </Text>
                   </View>
-                  <Pressable
-                    onPress={() => {
-                      tapFeedback();
-                      removeStandardMeal(meal.id);
-                    }}
-                    hitSlop={8}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${meal.name} löschen`}
-                  >
-                    <Feather name="x" size={16} color={c.tertiary} />
-                  </Pressable>
+                  <View style={{ flexDirection: "row", gap: 14, alignItems: "center" }}>
+                    <Pressable
+                      onPress={() => {
+                        tapFeedback();
+                        setEditMeal(meal);
+                      }}
+                      hitSlop={8}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${meal.name} bearbeiten`}
+                    >
+                      <Feather name="edit-2" size={15} color={c.tertiary} />
+                    </Pressable>
+                    <Pressable
+                      onPress={() => {
+                        tapFeedback();
+                        removeStandardMeal(meal.id);
+                      }}
+                      hitSlop={8}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${meal.name} löschen`}
+                    >
+                      <Feather name="x" size={16} color={c.tertiary} />
+                    </Pressable>
+                  </View>
                 </View>
                 <View style={{ flexDirection: "row", marginTop: 10 }}>
                   <QuickLogButton meal={meal} onLogged={() => quickLog(meal)} />
@@ -163,6 +177,18 @@ export function StandardMealsSection() {
         onSave={(meal) => {
           addStandardMeal(meal);
           showToast({ message: `${meal.name} gespeichert`, icon: "bookmark" });
+        }}
+      />
+
+      <CreateStandardMealModal
+        visible={!!editMeal}
+        initialMeal={editMeal}
+        onClose={() => setEditMeal(undefined)}
+        onSave={(patch) => {
+          if (!editMeal) return;
+          updateStandardMeal(editMeal.id, patch);
+          showToast({ message: `${patch.name} aktualisiert`, icon: "check" });
+          setEditMeal(undefined);
         }}
       />
     </>

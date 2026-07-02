@@ -92,12 +92,16 @@ interface Props {
   visible: boolean;
   onClose: () => void;
   onSave: (meal: Omit<StandardMeal, "id" | "createdAt">) => void;
+  /** When provided the sheet opens in edit mode with these values pre-filled. */
+  initialMeal?: StandardMeal;
 }
 
-export function CreateStandardMealModal({ visible, onClose, onSave }: Props) {
+export function CreateStandardMealModal({ visible, onClose, onSave, initialMeal }: Props) {
   const c = useColors();
   const reduce = useReducedMotion();
   const insets = useSafeAreaInsets();
+
+  const isEdit = !!initialMeal;
 
   const [name, setName] = useState("");
   const [ingredients, setIngredients] = useState<StandardMealIngredient[]>([]);
@@ -127,12 +131,12 @@ export function CreateStandardMealModal({ visible, onClose, onSave }: Props) {
     }
   }, [visible, translateY, backdropOpacity, reduce]);
 
-  // Reset the form each time the sheet opens fresh.
+  // Seed form values each time the sheet opens — pre-fill when editing.
   useEffect(() => {
     if (visible) {
-      setName("");
-      setIngredients([]);
-      setPrecision("exact");
+      setName(initialMeal?.name ?? "");
+      setIngredients(initialMeal?.ingredients ?? []);
+      setPrecision(initialMeal?.precision ?? "exact");
       setMethod("search");
       setQuery("");
       setMName("");
@@ -142,6 +146,7 @@ export function CreateStandardMealModal({ visible, onClose, onSave }: Props) {
       setMFat("");
       setMFiber("");
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
 
   const close = () => {
@@ -260,7 +265,9 @@ export function CreateStandardMealModal({ visible, onClose, onSave }: Props) {
           </View>
 
           <View style={styles.titleRow}>
-            <Text style={[styles.titleText, { color: c.ink }]}>Neue Standardmahlzeit</Text>
+            <Text style={[styles.titleText, { color: c.ink }]}>
+              {isEdit ? "Vorlage bearbeiten" : "Neue Standardmahlzeit"}
+            </Text>
             <Pressable onPress={close} hitSlop={8} accessibilityRole="button" accessibilityLabel="Schließen">
               <Feather name="x" size={22} color={c.tertiary} />
             </Pressable>
