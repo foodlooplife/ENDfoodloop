@@ -159,6 +159,8 @@ import type { MoveGoal, PeriodizedPlan, SportType, CyclePhase } from "@/lib/type
 import { pillarProtocol } from "@/lib/protocols";
 import { PROTOCOL_LIBRARY } from "@/lib/data/protocols";
 import { DailyArticleCard } from "@/components/DailyArticleCard";
+import { StandardMealsSection } from "@/components/StandardMealsSection";
+import { showToast } from "@/components/StatusToast";
 import { PILLAR_META } from "@/lib/scoreEngine";
 import {
   DayMetrics,
@@ -191,7 +193,7 @@ function uid() {
 export default function PillarDetailScreen() {
   const c = useColors();
   const { key, tab: tabParam } = useLocalSearchParams<{ key: string; tab?: string }>();
-  const { score, history, today, profile } = useFoodLoop();
+  const { score, history, today, profile, standardMeals, logStandardMeal, removeFoodLog } = useFoodLoop();
 
   const pk = (VALID.includes(key as PillarKey) ? key : "recover") as PillarKey;
   const pillar = score.pillars[pk];
@@ -319,6 +321,57 @@ export default function PillarDetailScreen() {
               </Text>
             </Pressable>
           </View>
+
+          {/* ── HEUTE PASSEND — Standardmahlzeit suggestion (Fuel only) ── */}
+          {(() => {
+            if (pk !== "fuel") return null;
+            const targets = macroTargets(today, profile.primaryGoal);
+            if (targets.remainingProtein <= 20) return null;
+            const candidates = standardMeals
+              .filter((m) => m.estimatedProtein >= 30)
+              .sort((a, b) => b.estimatedProtein - a.estimatedProtein);
+            const suggestion = candidates[0];
+            if (!suggestion) return null;
+            return (
+              <View style={styles.heroSuggestCard}>
+                <Text style={styles.heroSuggestKicker}>HEUTE PASSEND</Text>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginTop: 8 }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.heroSuggestName} numberOfLines={1}>
+                      {suggestion.name}
+                    </Text>
+                    <Text style={styles.heroSuggestMacros}>
+                      {suggestion.estimatedKcal} kcal · {suggestion.estimatedProtein} g Protein — dir fehlen noch {targets.remainingProtein} g
+                    </Text>
+                  </View>
+                  <Pressable
+                    onPress={() => {
+                      tapFeedback();
+                      const logId = logStandardMeal(suggestion.id);
+                      if (!logId) return;
+                      showToast({
+                        message: `${suggestion.name} wurde getrackt`,
+                        detail: `${suggestion.estimatedKcal} kcal · ${suggestion.estimatedProtein} g Protein`,
+                        icon: "check",
+                        action: { label: "Rückgängig", onPress: () => removeFoodLog(logId) },
+                      });
+                    }}
+                    style={({ pressed }) => [styles.heroSuggestBtn, pressed && { opacity: 0.8 }]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${suggestion.name} schnell loggen`}
+                  >
+                    <Feather name="zap" size={13} color={c.ink} />
+                    <Text style={{ fontFamily: "Inter_700Bold", fontSize: 12.5, color: c.ink }}>
+                      Loggen
+                    </Text>
+                  </Pressable>
+                </View>
+                <Text style={styles.heroSuggestFoot}>
+                  Basierend auf deinen Standardmahlzeiten und offenen Makros.
+                </Text>
+              </View>
+            );
+          })()}
         </View>
 
         {/* ── Share button ── */}
@@ -2719,6 +2772,8 @@ function FuelFeatures({
           ]}
         />
       </FeatureSection>
+
+      <StandardMealsSection />
 
       <FeatureSection icon="grid" title="Mikronährstoffe" tag={`${micro.items.length}`} summary={micro.summary}>
         <View style={{ gap: 14 }}>
@@ -6853,6 +6908,48 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 20,
     borderRadius: 14,
+  },
+  heroSuggestCard: {
+    marginTop: 14,
+    borderRadius: 16,
+    padding: 14,
+    backgroundColor: "rgba(255,255,255,0.1)",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(255,255,255,0.18)",
+  },
+  heroSuggestKicker: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 10.5,
+    letterSpacing: 1.2,
+    color: "rgba(255,255,255,0.65)",
+  },
+  heroSuggestName: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 15,
+    letterSpacing: -0.2,
+    color: "#fff",
+  },
+  heroSuggestMacros: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 12,
+    lineHeight: 17,
+    color: "rgba(255,255,255,0.65)",
+    marginTop: 2,
+  },
+  heroSuggestBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: "#fff",
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+    borderRadius: 10,
+  },
+  heroSuggestFoot: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 11,
+    color: "rgba(255,255,255,0.5)",
+    marginTop: 10,
   },
   detailToggle: {
     flexDirection: "row",

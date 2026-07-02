@@ -1323,6 +1323,37 @@ export interface MealFavorite {
   createdAt: number;
 }
 
+/** One ingredient inside a Standardmahlzeit (a reusable meal template). */
+export interface StandardMealIngredient {
+  id: string;
+  name: string;
+  kcal: number;
+  protein: number; // g
+  carbs: number; // g
+  fat: number; // g
+  fiber?: number; // g (optional — not every entry method captures fiber)
+}
+
+/**
+ * A user-saved Standardmahlzeit — a reusable, named meal template built from
+ * ingredients. One tap ("Schnell loggen") re-applies its summed macros as a
+ * FoodLog for today, so it flows through the same deterministic feedback loop
+ * as every other logged meal. Estimated totals are the sum of the ingredients.
+ */
+export interface StandardMeal {
+  id: string;
+  name: string;
+  ingredients: StandardMealIngredient[];
+  estimatedKcal: number;
+  estimatedProtein: number; // g
+  estimatedCarbs: number; // g
+  estimatedFat: number; // g
+  estimatedFiber: number; // g
+  /** "exact" = genau gewogen, "rough" = Pi-mal-Daumen-Schätzung */
+  precision: "exact" | "rough";
+  createdAt: number;
+}
+
 /**
  * A logged hydration / caffeine / supplement intake. Hydration and supplement
  * intakes move TODAY's score inputs through the same deterministic feedback

@@ -37,6 +37,7 @@ import {
   RunSplit,
   ShopBundle,
   UserProfile,
+  StandardMeal,
   WalletEntry,
 } from "./types";
 
@@ -1323,6 +1324,63 @@ export const demoWallet: WalletEntry[] = [
     source: "Shop",
     description: "Magnesium-Glycinat (Abo)",
     date: "2026-06-26",
+  },
+];
+
+// ---------- Standardmahlzeiten demo seeds ----------
+// Three pre-filled reusable meal templates so the Fuel-Track section is alive
+// on first launch. Totals are the exact sum of the ingredients (deterministic,
+// no randomness). createdAt is a fixed timestamp so reseeds are stable.
+export const demoStandardMeals: StandardMeal[] = [
+  {
+    id: "sm-breakfast",
+    name: "Mein Frühstück",
+    ingredients: [
+      { id: "sm-b1", name: "Skyr natur (300 g)", kcal: 190, protein: 33, carbs: 12, fat: 1, fiber: 0 },
+      { id: "sm-b2", name: "Haferflocken (40 g)", kcal: 150, protein: 5, carbs: 24, fat: 3, fiber: 4 },
+      { id: "sm-b3", name: "Blaubeeren (100 g)", kcal: 60, protein: 1, carbs: 12, fat: 0, fiber: 2 },
+      { id: "sm-b4", name: "Walnüsse (15 g)", kcal: 100, protein: 2, carbs: 2, fat: 10, fiber: 1 },
+    ],
+    estimatedKcal: 500,
+    estimatedProtein: 41,
+    estimatedCarbs: 50,
+    estimatedFat: 14,
+    estimatedFiber: 7,
+    precision: "exact",
+    createdAt: 1750000000000,
+  },
+  {
+    id: "sm-postworkout",
+    name: "Post-Workout Bowl",
+    ingredients: [
+      { id: "sm-p1", name: "Hähnchenbrust (150 g)", kcal: 165, protein: 35, carbs: 0, fat: 4, fiber: 0 },
+      { id: "sm-p2", name: "Basmatireis, gekocht (180 g)", kcal: 230, protein: 5, carbs: 50, fat: 1, fiber: 1 },
+      { id: "sm-p3", name: "Brokkoli (150 g)", kcal: 50, protein: 4, carbs: 7, fat: 1, fiber: 4 },
+      { id: "sm-p4", name: "Olivenöl (10 g)", kcal: 90, protein: 0, carbs: 0, fat: 10, fiber: 0 },
+    ],
+    estimatedKcal: 535,
+    estimatedProtein: 44,
+    estimatedCarbs: 57,
+    estimatedFat: 16,
+    estimatedFiber: 5,
+    precision: "exact",
+    createdAt: 1750000100000,
+  },
+  {
+    id: "sm-snack",
+    name: "Abend-Snack",
+    ingredients: [
+      { id: "sm-s1", name: "Magerquark (200 g)", kcal: 140, protein: 24, carbs: 8, fat: 1, fiber: 0 },
+      { id: "sm-s2", name: "Honig (10 g)", kcal: 30, protein: 0, carbs: 8, fat: 0, fiber: 0 },
+      { id: "sm-s3", name: "Mandeln (20 g)", kcal: 120, protein: 4, carbs: 2, fat: 10, fiber: 2 },
+    ],
+    estimatedKcal: 290,
+    estimatedProtein: 28,
+    estimatedCarbs: 18,
+    estimatedFat: 11,
+    estimatedFiber: 2,
+    precision: "rough",
+    createdAt: 1750000200000,
   },
 ];
 
