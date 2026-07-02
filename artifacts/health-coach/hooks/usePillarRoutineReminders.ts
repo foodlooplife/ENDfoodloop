@@ -3,6 +3,12 @@ import { Platform } from "react-native";
 import * as Notifications from "expo-notifications";
 import type { PillarKey, PillarRoutine, RoutineProgress, RoutineReminderSetting } from "@/lib/types";
 import { defaultReminderTimeForRoutine } from "@/lib/pillarRoutine";
+import {
+  buildRoutineRemindersKey,
+  isRoutineDoneToday,
+  planRoutineReminder,
+  type PillarReminderEntry,
+} from "@/lib/routineReminderUtils";
 
 /** Pillars in schedule order (fixed, so the effect key stays stable). */
 const REMINDER_PILLARS: PillarKey[] = ["recover", "move", "fuel", "mind"];
@@ -53,7 +59,7 @@ export function usePillarRoutineReminders(
   useEffect(() => {
     if (Platform.OS === "web") return;
 
-    const perPillar = REMINDER_PILLARS.map((pillar) => {
+    const perPillar: PillarReminderEntry[] = REMINDER_PILLARS.map((pillar) => {
       const routine = pillarRoutines[pillar] ?? null;
       const setting = routineReminders[pillar] ?? null;
       const progress = pillarRoutineProgress[pillar] ?? null;
@@ -64,12 +70,7 @@ export function usePillarRoutineReminders(
         !!routine &&
         routine.steps.length > 0;
 
-      const doneToday =
-        !!routine &&
-        routine.steps.length > 0 &&
-        !!progress &&
-        progress.date === todayDate &&
-        routine.steps.every((s) => progress.steps[s.id] !== undefined);
+      const doneToday = isRoutineDoneToday(routine, progress, todayDate);
 
       const time =
         setting?.time ??
@@ -78,12 +79,7 @@ export function usePillarRoutineReminders(
       return { pillar, routine, active, doneToday, time };
     });
 
-    const key = perPillar
-      .map(
-        (p) =>
-          `${p.pillar}:${p.active}|${p.time ?? "-"}|${p.routine?.id ?? "none"}|${p.routine?.steps.length ?? 0}|${p.doneToday}`,
-      )
-      .join(";") + `|${todayDate}`;
+    const key = buildRoutineRemindersKey(perPillar, todayDate);
     if (lastScheduledRef.current === key) return;
 
     async function reschedule() {
@@ -96,12 +92,10 @@ export function usePillarRoutineReminders(
         const identifier = reminderIdentifier(p.pillar);
         await Notifications.cancelScheduledNotificationAsync(identifier).catch(() => {});
 
-        if (!p.active || !p.routine || !p.time) continue;
+        const plan = planRoutineReminder(p);
+        if (plan.kind === "none" || !p.routine) continue;
 
-        const [hourStr, minuteStr] = p.time.split(":");
-        const hour = parseInt(hourStr ?? "8", 10);
-        const minute = parseInt(minuteStr ?? "0", 10);
-
+        const { hour, minute } = plan;
         const stepCount = p.routine.steps.length;
         const body =
           stepCount === 1
@@ -115,7 +109,7 @@ export function usePillarRoutineReminders(
           sound: true,
         };
 
-        if (p.doneToday) {
+        if (plan.kind === "one-shot-tomorrow") {
           // Routine already fully decided today — suppress today's instance by
           // replacing the repeating trigger with a one-shot for tomorrow at
           // the same time. The repeating schedule is restored on the next app
