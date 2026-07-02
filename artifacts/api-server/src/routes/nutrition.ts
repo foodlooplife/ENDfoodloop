@@ -242,8 +242,8 @@ function mapOffProduct(p: OffProduct): NutritionItem | null {
 }
 
 const OFF_SEARCH_FIELDS =
-  "code,product_name,product_name_de,brands,nutriments,nutriscore_grade";
-const OFF_PRODUCT_FIELDS = `${OFF_SEARCH_FIELDS},ingredients_text,ingredients_text_de,allergens_tags,serving_size,serving_quantity,quantity,product_quantity,image_front_url,image_url`;
+  "code,product_name,product_name_de,brands,nutriments,nutriscore_grade,image_front_url,image_url,serving_size,serving_quantity,quantity,product_quantity";
+const OFF_PRODUCT_FIELDS = `${OFF_SEARCH_FIELDS},ingredients_text,ingredients_text_de,allergens_tags`;
 
 // Search-a-licious returns `brands` as an array (the v2 product API returns it
 // as a comma string), so search hits get their own mapper that normalizes it.

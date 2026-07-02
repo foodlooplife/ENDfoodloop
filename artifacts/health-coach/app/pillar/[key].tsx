@@ -43,7 +43,7 @@ import { ProtocolPlayer } from "@/components/ProtocolPlayer";
 import { BarcodeScanner } from "@/components/BarcodeScanner";
 import { PhotoFoodLogger } from "@/components/PhotoFoodLogger";
 import { useAuth } from "@clerk/expo";
-import { externalToFoodLog, photoToFoodLog } from "@/lib/barcodeLog";
+import { externalToFoodLog, photoToFoodLog, scaleExternalFood } from "@/lib/barcodeLog";
 import {
   lookupBarcode,
   searchExternalFoods,
@@ -3180,7 +3180,11 @@ function FoodSearchAdd() {
             <ExternalFoodRow
               key={f.id}
               food={f}
-              onAdd={() => logExternal(f)}
+              withPortionControls
+              onAddScaled={(scaledFood, g) => {
+                tapFeedback();
+                addFoodLog(externalToFoodLog(scaledFood, "search", g));
+              }}
               starred={mealFavorites.some(
                 (fav) => fav.foods.length === 1 && fav.foods[0].name === f.name,
               )}
@@ -3274,20 +3278,272 @@ function FoodSearchAdd() {
   );
 }
 
-// A single real food/product result row (external source) with macro readout,
-// source + Nutri-Score badges, and an add button.
+// Gram bounds for search-result portion controls (mirrors the barcode flow).
+const SEARCH_MIN_G = 1;
+const SEARCH_MAX_G = 2000;
+
+/**
+ * A single real food/product result row (external source).
+ *
+ * Simple variant (default): compact row with source + Nutri-Score badge and
+ * an add button — used for barcode scan results.
+ *
+ * Full variant (withPortionControls=true): shows the product photo, a permanent
+ * "Werte pro 100 g" badge, gram-scaled macros, and the same three-way
+ * Portion / Gramm / Stück controls as the barcode review card. Logging always
+ * stores absolute grams + computed macros — never a raw multiplier.
+ */
 function ExternalFoodRow({
   food,
   onAdd,
+  onAddScaled,
   starred = false,
   onStar,
+  withPortionControls = false,
 }: {
   food: ExternalFood;
-  onAdd: () => void;
+  onAdd?: () => void;
+  /** Called instead of onAdd when withPortionControls=true. */
+  onAddScaled?: (food: ExternalFood, grams: number) => void;
   starred?: boolean;
   onStar?: () => void;
+  withPortionControls?: boolean;
 }) {
   const c = useColors();
+
+  // Portion-control state — only active when withPortionControls is true.
+  const [grams, setGramsRaw] = useState(100);
+  const [portionMode, setPortionMode] = useState<"multiplier" | "gram" | "quickselect">("multiplier");
+  const [gramInput, setGramInput] = useState("100");
+  const [imageError, setImageError] = useState(false);
+  const [logged, setLogged] = useState(false);
+
+  const commitGrams = (g: number) => {
+    const clamped = Math.min(SEARCH_MAX_G, Math.max(SEARCH_MIN_G, Math.round(g)));
+    setGramsRaw(clamped);
+    setGramInput(String(clamped));
+  };
+
+  const units = food.servingUnits ?? [];
+  const hasUnits = units.length > 0;
+  const showImage = withPortionControls && !!food.imageUrl && !imageError;
+  const scaled = scaleExternalFood(food, grams / 100);
+
+  if (withPortionControls) {
+    const tabs: { key: "multiplier" | "gram" | "quickselect"; label: string }[] = [
+      { key: "multiplier", label: "Portion" },
+      { key: "gram", label: "Gramm" },
+      ...(hasUnits ? [{ key: "quickselect" as const, label: "Stück" }] : []),
+    ];
+
+    return (
+      <View style={[styles.extCard, { backgroundColor: c.surfaceSunken, borderColor: c.border, opacity: logged ? 0.6 : 1 }]}>
+        {/* Top row: image + info + log button */}
+        <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 10 }}>
+          {showImage ? (
+            <Image
+              source={{ uri: food.imageUrl }}
+              onError={() => setImageError(true)}
+              style={[styles.extThumb, { borderColor: c.border, backgroundColor: c.surface }]}
+              resizeMode="cover"
+            />
+          ) : null}
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.loggedName, { color: c.ink }]} numberOfLines={2}>
+              {food.name}{food.brand ? ` · ${food.brand}` : ""}
+            </Text>
+            <View style={[styles.extBadgeRow, { marginTop: 4 }]}>
+              <View style={[styles.extBadge, { borderColor: c.border }]}>
+                <Text style={[styles.extBadgeText, { color: c.tertiary }]}>Werte pro 100 g</Text>
+              </View>
+              {food.nutriScore ? (
+                <View style={[styles.extBadge, { borderColor: c.border }]}>
+                  <Text style={[styles.extBadgeText, { color: c.tertiary }]}>
+                    Nutri-Score {food.nutriScore.toUpperCase()}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+            <Text style={[styles.loggedMacros, { color: c.tertiary, marginTop: 4 }]}>
+              {scaled.calories} kcal · {scaled.protein}g P · {scaled.carbs}g K · {scaled.fat}g F
+              {scaled.fiber > 0 ? ` · ${scaled.fiber}g Ballast.` : ""}
+            </Text>
+            <Text style={[styles.loggedMacros, { color: c.secondary, marginTop: 1 }]}>
+              für {grams} g
+            </Text>
+          </View>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            {onStar && !logged ? (
+              <Pressable
+                onPress={() => { tapFeedback(); onStar(); }}
+                hitSlop={8}
+                accessibilityLabel={starred ? "Aus Favoriten entfernen" : "Als Favorit speichern"}
+              >
+                <Feather name="star" size={16} color={starred ? c.ink : c.tertiary} />
+              </Pressable>
+            ) : null}
+            {logged ? (
+              <View style={[styles.addPill, { backgroundColor: c.ink }]}>
+                <Feather name="check" size={13} color="#fff" />
+              </View>
+            ) : (
+              <Pressable
+                onPress={() => {
+                  tapFeedback();
+                  onAddScaled?.(scaled, grams);
+                  setLogged(true);
+                }}
+                hitSlop={8}
+                style={({ pressed }) => [styles.addPill, { backgroundColor: c.ink, opacity: pressed ? 0.8 : 1 }]}
+                accessibilityRole="button"
+                accessibilityLabel="Lebensmittel hinzufügen"
+              >
+                <Feather name="plus" size={13} color="#fff" />
+              </Pressable>
+            )}
+          </View>
+        </View>
+
+        {/* Portion controls (hidden once logged) */}
+        {!logged && (
+          <View style={[styles.extPortionWrap, { borderTopColor: c.border }]}>
+            {/* Mode tabs */}
+            <View style={[styles.extSegRow, { borderColor: c.border }]}>
+              {tabs.map((t) => {
+                const active = portionMode === t.key;
+                return (
+                  <Pressable
+                    key={t.key}
+                    onPress={() => { tapFeedback(); setPortionMode(t.key); }}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    style={[styles.extSeg, active && { backgroundColor: c.ink }]}
+                  >
+                    <Text style={[styles.extSegText, { color: active ? "#fff" : c.secondary }]}>
+                      {t.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {/* Quick-select chips (Stück) */}
+            {portionMode === "quickselect" && hasUnits ? (
+              <View style={styles.extChipRow}>
+                {units.map((u) => {
+                  const active = grams === u.grams;
+                  return (
+                    <Pressable
+                      key={u.label}
+                      onPress={() => { tapFeedback(); commitGrams(u.grams); }}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      style={[
+                        styles.extChip,
+                        {
+                          borderColor: active ? c.ink : c.border,
+                          backgroundColor: active ? c.ink : "transparent",
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.extChipText, { color: active ? "#fff" : c.ink }]}>{u.label}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : portionMode === "gram" ? (
+              /* Gram input stepper */
+              <View style={styles.extStepper}>
+                <Pressable
+                  onPress={() => { tapFeedback(); commitGrams(grams - 10); }}
+                  disabled={grams <= SEARCH_MIN_G}
+                  hitSlop={8}
+                  style={({ pressed }) => [
+                    styles.extStepBtn,
+                    { borderColor: c.border, opacity: grams <= SEARCH_MIN_G ? 0.35 : pressed ? 0.6 : 1 },
+                  ]}
+                >
+                  <Feather name="minus" size={16} color={c.ink} />
+                </Pressable>
+                <View style={[styles.extGramBox, { borderColor: c.border }]}>
+                  <TextInput
+                    value={gramInput}
+                    onChangeText={(t) => {
+                      const cleaned = t.replace(/[^\d]/g, "").slice(0, 4);
+                      setGramInput(cleaned);
+                      const n = parseInt(cleaned, 10);
+                      if (Number.isFinite(n) && n >= SEARCH_MIN_G) setGramsRaw(Math.min(SEARCH_MAX_G, n));
+                    }}
+                    onBlur={() => {
+                      const n = parseInt(gramInput, 10);
+                      if (!Number.isFinite(n) || n < SEARCH_MIN_G) setGramInput(String(grams));
+                      else commitGrams(n);
+                    }}
+                    keyboardType="number-pad"
+                    style={[styles.extGramInput, { color: c.ink }]}
+                    returnKeyType="done"
+                    maxLength={4}
+                    accessibilityLabel="Gramm eingeben"
+                  />
+                  <Text style={[styles.extGramUnit, { color: c.tertiary }]}>g</Text>
+                </View>
+                <Pressable
+                  onPress={() => { tapFeedback(); commitGrams(grams + 10); }}
+                  disabled={grams >= SEARCH_MAX_G}
+                  hitSlop={8}
+                  style={({ pressed }) => [
+                    styles.extStepBtn,
+                    { borderColor: c.border, opacity: grams >= SEARCH_MAX_G ? 0.35 : pressed ? 0.6 : 1 },
+                  ]}
+                >
+                  <Feather name="plus" size={16} color={c.ink} />
+                </Pressable>
+              </View>
+            ) : (
+              /* Multiplier stepper (default) */
+              <View style={styles.extStepper}>
+                <Pressable
+                  onPress={() => {
+                    tapFeedback();
+                    const next = Math.max(0.25, Math.round((grams / 100 - 0.25) * 100) / 100);
+                    commitGrams(next * 100);
+                  }}
+                  disabled={grams <= 25}
+                  hitSlop={8}
+                  style={({ pressed }) => [
+                    styles.extStepBtn,
+                    { borderColor: c.border, opacity: grams <= 25 ? 0.35 : pressed ? 0.6 : 1 },
+                  ]}
+                >
+                  <Feather name="minus" size={16} color={c.ink} />
+                </Pressable>
+                <Text style={[styles.extStepValue, { color: c.ink }]}>
+                  {(grams / 100).toFixed(2).replace(/\.?0+$/, "")}×
+                </Text>
+                <Pressable
+                  onPress={() => {
+                    tapFeedback();
+                    const next = Math.min(10, Math.round((grams / 100 + 0.25) * 100) / 100);
+                    commitGrams(next * 100);
+                  }}
+                  disabled={grams >= 1000}
+                  hitSlop={8}
+                  style={({ pressed }) => [
+                    styles.extStepBtn,
+                    { borderColor: c.border, opacity: grams >= 1000 ? 0.35 : pressed ? 0.6 : 1 },
+                  ]}
+                >
+                  <Feather name="plus" size={16} color={c.ink} />
+                </Pressable>
+              </View>
+            )}
+          </View>
+        )}
+      </View>
+    );
+  }
+
+  // ── Simple row variant (barcode scan result, etc.) ────────────────────────
   return (
     <View style={[styles.loggedRow, { backgroundColor: c.surfaceSunken }]}>
       <View style={{ flex: 1 }}>
@@ -3321,7 +3577,7 @@ function ExternalFoodRow({
         </Pressable>
       ) : null}
       <Pressable
-        onPress={onAdd}
+        onPress={() => { tapFeedback(); onAdd?.(); }}
         hitSlop={8}
         style={({ pressed }) => [styles.addPill, { backgroundColor: c.ink, opacity: pressed ? 0.8 : 1 }]}
         accessibilityRole="button"
@@ -6681,6 +6937,78 @@ const styles = StyleSheet.create({
   extBadge: { borderWidth: 1, borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2 },
   extBadgeText: { fontFamily: "Inter_600SemiBold", fontSize: 9, letterSpacing: 0.3 },
   addPill: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center" },
+
+  // ExternalFoodRow — full portion-controls variant (search results)
+  extCard: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 12,
+    padding: 12,
+  },
+  extThumb: {
+    width: 56,
+    height: 56,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  extPortionWrap: {
+    marginTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 10,
+    gap: 8,
+  },
+  extSegRow: {
+    flexDirection: "row",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 8,
+    overflow: "hidden",
+  },
+  extSeg: {
+    flex: 1,
+    paddingVertical: 6,
+    alignItems: "center",
+  },
+  extSegText: { fontFamily: "Inter_600SemiBold", fontSize: 12 },
+  extChipRow: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  extChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  extChipText: { fontFamily: "Inter_500Medium", fontSize: 12 },
+  extStepper: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    justifyContent: "center",
+  },
+  extStepBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  extStepValue: { fontFamily: "Inter_600SemiBold", fontSize: 16, minWidth: 52, textAlign: "center" },
+  extGramBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    gap: 4,
+    minWidth: 80,
+  },
+  extGramInput: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 16,
+    minWidth: 36,
+    textAlign: "center",
+    padding: 0,
+  },
+  extGramUnit: { fontFamily: "Inter_400Regular", fontSize: 14 },
 
   // Fuel u2014 supplement checklist
   suppRow: {
