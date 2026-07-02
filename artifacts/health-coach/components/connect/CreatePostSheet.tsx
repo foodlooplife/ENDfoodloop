@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { captureRef } from "react-native-view-shot";
 import * as Sharing from "expo-sharing";
 
-import { SocialShareCard, SOCIAL_CARD_W } from "@/components/SocialShareCard";
+import { SocialShareCard, SOCIAL_CARD_W, SOCIAL_CARD_H } from "@/components/SocialShareCard";
 import { tapFeedback } from "@/components/ui";
 import { useColors } from "@/hooks/useColors";
 import type { ShareCardPayload } from "@/lib/shareStats";
@@ -29,6 +29,11 @@ interface CreateAction {
   icon: string;
   suggestion?: string;
 }
+
+// Scaled-down live preview of the story card shown inside the sheet. Renders a
+// second (visible) instance of the same component via transform scale — the
+// actual share image is still captured only once from the off-screen host.
+const PREVIEW_SCALE = 0.35;
 
 const CREATE_ACTIONS: CreateAction[] = [
   { id: "workout", label: "Workout teilen", icon: "zap" },
@@ -200,6 +205,18 @@ export function CreatePostSheet({
           </View>
 
           <ScrollView contentContainerStyle={{ padding: 20, gap: 12 }} showsVerticalScrollIndicator={false}>
+            {/* Live preview of the story card (scaled transform — no second capture). */}
+            {isPrefilled && prefilledCard && (
+              <View style={styles.previewWrap} pointerEvents="none">
+                <View style={[styles.previewFrame, { borderColor: c.border }]}>
+                  <View style={styles.previewScaleBox}>
+                    <SocialShareCard card={prefilledCard} />
+                  </View>
+                </View>
+                <Text style={[styles.previewLabel, { color: c.tertiary }]}>VORSCHAU</Text>
+              </View>
+            )}
+
             {/* Context suggestion */}
             {contextSuggestion && (
               <View style={[styles.suggestionCard, { backgroundColor: c.surfaceSunken, borderRadius: c.radiusSm }]}>
@@ -387,6 +404,23 @@ const styles = StyleSheet.create({
   actionIcon: { width: 40, height: 40, borderRadius: 13, alignItems: "center", justifyContent: "center" },
   actionLabel: { flex: 1, fontFamily: "Inter_600SemiBold", fontSize: 15 },
   privacyNote: { fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 17, textAlign: "center", paddingHorizontal: 12, marginTop: 4 },
+  previewWrap: { alignItems: "center", gap: 8 },
+  previewFrame: {
+    width: SOCIAL_CARD_W * PREVIEW_SCALE,
+    height: SOCIAL_CARD_H * PREVIEW_SCALE,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: "hidden",
+  },
+  previewScaleBox: {
+    position: "absolute",
+    width: SOCIAL_CARD_W,
+    height: SOCIAL_CARD_H,
+    left: (SOCIAL_CARD_W * PREVIEW_SCALE - SOCIAL_CARD_W) / 2,
+    top: (SOCIAL_CARD_H * PREVIEW_SCALE - SOCIAL_CARD_H) / 2,
+    transform: [{ scale: PREVIEW_SCALE }],
+  },
+  previewLabel: { fontFamily: "Inter_600SemiBold", fontSize: 10, letterSpacing: 1.4 },
   captureHost: {
     position: "absolute",
     top: 0,
