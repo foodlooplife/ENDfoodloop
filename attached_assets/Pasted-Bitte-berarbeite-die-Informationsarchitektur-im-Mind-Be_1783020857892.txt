@@ -1,0 +1,48 @@
+Bitte überarbeite die Informationsarchitektur im Mind-Bereich grundlegend, ohne bestehende Funktionen unnötig neu zu bauen oder zu duplizieren.
+
+Aktueller Zustand:
+Es gibt Tabs wie Übersicht, Plan, Einblicke, Messen, Bibliothek und Verlauf. Diese Struktur ist unklar und führt zu Dopplungen. Viele aktive Protokolle erscheinen sowohl unter Plan als auch unter Bibliothek, während Messen eigentlich eher ein Check-in-/Tracking-Ergebnis ist.
+
+Neue Zielstruktur:
+Mind soll nur noch folgende Hauptbereiche haben:
+
+1. Übersicht
+- heutiger Mind Score
+- mentale Statuskarte
+- wichtigste nächste Aktion
+- kurzer Grund, warum diese Aktion empfohlen wird
+
+2. Track
+- täglicher Mind Check-in
+- Atemübungen
+- Meditationen
+- Fokus-Protokolle
+- Journaling
+- Digital Sunset / Handy-freier Morgen / ähnliche aktive Mind-Protokolle
+- alles, was der User aktiv startet, abschließt oder loggt
+
+3. Einblicke
+- keine aktiven Tracking-Flows
+- keine Start-Buttons als Hauptfunktion
+- hier werden Muster, Zusammenhänge und persönliche Learnings angezeigt
+- Beispiel: “Nach deiner Box-Atmung gestern Abend bist du laut Schlaftracking schneller eingeschlafen.”
+- Beispiel: “In Wochen mit weniger Bewegung war dein Stress-Check-in im Schnitt höher.”
+
+4. Verlauf
+- chronologische Liste abgeschlossener Mind-Aktionen
+- Check-ins
+- Atemübungen
+- Meditationen
+- Journaling
+- abgeschlossene Protokolle
+- mit Datum, Uhrzeit, Dauer und optionalem Effekt
+
+Entferne oder deaktiviere die Tabs “Plan”, “Messen” und “Bibliothek” als Hauptnavigation. Falls Bibliothek technisch noch gebraucht wird, integriere sie als Such-/Filterbereich innerhalb von Track, nicht als eigenen Haupttab.
+
+Wichtig:
+- Keine Features doppeln.
+- Bestehende Protokolle nicht löschen, sondern logisch verschieben.
+- Aktive Aktionen gehören zu Track.
+- Dateninterpretationen gehören zu Einblicke.
+- Historie gehört zu Verlauf.
+- Übersicht bleibt die tägliche Kurzentscheidung: Was ist mein Zustand und was soll ich jetzt tun?
