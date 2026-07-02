@@ -94,12 +94,25 @@ const OBJECT_MAP_FIELDS = new Set([
  * timestamp so the latest known removal from either device survives.
  * After merging, the corresponding id-keyed array is filtered: an entry is
  * dropped when a tombstone exists whose removedAt is newer than the entry's
- * `addedAt` (missing addedAt counts as 0 — the tombstone always wins).
+ * added-timestamp (missing timestamp counts as 0 — the tombstone always wins).
  * This prevents deliberately removed entries from being resurrected by the
- * id-union merge, while a re-add AFTER the removal still survives.
+ * id-union merge, while a re-add / Undo AFTER the removal still survives.
+ *
+ * `addedAtKeys` lists which entry properties carry the added-timestamp, in
+ * priority order (first numeric value wins). Different arrays name it
+ * differently: gut sources & supplements use `addedAt`, fuel intakes use the
+ * log timestamp `at`, meal favorites use `addedAt` (stamped on Undo/restore)
+ * falling back to the original `createdAt`.
  */
-const TOMBSTONE_FIELDS: ReadonlyArray<{ tombstoneKey: string; arrayKey: string }> = [
-  { tombstoneKey: "gutSourceTombstones", arrayKey: "gutHealthQuickSources" },
+const TOMBSTONE_FIELDS: ReadonlyArray<{
+  tombstoneKey: string;
+  arrayKey: string;
+  addedAtKeys: readonly string[];
+}> = [
+  { tombstoneKey: "gutSourceTombstones", arrayKey: "gutHealthQuickSources", addedAtKeys: ["addedAt"] },
+  { tombstoneKey: "supplementTombstones", arrayKey: "userSupplements", addedAtKeys: ["addedAt"] },
+  { tombstoneKey: "fuelIntakeTombstones", arrayKey: "fuelIntakes", addedAtKeys: ["at"] },
+  { tombstoneKey: "mealFavoriteTombstones", arrayKey: "mealFavorites", addedAtKeys: ["addedAt", "createdAt"] },
 ];
 
 const TOMBSTONE_KEY_SET = new Set(TOMBSTONE_FIELDS.map((t) => t.tombstoneKey));
@@ -210,16 +223,19 @@ export function mergeSnapshots(
 
   // Tombstone pass: drop id-union-resurrected entries that were deliberately
   // removed on one device. An entry survives only if it was (re-)added AFTER
-  // the removal (addedAt > removedAt); entries without addedAt count as 0.
-  for (const { tombstoneKey, arrayKey } of TOMBSTONE_FIELDS) {
+  // the removal (added-timestamp > removedAt); entries without one count as 0.
+  for (const { tombstoneKey, arrayKey, addedAtKeys } of TOMBSTONE_FIELDS) {
     const tombstones = merged[tombstoneKey];
     const arr = merged[arrayKey];
     if (!isPlainObject(tombstones) || !isIdKeyed(arr)) continue;
     merged[arrayKey] = arr.filter((item) => {
       const removedAt = tombstones[item.id];
       if (typeof removedAt !== "number") return true;
-      const addedAt = (item as { addedAt?: unknown }).addedAt;
-      return typeof addedAt === "number" && addedAt > removedAt;
+      for (const key of addedAtKeys) {
+        const addedAt = (item as Record<string, unknown>)[key];
+        if (typeof addedAt === "number") return addedAt > removedAt;
+      }
+      return false;
     });
   }
 

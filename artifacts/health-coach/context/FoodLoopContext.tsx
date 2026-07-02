@@ -678,6 +678,12 @@ interface Persisted {
    * removed entries instead of resurrecting them via the id-union merge.
    */
   gutSourceTombstones?: Record<string, number>;
+  /** Removal tombstones for own supplements (id → removedAt ms) — same pattern. */
+  supplementTombstones?: Record<string, number>;
+  /** Removal tombstones for fuel intakes (id → removedAt ms) — same pattern. */
+  fuelIntakeTombstones?: Record<string, number>;
+  /** Removal tombstones for meal favorites (id → removedAt ms) — same pattern. */
+  mealFavoriteTombstones?: Record<string, number>;
   workoutSessions: WorkoutSession[];
   runSessions: RunSession[];
   savedWorkoutTemplates?: WorkoutTemplate[];
@@ -758,6 +764,11 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   // Removal tombstones (id → removedAt ms) so a source removed on this device
   // stays removed after a sync merge with another device's snapshot.
   const [gutSourceTombstones, setGutSourceTombstones] = useState<Record<string, number>>({});
+  // Same tombstone pattern for the other deliberately deletable, long-lived
+  // id-keyed lists: own supplements, fuel intakes and meal favorites.
+  const [supplementTombstones, setSupplementTombstones] = useState<Record<string, number>>({});
+  const [fuelIntakeTombstones, setFuelIntakeTombstones] = useState<Record<string, number>>({});
+  const [mealFavoriteTombstones, setMealFavoriteTombstones] = useState<Record<string, number>>({});
   const [weightLogs, setWeightLogs] = useState<WeightLog[]>([]);
   const [sleepLogs, setSleepLogs] = useState<SleepLog[]>([]);
   const [workoutSessions, setWorkoutSessions] = useState<WorkoutSession[]>([]);
@@ -1399,6 +1410,9 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
             ]);
           }
           if (p.gutSourceTombstones) setGutSourceTombstones(p.gutSourceTombstones);
+          if (p.supplementTombstones) setSupplementTombstones(p.supplementTombstones);
+          if (p.fuelIntakeTombstones) setFuelIntakeTombstones(p.fuelIntakeTombstones);
+          if (p.mealFavoriteTombstones) setMealFavoriteTombstones(p.mealFavoriteTombstones);
           if (p.weightLogs?.length) setWeightLogs(p.weightLogs);
           if (p.sleepLogs?.length) setSleepLogs(p.sleepLogs);
           if (p.workoutSessions?.length) setWorkoutSessions(p.workoutSessions);
@@ -1578,6 +1592,9 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         pillarRoutineProgress,
         gutHealthQuickSources,
         gutSourceTombstones,
+        supplementTombstones,
+        fuelIntakeTombstones,
+        mealFavoriteTombstones,
         weightLogs,
         sleepLogs,
         workoutSessions,
@@ -1627,7 +1644,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ ...data, _localUpdatedAt: now })).catch(() => {});
       setLastPersistAt(now);
     },
-    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealPlanLogs, mealFavorites, standardMeals, fuelIntakes, userSupplements, pillarRoutines, pillarRoutineProgress, gutHealthQuickSources, gutSourceTombstones, weightLogs, sleepLogs, workoutSessions, runSessions, savedWorkoutTemplates, labEntries, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, autopilotNotifications, selectedTier, subscriptionStatus, isTestPlan, resilienzStartDate, seenGuidance, reminderTime, routineReminders, loopSuggestions],
+    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealPlanLogs, mealFavorites, standardMeals, fuelIntakes, userSupplements, pillarRoutines, pillarRoutineProgress, gutHealthQuickSources, gutSourceTombstones, supplementTombstones, fuelIntakeTombstones, mealFavoriteTombstones, weightLogs, sleepLogs, workoutSessions, runSessions, savedWorkoutTemplates, labEntries, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, autopilotNotifications, selectedTier, subscriptionStatus, isTestPlan, resilienzStartDate, seenGuidance, reminderTime, routineReminders, loopSuggestions],
   );
 
   const submitCheckin = useCallback(
@@ -1851,7 +1868,13 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     (id: string) => {
       setFuelIntakes((prev) => {
         const next = prev.filter((x) => x.id !== id);
-        persist({ fuelIntakes: next });
+        // Tombstone the removal so the cross-device sync merge cannot
+        // resurrect this intake from another device's older snapshot.
+        setFuelIntakeTombstones((prevTombs) => {
+          const nextTombs = { ...prevTombs, [id]: Date.now() };
+          persist({ fuelIntakes: next, fuelIntakeTombstones: nextTombs });
+          return nextTombs;
+        });
         return next;
       });
     },
@@ -1863,7 +1886,13 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       setUserSupplements((prev) => {
         const next: CustomSupplement[] = [
           ...prev,
-          { ...s, id: `supp-${Date.now().toString(36)}-${prev.length}` },
+          {
+            ...s,
+            id: `supp-${Date.now().toString(36)}-${prev.length}`,
+            // addedAt lets this entry outlive an older removal tombstone in
+            // the cross-device sync merge (removal wins only if it is newer).
+            addedAt: Date.now(),
+          },
         ];
         persist({ userSupplements: next });
         return next;
@@ -1936,7 +1965,13 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     (id: string) => {
       setUserSupplements((prev) => {
         const next = prev.filter((s) => s.id !== id);
-        persist({ userSupplements: next });
+        // Tombstone the removal so the cross-device sync merge cannot
+        // resurrect this supplement from another device's older snapshot.
+        setSupplementTombstones((prevTombs) => {
+          const nextTombs = { ...prevTombs, [id]: Date.now() };
+          persist({ userSupplements: next, supplementTombstones: nextTombs });
+          return nextTombs;
+        });
         return next;
       });
     },
@@ -1945,11 +1980,18 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
 
   // Undo for a supplement deletion: re-inserts the EXACT same supplement
   // (same id) at its original position. Idempotent — a double-tap on
-  // "Rückgängig" can't duplicate the entry.
+  // "Rückgängig" can't duplicate the entry. The restored entry carries a
+  // fresh addedAt so it beats the removal tombstone written moments earlier
+  // (never clear the tombstone itself — a cleared key would be resurrected
+  // by the key-union tombstone merge).
   const restoreUserSupplement = useCallback(
     (supplement: CustomSupplement, index: number) => {
       setUserSupplements((prev) => {
-        const next = restoreUserSupplementById(prev, supplement, index);
+        const next = restoreUserSupplementById(
+          prev,
+          { ...supplement, addedAt: Date.now() },
+          index,
+        );
         persist({ userSupplements: next });
         return next;
       });
@@ -2109,7 +2151,13 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     (id: string) => {
       setMealFavorites((prev) => {
         const next = prev.filter((m) => m.id !== id);
-        persist({ mealFavorites: next });
+        // Tombstone the removal so the cross-device sync merge cannot
+        // resurrect this favorite from another device's older snapshot.
+        setMealFavoriteTombstones((prevTombs) => {
+          const nextTombs = { ...prevTombs, [id]: Date.now() };
+          persist({ mealFavorites: next, mealFavoriteTombstones: nextTombs });
+          return nextTombs;
+        });
         return next;
       });
     },
@@ -2118,11 +2166,14 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
 
   // Undo for a favorite deletion: re-inserts the EXACT same favorite (same
   // id/createdAt) at its original position. Idempotent — a double-tap on
-  // "Rückgängig" can't duplicate the favorite.
+  // "Rückgängig" can't duplicate the favorite. A fresh addedAt lets the
+  // restored favorite beat the removal tombstone written moments earlier
+  // (createdAt stays the original save time; never clear the tombstone —
+  // a cleared key would be resurrected by the key-union tombstone merge).
   const restoreMealFavorite = useCallback(
     (favorite: MealFavorite) => {
       setMealFavorites((prev) => {
-        const next = restoreMealFavoriteById(prev, favorite);
+        const next = restoreMealFavoriteById(prev, { ...favorite, addedAt: Date.now() });
         persist({ mealFavorites: next });
         return next;
       });
@@ -3593,6 +3644,9 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       fuelRoutineProgress: RoutineProgress | null;
       gutHealthQuickSources: typeof gutHealthQuickSources;
       gutSourceTombstones: Record<string, number>;
+      supplementTombstones: Record<string, number>;
+      fuelIntakeTombstones: Record<string, number>;
+      mealFavoriteTombstones: Record<string, number>;
       weightLogs: typeof weightLogs;
       sleepLogs: typeof sleepLogs;
       workoutSessions: typeof workoutSessions;
@@ -3678,10 +3732,37 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       }
       if (has("foodLogs")) setFoodLogs(parsed.foodLogs ?? []);
       if (has("mealPlanLogs")) setMealPlanLogs(parsed.mealPlanLogs ?? []);
-      if (has("mealFavorites")) setMealFavorites(parsed.mealFavorites ?? []);
+      // Defensive tombstone filters (like gutHealthQuickSources below): the
+      // merge path pre-filters, but a raw server snapshot may still carry
+      // both an entry and its newer removal tombstone — the tombstone wins
+      // unless the entry was (re-)added afterwards.
+      const notTombstoned =
+        (tombstones: Record<string, number>, addedAtOf: (e: never) => number | undefined) =>
+        (e: { id: string }) => {
+          const removedAt = tombstones[e.id];
+          if (typeof removedAt !== "number") return true;
+          const addedAt = addedAtOf(e as never);
+          return typeof addedAt === "number" && addedAt > removedAt;
+        };
+      if (has("mealFavorites"))
+        setMealFavorites(
+          (parsed.mealFavorites ?? []).filter(
+            notTombstoned(parsed.mealFavoriteTombstones ?? {}, (f: MealFavorite) => f.addedAt ?? f.createdAt),
+          ),
+        );
       if (has("standardMeals")) setStandardMeals(parsed.standardMeals ?? demoStandardMeals);
-      if (has("fuelIntakes")) setFuelIntakes(parsed.fuelIntakes ?? []);
-      if (has("userSupplements")) setUserSupplements(parsed.userSupplements ?? []);
+      if (has("fuelIntakes"))
+        setFuelIntakes(
+          (parsed.fuelIntakes ?? []).filter(
+            notTombstoned(parsed.fuelIntakeTombstones ?? {}, (i: FuelIntake) => i.at),
+          ),
+        );
+      if (has("userSupplements"))
+        setUserSupplements(
+          (parsed.userSupplements ?? []).filter(
+            notTombstoned(parsed.supplementTombstones ?? {}, (s: CustomSupplement) => s.addedAt),
+          ),
+        );
       // Legacy snapshot: migrate single-Fuel keys into the keyed records.
       // (Pure logic in lib/routineMigration.ts, shared with the hydrate path.)
       {
@@ -3708,6 +3789,12 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       }
       if (has("gutSourceTombstones"))
         setGutSourceTombstones(parsed.gutSourceTombstones ?? {});
+      if (has("supplementTombstones"))
+        setSupplementTombstones(parsed.supplementTombstones ?? {});
+      if (has("fuelIntakeTombstones"))
+        setFuelIntakeTombstones(parsed.fuelIntakeTombstones ?? {});
+      if (has("mealFavoriteTombstones"))
+        setMealFavoriteTombstones(parsed.mealFavoriteTombstones ?? {});
       if (has("weightLogs")) setWeightLogs(parsed.weightLogs ?? []);
       if (has("sleepLogs")) setSleepLogs(parsed.sleepLogs ?? []);
       if (has("workoutSessions")) setWorkoutSessions(parsed.workoutSessions ?? []);

@@ -189,6 +189,168 @@ describe("gut-source removal tombstones", () => {
 });
 
 // ---------------------------------------------------------------------------
+// Tombstones — removed supplements / fuel intakes / meal favorites
+// ---------------------------------------------------------------------------
+
+describe("supplement removal tombstones", () => {
+  it("a supplement removed on device A stays removed after merge with device B", () => {
+    const local: Snapshot = {
+      userSupplements: [],
+      supplementTombstones: { "supp-x": 5_000 },
+    };
+    const remote: Snapshot = {
+      userSupplements: [
+        { id: "supp-x", name: "Kreatin", targetAmount: 5, unit: "g", addedAt: 1_000 },
+      ],
+      supplementTombstones: {},
+    };
+
+    const merged = mergeSnapshots(local, remote, T1, T2);
+    const ids = (merged.userSupplements as Array<{ id: string }>).map((s) => s.id);
+    assert.ok(!ids.includes("supp-x"), "removed supplement must NOT be resurrected");
+    assert.deepEqual(merged.supplementTombstones, { "supp-x": 5_000 });
+  });
+
+  it("tombstone wins for legacy supplements without addedAt", () => {
+    const local: Snapshot = {
+      userSupplements: [],
+      supplementTombstones: { "supp-legacy": 5_000 },
+    };
+    const remote: Snapshot = {
+      userSupplements: [
+        { id: "supp-legacy", name: "Magnesium", targetAmount: 400, unit: "mg" },
+      ],
+    };
+
+    const merged = mergeSnapshots(local, remote, T1, T2);
+    const ids = (merged.userSupplements as Array<{ id: string }>).map((s) => s.id);
+    assert.ok(!ids.includes("supp-legacy"), "legacy entry without addedAt counts as 0 — tombstone wins");
+  });
+
+  it("Undo (restore with fresh addedAt) survives an older tombstone", () => {
+    // Device A: remove (t=5000) then Undo → same id, fresh addedAt=9000.
+    // Device B still has the old copy AND may have received the tombstone.
+    const local: Snapshot = {
+      userSupplements: [
+        { id: "supp-x", name: "Kreatin", targetAmount: 5, unit: "g", addedAt: 9_000 },
+      ],
+      supplementTombstones: { "supp-x": 5_000 },
+    };
+    const remote: Snapshot = {
+      userSupplements: [
+        { id: "supp-x", name: "Kreatin", targetAmount: 5, unit: "g", addedAt: 1_000 },
+      ],
+      supplementTombstones: { "supp-x": 5_000 },
+    };
+
+    const merged = mergeSnapshots(local, remote, T2, T1);
+    const supp = (merged.userSupplements as Array<{ id: string; addedAt?: number }>).find(
+      (s) => s.id === "supp-x",
+    );
+    assert.ok(supp, "restored supplement (addedAt > removedAt) must survive");
+    assert.equal(supp?.addedAt, 9_000, "local (restoring) copy wins the same-id conflict");
+  });
+});
+
+describe("fuel-intake removal tombstones", () => {
+  it("an intake removed on device A stays removed after merge with device B", () => {
+    // FuelIntake carries its log timestamp `at` (always set), which the
+    // tombstone pass uses as the added-timestamp.
+    const local: Snapshot = {
+      fuelIntakes: [],
+      fuelIntakeTombstones: { i1: 5_000 },
+    };
+    const remote: Snapshot = {
+      fuelIntakes: [
+        { id: "i1", date: "2026-07-01", kind: "supplement", label: "Kreatin", amount: 1, at: 1_000 },
+        { id: "i2", date: "2026-07-01", kind: "hydration", label: "Wasser", amount: 0.5, at: 2_000 },
+      ],
+      fuelIntakeTombstones: {},
+    };
+
+    const merged = mergeSnapshots(local, remote, T1, T2);
+    const ids = (merged.fuelIntakes as Array<{ id: string }>).map((i) => i.id);
+    assert.ok(!ids.includes("i1"), "removed intake must NOT be resurrected");
+    assert.ok(ids.includes("i2"), "untombstoned intake still unions normally");
+  });
+
+  it("an intake logged after the removal survives (at > removedAt)", () => {
+    const local: Snapshot = {
+      fuelIntakes: [
+        { id: "i1", date: "2026-07-01", kind: "supplement", label: "Kreatin", amount: 1, at: 9_000 },
+      ],
+      fuelIntakeTombstones: { i1: 5_000 },
+    };
+    const remote: Snapshot = { fuelIntakes: [], fuelIntakeTombstones: {} };
+
+    const merged = mergeSnapshots(local, remote, T2, T1);
+    const ids = (merged.fuelIntakes as Array<{ id: string }>).map((i) => i.id);
+    assert.ok(ids.includes("i1"), "newer intake (at > removedAt) must survive");
+  });
+});
+
+describe("meal-favorite removal tombstones", () => {
+  it("a favorite removed on device A stays removed after merge with device B", () => {
+    const local: Snapshot = {
+      mealFavorites: [],
+      mealFavoriteTombstones: { "fav-1": 5_000 },
+    };
+    const remote: Snapshot = {
+      mealFavorites: [
+        { id: "fav-1", name: "Porridge", mealType: "Frühstück", foods: [], createdAt: 1_000 },
+      ],
+      mealFavoriteTombstones: {},
+    };
+
+    const merged = mergeSnapshots(local, remote, T1, T2);
+    const ids = (merged.mealFavorites as Array<{ id: string }>).map((f) => f.id);
+    assert.ok(!ids.includes("fav-1"), "removed favorite must NOT be resurrected");
+    assert.deepEqual(merged.mealFavoriteTombstones, { "fav-1": 5_000 });
+  });
+
+  it("Undo (restore with fresh addedAt) beats an older tombstone; createdAt stays original", () => {
+    const local: Snapshot = {
+      mealFavorites: [
+        { id: "fav-1", name: "Porridge", mealType: "Frühstück", foods: [], createdAt: 1_000, addedAt: 9_000 },
+      ],
+      mealFavoriteTombstones: { "fav-1": 5_000 },
+    };
+    const remote: Snapshot = {
+      mealFavorites: [
+        { id: "fav-1", name: "Porridge", mealType: "Frühstück", foods: [], createdAt: 1_000 },
+      ],
+      mealFavoriteTombstones: { "fav-1": 5_000 },
+    };
+
+    const merged = mergeSnapshots(local, remote, T2, T1);
+    const fav = (merged.mealFavorites as Array<{ id: string; createdAt: number; addedAt?: number }>).find(
+      (f) => f.id === "fav-1",
+    );
+    assert.ok(fav, "restored favorite (addedAt > removedAt) must survive");
+    assert.equal(fav?.createdAt, 1_000, "createdAt stays the original save time");
+  });
+
+  it("without addedAt the merge falls back to createdAt (older createdAt loses)", () => {
+    const local: Snapshot = {
+      mealFavorites: [],
+      mealFavoriteTombstones: { "fav-old": 5_000 },
+    };
+    const remote: Snapshot = {
+      mealFavorites: [
+        { id: "fav-old", name: "Alt", mealType: "Snack", foods: [], createdAt: 1_000 },
+        { id: "fav-new", name: "Neu", mealType: "Snack", foods: [], createdAt: 8_000 },
+      ],
+      mealFavoriteTombstones: { "fav-new": 5_000 },
+    };
+
+    const merged = mergeSnapshots(local, remote, T1, T2);
+    const ids = (merged.mealFavorites as Array<{ id: string }>).map((f) => f.id);
+    assert.ok(!ids.includes("fav-old"), "createdAt < removedAt → tombstone wins");
+    assert.ok(ids.includes("fav-new"), "createdAt > removedAt → favorite saved after removal survives");
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Same-id conflicts — local device wins
 // ---------------------------------------------------------------------------
 

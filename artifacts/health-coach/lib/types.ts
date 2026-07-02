@@ -203,6 +203,13 @@ export interface CustomSupplement {
    * streaks. Maintained by `recordSupplementAlias` on rename.
    */
   aliases?: string[];
+  /**
+   * When this supplement was (re-)added, ms epoch. Lets a re-add or an Undo
+   * ("Rückgängig") outlive an older removal tombstone in the cross-device
+   * sync merge (removal wins only if it is newer). Optional for legacy
+   * entries — missing counts as 0, so the tombstone always wins for them.
+   */
+  addedAt?: number;
 }
 
 export interface NutritionProfile {
@@ -1357,6 +1364,13 @@ export interface MealFavorite {
   mealType: "Frühstück" | "Mittag" | "Abend" | "Snack";
   foods: MealFavoriteFood[];
   createdAt: number;
+  /**
+   * When this favorite was (re-)added, ms epoch. Stamped on Undo/restore so
+   * the restored favorite outlives an older removal tombstone in the
+   * cross-device sync merge; `createdAt` stays the original save time.
+   * The merge falls back to `createdAt` when `addedAt` is missing.
+   */
+  addedAt?: number;
 }
 
 /** One ingredient inside a Standardmahlzeit (a reusable meal template). */
