@@ -28,6 +28,7 @@ import {
   mobilityRoutine,
   macroSplit,
   micronutrients,
+  microFoodSuggestions,
   supplementIntelligence,
   chronoNutrition,
   periWorkout,
@@ -1214,4 +1215,52 @@ test("migrateSupplementStrings: trims, drops empties, handles undefined", () => 
   const out = migrateSupplementStrings(["  Magnesium  ", "", "   "]);
   assert.equal(out.length, 1);
   assert.equal(out[0]!.name, "Magnesium");
+});
+
+// ============================================================
+// microFoodSuggestions — every micronutrient gap must show foods
+// ============================================================
+
+test("microFoodSuggestions: every MICRO_DEFS nutrient yields 3-5 plausible suggestions", () => {
+  const { items } = micronutrients(mkDay());
+  assert.ok(items.length > 0, "micronutrients() must report items");
+  for (const item of items) {
+    const suggestions = microFoodSuggestions(item.name);
+    assert.ok(
+      suggestions.length >= 3 && suggestions.length <= 5,
+      `"${item.name}" must yield 3-5 suggestions, got ${suggestions.length} — keep MICRO_FOOD_MAP in sync with MICRO_DEFS`,
+    );
+    for (const s of suggestions) {
+      assert.ok(s.name.length > 0, `"${item.name}": suggestion needs a name`);
+      assert.ok(s.portion.length > 0, `"${item.name}": ${s.name} needs a portion`);
+      assert.ok(s.calories > 0, `"${item.name}": ${s.name} must have kcal > 0`);
+      assert.ok(
+        s.coveragePct >= 1 && s.coveragePct <= 100,
+        `"${item.name}": ${s.name} coveragePct must be 1-100, got ${s.coveragePct}`,
+      );
+      assert.ok(s.protein >= 0 && s.carbs >= 0 && s.fat >= 0 && s.fiber >= 0,
+        `"${item.name}": ${s.name} macros must be non-negative`);
+      assertAllFinite(s, `${item.name}/${s.name}`);
+    }
+  }
+});
+
+test("microFoodSuggestions: deterministic and sorted by coverage descending", () => {
+  const { items } = micronutrients(mkDay());
+  for (const item of items) {
+    const first = microFoodSuggestions(item.name);
+    const second = microFoodSuggestions(item.name);
+    assert.deepEqual(second, first, `"${item.name}": two calls must be identical`);
+    for (let i = 1; i < first.length; i++) {
+      assert.ok(
+        first[i - 1]!.coveragePct >= first[i]!.coveragePct,
+        `"${item.name}": suggestions must be sorted by coveragePct descending`,
+      );
+    }
+  }
+});
+
+test("microFoodSuggestions: unknown nutrient returns empty list, never throws", () => {
+  assert.deepEqual(microFoodSuggestions("Unobtainium"), []);
+  assert.deepEqual(microFoodSuggestions(""), []);
 });
