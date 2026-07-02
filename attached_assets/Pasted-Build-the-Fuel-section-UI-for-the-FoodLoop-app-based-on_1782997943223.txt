@@ -1,0 +1,171 @@
+Build the Fuel section UI for the FoodLoop app based on the attached reference mockup.
+
+Create a high-fidelity mobile-first implementation in React / React Native style with clean Apple Health / Whoop-inspired aesthetics.
+
+Core design direction:
+
+* Minimal, premium, health-tech feel.
+* Background: off-white / light gray (#F5F5F5 or similar).
+* Primary colors: black, dark gray, white.
+* No bright colors, no neon, no playful gradients.
+* Rounded cards with 16–24px radius.
+* SF Pro-like sans-serif typography.
+* Generous whitespace.
+* The UI should feel smooth, intelligent, and slightly futuristic, but still clean and professional.
+
+Screen structure:
+
+1. Status bar / top navigation:
+
+* iPhone-style status bar.
+* Navigation row with:
+
+  * Left: rounded “Zurück” button with chevron.
+  * Center: title “Fuel”.
+  * Right: circular share icon button in the top-right.
+* Share button should stay in the navigation bar, not in a separate row.
+
+2. Hero Score Card:
+
+* Large black rounded card.
+* Top-left: small icon badge and title “Fuel”.
+* Subtitle: “Protein, Timing, Hydration”.
+* Top-right: large score “76”.
+* Smooth animated score count-up on screen load.
+* Progress bar animates from 0 to around 76%.
+* Status section:
+
+  * Small uppercase label: “STATUS HEUTE”
+  * Main text: “Fuel im Ziel”
+  * Description: “Deine Ernährung stützt den Score — Kurs halten.”
+* Include two tappable insight/action cards inside the hero card:
+
+A) Primary recommendation card:
+
+* Label: “HEUTE PRIORISIEREN”
+* Title: “Protein & Hydration”
+* Subtext: “24 g Protein offen · 0,8 L Wasser bis Ziel”
+* Right arrow icon.
+* This should feel tappable and should lead to the most relevant action, not just a generic feature.
+
+B) Improvement area card:
+
+* Label: “GRÖSSTES POTENZIAL”
+* Title: “Meal Timing”
+* Score on the right: “64”
+* Small progress bar below.
+* Explanation text: “Unregelmäßige Essenszeiten senken heute deinen Fuel Score.”
+* This replaces the unclear phrase “weakest driver”. The logic should be understandable to the user.
+
+3. Tab Navigation:
+
+* Four tabs in this exact order:
+
+  * Track
+  * Plan
+  * Insights
+  * Verlauf
+* Track is default active.
+* Use clean underlined tabs, not pill tabs.
+* Active tab: black bold text and black underline.
+* Inactive tabs: medium gray text.
+* Tab bar should be larger and clearer than a typical bottom navigation.
+
+4. Tab transition behavior:
+   When switching tabs, implement smooth microinteractions:
+
+* Active underline slides smoothly to the selected tab.
+* Old tab content fades out and slides slightly left or right.
+* New tab content fades in with a subtle vertical lift.
+* Use a premium motion curve, around 250–350ms.
+* Cards inside the new tab should appear with slight staggered animation.
+* Avoid flashy or exaggerated effects.
+
+5. Track tab content:
+   This is the default tab.
+   Show:
+
+* Three equal logging method buttons:
+
+  * Foto
+  * Barcode
+  * Suche
+* All three should have equal size and visual weight.
+* Foto can be black/primary, but Barcode and Suche should still feel equally important, not secondary.
+* Macro summary card:
+
+  * “2399 / 2250 kcal · noch 26g Protein”
+  * Always expanded, no accordion.
+  * Four visible macro progress bars:
+
+    * Kalorien — 2399 / 2250 kcal
+    * Protein — 104 / 130 g
+    * Kohlenhydrate — 316 / 275 g
+    * Fett — 80 / 70 g
+  * Each progress bar should have a gray track, dark fill, rounded ends, and a small goal tick mark.
+* Recent/frequent foods section:
+
+  * Header: “Zuletzt verwendet”
+  * Horizontal pill row:
+
+    * “+ Hähnchenbrust”
+    * “+ Skyr mit Beeren”
+    * “+ Kaffee”
+* At the bottom, show the top edge of a “Mikronährstoffe” card to imply scrollable content.
+
+6. Plan tab content:
+   When the user switches to Plan, show a smart daily plan view:
+
+* Top card: “Dein Fuel Plan für heute”
+* Subtext: “Abgestimmt auf Score, Training und offene Ziele.”
+* Three time-based plan blocks:
+
+  * “Morgen” — “Proteinreich starten”
+  * “Mittag” — “Carbs rund ums Training”
+  * “Abend” — “Leicht essen + Hydration sichern”
+* Add a small explanatory card:
+
+  * Title: “Warum dieser Plan?”
+  * Text: “Der Plan gleicht offene Makros aus und stabilisiert dein Meal Timing.”
+* Include a subtle “Plan anpassen” button.
+
+7. Insights tab content:
+   When the user switches to Insights, show:
+
+* Header card: “Was deinen Fuel Score heute beeinflusst”
+* Three driver cards:
+
+  * “Protein” with positive impact “+12”
+  * “Meal Timing” with negative impact “-8”
+  * “Hydration” with positive impact “+6”
+* Below that, show a small simple trend chart or placeholder chart card labeled “7-Tage-Trend”.
+* Keep this analytical but not cluttered.
+
+8. Verlauf tab content:
+   Show a simple history view:
+
+* Header: “Fuel Verlauf”
+* A clean list of previous days:
+
+  * Heute — 76
+  * Gestern — 72
+  * Montag — 68
+* Include small horizontal score bars.
+* Keep it minimal.
+
+Interaction quality:
+
+* Buttons should have subtle press states.
+* Cards should have slight touch feedback.
+* Tab switching must feel smooth and premium.
+* Use motion sparingly but intentionally.
+* The final result should feel like a real production health-tech app, not just a static wireframe.
+
+Important UX rule:
+Do not make “Next Action” or “Improvement Area” vague. Every recommendation must answer:
+
+1. What should the user do?
+2. Why does it matter?
+3. What concrete gap or metric is driving it?
+
+Use the attached mockup as the visual base, but improve the UI logic and interaction feel according to the instructions above.
