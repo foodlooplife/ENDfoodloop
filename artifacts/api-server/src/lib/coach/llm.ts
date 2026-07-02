@@ -28,6 +28,19 @@ export interface CoachContext {
   /** Knowledge points earned from reading daily health articles (Mind engagement signal). */
   mindKnowledgePoints?: number | null;
   note?: string | null;
+  /**
+   * Deterministic "improve my score now" briefing computed client-side from
+   * the score engine output: the limiting pillar, its weakest metric and the
+   * exact actions the deterministic offline Coach would name. The LLM only
+   * relays this — it never recomputes any of the numbers.
+   */
+  improveNow?: {
+    pillar: string;
+    pillarLabel: string;
+    pillarScore: number;
+    weakestMetric?: { key: string; label: string; score: number; explanation: string } | null;
+    actions: string[];
+  } | null;
 }
 
 export type CoachTask = "message" | "daily-plan" | "check-in" | "weekly-review";
@@ -96,6 +109,26 @@ export function buildContextMessage(ctx: CoachContext): string {
       const action = d.action ? ` Empfehlung: ${d.action}.` : "";
       lines.push(`- ${arrow} ${d.title}: ${d.explanation}.${action}`);
     }
+  }
+  if (ctx.improveNow) {
+    const imp = ctx.improveNow;
+    lines.push(
+      `Limitierende Säule (deterministisch berechnet): ${imp.pillarLabel} (${Math.round(imp.pillarScore)}/100).`,
+    );
+    if (imp.weakestMetric) {
+      lines.push(
+        `Schwächste Metrik dieser Säule: ${imp.weakestMetric.label} (${Math.round(imp.weakestMetric.score)}/100) — ${imp.weakestMetric.explanation}`,
+      );
+    } else {
+      lines.push("Schwächste Metrik dieser Säule: noch keine Daten vorhanden.");
+    }
+    if (imp.actions.length > 0) {
+      lines.push("Sofort umsetzbare Maßnahmen für genau diesen Hebel:");
+      imp.actions.forEach((a, i) => lines.push(`${i + 1}. ${a}`));
+    }
+    lines.push(
+      "Wenn der Nutzer fragt, wie er seinen Score JETZT verbessern kann: Nenne genau diese limitierende Säule, diese schwächste Metrik (mit Wert) und diese Maßnahmen — erfinde keinen anderen Hebel und keine anderen Zahlen.",
+    );
   }
   if (ctx.lifeScoreSummary) lines.push(`Begleit-Scores: ${ctx.lifeScoreSummary}`);
   if (ctx.rehabSummary) lines.push(`Reha-Status: ${ctx.rehabSummary}`);

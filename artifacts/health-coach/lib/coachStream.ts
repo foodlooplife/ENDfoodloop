@@ -18,7 +18,8 @@ import type {
   ScoreResult,
   UserProfile,
 } from "./types";
-import { coachRole as resolveRole } from "./coach";
+import { buildImproveNowContext, coachRole as resolveRole } from "./coach";
+import type { ImproveNowContext } from "./coach";
 import { aiProcessingConsentGranted } from "./consentGates";
 import type { TwinPattern } from "./twinPatterns";
 import { getTwinStage, TWIN_STAGES } from "./twinAccuracy";
@@ -50,6 +51,13 @@ export interface CoachContextDTO {
   note?: string | null;
   /** Serialised CoachMemory summary — prepended to the system prompt. */
   memorySummary?: string | null;
+  /**
+   * Deterministic "improve my score now" briefing: limiting pillar, its
+   * weakest metric and the exact actions the offline Coach would name.
+   * Computed client-side by `buildImproveNowContext` (lib/coach.ts) so the
+   * LLM names the same lever as the deterministic fallback.
+   */
+  improveNow?: ImproveNowContext | null;
 }
 
 /** Render stored CoachMemory as a compact German briefing block. */
@@ -143,6 +151,7 @@ export function buildCoachContextDTO(opts: {
       : null,
     rehabSummary: rehabSummary ?? null,
     memorySummary: buildMemorySummary(memory),
+    improveNow: buildImproveNowContext(score),
   };
 }
 
@@ -340,6 +349,7 @@ export function buildLoopyContextDTO(opts: {
       stageLabel: stageMeta.label,
       patterns,
     }),
+    improveNow: buildImproveNowContext(score),
   };
 }
 

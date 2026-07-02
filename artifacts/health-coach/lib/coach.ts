@@ -1310,6 +1310,82 @@ const FUEL_IMPROVE_ACTIONS: Record<string, string[]> = {
   ],
 };
 
+/** Per-pillar meta for the "Score jetzt verbessern" intent (label, icon, action maps). */
+const IMPROVE_META: Record<
+  PillarKey,
+  { label: string; icon: string; actions: Record<string, string[]>; unknownAction: string; emptyAction: string }
+> = {
+  recover: {
+    label: "Recover",
+    icon: "moon",
+    actions: RECOVER_IMPROVE_ACTIONS,
+    unknownAction: "Starte mit dem einfachsten Recover-Hebel: heute früher ins Bett und abends ein kurzes Atemprotokoll.",
+    emptyAction: "Mach jetzt deinen Check-in (Schlaf, Erholung) — dann sehe ich, wo dein größter Hebel liegt.",
+  },
+  move: {
+    label: "Move",
+    icon: "activity",
+    actions: MOVE_IMPROVE_ACTIONS,
+    unknownAction: "Starte mit dem einfachsten Move-Hebel: 15–20 Minuten zügig spazieren gehen.",
+    emptyAction: "Logge deine heutige Aktivität — dann sehe ich, wo dein größter Hebel liegt.",
+  },
+  fuel: {
+    label: "Fuel",
+    icon: "coffee",
+    actions: FUEL_IMPROVE_ACTIONS,
+    unknownAction: "Starte mit der einfachsten offenen Fuel-Aufgabe: ein Glas Wasser und eine proteinreiche Mahlzeit.",
+    emptyAction: "Logge deine nächste Mahlzeit — dann sehe ich, wo dein größter Hebel liegt.",
+  },
+  mind: {
+    label: "Mind",
+    icon: "wind",
+    actions: MIND_IMPROVE_ACTIONS,
+    unknownAction: "Starte mit dem einfachsten Mind-Hebel: 5 Minuten ruhige Atmung, jetzt sofort.",
+    emptyAction: "Mach jetzt deinen Check-in (Stimmung, Stress) — dann sehe ich, wo dein größter Hebel liegt.",
+  },
+};
+
+/**
+ * Deterministic "improve my score now" context: the limiting pillar, its
+ * weakest metric and the matching concrete actions from the IMPROVE action
+ * maps. Single source of truth for both the offline Coach answer and the
+ * LLM Coach context (so both name the same lever). Never recomputes the
+ * score — it only reads the already-computed pillar/metric scores.
+ */
+export interface ImproveNowContext {
+  pillar: PillarKey;
+  pillarLabel: string;
+  pillarScore: number;
+  weakestMetric: { key: string; label: string; score: number; explanation: string } | null;
+  actions: string[];
+}
+
+export function buildImproveNowContext(score: ScoreResult): ImproveNowContext {
+  const limiting = (["recover", "move", "fuel", "mind"] as const).reduce((a, b) =>
+    score.pillars[a].score <= score.pillars[b].score ? a : b,
+  );
+  const m = IMPROVE_META[limiting];
+  const pillar = score.pillars[limiting];
+  const weakest = [...pillar.metrics].sort((a, b) => a.score - b.score)[0];
+  const actions = weakest
+    ? m.actions[weakest.key] ?? [m.unknownAction]
+    : [m.emptyAction];
+  return {
+    pillar: limiting,
+    pillarLabel: m.label,
+    pillarScore: Math.round(pillar.score),
+    weakestMetric: weakest
+      ? {
+          key: weakest.key,
+          label: weakest.label,
+          score: Math.round(weakest.score),
+          explanation: weakest.explanation,
+        }
+      : null,
+    actions,
+  };
+}
+
 /** The deterministic reply body (safety already cleared by the caller). */
 function buildBaseResponse(
   question: string,
@@ -1642,63 +1718,23 @@ function buildBaseResponse(
   // immediately actionable steps. The Coach only explains — it never
   // recomputes the score.
   if (q.includes("score") && q.includes("jetzt") && q.includes("verbesser")) {
-    const limiting = (["recover", "move", "fuel", "mind"] as const).reduce((a, b) =>
-      score.pillars[a].score <= score.pillars[b].score ? a : b,
-    );
-    const meta: Record<
-      PillarKey,
-      { label: string; icon: string; actions: Record<string, string[]>; unknownAction: string; emptyAction: string }
-    > = {
-      recover: {
-        label: "Recover",
-        icon: "moon",
-        actions: RECOVER_IMPROVE_ACTIONS,
-        unknownAction: "Starte mit dem einfachsten Recover-Hebel: heute früher ins Bett und abends ein kurzes Atemprotokoll.",
-        emptyAction: "Mach jetzt deinen Check-in (Schlaf, Erholung) — dann sehe ich, wo dein größter Hebel liegt.",
-      },
-      move: {
-        label: "Move",
-        icon: "activity",
-        actions: MOVE_IMPROVE_ACTIONS,
-        unknownAction: "Starte mit dem einfachsten Move-Hebel: 15–20 Minuten zügig spazieren gehen.",
-        emptyAction: "Logge deine heutige Aktivität — dann sehe ich, wo dein größter Hebel liegt.",
-      },
-      fuel: {
-        label: "Fuel",
-        icon: "coffee",
-        actions: FUEL_IMPROVE_ACTIONS,
-        unknownAction: "Starte mit der einfachsten offenen Fuel-Aufgabe: ein Glas Wasser und eine proteinreiche Mahlzeit.",
-        emptyAction: "Logge deine nächste Mahlzeit — dann sehe ich, wo dein größter Hebel liegt.",
-      },
-      mind: {
-        label: "Mind",
-        icon: "wind",
-        actions: MIND_IMPROVE_ACTIONS,
-        unknownAction: "Starte mit dem einfachsten Mind-Hebel: 5 Minuten ruhige Atmung, jetzt sofort.",
-        emptyAction: "Mach jetzt deinen Check-in (Stimmung, Stress) — dann sehe ich, wo dein größter Hebel liegt.",
-      },
-    };
-    const m = meta[limiting];
-    const pillar = score.pillars[limiting];
-    const pillarScore = Math.round(pillar.score);
-    const weakest = [...pillar.metrics].sort((a, b) => a.score - b.score)[0];
-    const actions = weakest
-      ? m.actions[weakest.key] ?? [m.unknownAction]
-      : [m.emptyAction];
+    const improve = buildImproveNowContext(score);
+    const m = IMPROVE_META[improve.pillar];
+    const weakest = improve.weakestMetric;
     return {
       text: [
-        `Dein ${m.label}-Score liegt bei ${pillarScore}/100. Dein größter Hebel gerade: ${weakest ? `${weakest.label} (${Math.round(weakest.score)}/100)` : "mehr Daten"}.`,
+        `Dein ${improve.pillarLabel}-Score liegt bei ${improve.pillarScore}/100. Dein größter Hebel gerade: ${weakest ? `${weakest.label} (${weakest.score}/100)` : "mehr Daten"}.`,
         weakest ? `Aktueller Stand: ${weakest.explanation}` : "",
         "",
         "Sofort umsetzbar:",
-        ...actions.map((a, i) => `${i + 1}. ${a}`),
+        ...improve.actions.map((a, i) => `${i + 1}. ${a}`),
         "",
-        `Der Effekt landet direkt in deinem ${m.label}-Pillar, sobald du es trackst.`,
+        `Der Effekt landet direkt in deinem ${improve.pillarLabel}-Pillar, sobald du es trackst.`,
       ]
         .filter(Boolean)
         .join("\n"),
       chips: [
-        { id: `to-${limiting}`, label: `${m.label} öffnen`, icon: m.icon, kind: "route", value: `/pillar/${limiting}?tab=track` } as CoachChip,
+        { id: `to-${improve.pillar}`, label: `${improve.pillarLabel} öffnen`, icon: m.icon, kind: "route", value: `/pillar/${improve.pillar}?tab=track` } as CoachChip,
         CHIP.toScore,
       ],
     };

@@ -27,6 +27,7 @@ import {
   buildLoopyNote,
   buildLoopyContextDTO,
 } from "./coachStream.js";
+import { buildImproveNowContext, generateCoachResponse } from "./coach.js";
 
 // ── Minimal fixture helpers ───────────────────────────────────────────────────
 
@@ -586,5 +587,79 @@ describe("buildLoopyContextDTO — pure function", () => {
 
     assert.ok(dto.drivers !== undefined);
     assert.ok(dto.drivers!.length <= 3, "DTO must cap drivers at 3");
+  });
+});
+
+describe("improveNow context — LLM and offline Coach name the same lever", () => {
+  /** Score where Fuel is limiting (45) with hydration as the weakest metric. */
+  function mkScoreWithWeakFuel(): ScoreResult {
+    const score = mkScore();
+    score.pillars.fuel = {
+      key: "fuel",
+      score: 45,
+      metrics: [
+        {
+          key: "protein",
+          label: "Protein",
+          pillar: "fuel",
+          weight: 0.15,
+          rawValue: 70,
+          displayValue: "70",
+          direction: "higher_is_better",
+          score: 70,
+          explanation: "Protein bei 70.",
+        },
+        {
+          key: "hydration",
+          label: "Hydration",
+          pillar: "fuel",
+          weight: 0.15,
+          rawValue: 22,
+          displayValue: "22",
+          direction: "higher_is_better",
+          score: 22,
+          explanation: "Hydration bei 22.",
+        },
+      ],
+    };
+    return score;
+  }
+
+  test("buildLoopyContextDTO carries the deterministic improveNow briefing", () => {
+    const score = mkScoreWithWeakFuel();
+    const dto = buildLoopyContextDTO({
+      score,
+      accuracyScore: 50,
+      historyDays: 30,
+      patterns: [],
+    });
+
+    assert.ok(dto.improveNow, "DTO must carry improveNow");
+    assert.deepEqual(
+      dto.improveNow,
+      buildImproveNowContext(score),
+      "DTO improveNow must equal the deterministic helper output",
+    );
+    assert.equal(dto.improveNow!.pillar, "fuel");
+    assert.equal(dto.improveNow!.weakestMetric?.key, "hydration");
+    assert.ok(dto.improveNow!.actions.length > 0, "actions from the IMPROVE map are included");
+  });
+
+  test("offline Coach reply names the same metric and actions as improveNow", () => {
+    const score = mkScoreWithWeakFuel();
+    const improve = buildImproveNowContext(score);
+    const res = generateCoachResponse(
+      "Wie kann ich meinen Score jetzt verbessern?",
+      score,
+      [],
+    );
+
+    assert.ok(
+      res.text.includes(improve.weakestMetric!.label),
+      "offline reply names the same weakest metric",
+    );
+    for (const action of improve.actions) {
+      assert.ok(res.text.includes(action), "offline reply contains the same action");
+    }
   });
 });

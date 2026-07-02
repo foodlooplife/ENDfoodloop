@@ -4824,6 +4824,47 @@ components:
         note:
           type: string
           nullable: true
+        improveNow:
+          type: object
+          nullable: true
+          description: >-
+            Deterministic "improve my score now" briefing computed client-side:
+            the limiting pillar, its weakest metric and the exact actions the
+            deterministic offline Coach would name. Lets the LLM name the same
+            lever as the fallback Coach.
+          properties:
+            pillar:
+              type: string
+            pillarLabel:
+              type: string
+            pillarScore:
+              type: number
+            weakestMetric:
+              type: object
+              nullable: true
+              properties:
+                key:
+                  type: string
+                label:
+                  type: string
+                score:
+                  type: number
+                explanation:
+                  type: string
+              required:
+                - key
+                - label
+                - score
+                - explanation
+            actions:
+              type: array
+              items:
+                type: string
+          required:
+            - pillar
+            - pillarLabel
+            - pillarScore
+            - actions
       required:
         - score
         - pillars

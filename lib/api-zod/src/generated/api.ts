@@ -1830,7 +1830,19 @@ export const SendCoachMessageBody = zod.object({
 })).optional(),
   "lifeScoreSummary": zod.string().nullish(),
   "rehabSummary": zod.string().nullish(),
-  "note": zod.string().nullish()
+  "note": zod.string().nullish(),
+  "improveNow": zod.object({
+  "pillar": zod.string(),
+  "pillarLabel": zod.string(),
+  "pillarScore": zod.number(),
+  "weakestMetric": zod.object({
+  "key": zod.string(),
+  "label": zod.string(),
+  "score": zod.number(),
+  "explanation": zod.string()
+}).nullish(),
+  "actions": zod.array(zod.string())
+}).nullish().describe('Deterministic \"improve my score now\" briefing computed client-side: the limiting pillar, its weakest metric and the exact actions the deterministic offline Coach would name. Lets the LLM name the same lever as the fallback Coach.')
 }),
   "question": zod.string(),
   "extraMedicalFlags": zod.array(zod.string()).optional(),
@@ -1872,7 +1884,19 @@ export const GetCoachDailyPlanBody = zod.object({
 })).optional(),
   "lifeScoreSummary": zod.string().nullish(),
   "rehabSummary": zod.string().nullish(),
-  "note": zod.string().nullish()
+  "note": zod.string().nullish(),
+  "improveNow": zod.object({
+  "pillar": zod.string(),
+  "pillarLabel": zod.string(),
+  "pillarScore": zod.number(),
+  "weakestMetric": zod.object({
+  "key": zod.string(),
+  "label": zod.string(),
+  "score": zod.number(),
+  "explanation": zod.string()
+}).nullish(),
+  "actions": zod.array(zod.string())
+}).nullish().describe('Deterministic \"improve my score now\" briefing computed client-side: the limiting pillar, its weakest metric and the exact actions the deterministic offline Coach would name. Lets the LLM name the same lever as the fallback Coach.')
 }),
   "extraMedicalFlags": zod.array(zod.string()).optional()
 })
@@ -1912,7 +1936,19 @@ export const GetCoachCheckInBody = zod.object({
 })).optional(),
   "lifeScoreSummary": zod.string().nullish(),
   "rehabSummary": zod.string().nullish(),
-  "note": zod.string().nullish()
+  "note": zod.string().nullish(),
+  "improveNow": zod.object({
+  "pillar": zod.string(),
+  "pillarLabel": zod.string(),
+  "pillarScore": zod.number(),
+  "weakestMetric": zod.object({
+  "key": zod.string(),
+  "label": zod.string(),
+  "score": zod.number(),
+  "explanation": zod.string()
+}).nullish(),
+  "actions": zod.array(zod.string())
+}).nullish().describe('Deterministic \"improve my score now\" briefing computed client-side: the limiting pillar, its weakest metric and the exact actions the deterministic offline Coach would name. Lets the LLM name the same lever as the fallback Coach.')
 }),
   "extraMedicalFlags": zod.array(zod.string()).optional()
 })
@@ -1952,7 +1988,19 @@ export const GetCoachWeeklyReviewBody = zod.object({
 })).optional(),
   "lifeScoreSummary": zod.string().nullish(),
   "rehabSummary": zod.string().nullish(),
-  "note": zod.string().nullish()
+  "note": zod.string().nullish(),
+  "improveNow": zod.object({
+  "pillar": zod.string(),
+  "pillarLabel": zod.string(),
+  "pillarScore": zod.number(),
+  "weakestMetric": zod.object({
+  "key": zod.string(),
+  "label": zod.string(),
+  "score": zod.number(),
+  "explanation": zod.string()
+}).nullish(),
+  "actions": zod.array(zod.string())
+}).nullish().describe('Deterministic \"improve my score now\" briefing computed client-side: the limiting pillar, its weakest metric and the exact actions the deterministic offline Coach would name. Lets the LLM name the same lever as the fallback Coach.')
 }),
   "extraMedicalFlags": zod.array(zod.string()).optional()
 })

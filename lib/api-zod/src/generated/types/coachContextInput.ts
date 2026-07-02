@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { CoachContextInputDriversItem } from './coachContextInputDriversItem';
+import type { CoachContextInputImproveNow } from './coachContextInputImproveNow';
 import type { CoachContextInputPillars } from './coachContextInputPillars';
 import type { CoachContextInputScore } from './coachContextInputScore';
 
@@ -21,4 +22,6 @@ export interface CoachContextInput {
   lifeScoreSummary?: string | null;
   rehabSummary?: string | null;
   note?: string | null;
+  /** Deterministic "improve my score now" briefing computed client-side: the limiting pillar, its weakest metric and the exact actions the deterministic offline Coach would name. Lets the LLM name the same lever as the fallback Coach. */
+  improveNow?: CoachContextInputImproveNow;
 }

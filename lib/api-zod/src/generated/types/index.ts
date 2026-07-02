@@ -43,6 +43,8 @@ export * from './checkoutRequest';
 export * from './checkoutResponse';
 export * from './coachContextInput';
 export * from './coachContextInputDriversItem';
+export * from './coachContextInputImproveNow';
+export * from './coachContextInputImproveNowWeakestMetric';
 export * from './coachContextInputPillars';
 export * from './coachContextInputScore';
 export * from './coachMessage';

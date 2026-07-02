@@ -719,6 +719,24 @@ export type CoachContextInputDriversItem = {
   action?: string | null;
 };
 
+export type CoachContextInputImproveNowWeakestMetric = {
+  key: string;
+  label: string;
+  score: number;
+  explanation: string;
+} | null;
+
+/**
+ * Deterministic "improve my score now" briefing computed client-side: the limiting pillar, its weakest metric and the exact actions the deterministic offline Coach would name. Lets the LLM name the same lever as the fallback Coach.
+ */
+export type CoachContextInputImproveNow = {
+  pillar: string;
+  pillarLabel: string;
+  pillarScore: number;
+  weakestMetric?: CoachContextInputImproveNowWeakestMetric;
+  actions: string[];
+} | null;
+
 export interface CoachContextInput {
   goal?: string | null;
   trainingLevel?: string | null;
@@ -731,6 +749,8 @@ export interface CoachContextInput {
   lifeScoreSummary?: string | null;
   rehabSummary?: string | null;
   note?: string | null;
+  /** Deterministic "improve my score now" briefing computed client-side: the limiting pillar, its weakest metric and the exact actions the deterministic offline Coach would name. Lets the LLM name the same lever as the fallback Coach. */
+  improveNow?: CoachContextInputImproveNow;
 }
 
 export type CoachMessageInputHistoryItemRole = typeof CoachMessageInputHistoryItemRole[keyof typeof CoachMessageInputHistoryItemRole];
