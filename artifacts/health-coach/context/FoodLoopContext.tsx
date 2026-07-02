@@ -30,6 +30,7 @@ import {
   toggleConsentBlock,
 } from "@/lib/consentGates";
 import { applyActionsToDay } from "@/lib/feedbackLoop";
+import { applyRoutineCompletion } from "@/lib/fuelRoutine";
 import { buildDailyPlan, buildRecommendations } from "@/lib/recommendations";
 import { buildScoreSeries, computeScore } from "@/lib/scoreEngine";
 import { applySleepLogOverride } from "@/lib/sleepOverride";
@@ -1994,78 +1995,13 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     (results: { stepId: string; status: FuelRoutineStepStatus; value?: number }[]) => {
       if (!fuelRoutine) return;
       const date = baseHistory[baseHistory.length - 1].date;
-      // Progress from a previous day is stale — start fresh for today.
-      const prev =
-        fuelRoutineProgress && fuelRoutineProgress.date === date
-          ? fuelRoutineProgress
-          : { date, steps: {}, values: {}, loggedStepIds: [] as string[] };
-      const steps: Record<string, FuelRoutineStepStatus> = { ...prev.steps };
-      const values: Record<string, number> = { ...prev.values };
-      const logged = new Set(prev.loggedStepIds);
-      for (const r of results) {
-        steps[r.stepId] = r.status;
-        if (r.value !== undefined) values[r.stepId] = r.value;
-        // Idempotency: each step logs at most once per day; skips log nothing.
-        if (r.status !== "done" || logged.has(r.stepId)) continue;
-        const step = fuelRoutine.steps.find((s) => s.id === r.stepId);
-        if (!step) continue;
-        // Only mark a step as logged when its logger effect actually fired —
-        // otherwise (e.g. a weigh step checked without a valid value) the step
-        // would be locked out of logging for the rest of the day.
-        let didLog = false;
-        switch (step.kind) {
-          case "weigh": {
-            // logWeight replaces the same-date entry — inherently idempotent.
-            if (r.value !== undefined && r.value > 0) {
-              logWeight(r.value);
-              didLog = true;
-            }
-            break;
-          }
-          case "hydration": {
-            const liters = r.value ?? step.amount ?? 0.5;
-            if (liters > 0) {
-              addFuelIntake({ kind: "hydration", label: step.label, amount: liters });
-              didLog = true;
-            }
-            break;
-          }
-          case "supplement": {
-            // One routine step = the full stack taken → adherence 1.
-            addFuelIntake({ kind: "supplement", label: step.label, amount: 1 });
-            didLog = true;
-            break;
-          }
-          case "meal": {
-            const protein = Math.max(1, Math.round(r.value ?? step.amount ?? 25));
-            const carbs = protein;
-            const fat = Math.round(protein * 0.4);
-            addFoodLog({
-              name: step.label,
-              mealType: "Frühstück",
-              servings: 1,
-              protein,
-              carbs,
-              fat,
-              fiber: 5,
-              calories: protein * 4 + carbs * 4 + fat * 9,
-            });
-            didLog = true;
-            break;
-          }
-          case "custom":
-            // No logger effect — mark as handled so the guard set stays stable.
-            didLog = true;
-            break;
-        }
-        if (didLog) logged.add(r.stepId);
-      }
-      const next: FuelRoutineProgress = {
-        date,
-        steps,
-        values,
-        loggedStepIds: Array.from(logged),
-      };
+      // Pure, tested helper enforces the per-day loggedStepIds idempotency
+      // contract; logger effects run through the existing context loggers.
+      const next = applyRoutineCompletion(fuelRoutine, fuelRoutineProgress, date, results, {
+        logWeight,
+        addFuelIntake,
+        addFoodLog,
+      });
       setFuelRoutineProgress(next);
       persist({ fuelRoutineProgress: next });
     },

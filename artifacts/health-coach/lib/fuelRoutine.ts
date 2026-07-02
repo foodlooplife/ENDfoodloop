@@ -9,9 +9,13 @@
 
 import {
   DayMetrics,
+  FoodLog,
+  FuelIntake,
   FuelRoutine,
+  FuelRoutineProgress,
   FuelRoutineStep,
   FuelRoutineStepKind,
+  FuelRoutineStepStatus,
 } from "./types";
 import { MacroTargets } from "./fuelPlanner";
 
@@ -211,6 +215,111 @@ export function makeRoutine(
     steps: parsed.steps,
     createdAt: existing?.createdAt ?? now,
     updatedAt: now,
+  };
+}
+
+// ── Completion (idempotency contract) ────────────────────────────────────────
+
+/** One step result from the quick-run popup. */
+export interface FuelRoutineStepResult {
+  stepId: string;
+  status: FuelRoutineStepStatus;
+  value?: number;
+}
+
+/** Logger effects injected by the context — pure logic never imports RN. */
+export interface FuelRoutineLoggers {
+  logWeight: (kg: number) => void;
+  addFuelIntake: (intake: Omit<FuelIntake, "id" | "at" | "date">) => void;
+  addFoodLog: (log: Omit<FoodLog, "id" | "at" | "date">) => void;
+}
+
+/**
+ * Pure completion step: merges step results into per-day progress and fires
+ * each step's logger effect AT MOST ONCE per day (loggedStepIds guard).
+ * Progress from a previous day is discarded — a new day starts fresh.
+ * Skipped steps log nothing; a step is only marked as logged when its logger
+ * effect actually fired (e.g. a weigh step without a valid value stays
+ * eligible for later in the day).
+ */
+export function applyRoutineCompletion(
+  routine: FuelRoutine,
+  prevProgress: FuelRoutineProgress | null,
+  date: string,
+  results: FuelRoutineStepResult[],
+  loggers: FuelRoutineLoggers,
+): FuelRoutineProgress {
+  // Progress from a previous day is stale — start fresh for today.
+  const prev =
+    prevProgress && prevProgress.date === date
+      ? prevProgress
+      : { date, steps: {}, values: {}, loggedStepIds: [] as string[] };
+  const steps: Record<string, FuelRoutineStepStatus> = { ...prev.steps };
+  const values: Record<string, number> = { ...prev.values };
+  const logged = new Set(prev.loggedStepIds);
+  for (const r of results) {
+    steps[r.stepId] = r.status;
+    if (r.value !== undefined) values[r.stepId] = r.value;
+    // Idempotency: each step logs at most once per day; skips log nothing.
+    if (r.status !== "done" || logged.has(r.stepId)) continue;
+    const step = routine.steps.find((s) => s.id === r.stepId);
+    if (!step) continue;
+    // Only mark a step as logged when its logger effect actually fired —
+    // otherwise (e.g. a weigh step checked without a valid value) the step
+    // would be locked out of logging for the rest of the day.
+    let didLog = false;
+    switch (step.kind) {
+      case "weigh": {
+        // logWeight replaces the same-date entry — inherently idempotent.
+        if (r.value !== undefined && r.value > 0) {
+          loggers.logWeight(r.value);
+          didLog = true;
+        }
+        break;
+      }
+      case "hydration": {
+        const liters = r.value ?? step.amount ?? 0.5;
+        if (liters > 0) {
+          loggers.addFuelIntake({ kind: "hydration", label: step.label, amount: liters });
+          didLog = true;
+        }
+        break;
+      }
+      case "supplement": {
+        // One routine step = the full stack taken → adherence 1.
+        loggers.addFuelIntake({ kind: "supplement", label: step.label, amount: 1 });
+        didLog = true;
+        break;
+      }
+      case "meal": {
+        const protein = Math.max(1, Math.round(r.value ?? step.amount ?? 25));
+        const carbs = protein;
+        const fat = Math.round(protein * 0.4);
+        loggers.addFoodLog({
+          name: step.label,
+          mealType: "Frühstück",
+          servings: 1,
+          protein,
+          carbs,
+          fat,
+          fiber: 5,
+          calories: protein * 4 + carbs * 4 + fat * 9,
+        });
+        didLog = true;
+        break;
+      }
+      case "custom":
+        // No logger effect — mark as handled so the guard set stays stable.
+        didLog = true;
+        break;
+    }
+    if (didLog) logged.add(r.stepId);
+  }
+  return {
+    date,
+    steps,
+    values,
+    loggedStepIds: Array.from(logged),
   };
 }
 
