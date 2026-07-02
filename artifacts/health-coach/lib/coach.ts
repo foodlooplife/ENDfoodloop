@@ -1198,6 +1198,39 @@ function buildOffTopicResponse(q: string): CoachResponse {
   };
 }
 
+/**
+ * Immediately actionable steps per Fuel metric key, used by the
+ * "Wie kann ich meinen Score jetzt verbessern?" quick question. Keys match
+ * the Fuel metric keys emitted by the score engine; content is static and
+ * deterministic — the Coach only explains, it never recomputes the score.
+ */
+const FUEL_IMPROVE_ACTIONS: Record<string, string[]> = {
+  protein: [
+    "Iss jetzt eine proteinreiche Mahlzeit oder einen Snack mit 30–40 g Protein (z. B. Skyr, Eier, Hähnchen oder Tofu).",
+    "Verteile den Rest deines Proteinziels auf die nächsten Mahlzeiten statt alles am Abend nachzuholen.",
+  ],
+  fiber: [
+    "Ergänze deine nächste Mahlzeit um eine Handvoll Gemüse, Hülsenfrüchte oder Vollkorn — das schließt die Ballaststoff-Lücke am schnellsten.",
+    "Ein Apfel oder eine Portion Beeren als Snack bringt sofort 3–5 g extra.",
+  ],
+  hydration: [
+    "Trink jetzt 500 ml Wasser — das ist der schnellste Hebel für deinen Fuel-Score.",
+    "Stell dir eine gefüllte Flasche sichtbar hin und trink pro Stunde ein Glas bis zum 2,5-L-Ziel.",
+  ],
+  calorie_consistency: [
+    "Plane deine nächste Mahlzeit so, dass du dich deinem Kalorienziel näherst — weder stark drüber noch drunter.",
+    "Logge die Mahlzeit direkt beim Essen, dann bleibt die Tagesbilanz im Korridor.",
+  ],
+  meal_timing: [
+    "Lege deine letzte Mahlzeit heute auf 2–3 Stunden vor dem Schlafengehen.",
+    "Halte die Abstände zwischen den Mahlzeiten regelmäßig statt lange Pausen mit spätem Nachholen.",
+  ],
+  micro_supplement: [
+    "Hake jetzt deinen heutigen Supplement-Plan ab — jede abgedeckte Position zählt direkt.",
+    "Eine bunte Gemüseportion zur nächsten Mahlzeit deckt still Mikronährstoff-Lücken.",
+  ],
+};
+
 /** The deterministic reply body (safety already cleared by the caller). */
 function buildBaseResponse(
   question: string,
@@ -1521,6 +1554,38 @@ function buildBaseResponse(
         "Heute vermeiden: zu schnelle Volumensteigerung.",
       ].join("\n"),
       chips: [CHIP.toPlan, CHIP.adjust],
+    };
+  }
+
+  // Intent: "Wie kann ich meinen Score jetzt verbessern?" (Fuel quick chip).
+  // Deterministic: reads the weakest Fuel metric from the already-computed
+  // pillar output and turns it into 1–2 immediately actionable steps. The
+  // Coach only explains — it never recomputes the score.
+  if (q.includes("score") && q.includes("jetzt") && q.includes("verbesser")) {
+    const fuel = score.pillars.fuel;
+    const fuelScore = Math.round(fuel.score);
+    const weakest = [...fuel.metrics].sort((a, b) => a.score - b.score)[0];
+    const actions = weakest
+      ? FUEL_IMPROVE_ACTIONS[weakest.key] ?? [
+          "Starte mit der einfachsten offenen Fuel-Aufgabe: ein Glas Wasser und eine proteinreiche Mahlzeit.",
+        ]
+      : ["Logge deine nächste Mahlzeit — dann sehe ich, wo dein größter Hebel liegt."];
+    return {
+      text: [
+        `Dein Fuel-Score liegt bei ${fuelScore}/100. Dein größter Hebel gerade: ${weakest ? `${weakest.label} (${Math.round(weakest.score)}/100)` : "mehr Daten"}.`,
+        weakest ? `Aktueller Stand: ${weakest.explanation}` : "",
+        "",
+        "Sofort umsetzbar:",
+        ...actions.map((a, i) => `${i + 1}. ${a}`),
+        "",
+        "Der Effekt landet direkt in deinem Fuel-Pillar, sobald du es trackst.",
+      ]
+        .filter(Boolean)
+        .join("\n"),
+      chips: [
+        { id: "to-fuel", label: "Fuel öffnen", icon: "coffee", kind: "route", value: "/pillar/fuel?tab=track" } as CoachChip,
+        CHIP.toScore,
+      ],
     };
   }
 

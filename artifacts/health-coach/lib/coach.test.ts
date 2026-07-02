@@ -1115,3 +1115,65 @@ test("generateCoachResponse filters gated products from shopRecs when consent F 
   );
   assert.ok(!res.text.includes(GATED_NAME), "gated product silently removed by generateCoachResponse consent guard");
 });
+
+// ============================================================
+// Fuel quick question: "Wie kann ich meinen Score jetzt verbessern?"
+// ============================================================
+
+function mkFuelMetric(key: string, label: string, score: number): import("./types").MetricBreakdown {
+  return {
+    key,
+    label,
+    pillar: "fuel",
+    weight: 0.15,
+    rawValue: score,
+    displayValue: `${score}`,
+    direction: "higher_is_better",
+    score,
+    explanation: `${label} bei ${score}.`,
+  };
+}
+
+function mkScoreWithFuelMetrics(metrics: import("./types").MetricBreakdown[]): ScoreResult {
+  const s = mkScore();
+  s.pillars.fuel = { key: "fuel", score: 45, metrics };
+  return s;
+}
+
+test("score-jetzt-verbessern reply prioritises the weakest Fuel metric", () => {
+  const score = mkScoreWithFuelMetrics([
+    mkFuelMetric("protein", "Protein", 70),
+    mkFuelMetric("hydration", "Hydration", 22),
+    mkFuelMetric("fiber", "Ballaststoffe", 55),
+  ]);
+  const res = generateCoachResponse(
+    "Wie kann ich meinen Score jetzt verbessern?",
+    score,
+    [],
+  );
+  assert.ok(res.text.includes("Hydration"), "weakest metric (hydration) named as the lever");
+  assert.ok(res.text.includes("Fuel-Score liegt bei 45/100"), "current fuel score referenced");
+  assert.ok(res.text.includes("500 ml Wasser"), "hydration action is immediately actionable");
+  assert.ok(
+    res.chips.some((c) => c.kind === "route" && String(c.value).startsWith("/pillar/fuel")),
+    "reply links to the Fuel pillar",
+  );
+});
+
+test("score-jetzt-verbessern reply is deterministic (same inputs → same reply)", () => {
+  const score = mkScoreWithFuelMetrics([
+    mkFuelMetric("protein", "Protein", 30),
+    mkFuelMetric("meal_timing", "Meal Timing", 80),
+  ]);
+  const a = generateCoachResponse("Wie kann ich meinen Score jetzt verbessern?", score, []);
+  const b = generateCoachResponse("Wie kann ich meinen Score jetzt verbessern?", score, []);
+  assert.equal(a.text, b.text);
+  assert.deepEqual(a.chips, b.chips);
+  assert.ok(a.text.includes("Protein"), "weakest metric (protein) named as the lever");
+});
+
+test("the 'morgen' base question does not hit the 'jetzt' handler", () => {
+  const score = mkScoreWithFuelMetrics([mkFuelMetric("hydration", "Hydration", 22)]);
+  const res = generateCoachResponse("Wie verbessere ich morgen meinen Score?", score, []);
+  assert.ok(!res.text.includes("Sofort umsetzbar:"), "morgen question routes elsewhere");
+});

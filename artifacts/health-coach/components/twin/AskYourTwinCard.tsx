@@ -51,6 +51,7 @@ const PILLAR_Q: Record<PillarKey, string[]> = {
     "Kann ich heute intensiv trainieren?",
   ],
   fuel: [
+    "Wie kann ich meinen Score jetzt verbessern?",
     "Was sollte ich heute essen?",
     "Erkläre meinen Fuel-Score",
   ],
@@ -90,10 +91,16 @@ export function AskYourTwinCard({
   const [input, setInput] = useState("");
   const reduced = useReducedMotion();
 
-  // Blend: 2 Loopy-specific questions + base + pillar-specific, deduplicated, max 7
+  // Blend: 2 Loopy-specific questions + base + pillar-specific, deduplicated, max 7.
+  // In the Fuel context the "jetzt"-question supersedes the generic
+  // "morgen"-base question so both Fuel chips fit within the cap.
+  const baseQ =
+    limitingPillar === "fuel"
+      ? BASE_Q.filter((q) => q !== "Wie verbessere ich morgen meinen Score?")
+      : BASE_Q;
   const questions = [
     ...LOOPY_Q.slice(0, 2),
-    ...BASE_Q,
+    ...baseQ,
     ...PILLAR_Q[limitingPillar],
     ...LOOPY_Q.slice(2),
   ]
