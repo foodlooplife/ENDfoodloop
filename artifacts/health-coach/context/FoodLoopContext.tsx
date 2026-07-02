@@ -32,6 +32,7 @@ import {
 import { applyActionsToDay } from "@/lib/feedbackLoop";
 import { applyRoutineCompletion, restorePillarRoutine } from "@/lib/pillarRoutine";
 import { migratePillarRoutines, migratePillarRoutineProgress } from "@/lib/routineMigration";
+import { migrateUserSupplements } from "@/lib/supplementMigration";
 import { buildDailyPlan, buildRecommendations } from "@/lib/recommendations";
 import { buildScoreSeries, computeScore } from "@/lib/scoreEngine";
 import { applySleepLogOverride } from "@/lib/sleepOverride";
@@ -200,7 +201,6 @@ import {
 import {
   buildTravelPlan,
   customSupplementAdherence,
-  migrateSupplementStrings,
   recordSupplementAlias,
   renameSupplementIntakes,
   TravelPlan,
@@ -1381,14 +1381,11 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           if (p.fuelIntakes?.length) setFuelIntakes(p.fuelIntakes);
           // Own supplement stack: key-presence guard (a user-emptied stack must
           // survive a reload). Blobs written before this feature existed migrate
-          // the legacy free-text supplement names from the health profile once.
-          if ("userSupplements" in p) {
-            setUserSupplements(p.userSupplements ?? []);
-          } else {
-            const legacy =
-              p.healthProfile?.nutrition?.customSupplements ??
-              migrateSupplementStrings(p.healthProfile?.nutrition?.supplements);
-            if (legacy.length) setUserSupplements(legacy);
+          // the legacy health-profile supplements once.
+          // (Pure logic in lib/supplementMigration.ts, tested standalone.)
+          {
+            const migratedSupplements = migrateUserSupplements(p);
+            if (migratedSupplements !== undefined) setUserSupplements(migratedSupplements);
           }
           // Key-presence guards so explicitly deleted routines survive a
           // reload. New keyed records win; legacy single-Fuel keys migrate.
