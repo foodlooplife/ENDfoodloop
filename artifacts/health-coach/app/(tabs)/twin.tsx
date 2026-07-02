@@ -1791,7 +1791,13 @@ function HomeTab({
 
             <View style={{ flexDirection: "row", gap: 8 }}>
               <Pressable
-                onPress={() => router.push("/(tabs)/coach" as any)}
+                onPress={() =>
+                  onAsk(
+                    patterns.length > 0
+                      ? `Pass meinen Plan an: ${patterns[0].description}`
+                      : "Pass meinen Plan an mein bisheriges Verhalten an."
+                  )
+                }
                 onPressIn={tapFeedback}
                 style={({ pressed }) => ({
                   flex: 1,
