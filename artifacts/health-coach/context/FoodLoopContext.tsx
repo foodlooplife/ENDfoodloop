@@ -204,6 +204,7 @@ import { computeTwinPatterns } from "@/lib/twinPatterns";
 import {
   applyStandardMealUpdate,
   buildFoodLogFromMeal,
+  isDuplicateQuickLog,
   removeStandardMealById,
 } from "@/lib/standardMealUtils";
 import {
@@ -1858,10 +1859,16 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   // template's summed macros — same deterministic feedback loop as every other
   // logged meal, so the Biological Score genuinely recomputes. Returns the
   // created FoodLog id so the caller can offer an Undo via removeFoodLog.
+  // A fast double-tap on "Schnell loggen" is swallowed by a per-meal debounce
+  // (isDuplicateQuickLog) so the same meal can never be logged twice in one tap.
+  const lastQuickLogRef = useRef<{ mealId: string; at: number } | null>(null);
   const logStandardMeal = useCallback(
     (id: string): string | null => {
       const meal = standardMeals.find((m) => m.id === id);
       if (!meal) return null;
+      const now = Date.now();
+      if (isDuplicateQuickLog(lastQuickLogRef.current, id, now)) return null;
+      lastQuickLogRef.current = { mealId: id, at: now };
       const entry = buildFoodLogFromMeal(
         meal,
         baseHistory[baseHistory.length - 1].date,

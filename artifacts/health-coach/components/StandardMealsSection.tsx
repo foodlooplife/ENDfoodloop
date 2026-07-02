@@ -6,7 +6,7 @@
 // delete only by design). Strictly monochrome, reduced-motion aware.
 
 import { Feather } from "@expo/vector-icons";
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, {
   useAnimatedStyle,
@@ -21,14 +21,34 @@ import { showToast } from "@/components/StatusToast";
 import { tapFeedback } from "@/components/ui";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
+import { QUICK_LOG_DEBOUNCE_MS } from "@/lib/standardMealUtils";
 import type { StandardMeal } from "@/lib/types";
 
 function QuickLogButton({ meal, onLogged }: { meal: StandardMeal; onLogged: () => void }) {
   const c = useColors();
   const reduce = useReducedMotion();
   const scale = useSharedValue(1);
+  // Briefly disable after a tap so an accidental double-tap can't log the
+  // meal twice (the context guard is the source of truth; this is the visual).
+  const [justLogged, setJustLogged] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    },
+    [],
+  );
+
+  const handlePress = () => {
+    if (justLogged) return;
+    setJustLogged(true);
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => setJustLogged(false), QUICK_LOG_DEBOUNCE_MS);
+    onLogged();
+  };
 
   const pressIn = () => {
+    if (justLogged) return;
     tapFeedback();
     if (!reduce) scale.value = withSpring(0.94, { damping: 15, stiffness: 300 });
   };
@@ -43,15 +63,23 @@ function QuickLogButton({ meal, onLogged }: { meal: StandardMeal; onLogged: () =
   return (
     <Animated.View style={animStyle}>
       <Pressable
-        onPress={onLogged}
+        onPress={handlePress}
         onPressIn={pressIn}
         onPressOut={pressOut}
-        style={[styles.quickLogBtn, { backgroundColor: c.ink }]}
+        disabled={justLogged}
+        style={[
+          styles.quickLogBtn,
+          { backgroundColor: c.ink },
+          justLogged && { opacity: 0.55 },
+        ]}
         accessibilityRole="button"
+        accessibilityState={{ disabled: justLogged }}
         accessibilityLabel={`${meal.name} schnell loggen`}
       >
-        <Feather name="zap" size={13} color={c.primaryForeground} />
-        <Text style={[styles.quickLogLabel, { color: c.primaryForeground }]}>Schnell loggen</Text>
+        <Feather name={justLogged ? "check" : "zap"} size={13} color={c.primaryForeground} />
+        <Text style={[styles.quickLogLabel, { color: c.primaryForeground }]}>
+          {justLogged ? "Geloggt" : "Schnell loggen"}
+        </Text>
       </Pressable>
     </Animated.View>
   );

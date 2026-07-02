@@ -55,6 +55,32 @@ function mealTypeFromName(name: string): FoodLog["mealType"] {
 }
 
 /**
+ * Window (ms) within which a repeated quick-log of the SAME meal counts as an
+ * accidental double-tap and is ignored.  Long enough to swallow fast double
+ * taps, short enough that an intentional "log it twice" a moment later works.
+ */
+export const QUICK_LOG_DEBOUNCE_MS = 1500;
+
+/**
+ * Decide whether a quick-log call is an accidental duplicate.
+ *
+ * Contracts:
+ *   - Pure: same inputs → same output; no clock access (caller passes `now`).
+ *   - Only the SAME meal id within the debounce window is a duplicate; a
+ *     different meal is never blocked.
+ *   - `last === null` (nothing logged yet) is never a duplicate.
+ */
+export function isDuplicateQuickLog(
+  last: { mealId: string; at: number } | null,
+  mealId: string,
+  now: number,
+  windowMs: number = QUICK_LOG_DEBOUNCE_MS,
+): boolean {
+  if (!last) return false;
+  return last.mealId === mealId && now - last.at < windowMs;
+}
+
+/**
  * Build a FoodLog entry from a StandardMeal template.
  *
  * Contracts:

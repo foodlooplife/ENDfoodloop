@@ -48,6 +48,7 @@ import { useConnectStoreContext } from "@/context/ConnectStoreContext";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { buildPillarSharePayload } from "@/lib/shareStats";
+import { QUICK_LOG_DEBOUNCE_MS } from "@/lib/standardMealUtils";
 import { donateSiriActivity } from "@/lib/siriIntents";
 import { externalToFoodLog, photoToFoodLog, scaleExternalFood } from "@/lib/barcodeLog";
 import {
@@ -358,6 +359,18 @@ function FuelHeroCard({
   const { standardMeals, logStandardMeal, removeFoodLog } = useFoodLoop();
   const fuelScore = Math.round(pillar.score);
 
+  // Briefly disable the suggestion quick-log button after a tap so an
+  // accidental double-tap can't log the meal twice (the context guard in
+  // logStandardMeal is the source of truth; this is the visual feedback).
+  const [suggestionLogged, setSuggestionLogged] = useState(false);
+  const suggestionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (suggestionTimerRef.current) clearTimeout(suggestionTimerRef.current);
+    },
+    [],
+  );
+
   // Count-up + progress bar share one animated value.
   const progress = useSharedValue(reduce ? fuelScore : 0);
   const [displayScore, setDisplayScore] = useState(reduce ? fuelScore : 0);
@@ -492,9 +505,16 @@ function FuelHeroCard({
               </View>
               <Pressable
                 onPress={() => {
+                  if (suggestionLogged) return;
                   tapFeedback();
                   const logId = logStandardMeal(suggestion.id);
                   if (!logId) return;
+                  setSuggestionLogged(true);
+                  if (suggestionTimerRef.current) clearTimeout(suggestionTimerRef.current);
+                  suggestionTimerRef.current = setTimeout(
+                    () => setSuggestionLogged(false),
+                    QUICK_LOG_DEBOUNCE_MS,
+                  );
                   showToast({
                     message: `${suggestion.name} wurde getrackt`,
                     detail: `${suggestion.estimatedKcal} kcal · ${suggestion.estimatedProtein} g Protein`,
@@ -502,13 +522,18 @@ function FuelHeroCard({
                     action: { label: "Rückgängig", onPress: () => removeFoodLog(logId) },
                   });
                 }}
-                style={({ pressed }) => [styles.heroSuggestBtn, pressed && { opacity: 0.8 }]}
+                disabled={suggestionLogged}
+                style={({ pressed }) => [
+                  styles.heroSuggestBtn,
+                  (pressed || suggestionLogged) && { opacity: 0.8 },
+                ]}
                 accessibilityRole="button"
+                accessibilityState={{ disabled: suggestionLogged }}
                 accessibilityLabel={`${suggestion.name} schnell loggen`}
               >
-                <Feather name="zap" size={13} color={c.ink} />
+                <Feather name={suggestionLogged ? "check" : "zap"} size={13} color={c.ink} />
                 <Text style={{ fontFamily: "Inter_700Bold", fontSize: 12.5, color: c.ink }}>
-                  Loggen
+                  {suggestionLogged ? "Geloggt" : "Loggen"}
                 </Text>
               </Pressable>
             </View>

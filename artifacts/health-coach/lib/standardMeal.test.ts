@@ -14,6 +14,8 @@ import { test } from "node:test";
 import {
   applyStandardMealUpdate,
   buildFoodLogFromMeal,
+  isDuplicateQuickLog,
+  QUICK_LOG_DEBOUNCE_MS,
   removeStandardMealById,
 } from "./standardMealUtils";
 import type { StandardMeal } from "./types";
@@ -300,6 +302,42 @@ test("FoodLog with source:'favorite' and same meal name survives template deleti
   assert.equal(survivor.calories, meal.estimatedKcal);
   assert.equal(survivor.protein, meal.estimatedProtein);
   assert.equal(survivor.date, TODAY);
+});
+
+// ---------------------------------------------------------------------------
+// isDuplicateQuickLog — double-tap guard for "Schnell loggen"
+// ---------------------------------------------------------------------------
+
+test("isDuplicateQuickLog: first ever quick-log is never a duplicate", () => {
+  assert.equal(isDuplicateQuickLog(null, "meal-1", 1_000), false);
+});
+
+test("isDuplicateQuickLog: same meal inside the debounce window is blocked", () => {
+  const last = { mealId: "meal-1", at: 1_000 };
+  assert.equal(isDuplicateQuickLog(last, "meal-1", 1_000 + 200), true);
+  assert.equal(
+    isDuplicateQuickLog(last, "meal-1", 1_000 + QUICK_LOG_DEBOUNCE_MS - 1),
+    true,
+  );
+});
+
+test("isDuplicateQuickLog: same meal after the window is allowed again", () => {
+  const last = { mealId: "meal-1", at: 1_000 };
+  assert.equal(
+    isDuplicateQuickLog(last, "meal-1", 1_000 + QUICK_LOG_DEBOUNCE_MS),
+    false,
+  );
+});
+
+test("isDuplicateQuickLog: a different meal is never blocked", () => {
+  const last = { mealId: "meal-1", at: 1_000 };
+  assert.equal(isDuplicateQuickLog(last, "meal-2", 1_000 + 50), false);
+});
+
+test("isDuplicateQuickLog: custom window is respected", () => {
+  const last = { mealId: "meal-1", at: 1_000 };
+  assert.equal(isDuplicateQuickLog(last, "meal-1", 1_400, 500), true);
+  assert.equal(isDuplicateQuickLog(last, "meal-1", 1_600, 500), false);
 });
 
 // TypeScript helper — import FoodLog for mealType assertion in tests above.
