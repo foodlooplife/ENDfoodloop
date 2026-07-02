@@ -194,12 +194,33 @@ function toCanonicalValue(
   return value;
 }
 
+/**
+ * Convert a UTC instant to a local calendar date (YYYY-MM-DD) in `tz`.
+ * Falls back to the UTC date if `tz` is absent or not a valid IANA zone.
+ */
+export function localDateInTimezone(d: Date, tz: string | null | undefined): string {
+  if (tz) {
+    try {
+      // en-CA locale formats as YYYY-MM-DD, which is exactly what we need.
+      return new Intl.DateTimeFormat("en-CA", {
+        timeZone: tz,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(d);
+    } catch {
+      // Unknown / invalid timezone — fall through to UTC below.
+    }
+  }
+  return d.toISOString().slice(0, 10);
+}
+
 /** The local calendar date (YYYY-MM-DD) a sample belongs to. */
 export function sampleDate(s: RawSample): string {
   const raw = s.startTime ?? s.endTime;
   const d = raw ? new Date(raw) : new Date();
   if (Number.isNaN(d.getTime())) return new Date().toISOString().slice(0, 10);
-  return d.toISOString().slice(0, 10);
+  return localDateInTimezone(d, s.timezone);
 }
 
 /**

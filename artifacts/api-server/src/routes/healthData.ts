@@ -28,7 +28,7 @@ import {
 } from "@workspace/api-zod";
 import { requireConsent } from "../lib/consent";
 import { writeAudit } from "../lib/audit";
-import { normalizeSamples, aggregateDay } from "../lib/health/normalize";
+import { normalizeSamples, aggregateDay, sampleDate, type RawSample } from "../lib/health/normalize";
 import { recomputeScoresForUser } from "../lib/health/score";
 
 const router: IRouter = Router();
@@ -239,15 +239,10 @@ router.post("/import", requireConsent("health_metrics"), async (req, res) => {
   // after multiple reconnect cycles.
   const rawByDate = new Map<string, unknown[]>();
   for (const s of body.samples) {
-    // Zod coerces startTime to a Date, but it may also arrive as an ISO string
-    // from internal callers; handle both so the fallback is always today.
-    const st = (s as Record<string, unknown>).startTime;
-    const date =
-      st instanceof Date
-        ? st.toISOString().slice(0, 10)
-        : typeof st === "string"
-          ? st.slice(0, 10)
-          : new Date().toISOString().slice(0, 10);
+    // Use sampleDate so the local calendar date (respecting the timezone field)
+    // is used for grouping — a sample recorded at 23:30 Pacific but stored as
+    // 06:30 UTC next day must land on the correct local day, not the UTC day.
+    const date = sampleDate(s as RawSample);
     if (!rawByDate.has(date)) rawByDate.set(date, []);
     rawByDate.get(date)!.push(s);
   }

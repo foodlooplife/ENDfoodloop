@@ -543,3 +543,159 @@ describe("delete → reimport bit-identical integrity (#259)", () => {
     expect(res2.body.daysAffected).toHaveLength(res1.body.daysAffected.length);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Timezone-aware date grouping (#872)
+// ---------------------------------------------------------------------------
+//
+// Samples whose UTC timestamp crosses midnight must be grouped by the user's
+// *local* calendar date (derived from the sample's `timezone` field), not the
+// UTC date. Without this fix a 23:30 Pacific sample stored as 06:30 UTC next
+// day would silently land on the wrong day, distorting per-day scores.
+//
+// Test matrix (all times are UTC):
+//   A) 2026-06-19T06:30:00Z  + tz America/Los_Angeles  → local date 2026-06-18 (23:30 PDT)
+//   B) 2026-06-18T15:30:00Z  + tz Asia/Tokyo           → local date 2026-06-19 (00:30 JST)
+//   C) 2026-06-18T08:00:00Z  + no timezone             → UTC date 2026-06-18 (unchanged)
+// ---------------------------------------------------------------------------
+
+describe("timezone-aware date grouping for raw_health_data (#872)", () => {
+  it("23:30 Pacific sample (UTC next day) lands on the Pacific local date", async () => {
+    const userId = globalThis.crypto.randomUUID();
+    const client = buildApp(userId);
+
+    // UTC 2026-06-19T06:30Z = 2026-06-18 23:30 America/Los_Angeles (PDT, UTC-7)
+    const samples = [
+      {
+        metricType: "steps",
+        value: 8500,
+        startTime: "2026-06-19T06:30:00.000Z",
+        timezone: "America/Los_Angeles",
+      },
+    ];
+
+    const res = await client.post("/api/health/import").send({ provider: PROVIDER, samples });
+    expect(res.status).toBe(200);
+
+    const rawRows = all("raw_health_data").filter(
+      (r) => r.userId === userId && r.provider === PROVIDER,
+    );
+    expect(rawRows).toHaveLength(1);
+    // Must be the LOCAL date (Pacific), not the UTC date.
+    expect(rawRows[0].date).toBe("2026-06-18");
+  });
+
+  it("00:30 Tokyo sample (UTC previous day) lands on the Tokyo local date", async () => {
+    const userId = globalThis.crypto.randomUUID();
+    const client = buildApp(userId);
+
+    // UTC 2026-06-18T15:30Z = 2026-06-19 00:30 Asia/Tokyo (JST, UTC+9)
+    const samples = [
+      {
+        metricType: "hrv",
+        value: 65,
+        unit: "ms",
+        startTime: "2026-06-18T15:30:00.000Z",
+        timezone: "Asia/Tokyo",
+      },
+    ];
+
+    const res = await client.post("/api/health/import").send({ provider: PROVIDER, samples });
+    expect(res.status).toBe(200);
+
+    const rawRows = all("raw_health_data").filter(
+      (r) => r.userId === userId && r.provider === PROVIDER,
+    );
+    expect(rawRows).toHaveLength(1);
+    // Must be the LOCAL date (Tokyo), not the UTC date.
+    expect(rawRows[0].date).toBe("2026-06-19");
+  });
+
+  it("sample without timezone falls back to UTC date (no regression)", async () => {
+    const userId = globalThis.crypto.randomUUID();
+    const client = buildApp(userId);
+
+    const samples = [
+      {
+        metricType: "sleep_duration",
+        value: 420,
+        unit: "min",
+        startTime: "2026-06-18T08:00:00.000Z",
+        // no timezone field
+      },
+    ];
+
+    const res = await client.post("/api/health/import").send({ provider: PROVIDER, samples });
+    expect(res.status).toBe(200);
+
+    const rawRows = all("raw_health_data").filter(
+      (r) => r.userId === userId && r.provider === PROVIDER,
+    );
+    expect(rawRows).toHaveLength(1);
+    expect(rawRows[0].date).toBe("2026-06-18");
+  });
+
+  it("daysAffected reflects local dates, not UTC dates, for both timezone offsets", async () => {
+    const userId = globalThis.crypto.randomUUID();
+    const client = buildApp(userId);
+
+    // Two samples that would both appear as 2026-06-19 in UTC but belong to
+    // different local days: one Pacific (previous day) and one Tokyo (next day).
+    const samples = [
+      {
+        metricType: "steps",
+        value: 7000,
+        startTime: "2026-06-19T06:30:00.000Z", // UTC 06:30 = 23:30 PDT 2026-06-18
+        timezone: "America/Los_Angeles",
+      },
+      {
+        metricType: "hrv",
+        value: 60,
+        unit: "ms",
+        startTime: "2026-06-18T15:30:00.000Z", // UTC 15:30 = 00:30 JST 2026-06-19
+        timezone: "Asia/Tokyo",
+      },
+    ];
+
+    const res = await client.post("/api/health/import").send({ provider: PROVIDER, samples });
+    expect(res.status).toBe(200);
+
+    const daysAffected: string[] = res.body.daysAffected ?? [];
+    expect(daysAffected.sort()).toEqual(["2026-06-18", "2026-06-19"].sort());
+  });
+
+  it("raw_health_data rows are keyed on local dates, not the shared UTC date", async () => {
+    const userId = globalThis.crypto.randomUUID();
+    const client = buildApp(userId);
+
+    // Both UTC timestamps fall on 2026-06-19 but straddle midnight Pacific.
+    // The raw payload upsert key is (userId, provider, date); without the fix
+    // both samples collapse into a single 2026-06-19 row, losing the 2026-06-18
+    // local day entirely. With the fix they resolve to two distinct rows.
+    const samples = [
+      {
+        metricType: "steps",
+        value: 9000,
+        startTime: "2026-06-19T06:00:00.000Z", // 22:00 PDT 2026-06-18
+        timezone: "America/Los_Angeles",
+      },
+      {
+        metricType: "steps",
+        value: 3000,
+        startTime: "2026-06-19T10:00:00.000Z", // 03:00 PDT 2026-06-19
+        timezone: "America/Los_Angeles",
+      },
+    ];
+
+    const res = await client.post("/api/health/import").send({ provider: PROVIDER, samples });
+    expect(res.status).toBe(200);
+
+    const rawRows = all("raw_health_data").filter(
+      (r) => r.userId === userId && r.provider === PROVIDER,
+    );
+    // Two distinct local-date rows — not collapsed into one UTC date row.
+    expect(rawRows).toHaveLength(2);
+    const dates = rawRows.map((r) => r.date as string).sort();
+    expect(dates).toEqual(["2026-06-18", "2026-06-19"]);
+  });
+});
