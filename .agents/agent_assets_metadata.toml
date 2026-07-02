@@ -71,3 +71,9 @@ id = "twgGt7CafZ8S1x9pjn_3_"
 uri = "file://artifacts/health-coach/assets/audio/intro_chime.mp3"
 type = "audio"
 title = "intro_chime"
+
+[[outputs]]
+id = "Zz65F7nC0ugslJgLNRYJJ"
+uri = "file://docs/technical-appendix-investor.md"
+type = "text"
+title = "FoodLoop — Technischer Anhang für Investoren"
