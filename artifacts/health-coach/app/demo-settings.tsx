@@ -22,7 +22,7 @@ const FEATURE_SCREENS = [
   { icon: "activity" as const,     label: "Today / Health Control Center", route: "/"                   as never },
   { icon: "message-circle" as const, label: "AI Coach",                    route: "/(tabs)/coach"        as never },
   { icon: "grid" as const,         label: "Pillar Overview",               route: "/(tabs)/pillars"      as never },
-  { icon: "compass" as const,      label: "Connect",                       route: "/(tabs)/discover"     as never },
+  { icon: "compass" as const,      label: "Community",                     route: "/(tabs)/discover"     as never },
   { icon: "user" as const,         label: "Profil",                        route: "/profile"             as never },
   { icon: "shopping-bag" as const, label: "Shop",                          route: "/shop"                as never },
   { icon: "navigation" as const,   label: "Travel Mode",                   route: "/travel"              as never },

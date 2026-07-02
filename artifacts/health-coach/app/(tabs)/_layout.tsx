@@ -36,7 +36,7 @@ function NativeTabLayout() {
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="discover">
         <Icon sf={{ default: "person.2", selected: "person.2.fill" }} />
-        <Label>Connect</Label>
+        <Label>Community</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="shop">
         <Icon sf={{ default: "bag", selected: "bag.fill" }} />
@@ -191,7 +191,7 @@ function ClassicTabLayout() {
       <Tabs.Screen
         name="discover"
         options={{
-          title: "Connect",
+          title: "Community",
           tabBarIcon: ({ color }) => icon("person.2", "users", color),
         }}
       />

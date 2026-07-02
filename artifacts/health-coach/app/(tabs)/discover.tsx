@@ -291,7 +291,7 @@ export default function ConnectScreen() {
       <View style={[styles.topBar, { paddingTop: (Platform.OS === "web" ? 67 : insets.top) + 10, backgroundColor: c.surface, borderBottomColor: c.border }]}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <LogoMark size={24} color={c.ink} />
-          <Text style={[styles.topBarTitle, { color: c.ink }]}>Connect</Text>
+          <Text style={[styles.topBarTitle, { color: c.ink }]}>Community</Text>
         </View>
         <View style={styles.topBarActions}>
           {upcomingBookings > 0 && (

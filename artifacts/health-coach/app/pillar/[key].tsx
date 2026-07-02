@@ -202,14 +202,14 @@ export default function PillarDetailScreen() {
   const TABS = [
     { key: "uebersicht", label: "Übersicht" },
     { key: "plan", label: "Plan" },
-    { key: "track", label: "Track" },
-    { key: "library", label: "Library" },
+    { key: "track", label: "Messen" },
+    { key: "library", label: "Bibliothek" },
     { key: "history", label: "Verlauf" },
   ];
   const initialTab = TABS.some((t) => t.key === tabParam) ? (tabParam as string) : "uebersicht";
   const { addUserPost } = useConnectStoreContext();
   const [tab, setTab] = useState(initialTab);
-  const [showAllDetails, setShowAllDetails] = useState(tabParam != null);
+  const [showAllDetails, setShowAllDetails] = useState(true);
 
   // Donate the "Mahlzeit loggen" Siri activity when the user opens Fuel→Track,
   // so iOS can proactively suggest the shortcut at meal times.
