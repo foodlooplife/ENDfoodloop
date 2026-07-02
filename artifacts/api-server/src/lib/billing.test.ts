@@ -24,7 +24,7 @@
  * RevenueCat) are mocked so no network is needed. Logger is silenced.
  */
 
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, type Mock } from "vitest";
 import express, { type Request, type Response, type NextFunction } from "express";
 import supertest from "supertest";
 
@@ -38,20 +38,44 @@ const { dbExecuteMock, dbUpdateChain, dbSelectChain, dbInsertChain } =
     const dbExecuteMock = vi.fn<() => Promise<{ rows: unknown[] }>>();
 
     const dbUpdateChain = {
-      set: vi.fn().mockReturnThis(),
-      where: vi.fn().mockResolvedValue(undefined),
+      set: vi.fn().mockReturnThis() as unknown as { set: unknown; where: unknown },
+      where: vi.fn().mockResolvedValue(undefined) as unknown as { set: unknown; where: unknown },
     };
 
     const dbInsertChain = {
-      values: vi.fn().mockResolvedValue(undefined),
-      onConflictDoUpdate: vi.fn().mockReturnThis(),
-      returning: vi.fn().mockResolvedValue([]),
+      values: vi.fn().mockResolvedValue(undefined) as unknown as {
+        values: unknown;
+        onConflictDoUpdate: unknown;
+        returning: unknown;
+      },
+      onConflictDoUpdate: vi.fn().mockReturnThis() as unknown as {
+        values: unknown;
+        onConflictDoUpdate: unknown;
+        returning: unknown;
+      },
+      returning: vi.fn().mockResolvedValue([]) as unknown as {
+        values: unknown;
+        onConflictDoUpdate: unknown;
+        returning: unknown;
+      },
     };
 
     const dbSelectChain = {
-      from: vi.fn().mockReturnThis(),
-      where: vi.fn().mockReturnThis(),
-      limit: vi.fn().mockResolvedValue([]),
+      from: vi.fn().mockReturnThis() as unknown as {
+        from: unknown;
+        where: unknown;
+        limit: unknown;
+      },
+      where: vi.fn().mockReturnThis() as unknown as {
+        from: unknown;
+        where: unknown;
+        limit: unknown;
+      },
+      limit: vi.fn().mockResolvedValue([]) as unknown as {
+        from: unknown;
+        where: unknown;
+        limit: unknown;
+      },
     };
 
     return { dbExecuteMock, dbUpdateChain, dbSelectChain, dbInsertChain };
@@ -222,12 +246,19 @@ const NOW_SECONDS = Math.floor(Date.now() / 1000);
 const ONE_DAY = 24 * 60 * 60;
 
 // ---------------------------------------------------------------------------
+// Explicit mock cast handles (avoids implicit any on self-referential chains)
+// ---------------------------------------------------------------------------
+
+const updateSet = dbUpdateChain.set as unknown as Mock;
+const selectLimit = dbSelectChain.limit as unknown as Mock;
+
+// ---------------------------------------------------------------------------
 // Setup / teardown
 // ---------------------------------------------------------------------------
 
 beforeEach(() => {
   dbExecuteMock.mockReset();
-  vi.mocked(dbSelectChain.limit).mockResolvedValue([]);
+  selectLimit.mockResolvedValue([]);
 });
 
 // ---------------------------------------------------------------------------
@@ -253,7 +284,7 @@ describe("reconcileEntitlement — past_due subscription", () => {
     // db.update must have been called to correct the stale entitlement column
     const { db } = await import("@workspace/db");
     expect(db.update).toHaveBeenCalled();
-    expect(vi.mocked(dbUpdateChain.set)).toHaveBeenCalledWith(
+    expect(updateSet).toHaveBeenCalledWith(
       expect.objectContaining({ entitlement: "free" }),
     );
   });
@@ -380,7 +411,7 @@ describe("reconcileEntitlement — cancel_at_period_end (grace period)", () => {
 
     const { db } = await import("@workspace/db");
     expect(db.update).toHaveBeenCalled();
-    expect(vi.mocked(dbUpdateChain.set)).toHaveBeenCalledWith(
+    expect(updateSet).toHaveBeenCalledWith(
       expect.objectContaining({ entitlement: "free" }),
     );
   });
@@ -491,7 +522,7 @@ describe("reconcileEntitlement — expired store entitlement (missed webhook)", 
     // webhook can never keep the user premium indefinitely.
     const { db } = await import("@workspace/db");
     expect(db.update).toHaveBeenCalled();
-    expect(vi.mocked(dbUpdateChain.set)).toHaveBeenCalledWith(
+    expect(updateSet).toHaveBeenCalledWith(
       expect.objectContaining({
         storeEntitlement: null,
         storeEntitlementExpiresAt: null,
@@ -547,7 +578,6 @@ function makeDemoUser() {
     storeEntitlement: null,
     storeEntitlementExpiresAt: null,
     createdAt: new Date(),
-    updatedAt: new Date(),
     isDemoAccount: true,
     trialTier: null,
     trialEndsAt: null,
@@ -575,7 +605,6 @@ function makeActiveTrialUser() {
     storeEntitlement: null,
     storeEntitlementExpiresAt: null,
     createdAt: new Date(),
-    updatedAt: new Date(),
     isDemoAccount: false,
     trialTier: "athlete",
     trialEndsAt: new Date(Date.now() + 6 * 24 * 60 * 60 * 1000), // 6 days from now
@@ -614,7 +643,7 @@ describe("reconcileEntitlement — demo account", () => {
 
     const { db } = await import("@workspace/db");
     expect(db.update).toHaveBeenCalled();
-    expect(vi.mocked(dbUpdateChain.set)).toHaveBeenCalledWith(
+    expect(updateSet).toHaveBeenCalledWith(
       expect.objectContaining({ entitlement: "demo" }),
     );
   });

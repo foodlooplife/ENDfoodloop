@@ -133,29 +133,13 @@ vi.mock("../../instrument", () => ({
 // ---------------------------------------------------------------------------
 
 import billingRouter from "../billing";
+import type { User } from "@workspace/db";
 
 // ---------------------------------------------------------------------------
 // Fixtures
 // ---------------------------------------------------------------------------
 
-type EntitlementTier = "free" | "athlete" | "longevity";
-
-interface UserFixture {
-  id: string;
-  clerkUserId: string;
-  email: string;
-  name: string;
-  entitlement: EntitlementTier;
-  role: "user" | "admin";
-  stripeCustomerId: string | null;
-  stripeSubscriptionId: string | null;
-  storeEntitlement: EntitlementTier | null;
-  storeEntitlementExpiresAt: Date | null;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-function makeUser(overrides: Partial<UserFixture> = {}): UserFixture {
+function makeUser(overrides: Partial<User> = {}): User {
   return {
     id: "user-test",
     clerkUserId: "clerk-test",
@@ -163,12 +147,22 @@ function makeUser(overrides: Partial<UserFixture> = {}): UserFixture {
     name: "Test User",
     entitlement: "free",
     role: "user",
+    dateOfBirth: null,
+    gender: null,
+    height: null,
+    timezone: null,
+    country: null,
     stripeCustomerId: "cus_test123",
     stripeSubscriptionId: null,
     storeEntitlement: null,
     storeEntitlementExpiresAt: null,
+    isDemoAccount: false,
+    trialTier: null,
+    trialEndsAt: null,
+    demoExpiresAt: null,
+    savedPaymentMethod: null,
+    billingAddress: null,
     createdAt: new Date(),
-    updatedAt: new Date(),
     ...overrides,
   };
 }
@@ -212,11 +206,11 @@ function stubStripeSchemaReadyWithAthleteSub() {
 // Test app factory
 // ---------------------------------------------------------------------------
 
-function buildApp(user: UserFixture) {
+function buildApp(user: User) {
   const app = express();
   app.use(express.json());
   app.use((req: Request, _res: Response, next: NextFunction) => {
-    req.dbUser = user as never;
+    req.dbUser = user;
     next();
   });
   app.use("/api/billing", billingRouter);
