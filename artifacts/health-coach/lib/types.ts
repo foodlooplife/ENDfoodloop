@@ -1500,6 +1500,13 @@ export interface GutHealthQuickSource {
   optimalDose?: string;
   /** Set when the entry was added from a shop product. */
   productId?: string;
+  /**
+   * Unix ms timestamp when the user added this custom/shop entry.
+   * Used by the sync merge: a removal tombstone only suppresses the entry if
+   * the removal happened AFTER this add (re-adding beats an older removal).
+   * Curated defaults and legacy entries have no addedAt (treated as 0).
+   */
+  addedAt?: number;
 }
 
 /** Legacy single-Fuel-routine persisted shape (pre pillar-routines) — kept for hydration migration only. */

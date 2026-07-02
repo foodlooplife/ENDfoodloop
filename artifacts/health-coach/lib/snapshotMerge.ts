@@ -89,6 +89,21 @@ const OBJECT_MAP_FIELDS = new Set([
   "coachDailyUsage",
 ]);
 
+/**
+ * Tombstone maps (id → removedAt ms). Merged key-wise taking the MAX
+ * timestamp so the latest known removal from either device survives.
+ * After merging, the corresponding id-keyed array is filtered: an entry is
+ * dropped when a tombstone exists whose removedAt is newer than the entry's
+ * `addedAt` (missing addedAt counts as 0 — the tombstone always wins).
+ * This prevents deliberately removed entries from being resurrected by the
+ * id-union merge, while a re-add AFTER the removal still survives.
+ */
+const TOMBSTONE_FIELDS: ReadonlyArray<{ tombstoneKey: string; arrayKey: string }> = [
+  { tombstoneKey: "gutSourceTombstones", arrayKey: "gutHealthQuickSources" },
+];
+
+const TOMBSTONE_KEY_SET = new Set(TOMBSTONE_FIELDS.map((t) => t.tombstoneKey));
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -147,6 +162,22 @@ export function mergeSnapshots(
     const localVal = local[key];
     const remoteVal = remote[key];
 
+    if (TOMBSTONE_KEY_SET.has(key)) {
+      // Key-wise union taking the MAX removedAt per id — the latest known
+      // removal from either device always survives the merge.
+      const objA = isPlainObject(localVal) ? localVal : {};
+      const objB = isPlainObject(remoteVal) ? remoteVal : {};
+      const out: Record<string, number> = {};
+      for (const src of [objA, objB]) {
+        for (const [id, ts] of Object.entries(src)) {
+          if (typeof ts !== "number") continue;
+          out[id] = Math.max(out[id] ?? 0, ts);
+        }
+      }
+      merged[key] = out;
+      continue;
+    }
+
     if (ID_KEYED_ARRAY_FIELDS.has(key)) {
       // Union by id; local wins on same-id conflict.
       const byId = new Map<string, { id: string }>();
@@ -175,6 +206,21 @@ export function mergeSnapshots(
 
     // Scalar field: winner's value is already in `merged` from the spread above.
     // Nothing to do.
+  }
+
+  // Tombstone pass: drop id-union-resurrected entries that were deliberately
+  // removed on one device. An entry survives only if it was (re-)added AFTER
+  // the removal (addedAt > removedAt); entries without addedAt count as 0.
+  for (const { tombstoneKey, arrayKey } of TOMBSTONE_FIELDS) {
+    const tombstones = merged[tombstoneKey];
+    const arr = merged[arrayKey];
+    if (!isPlainObject(tombstones) || !isIdKeyed(arr)) continue;
+    merged[arrayKey] = arr.filter((item) => {
+      const removedAt = tombstones[item.id];
+      if (typeof removedAt !== "number") return true;
+      const addedAt = (item as { addedAt?: unknown }).addedAt;
+      return typeof addedAt === "number" && addedAt > removedAt;
+    });
   }
 
   return merged;

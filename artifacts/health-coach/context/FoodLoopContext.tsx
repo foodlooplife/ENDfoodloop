@@ -661,6 +661,12 @@ interface Persisted {
   pillarRoutines?: Partial<Record<PillarKey, PillarRoutine>>;
   pillarRoutineProgress?: Partial<Record<PillarKey, RoutineProgress>>;
   gutHealthQuickSources?: GutHealthQuickSource[];
+  /**
+   * Removal tombstones for custom/shop gut sources (id → removedAt ms).
+   * Persisted so the cross-device snapshot merge can suppress deliberately
+   * removed entries instead of resurrecting them via the id-union merge.
+   */
+  gutSourceTombstones?: Record<string, number>;
   workoutSessions: WorkoutSession[];
   runSessions: RunSession[];
   savedWorkoutTemplates?: WorkoutTemplate[];
@@ -734,6 +740,9 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const [gutHealthQuickSources, setGutHealthQuickSources] = useState<GutHealthQuickSource[]>(
     DEFAULT_GUT_HEALTH_SOURCES,
   );
+  // Removal tombstones (id → removedAt ms) so a source removed on this device
+  // stays removed after a sync merge with another device's snapshot.
+  const [gutSourceTombstones, setGutSourceTombstones] = useState<Record<string, number>>({});
   const [weightLogs, setWeightLogs] = useState<WeightLog[]>([]);
   const [sleepLogs, setSleepLogs] = useState<SleepLog[]>([]);
   const [workoutSessions, setWorkoutSessions] = useState<WorkoutSession[]>([]);
@@ -1379,6 +1388,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
               ...p.gutHealthQuickSources.filter((s) => !defaultIds.has(s.id)),
             ]);
           }
+          if (p.gutSourceTombstones) setGutSourceTombstones(p.gutSourceTombstones);
           if (p.weightLogs?.length) setWeightLogs(p.weightLogs);
           if (p.sleepLogs?.length) setSleepLogs(p.sleepLogs);
           if (p.workoutSessions?.length) setWorkoutSessions(p.workoutSessions);
@@ -1547,6 +1557,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         pillarRoutines,
         pillarRoutineProgress,
         gutHealthQuickSources,
+        gutSourceTombstones,
         weightLogs,
         sleepLogs,
         workoutSessions,
@@ -1596,7 +1607,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ ...data, _localUpdatedAt: now })).catch(() => {});
       setLastPersistAt(now);
     },
-    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealPlanLogs, mealFavorites, standardMeals, fuelIntakes, userSupplements, pillarRoutines, pillarRoutineProgress, gutHealthQuickSources, weightLogs, sleepLogs, workoutSessions, runSessions, savedWorkoutTemplates, labEntries, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, autopilotNotifications, selectedTier, subscriptionStatus, isTestPlan, resilienzStartDate, seenGuidance, reminderTime, fuelRoutineReminderEnabled, loopSuggestions],
+    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealPlanLogs, mealFavorites, standardMeals, fuelIntakes, userSupplements, pillarRoutines, pillarRoutineProgress, gutHealthQuickSources, gutSourceTombstones, weightLogs, sleepLogs, workoutSessions, runSessions, savedWorkoutTemplates, labEntries, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, autopilotNotifications, selectedTier, subscriptionStatus, isTestPlan, resilienzStartDate, seenGuidance, reminderTime, fuelRoutineReminderEnabled, loopSuggestions],
   );
 
   const submitCheckin = useCallback(
@@ -1853,6 +1864,9 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
             amount: input.amount,
             category: input.category,
             isCustom: true,
+            // addedAt lets a re-add outlive an older removal tombstone in the
+            // cross-device sync merge (removal wins only if it is newer).
+            addedAt: Date.now(),
           },
         ];
         persist({ gutHealthQuickSources: next });
@@ -1947,6 +1961,9 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
             isCustom: true,
             optimalDose: product.dosageLabel,
             productId: product.id,
+            // Shop ids are deterministic (`shop-<productId>`), so a re-add
+            // after a removal MUST carry a fresh addedAt to beat the tombstone.
+            addedAt: Date.now(),
           },
         ];
         persist({ gutHealthQuickSources: next });
@@ -1963,7 +1980,13 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         const target = prev.find((s) => s.id === id);
         if (!target || !target.isCustom) return prev; // curated defaults stay
         const next = prev.filter((s) => s.id !== id);
-        persist({ gutHealthQuickSources: next });
+        // Tombstone the removal so the cross-device sync merge cannot
+        // resurrect this source from another device's older snapshot.
+        setGutSourceTombstones((prevTombs) => {
+          const nextTombs = { ...prevTombs, [id]: Date.now() };
+          persist({ gutHealthQuickSources: next, gutSourceTombstones: nextTombs });
+          return nextTombs;
+        });
         return next;
       });
     },
@@ -3527,6 +3550,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       fuelRoutine: LegacyFuelRoutine | null;
       fuelRoutineProgress: RoutineProgress | null;
       gutHealthQuickSources: typeof gutHealthQuickSources;
+      gutSourceTombstones: Record<string, number>;
       weightLogs: typeof weightLogs;
       sleepLogs: typeof sleepLogs;
       workoutSessions: typeof workoutSessions;
@@ -3633,11 +3657,22 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       }
       if (has("gutHealthQuickSources")) {
         const defaultIds = new Set(DEFAULT_GUT_HEALTH_SOURCES.map((d) => d.id));
+        // Defensive tombstone filter: the merge path pre-filters, but a raw
+        // server snapshot may still carry both a custom entry and its newer
+        // removal tombstone — the tombstone wins unless re-added afterwards.
+        const tombstones = parsed.gutSourceTombstones ?? {};
         setGutHealthQuickSources([
           ...DEFAULT_GUT_HEALTH_SOURCES,
-          ...(parsed.gutHealthQuickSources ?? []).filter((s) => !defaultIds.has(s.id)),
+          ...(parsed.gutHealthQuickSources ?? []).filter((s) => {
+            if (defaultIds.has(s.id)) return false;
+            const removedAt = tombstones[s.id];
+            if (typeof removedAt !== "number") return true;
+            return typeof s.addedAt === "number" && s.addedAt > removedAt;
+          }),
         ]);
       }
+      if (has("gutSourceTombstones"))
+        setGutSourceTombstones(parsed.gutSourceTombstones ?? {});
       if (has("weightLogs")) setWeightLogs(parsed.weightLogs ?? []);
       if (has("sleepLogs")) setSleepLogs(parsed.sleepLogs ?? []);
       if (has("workoutSessions")) setWorkoutSessions(parsed.workoutSessions ?? []);

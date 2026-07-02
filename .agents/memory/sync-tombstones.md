@@ -1,0 +1,14 @@
+---
+name: Sync merge deletion tombstones
+description: How deliberate deletions survive the id-union snapshot merge (gutSourceTombstones pattern)
+---
+
+# Sync merge deletion tombstones
+
+The per-entity snapshot merge unions id-keyed arrays, which resurrects entries a user deliberately removed on one device (the other device's snapshot still carries them).
+
+**Rule:** deliberate removals of id-keyed entries need a persisted tombstone map (`<field>Tombstones: Record<id, removedAt ms>`). Merge tombstones key-wise taking the MAX timestamp; after merging, drop array entries whose tombstone is newer than the entry's `addedAt` (missing `addedAt` = 0, tombstone wins).
+
+**Why:** union-by-id cannot distinguish "added on B" from "removed on A". First applied to `gutSourceTombstones` / `gutHealthQuickSources`; shop entries have deterministic ids (`shop-<productId>`), so a re-add must stamp a fresh `addedAt` to beat an older tombstone — never clear the tombstone on re-add (clearing itself gets resurrected by the map union).
+
+**How to apply:** if another id-keyed field gains user-facing deletion of long-lived entries (not append-only logs), add a `{ tombstoneKey, arrayKey }` pair to `TOMBSTONE_FIELDS` in the snapshot merge, stamp `addedAt` on (re-)adds, and persist the tombstone map alongside the array. Also filter defensively in the apply-server-snapshot hydrate path.

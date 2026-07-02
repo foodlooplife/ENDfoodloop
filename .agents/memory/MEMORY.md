@@ -48,3 +48,4 @@
 - [clerk/expo EAS iOS build fix](clerk-expo-eas-build.md) — "no such module 'ClerkExpo'": spm.rb nil target → fall back to ExpoModulesCore (not plain return); JS template `${VAR}` escaping; one post_install block only.
 - [Fuel routine system](fuel-routine-system.md) — routine text strictly parsed (never persist raw LLM), one routine, day+step idempotent logging via loggedStepIds; showToast has no title field.
 - [OpenAPI response field stripping](openapi-response-stripping.md) — route fields missing from openapi.yaml are silently stripped by the Zod response parse; add to spec + codegen in the same change.
+- [Sync merge deletion tombstones](sync-tombstones.md) — id-union snapshot merge resurrects deliberate deletions; persist a tombstone map (max removedAt wins), re-adds beat it via fresh addedAt, never clear tombstones.

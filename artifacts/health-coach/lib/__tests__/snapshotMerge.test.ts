@@ -99,6 +99,96 @@ describe("concurrent independent additions", () => {
 });
 
 // ---------------------------------------------------------------------------
+// Tombstones — removed gut sources must NOT be resurrected by the id-union
+// ---------------------------------------------------------------------------
+
+describe("gut-source removal tombstones", () => {
+  it("a source removed on device A stays removed after merge with device B", () => {
+    // Device A removed shop-p1 (tombstone written); device B's snapshot still
+    // carries it. The id-union alone would resurrect it — the tombstone must win.
+    const local: Snapshot = {
+      gutHealthQuickSources: [],
+      gutSourceTombstones: { "shop-p1": 5_000 },
+    };
+    const remote: Snapshot = {
+      gutHealthQuickSources: [
+        { id: "shop-p1", name: "Inulin Pulver", category: "prebiotic", isCustom: true },
+      ],
+      gutSourceTombstones: {},
+    };
+
+    const merged = mergeSnapshots(local, remote, T1, T2);
+    const ids = (merged.gutHealthQuickSources as Array<{ id: string }>).map((s) => s.id);
+    assert.ok(!ids.includes("shop-p1"), "removed source must NOT be resurrected");
+    assert.deepEqual(merged.gutSourceTombstones, { "shop-p1": 5_000 }, "tombstone survives the merge");
+  });
+
+  it("tombstone wins also when the removing device's snapshot is the remote one", () => {
+    const local: Snapshot = {
+      gutHealthQuickSources: [
+        { id: "custom-abc", name: "Hafer-Kleie", category: "fiber", isCustom: true },
+      ],
+      gutSourceTombstones: {},
+    };
+    const remote: Snapshot = {
+      gutHealthQuickSources: [],
+      gutSourceTombstones: { "custom-abc": 5_000 },
+    };
+
+    const merged = mergeSnapshots(local, remote, T2, T1); // local even newer overall
+    const ids = (merged.gutHealthQuickSources as Array<{ id: string }>).map((s) => s.id);
+    assert.ok(!ids.includes("custom-abc"), "remote removal must suppress local copy");
+  });
+
+  it("a re-add newer than the removal survives the tombstone", () => {
+    // Shop ids are deterministic: remove (t=5000) then re-add (addedAt=9000).
+    const local: Snapshot = {
+      gutHealthQuickSources: [
+        { id: "shop-p1", name: "Inulin Pulver", category: "prebiotic", isCustom: true, addedAt: 9_000 },
+      ],
+      gutSourceTombstones: { "shop-p1": 5_000 },
+    };
+    const remote: Snapshot = {
+      gutHealthQuickSources: [
+        { id: "shop-p1", name: "Inulin Pulver", category: "prebiotic", isCustom: true },
+      ],
+      gutSourceTombstones: {},
+    };
+
+    const merged = mergeSnapshots(local, remote, T2, T1);
+    const ids = (merged.gutHealthQuickSources as Array<{ id: string }>).map((s) => s.id);
+    assert.ok(ids.includes("shop-p1"), "re-added source (addedAt > removedAt) must survive");
+  });
+
+  it("takes the MAX removedAt per id when both devices tombstoned", () => {
+    const local: Snapshot = { gutSourceTombstones: { "shop-p1": 5_000 } };
+    const remote: Snapshot = { gutSourceTombstones: { "shop-p1": 8_000, "custom-x": 3_000 } };
+
+    const merged = mergeSnapshots(local, remote, T1, T2);
+    assert.deepEqual(merged.gutSourceTombstones, { "shop-p1": 8_000, "custom-x": 3_000 });
+  });
+
+  it("sources without a tombstone still union normally", () => {
+    const local: Snapshot = {
+      gutHealthQuickSources: [
+        { id: "custom-a", name: "A", category: "fiber", isCustom: true },
+      ],
+      gutSourceTombstones: { "shop-gone": 5_000 },
+    };
+    const remote: Snapshot = {
+      gutHealthQuickSources: [
+        { id: "custom-b", name: "B", category: "fermented", isCustom: true },
+        { id: "shop-gone", name: "Gone", category: "prebiotic", isCustom: true },
+      ],
+    };
+
+    const merged = mergeSnapshots(local, remote, T1, T2);
+    const ids = (merged.gutHealthQuickSources as Array<{ id: string }>).map((s) => s.id).sort();
+    assert.deepEqual(ids, ["custom-a", "custom-b"], "untombstoned entries union; tombstoned one is dropped");
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Same-id conflicts — local device wins
 // ---------------------------------------------------------------------------
 
