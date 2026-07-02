@@ -74,6 +74,15 @@ import type { RawSample } from "../lib/health/normalize";
 
 const router: IRouter = Router();
 
+/**
+ * Number of days to backfill when a connection has no prior sync anchor
+ * (i.e. `lastSyncAt === null`). This covers both first-time connects and
+ * reconnects after a disconnect — the disconnect handler clears `lastSyncAt`
+ * to null so a reconnecting provider always starts from a clean window rather
+ * than resuming from stale history.
+ */
+export const WEARABLE_BACKFILL_DAYS = 90;
+
 // ---------------------------------------------------------------------------
 // State signing helpers (HMAC-SHA256, base64url)
 // ---------------------------------------------------------------------------
@@ -788,7 +797,7 @@ router.post("/wearable-sync", requireAuth, requireConsent("wearable_sync"), asyn
 
   const since = conn.lastSyncAt
     ? conn.lastSyncAt.toISOString()
-    : new Date(Date.now() - 30 * 86_400_000).toISOString();
+    : new Date(Date.now() - WEARABLE_BACKFILL_DAYS * 86_400_000).toISOString();
 
   try {
     let samples: RawSample[] = [];
