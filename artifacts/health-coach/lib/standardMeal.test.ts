@@ -17,6 +17,7 @@ import {
   isDuplicateQuickLog,
   QUICK_LOG_DEBOUNCE_MS,
   removeStandardMealById,
+  restoreStandardMeal,
 } from "./standardMealUtils";
 import type { StandardMeal } from "./types";
 
@@ -302,6 +303,66 @@ test("FoodLog with source:'favorite' and same meal name survives template deleti
   assert.equal(survivor.calories, meal.estimatedKcal);
   assert.equal(survivor.protein, meal.estimatedProtein);
   assert.equal(survivor.date, TODAY);
+});
+
+// ---------------------------------------------------------------------------
+// restoreStandardMeal — Undo after an accidental delete
+// ---------------------------------------------------------------------------
+
+test("restoreStandardMeal: restored template is the exact same object (id & createdAt preserved)", () => {
+  const a = makeMeal({ id: "meal-a", createdAt: 1_000 });
+  const b = makeMeal({ id: "meal-b", createdAt: 2_000 });
+
+  const afterDelete = removeStandardMealById([a, b], "meal-a");
+  assert.deepEqual(afterDelete.map((m) => m.id), ["meal-b"]);
+
+  const restored = restoreStandardMeal(afterDelete, a);
+  const found = restored.find((m) => m.id === "meal-a");
+  assert.ok(found, "restored template must be present again");
+  assert.equal(found, a, "must re-insert the identical object reference");
+  assert.equal(found.createdAt, 1_000);
+});
+
+test("restoreStandardMeal: restores original position (sorted by createdAt)", () => {
+  const a = makeMeal({ id: "meal-a", createdAt: 1_000 });
+  const b = makeMeal({ id: "meal-b", createdAt: 2_000 });
+  const cMeal = makeMeal({ id: "meal-c", createdAt: 3_000 });
+
+  const afterDelete = removeStandardMealById([a, b, cMeal], "meal-b");
+  const restored = restoreStandardMeal(afterDelete, b);
+  assert.deepEqual(
+    restored.map((m) => m.id),
+    ["meal-a", "meal-b", "meal-c"],
+    "restored template must reappear at its original position",
+  );
+});
+
+test("restoreStandardMeal: idempotent — double-tap on Undo cannot duplicate", () => {
+  const a = makeMeal({ id: "meal-a", createdAt: 1_000 });
+  const once = restoreStandardMeal([], a);
+  const twice = restoreStandardMeal(once, a);
+  assert.equal(twice.length, 1);
+  assert.deepEqual(twice.map((m) => m.id), ["meal-a"]);
+});
+
+test("restoreStandardMeal: does not mutate the input array", () => {
+  const a = makeMeal({ id: "meal-a", createdAt: 1_000 });
+  const b = makeMeal({ id: "meal-b", createdAt: 2_000 });
+  const input = [b];
+  const result = restoreStandardMeal(input, a);
+  assert.notEqual(result, input, "must return a new array reference");
+  assert.deepEqual(input.map((m) => m.id), ["meal-b"], "input stays untouched");
+});
+
+test("restoreStandardMeal: delete → restore round-trip leaves the list byte-identical", () => {
+  const a = makeMeal({ id: "meal-a", createdAt: 1_000 });
+  const b = makeMeal({ id: "meal-b", createdAt: 2_000 });
+  const original = [a, b];
+  const roundTrip = restoreStandardMeal(
+    removeStandardMealById(original, "meal-a"),
+    a,
+  );
+  assert.deepEqual(roundTrip, original);
 });
 
 // ---------------------------------------------------------------------------

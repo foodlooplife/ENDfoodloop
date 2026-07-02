@@ -207,6 +207,7 @@ import {
   isDuplicateQuickLog,
   isDuplicateWorkoutQuickLog,
   removeStandardMealById,
+  restoreStandardMeal as restoreStandardMealById,
 } from "@/lib/standardMealUtils";
 import {
   computeLoopyBadgeCount,
@@ -356,6 +357,7 @@ interface FoodLoopState {
   logMealFavorite: (id: string) => void;
   addStandardMeal: (m: Omit<StandardMeal, "id" | "createdAt">) => void;
   removeStandardMeal: (id: string) => void;
+  restoreStandardMeal: (meal: StandardMeal) => void;
   updateStandardMeal: (id: string, patch: Omit<StandardMeal, "id" | "createdAt">) => void;
   /**
    * Quick-log a Standardmahlzeit: applies its summed macros as ONE FoodLog for
@@ -1838,6 +1840,20 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         // Only the template list is touched — FoodLogs previously
         // quick-logged from this template remain untouched (historical data).
         const next = removeStandardMealById(prev, id);
+        persist({ standardMeals: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  // Undo for a template deletion: re-inserts the EXACT same template (same
+  // id/createdAt) at its original position. Idempotent — a double-tap on
+  // "Rückgängig" can't duplicate the template.
+  const restoreStandardMeal = useCallback(
+    (meal: StandardMeal) => {
+      setStandardMeals((prev) => {
+        const next = restoreStandardMealById(prev, meal);
         persist({ standardMeals: next });
         return next;
       });
@@ -3654,6 +3670,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     logMealFavorite,
     addStandardMeal,
     removeStandardMeal,
+    restoreStandardMeal,
     updateStandardMeal,
     logStandardMeal,
     addFuelIntake,

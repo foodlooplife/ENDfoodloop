@@ -44,6 +44,26 @@ export function removeStandardMealById(
 }
 
 /**
+ * Re-insert a previously removed template (Undo after delete).
+ *
+ * Contracts:
+ *   - The returned array is a new reference; the original is not mutated.
+ *   - The meal is restored EXACTLY as it was (same `id`, same `createdAt`,
+ *     same object) so nothing downstream changes.
+ *   - Idempotent: if a template with the same id already exists (double-tap
+ *     on "Rückgängig"), the array is returned with unchanged content.
+ *   - The list is re-sorted by `createdAt` ascending so the restored template
+ *     reappears at its original position (creation order == display order).
+ */
+export function restoreStandardMeal(
+  meals: StandardMeal[],
+  meal: StandardMeal,
+): StandardMeal[] {
+  if (meals.some((m) => m.id === meal.id)) return [...meals];
+  return [...meals, meal].sort((a, b) => a.createdAt - b.createdAt);
+}
+
+/**
  * Derive the mealType label from the template name (German keywords).
  */
 function mealTypeFromName(name: string): FoodLog["mealType"] {

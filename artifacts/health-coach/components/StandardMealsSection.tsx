@@ -87,10 +87,30 @@ function QuickLogButton({ meal, onLogged }: { meal: StandardMeal; onLogged: () =
 
 export function StandardMealsSection() {
   const c = useColors();
-  const { standardMeals, addStandardMeal, updateStandardMeal, removeStandardMeal, logStandardMeal, removeFoodLog } =
-    useFoodLoop();
+  const {
+    standardMeals,
+    addStandardMeal,
+    updateStandardMeal,
+    removeStandardMeal,
+    restoreStandardMeal,
+    logStandardMeal,
+    removeFoodLog,
+  } = useFoodLoop();
   const [createOpen, setCreateOpen] = useState(false);
   const [editMeal, setEditMeal] = useState<import("@/lib/types").StandardMeal | undefined>(undefined);
+
+  // Delete with Undo: a stray tap on the "x" must never silently destroy a
+  // carefully composed template. The toast's "Rückgängig" re-inserts the EXACT
+  // same template (same id/createdAt), so nothing downstream changes.
+  const deleteMeal = (meal: StandardMeal) => {
+    removeStandardMeal(meal.id);
+    showToast({
+      message: `${meal.name} gelöscht`,
+      detail: "Vorlage entfernt — Logs bleiben erhalten",
+      icon: "trash-2",
+      action: { label: "Rückgängig", onPress: () => restoreStandardMeal(meal) },
+    });
+  };
 
   const quickLog = (meal: StandardMeal) => {
     const logId = logStandardMeal(meal.id);
@@ -163,7 +183,7 @@ export function StandardMealsSection() {
                     <Pressable
                       onPress={() => {
                         tapFeedback();
-                        removeStandardMeal(meal.id);
+                        deleteMeal(meal);
                       }}
                       hitSlop={8}
                       accessibilityRole="button"
