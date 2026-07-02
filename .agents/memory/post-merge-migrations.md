@@ -27,6 +27,15 @@ GREEN but the DB stays stale and authenticated API requests 500 (e.g. the
 `column "is_demo_account" does not exist` outage came from exactly this).
 Do NOT "fix" drift by reintroducing `drizzle-kit push` into post-merge.
 
+**Stale lib declarations after merge:** post-merge also runs
+`pnpm run typecheck:libs` (tsc --build) right after install. The `lib/*/dist`
+.d.ts outputs are gitignored, so a merge can leave them stale relative to the
+merged sources — leaf typechecks (e.g. `pnpm --filter @workspace/health-coach
+run typecheck`) resolve `@workspace/*` via these dist files and go red with
+"property does not exist" errors even though the committed generated source is
+correct. If a leaf typecheck fails on a field that IS in the generated source,
+rebuild libs before touching the spec. Timeout is 120s to allow a cold rebuild.
+
 **Postgres gotcha:** there is NO `CREATE TYPE IF NOT EXISTS`. Use a guard:
 `DO $$ BEGIN CREATE TYPE "x" AS ENUM (...); EXCEPTION WHEN duplicate_object THEN NULL; END $$;`
 The runner stops the WHOLE chain on the first throwing statement (the loop

@@ -3,6 +3,13 @@ set -euo pipefail
 
 pnpm install --no-frozen-lockfile
 
+# Rebuild the composite lib declarations (tsc --build). The lib dist/ outputs
+# are gitignored, so after a merge they can be stale relative to the merged
+# sources (e.g. generated api-client types missing a new field). Leaf-package
+# typechecks like `pnpm --filter @workspace/health-coach run typecheck` resolve
+# @workspace/* via these dist .d.ts files and go red until they are rebuilt.
+pnpm run typecheck:libs
+
 # Apply pending schema migrations to the development database using the
 # idempotent migration runner (the same runAppMigrations the api-server runs at
 # startup). Source of truth for the schema is lib/db/src/runMigrations.ts.
