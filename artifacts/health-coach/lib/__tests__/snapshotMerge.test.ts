@@ -66,6 +66,27 @@ describe("concurrent independent additions", () => {
     assert.ok(ids.includes("b1") && ids.includes("b2"));
   });
 
+  it("unions custom gut-health quick sources from two devices (shop entries survive)", () => {
+    // persist() strips curated defaults before writing, so these arrays only
+    // ever carry custom/shop entries — union by id must keep both.
+    const local: Snapshot = {
+      gutHealthQuickSources: [
+        { id: "shop-p1", name: "Inulin Pulver", category: "prebiotic", isCustom: true },
+      ],
+    };
+    const remote: Snapshot = {
+      gutHealthQuickSources: [
+        { id: "custom-123", name: "Hafer-Kleie", category: "fiber", isCustom: true },
+      ],
+    };
+
+    const merged = mergeSnapshots(local, remote, T1, T2);
+    const ids = (merged.gutHealthQuickSources as Array<{ id: string }>).map((s) => s.id);
+    assert.ok(ids.includes("shop-p1"), "device-A shop entry must survive");
+    assert.ok(ids.includes("custom-123"), "device-B custom entry must survive");
+    assert.equal(ids.length, 2);
+  });
+
   it("unions protocolCompletions from two devices", () => {
     const local: Snapshot  = { protocolCompletions: [{ id: "pc1", pillar: "recover", date: "2025-01-10" }] };
     const remote: Snapshot = { protocolCompletions: [{ id: "pc2", pillar: "move", date: "2025-01-11" }] };

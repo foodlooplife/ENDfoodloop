@@ -59,6 +59,10 @@ const ID_KEYED_ARRAY_FIELDS = new Set([
   "autopilotDecisions",
   "feedPosts",
   "preventionRequests",
+  // Custom/shop gut-health sources: persist() strips curated defaults before
+  // writing, so this array only ever carries user-added entries — union by id
+  // keeps additions from both devices.
+  "gutHealthQuickSources",
 ]);
 
 /**

@@ -1565,6 +1565,14 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         loopSuggestions,
         ...patch,
       };
+      // Curated gut-health defaults always come fresh from code — persist only
+      // custom/shop entries (non-default ids). Both hydrate paths (startup +
+      // applyServerSnapshot) re-merge defaults, so old blobs stay compatible,
+      // and the server snapshot never carries stale copies of the defaults.
+      const gutDefaultIds = new Set(DEFAULT_GUT_HEALTH_SOURCES.map((d) => d.id));
+      data.gutHealthQuickSources = (data.gutHealthQuickSources ?? []).filter(
+        (s) => !gutDefaultIds.has(s.id),
+      );
       const now = Date.now();
       // _localUpdatedAt is written into the blob itself so AppStateSyncManager
       // can compare it against the server's clientUpdatedAt on cold start/restart,
