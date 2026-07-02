@@ -128,7 +128,7 @@ router.post("/disconnect", requireConsent("wearable_sync"), async (req, res) => 
 
   const [row] = await db
     .update(healthConnectionsTable)
-    .set({ status: "disconnected", updatedAt: new Date() })
+    .set({ status: "disconnected", lastSyncAt: null, updatedAt: new Date() })
     .where(
       and(
         eq(healthConnectionsTable.userId, userId),
@@ -141,7 +141,56 @@ router.post("/disconnect", requireConsent("wearable_sync"), async (req, res) => 
     res.status(404).json({ error: "not_connected", message: "No such connection" });
     return;
   }
-  await writeAudit(userId, "health_source_disconnected", body.provider);
+
+  // Determine which days are affected before deleting metrics, so we can
+  // re-aggregate and recompute scores for exactly those days.
+  const metricRows = await db
+    .select({ startTime: healthMetricsTable.startTime })
+    .from(healthMetricsTable)
+    .where(
+      and(
+        eq(healthMetricsTable.userId, userId),
+        eq(healthMetricsTable.provider, body.provider),
+      ),
+    );
+  const affectedSet = new Set<string>();
+  for (const r of metricRows) {
+    if (r.startTime) affectedSet.add(r.startTime.toISOString().slice(0, 10));
+  }
+  const affected = [...affectedSet];
+
+  // Purge normalized metrics and raw payloads for this provider so they no
+  // longer contribute to daily aggregates or score recomputation.
+  await db
+    .delete(healthMetricsTable)
+    .where(
+      and(
+        eq(healthMetricsTable.userId, userId),
+        eq(healthMetricsTable.provider, body.provider),
+      ),
+    );
+  await db
+    .delete(rawHealthDataTable)
+    .where(
+      and(
+        eq(rawHealthDataTable.userId, userId),
+        eq(rawHealthDataTable.provider, body.provider),
+      ),
+    );
+
+  // Re-aggregate each affected day from whatever metrics remain (e.g. a second
+  // provider still connected), then recompute scores so they reflect only
+  // active providers.
+  for (const date of affected) {
+    await aggregateDate(userId, date);
+  }
+  const scores = affected.length ? await recomputeScoresForUser(userId, affected) : [];
+
+  await writeAudit(userId, "health_source_disconnected", body.provider, {
+    metricsDeleted: metricRows.length,
+    daysAffected: affected,
+    scoresRecomputed: scores.length,
+  });
   res.json(DisconnectHealthSourceResponse.parse(row));
 });
 

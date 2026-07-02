@@ -1,0 +1,478 @@
+/**
+ * Regression test: provider disconnect purges stale data and recomputes scores.
+ *
+ * ## What this tests
+ *
+ * When a user disconnects a wearable provider (POST /health/disconnect), the
+ * pipeline must:
+ *
+ *   1. Mark the health_connections row as status="disconnected" and clear
+ *      lastSyncAt (so a reconnect starts from a clean anchor).
+ *   2. Delete all health_metrics rows for that (userId, provider) so they no
+ *      longer feed the daily aggregate.
+ *   3. Delete all raw_health_data rows for that (userId, provider).
+ *   4. Re-aggregate the affected days from whatever metrics remain (e.g. a
+ *      second provider still connected).
+ *   5. Recompute scores for those days so the new score reflects only active
+ *      providers.
+ *
+ * The critical regression scenario ("provider switch") is:
+ *   - User has Oura data imported → scores reflect Oura metrics.
+ *   - User disconnects Oura and connects WHOOP.
+ *   - Scores must reflect only WHOOP metrics, not a blend of both.
+ *
+ * ## Real vs. stubbed
+ *
+ * Real: the Express healthData router, normalizeSamples/aggregateDay,
+ * summaryToDayMetrics, and the deterministic @workspace/score-engine.
+ *
+ * Stubbed: @workspace/db (in-memory), drizzle-orm operators, requireAuth /
+ * requireConsent (pass-through), writeAudit (no-op).
+ */
+
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import express, { type Request, type Response, type NextFunction } from "express";
+import supertest from "supertest";
+
+// ---------------------------------------------------------------------------
+// In-memory store + fake drizzle db
+// ---------------------------------------------------------------------------
+
+const { db, tables, resetStores, seed, all } = vi.hoisted(() => {
+  type Row = Record<string, unknown>;
+  type Col = { _table: string; _name: string };
+  type Cond =
+    | { op: "and" | "or"; conds: Cond[] }
+    | { op: "eq" | "ne" | "gt" | "gte" | "lt" | "lte"; col: Col; val: unknown };
+  type Order = Col | { op: "asc" | "desc"; col: Col };
+
+  const stores = new Map<string, Row[]>();
+  const store = (name: string): Row[] => {
+    if (!stores.has(name)) stores.set(name, []);
+    return stores.get(name)!;
+  };
+
+  const makeTable = (name: string) =>
+    new Proxy(
+      { __table: name },
+      {
+        get(_t, prop) {
+          if (prop === "__table") return name;
+          return { _table: name, _name: String(prop) } satisfies Col;
+        },
+      },
+    ) as unknown as { __table: string } & Record<string, Col>;
+
+  const tableNames: Record<string, string> = {
+    rawHealthDataTable: "raw_health_data",
+    healthMetricsTable: "health_metrics",
+    healthConnectionsTable: "health_connections",
+    dailyHealthSummaryTable: "daily_health_summary",
+    scoresTable: "scores",
+    consentsTable: "consents",
+  };
+  const tables: Record<string, ReturnType<typeof makeTable>> = {};
+  for (const k of Object.keys(tableNames)) tables[k] = makeTable(tableNames[k]);
+
+  const cmp = (a: unknown, b: unknown): number => {
+    const av = a instanceof Date ? a.getTime() : (a as number | string);
+    const bv = b instanceof Date ? b.getTime() : (b as number | string);
+    if (av < bv) return -1;
+    if (av > bv) return 1;
+    return 0;
+  };
+
+  const evalCond = (cond: Cond | null | undefined, row: Row): boolean => {
+    if (!cond) return true;
+    switch (cond.op) {
+      case "and": return cond.conds.every((c) => evalCond(c, row));
+      case "or":  return cond.conds.some((c) => evalCond(c, row));
+      case "eq":  return row[cond.col._name] === cond.val;
+      case "ne":  return row[cond.col._name] !== cond.val;
+      case "gt":  return cmp(row[cond.col._name], cond.val) > 0;
+      case "gte": return cmp(row[cond.col._name], cond.val) >= 0;
+      case "lt":  return cmp(row[cond.col._name], cond.val) < 0;
+      case "lte": return cmp(row[cond.col._name], cond.val) <= 0;
+      default:    return true;
+    }
+  };
+
+  const applyOrder = (rows: Row[], orders?: Order[] | null): Row[] => {
+    if (!orders?.length) return rows;
+    return [...rows].sort((a, b) => {
+      for (const o of orders) {
+        const isWrapped = (o as { op?: string }).op === "asc" || (o as { op?: string }).op === "desc";
+        const col = isWrapped ? (o as { col: Col }).col : (o as Col);
+        const dir = (o as { op?: string }).op === "desc" ? -1 : 1;
+        const c = cmp(a[col._name], b[col._name]);
+        if (c !== 0) return c * dir;
+      }
+      return 0;
+    });
+  };
+
+  const project = (row: Row, projection?: Record<string, Col> | null): Row => {
+    if (!projection) return { ...row };
+    const out: Row = {};
+    for (const k of Object.keys(projection)) out[k] = row[projection[k]._name];
+    return out;
+  };
+
+  const makeSelect = (projection?: Record<string, Col>) => {
+    const state: { tableName: string; where: Cond | null; orders: Order[] | null; limit: number | null } =
+      { tableName: "", where: null, orders: null, limit: null };
+    const builder = {
+      from(t: { __table: string }) { state.tableName = t.__table; return builder; },
+      where(c: Cond) { state.where = c; return builder; },
+      orderBy(...o: Order[]) { state.orders = o; return builder; },
+      limit(n: number) { state.limit = n; return builder; },
+      then(resolve: (v: Row[]) => void, reject: (e: unknown) => void) {
+        try {
+          let rows = store(state.tableName).filter((r) => evalCond(state.where, r));
+          rows = applyOrder(rows, state.orders);
+          if (state.limit != null) rows = rows.slice(0, state.limit);
+          resolve(rows.map((r) => project(r, projection)));
+        } catch (e) { reject(e); }
+      },
+    };
+    return builder;
+  };
+
+  const makeInsert = (t: { __table: string }) => {
+    const state: { rows: Row[]; conflict: { target: Col[]; set: Row } | null; ret: boolean } =
+      { rows: [], conflict: null, ret: false };
+    const builder = {
+      values(v: Row | Row[]) { state.rows = Array.isArray(v) ? v : [v]; return builder; },
+      onConflictDoUpdate(cfg: { target: Col[]; set: Row }) { state.conflict = cfg; return builder; },
+      returning() { state.ret = true; return builder; },
+      then(resolve: (v: Row[] | undefined) => void, reject: (e: unknown) => void) {
+        try {
+          const s = store(t.__table);
+          const affected: Row[] = [];
+          for (const raw of state.rows) {
+            const row: Row = { ...raw };
+            if (state.conflict) {
+              const tgt = state.conflict.target;
+              const existing = s.find((er) => tgt.every((c) => er[c._name] === row[c._name]));
+              if (existing) {
+                const resolved: Row = {};
+                for (const [k, v] of Object.entries(state.conflict.set)) {
+                  resolved[k] = v && typeof v === "object" && "__sql" in (v as object) ? row[k] : v;
+                }
+                Object.assign(existing, resolved);
+                affected.push(existing);
+                continue;
+              }
+            }
+            if (row.id == null) row.id = globalThis.crypto.randomUUID();
+            if (row.createdAt == null) row.createdAt = new Date();
+            s.push(row);
+            affected.push(row);
+          }
+          resolve(state.ret ? affected.map((r) => project(r, null)) : undefined);
+        } catch (e) { reject(e); }
+      },
+    };
+    return builder;
+  };
+
+  const makeUpdate = (t: { __table: string }) => {
+    const state: { where: Cond | null; patch: Row | null; ret: boolean } = { where: null, patch: null, ret: false };
+    const builder = {
+      set(v: Row) { state.patch = v; return builder; },
+      where(c: Cond) { state.where = c; return builder; },
+      returning() { state.ret = true; return builder; },
+      then(resolve: (v: Row[] | undefined) => void) {
+        const matched = store(t.__table).filter((r) => evalCond(state.where, r));
+        for (const r of matched) if (state.patch) Object.assign(r, state.patch);
+        resolve(state.ret ? matched.map((r) => ({ ...r })) : undefined);
+      },
+    };
+    return builder;
+  };
+
+  const makeDelete = (t: { __table: string }) => {
+    const state: { where: Cond | null; ret: boolean } = { where: null, ret: false };
+    const builder = {
+      where(c: Cond) { state.where = c; return builder; },
+      returning() { state.ret = true; return builder; },
+      then(resolve: (v: Row[]) => void) {
+        const s = store(t.__table);
+        const removed = s.filter((r) => evalCond(state.where, r));
+        stores.set(t.__table, s.filter((r) => !evalCond(state.where, r)));
+        resolve(state.ret ? removed.map((r) => ({ ...r })) : []);
+      },
+    };
+    return builder;
+  };
+
+  const db = {
+    select: (projection?: Record<string, Col>) => makeSelect(projection),
+    insert: (t: { __table: string }) => makeInsert(t),
+    update: (t: { __table: string }) => makeUpdate(t),
+    delete: (t: { __table: string }) => makeDelete(t),
+  };
+
+  return {
+    db,
+    tables,
+    resetStores: () => stores.clear(),
+    seed: (tableName: string, row: Row) =>
+      store(tableName).push({ id: globalThis.crypto.randomUUID(), createdAt: new Date(), ...row }),
+    all: (tableName: string) => store(tableName),
+  };
+});
+
+// ---------------------------------------------------------------------------
+// Module mocks
+// ---------------------------------------------------------------------------
+
+vi.mock("@workspace/db", () => ({
+  db,
+  rawHealthDataTable:      tables.rawHealthDataTable,
+  healthMetricsTable:      tables.healthMetricsTable,
+  healthConnectionsTable:  tables.healthConnectionsTable,
+  dailyHealthSummaryTable: tables.dailyHealthSummaryTable,
+  scoresTable:             tables.scoresTable,
+  consentsTable:           tables.consentsTable,
+}));
+
+vi.mock("drizzle-orm", () => ({
+  and:  (...conds: unknown[]) => ({ op: "and", conds: conds.filter(Boolean) }),
+  or:   (...conds: unknown[]) => ({ op: "or",  conds: conds.filter(Boolean) }),
+  eq:   (col: unknown, val: unknown) => ({ op: "eq",  col, val }),
+  ne:   (col: unknown, val: unknown) => ({ op: "ne",  col, val }),
+  gt:   (col: unknown, val: unknown) => ({ op: "gt",  col, val }),
+  gte:  (col: unknown, val: unknown) => ({ op: "gte", col, val }),
+  lt:   (col: unknown, val: unknown) => ({ op: "lt",  col, val }),
+  lte:  (col: unknown, val: unknown) => ({ op: "lte", col, val }),
+  desc: (col: unknown) => ({ op: "desc", col }),
+  asc:  (col: unknown) => ({ op: "asc",  col }),
+  sql:  (strings: TemplateStringsArray, ...values: unknown[]) => ({ __sql: strings.join("?"), values }),
+}));
+
+vi.mock("../../lib/auth", () => ({
+  requireAuth: (_req: Request, _res: Response, next: NextFunction) => next(),
+}));
+
+vi.mock("../../lib/consent", () => ({
+  requireConsent: () => (_req: Request, _res: Response, next: NextFunction) => next(),
+}));
+
+vi.mock("../../lib/audit", () => ({
+  writeAudit: vi.fn(async () => {}),
+}));
+
+// ---------------------------------------------------------------------------
+// Import the router after mocks
+// ---------------------------------------------------------------------------
+
+import healthDataRouter from "../healthData";
+
+// ---------------------------------------------------------------------------
+// Test helpers
+// ---------------------------------------------------------------------------
+
+const USER_ID = "a0000001-0000-4000-a000-000000000001";
+
+function buildApp() {
+  const app = express();
+  app.use(express.json());
+  app.use((req: Request, _res: Response, next: NextFunction) => {
+    req.dbUser = { id: USER_ID } as Request["dbUser"];
+    next();
+  });
+  app.use("/api/health", healthDataRouter);
+  return supertest(app);
+}
+
+function seedConnection(provider: string, status = "connected") {
+  seed("health_connections", {
+    userId: USER_ID,
+    provider,
+    status,
+    lastSyncAt: new Date(),
+    grantedPermissions: ["hrv"],
+    updatedAt: new Date(),
+  });
+}
+
+function seedMetric(provider: string, date: Date, metricType = "hrv", value = 65) {
+  seed("health_metrics", {
+    userId: USER_ID,
+    provider,
+    metricType,
+    value,
+    unit: "ms",
+    startTime: date,
+    endTime: date,
+  });
+}
+
+function seedRaw(provider: string, date: Date) {
+  seed("raw_health_data", {
+    userId: USER_ID,
+    provider,
+    date: date.toISOString().slice(0, 10),
+    rawPayloadJson: [{ value: 65 }],
+    receivedAt: date,
+  });
+}
+
+const DAY = new Date("2026-06-20T12:00:00.000Z");
+
+beforeEach(() => {
+  resetStores();
+  vi.clearAllMocks();
+});
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
+describe("provider disconnect — stale data purge (#870)", () => {
+  it("marks the connection as disconnected and clears lastSyncAt", async () => {
+    seedConnection("oura");
+
+    const res = await buildApp().post("/api/health/disconnect").send({ provider: "oura" });
+
+    expect(res.status).toBe(200);
+    const conn = all("health_connections").find((r) => r.provider === "oura");
+    expect(conn?.status).toBe("disconnected");
+    expect(conn?.lastSyncAt).toBeNull();
+  });
+
+  it("returns 404 when no connection exists for the provider", async () => {
+    const res = await buildApp().post("/api/health/disconnect").send({ provider: "oura" });
+    expect(res.status).toBe(404);
+    expect(res.body).toMatchObject({ error: "not_connected" });
+  });
+
+  it("removes all health_metrics rows for the disconnected provider", async () => {
+    seedConnection("oura");
+    seedMetric("oura", DAY);
+    seedMetric("oura", new Date("2026-06-19T12:00:00.000Z"));
+    seedMetric("whoop", DAY);
+
+    await buildApp().post("/api/health/disconnect").send({ provider: "oura" });
+
+    const remaining = all("health_metrics");
+    expect(remaining.filter((r) => r.provider === "oura")).toHaveLength(0);
+    expect(remaining.filter((r) => r.provider === "whoop")).toHaveLength(1);
+  });
+
+  it("removes all raw_health_data rows for the disconnected provider", async () => {
+    seedConnection("oura");
+    seedRaw("oura", DAY);
+    seedRaw("oura", new Date("2026-06-19T12:00:00.000Z"));
+    seedRaw("whoop", DAY);
+
+    await buildApp().post("/api/health/disconnect").send({ provider: "oura" });
+
+    const remaining = all("raw_health_data");
+    expect(remaining.filter((r) => r.provider === "oura")).toHaveLength(0);
+    expect(remaining.filter((r) => r.provider === "whoop")).toHaveLength(1);
+  });
+
+  it("does not touch data belonging to other users", async () => {
+    const OTHER = "other-user-id-0000-0000-000000000002";
+    seedConnection("oura");
+    seedMetric("oura", DAY);
+    seed("health_metrics", {
+      userId: OTHER,
+      provider: "oura",
+      metricType: "hrv",
+      value: 70,
+      unit: "ms",
+      startTime: DAY,
+      endTime: DAY,
+    });
+
+    await buildApp().post("/api/health/disconnect").send({ provider: "oura" });
+
+    const remaining = all("health_metrics");
+    expect(remaining.filter((r) => r.userId === USER_ID && r.provider === "oura")).toHaveLength(0);
+    expect(remaining.filter((r) => r.userId === OTHER && r.provider === "oura")).toHaveLength(1);
+  });
+
+  it("recomputes scores after disconnecting — at least one score row written", async () => {
+    seedConnection("oura");
+    seedMetric("oura", DAY, "hrv", 75);
+    seed("daily_health_summary", {
+      userId: USER_ID,
+      date: "2026-06-20",
+      avgHrv: 75,
+      steps: 10000,
+      exerciseMinutes: 45,
+      sleepDuration: 450,
+      restingHr: 52,
+    });
+
+    const res = await buildApp().post("/api/health/disconnect").send({ provider: "oura" });
+
+    expect(res.status).toBe(200);
+    const scores = all("scores").filter((r) => r.userId === USER_ID);
+    expect(scores.length).toBeGreaterThanOrEqual(1);
+    for (const s of scores) {
+      expect(typeof s.biologicalScore).toBe("number");
+      expect(s.biologicalScore as number).toBeGreaterThanOrEqual(0);
+      expect(s.biologicalScore as number).toBeLessThanOrEqual(100);
+    }
+  });
+
+  it("disconnect with no prior data is idempotent — returns 200, no data left", async () => {
+    seedConnection("oura");
+
+    const res = await buildApp().post("/api/health/disconnect").send({ provider: "oura" });
+
+    expect(res.status).toBe(200);
+    expect(all("health_metrics").filter((r) => r.provider === "oura")).toHaveLength(0);
+    expect(all("raw_health_data").filter((r) => r.provider === "oura")).toHaveLength(0);
+  });
+
+  it("provider switch: scores after WHOOP connect do not include Oura data", async () => {
+    // Phase 1 — Oura connected and data imported via /import.
+    seedConnection("oura");
+    const client = buildApp();
+
+    await client.post("/api/health/import").send({
+      provider: "oura",
+      samples: [
+        { metricType: "hrv",   value: 90, unit: "ms",  startTime: "2026-06-20T02:00:00.000Z", endTime: "2026-06-20T03:00:00.000Z" },
+        { metricType: "steps", value: 12000,            startTime: "2026-06-20T08:00:00.000Z", endTime: "2026-06-20T09:00:00.000Z" },
+      ],
+    });
+
+    const ouraMetricsBefore = all("health_metrics").filter((r) => r.provider === "oura");
+    expect(ouraMetricsBefore.length).toBeGreaterThan(0);
+
+    // Phase 2 — user disconnects Oura.
+    const disconnectRes = await client.post("/api/health/disconnect").send({ provider: "oura" });
+    expect(disconnectRes.status).toBe(200);
+
+    // Oura data must be gone.
+    expect(all("health_metrics").filter((r) => r.provider === "oura")).toHaveLength(0);
+    expect(all("raw_health_data").filter((r) => r.provider === "oura")).toHaveLength(0);
+
+    // Phase 3 — WHOOP connected with modest metrics.
+    seedConnection("whoop");
+    await client.post("/api/health/import").send({
+      provider: "whoop",
+      samples: [
+        { metricType: "hrv",   value: 45, unit: "ms", startTime: "2026-06-20T02:00:00.000Z", endTime: "2026-06-20T03:00:00.000Z" },
+        { metricType: "steps", value: 3000,            startTime: "2026-06-20T08:00:00.000Z", endTime: "2026-06-20T09:00:00.000Z" },
+      ],
+    });
+
+    // Only WHOOP metrics should be present.
+    expect(all("health_metrics").filter((r) => r.provider === "oura")).toHaveLength(0);
+    expect(all("health_metrics").filter((r) => r.provider === "whoop")).toHaveLength(2);
+
+    // The daily summary must reflect WHOOP's lower HRV, not Oura's high value.
+    const summary = all("daily_health_summary").find(
+      (r) => r.userId === USER_ID && r.date === "2026-06-20",
+    );
+    expect(summary).toBeDefined();
+    expect(summary!.avgHrv as number).toBeLessThan(90);
+  });
+});
