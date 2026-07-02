@@ -1354,6 +1354,8 @@ function Generating({ onDone }: { onDone: () => void }) {
   const [msg, setMsg] = useState(0);
   const rot = useSharedValue(0);
   const pulse = useSharedValue(0);
+  const onDoneRef = useRef(onDone);
+  useEffect(() => { onDoneRef.current = onDone; }, [onDone]);
 
   useEffect(() => {
     if (!reduce) {
@@ -1371,12 +1373,13 @@ function Generating({ onDone }: { onDone: () => void }) {
     const timers = GEN_MESSAGES.map((_, i) =>
       setTimeout(() => setMsg(i), i * stepMs),
     );
-    const done = setTimeout(onDone, GEN_MESSAGES.length * stepMs + 350);
+    const done = setTimeout(() => onDoneRef.current(), GEN_MESSAGES.length * stepMs + 350);
     return () => {
       timers.forEach(clearTimeout);
       clearTimeout(done);
     };
-  }, [reduce, onDone, rot, pulse]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reduce]);
 
   const ringStyle = useAnimatedStyle(() => ({
     transform: [{ rotate: `${rot.value * 360}deg` }],
