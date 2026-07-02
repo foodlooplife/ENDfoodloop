@@ -4,6 +4,7 @@ import type OpenAI from "openai";
 import { requireAuth } from "../lib/auth";
 import { getCoachClient } from "../lib/openaiClient";
 import { logLlmUsage } from "../lib/llmLogger";
+import { nutritionRateLimit } from "../lib/nutritionRateLimit";
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -342,7 +343,7 @@ async function searchFdc(q: string, limit: number): Promise<NutritionItem[]> {
 
 // ---------- routes -----------------------------------------------------------
 // GET /nutrition/search?q=Skyr&limit=12 -> merged generic + product results.
-router.get("/search", async (req, res) => {
+router.get("/search", nutritionRateLimit, async (req, res) => {
   const q = String(req.query["q"] ?? "").trim();
   if (q.length < 2) {
     res.json({ items: [], sources: { usda: false, openfoodfacts: false } });
@@ -573,7 +574,7 @@ router.post(
 );
 
 // GET /nutrition/barcode?code=737628064502 -> a single Open Food Facts product.
-router.get("/barcode", async (req, res) => {
+router.get("/barcode", nutritionRateLimit, async (req, res) => {
   const code = String(req.query["code"] ?? "").trim();
   if (!/^\d{6,14}$/.test(code)) {
     res.status(400).json({ error: "invalid_barcode" });

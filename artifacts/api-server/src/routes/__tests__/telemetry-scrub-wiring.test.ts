@@ -251,4 +251,43 @@ describe("POST /telemetry/error — scrubbed before it is forwarded to Sentry", 
     expect(res.status).toBe(400);
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it("drops smuggled health JSON keys — hrv, recoveryScore are absent from the outbound event", async () => {
+    // A malicious or buggy client sends health fields as top-level JSON body
+    // keys alongside the legitimate crash fields. The route must not forward
+    // them to Sentry — they should be absent from the outbound event entirely.
+    const { bodies } = installFetchRecorder();
+    const { telemetry } = await loadLive();
+
+    const res = await supertest(makeApp(telemetry))
+      .post("/telemetry/error")
+      .send({
+        name: "SyncError",
+        message: "health data sync failed",
+        platform: "ios",
+        appVersion: "1.2.0",
+        // Smuggled health fields — must never appear in the Sentry event.
+        hrv: 55,
+        recoveryScore: 78,
+        biologicalScore: 82,
+        sleepDuration: 420,
+        pillarScores: { recover: 78, move: 85, fuel: 72, mind: 66 },
+      });
+
+    expect(res.status).toBe(204);
+    expect(bodies).toHaveLength(1);
+
+    const raw = flatten(bodies[0]);
+    // Health keys must not appear anywhere in the serialized event.
+    expect(raw).not.toContain('"hrv"');
+    expect(raw).not.toContain('"recoveryScore"');
+    expect(raw).not.toContain('"biologicalScore"');
+    expect(raw).not.toContain('"sleepDuration"');
+    expect(raw).not.toContain('"pillarScores"');
+
+    // Legitimate structural metadata must still be present.
+    expect(bodies[0].tags?.source).toBe("mobile");
+    expect(bodies[0].tags?.platform).toBe("ios");
+    expect(bodies[0].exception?.values?.[0]?.type).toBe("SyncError");
+  });
 });

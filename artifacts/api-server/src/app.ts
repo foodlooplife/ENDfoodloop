@@ -21,6 +21,13 @@ import { handleRevenueCatWebhook } from "./lib/billing";
 
 const app: Express = express();
 
+// Trust exactly one reverse proxy (Replit's edge). This lets Express resolve
+// `req.ip` to the real client IP from the X-Forwarded-For chain without
+// trusting the full chain (which would be spoofable). With trust proxy = 1,
+// any extra IP prepended by the client is ignored — Express takes the
+// rightmost unverified entry (the first one added by the trusted proxy).
+app.set("trust proxy", 1);
+
 app.use(
   pinoHttp({
     logger,
