@@ -89,6 +89,9 @@ export interface ParsedRoutine {
   steps: FuelRoutineStep[];
 }
 
+/** Hard cap on routine length — mirrors the "Maximal 6 Schritte" prompt rule. */
+export const MAX_ROUTINE_STEPS = 6;
+
 /**
  * Deterministically parse a coach answer into structured routine steps.
  * Returns null when no valid step lines are found (caller keeps the text as a
@@ -98,6 +101,9 @@ export function parseRoutineFromText(text: string): ParsedRoutine | null {
   const lines = text.split(/\r?\n/);
   const steps: FuelRoutineStep[] = [];
   for (const line of lines) {
+    // Hard cap: a malformed LLM answer with dozens of step lines must not
+    // flood the day — the first MAX_ROUTINE_STEPS deterministically win.
+    if (steps.length >= MAX_ROUTINE_STEPS) break;
     const m = STEP_RE.exec(line);
     if (!m) continue;
     const kind = TAG_TO_KIND[m[1]];

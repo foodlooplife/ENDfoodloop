@@ -142,6 +142,37 @@ test("parseRoutineFromText: defaults name to Morgenroutine without ROUTINE: line
   assert.equal(parsed.name, "Morgenroutine");
 });
 
+test("parseRoutineFromText: caps a flooded LLM answer at 6 steps (first 6 win)", () => {
+  const lines = ["ROUTINE: Marathon-Tag"];
+  for (let i = 1; i <= 30; i++) {
+    lines.push(`${i}. [WASSER|0.5|über den Tag] Schritt ${i}`);
+  }
+  const parsed = parseRoutineFromText(lines.join("\n"));
+  assert.ok(parsed);
+  assert.equal(parsed.steps.length, 6);
+  // Deterministic: the FIRST 6 step lines win, in order.
+  assert.deepEqual(
+    parsed.steps.map((s) => s.label),
+    ["Schritt 1", "Schritt 2", "Schritt 3", "Schritt 4", "Schritt 5", "Schritt 6"],
+  );
+  assert.deepEqual(
+    parsed.steps.map((s) => s.id),
+    ["step-1", "step-2", "step-3", "step-4", "step-5", "step-6"],
+  );
+});
+
+test("parseRoutineFromText: junk lines don't count against the 6-step cap", () => {
+  const lines = ["ROUTINE: Gemischt"];
+  for (let i = 1; i <= 8; i++) {
+    lines.push(`Kommentarzeile ${i} ohne Schrittformat.`);
+    lines.push(`${i}. [SUPPLEMENT||] Schritt ${i}`);
+  }
+  const parsed = parseRoutineFromText(lines.join("\n"));
+  assert.ok(parsed);
+  assert.equal(parsed.steps.length, 6);
+  assert.equal(parsed.steps[5].label, "Schritt 6");
+});
+
 test("parseRoutineFromText ∘ routineToText round-trips a routine", () => {
   const text = routineToText({ name: ROUTINE.name, steps: ROUTINE.steps });
   const parsed = parseRoutineFromText(text);
