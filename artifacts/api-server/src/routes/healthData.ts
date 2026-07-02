@@ -33,6 +33,19 @@ import { recomputeScoresForUser } from "../lib/health/score";
 
 const router: IRouter = Router();
 
+/**
+ * How long a `pendingProviderSwitch` flag survives after a disconnect.
+ *
+ * The flag bridges the migration gap of a provider switch: it suppresses the
+ * transiently low score until the new provider's first real import arrives.
+ * But when the user simply disconnects their only provider and never connects
+ * a new one, nothing ever clears the flag — the app would show "SYNC LÄUFT"
+ * forever. After this TTL the switch is considered abandoned: the flag is
+ * lazily cleared on the next GET /connections and the app returns to its
+ * regular score state (which now honestly reflects "no wearable data").
+ */
+export const PENDING_PROVIDER_SWITCH_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
+
 function todayISO(): string {
   return new Date().toISOString().slice(0, 10);
 }
@@ -72,6 +85,23 @@ async function aggregateDate(userId: string, date: string): Promise<void> {
 // ----- Connections -----
 router.get("/connections", async (req, res) => {
   const userId = req.dbUser!.id;
+
+  // Expire abandoned provider switches: if a disconnect set the flag more
+  // than PENDING_PROVIDER_SWITCH_TTL_MS ago and nothing (connect, import,
+  // sync, OAuth callback) has cleared it since, the switch never happened.
+  // Clear it here so the app stops showing "SYNC LÄUFT" forever.
+  const cutoff = new Date(Date.now() - PENDING_PROVIDER_SWITCH_TTL_MS);
+  await db
+    .update(healthConnectionsTable)
+    .set({ pendingProviderSwitch: false, updatedAt: new Date() })
+    .where(
+      and(
+        eq(healthConnectionsTable.userId, userId),
+        eq(healthConnectionsTable.pendingProviderSwitch, true),
+        lt(healthConnectionsTable.updatedAt, cutoff),
+      ),
+    );
+
   const rows = await db
     .select()
     .from(healthConnectionsTable)

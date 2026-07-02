@@ -1194,7 +1194,7 @@ export const ExportPrivacyDataResponse = zod.object({
   "grantedPermissions": zod.array(zod.string()).optional(),
   "expiresAt": zod.coerce.date().nullish(),
   "lastSyncAt": zod.coerce.date().nullish(),
-  "pendingProviderSwitch": zod.boolean().optional().describe('True when this provider was just disconnected but the replacement provider\'s first import has not arrived yet. UIs should show a \"syncing\" indicator instead of the (transiently low) score.\n'),
+  "pendingProviderSwitch": zod.boolean().optional().describe('True when this provider was just disconnected but the replacement provider\'s first import has not arrived yet. UIs should show a \"syncing\" indicator instead of the (transiently low) score. The flag expires: if no replacement provider delivers data within a few hours of the disconnect, GET \/connections clears it lazily so clients return to the regular score state.\n'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })).optional(),
@@ -1293,7 +1293,7 @@ export const ListHealthConnectionsResponseItem = zod.object({
   "grantedPermissions": zod.array(zod.string()).optional(),
   "expiresAt": zod.coerce.date().nullish(),
   "lastSyncAt": zod.coerce.date().nullish(),
-  "pendingProviderSwitch": zod.boolean().optional().describe('True when this provider was just disconnected but the replacement provider\'s first import has not arrived yet. UIs should show a \"syncing\" indicator instead of the (transiently low) score.\n'),
+  "pendingProviderSwitch": zod.boolean().optional().describe('True when this provider was just disconnected but the replacement provider\'s first import has not arrived yet. UIs should show a \"syncing\" indicator instead of the (transiently low) score. The flag expires: if no replacement provider delivers data within a few hours of the disconnect, GET \/connections clears it lazily so clients return to the regular score state.\n'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -1316,7 +1316,7 @@ export const ConnectHealthSourceResponse = zod.object({
   "grantedPermissions": zod.array(zod.string()).optional(),
   "expiresAt": zod.coerce.date().nullish(),
   "lastSyncAt": zod.coerce.date().nullish(),
-  "pendingProviderSwitch": zod.boolean().optional().describe('True when this provider was just disconnected but the replacement provider\'s first import has not arrived yet. UIs should show a \"syncing\" indicator instead of the (transiently low) score.\n'),
+  "pendingProviderSwitch": zod.boolean().optional().describe('True when this provider was just disconnected but the replacement provider\'s first import has not arrived yet. UIs should show a \"syncing\" indicator instead of the (transiently low) score. The flag expires: if no replacement provider delivers data within a few hours of the disconnect, GET \/connections clears it lazily so clients return to the regular score state.\n'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -1337,7 +1337,7 @@ export const DisconnectHealthSourceResponse = zod.object({
   "grantedPermissions": zod.array(zod.string()).optional(),
   "expiresAt": zod.coerce.date().nullish(),
   "lastSyncAt": zod.coerce.date().nullish(),
-  "pendingProviderSwitch": zod.boolean().optional().describe('True when this provider was just disconnected but the replacement provider\'s first import has not arrived yet. UIs should show a \"syncing\" indicator instead of the (transiently low) score.\n'),
+  "pendingProviderSwitch": zod.boolean().optional().describe('True when this provider was just disconnected but the replacement provider\'s first import has not arrived yet. UIs should show a \"syncing\" indicator instead of the (transiently low) score. The flag expires: if no replacement provider delivers data within a few hours of the disconnect, GET \/connections clears it lazily so clients return to the regular score state.\n'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })

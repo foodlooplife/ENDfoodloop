@@ -51,3 +51,4 @@
 - [OpenAPI response field stripping](openapi-response-stripping.md) — route fields missing from openapi.yaml are silently stripped by the Zod response parse; add to spec + codegen in the same change.
 - [Sync merge deletion tombstones](sync-tombstones.md) — id-union snapshot merge resurrects deliberate deletions; persist a tombstone map (max removedAt wins), re-adds beat it via fresh addedAt, never clear tombstones.
 - [Mind pillar 4-tab IA](mind-pillar-ia.md) — Mind uses 4 tabs (Übersicht/Track/Einblicke/Verlauf), others keep 6; never re-add Plan/Bibliothek for Mind, Track is the merge point, Einblicke stays analysis-only.
+- [pendingProviderSwitch lifecycle](provider-switch-flag.md) — migration-gap flag must always have an exit path; lazy TTL expiry in GET /connections (keyed on updatedAt = disconnect time) prevents eternal »SYNC LÄUFT«.

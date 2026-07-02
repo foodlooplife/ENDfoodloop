@@ -16,7 +16,7 @@ export interface HealthConnection {
   grantedPermissions?: string[];
   expiresAt?: Date | null;
   lastSyncAt?: Date | null;
-  /** True when this provider was just disconnected but the replacement provider's first import has not arrived yet. UIs should show a "syncing" indicator instead of the (transiently low) score. */
+  /** True when this provider was just disconnected but the replacement provider's first import has not arrived yet. UIs should show a "syncing" indicator instead of the (transiently low) score. The flag expires: if no replacement provider delivers data within a few hours of the disconnect, GET /connections clears it lazily so clients return to the regular score state. */
   pendingProviderSwitch?: boolean;
   createdAt: Date;
   updatedAt: Date;

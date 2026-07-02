@@ -267,7 +267,7 @@ vi.mock("../../lib/audit", () => ({
 // Import the router after mocks
 // ---------------------------------------------------------------------------
 
-import healthDataRouter from "../healthData";
+import healthDataRouter, { PENDING_PROVIDER_SWITCH_TTL_MS } from "../healthData";
 
 // ---------------------------------------------------------------------------
 // Test helpers
@@ -610,5 +610,122 @@ describe("provider disconnect — stale data purge (#870)", () => {
     );
     expect(summary).toBeDefined();
     expect(summary!.avgHrv as number).toBeLessThan(90);
+  });
+});
+
+describe("pendingProviderSwitch expiry — abandoned switch does not hang forever (#987)", () => {
+  /** Rewind a connection's updatedAt so its migration gap looks `ageMs` old. */
+  function ageConnection(provider: string, ageMs: number) {
+    const row = all("health_connections").find((r) => r.provider === provider);
+    expect(row).toBeDefined();
+    row!.updatedAt = new Date(Date.now() - ageMs);
+  }
+
+  it("keeps pendingProviderSwitch=true while the disconnect is younger than the TTL", async () => {
+    seedConnection("oura");
+    const client = buildApp();
+    await client.post("/api/health/disconnect").send({ provider: "oura" });
+
+    // Just inside the TTL — the migration gap is still plausible.
+    ageConnection("oura", PENDING_PROVIDER_SWITCH_TTL_MS - 60_000);
+
+    const res = await client.get("/api/health/connections");
+    expect(res.status).toBe(200);
+    const oura = (res.body as { provider: string; pendingProviderSwitch?: boolean }[]).find(
+      (r) => r.provider === "oura",
+    );
+    expect(oura?.pendingProviderSwitch).toBe(true);
+  });
+
+  it("clears pendingProviderSwitch once the disconnect is older than the TTL — user never connected a new provider", async () => {
+    seedConnection("oura");
+    const client = buildApp();
+    await client.post("/api/health/disconnect").send({ provider: "oura" });
+
+    // The user walked away: no /connect, no /import, no /sync, no OAuth
+    // callback ever cleared the flag. After the TTL the switch counts as
+    // abandoned.
+    ageConnection("oura", PENDING_PROVIDER_SWITCH_TTL_MS + 60_000);
+
+    const res = await client.get("/api/health/connections");
+    expect(res.status).toBe(200);
+    const oura = (res.body as { provider: string; pendingProviderSwitch?: boolean; status: string }[]).find(
+      (r) => r.provider === "oura",
+    );
+    // The response no longer reports a pending switch → Home leaves the
+    // "SYNC LÄUFT" state and shows the regular demo/server score again.
+    expect(oura?.pendingProviderSwitch).toBe(false);
+    // The connection itself stays disconnected — expiry only ends the gap.
+    expect(oura?.status).toBe("disconnected");
+    // And the flag is actually cleared in the store, not just in the response.
+    const stored = all("health_connections").find((r) => r.provider === "oura");
+    expect(stored?.pendingProviderSwitch).toBe(false);
+  });
+
+  it("expiry is per-user: another user's fresh migration gap is untouched", async () => {
+    const OTHER = "b0000002-0000-4000-a000-000000000002";
+    seedConnection("oura");
+    seed("health_connections", {
+      userId: OTHER,
+      provider: "whoop",
+      status: "disconnected",
+      lastSyncAt: null,
+      pendingProviderSwitch: true,
+      updatedAt: new Date(Date.now() - PENDING_PROVIDER_SWITCH_TTL_MS - 60_000),
+    });
+    const client = buildApp();
+    await client.post("/api/health/disconnect").send({ provider: "oura" });
+    ageConnection("oura", PENDING_PROVIDER_SWITCH_TTL_MS + 60_000);
+
+    await client.get("/api/health/connections");
+
+    // Our user's stale flag is cleared…
+    const mine = all("health_connections").find(
+      (r) => r.userId === USER_ID && r.provider === "oura",
+    );
+    expect(mine?.pendingProviderSwitch).toBe(false);
+    // …but the other user's row was not touched by our request.
+    const theirs = all("health_connections").find((r) => r.userId === OTHER);
+    expect(theirs?.pendingProviderSwitch).toBe(true);
+  });
+
+  it("expiry does not clear the flag on a connection where the gap is still fresh, even if another row is stale", async () => {
+    seedConnection("oura");
+    seedConnection("whoop");
+    const client = buildApp();
+    await client.post("/api/health/disconnect").send({ provider: "oura" });
+    await client.post("/api/health/disconnect").send({ provider: "whoop" });
+
+    // Oura's gap is stale, WHOOP's disconnect just happened.
+    ageConnection("oura", PENDING_PROVIDER_SWITCH_TTL_MS + 60_000);
+
+    const res = await client.get("/api/health/connections");
+    const body = res.body as { provider: string; pendingProviderSwitch?: boolean }[];
+    expect(body.find((r) => r.provider === "oura")?.pendingProviderSwitch).toBe(false);
+    expect(body.find((r) => r.provider === "whoop")?.pendingProviderSwitch).toBe(true);
+  });
+
+  it("a real provider switch still works after an expired gap — reconnect + import behave normally", async () => {
+    seedConnection("oura");
+    const client = buildApp();
+    await client.post("/api/health/disconnect").send({ provider: "oura" });
+    ageConnection("oura", PENDING_PROVIDER_SWITCH_TTL_MS + 60_000);
+
+    // Expiry fires.
+    await client.get("/api/health/connections");
+
+    // Much later the user does connect WHOOP after all.
+    seedConnection("whoop");
+    await client.post("/api/health/import").send({
+      provider: "whoop",
+      samples: [
+        { metricType: "hrv", value: 55, unit: "ms", startTime: "2026-06-20T02:00:00.000Z", endTime: "2026-06-20T03:00:00.000Z" },
+      ],
+    });
+
+    const res = await client.get("/api/health/connections");
+    const conns = res.body as { provider: string; status: string; pendingProviderSwitch?: boolean }[];
+    expect(conns.some((c) => c.pendingProviderSwitch === true)).toBe(false);
+    expect(conns.find((c) => c.provider === "whoop")?.status).toBe("connected");
   });
 });
