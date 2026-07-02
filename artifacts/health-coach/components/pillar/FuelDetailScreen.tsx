@@ -1115,6 +1115,10 @@ function FuelTrackTab({ today, score, openGut = false }: { today: DayMetrics; sc
   const c = useColors();
   const { addFoodLog, foodLogs } = useFoodLoop();
   const [searchVisible, setSearchVisible] = useState(false);
+  // Quick-add chip tap selects the food and shows an inline portion stepper
+  // (0.5x–2x, analog ManualMealSection) instead of logging 1 portion immediately.
+  const [quickSelected, setQuickSelected] = useState<string | null>(null);
+  const [quickMult, setQuickMult] = useState(1);
   const micro = micronutrients(today);
   const supps = supplementIntelligence(today, micro);
 
@@ -1129,6 +1133,38 @@ function FuelTrackTab({ today, score, openGut = false }: { today: DayMetrics; sc
     }
     return items.length ? items : FUEL_QUICK_ADD_DEFAULTS;
   }, [foodLogs]);
+
+  const selectedQuick = quickAdds.find((q) => q.name === quickSelected) ?? null;
+  const fmtQuickMult = (n: number) => `${n.toString().replace(".", ",")}x`;
+
+  const stepQuickMult = (delta: number) => {
+    tapFeedback();
+    setQuickMult((prev) => Math.min(2, Math.max(0.5, prev + delta)));
+  };
+
+  const handleLogQuick = () => {
+    if (!selectedQuick) return;
+    tapFeedback();
+    // The score pipeline consumes macros as-is (servings is metadata only),
+    // so the logged values must already be scaled by the portion multiplier.
+    addFoodLog({
+      name: selectedQuick.name,
+      mealType: "Snack",
+      servings: quickMult,
+      protein: Math.round(selectedQuick.protein * quickMult),
+      carbs: Math.round(selectedQuick.carbs * quickMult),
+      fat: Math.round(selectedQuick.fat * quickMult),
+      fiber: Math.round(selectedQuick.fiber * quickMult * 10) / 10,
+      calories: Math.round(selectedQuick.calories * quickMult),
+      source: "search",
+    });
+    showToast({
+      message: `${selectedQuick.name} geloggt`,
+      detail: quickMult === 1 ? "Fließt direkt in deinen Fuel-Score." : `${fmtQuickMult(quickMult)} Portion — fließt direkt in deinen Fuel-Score.`,
+    });
+    setQuickSelected(null);
+    setQuickMult(1);
+  };
 
   return (
     <View style={{ gap: 12 }}>
@@ -1163,35 +1199,80 @@ function FuelTrackTab({ today, score, openGut = false }: { today: DayMetrics; sc
         <View>
           <Text style={[fuelStyles.blockLabel, { color: c.tertiary }]}>ZULETZT VERWENDET</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 20 }}>
-            {quickAdds.map((q) => (
+            {quickAdds.map((q) => {
+              const isSelected = q.name === quickSelected;
+              return (
+                <Pressable
+                  key={q.name}
+                  onPress={() => {
+                    tapFeedback();
+                    setQuickSelected((prev) => (prev === q.name ? null : q.name));
+                    setQuickMult(1);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isSelected }}
+                  accessibilityLabel={isSelected ? `${q.name} abwählen` : `${q.name} auswählen — Portion wählen und loggen`}
+                  style={({ pressed }) => [
+                    fuelStyles.quickPill,
+                    isSelected
+                      ? { backgroundColor: c.ink, borderColor: c.ink, opacity: pressed ? 0.8 : 1 }
+                      : { backgroundColor: c.surface, borderColor: c.borderStrong, opacity: pressed ? 0.6 : 1 },
+                  ]}
+                >
+                  <Feather name={isSelected ? "check" : "plus"} size={13} color={isSelected ? c.primaryForeground : c.ink} />
+                  <Text style={[fuelStyles.quickPillText, { color: isSelected ? c.primaryForeground : c.ink }]}>{q.name}</Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+          {selectedQuick ? (
+            <View style={[styles.loggedRow, { backgroundColor: c.surfaceSunken, flexWrap: "wrap", marginTop: 10 }]}>
+              <View style={{ flex: 1, minWidth: 150 }}>
+                <Text style={[styles.loggedName, { color: c.ink }]}>{selectedQuick.name}</Text>
+                <Text style={[styles.loggedMacros, { color: c.tertiary }]}>
+                  {quickMult !== 1 ? `${fmtQuickMult(quickMult)} Portion · ` : ""}
+                  {Math.round(selectedQuick.protein * quickMult)}g Protein · {Math.round(selectedQuick.fiber * quickMult * 10) / 10}g Ballast. · {Math.round(selectedQuick.calories * quickMult)} kcal
+                </Text>
+              </View>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                <Pressable
+                  onPress={() => stepQuickMult(-0.5)}
+                  disabled={quickMult <= 0.5}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Portion von ${selectedQuick.name} verkleinern`}
+                  style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center", opacity: quickMult <= 0.5 ? 0.35 : 1 }}
+                >
+                  <Feather name="minus" size={12} color={c.ink} />
+                </Pressable>
+                <Text style={{ fontFamily: "Inter_700Bold", fontSize: 13, color: c.ink, minWidth: 30, textAlign: "center" }}>
+                  {fmtQuickMult(quickMult)}
+                </Text>
+                <Pressable
+                  onPress={() => stepQuickMult(0.5)}
+                  disabled={quickMult >= 2}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Portion von ${selectedQuick.name} vergrößern`}
+                  style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center", opacity: quickMult >= 2 ? 0.35 : 1 }}
+                >
+                  <Feather name="plus" size={12} color={c.ink} />
+                </Pressable>
+              </View>
               <Pressable
-                key={q.name}
-                onPress={() => {
-                  tapFeedback();
-                  addFoodLog({
-                    name: q.name,
-                    mealType: "Snack",
-                    servings: 1,
-                    protein: q.protein,
-                    carbs: q.carbs,
-                    fat: q.fat,
-                    fiber: q.fiber,
-                    calories: q.calories,
-                    source: "search",
-                  });
-                }}
+                onPress={handleLogQuick}
                 accessibilityRole="button"
-                accessibilityLabel={`${q.name} erneut loggen`}
+                accessibilityLabel={`${selectedQuick.name} loggen (${fmtQuickMult(quickMult)} Portion)`}
                 style={({ pressed }) => [
-                  fuelStyles.quickPill,
-                  { backgroundColor: c.surface, borderColor: c.borderStrong, opacity: pressed ? 0.6 : 1 },
+                  styles.libBtn,
+                  { backgroundColor: c.ink, borderColor: c.ink, opacity: pressed ? 0.8 : 1 },
                 ]}
               >
-                <Feather name="plus" size={13} color={c.ink} />
-                <Text style={[fuelStyles.quickPillText, { color: c.ink }]}>{q.name}</Text>
+                <Feather name="plus" size={13} color={c.primaryForeground} />
+                <Text style={[styles.libBtnText, { color: c.primaryForeground }]}>Loggen</Text>
               </Pressable>
-            ))}
-          </ScrollView>
+            </View>
+          ) : null}
         </View>
       </StaggerIn>
 
