@@ -52,6 +52,7 @@ import { buildPillarSharePayload } from "@/lib/shareStats";
 import { QUICK_LOG_DEBOUNCE_MS } from "@/lib/standardMealUtils";
 import { donateSiriActivity } from "@/lib/siriIntents";
 import { externalToFoodLog, photoToFoodLog, scaleExternalFood } from "@/lib/barcodeLog";
+import { formatPortionMult, scaleMealPortion, scalePortionMacros, stepPortionMult } from "@/lib/fuelPortionUtils";
 import {
   lookupBarcode,
   searchExternalFoods,
@@ -796,13 +797,10 @@ function MicroFoodSheet({ nutrient, onClose }: { nutrient: Micronutrient | null;
 
   const stepServings = (name: string, delta: number) => {
     tapFeedback();
-    setServingsMap((m) => {
-      const next = Math.min(2, Math.max(0.5, (m[name] ?? 1) + delta));
-      return { ...m, [name]: next };
-    });
+    setServingsMap((m) => ({ ...m, [name]: stepPortionMult(m[name] ?? 1, delta) }));
   };
 
-  const fmtMult = (n: number) => `${n.toString().replace(".", ",")}x`;
+  const fmtMult = formatPortionMult;
 
   const handleLog = (s: MicroFoodSuggestion) => {
     tapFeedback();
@@ -812,12 +810,7 @@ function MicroFoodSheet({ nutrient, onClose }: { nutrient: Micronutrient | null;
     addFoodLog({
       name: `${s.name} (${s.portion})`,
       mealType: "Snack",
-      servings: mult,
-      protein: Math.round(s.protein * mult),
-      carbs: Math.round(s.carbs * mult),
-      fat: Math.round(s.fat * mult),
-      fiber: Math.round(s.fiber * mult * 10) / 10,
-      calories: Math.round(s.calories * mult),
+      ...scalePortionMacros(s, mult),
       source: "library",
     });
     setLoggedNames((prev) => [...prev, s.name]);
@@ -938,11 +931,11 @@ function ManualMealSection() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [mult, setMult] = useState(1);
   const selected = MEAL_LIBRARY.find((m) => m.id === selectedId) ?? null;
-  const fmtMult = (n: number) => `${n.toString().replace(".", ",")}x`;
+  const fmtMult = formatPortionMult;
 
   const stepMult = (delta: number) => {
     tapFeedback();
-    setMult((prev) => Math.min(2, Math.max(0.5, prev + delta)));
+    setMult((prev) => stepPortionMult(prev, delta));
   };
 
   const handleLogSelected = () => {
@@ -952,9 +945,7 @@ function ManualMealSection() {
     // already be scaled by the portion multiplier.
     logMeal({
       name: selected.name,
-      protein: Math.round(selected.protein * mult),
-      fiber: Math.round(selected.fiber * mult * 10) / 10,
-      calories: Math.round(selected.calories * mult),
+      ...scaleMealPortion(selected, mult),
     });
     showToast({
       message: `${selected.name} geloggt`,
