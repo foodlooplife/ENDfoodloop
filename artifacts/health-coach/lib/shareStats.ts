@@ -92,6 +92,47 @@ export function shareTaglineOptions(card: ShareCardPayload): string[] {
   return options;
 }
 
+/**
+ * Composes the community-post caption from the (possibly user-edited) story
+ * card tagline and the prefilled caption. Pure — no React Native imports —
+ * so it can be regression-tested via `node --test`.
+ *
+ * Rules:
+ * - A customised tagline (trimmed input differing from the card's default) is
+ *   prepended before the prefilled caption ("tagline — caption"), or used as
+ *   the caption itself when no prefilled caption exists.
+ * - An unchanged, empty, or whitespace-only tagline keeps the old behavior:
+ *   the prefilled caption, or the generic fallback line.
+ * - Without prefill (`usePrefill: false`) the tagline is ignored entirely.
+ */
+export function composePostCaption(input: {
+  /** Raw tagline text from the input field (may contain whitespace). */
+  taglineInput: string;
+  /** The card's default tagline; undefined when there is no story card. */
+  defaultTagline: string | undefined;
+  /** Caption hint passed into the sheet, if any. */
+  prefilledCaption: string | undefined;
+  /** Whether the user confirmed the prefilled type (real data flows in). */
+  usePrefill: boolean;
+}): string {
+  const trimmed = input.taglineInput.trim();
+  const effectiveTagline =
+    trimmed.length > 0 ? trimmed : input.defaultTagline;
+  const customTagline =
+    input.usePrefill &&
+    input.defaultTagline !== undefined &&
+    effectiveTagline !== undefined &&
+    effectiveTagline !== input.defaultTagline
+      ? effectiveTagline
+      : undefined;
+  const baseCaption =
+    input.usePrefill && input.prefilledCaption ? input.prefilledCaption : undefined;
+  if (customTagline) {
+    return baseCaption ? `${customTagline} — ${baseCaption}` : customTagline;
+  }
+  return baseCaption ?? "Mein heutiger Fortschritt — bleib dran!";
+}
+
 /** Plain-text fallback when image capture / native sharing is unavailable (web). */
 export function shareCardText(card: ShareCardPayload): string {
   const statsLine = card.stats.map((s) => `${s.label}: ${s.value}`).join(" · ");

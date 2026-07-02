@@ -18,7 +18,7 @@ import { SocialShareCard, SOCIAL_CARD_W, SOCIAL_CARD_H } from "@/components/Soci
 import { tapFeedback } from "@/components/ui";
 import { useColors } from "@/hooks/useColors";
 import { captureAndShare } from "@/lib/shareCapture";
-import { shareCardText, shareTaglineOptions, type ShareCardPayload } from "@/lib/shareStats";
+import { composePostCaption, shareCardText, shareTaglineOptions, type ShareCardPayload } from "@/lib/shareStats";
 import type { ConnectPost, ConnectStatItem, UserConnectPost, UserConnectPostType } from "@/lib/types";
 import { SharePrivacySheet } from "./SharePrivacySheet";
 
@@ -153,16 +153,12 @@ export function CreatePostSheet({
     // If the user customised the story-card tagline, carry it into the
     // community post's caption: prepended before the prefilled caption, or as
     // the caption itself when none exists. Unchanged tagline keeps old behavior.
-    const customTagline =
-      usePrefill && prefilledCard && effectiveCard && effectiveCard.tagline !== prefilledCard.tagline
-        ? effectiveCard.tagline
-        : undefined;
-    const baseCaption = usePrefill && prefilledCaption ? prefilledCaption : undefined;
-    const caption = customTagline
-      ? baseCaption
-        ? `${customTagline} — ${baseCaption}`
-        : customTagline
-      : baseCaption ?? "Mein heutiger Fortschritt — bleib dran!";
+    const caption = composePostCaption({
+      taglineInput: tagline,
+      defaultTagline: prefilledCard?.tagline,
+      prefilledCaption,
+      usePrefill,
+    });
     const newPost: UserConnectPost = {
       id: `user-post-${Date.now()}`,
       type: pendingType,
