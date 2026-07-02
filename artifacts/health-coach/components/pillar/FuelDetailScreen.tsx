@@ -67,7 +67,10 @@ import {
   macroSplit,
   MEAL_LIBRARY,
   metabolismFingerprint,
+  microFoodSuggestions,
   micronutrients,
+  type Micronutrient,
+  type MicroFoodSuggestion,
   periWorkout,
   supplementIntelligence,
   FERMENTED_SOURCES,
@@ -861,6 +864,7 @@ function MacroSummaryCard({ today }: { today: DayMetrics }) {
 /** Micronutrient coverage section (shared look with the old Fuel track view). */
 function MicronutrientSection({ micro }: { micro: ReturnType<typeof micronutrients> }) {
   const c = useColors();
+  const [selected, setSelected] = useState<Micronutrient | null>(null);
   return (
     <FeatureSection icon="grid" title="Mikronährstoffe" tag={`${micro.items.length}`} summary={micro.summary}>
       <View style={{ gap: 14 }}>
@@ -869,16 +873,122 @@ function MicronutrientSection({ micro }: { micro: ReturnType<typeof micronutrien
           .sort((a, b) => a.pctRda - b.pctRda)
           .slice(0, 14)
           .map((m) => (
-            <View key={m.name}>
-              <TargetBand label={m.name} valueText={`${m.pctRda}%`} pct={m.pctRda} goodFrom={90} goodTo={150} scaleMax={150} />
+            <Pressable
+              key={m.name}
+              onPress={() => { tapFeedback(); setSelected(m); }}
+              accessibilityRole="button"
+              accessibilityLabel={`${m.name}: ${m.pctRda} % Tagesbedarf — Lebensmittel-Vorschläge anzeigen`}
+              style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+            >
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <View style={{ flex: 1 }}>
+                  <TargetBand label={m.name} valueText={`${m.pctRda}%`} pct={m.pctRda} goodFrom={90} goodTo={150} scaleMax={150} />
+                </View>
+                <Feather name="chevron-right" size={14} color={c.tertiary} />
+              </View>
               {m.linkedTo ? <Text style={[styles.microLink, { color: c.tertiary }]}>gekoppelt an {m.linkedTo}</Text> : null}
-            </View>
+            </Pressable>
           ))}
       </View>
       <Text style={[styles.captionText, { color: c.tertiary }]}>
-        Markierung bei 100 % Tagesbedarf. Zeigt die 14 niedrigsten von {micro.items.length}.
+        Markierung bei 100 % Tagesbedarf. Zeigt die 14 niedrigsten von {micro.items.length}. Tippe eine Zeile für passende Lebensmittel.
       </Text>
+      <MicroFoodSheet nutrient={selected} onClose={() => setSelected(null)} />
     </FeatureSection>
+  );
+}
+
+/** Sheet with static food suggestions that close a tapped micronutrient gap. */
+function MicroFoodSheet({ nutrient, onClose }: { nutrient: Micronutrient | null; onClose: () => void }) {
+  const c = useColors();
+  const reducedMotion = useReducedMotion();
+  const { addFoodLog } = useFoodLoop();
+  const [loggedNames, setLoggedNames] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (nutrient) setLoggedNames([]);
+  }, [nutrient]);
+
+  const suggestions = nutrient ? microFoodSuggestions(nutrient.name) : [];
+
+  const handleLog = (s: MicroFoodSuggestion) => {
+    tapFeedback();
+    addFoodLog({
+      name: `${s.name} (${s.portion})`,
+      mealType: "Snack",
+      servings: 1,
+      protein: s.protein,
+      carbs: s.carbs,
+      fat: s.fat,
+      fiber: s.fiber,
+      calories: s.calories,
+      source: "library",
+    });
+    setLoggedNames((prev) => [...prev, s.name]);
+    showToast({ message: `${s.name} geloggt`, detail: "Fließt direkt in deinen Fuel-Score." });
+  };
+
+  return (
+    <Modal
+      visible={nutrient !== null}
+      animationType={reducedMotion ? "fade" : "slide"}
+      transparent
+      onRequestClose={onClose}
+    >
+      <Pressable style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.4)" }} onPress={onClose} accessibilityLabel="Schließen" />
+      <View style={{ backgroundColor: c.background, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 24, paddingBottom: 40, maxHeight: "75%" }}>
+        <View style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: c.border, marginBottom: 14 }} />
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }}>
+          <Text style={{ fontFamily: "Inter_700Bold", fontSize: 18, color: c.ink, letterSpacing: -0.3, flex: 1 }} numberOfLines={1}>
+            {nutrient?.name}
+          </Text>
+          <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Schließen">
+            <Feather name="x" size={20} color={c.secondary} />
+          </Pressable>
+        </View>
+        <Text style={[styles.captionText, { color: c.secondary, marginBottom: 14 }]}>
+          {nutrient ? `Heute bei ${nutrient.pctRda} % des Tagesbedarfs${nutrient.status !== "gut" ? " — diese Lebensmittel schließen die Lücke" : ""}.` : ""}
+        </Text>
+
+        <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 380 }}>
+          <View style={{ gap: 8 }}>
+            {suggestions.map((s) => {
+              const logged = loggedNames.includes(s.name);
+              return (
+                <View key={s.name} style={[styles.loggedRow, { backgroundColor: c.surfaceSunken }]}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.loggedName, { color: c.ink }]}>{s.name}</Text>
+                    <Text style={[styles.loggedMacros, { color: c.tertiary }]}>
+                      {s.portion} · deckt ≈ {s.coveragePct} % Tagesbedarf · {s.protein}g P · {s.calories} kcal
+                    </Text>
+                  </View>
+                  <Pressable
+                    onPress={() => { if (!logged) handleLog(s); }}
+                    disabled={logged}
+                    accessibilityRole="button"
+                    accessibilityLabel={logged ? `${s.name} bereits geloggt` : `${s.name} loggen`}
+                    style={({ pressed }) => [
+                      styles.libBtn,
+                      logged
+                        ? { backgroundColor: c.surface, borderColor: c.border }
+                        : { backgroundColor: c.ink, borderColor: c.ink, opacity: pressed ? 0.8 : 1 },
+                    ]}
+                  >
+                    <Feather name={logged ? "check" : "plus"} size={13} color={logged ? c.tertiary : c.primaryForeground} />
+                    <Text style={[styles.libBtnText, { color: logged ? c.tertiary : c.primaryForeground }]}>
+                      {logged ? "Geloggt" : "Loggen"}
+                    </Text>
+                  </Pressable>
+                </View>
+              );
+            })}
+          </View>
+          <Text style={[styles.captionText, { color: c.tertiary, marginTop: 12 }]}>
+            Statische Empfehlungen aus der FoodLoop-Bibliothek — Portionsangaben sind Richtwerte, Makros fließen direkt in deinen Score.
+          </Text>
+        </ScrollView>
+      </View>
+    </Modal>
   );
 }
 

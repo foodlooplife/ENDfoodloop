@@ -1021,6 +1021,201 @@ export function micronutrients(day: DayMetrics): MicronutrientReport {
   return { items, lowCount, borderlineCount, summary };
 }
 
+// ---------- Micronutrient food sources (static, deterministic) ----------
+//
+// A static food catalog + per-nutrient coverage map (analog MEAL_LIBRARY /
+// FERMENTED_SOURCES). Tapping a micronutrient gap surfaces 3-5 real foods
+// that close it; the macros are per-portion so they can flow straight into
+// the existing addFoodLog path. No LLM, no network — pure lookup.
+
+interface MicroFoodDef {
+  name: string;
+  portion: string;
+  protein: number;
+  carbs: number;
+  fat: number;
+  fiber: number;
+  calories: number;
+}
+
+const MICRO_FOOD_CATALOG = {
+  lachs: { name: "Lachsfilet", portion: "150 g", protein: 30, carbs: 0, fat: 20, fiber: 0, calories: 300 },
+  hering: { name: "Hering", portion: "100 g", protein: 18, carbs: 0, fat: 15, fiber: 0, calories: 210 },
+  eier: { name: "Eier", portion: "2 Stück", protein: 13, carbs: 1, fat: 11, fiber: 0, calories: 155 },
+  rind: { name: "Rinderfilet", portion: "150 g", protein: 32, carbs: 0, fat: 8, fiber: 0, calories: 210 },
+  leber: { name: "Rinderleber", portion: "100 g", protein: 20, carbs: 4, fat: 4, fiber: 0, calories: 135 },
+  huhn: { name: "Hähnchenbrust", portion: "150 g", protein: 35, carbs: 0, fat: 4, fiber: 0, calories: 180 },
+  linsen: { name: "Linsen, gekocht", portion: "200 g", protein: 18, carbs: 40, fat: 1, fiber: 16, calories: 230 },
+  kichererbsen: { name: "Kichererbsen", portion: "200 g", protein: 15, carbs: 45, fat: 5, fiber: 12, calories: 290 },
+  kidneybohnen: { name: "Kidneybohnen", portion: "200 g", protein: 17, carbs: 40, fat: 1, fiber: 13, calories: 250 },
+  hafer: { name: "Haferflocken", portion: "60 g", protein: 8, carbs: 36, fat: 4, fiber: 6, calories: 220 },
+  vollkornbrot: { name: "Vollkornbrot", portion: "2 Scheiben", protein: 7, carbs: 40, fat: 2, fiber: 8, calories: 200 },
+  quinoa: { name: "Quinoa, gekocht", portion: "200 g", protein: 8, carbs: 40, fat: 4, fiber: 5, calories: 240 },
+  spinat: { name: "Spinat, gedünstet", portion: "200 g", protein: 6, carbs: 4, fat: 1, fiber: 5, calories: 50 },
+  brokkoli: { name: "Brokkoli", portion: "200 g", protein: 6, carbs: 8, fat: 1, fiber: 6, calories: 70 },
+  gruenkohl: { name: "Grünkohl", portion: "150 g", protein: 5, carbs: 6, fat: 1, fiber: 5, calories: 65 },
+  paprika: { name: "Rote Paprika", portion: "1 Stück", protein: 2, carbs: 9, fat: 0, fiber: 3, calories: 45 },
+  karotten: { name: "Karotten", portion: "2 Stück", protein: 1, carbs: 12, fat: 0, fiber: 5, calories: 60 },
+  suesskartoffel: { name: "Süßkartoffel", portion: "200 g", protein: 3, carbs: 40, fat: 0, fiber: 6, calories: 180 },
+  avocado: { name: "Avocado", portion: "½ Frucht", protein: 2, carbs: 6, fat: 15, fiber: 5, calories: 160 },
+  banane: { name: "Banane", portion: "1 Stück", protein: 1, carbs: 27, fat: 0, fiber: 3, calories: 105 },
+  orange: { name: "Orange", portion: "1 Stück", protein: 1, carbs: 15, fat: 0, fiber: 3, calories: 65 },
+  kiwi: { name: "Kiwi", portion: "2 Stück", protein: 2, carbs: 20, fat: 1, fiber: 4, calories: 90 },
+  beeren: { name: "Beerenmix", portion: "150 g", protein: 1, carbs: 15, fat: 0, fiber: 5, calories: 70 },
+  mandeln: { name: "Mandeln", portion: "30 g", protein: 6, carbs: 6, fat: 15, fiber: 4, calories: 175 },
+  walnuesse: { name: "Walnüsse", portion: "30 g", protein: 5, carbs: 4, fat: 20, fiber: 2, calories: 200 },
+  paranuesse: { name: "Paranüsse", portion: "2 Stück", protein: 2, carbs: 1, fat: 7, fiber: 1, calories: 70 },
+  kuerbiskerne: { name: "Kürbiskerne", portion: "30 g", protein: 9, carbs: 4, fat: 14, fiber: 2, calories: 170 },
+  sonnenblumenkerne: { name: "Sonnenblumenkerne", portion: "30 g", protein: 6, carbs: 6, fat: 15, fiber: 3, calories: 175 },
+  leinsamen: { name: "Leinsamen, geschrotet", portion: "2 EL", protein: 4, carbs: 6, fat: 8, fiber: 6, calories: 110 },
+  chiasamen: { name: "Chiasamen", portion: "2 EL", protein: 4, carbs: 8, fat: 8, fiber: 9, calories: 120 },
+  joghurt: { name: "Naturjoghurt", portion: "200 g", protein: 8, carbs: 10, fat: 7, fiber: 0, calories: 130 },
+  kaese: { name: "Emmentaler", portion: "50 g", protein: 14, carbs: 0, fat: 15, fiber: 0, calories: 190 },
+  huettenkaese: { name: "Hüttenkäse", portion: "200 g", protein: 24, carbs: 6, fat: 8, fiber: 0, calories: 200 },
+  tofu: { name: "Tofu", portion: "150 g", protein: 18, carbs: 3, fat: 8, fiber: 2, calories: 145 },
+  edamame: { name: "Edamame", portion: "150 g", protein: 17, carbs: 12, fat: 7, fiber: 8, calories: 180 },
+  pilze: { name: "Champignons", portion: "200 g", protein: 6, carbs: 6, fat: 1, fiber: 4, calories: 60 },
+  zartbitter: { name: "Zartbitterschokolade 85 %", portion: "20 g", protein: 2, carbs: 6, fat: 9, fiber: 2, calories: 120 },
+  algen: { name: "Nori-Algen", portion: "5 g", protein: 2, carbs: 2, fat: 0, fiber: 2, calories: 20 },
+  bruehe: { name: "Gemüsebrühe", portion: "1 Tasse", protein: 1, carbs: 2, fat: 0, fiber: 0, calories: 15 },
+} satisfies Record<string, MicroFoodDef>;
+
+type MicroFoodKey = keyof typeof MICRO_FOOD_CATALOG;
+
+/** Per-nutrient food sources with approximate % RDA coverage per portion. */
+const MICRO_FOOD_MAP: Record<string, { food: MicroFoodKey; pct: number }[]> = {
+  "Vitamin D": [
+    { food: "hering", pct: 100 }, { food: "lachs", pct: 80 }, { food: "eier", pct: 15 }, { food: "pilze", pct: 15 },
+  ],
+  "Vitamin B12": [
+    { food: "leber", pct: 100 }, { food: "lachs", pct: 80 }, { food: "rind", pct: 60 }, { food: "eier", pct: 25 }, { food: "kaese", pct: 20 },
+  ],
+  "Vitamin B6": [
+    { food: "kichererbsen", pct: 55 }, { food: "lachs", pct: 45 }, { food: "huhn", pct: 40 }, { food: "banane", pct: 25 },
+  ],
+  "Vitamin B1 (Thiamin)": [
+    { food: "sonnenblumenkerne", pct: 45 }, { food: "hafer", pct: 35 }, { food: "linsen", pct: 30 }, { food: "vollkornbrot", pct: 25 },
+  ],
+  "Vitamin B2 (Riboflavin)": [
+    { food: "eier", pct: 30 }, { food: "pilze", pct: 30 }, { food: "joghurt", pct: 25 }, { food: "mandeln", pct: 25 },
+  ],
+  "Vitamin B3 (Niacin)": [
+    { food: "huhn", pct: 70 }, { food: "lachs", pct: 60 }, { food: "rind", pct: 45 }, { food: "pilze", pct: 25 },
+  ],
+  "Folat (B9)": [
+    { food: "spinat", pct: 55 }, { food: "linsen", pct: 45 }, { food: "kichererbsen", pct: 40 }, { food: "brokkoli", pct: 30 }, { food: "gruenkohl", pct: 30 },
+  ],
+  "Vitamin C": [
+    { food: "paprika", pct: 100 }, { food: "brokkoli", pct: 90 }, { food: "kiwi", pct: 90 }, { food: "orange", pct: 70 },
+  ],
+  "Vitamin A": [
+    { food: "leber", pct: 100 }, { food: "karotten", pct: 100 }, { food: "suesskartoffel", pct: 100 }, { food: "gruenkohl", pct: 50 }, { food: "spinat", pct: 45 },
+  ],
+  "Vitamin E": [
+    { food: "sonnenblumenkerne", pct: 65 }, { food: "mandeln", pct: 50 }, { food: "avocado", pct: 20 }, { food: "lachs", pct: 15 },
+  ],
+  "Vitamin K": [
+    { food: "gruenkohl", pct: 100 }, { food: "spinat", pct: 100 }, { food: "brokkoli", pct: 90 }, { food: "avocado", pct: 20 },
+  ],
+  "Biotin (B7)": [
+    { food: "eier", pct: 50 }, { food: "sonnenblumenkerne", pct: 25 }, { food: "mandeln", pct: 15 }, { food: "suesskartoffel", pct: 10 },
+  ],
+  "Pantothensäure (B5)": [
+    { food: "sonnenblumenkerne", pct: 40 }, { food: "pilze", pct: 30 }, { food: "avocado", pct: 30 }, { food: "huhn", pct: 25 },
+  ],
+  Magnesium: [
+    { food: "kuerbiskerne", pct: 40 }, { food: "mandeln", pct: 25 }, { food: "hafer", pct: 25 }, { food: "spinat", pct: 20 }, { food: "zartbitter", pct: 15 },
+  ],
+  Eisen: [
+    { food: "leber", pct: 40 }, { food: "linsen", pct: 35 }, { food: "rind", pct: 25 }, { food: "kuerbiskerne", pct: 25 }, { food: "spinat", pct: 20 },
+  ],
+  Zink: [
+    { food: "rind", pct: 55 }, { food: "kuerbiskerne", pct: 30 }, { food: "kaese", pct: 20 }, { food: "hafer", pct: 20 },
+  ],
+  Kalzium: [
+    { food: "kaese", pct: 45 }, { food: "tofu", pct: 35 }, { food: "joghurt", pct: 25 }, { food: "gruenkohl", pct: 20 }, { food: "mandeln", pct: 10 },
+  ],
+  Kalium: [
+    { food: "spinat", pct: 25 }, { food: "suesskartoffel", pct: 20 }, { food: "linsen", pct: 20 }, { food: "avocado", pct: 15 }, { food: "banane", pct: 12 },
+  ],
+  Natrium: [
+    { food: "bruehe", pct: 30 }, { food: "kaese", pct: 20 }, { food: "vollkornbrot", pct: 15 }, { food: "huettenkaese", pct: 15 },
+  ],
+  Phosphor: [
+    { food: "huettenkaese", pct: 35 }, { food: "lachs", pct: 35 }, { food: "kuerbiskerne", pct: 35 }, { food: "linsen", pct: 30 },
+  ],
+  Selen: [
+    { food: "paranuesse", pct: 100 }, { food: "lachs", pct: 60 }, { food: "huhn", pct: 30 }, { food: "eier", pct: 25 },
+  ],
+  Kupfer: [
+    { food: "leber", pct: 100 }, { food: "linsen", pct: 30 }, { food: "walnuesse", pct: 25 }, { food: "zartbitter", pct: 25 },
+  ],
+  Mangan: [
+    { food: "hafer", pct: 80 }, { food: "quinoa", pct: 60 }, { food: "walnuesse", pct: 50 }, { food: "vollkornbrot", pct: 40 },
+  ],
+  Jod: [
+    { food: "algen", pct: 100 }, { food: "hering", pct: 60 }, { food: "joghurt", pct: 15 }, { food: "eier", pct: 10 },
+  ],
+  Chrom: [
+    { food: "brokkoli", pct: 30 }, { food: "vollkornbrot", pct: 20 }, { food: "huhn", pct: 10 }, { food: "banane", pct: 5 },
+  ],
+  Molybdän: [
+    { food: "linsen", pct: 100 }, { food: "kidneybohnen", pct: 90 }, { food: "hafer", pct: 30 }, { food: "eier", pct: 15 },
+  ],
+  "Omega-3 (EPA/DHA)": [
+    { food: "lachs", pct: 100 }, { food: "hering", pct: 100 }, { food: "leinsamen", pct: 80 }, { food: "chiasamen", pct: 70 }, { food: "walnuesse", pct: 60 },
+  ],
+  "Omega-6": [
+    { food: "sonnenblumenkerne", pct: 80 }, { food: "walnuesse", pct: 60 }, { food: "tofu", pct: 20 }, { food: "avocado", pct: 15 },
+  ],
+  Cholin: [
+    { food: "leber", pct: 100 }, { food: "eier", pct: 60 }, { food: "lachs", pct: 25 }, { food: "edamame", pct: 25 }, { food: "huettenkaese", pct: 15 },
+  ],
+  Ballaststoffe: [
+    { food: "linsen", pct: 55 }, { food: "chiasamen", pct: 30 }, { food: "vollkornbrot", pct: 25 }, { food: "hafer", pct: 20 }, { food: "beeren", pct: 15 },
+  ],
+  "Coenzym Q10": [
+    { food: "rind", pct: 30 }, { food: "hering", pct: 25 }, { food: "walnuesse", pct: 10 }, { food: "brokkoli", pct: 5 },
+  ],
+  "L-Carnitin": [
+    { food: "rind", pct: 80 }, { food: "huhn", pct: 15 }, { food: "kaese", pct: 10 }, { food: "avocado", pct: 5 },
+  ],
+  Glutamin: [
+    { food: "rind", pct: 40 }, { food: "huettenkaese", pct: 35 }, { food: "eier", pct: 25 }, { food: "tofu", pct: 25 },
+  ],
+  Leucin: [
+    { food: "huhn", pct: 60 }, { food: "huettenkaese", pct: 50 }, { food: "tofu", pct: 30 }, { food: "eier", pct: 25 }, { food: "linsen", pct: 25 },
+  ],
+  Taurin: [
+    { food: "lachs", pct: 40 }, { food: "hering", pct: 35 }, { food: "rind", pct: 30 }, { food: "eier", pct: 5 },
+  ],
+  Kreatin: [
+    { food: "rind", pct: 40 }, { food: "hering", pct: 35 }, { food: "lachs", pct: 30 }, { food: "huhn", pct: 25 },
+  ],
+  "Vitamin D3/K2": [
+    { food: "hering", pct: 80 }, { food: "kaese", pct: 25 }, { food: "leber", pct: 20 }, { food: "eier", pct: 15 },
+  ],
+};
+
+export interface MicroFoodSuggestion extends MicroFoodDef {
+  /** Approximate % of the daily requirement one portion covers. */
+  coveragePct: number;
+}
+
+/**
+ * Static food suggestions that close a given micronutrient gap.
+ * Deterministic lookup, sorted by coverage — no LLM, no network.
+ * Returns [] for unknown nutrient names.
+ */
+export function microFoodSuggestions(nutrient: string): MicroFoodSuggestion[] {
+  const entries = MICRO_FOOD_MAP[nutrient];
+  if (!entries) return [];
+  return entries
+    .map((e) => ({ ...MICRO_FOOD_CATALOG[e.food], coveragePct: e.pct }))
+    .sort((a, b) => b.coveragePct - a.coveragePct)
+    .slice(0, 5);
+}
+
 // ---------- Metabolism Fingerprint (adaptive TDEE) ----------
 //
 // "Measured, not estimated": instead of a population BMR formula, the true daily
