@@ -50,7 +50,7 @@ const ACTIONS: { group: string; rows: ActionRow[] }[] = [
       { id: "barcode", icon: "maximize", label: "Barcode scannen", route: "/pillar/fuel?tab=track" },
       { id: "water", icon: "droplet", label: "Wasser loggen", route: "/pillar/fuel?tab=track" },
       { id: "supplement", icon: "package", label: "Supplement loggen", route: "/pillar/fuel?tab=track" },
-      { id: "workout", icon: "activity", label: "Training starten", route: "/pillar/move?tab=track" },
+      { id: "workout", icon: "activity", label: "Training starten", route: "/pillar/move?tab=plan" },
       { id: "breathwork", icon: "wind", label: "Atemübung", route: "/breathwork" },
     ],
   },

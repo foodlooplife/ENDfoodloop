@@ -27,7 +27,7 @@ function pillarStatusLabel(k: PillarKey, s: number): string {
 
 const PILLAR_ACTION: Record<PillarKey, { label: string; route: string }> = {
   recover: { label: "Schlaf planen",    route: "/pillar/recover?tab=plan" },
-  move:    { label: "Training tracken", route: "/pillar/move?tab=track" },
+  move:    { label: "Training starten",  route: "/pillar/move?tab=plan" },
   fuel:    { label: "Mahlzeit loggen",  route: "/pillar/fuel?tab=track" },
   mind:    { label: "Atemübung",        route: "/breathwork" },
 };

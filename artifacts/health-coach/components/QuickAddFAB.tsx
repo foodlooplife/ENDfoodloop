@@ -114,7 +114,7 @@ function QuickAddSheet({
       icon: "activity",
       label: "Training starten",
       sublabel: "Move",
-      route: "/pillar/move?tab=track",
+      route: "/pillar/move?tab=plan",
     },
     {
       id: "checkin",

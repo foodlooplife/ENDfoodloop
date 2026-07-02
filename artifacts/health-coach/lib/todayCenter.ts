@@ -285,7 +285,7 @@ export function buildOneAction(args: {
       }
       lever = "Move · Belastungssteuerung";
       icon = "activity";
-      route = "/pillar/move?tab=track";
+      route = "/pillar/move?tab=plan";
       break;
     }
     case "fuel": {
@@ -370,7 +370,7 @@ export function buildProfileTimeline(args: {
       : pref === "mittags" ? "12:45"
         : pref === "abends" ? "18:00"
           : "17:30";
-  rows.push({ id: "training", time: trainStart, icon: "activity", label: `Training (${hp.training.sessionDurationMin} Min)`, route: "/pillar/move?tab=track" });
+  rows.push({ id: "training", time: trainStart, icon: "activity", label: `Training (${hp.training.sessionDurationMin} Min)`, route: "/pillar/move?tab=plan" });
 
   // Movement break for sedentary jobs / home office
   if (hp.activity.jobStrain === "sitzend") {
