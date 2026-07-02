@@ -46,6 +46,7 @@ import {
   buildAdjustPrompt,
   buildFallbackRoutine,
   buildSlotContext,
+  computeRoutineStreak,
   makeRoutine,
   parseRoutineFromText,
   slotChips,
@@ -100,6 +101,10 @@ export function PillarCoachSlot({
     saveRoutine,
     deleteRoutine,
     restoreRoutine,
+    fuelIntakes,
+    weightLogs,
+    foodLogs,
+    protocolCompletions,
   } = useFoodLoop();
 
   const routine = pillarRoutines[pillar];
@@ -129,6 +134,25 @@ export function PillarCoachSlot({
     routine && progress && progress.date === today.date
       ? routine.steps.filter((s) => progress.steps[s.id] !== undefined).length
       : 0;
+
+  // Derived day streak (consecutive days with all steps decided) — purely
+  // computed from progress + existing day-stamped logs, never persisted.
+  const routineStreak = useMemo(
+    () =>
+      routine
+        ? computeRoutineStreak(routine, progress, today.date, {
+            fuelIntakes,
+            weightLogs,
+            foodLogs,
+            protocolCompletions,
+          })
+        : 0,
+    [routine, progress, today.date, fuelIntakes, weightLogs, foodLogs, protocolCompletions],
+  );
+  const streakDoneToday = routine
+    ? progress?.date === today.date &&
+      routine.steps.every((s) => progress.steps[s.id] !== undefined)
+    : false;
 
   const runPrompt = useCallback(
     async (label: string, prompt: string, mode: "chat" | "routine", freshHistory: boolean) => {
@@ -306,6 +330,18 @@ export function PillarCoachSlot({
             <Text style={[styles.routineMeta, { color: c.secondary }]}>
               {routine.steps.length} Schritte · heute {progressToday}/{routine.steps.length} erledigt
             </Text>
+            {routineStreak >= 1 ? (
+              <View
+                style={[styles.streakRow, { borderColor: c.borderStrong, backgroundColor: c.surface }]}
+                accessibilityLabel={`Routine-Streak: ${routineStreak} ${routineStreak === 1 ? "Tag" : "Tage"} in Folge`}
+              >
+                <Feather name="zap" size={10} color={c.ink} />
+                <Text style={[styles.streakText, { color: c.ink }]}>
+                  {routineStreak} {routineStreak === 1 ? "Tag" : "Tage"} in Folge
+                  {!streakDoneToday ? " · heute noch offen" : ""}
+                </Text>
+              </View>
+            ) : null}
           </View>
           <Pressable
             onPress={() => {
@@ -586,6 +622,18 @@ const styles = StyleSheet.create({
   },
   routineName: { fontFamily: "Inter_600SemiBold", fontSize: 13.5 },
   routineMeta: { fontFamily: "Inter_500Medium", fontSize: 11.5, marginTop: 2 },
+  streakRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: 4,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    marginTop: 6,
+  },
+  streakText: { fontFamily: "Inter_600SemiBold", fontSize: 10.5 },
   routineRunBtn: {
     flexDirection: "row",
     alignItems: "center",

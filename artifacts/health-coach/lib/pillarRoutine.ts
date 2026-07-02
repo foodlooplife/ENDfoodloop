@@ -10,14 +10,19 @@
 import {
   ActionMetricEffect,
   DayMetrics,
+  FoodLog,
+  FuelIntake,
   PillarKey,
+  PillarProtocolCompletion,
   PillarRoutine,
   RoutineProgress,
   RoutineStep,
   RoutineStepKind,
   RoutineStepStatus,
+  WeightLog,
 } from "./types";
 import { MacroTargets } from "./fuelPlanner";
+import { prevDateISO } from "./loopEngine";
 
 // ── Slot context ─────────────────────────────────────────────────────────────
 
@@ -744,4 +749,127 @@ export function restorePillarRoutine(
     delete nextProgress[routine.pillar];
   }
   return { routines: nextRoutines, progress: nextProgress };
+}
+
+// ── Routine streak (derived, never persisted) ────────────────────────────────
+
+/**
+ * The day-stamped context records a routine streak derivation reads. All are
+ * existing persisted stores — the streak itself is NEVER persisted.
+ */
+export interface RoutineStreakRecords {
+  fuelIntakes: Pick<FuelIntake, "date" | "kind" | "label">[];
+  weightLogs: Pick<WeightLog, "date">[];
+  foodLogs: Pick<FoodLog, "date" | "name">[];
+  protocolCompletions: Pick<PillarProtocolCompletion, "date" | "protocolId">[];
+}
+
+/** Same 6-char lowercase prefix match as computeLoopStreak (lib/loopEngine.ts). */
+function labelPrefixMatches(stepLabel: string, recordLabel: string): boolean {
+  const prefix = stepLabel.toLowerCase().slice(0, 6);
+  return recordLabel.toLowerCase().slice(0, 6) === prefix;
+}
+
+/** Step kinds whose logger effect leaves a day-stamped trace we can re-derive. */
+const TRACEABLE_KINDS: RoutineStepKind[] = [
+  "weigh",
+  "hydration",
+  "supplement",
+  "meal",
+  "breathwork",
+  "mobility",
+  "walk",
+  "winddown",
+];
+
+/**
+ * YYYY-MM-DD of a Unix-ms timestamp (routine createdAt cutoff). Uses the same
+ * UTC `toISOString` convention as demoData's day keys so the comparison with
+ * `todayDate` never drifts at day boundaries.
+ */
+function createdDateISO(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+/**
+ * Consecutive-day streak for a pillar routine. Purely DERIVED — nothing new
+ * is persisted and the score is never touched.
+ *
+ * A day counts when ALL steps of the routine were decided (done or skipped):
+ *  - The day held in `progress` is checked directly against its step map
+ *    (this covers today and, before today's first run, the last active day —
+ *    including days completed via skips, which leave no logger trace).
+ *  - Older days are re-derived from the day-stamped logger records each done
+ *    step wrote (prefix-match on labels, mirroring the Fuel-loop streak):
+ *    weigh→weightLogs · hydration/supplement→fuelIntakes · meal→foodLogs ·
+ *    breathwork/mobility/walk/winddown→protocolCompletions("routine-<kind>").
+ *    A past day only counts when EVERY traceable step has evidence; days fully
+ *    handled via skips therefore drop out of the historical tail (honest:
+ *    skips log nothing).
+ *  - Days before the routine was created never count, so pre-existing manual
+ *    logs can't inflate the streak.
+ *
+ * Counting starts at `todayDate` when today is fully decided, otherwise at
+ * yesterday — an unfinished today keeps the streak alive instead of zeroing
+ * it, so the user sees what completing today's routine protects.
+ */
+export function computeRoutineStreak(
+  routine: PillarRoutine,
+  progress: RoutineProgress | null | undefined,
+  todayDate: string,
+  records: RoutineStreakRecords,
+): number {
+  if (routine.steps.length === 0) return 0;
+
+  const allDecidedInProgress = (date: string): boolean =>
+    progress !== null &&
+    progress !== undefined &&
+    progress.date === date &&
+    routine.steps.every((s) => progress.steps[s.id] !== undefined);
+
+  const traceableSteps = routine.steps.filter((s) => TRACEABLE_KINDS.includes(s.kind));
+
+  const evidenceComplete = (date: string): boolean => {
+    if (traceableSteps.length === 0) return false;
+    return traceableSteps.every((step) => {
+      switch (step.kind) {
+        case "weigh":
+          return records.weightLogs.some((w) => w.date === date);
+        case "hydration":
+          return records.fuelIntakes.some(
+            (f) => f.date === date && f.kind === "hydration" && labelPrefixMatches(step.label, f.label),
+          );
+        case "supplement":
+          return records.fuelIntakes.some(
+            (f) => f.date === date && f.kind === "supplement" && labelPrefixMatches(step.label, f.label),
+          );
+        case "meal":
+          return records.foodLogs.some(
+            (f) => f.date === date && labelPrefixMatches(step.label, f.name),
+          );
+        case "breathwork":
+        case "mobility":
+        case "walk":
+        case "winddown":
+          return records.protocolCompletions.some(
+            (p) => p.date === date && p.protocolId === `routine-${step.kind}`,
+          );
+        default:
+          return false;
+      }
+    });
+  };
+
+  const createdDate = createdDateISO(routine.createdAt);
+  const dayCounts = (date: string): boolean =>
+    date >= createdDate && (allDecidedInProgress(date) || evidenceComplete(date));
+
+  // Unfinished today keeps the streak alive: start counting at yesterday.
+  let current = dayCounts(todayDate) ? todayDate : prevDateISO(todayDate);
+  let streak = 0;
+  while (dayCounts(current)) {
+    streak++;
+    current = prevDateISO(current);
+  }
+  return streak;
 }

@@ -79,7 +79,7 @@ export function buildBookingLoopSuggestion(args: {
  * Timezone-safe YYYY-MM-DD predecessor.
  * Never constructs a Date object to avoid UTC↔local conversion issues.
  */
-function prevDateISO(date: string): string {
+export function prevDateISO(date: string): string {
   const [y, m, d] = date.split("-").map(Number) as [number, number, number];
   const jsDate = new Date(Date.UTC(y, m - 1, d - 1));
   const yy = jsDate.getUTCFullYear();
