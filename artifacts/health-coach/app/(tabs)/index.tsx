@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import * as Sharing from "expo-sharing";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
@@ -289,6 +289,17 @@ export default function HomeScreen() {
   } = useFoodLoop();
 
   const [routineRunOpen, setRoutineRunOpen] = useState(false);
+
+  // Notification deep-link: "/?openRoutine=1" (Fuel-routine reminder tap)
+  // lands here and should open the quick-run popup directly.
+  const { openRoutine } = useLocalSearchParams<{ openRoutine?: string }>();
+  useEffect(() => {
+    if (openRoutine === "1") {
+      if (fuelRoutine && fuelRoutine.steps.length > 0) setRoutineRunOpen(true);
+      // Clear the param so back-navigation / re-focus doesn't reopen the popup.
+      router.setParams({ openRoutine: undefined });
+    }
+  }, [openRoutine, fuelRoutine, router]);
 
   const checkinToday = !!checkin && checkin.date === today.date;
 
