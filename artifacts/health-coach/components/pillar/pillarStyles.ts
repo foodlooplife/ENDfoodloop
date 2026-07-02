@@ -112,15 +112,6 @@ export const styles = StyleSheet.create({
     padding: 24,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  shareBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 7,
-    paddingHorizontal: 16,
-    paddingVertical: 9,
-    borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
   icon: {
     width: 56,
     height: 56,

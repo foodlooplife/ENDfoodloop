@@ -147,7 +147,22 @@ export default function PillarDetailScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: meta.label }} />
+      <Stack.Screen
+        options={{
+          title: meta.label,
+          headerRight: () => (
+            <Pressable
+              onPress={() => { tapFeedback(); setShareOpen(true); }}
+              accessibilityRole="button"
+              accessibilityLabel={`${meta.label} teilen`}
+              hitSlop={8}
+              style={({ pressed }) => [{ padding: 6, opacity: pressed ? 0.6 : 1 }]}
+            >
+              <Feather name="share-2" size={18} color={c.ink} />
+            </Pressable>
+          ),
+        }}
+      />
       <ScrollView
         style={{ backgroundColor: c.background }}
         contentContainerStyle={{ padding: 20, paddingBottom: 60 }}
@@ -234,23 +249,6 @@ export default function PillarDetailScreen() {
 
         </View>
 
-        {/* ── Share button ── */}
-        <Pressable
-          onPress={() => { tapFeedback(); setShareOpen(true); }}
-          style={({ pressed }) => [
-            styles.shareBtn,
-            { borderColor: c.border, backgroundColor: c.surface, marginTop: 12 },
-            pressed && { opacity: 0.7 },
-          ]}
-          accessibilityRole="button"
-          accessibilityLabel={`${meta.label} teilen`}
-        >
-          <Feather name="share-2" size={14} color={c.secondary} />
-          <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.secondary }}>
-            {meta.label} teilen
-          </Text>
-        </Pressable>
-
         {/* ── Alle Details toggle ── */}
         <Pressable
           onPress={() => {
@@ -259,7 +257,7 @@ export default function PillarDetailScreen() {
           }}
           style={({ pressed }) => [
             styles.detailToggle,
-            { backgroundColor: c.surface, borderColor: c.border },
+            { backgroundColor: c.surface, borderColor: c.border, marginTop: 12 },
             pressed && { opacity: 0.75 },
           ]}
         >
