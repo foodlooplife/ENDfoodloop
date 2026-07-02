@@ -782,28 +782,49 @@ function MicroFoodSheet({ nutrient, onClose }: { nutrient: Micronutrient | null;
   const reducedMotion = useReducedMotion();
   const { addFoodLog } = useFoodLoop();
   const [loggedNames, setLoggedNames] = useState<string[]>([]);
+  // Per-suggestion portion multiplier (0.5x steps, 0.5–2x), keyed by food name.
+  const [servingsMap, setServingsMap] = useState<Record<string, number>>({});
 
   useEffect(() => {
-    if (nutrient) setLoggedNames([]);
+    if (nutrient) {
+      setLoggedNames([]);
+      setServingsMap({});
+    }
   }, [nutrient]);
 
   const suggestions = nutrient ? microFoodSuggestions(nutrient.name) : [];
 
+  const stepServings = (name: string, delta: number) => {
+    tapFeedback();
+    setServingsMap((m) => {
+      const next = Math.min(2, Math.max(0.5, (m[name] ?? 1) + delta));
+      return { ...m, [name]: next };
+    });
+  };
+
+  const fmtMult = (n: number) => `${n.toString().replace(".", ",")}x`;
+
   const handleLog = (s: MicroFoodSuggestion) => {
     tapFeedback();
+    const mult = servingsMap[s.name] ?? 1;
+    // The score pipeline consumes macros as-is (servings is metadata only),
+    // so the logged values must already be scaled by the portion multiplier.
     addFoodLog({
       name: `${s.name} (${s.portion})`,
       mealType: "Snack",
-      servings: 1,
-      protein: s.protein,
-      carbs: s.carbs,
-      fat: s.fat,
-      fiber: s.fiber,
-      calories: s.calories,
+      servings: mult,
+      protein: Math.round(s.protein * mult),
+      carbs: Math.round(s.carbs * mult),
+      fat: Math.round(s.fat * mult),
+      fiber: Math.round(s.fiber * mult * 10) / 10,
+      calories: Math.round(s.calories * mult),
       source: "library",
     });
     setLoggedNames((prev) => [...prev, s.name]);
-    showToast({ message: `${s.name} geloggt`, detail: "Fließt direkt in deinen Fuel-Score." });
+    showToast({
+      message: `${s.name} geloggt`,
+      detail: mult === 1 ? "Fließt direkt in deinen Fuel-Score." : `${fmtMult(mult)} Portion — fließt direkt in deinen Fuel-Score.`,
+    });
   };
 
   return (
@@ -832,19 +853,47 @@ function MicroFoodSheet({ nutrient, onClose }: { nutrient: Micronutrient | null;
           <View style={{ gap: 8 }}>
             {suggestions.map((s) => {
               const logged = loggedNames.includes(s.name);
+              const mult = servingsMap[s.name] ?? 1;
               return (
-                <View key={s.name} style={[styles.loggedRow, { backgroundColor: c.surfaceSunken }]}>
-                  <View style={{ flex: 1 }}>
+                <View key={s.name} style={[styles.loggedRow, { backgroundColor: c.surfaceSunken, flexWrap: "wrap" }]}>
+                  <View style={{ flex: 1, minWidth: 150 }}>
                     <Text style={[styles.loggedName, { color: c.ink }]}>{s.name}</Text>
                     <Text style={[styles.loggedMacros, { color: c.tertiary }]}>
-                      {s.portion} · deckt ≈ {s.coveragePct} % Tagesbedarf · {s.protein}g P · {s.calories} kcal
+                      {s.portion}{mult !== 1 ? ` · ${fmtMult(mult)}` : ""} · deckt ≈ {Math.round(s.coveragePct * mult)} % Tagesbedarf · {Math.round(s.protein * mult)}g P · {Math.round(s.calories * mult)} kcal
                     </Text>
                   </View>
+                  {!logged ? (
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                      <Pressable
+                        onPress={() => stepServings(s.name, -0.5)}
+                        disabled={mult <= 0.5}
+                        hitSlop={8}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Portion von ${s.name} verkleinern`}
+                        style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center", opacity: mult <= 0.5 ? 0.35 : 1 }}
+                      >
+                        <Feather name="minus" size={12} color={c.ink} />
+                      </Pressable>
+                      <Text style={{ fontFamily: "Inter_700Bold", fontSize: 13, color: c.ink, minWidth: 30, textAlign: "center" }}>
+                        {fmtMult(mult)}
+                      </Text>
+                      <Pressable
+                        onPress={() => stepServings(s.name, 0.5)}
+                        disabled={mult >= 2}
+                        hitSlop={8}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Portion von ${s.name} vergrößern`}
+                        style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center", opacity: mult >= 2 ? 0.35 : 1 }}
+                      >
+                        <Feather name="plus" size={12} color={c.ink} />
+                      </Pressable>
+                    </View>
+                  ) : null}
                   <Pressable
                     onPress={() => { if (!logged) handleLog(s); }}
                     disabled={logged}
                     accessibilityRole="button"
-                    accessibilityLabel={logged ? `${s.name} bereits geloggt` : `${s.name} loggen`}
+                    accessibilityLabel={logged ? `${s.name} bereits geloggt` : `${s.name} loggen (${fmtMult(mult)} Portion)`}
                     style={({ pressed }) => [
                       styles.libBtn,
                       logged
