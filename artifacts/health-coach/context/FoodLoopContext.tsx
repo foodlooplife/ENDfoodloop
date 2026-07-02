@@ -684,6 +684,10 @@ interface Persisted {
   fuelIntakeTombstones?: Record<string, number>;
   /** Removal tombstones for meal favorites (id → removedAt ms) — same pattern. */
   mealFavoriteTombstones?: Record<string, number>;
+  /** Removal tombstones for Standardmahlzeiten (id → removedAt ms) — same pattern. */
+  standardMealTombstones?: Record<string, number>;
+  /** Removal tombstones for workout templates (id → removedAt ms) — same pattern. */
+  workoutTemplateTombstones?: Record<string, number>;
   workoutSessions: WorkoutSession[];
   runSessions: RunSession[];
   savedWorkoutTemplates?: WorkoutTemplate[];
@@ -769,6 +773,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const [supplementTombstones, setSupplementTombstones] = useState<Record<string, number>>({});
   const [fuelIntakeTombstones, setFuelIntakeTombstones] = useState<Record<string, number>>({});
   const [mealFavoriteTombstones, setMealFavoriteTombstones] = useState<Record<string, number>>({});
+  const [standardMealTombstones, setStandardMealTombstones] = useState<Record<string, number>>({});
+  const [workoutTemplateTombstones, setWorkoutTemplateTombstones] = useState<Record<string, number>>({});
   const [weightLogs, setWeightLogs] = useState<WeightLog[]>([]);
   const [sleepLogs, setSleepLogs] = useState<SleepLog[]>([]);
   const [workoutSessions, setWorkoutSessions] = useState<WorkoutSession[]>([]);
@@ -1410,6 +1416,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           if (p.supplementTombstones) setSupplementTombstones(p.supplementTombstones);
           if (p.fuelIntakeTombstones) setFuelIntakeTombstones(p.fuelIntakeTombstones);
           if (p.mealFavoriteTombstones) setMealFavoriteTombstones(p.mealFavoriteTombstones);
+          if (p.standardMealTombstones) setStandardMealTombstones(p.standardMealTombstones);
+          if (p.workoutTemplateTombstones) setWorkoutTemplateTombstones(p.workoutTemplateTombstones);
           if (p.weightLogs?.length) setWeightLogs(p.weightLogs);
           if (p.sleepLogs?.length) setSleepLogs(p.sleepLogs);
           if (p.workoutSessions?.length) setWorkoutSessions(p.workoutSessions);
@@ -1583,6 +1591,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         foodLogs,
         mealPlanLogs,
         mealFavorites,
+        standardMeals,
         fuelIntakes,
         userSupplements,
         pillarRoutines,
@@ -1592,6 +1601,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         supplementTombstones,
         fuelIntakeTombstones,
         mealFavoriteTombstones,
+        standardMealTombstones,
+        workoutTemplateTombstones,
         weightLogs,
         sleepLogs,
         workoutSessions,
@@ -1641,7 +1652,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ ...data, _localUpdatedAt: now })).catch(() => {});
       setLastPersistAt(now);
     },
-    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealPlanLogs, mealFavorites, standardMeals, fuelIntakes, userSupplements, pillarRoutines, pillarRoutineProgress, gutHealthQuickSources, gutSourceTombstones, supplementTombstones, fuelIntakeTombstones, mealFavoriteTombstones, weightLogs, sleepLogs, workoutSessions, runSessions, savedWorkoutTemplates, labEntries, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, autopilotNotifications, selectedTier, subscriptionStatus, isTestPlan, resilienzStartDate, seenGuidance, reminderTime, routineReminders, loopSuggestions],
+    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealPlanLogs, mealFavorites, standardMeals, fuelIntakes, userSupplements, pillarRoutines, pillarRoutineProgress, gutHealthQuickSources, gutSourceTombstones, supplementTombstones, fuelIntakeTombstones, mealFavoriteTombstones, standardMealTombstones, workoutTemplateTombstones, weightLogs, sleepLogs, workoutSessions, runSessions, savedWorkoutTemplates, labEntries, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, autopilotNotifications, selectedTier, subscriptionStatus, isTestPlan, resilienzStartDate, seenGuidance, reminderTime, routineReminders, loopSuggestions],
   );
 
   const submitCheckin = useCallback(
@@ -2229,7 +2240,13 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         // Only the template list is touched — FoodLogs previously
         // quick-logged from this template remain untouched (historical data).
         const next = removeStandardMealById(prev, id);
-        persist({ standardMeals: next });
+        // Tombstone the removal so the cross-device sync merge cannot
+        // resurrect this Standardmahlzeit from another device's snapshot.
+        setStandardMealTombstones((prevTombs) => {
+          const nextTombs = { ...prevTombs, [id]: Date.now() };
+          persist({ standardMeals: next, standardMealTombstones: nextTombs });
+          return nextTombs;
+        });
         return next;
       });
     },
@@ -2238,11 +2255,14 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
 
   // Undo for a template deletion: re-inserts the EXACT same template (same
   // id/createdAt) at its original position. Idempotent — a double-tap on
-  // "Rückgängig" can't duplicate the template.
+  // "Rückgängig" can't duplicate the template. A fresh addedAt lets the
+  // restored meal beat the removal tombstone written moments earlier
+  // (createdAt stays the original save time; never clear the tombstone —
+  // a cleared key would be resurrected by the key-union tombstone merge).
   const restoreStandardMeal = useCallback(
     (meal: StandardMeal) => {
       setStandardMeals((prev) => {
-        const next = restoreStandardMealById(prev, meal);
+        const next = restoreStandardMealById(prev, { ...meal, addedAt: Date.now() });
         persist({ standardMeals: next });
         return next;
       });
@@ -2351,7 +2371,13 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     (id: string) => {
       setSavedWorkoutTemplates((prev) => {
         const next = prev.filter((t) => t.id !== id);
-        persist({ savedWorkoutTemplates: next });
+        // Tombstone the removal so the cross-device sync merge cannot
+        // resurrect this template from another device's snapshot.
+        setWorkoutTemplateTombstones((prevTombs) => {
+          const nextTombs = { ...prevTombs, [id]: Date.now() };
+          persist({ savedWorkoutTemplates: next, workoutTemplateTombstones: nextTombs });
+          return nextTombs;
+        });
         return next;
       });
     },
@@ -3644,10 +3670,13 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       supplementTombstones: Record<string, number>;
       fuelIntakeTombstones: Record<string, number>;
       mealFavoriteTombstones: Record<string, number>;
+      standardMealTombstones: Record<string, number>;
+      workoutTemplateTombstones: Record<string, number>;
       weightLogs: typeof weightLogs;
       sleepLogs: typeof sleepLogs;
       workoutSessions: typeof workoutSessions;
       runSessions: typeof runSessions;
+      savedWorkoutTemplates: typeof savedWorkoutTemplates;
       labEntries: typeof labEntries;
       runActivities: typeof runActivities;
       runningPlan: typeof runningPlan;
@@ -3747,7 +3776,12 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
             notTombstoned(parsed.mealFavoriteTombstones ?? {}, (f: MealFavorite) => f.addedAt ?? f.createdAt),
           ),
         );
-      if (has("standardMeals")) setStandardMeals(parsed.standardMeals ?? demoStandardMeals);
+      if (has("standardMeals"))
+        setStandardMeals(
+          (parsed.standardMeals ?? demoStandardMeals).filter(
+            notTombstoned(parsed.standardMealTombstones ?? {}, (m: StandardMeal) => m.addedAt ?? m.createdAt),
+          ),
+        );
       if (has("fuelIntakes"))
         setFuelIntakes(
           (parsed.fuelIntakes ?? []).filter(
@@ -3792,10 +3826,20 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         setFuelIntakeTombstones(parsed.fuelIntakeTombstones ?? {});
       if (has("mealFavoriteTombstones"))
         setMealFavoriteTombstones(parsed.mealFavoriteTombstones ?? {});
+      if (has("standardMealTombstones"))
+        setStandardMealTombstones(parsed.standardMealTombstones ?? {});
+      if (has("workoutTemplateTombstones"))
+        setWorkoutTemplateTombstones(parsed.workoutTemplateTombstones ?? {});
       if (has("weightLogs")) setWeightLogs(parsed.weightLogs ?? []);
       if (has("sleepLogs")) setSleepLogs(parsed.sleepLogs ?? []);
       if (has("workoutSessions")) setWorkoutSessions(parsed.workoutSessions ?? []);
       if (has("runSessions")) setRunSessions(parsed.runSessions ?? []);
+      if (has("savedWorkoutTemplates"))
+        setSavedWorkoutTemplates(
+          (parsed.savedWorkoutTemplates ?? []).filter(
+            notTombstoned(parsed.workoutTemplateTombstones ?? {}, (t: WorkoutTemplate) => t.addedAt ?? t.createdAt),
+          ),
+        );
       if (has("labEntries")) setLabEntries(parsed.labEntries ?? []);
       if (has("runActivities"))
         setRunActivitiesState(parsed.runActivities ?? demoRunActivities);

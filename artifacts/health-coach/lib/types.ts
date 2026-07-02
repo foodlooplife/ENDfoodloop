@@ -1271,6 +1271,12 @@ export interface WorkoutTemplate {
   createdAt: number; // unix ms
   /** Source session id when created from a completed session. */
   fromSessionId?: string;
+  /**
+   * Stamped on Undo/restore after a deletion so the restored template beats
+   * its removal tombstone in the cross-device sync merge (`createdAt` stays
+   * the original save time). Absent on templates that were never restored.
+   */
+  addedAt?: number; // unix ms
 }
 
 export interface RunSession {
@@ -1402,6 +1408,12 @@ export interface StandardMeal {
   /** "exact" = genau gewogen, "rough" = Pi-mal-Daumen-Schätzung */
   precision: "exact" | "rough";
   createdAt: number;
+  /**
+   * Stamped on Undo/restore after a deletion so the restored meal beats its
+   * removal tombstone in the cross-device sync merge (`createdAt` stays the
+   * original save time). Absent on meals that were never restored.
+   */
+  addedAt?: number; // unix ms
 }
 
 /**

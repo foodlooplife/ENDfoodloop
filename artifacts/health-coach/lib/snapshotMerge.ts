@@ -63,6 +63,11 @@ const ID_KEYED_ARRAY_FIELDS = new Set([
   // writing, so this array only ever carries user-added entries — union by id
   // keeps additions from both devices.
   "gutHealthQuickSources",
+  // User-built templates (Standardmahlzeiten & Workout-Vorlagen): union by id
+  // so concurrent additions on two devices both survive; deletions are
+  // protected by the tombstone pairs below.
+  "standardMeals",
+  "savedWorkoutTemplates",
 ]);
 
 /**
@@ -113,6 +118,11 @@ const TOMBSTONE_FIELDS: ReadonlyArray<{
   { tombstoneKey: "supplementTombstones", arrayKey: "userSupplements", addedAtKeys: ["addedAt"] },
   { tombstoneKey: "fuelIntakeTombstones", arrayKey: "fuelIntakes", addedAtKeys: ["at"] },
   { tombstoneKey: "mealFavoriteTombstones", arrayKey: "mealFavorites", addedAtKeys: ["addedAt", "createdAt"] },
+  // Standard meals & workout templates: `addedAt` is stamped on Undo/restore;
+  // `createdAt` (the original save time) is the fallback so a template created
+  // AFTER a removal on the other device survives without a restamp.
+  { tombstoneKey: "standardMealTombstones", arrayKey: "standardMeals", addedAtKeys: ["addedAt", "createdAt"] },
+  { tombstoneKey: "workoutTemplateTombstones", arrayKey: "savedWorkoutTemplates", addedAtKeys: ["addedAt", "createdAt"] },
 ];
 
 const TOMBSTONE_KEY_SET = new Set(TOMBSTONE_FIELDS.map((t) => t.tombstoneKey));

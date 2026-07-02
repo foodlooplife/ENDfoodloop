@@ -351,6 +351,143 @@ describe("meal-favorite removal tombstones", () => {
 });
 
 // ---------------------------------------------------------------------------
+// Tombstones — Standardmahlzeiten & workout templates
+// ---------------------------------------------------------------------------
+
+describe("standard-meal removal tombstones", () => {
+  it("concurrent additions on two devices both survive (union by id)", () => {
+    const local: Snapshot = {
+      standardMeals: [{ id: "sm-a", name: "Frühstücks-Bowl", ingredients: [], createdAt: 3_000 }],
+    };
+    const remote: Snapshot = {
+      standardMeals: [{ id: "sm-b", name: "Mittags-Wrap", ingredients: [], createdAt: 4_000 }],
+    };
+
+    const merged = mergeSnapshots(local, remote, T1, T2);
+    const ids = (merged.standardMeals as Array<{ id: string }>).map((m) => m.id).sort();
+    assert.deepEqual(ids, ["sm-a", "sm-b"], "no meal may be silently dropped");
+  });
+
+  it("a meal removed on device A stays removed after merge with device B", () => {
+    const local: Snapshot = {
+      standardMeals: [],
+      standardMealTombstones: { "sm-1": 5_000 },
+    };
+    const remote: Snapshot = {
+      standardMeals: [{ id: "sm-1", name: "Porridge", ingredients: [], createdAt: 1_000 }],
+      standardMealTombstones: {},
+    };
+
+    const merged = mergeSnapshots(local, remote, T1, T2);
+    const ids = (merged.standardMeals as Array<{ id: string }>).map((m) => m.id);
+    assert.ok(!ids.includes("sm-1"), "removed meal must NOT be resurrected");
+    assert.deepEqual(merged.standardMealTombstones, { "sm-1": 5_000 });
+  });
+
+  it("Undo (restore with fresh addedAt) beats an older tombstone; createdAt stays original", () => {
+    const local: Snapshot = {
+      standardMeals: [
+        { id: "sm-1", name: "Porridge", ingredients: [], createdAt: 1_000, addedAt: 9_000 },
+      ],
+      standardMealTombstones: { "sm-1": 5_000 },
+    };
+    const remote: Snapshot = {
+      standardMeals: [{ id: "sm-1", name: "Porridge", ingredients: [], createdAt: 1_000 }],
+      standardMealTombstones: { "sm-1": 5_000 },
+    };
+
+    const merged = mergeSnapshots(local, remote, T2, T1);
+    const meal = (merged.standardMeals as Array<{ id: string; createdAt: number }>).find(
+      (m) => m.id === "sm-1",
+    );
+    assert.ok(meal, "restored meal (addedAt > removedAt) must survive");
+    assert.equal(meal?.createdAt, 1_000, "createdAt stays the original save time");
+  });
+
+  it("without addedAt the merge falls back to createdAt (meal created after removal survives)", () => {
+    const local: Snapshot = {
+      standardMeals: [],
+      standardMealTombstones: { "sm-old": 5_000, "sm-new": 5_000 },
+    };
+    const remote: Snapshot = {
+      standardMeals: [
+        { id: "sm-old", name: "Alt", ingredients: [], createdAt: 1_000 },
+        { id: "sm-new", name: "Neu", ingredients: [], createdAt: 8_000 },
+      ],
+    };
+
+    const merged = mergeSnapshots(local, remote, T1, T2);
+    const ids = (merged.standardMeals as Array<{ id: string }>).map((m) => m.id);
+    assert.ok(!ids.includes("sm-old"), "createdAt < removedAt → tombstone wins");
+    assert.ok(ids.includes("sm-new"), "createdAt > removedAt → meal saved after removal survives");
+  });
+});
+
+describe("workout-template removal tombstones", () => {
+  it("concurrent additions on two devices both survive (union by id)", () => {
+    const local: Snapshot = {
+      savedWorkoutTemplates: [{ id: "wt-a", name: "Push Day", exercises: [], createdAt: 3_000 }],
+    };
+    const remote: Snapshot = {
+      savedWorkoutTemplates: [{ id: "wt-b", name: "Pull Day", exercises: [], createdAt: 4_000 }],
+    };
+
+    const merged = mergeSnapshots(local, remote, T1, T2);
+    const ids = (merged.savedWorkoutTemplates as Array<{ id: string }>).map((t) => t.id).sort();
+    assert.deepEqual(ids, ["wt-a", "wt-b"], "no template may be silently dropped");
+  });
+
+  it("a template removed on device A stays removed after merge with device B", () => {
+    const local: Snapshot = {
+      savedWorkoutTemplates: [],
+      workoutTemplateTombstones: { "wt-1": 5_000 },
+    };
+    const remote: Snapshot = {
+      savedWorkoutTemplates: [{ id: "wt-1", name: "Leg Day", exercises: [], createdAt: 1_000 }],
+      workoutTemplateTombstones: {},
+    };
+
+    const merged = mergeSnapshots(local, remote, T1, T2);
+    const ids = (merged.savedWorkoutTemplates as Array<{ id: string }>).map((t) => t.id);
+    assert.ok(!ids.includes("wt-1"), "removed template must NOT be resurrected");
+    assert.deepEqual(merged.workoutTemplateTombstones, { "wt-1": 5_000 });
+  });
+
+  it("tombstone wins also when the removing device's snapshot is the remote one", () => {
+    const local: Snapshot = {
+      savedWorkoutTemplates: [{ id: "wt-1", name: "Leg Day", exercises: [], createdAt: 1_000 }],
+      workoutTemplateTombstones: {},
+    };
+    const remote: Snapshot = {
+      savedWorkoutTemplates: [],
+      workoutTemplateTombstones: { "wt-1": 5_000 },
+    };
+
+    const merged = mergeSnapshots(local, remote, T2, T1); // local even newer overall
+    const ids = (merged.savedWorkoutTemplates as Array<{ id: string }>).map((t) => t.id);
+    assert.ok(!ids.includes("wt-1"), "remote removal must suppress local copy");
+  });
+
+  it("a template (re-)added after the removal survives via addedAt / fresh createdAt", () => {
+    const local: Snapshot = {
+      savedWorkoutTemplates: [
+        { id: "wt-1", name: "Leg Day", exercises: [], createdAt: 1_000, addedAt: 9_000 },
+        { id: "wt-2", name: "Neu", exercises: [], createdAt: 8_000 },
+      ],
+      workoutTemplateTombstones: { "wt-1": 5_000, "wt-2": 5_000 },
+    };
+    const remote: Snapshot = {
+      savedWorkoutTemplates: [],
+      workoutTemplateTombstones: {},
+    };
+
+    const merged = mergeSnapshots(local, remote, T2, T1);
+    const ids = (merged.savedWorkoutTemplates as Array<{ id: string }>).map((t) => t.id).sort();
+    assert.deepEqual(ids, ["wt-1", "wt-2"], "addedAt > removedAt and createdAt > removedAt both survive");
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Same-id conflicts — local device wins
 // ---------------------------------------------------------------------------
 
