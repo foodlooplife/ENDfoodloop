@@ -881,7 +881,7 @@ function FuelTrackTab({ today, score }: { today: DayMetrics; score: ScoreResult 
         />
       </StaggerIn>
 
-      {searchVisible ? <FoodSearchAdd defaultOpen /> : null}
+      {searchVisible ? <FoodSearchAdd /> : null}
 
       <StaggerIn index={1}>
         <MacroSummaryCard today={today} />
@@ -1624,7 +1624,6 @@ function WeightTracker({ today }: { today: DayMetrics }) {
       title="Körpergewicht"
       tag="STOFFWECHSEL"
       summary={summary}
-      defaultOpen
     >
       <Text style={[styles.bodyText, { color: c.secondary }]}>
         Tägliches Gewicht fließt in den Stoffwechsel-Fingerprint (TDEE aus Energiebilanz). Mindestens 14 Einträge aktivieren die vollständige Analyse.
@@ -1857,7 +1856,6 @@ function GutHealthTracker({ today }: { today: DayMetrics }) {
       title="Darmgesundheit"
       tag="GUT-BRAIN"
       summary={gut.summary}
-      defaultOpen
     >
       <Text style={[styles.bodyText, { color: c.secondary }]}>
         Ballaststoffe, fermentierte Lebensmittel und Präbiotika fördern die Gut-Brain-Achse.
@@ -2022,7 +2020,6 @@ function GutBrainInsightSection({ history }: { history: DayMetrics[] }) {
       title="Gut-Brain-Analyse"
       tag={`${insight.daysAnalyzed} TAGE`}
       summary={insight.insight}
-      defaultOpen
     >
       <Text style={[styles.bodyText, { color: c.secondary }]}>
         Deterministische Korrelation deiner Ballaststoff-Zufuhr mit Stimmung & Fokus — aus deinen eigenen Verlaufsdaten.
@@ -2128,7 +2125,6 @@ function PredictiveMealFrame({
       title="Vorausschauende Mahlzeitenplanung"
       tag="ADAPTIV"
       summary={frame.summary}
-      defaultOpen
     >
       <View style={{ gap: 14 }}>
         <ScrollView
@@ -2300,7 +2296,6 @@ function MealPlanner({
           ? `${dayPrefix}${opts.diet} · auf den adaptiven Rahmen (${frame.intensityLabel.toLowerCase()}, Erholung ${frame.recoveryBand}) & ${dayPlan.protein} g Protein/Tag abgestimmt.`
           : `${dayPrefix}${opts.diet} · auf ${weakPillar} & ${dayPlan.protein} g Protein/Tag abgestimmt.`
       }
-      defaultOpen
     >
       <View style={{ marginBottom: 12 }}>
         <SegmentedTabs
@@ -2368,7 +2363,6 @@ function MealPlanner({
       title="Favoriten"
       tag="GESPEICHERT"
       summary="Eigene Mahlzeiten als Favorit speichern und mit einem Tap erneut loggen."
-      defaultOpen={mealFavorites.length > 0}
     >
       {mealFavorites.length ? (
         <View style={{ gap: 8 }}>

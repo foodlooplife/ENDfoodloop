@@ -270,7 +270,6 @@ export function FuelFeatures({
             ? `Größter Hebel aktuell: ${fuelMetricsByScore[0].label}.`
             : "Keine Fuel-Metriken verfügbar."
         }
-        defaultOpen
       >
         <Text style={[styles.bodyText, { color: c.secondary }]}>
           Diese Metriken bestimmen deinen Fuel-Score heute — sortiert vom schwächsten zum stärksten Treiber. Der Score selbst wird hier nur erklärt, nie neu berechnet.
@@ -298,7 +297,6 @@ export function FuelFeatures({
         tag={metabolism.status === "ok" ? metabolism.confidence.toUpperCase() : "SAMMELT"}
         summary={metabolism.note}
         featureKey="fuel_metabolism_fingerprint"
-        defaultOpen
       >
         {metabolism.status === "ok" ? (
           <View style={{ gap: 14 }}>
@@ -366,7 +364,7 @@ export function FuelFeatures({
       <GutBrainInsightSection history={history} />
 
       {/* MOVED from Plan: explains today's fuel→recovery link, not actionable planning */}
-      <FeatureSection icon="moon" title="Food-to-Recovery" tag="VERKNÜPFT" summary={f2r.headline} defaultOpen>
+      <FeatureSection icon="moon" title="Food-to-Recovery" tag="VERKNÜPFT" summary={f2r.headline}>
         <Text style={[styles.bodyText, { color: c.secondary }]}>{f2r.detail}</Text>
         <View style={[styles.f2rRow, { borderColor: c.border }]}>
           {f2r.signals.map((s) => (
@@ -592,7 +590,7 @@ export function PhotoBarcodeLogger({
 // foods (Open Food Facts + USDA) via the server proxy. Camera & barcode entry
 // live in the "Foto-Logging" section (PhotoBarcodeLogger) — not here — so there
 // is exactly one obvious camera entry point.
-export function FoodSearchAdd({ defaultOpen = false }: { defaultOpen?: boolean } = {}) {
+export function FoodSearchAdd() {
   const c = useColors();
   const { addFoodLog, foodLogs, today, mealFavorites, saveMealFavorite, removeMealFavorite } = useFoodLoop();
   const [search, setSearch] = useState("");
@@ -655,7 +653,6 @@ export function FoodSearchAdd({ defaultOpen = false }: { defaultOpen?: boolean }
       title="Lebensmittel suchen"
       tag="LIVE-DATENBANK"
       summary="Echte Produkte & Lebensmittel per Textsuche finden — mit korrekten Makros."
-      defaultOpen={defaultOpen}
     >
       {/* ── Meine Favoriten ── */}
       {mealFavorites.length > 0 && (
@@ -1269,7 +1266,6 @@ function WeightTracker({ today }: { today: DayMetrics }) {
       title="Körpergewicht"
       tag="STOFFWECHSEL"
       summary={summary}
-      defaultOpen
     >
       <Text style={[styles.bodyText, { color: c.secondary }]}>
         Tägliches Gewicht fließt in den Stoffwechsel-Fingerprint (TDEE aus Energiebilanz). Mindestens 14 Einträge aktivieren die vollständige Analyse.
@@ -1502,7 +1498,6 @@ function GutHealthTracker({ today }: { today: DayMetrics }) {
       title="Darmgesundheit"
       tag="GUT-BRAIN"
       summary={gut.summary}
-      defaultOpen
     >
       <Text style={[styles.bodyText, { color: c.secondary }]}>
         Ballaststoffe, fermentierte Lebensmittel und Präbiotika fördern die Gut-Brain-Achse.
@@ -1667,7 +1662,6 @@ function GutBrainInsightSection({ history }: { history: DayMetrics[] }) {
       title="Gut-Brain-Analyse"
       tag={`${insight.daysAnalyzed} TAGE`}
       summary={insight.insight}
-      defaultOpen
     >
       <Text style={[styles.bodyText, { color: c.secondary }]}>
         Deterministische Korrelation deiner Ballaststoff-Zufuhr mit Stimmung & Fokus — aus deinen eigenen Verlaufsdaten.
@@ -1773,7 +1767,6 @@ function PredictiveMealFrame({
       title="Vorausschauende Mahlzeitenplanung"
       tag="ADAPTIV"
       summary={frame.summary}
-      defaultOpen
     >
       <View style={{ gap: 14 }}>
         <ScrollView
@@ -1945,7 +1938,6 @@ function MealPlanner({
           ? `${dayPrefix}${opts.diet} · auf den adaptiven Rahmen (${frame.intensityLabel.toLowerCase()}, Erholung ${frame.recoveryBand}) & ${dayPlan.protein} g Protein/Tag abgestimmt.`
           : `${dayPrefix}${opts.diet} · auf ${weakPillar} & ${dayPlan.protein} g Protein/Tag abgestimmt.`
       }
-      defaultOpen
     >
       <View style={{ marginBottom: 12 }}>
         <SegmentedTabs
@@ -2013,7 +2005,6 @@ function MealPlanner({
       title="Favoriten"
       tag="GESPEICHERT"
       summary="Eigene Mahlzeiten als Favorit speichern und mit einem Tap erneut loggen."
-      defaultOpen={mealFavorites.length > 0}
     >
       {mealFavorites.length ? (
         <View style={{ gap: 8 }}>
