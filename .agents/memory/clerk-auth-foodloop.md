@@ -22,6 +22,9 @@ Auth only supplies the signed-in account + backend `users` record.
 ## Gotcha: generated query-hook options require `queryKey`
 The Orval-generated `useGetMe` types `query` as full `UseQueryOptions` (not Partial), so passing just `{ enabled }` fails typecheck (TS2741 missing `queryKey`). Pass `queryKey: getGetMeQueryKey()` alongside `enabled`. Same pattern applies to any generated read hook here.
 
+## Single-screen auth UI is canonical
+`app/(auth)/index.tsx` is the one live auth screen — it internally switches between Welcome/SignIn/SignUp/Forgot/ResetCode panels (an `AuthPanel` union) and is the default `(auth)` route. It also owns the cinematic dark theme (LoginLoopBg animated background, staggered fades, biometric re-login, demo login) — this is the ONE sanctioned non-monochrome exception besides the Twin hologram. Do not create/redesign separate `sign-in.tsx`/`sign-up.tsx` route files for auth work; check they're actually reachable before "fixing" them, they're a common source of stale dead code once index.tsx absorbs a feature.
+
 ## Env wiring
 - dev: prepend `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY=$CLERK_PUBLISHABLE_KEY` to the Expo `dev` script.
 - build.js (prod Metro env): forward `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` + `EXPO_PUBLIC_CLERK_PROXY_URL` (`https://${domain}${CLERK_PROXY_URL}` when set). Copy ClerkProvider props (`publishableKey`, `tokenCache`, `proxyUrl`) verbatim — no NODE_ENV gates; env vars are empty in dev, auto-populated in prod.

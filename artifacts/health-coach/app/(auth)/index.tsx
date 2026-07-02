@@ -61,9 +61,9 @@ function mapClerkError(err: unknown): string {
 }
 
 function loadingLabel(state: LoadingState): string {
-  if (state === "demo") return "Lade Demo-Erlebnis…";
-  if (state === "apple" || state === "google") return "Melde dich an…";
-  return "Signing in…";
+  if (state === "demo") return "Demo wird geladen…";
+  if (state === "apple" || state === "google") return "Anmeldung läuft…";
+  return "Wird geladen…";
 }
 
 export default function LoginWelcome() {
@@ -170,6 +170,8 @@ export default function LoginWelcome() {
 
   // ── Success transition ─────────────────────────────────────────────────────
   const bgOpacity = useSharedValue(1);
+  const welcomeTextOpacity = useSharedValue(0);
+  const [showWelcomeText, setShowWelcomeText] = useState(false);
 
   const handleSuccess = useCallback(
     (isDemoMode = false) => {
@@ -182,18 +184,27 @@ export default function LoginWelcome() {
         router.replace(target);
         return;
       }
+      setShowWelcomeText(true);
       logoScale.value = withTiming(1.08, { duration: 200 });
       logoOpacity.value = withSequence(
         withTiming(0.3, { duration: 250 }),
         withTiming(0, { duration: 180 }),
       );
+      welcomeTextOpacity.value = withDelay(
+        120,
+        withSequence(
+          withTiming(1, { duration: 220 }),
+          withDelay(160, withTiming(0, { duration: 160 })),
+        ),
+      );
       bgOpacity.value = withDelay(300, withTiming(0, { duration: 320, easing: Easing.out(Easing.quad) }));
-      setTimeout(() => router.replace(target), 640);
+      setTimeout(() => router.replace(target), 660);
     },
-    [reduced, router, setDemoMode, logoScale, logoOpacity, bgOpacity],
+    [reduced, router, setDemoMode, logoScale, logoOpacity, bgOpacity, welcomeTextOpacity],
   );
 
   const bgStyle = useAnimatedStyle(() => ({ opacity: bgOpacity.value }));
+  const welcomeTextStyle = useAnimatedStyle(() => ({ opacity: welcomeTextOpacity.value }));
 
   // ── Biometric re-login ─────────────────────────────────────────────────────
   const handleBiometric = useCallback(async () => {
@@ -417,9 +428,25 @@ export default function LoginWelcome() {
   const showBiometric =
     biometric.supported && biometric.enrolled && biometricEligible;
 
+  // Stagger indices for the welcome-panel buttons (120 ms increment each).
+  let staggerIdx = 0;
+  const biometricStagger = staggerIdx;
+  if (showBiometric) staggerIdx += 1;
+  const appleStagger = staggerIdx;
+  if (Platform.OS !== "android") staggerIdx += 1;
+  const googleStagger = staggerIdx;
+  staggerIdx += 1;
+  const emailStagger = staggerIdx;
+
   return (
     <Animated.View style={[styles.root, bgStyle]}>
       <LoginLoopBg width={width} height={height} />
+
+      {showWelcomeText && (
+        <Animated.View style={[styles.welcomeOverlay, welcomeTextStyle]} pointerEvents="none">
+          <Text style={styles.welcomeOverlayText}>Willkommen</Text>
+        </Animated.View>
+      )}
 
       {/* Logo */}
       <Animated.View
@@ -458,13 +485,15 @@ export default function LoginWelcome() {
       {isWelcome && (
         <Animated.View style={[styles.authButtons, { paddingBottom: insets.bottom + 24 }, buttonsStyle]}>
           {showBiometric && (
-            <BiometricButton
-              type={biometric.type}
-              label={biometric.label}
-              loading={isLoadingBiometric}
-              onPress={handleBiometric}
-              disabled={busy && !isLoadingBiometric}
-            />
+            <StaggerFade index={biometricStagger} reduced={reduced}>
+              <BiometricButton
+                type={biometric.type}
+                label={biometric.label}
+                loading={isLoadingBiometric}
+                onPress={handleBiometric}
+                disabled={busy && !isLoadingBiometric}
+              />
+            </StaggerFade>
           )}
 
           {busy && !isLoadingEmail && !isLoadingBiometric ? (
@@ -483,28 +512,34 @@ export default function LoginWelcome() {
                   </View>
                 )}
                 {Platform.OS !== "android" && (
-                  <AuthButton
-                    icon="command"
-                    label="Mit Apple fortfahren"
-                    solid
-                    onPress={() => startSSO("oauth_apple")}
-                    loading={isLoadingApple}
-                    accessibilityLabel="Mit Apple fortfahren"
-                  />
+                  <StaggerFade index={appleStagger} reduced={reduced}>
+                    <AuthButton
+                      icon="command"
+                      label="Mit Apple fortfahren"
+                      solid
+                      onPress={() => startSSO("oauth_apple")}
+                      loading={isLoadingApple}
+                      accessibilityLabel="Mit Apple fortfahren"
+                    />
+                  </StaggerFade>
                 )}
-                <AuthButton
-                  icon="chrome"
-                  label="Mit Google fortfahren"
-                  onPress={() => startSSO("oauth_google")}
-                  loading={isLoadingGoogle}
-                  accessibilityLabel="Mit Google fortfahren"
-                />
-                <AuthButton
-                  icon="mail"
-                  label="Mit E-Mail fortfahren"
-                  onPress={() => showPanel("signIn")}
-                  accessibilityLabel="Mit E-Mail anmelden oder registrieren"
-                />
+                <StaggerFade index={googleStagger} reduced={reduced}>
+                  <AuthButton
+                    icon="chrome"
+                    label="Mit Google fortfahren"
+                    onPress={() => startSSO("oauth_google")}
+                    loading={isLoadingGoogle}
+                    accessibilityLabel="Mit Google fortfahren"
+                  />
+                </StaggerFade>
+                <StaggerFade index={emailStagger} reduced={reduced}>
+                  <AuthButton
+                    icon="mail"
+                    label="Mit E-Mail fortfahren"
+                    onPress={() => showPanel("signIn")}
+                    accessibilityLabel="Mit E-Mail anmelden oder registrieren"
+                  />
+                </StaggerFade>
               </>
             )
           )}
@@ -851,6 +886,30 @@ export default function LoginWelcome() {
 
 function TrustIcon({ name }: { name: React.ComponentProps<typeof Feather>["name"] }) {
   return <Feather name={name} size={11} color="rgba(255,255,255,0.35)" />;
+}
+
+/** Fades a single button in with a 120 ms delay increment per index. */
+function StaggerFade({
+  index,
+  reduced,
+  baseDelay = 1150,
+  children,
+}: {
+  index: number;
+  reduced: boolean;
+  baseDelay?: number;
+  children: React.ReactNode;
+}) {
+  const opacity = useSharedValue(reduced ? 1 : 0);
+
+  useEffect(() => {
+    if (reduced) return;
+    opacity.value = withDelay(baseDelay + index * 120, withTiming(1, { duration: 260 }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const style = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  return <Animated.View style={style}>{children}</Animated.View>;
 }
 
 interface BiometricButtonProps {
@@ -1307,5 +1366,17 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 12,
     marginVertical: 4,
+  },
+  welcomeOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 20,
+  },
+  welcomeOverlayText: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 30,
+    color: "#FFFFFF",
+    letterSpacing: -0.5,
   },
 });
