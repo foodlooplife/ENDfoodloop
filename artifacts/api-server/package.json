@@ -7,7 +7,7 @@
     "dev": "export NODE_ENV=development && pnpm run build && pnpm run start",
     "build": "node ./build.mjs",
     "start": "node --enable-source-maps ./dist/index.mjs",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "rm -f .tsbuildinfo && tsc -p tsconfig.json --noEmit",
     "test": "vitest run && node --import tsx --test src/lib/analytics.deletion.test.ts src/lib/article/generator.test.ts src/lib/article/safety.test.ts src/lib/health/score.test.ts src/lib/scrub.test.ts src/lib/wrapped-determinism.test.ts"
   },
   "dependencies": {
