@@ -45,7 +45,6 @@ import Animated, {
 import Svg, { Line, Path, Polyline } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { AskYourTwinCard } from "@/components/twin/AskYourTwinCard";
 import { FutureSelfPanel } from "@/components/twin/FutureSelfPanel";
 import { BiologicalAgeCard } from "@/components/twin/BiologicalAgeCard";
 import { FACE_MESH_STORAGE_KEY } from "@/app/face-scan";
@@ -53,7 +52,6 @@ import { checkFaceScanSupport } from "@/modules/ARFaceScan";
 import { TwinCoachBottomSheet } from "@/components/twin/TwinCoachBottomSheet";
 import { TwinZoneSheet } from "@/components/twin/TwinZoneSheet";
 import { CoachMark } from "@/components/CoachMark";
-import { PillarInfluenceCards } from "@/components/twin/PillarInfluenceCards";
 import { DigitalTwinBody3D } from "@/components/DigitalTwinBody3D";
 import { ScreenBackground, tapFeedback, withAlpha } from "@/components/ui";
 import { COACH_NAME } from "@/constants/coach";
@@ -110,13 +108,10 @@ import {
 // ─────────────────────────────────────────────────────────────────────────────
 type Tab = "home" | "system" | "timeline" | "zukunft" | "changes" | "simulations" | "memory";
 const TABS: { id: Tab; label: string }[] = [
-  { id: "home", label: "Übersicht" },
-  { id: "system", label: "System" },
-  { id: "timeline", label: "Timeline" },
-  { id: "zukunft", label: "Zukunft" },
-  { id: "changes", label: "Änderungen" },
-  { id: "simulations", label: "Szenarien" },
-  { id: "memory", label: "Loopy Gedächtnis" },
+  { id: "home",      label: "Übersicht" },
+  { id: "system",    label: "System" },
+  { id: "timeline",  label: "Timeline" },
+  { id: "zukunft",   label: "Prognose" },
 ];
 
 type Span = "7" | "30" | "90";
@@ -294,31 +289,42 @@ function ConsentGate({ onEnable }: { onEnable: () => void }) {
 function SubTabBar({ active, onChange }: { active: Tab; onChange: (t: Tab) => void }) {
   const c = useColors();
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      style={{ flexGrow: 0 }}
-      contentContainerStyle={{ paddingHorizontal: 16, gap: 6, paddingVertical: 10 }}
+    <View
+      style={{
+        flexDirection: "row",
+        marginHorizontal: 16,
+        marginTop: 6,
+        marginBottom: 4,
+        backgroundColor: c.surfaceSunken,
+        borderRadius: 13,
+        padding: 3,
+      }}
     >
       {TABS.map((t) => {
         const isActive = t.id === active;
         return (
           <Pressable
             key={t.id}
-            onPress={() => onChange(t.id)}
-            onPressIn={tapFeedback}
+            onPress={() => { tapFeedback(); onChange(t.id); }}
             style={{
-              paddingHorizontal: 14,
-              paddingVertical: 7,
-              borderRadius: 999,
-              backgroundColor: isActive ? c.ink : c.surfaceSunken,
+              flex: 1,
+              paddingVertical: 8,
+              borderRadius: 10,
+              alignItems: "center",
+              backgroundColor: isActive ? "#fff" : "transparent",
+              shadowColor: "#000",
+              shadowOpacity: isActive ? 0.08 : 0,
+              shadowRadius: 6,
+              shadowOffset: { width: 0, height: 2 },
+              elevation: isActive ? 2 : 0,
             }}
           >
             <Text
               style={{
                 fontFamily: isActive ? "Inter_600SemiBold" : "Inter_400Regular",
-                fontSize: 13,
-                color: isActive ? "#fff" : c.secondary,
+                fontSize: 12.5,
+                color: isActive ? c.ink : c.tertiary,
+                letterSpacing: -0.1,
               }}
             >
               {t.label}
@@ -326,7 +332,7 @@ function SubTabBar({ active, onChange }: { active: Tab; onChange: (t: Tab) => vo
           </Pressable>
         );
       })}
-    </ScrollView>
+    </View>
   );
 }
 
@@ -1113,12 +1119,14 @@ function HomeTab({
   accuracy,
   patternNeg,
   patterns,
+  onScrollY,
 }: {
   onAsk: (q: string) => void;
   onSimulate: () => void;
   accuracy: TwinAccuracy;
   patternNeg: PatternNegativeMap;
   patterns: TwinPattern[];
+  onScrollY: (y: number) => void;
 }) {
   const c = useColors();
   const { today, history, score, healthProfile } = useFoodLoop();
@@ -1316,282 +1324,578 @@ function HomeTab({
   // Body height used by the pulse ring overlay
   const BODY_HEIGHT = 440;
 
+  // HRV trend helper: compare today vs 7-day avg
+  const todayHrv = today?.hrv ?? 0;
+  const sevenDayAvgHrv = history.length > 7
+    ? history.slice(-8, -1).reduce((s, d) => s + d.hrv, 0) / 7
+    : todayHrv;
+  const hrvTrending = todayHrv >= sevenDayAvgHrv ? "↑" : "↓";
+
+  // Sleep debt helper (ideal 8h = 480 min)
+  const sleepMins = today?.sleepDuration ?? 480;
+  const sleepDebtH = Math.max(0, (480 - sleepMins) / 60);
+
+  // Current stress from today
+  const stressVal = today?.stress ?? 0;
+
   return (
     <View style={{ flex: 1 }}>
-    <ScrollView
-      showsVerticalScrollIndicator={false}
-      contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 120, gap: 16 }}
-    >
-      {/* 1 — 3D body hero: zone-tappable, pulse ring overlaid */}
-      <View style={{ width: "100%", position: "relative" }}>
-        <DigitalTwinBody3D
-          score={score.total}
-          warning={status.key === "Overloaded"}
-          pulseTrigger={pulseTrigger}
-          faceMeshVersion={faceMeshVersion}
-          onZoneTap={handleZoneTap}
-          body={{
-            heightCm: healthProfile.body.heightCm,
-            weightKg: healthProfile.body.weightKg,
-            bodyFatPct: healthProfile.body.bodyFatPct,
-            muscleMassKg: healthProfile.body.muscleMassKg,
-            gender: healthProfile.gender,
-          }}
-        />
-        <ZonePulseRing
-          zone={lastPulsedZone}
-          bodyHeight={BODY_HEIGHT}
-          trigger={zonePulseTrigger}
-        />
-      </View>
-
-      {/* 1‑face — Face scan chip: "Gesicht hinzufügen" or "Gesicht zurücksetzen" */}
-      {hasFaceMesh ? (
-        <Pressable
-          onPress={handleFaceReset}
-          style={({ pressed }) => ({
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 8,
-            paddingHorizontal: 14,
-            paddingVertical: 10,
-            backgroundColor: c.surfaceSunken,
-            borderRadius: 14,
-            borderWidth: StyleSheet.hairlineWidth,
-            borderColor: c.border,
-            opacity: pressed ? 0.75 : 1,
-            marginTop: -6,
-          })}
-        >
-          <Feather name="smile" size={13} color={c.ink} />
-          <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12.5, color: c.ink, flex: 1 }}>
-            Gesichtsscan aktiv
-          </Text>
-          <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary }}>
-            Zurücksetzen
-          </Text>
-          <Feather name="x-circle" size={13} color={c.tertiary} />
-        </Pressable>
-      ) : (
-        <Pressable
-          onPress={handleFaceScanPress}
-          style={({ pressed }) => ({
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 8,
-            paddingHorizontal: 14,
-            paddingVertical: 10,
-            backgroundColor: c.surfaceSunken,
-            borderRadius: 14,
-            borderWidth: StyleSheet.hairlineWidth,
-            borderColor: c.border,
-            opacity: pressed ? 0.75 : 1,
-            marginTop: -6,
-          })}
-        >
-          <Feather name="smile" size={13} color={c.tertiary} />
-          <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12.5, color: c.secondary, flex: 1 }}>
-            Gesicht hinzufügen — personalisiert deinen Zwilling
-          </Text>
-          <Feather name="chevron-right" size={13} color={c.tertiary} />
-        </Pressable>
-      )}
-
-      {/* 1a — Profile completeness hint: shown only when body data is sparse */}
-      {(healthProfile.body.bodyFatPct == null || healthProfile.body.muscleMassKg == null) && (
-        <Pressable
-          onPress={() => { tapFeedback(); router.push("/profile"); }}
-          style={({ pressed }) => ({
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 8,
-            paddingHorizontal: 14,
-            paddingVertical: 10,
-            backgroundColor: c.surfaceSunken,
-            borderRadius: 14,
-            borderWidth: StyleSheet.hairlineWidth,
-            borderColor: c.border,
-            opacity: pressed ? 0.75 : 1,
-            marginTop: -6,
-          })}
-        >
-          <Feather name="user" size={13} color={c.tertiary} />
-          <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12.5, color: c.secondary, flex: 1 }}>
-            Körpermodell unvollständig — Profil ergänzen für mehr Genauigkeit
-          </Text>
-          <Feather name="chevron-right" size={13} color={c.tertiary} />
-        </Pressable>
-      )}
-
-      {/* 1b — Body-zone insight card: appears when user taps a body region */}
-      {activeZone != null && (
-        <TwinZoneSheet data={zoneData} onClose={() => setActiveZone(null)} />
-      )}
-
-      {/* 2 — Biologisches Alter */}
-      <BiologicalAgeCard result={bioAge} />
-
-      {/* 2b — What-If teaser: best simulation lever, tap → Simulations tab */}
-      {bestSim && bestSim.bioAgeDelta < 0 && (
-        <Pressable
-          onPress={() => { tapFeedback(); onSimulate(); }}
-          style={({ pressed }) => ({
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 10,
-            paddingHorizontal: 16,
-            paddingVertical: 12,
-            backgroundColor: c.surface,
-            borderRadius: 18,
-            borderWidth: StyleSheet.hairlineWidth,
-            borderColor: c.border,
-            opacity: pressed ? 0.7 : 1,
-            marginTop: -4,
-          })}
-          accessibilityRole="button"
-          accessibilityLabel={`Was wäre wenn: ${bestSim.label} — ${Math.abs(bestSim.bioAgeDelta).toFixed(1)} Jahre jünger`}
-        >
-          <View
-            style={{
-              width: 32,
-              height: 32,
-              borderRadius: 10,
-              backgroundColor: c.surfaceSunken,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Feather name="zap" size={14} color={c.ink} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: "Inter_500Medium", fontSize: 11, color: c.tertiary, letterSpacing: 0.4, textTransform: "uppercase", marginBottom: 2 }}>
-              Was wäre wenn …
-            </Text>
-            <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary, lineHeight: 18 }} numberOfLines={2}>
-              {bestSim.label}{" "}
-              <Text style={{ fontFamily: "Inter_600SemiBold", color: c.ink }}>
-                → {Math.abs(bestSim.bioAgeDelta).toFixed(1)} Jahre jünger
-              </Text>
-            </Text>
-          </View>
-          <Feather name="chevron-right" size={14} color={c.tertiary} />
-        </Pressable>
-      )}
-
-      {/* 3 — System status: sits directly under the body, clear + honest */}
-      <View
-        style={{
-          backgroundColor: c.surface,
-          borderRadius: 22,
-          borderWidth: StyleSheet.hairlineWidth,
-          borderColor: c.border,
-          padding: 18,
-          gap: 10,
-        }}
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        scrollEventThrottle={60}
+        onScroll={(e) => onScrollY(e.nativeEvent.contentOffset.y)}
+        contentContainerStyle={{ paddingBottom: 130 }}
       >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+
+        {/* ── 1. HERO TWIN CARD ─────────────────────────────── */}
+        <Animated.View entering={FadeIn.duration(400).delay(80)} style={{ marginHorizontal: 16, marginTop: 10 }}>
           <View
             style={{
-              width: 34,
-              height: 34,
-              borderRadius: 11,
-              backgroundColor: c.surfaceSunken,
-              alignItems: "center",
-              justifyContent: "center",
+              backgroundColor: c.surface,
+              borderRadius: 28,
+              borderWidth: StyleSheet.hairlineWidth,
+              borderColor: c.border,
+              overflow: "hidden",
+              shadowColor: "#000",
+              shadowOpacity: 0.07,
+              shadowRadius: 24,
+              shadowOffset: { width: 0, height: 8 },
+              elevation: 4,
             }}
           >
-            <Feather name={STATUS_ICON[status.key] as any} size={16} color={c.ink} />
-          </View>
-          <Text style={{ fontFamily: "Inter_700Bold", fontSize: 16, color: c.ink, flex: 1, letterSpacing: -0.2 }}>
-            {status.label}
-          </Text>
-        </View>
-        <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13.5, color: c.secondary, lineHeight: 20 }}>
-          {status.description}
-        </Text>
-        <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11.5, color: c.tertiary }}>
-          {basisText}
-        </Text>
-        <Text style={{ fontFamily: "Inter_400Regular", fontSize: 10, color: c.g6, lineHeight: 15 }}>
-          Rein rechnerisch aus deinen lokalen Daten — kein medizinischer Anspruch.
-        </Text>
-      </View>
+            {/* Status row */}
+            <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingTop: 14, paddingBottom: 0, gap: 8 }}>
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 5,
+                  paddingHorizontal: 10,
+                  paddingVertical: 4,
+                  borderRadius: 999,
+                  backgroundColor: c.surfaceSunken,
+                }}
+              >
+                <View style={{ width: 5, height: 5, borderRadius: 999, backgroundColor: c.ink }} />
+                <Text style={{ fontFamily: "Inter_500Medium", fontSize: 11, color: c.ink }}>
+                  Live-Modell aktiv
+                </Text>
+              </View>
+              <View style={{ flex: 1 }} />
+              {/* Metric chips */}
+              <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, backgroundColor: c.surfaceSunken }}>
+                <Text style={{ fontFamily: "Inter_500Medium", fontSize: 11, color: c.secondary }}>
+                  HRV {hrvTrending}
+                </Text>
+              </View>
+              {sleepDebtH > 0.25 && (
+                <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, backgroundColor: c.surfaceSunken }}>
+                  <Text style={{ fontFamily: "Inter_500Medium", fontSize: 11, color: c.secondary }}>
+                    Schlafschuld +{sleepDebtH.toFixed(1)}h
+                  </Text>
+                </View>
+              )}
+              {stressVal > 0 && (
+                <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, backgroundColor: c.surfaceSunken }}>
+                  <Text style={{ fontFamily: "Inter_500Medium", fontSize: 11, color: c.secondary }}>
+                    Stress {stressVal.toFixed(1)}
+                  </Text>
+                </View>
+              )}
+            </View>
 
-      {/* 3 — Four pillar cards: what is influencing each pillar right now */}
-      <PillarInfluenceCards
-        zones={twinZones}
-        pillarScores={pillarScores}
-        limitingPillar={limitingPillar}
-        warning={status.key === "Overloaded"}
-      />
+            {/* 3D body — untouched, full size */}
+            <View style={{ position: "relative" }}>
+              <DigitalTwinBody3D
+                score={score.total}
+                warning={status.key === "Overloaded"}
+                pulseTrigger={pulseTrigger}
+                faceMeshVersion={faceMeshVersion}
+                onZoneTap={handleZoneTap}
+                body={{
+                  heightCm: healthProfile.body.heightCm,
+                  weightKg: healthProfile.body.weightKg,
+                  bodyFatPct: healthProfile.body.bodyFatPct,
+                  muscleMassKg: healthProfile.body.muscleMassKg,
+                  gender: healthProfile.gender,
+                }}
+              />
+              <ZonePulseRing zone={lastPulsedZone} bodyHeight={BODY_HEIGHT} trigger={zonePulseTrigger} />
+            </View>
 
-      {/* 4 — Deine Hebel heute: prioritised action cards, strongest lever on top */}
-      <View>
-        <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 11, letterSpacing: 1.2, color: c.tertiary, marginBottom: 10 }}>
-          DEINE HEBEL HEUTE
-        </Text>
-        {recs.map((rec, idx) => (
-          <Pressable
-            key={rec.id}
-            onPress={() => router.push(rec.route as any)}
-            onPressIn={tapFeedback}
-            style={({ pressed }) => ({
-              backgroundColor: c.surface,
-              borderRadius: 16,
-              borderWidth: StyleSheet.hairlineWidth,
-              borderColor: idx === 0 ? c.g4 : c.border,
-              padding: 16,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 12,
-              marginBottom: 10,
-              opacity: pressed ? 0.85 : 1,
-            })}
-          >
+            {/* Status footer */}
             <View
               style={{
-                width: 38,
-                height: 38,
-                borderRadius: 12,
-                backgroundColor: idx === 0 ? c.ink : c.surfaceSunken,
-                alignItems: "center",
-                justifyContent: "center",
+                paddingHorizontal: 18,
+                paddingTop: 14,
+                paddingBottom: 16,
+                borderTopWidth: StyleSheet.hairlineWidth,
+                borderTopColor: c.border,
+                gap: 6,
               }}
             >
-              <Feather name={rec.icon as any} size={16} color={idx === 0 ? c.surface : c.ink} />
-            </View>
-            <View style={{ flex: 1 }}>
-              {idx === 0 ? (
-                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 9.5, letterSpacing: 1, color: c.tertiary, marginBottom: 3 }}>
-                  TOP-HEBEL HEUTE
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                <View
+                  style={{
+                    width: 30,
+                    height: 30,
+                    borderRadius: 10,
+                    backgroundColor: c.surfaceSunken,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Feather name={STATUS_ICON[status.key] as any} size={14} color={c.ink} />
+                </View>
+                <Text style={{ fontFamily: "Inter_700Bold", fontSize: 18, color: c.ink, letterSpacing: -0.4, flex: 1 }}>
+                  {status.label}
                 </Text>
-              ) : null}
-              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: c.ink, marginBottom: 2 }}>
-                {rec.label}
+              </View>
+              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary, lineHeight: 19 }}>
+                {status.description}
               </Text>
-              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.secondary }}>
-                {rec.reason}
+              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary, marginTop: 2 }}>
+                ← ziehen zum Drehen —&nbsp;Bereiche antippen für Details
               </Text>
             </View>
-            <Feather name="chevron-right" size={14} color={c.tertiary} />
-          </Pressable>
-        ))}
-      </View>
+          </View>
+        </Animated.View>
 
-      {/* 5 — Frag Loopy: the direct line to the twin */}
-      <AskYourTwinCard
-        limitingPillar={limitingPillar}
-        statusKey={status.key}
-        onAsk={onAsk}
-      />
+        {/* ── Face scan + profile chips (compact, below hero) ── */}
+        <View style={{ marginHorizontal: 16, marginTop: 8, gap: 6 }}>
+          {hasFaceMesh ? (
+            <Pressable
+              onPress={handleFaceReset}
+              style={({ pressed }) => ({
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 8,
+                paddingHorizontal: 14,
+                paddingVertical: 9,
+                backgroundColor: c.surfaceSunken,
+                borderRadius: 12,
+                borderWidth: StyleSheet.hairlineWidth,
+                borderColor: c.border,
+                opacity: pressed ? 0.75 : 1,
+              })}
+            >
+              <Feather name="smile" size={12} color={c.ink} />
+              <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.ink, flex: 1 }}>
+                Gesichtsscan aktiv
+              </Text>
+              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary }}>
+                Zurücksetzen
+              </Text>
+              <Feather name="x-circle" size={12} color={c.tertiary} />
+            </Pressable>
+          ) : (
+            <Pressable
+              onPress={handleFaceScanPress}
+              style={({ pressed }) => ({
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 8,
+                paddingHorizontal: 14,
+                paddingVertical: 9,
+                backgroundColor: c.surfaceSunken,
+                borderRadius: 12,
+                borderWidth: StyleSheet.hairlineWidth,
+                borderColor: c.border,
+                opacity: pressed ? 0.75 : 1,
+              })}
+            >
+              <Feather name="smile" size={12} color={c.tertiary} />
+              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.secondary, flex: 1 }}>
+                Gesicht hinzufügen — personalisiert deinen Zwilling
+              </Text>
+              <Feather name="chevron-right" size={12} color={c.tertiary} />
+            </Pressable>
+          )}
+          {(healthProfile.body.bodyFatPct == null || healthProfile.body.muscleMassKg == null) && (
+            <Pressable
+              onPress={() => { tapFeedback(); router.push("/profile"); }}
+              style={({ pressed }) => ({
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 8,
+                paddingHorizontal: 14,
+                paddingVertical: 9,
+                backgroundColor: c.surfaceSunken,
+                borderRadius: 12,
+                borderWidth: StyleSheet.hairlineWidth,
+                borderColor: c.border,
+                opacity: pressed ? 0.75 : 1,
+              })}
+            >
+              <Feather name="user" size={12} color={c.tertiary} />
+              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.secondary, flex: 1 }}>
+                Körpermodell unvollständig — Profil ergänzen
+              </Text>
+              <Feather name="chevron-right" size={12} color={c.tertiary} />
+            </Pressable>
+          )}
+        </View>
 
-      {/* 6 — Loopy lernt dich kennen: model accuracy + unlocked capabilities */}
-      <TwinAccuracySection accuracy={accuracy} onAsk={onAsk} />
+        {/* Zone sheet */}
+        {activeZone != null && (
+          <View style={{ marginHorizontal: 16, marginTop: 8 }}>
+            <TwinZoneSheet data={zoneData} onClose={() => setActiveZone(null)} />
+          </View>
+        )}
 
-      {/* 7 — Future self (if tab is home, we might show a teaser or panel) */}
-      {/* (According to strategy, we place components in order) */}
-    </ScrollView>
-  </View>
+        {/* ── 2. TOP INSIGHT CARD ───────────────────────────── */}
+        {recs.length > 0 && (
+          <Animated.View entering={FadeIn.duration(400).delay(160)} style={{ marginHorizontal: 16, marginTop: 12 }}>
+            <Pressable
+              onPress={() => router.push(recs[0].route as any)}
+              onPressIn={tapFeedback}
+              style={({ pressed }) => ({
+                backgroundColor: c.ink,
+                borderRadius: 24,
+                padding: 20,
+                opacity: pressed ? 0.9 : 1,
+                shadowColor: "#000",
+                shadowOpacity: 0.12,
+                shadowRadius: 20,
+                shadowOffset: { width: 0, height: 6 },
+                elevation: 5,
+              })}
+            >
+              <Text
+                style={{
+                  fontFamily: "Inter_600SemiBold",
+                  fontSize: 10,
+                  letterSpacing: 1.2,
+                  color: "rgba(255,255,255,0.5)",
+                  textTransform: "uppercase",
+                  marginBottom: 8,
+                }}
+              >
+                Heute zählt nur eins
+              </Text>
+              <Text style={{ fontFamily: "Inter_700Bold", fontSize: 19, color: "#fff", letterSpacing: -0.4, lineHeight: 24, marginBottom: 8 }}>
+                {recs[0].label}
+              </Text>
+              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: "rgba(255,255,255,0.65)", lineHeight: 18, marginBottom: 16 }}>
+                {recs[0].reason}
+              </Text>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                <View
+                  style={{
+                    backgroundColor: "#fff",
+                    borderRadius: 12,
+                    paddingHorizontal: 18,
+                    paddingVertical: 10,
+                  }}
+                >
+                  <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13.5, color: c.ink }}>
+                    Einplanen
+                  </Text>
+                </View>
+                <View style={{ flex: 1 }} />
+                <View
+                  style={{
+                    paddingHorizontal: 10,
+                    paddingVertical: 5,
+                    borderRadius: 8,
+                    backgroundColor: "rgba(255,255,255,0.12)",
+                  }}
+                >
+                  <Text style={{ fontFamily: "Inter_500Medium", fontSize: 11.5, color: "rgba(255,255,255,0.8)" }}>
+                    {PILLAR_LABEL[recs[0].pillar]}
+                  </Text>
+                </View>
+              </View>
+            </Pressable>
+          </Animated.View>
+        )}
+
+        {/* ── 3. SYSTEMSTATUS PANEL ────────────────────────── */}
+        <Animated.View entering={FadeIn.duration(400).delay(230)} style={{ marginHorizontal: 16, marginTop: 12 }}>
+          <View
+            style={{
+              backgroundColor: c.surface,
+              borderRadius: 24,
+              borderWidth: StyleSheet.hairlineWidth,
+              borderColor: c.border,
+              padding: 18,
+              shadowColor: "#000",
+              shadowOpacity: 0.04,
+              shadowRadius: 12,
+              shadowOffset: { width: 0, height: 3 },
+            }}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 16, gap: 8 }}>
+              <Text style={{ fontFamily: "Inter_700Bold", fontSize: 15, color: c.ink, letterSpacing: -0.2, flex: 1 }}>
+                Systemstatus
+              </Text>
+              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary }}>
+                {basisText.replace("Basierend auf ", "")}
+              </Text>
+            </View>
+
+            {(["recover", "move", "fuel", "mind"] as PillarKey[]).map((pk, idx) => {
+              const v = pillarScores[pk];
+              const stLabel = zoneState(v);
+              return (
+                <View key={pk}>
+                  {idx > 0 && (
+                    <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: c.border, marginVertical: 11 }} />
+                  )}
+                  <Pressable
+                    onPress={() => router.push(`/pillar/${pk}` as any)}
+                    onPressIn={tapFeedback}
+                    style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, opacity: pressed ? 0.75 : 1 })}
+                  >
+                    <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13.5, color: c.ink, width: 50 }}>
+                      {PILLAR_LABEL[pk]}
+                    </Text>
+                    <View style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: c.surfaceSunken }}>
+                      <View
+                        style={{
+                          width: `${Math.min(100, v)}%`,
+                          height: 4,
+                          borderRadius: 2,
+                          backgroundColor: v >= 70 ? c.g1 : v >= 50 ? c.g3 : c.g4,
+                        }}
+                      />
+                    </View>
+                    <Text style={{ fontFamily: "Inter_700Bold", fontSize: 15, color: c.ink, width: 30, textAlign: "right" }}>
+                      {Math.round(v)}
+                    </Text>
+                    <View
+                      style={{
+                        paddingHorizontal: 8,
+                        paddingVertical: 3,
+                        borderRadius: 7,
+                        backgroundColor: c.surfaceSunken,
+                        minWidth: 74,
+                        alignItems: "center",
+                      }}
+                    >
+                      <Text style={{ fontFamily: "Inter_500Medium", fontSize: 11, color: v < 50 ? c.secondary : c.tertiary }}>
+                        {stLabel}
+                      </Text>
+                    </View>
+                  </Pressable>
+                </View>
+              );
+            })}
+
+            <Pressable
+              onPress={() => router.push("/(tabs)/pillars" as any)}
+              onPressIn={tapFeedback}
+              style={({ pressed }) => ({
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "center",
+                marginTop: 16,
+                gap: 4,
+                opacity: pressed ? 0.6 : 1,
+              })}
+            >
+              <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.secondary }}>
+                Details in Pillars
+              </Text>
+              <Feather name="arrow-right" size={11} color={c.tertiary} />
+            </Pressable>
+          </View>
+        </Animated.View>
+
+        {/* ── 4. LOOPY INTELLIGENCE CARD ───────────────────── */}
+        <Animated.View entering={FadeIn.duration(400).delay(290)} style={{ marginHorizontal: 16, marginTop: 12 }}>
+          <View
+            style={{
+              backgroundColor: c.ink,
+              borderRadius: 24,
+              padding: 18,
+              shadowColor: "#000",
+              shadowOpacity: 0.12,
+              shadowRadius: 20,
+              shadowOffset: { width: 0, height: 6 },
+              elevation: 5,
+            }}
+          >
+            <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12, marginBottom: 14 }}>
+              <View
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 12,
+                  backgroundColor: "rgba(255,255,255,0.15)",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  marginTop: 2,
+                }}
+              >
+                <Feather name="zap" size={15} color="#fff" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={{
+                    fontFamily: "Inter_400Regular",
+                    fontSize: 10,
+                    letterSpacing: 1,
+                    color: "rgba(255,255,255,0.45)",
+                    textTransform: "uppercase",
+                    marginBottom: 4,
+                  }}
+                >
+                  {COACH_NAME} Intelligence
+                </Text>
+                <Text style={{ fontFamily: "Inter_700Bold", fontSize: 15.5, color: "#fff", letterSpacing: -0.3, lineHeight: 21 }}>
+                  {accuracy.patternsThisWeek > 0
+                    ? `${COACH_NAME} hat ${accuracy.patternsThisWeek} neue ${accuracy.patternsThisWeek === 1 ? "Muster" : "Muster"} erkannt`
+                    : `${COACH_NAME} beobachtet dein Verhalten`}
+                </Text>
+              </View>
+            </View>
+
+            {patterns.length > 0 && (
+              <Text
+                style={{
+                  fontFamily: "Inter_400Regular",
+                  fontSize: 13.5,
+                  color: "rgba(255,255,255,0.78)",
+                  lineHeight: 20,
+                  marginBottom: 16,
+                }}
+              >
+                {patterns[0].description}
+                {" "}
+                <Text style={{ color: "rgba(255,255,255,0.5)" }}>
+                  Soll ich deinen Plan anpassen?
+                </Text>
+              </Text>
+            )}
+
+            {patterns.length === 0 && (
+              <Text
+                style={{
+                  fontFamily: "Inter_400Regular",
+                  fontSize: 13.5,
+                  color: "rgba(255,255,255,0.6)",
+                  lineHeight: 20,
+                  marginBottom: 16,
+                }}
+              >
+                Noch zu wenig Daten für verlässliche Muster. Weiter so — {COACH_NAME} lernt mit jedem Check-in.
+              </Text>
+            )}
+
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              <Pressable
+                onPress={() => router.push("/(tabs)/coach" as any)}
+                onPressIn={tapFeedback}
+                style={({ pressed }) => ({
+                  flex: 1,
+                  backgroundColor: "#fff",
+                  borderRadius: 12,
+                  paddingVertical: 11,
+                  alignItems: "center",
+                  opacity: pressed ? 0.85 : 1,
+                })}
+              >
+                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.ink }}>
+                  Plan anpassen
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() =>
+                  onAsk(
+                    patterns.length > 0
+                      ? `Erkläre mir: ${patterns[0].description}`
+                      : "Was hast du bisher über mein Verhalten gelernt?"
+                  )
+                }
+                onPressIn={tapFeedback}
+                style={({ pressed }) => ({
+                  backgroundColor: "rgba(255,255,255,0.14)",
+                  borderRadius: 12,
+                  paddingVertical: 11,
+                  paddingHorizontal: 16,
+                  alignItems: "center",
+                  opacity: pressed ? 0.75 : 1,
+                })}
+              >
+                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: "#fff" }}>
+                  Warum?
+                </Text>
+              </Pressable>
+              <Pressable
+                onPressIn={tapFeedback}
+                style={({ pressed }) => ({
+                  backgroundColor: "rgba(255,255,255,0.08)",
+                  borderRadius: 12,
+                  paddingVertical: 11,
+                  paddingHorizontal: 14,
+                  alignItems: "center",
+                  opacity: pressed ? 0.75 : 1,
+                })}
+              >
+                <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: "rgba(255,255,255,0.5)" }}>
+                  Ignorieren
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </Animated.View>
+
+        {/* ── 5. BIOLOGISCHES ALTER ────────────────────────── */}
+        <Animated.View entering={FadeIn.duration(400).delay(340)} style={{ marginHorizontal: 16, marginTop: 12 }}>
+          <BiologicalAgeCard result={bioAge} />
+          {bestSim && bestSim.bioAgeDelta < 0 && (
+            <Pressable
+              onPress={() => { tapFeedback(); onSimulate(); }}
+              style={({ pressed }) => ({
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 10,
+                paddingHorizontal: 16,
+                paddingVertical: 12,
+                backgroundColor: c.surface,
+                borderRadius: 16,
+                borderWidth: StyleSheet.hairlineWidth,
+                borderColor: c.border,
+                marginTop: 8,
+                opacity: pressed ? 0.75 : 1,
+              })}
+            >
+              <Feather name="zap" size={13} color={c.ink} />
+              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary, flex: 1, lineHeight: 18 }}>
+                {bestSim.label}
+                <Text style={{ fontFamily: "Inter_600SemiBold", color: c.ink }}>
+                  {" "}→ {Math.abs(bestSim.bioAgeDelta).toFixed(1)} Jahre jünger
+                </Text>
+              </Text>
+              <Feather name="chevron-right" size={13} color={c.tertiary} />
+            </Pressable>
+          )}
+        </Animated.View>
+
+        {/* ── 6. TWIN-GENAUIGKEIT ──────────────────────────── */}
+        <Animated.View entering={FadeIn.duration(400).delay(390)} style={{ marginHorizontal: 16, marginTop: 12, marginBottom: 8 }}>
+          <TwinAccuracySection accuracy={accuracy} onAsk={onAsk} />
+        </Animated.View>
+
+        {/* Disclaimer */}
+        <Text
+          style={{
+            fontFamily: "Inter_400Regular",
+            fontSize: 10,
+            color: c.g6,
+            textAlign: "center",
+            lineHeight: 15,
+            marginHorizontal: 24,
+            marginTop: 4,
+            marginBottom: 8,
+          }}
+        >
+          Rein rechnerisch aus deinen lokalen Daten — kein medizinischer Anspruch.
+        </Text>
+
+      </ScrollView>
+    </View>
   );
 }
 
@@ -2322,6 +2626,15 @@ export default function DigitalTwinScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ tab?: Tab }>();
   const [tab, setTab] = useState<Tab>((params.tab as Tab) || "home");
+  const [headerCompact, setHeaderCompact] = useState(false);
+  const compactRef = React.useRef(false);
+  const handleScrollY = React.useCallback((y: number) => {
+    const compact = y > 48;
+    if (compact !== compactRef.current) {
+      compactRef.current = compact;
+      setHeaderCompact(compact);
+    }
+  }, []);
 
   const { consents, toggleConsent, score, history, sources, clearLoopyBadge } = useFoodLoop();
   const hasConsent = useMemo(() => digitalTwinConsentGranted(consents), [consents]);
@@ -2388,67 +2701,80 @@ export default function DigitalTwinScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      {/* Overflowing Apple-style monochrome backdrop — bleeds behind every card */}
+      {/* Overflowing Apple-style monochrome backdrop */}
       <ScreenBackground />
-      {/* Header */}
-      <View
-        style={{
-          paddingTop: insets.top + 6,
-          paddingHorizontal: 16,
-          paddingBottom: 4,
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 10,
-          borderBottomWidth: StyleSheet.hairlineWidth,
-          borderBottomColor: c.border,
-          backgroundColor: "transparent",
-        }}
+
+      {/* ── Sticky morphing header ── */}
+      <Animated.View
+        style={[
+          {
+            paddingTop: insets.top + (headerCompact ? 4 : 8),
+            paddingHorizontal: 16,
+            paddingBottom: headerCompact ? 6 : 10,
+            borderBottomWidth: StyleSheet.hairlineWidth,
+            borderBottomColor: headerCompact ? c.border : "transparent",
+            backgroundColor: "rgba(255,255,255,0.92)",
+          },
+          useAnimatedStyle(() => ({
+            shadowOpacity: withTiming(headerCompact ? 0.06 : 0, { duration: 220 }),
+            shadowRadius: withTiming(headerCompact ? 8 : 0, { duration: 220 }),
+          })),
+        ]}
       >
-        <Text style={{ fontFamily: "Inter_700Bold", fontSize: 22, color: c.ink, letterSpacing: -0.4, flex: 1 }}>
-          Digitaler Zwilling
-        </Text>
-        <Pressable
-          onPress={() => {
-            tapFeedback();
-            setCoachQuestion("");
-          }}
-          accessibilityRole="button"
-          accessibilityLabel="Zwilling befragen"
-          style={({ pressed }) => ({
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 6,
-            paddingHorizontal: 12,
-            paddingVertical: 7,
-            borderRadius: 999,
-            backgroundColor: c.ink,
-            opacity: pressed ? 0.85 : 1,
-          })}
-        >
-          <Feather name="message-circle" size={14} color={c.surface} />
-          <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: c.surface }}>
-            Frag deinen Zwilling
-          </Text>
-        </Pressable>
-        {hasConsent && (
-          <View
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <Text
             style={{
-              paddingHorizontal: 10,
-              paddingVertical: 4,
-              borderRadius: 999,
-              backgroundColor: c.surfaceSunken,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 5,
+              fontFamily: "Inter_700Bold",
+              fontSize: headerCompact ? 17 : 22,
+              color: c.ink,
+              letterSpacing: headerCompact ? -0.2 : -0.5,
+              flex: 1,
             }}
           >
-            <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: c.ink }} />
-            <Text style={{ fontFamily: "Inter_500Medium", fontSize: 11, color: c.ink }}>
-              Aktiv
-            </Text>
-          </View>
-        )}
-      </View>
+            Digitaler Zwilling
+          </Text>
+          {hasConsent && (
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 5,
+                paddingHorizontal: 9,
+                paddingVertical: 3,
+                borderRadius: 999,
+                backgroundColor: c.surfaceSunken,
+              }}
+            >
+              <View style={{ width: 5, height: 5, borderRadius: 999, backgroundColor: c.ink }} />
+              <Text style={{ fontFamily: "Inter_500Medium", fontSize: 11, color: c.ink }}>
+                Aktiv
+              </Text>
+            </View>
+          )}
+          <Pressable
+            onPress={() => { tapFeedback(); setCoachQuestion(""); }}
+            accessibilityRole="button"
+            accessibilityLabel="Zwilling befragen"
+            style={({ pressed }) => ({
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 6,
+              paddingHorizontal: 12,
+              paddingVertical: 8,
+              borderRadius: 999,
+              backgroundColor: c.ink,
+              opacity: pressed ? 0.85 : 1,
+            })}
+          >
+            <Feather name="message-circle" size={13} color={c.surface} />
+            {!headerCompact && (
+              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: c.surface }}>
+                Frag deinen Zwilling
+              </Text>
+            )}
+          </Pressable>
+        </View>
+      </Animated.View>
 
       {!hasConsent ? (
         <ConsentGate onEnable={enableConsent} />
@@ -2464,6 +2790,7 @@ export default function DigitalTwinScreen() {
                 accuracy={accuracy}
                 patternNeg={patternNeg}
                 patterns={patterns}
+                onScrollY={handleScrollY}
               />
             )}
             {tab === "system" && <SystemTab />}

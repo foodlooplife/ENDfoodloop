@@ -1,0 +1,91 @@
+Überarbeite den Screen „Digitaler Zwilling“ in der FoodLoop App grundlegend im modernen Apple-Design. Das aktuelle Design ist bereits schwarz-weiß und clean, soll aber deutlich hochwertiger, ruhiger, emotionaler und nutzerfreundlicher werden.
+
+Wichtig: Der Digitale Zwilling ist das zentrale Hero-Element dieses Screens. Der 3D-Körper soll deutlich größer, hochwertiger und präsenter dargestellt werden. Er soll wie ein lebendes Gesundheitsmodell wirken, nicht wie ein kleines Bild in einer Karte. Der Körper bleibt anatomisch gleich, aber die Darstellung bekommt mehr Tiefe, weiches Licht, subtilen Schatten, eine dezente Glow-Aura und klare Gesundheitszustände. Körperbereiche können je nach Pillar-Zustand leicht markiert werden: Recover kritisch, Move stabil, Fuel stark, Mind beobachten.
+
+Baue den Screen in dieser klaren Story auf:
+
+1. Header:
+- Titel: „Digitaler Zwilling“
+- Button: „Frag deinen Zwilling“
+- Status-Chip: „Aktiv“
+- Der Header soll beim Scrollen kompakter werden und sticky bleiben.
+
+2. Segment Navigation:
+- Tabs: „Übersicht“, „System“, „Timeline“, „Prognose“
+- Keine abgeschnittenen Tabs.
+- Moderner Apple-Style mit Pills, sauberem Spacing und horizontalem Scroll nur falls nötig.
+
+3. Hero Twin Card:
+- Große, hochwertige 3D-Darstellung des digitalen Körpers.
+- Oben in der Card: „Live-Modell aktiv“
+- Direkt unter oder neben dem Modell: heutiger Zustand, z.B. „Überlastet“
+- Subline: „Recovery niedrig · HRV fällt · Schlafschuld steigt“
+- Kleine Metriken als Chips: „HRV ↓“, „Schlafschuld +1h“, „Stress 3.0/5“
+- Interaktion: „ziehen zum Drehen“ als dezenter Hinweis, nicht als großer Button.
+
+4. Top Insight:
+- Direkt unter dem Twin eine starke Card:
+  „Heute zählt nur eins“
+  „30 Minuten früher schlafen“
+  „Möglicher Effekt: +8 Recover Punkte morgen“
+  Button: „Einplanen“
+- Diese Card soll visuell wichtiger sein als alle anderen Cards.
+
+5. Systemstatus:
+- Fasse Recover, Move, Fuel und Mind in einem modernen Systempanel zusammen.
+- Zeige alle vier Pillars mit Score, Status und Mini-Balken:
+  Recover 41 kritisch
+  Move 63 stabil
+  Fuel 76 stark
+  Mind 52 beobachten
+- Die Karten sollen weniger wie einzelne Dashboard-Kacheln wirken und mehr wie ein zusammenhängendes Gesundheitssystem.
+
+6. Loopy Intelligence:
+- Baue eine hochwertige AI-Coach-Card ein:
+  „Loopy hat 6 neue Muster erkannt“
+  „Deine HRV fällt seit 3 Tagen, während deine Trainingslast steigt. Soll ich deinen Plan anpassen?“
+- Buttons:
+  „Plan anpassen“
+  „Warum?“
+  „Ignorieren“
+- Loopy soll wie die Intelligenz hinter dem Digital Twin wirken, nicht wie eine einfache Chatbox.
+
+7. Biologisches Alter:
+- Verschiebe „Biologisches Alter“ weiter nach unten als sekundäre Analysekarte.
+- Wenn Geburtstag fehlt, zeige es elegant als Setup-Task:
+  „Geburtstag ergänzen“
+  „Erhöht die Genauigkeit deines biologischen Alters.“
+- Keine zu großen grauen Boxen.
+
+8. Twin Accuracy:
+- Baue eine kleine Karte ein:
+  „Zwilling-Genauigkeit“
+  Score z.B. 90/100
+  Datenquellen: Check-in, Ernährung, Schlaf, HRV, Wearable
+- Zeige Fortschritt subtil und hochwertig.
+
+Designanforderungen:
+- Apple-inspiriertes Schwarz-Weiß-Design
+- Sehr viel Weißraum
+- Sanfte Schatten
+- Große abgerundete Cards
+- Subtile Glassmorphism-Effekte
+- Klare Typografie
+- Weniger graue Flächen
+- Keine überladenen Screens
+- Jede Card braucht eine klare Aufgabe
+- Top moderne Micro-Animations: Card fade-in, Twin breathing glow, Pillar score transition, sticky header morphing
+- Bottom Navigation darf nicht mit dem Plus Button kollidieren
+- Der Plus Button öffnet ein Quick-Action-Menü mit:
+  Food loggen
+  Training starten
+  Check-in machen
+  Loopy fragen
+  Symptom eintragen
+
+Ziel:
+Der Screen soll sich anfühlen wie ein Premium Apple Health + AI Digital Twin Interface. Der User soll sofort verstehen:
+1. Wie es meinem Körper heute geht
+2. Warum es so ist
+3. Was ich jetzt tun soll
+4. Was Loopy daraus lernt
