@@ -225,7 +225,7 @@ function FeedbackNudgeBanner({ onDismiss }: { onDismiss: () => void }) {
             tapFeedback();
             const url =
               Platform.OS === "android"
-                ? "market://details?id=life.foodloop.app"
+                ? "market://details?id=com.foodloop.life"
                 : "https://apps.apple.com/app/foodloop/id6740302059";
             Linking.openURL(url).catch(() => {
               Linking.openURL("https://foodloop.life");

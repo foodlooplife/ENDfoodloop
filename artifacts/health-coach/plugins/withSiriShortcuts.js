@@ -26,10 +26,10 @@ const fs = require("fs");
 
 // ── Intent identifiers (must match lib/siriIntents.ts) ─────────────────────
 const ACTIVITY_TYPES = [
-  "life.foodloop.app.intent.ScoreQuery",
-  "life.foodloop.app.intent.StartBreathwork",
-  "life.foodloop.app.intent.StartCheckin",
-  "life.foodloop.app.intent.LogFood",
+  "com.foodloop.life.intent.ScoreQuery",
+  "com.foodloop.life.intent.StartBreathwork",
+  "com.foodloop.life.intent.StartCheckin",
+  "com.foodloop.life.intent.LogFood",
 ];
 
 // ── Step 1: Info.plist ──────────────────────────────────────────────────────
@@ -86,10 +86,10 @@ class FoodLoopSiriModule: NSObject {
       // Deep-link URLs — expo-router resolves these via the foodloop:// scheme.
       // Paths match _layout.tsx and lib/siriIntents.ts deepLink values exactly.
       let deepLinks: [String: String] = [
-        "life.foodloop.app.intent.ScoreQuery":     "foodloop:///score-detail",
-        "life.foodloop.app.intent.StartBreathwork": "foodloop:///breathwork",
-        "life.foodloop.app.intent.StartCheckin":   "foodloop:///checkin",
-        "life.foodloop.app.intent.LogFood":        "foodloop:///pillar/fuel?tab=track"
+        "com.foodloop.life.intent.ScoreQuery":     "foodloop:///score-detail",
+        "com.foodloop.life.intent.StartBreathwork": "foodloop:///breathwork",
+        "com.foodloop.life.intent.StartCheckin":   "foodloop:///checkin",
+        "com.foodloop.life.intent.LogFood":        "foodloop:///pillar/fuel?tab=track"
       ]
       if let urlString = deepLinks[activityType],
          let url = URL(string: urlString) {

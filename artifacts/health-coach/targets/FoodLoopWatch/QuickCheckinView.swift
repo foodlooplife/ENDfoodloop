@@ -16,7 +16,7 @@
 import SwiftUI
 import WatchKit
 
-private let APP_GROUP_ID = "group.life.foodloop.app"
+private let APP_GROUP_ID = "group.com.foodloop.life"
 private let PENDING_CHECKIN_KEY = "foodloop_pending_checkin"
 
 struct QuickCheckinView: View {

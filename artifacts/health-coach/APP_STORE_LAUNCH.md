@@ -105,7 +105,7 @@ Fill these into App Store Connect → **My Apps → FoodLoop → App Store → A
 |---|---|---|
 | **Name** | `FoodLoop` | 30 |
 | **Subtitle** | `Dein KI-Gesundheitscoach` | 30 |
-| **Bundle ID** | `life.foodloop.app` | — |
+| **Bundle ID** | `com.foodloop.life` | — |
 | **Primary Category** | Health & Fitness | — |
 | **Secondary Category** | Lifestyle | — |
 | **Content Rating** | 4+ (no objectionable content) | — |

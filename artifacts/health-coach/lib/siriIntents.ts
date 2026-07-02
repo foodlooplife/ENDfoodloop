@@ -35,7 +35,7 @@ export interface SiriIntent {
 export const SIRI_INTENTS: SiriIntent[] = [
   {
     id: "ScoreQuery",
-    activityType: "life.foodloop.app.intent.ScoreQuery",
+    activityType: "com.foodloop.life.intent.ScoreQuery",
     suggestedPhrase: "Wie ist mein Score?",
     title: "Score abfragen",
     subtitle: "Siri nennt deinen aktuellen Biological Score.",
@@ -44,7 +44,7 @@ export const SIRI_INTENTS: SiriIntent[] = [
   },
   {
     id: "StartBreathwork",
-    activityType: "life.foodloop.app.intent.StartBreathwork",
+    activityType: "com.foodloop.life.intent.StartBreathwork",
     suggestedPhrase: "Starte eine Atemübung",
     title: "Atemübung starten",
     subtitle: "Öffnet den Atem-Player direkt.",
@@ -53,7 +53,7 @@ export const SIRI_INTENTS: SiriIntent[] = [
   },
   {
     id: "StartCheckin",
-    activityType: "life.foodloop.app.intent.StartCheckin",
+    activityType: "com.foodloop.life.intent.StartCheckin",
     suggestedPhrase: "Mach meinen Check-in",
     title: "Check-in starten",
     subtitle: "Öffnet den täglichen 15-Sekunden-Check-in.",
@@ -62,7 +62,7 @@ export const SIRI_INTENTS: SiriIntent[] = [
   },
   {
     id: "LogFood",
-    activityType: "life.foodloop.app.intent.LogFood",
+    activityType: "com.foodloop.life.intent.LogFood",
     suggestedPhrase: "Essen loggen",
     title: "Mahlzeit loggen",
     subtitle: "Öffnet den Fuel-Tracker zum schnellen Eintragen.",

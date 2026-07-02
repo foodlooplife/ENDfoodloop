@@ -7,7 +7,7 @@ import {
   withEntitlementsPlist,
 } from "@expo/config-plugins";
 
-const APP_GROUP_ID = "group.life.foodloop.app";
+const APP_GROUP_ID = "group.com.foodloop.life";
 
 export const withAppGroup: ConfigPlugin = (config) => {
   return withEntitlementsPlist(config, (mod) => {

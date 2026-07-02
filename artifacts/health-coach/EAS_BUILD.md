@@ -10,7 +10,7 @@ For Privacy Labels, Store Metadata, Screenshot Plan and the Pre-Submission Check
 ## What is already automated
 
 - `eas.json` — `development` / `preview` / `production` build profiles, with the right
-  `bundleIdentifier` (`life.foodloop.app`), `android.package`, and the iOS submit block.
+  `bundleIdentifier` (`com.foodloop.life`), `android.package`, and the iOS submit block.
 - `app.json` — HealthKit entitlement, Health Connect permissions, usage strings, encryption
   exemption (`ITSAppUsesNonExemptEncryption: false`).
 - GitHub Actions workflow (`.github/workflows/eas-preview-build.yml`) — full pipeline on
@@ -168,7 +168,7 @@ FoodLoop supports four Siri shortcuts: **Score abfragen**, **Atemübung starten*
 ### What the plugin does
 
 1. **`Info.plist`** — adds `NSUserActivityTypes` with the four activity type
-   identifiers (`life.foodloop.app.intent.*`).
+   identifiers (`com.foodloop.life.intent.*`).
 2. **Entitlements** — adds `com.apple.developer.siri = true`.
 3. **Swift helper** (`FoodLoopSiriModule.swift` + Objective-C bridge) — a
    lightweight React Native native module that donates `NSUserActivity` objects
@@ -345,13 +345,13 @@ FoodLoopContext (score changes)
                 │  (no-op on Android/web/Expo Go)
                 │
                 └──▶ WidgetBridgeModule.swift (native iOS)
-                       ├── UserDefaults(suiteName: "group.life.foodloop.app")
+                       ├── UserDefaults(suiteName: "group.com.foodloop.life")
                        │     writes JSON snapshot
                        └── WidgetCenter.shared.reloadAllTimelines()
                              triggers immediate widget refresh
 
 WidgetKit Extension (targets/FoodLoopWidget/)
-  └── reads UserDefaults("group.life.foodloop.app") every 30 min or on reload
+  └── reads UserDefaults("group.com.foodloop.life") every 30 min or on reload
       shows: small/medium Home Screen widgets + Lock Screen variants
 
 watchOS App (targets/FoodLoopWatch/)
@@ -372,7 +372,7 @@ All source files:
 | `targets/FoodLoopWatch/ContentView.swift` | Watch main view (score + pillar + action) |
 | `targets/FoodLoopWatch/ComplicationController.swift` | All CLKComplicationFamily variants |
 | `plugins/withFoodLoopWidgets.ts` | Master Expo Config Plugin (orchestrates all sub-plugins) |
-| `plugins/withAppGroup.ts` | Adds `group.life.foodloop.app` entitlement to main app |
+| `plugins/withAppGroup.ts` | Adds `group.com.foodloop.life` entitlement to main app |
 | `plugins/withWidgetExtension.ts` | Adds WidgetKit Xcode target |
 | `plugins/withWatchExtension.ts` | Adds watchOS Xcode target |
 | `plugins/withWidgetBridgeModule.ts` | Adds WidgetBridgeModule.swift to main app target |
@@ -383,10 +383,10 @@ Before the widget and Watch extensions can be code-signed and installed, you nee
 
 1. **App Group registered** in Apple Developer Portal:
    - Log in at <https://developer.apple.com/> → Identifiers → App Groups
-   - Create `group.life.foodloop.app` if it does not exist
-   - Enable it on the main app identifier (`life.foodloop.app`), the widget identifier
-     (`life.foodloop.app.widget`), and the Watch app identifier
-     (`life.foodloop.app.watchkitapp`)
+   - Create `group.com.foodloop.life` if it does not exist
+   - Enable it on the main app identifier (`com.foodloop.life`), the widget identifier
+     (`com.foodloop.life.widget`), and the Watch app identifier
+     (`com.foodloop.life.watchkitapp`)
 
 2. **Provisioning profiles** — EAS regenerates them automatically on build if you
    use managed credentials (`eas credentials -p ios`). Make sure the App Group
@@ -468,12 +468,12 @@ native write/reload path, not in JS. Check, in order:
    the whole native chain (App Group, widget, Watch, bridge) is never applied.
 3. **App Group entitlement present on the main app target?** Without it
    `UserDefaults(suiteName:)` returns `nil`. The native module now logs
-   `App Group … unavailable` via `os_log` (subsystem `life.foodloop.app`,
+   `App Group … unavailable` via `os_log` (subsystem `com.foodloop.life`,
    category `WidgetBridge`) and rejects the JS promise — visible in **Console.app
    / device logs even in Release builds**. Open Console.app, filter on
    `WidgetBridge`, and trigger a check-in.
 4. **Widget extension reading the same suite + key?** `targets/FoodLoopWidget`
-   must read `UserDefaults(suiteName: "group.life.foodloop.app")` /
+   must read `UserDefaults(suiteName: "group.com.foodloop.life")` /
    `foodloop_widget_snapshot` — the exact pair the bridge writes.
 
 The native `writeSnapshot` no longer swallows errors: App Group failure and JSON

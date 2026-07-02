@@ -19,7 +19,7 @@ import * as path from "path";
 
 const WATCH_TARGET_NAME = "FoodLoopWatch";
 const WATCH_BUNDLE_ID_SUFFIX = ".watchkitapp";
-const APP_GROUP_ID = "group.life.foodloop.app";
+const APP_GROUP_ID = "group.com.foodloop.life";
 const WATCH_SOURCES_DIR = path.resolve(__dirname, "../targets/FoodLoopWatch");
 
 const WATCH_SOURCE_FILES = [
@@ -43,7 +43,7 @@ const withCopyWatchSources: ConfigPlugin = (config) =>
     (mod) => {
       const iosDir = mod.modRequest.platformProjectRoot;
       const targetDir = path.join(iosDir, WATCH_TARGET_NAME);
-      const appBundleId = mod.ios?.bundleIdentifier ?? "life.foodloop.app";
+      const appBundleId = mod.ios?.bundleIdentifier ?? "com.foodloop.life";
 
       if (!fs.existsSync(targetDir)) {
         fs.mkdirSync(targetDir, { recursive: true });
@@ -156,7 +156,7 @@ const withWatchXcodeTarget: ConfigPlugin = (config) => config;
 const _withWatchXcodeTargetImpl: ConfigPlugin = (config) =>
   withXcodeProject(config, (mod) => {
     const xcodeProject = mod.modResults;
-    const appBundleId = mod.ios?.bundleIdentifier ?? "life.foodloop.app";
+    const appBundleId = mod.ios?.bundleIdentifier ?? "com.foodloop.life";
     const watchBundleId = `${appBundleId}${WATCH_BUNDLE_ID_SUFFIX}`;
 
     // Idempotency check

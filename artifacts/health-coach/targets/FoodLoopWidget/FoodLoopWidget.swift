@@ -8,7 +8,7 @@ import SwiftUI
 
 // MARK: - Shared snapshot model (mirrors lib/widgetSnapshot.ts)
 
-private let appGroupID = "group.life.foodloop.app"
+private let appGroupID = "group.com.foodloop.life"
 private let snapshotKey = "foodloop_widget_snapshot"
 
 struct WidgetSnapshot: Codable {

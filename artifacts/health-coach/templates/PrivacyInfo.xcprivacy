@@ -30,7 +30,7 @@
       Used by:
         • Expo AsyncStorage — user preferences and app state (local persistence)
         • WidgetBridge native module — writes score snapshot to the shared App Group
-          UserDefaults suite (group.life.foodloop.app) so WidgetKit and watchOS can read it
+          UserDefaults suite (group.com.foodloop.life) so WidgetKit and watchOS can read it
       Reason CA92.1: Accessed for app-defined user preferences / app group data container
     -->
     <dict>

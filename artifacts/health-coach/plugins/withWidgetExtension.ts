@@ -15,7 +15,7 @@ import * as path from "path";
 
 const WIDGET_TARGET_NAME = "FoodLoopWidget";
 const WIDGET_BUNDLE_ID_SUFFIX = ".widget";
-const APP_GROUP_ID = "group.life.foodloop.app";
+const APP_GROUP_ID = "group.com.foodloop.life";
 const WIDGET_SOURCES_DIR = path.resolve(__dirname, "../targets/FoodLoopWidget");
 
 const WIDGET_SOURCE_FILES = [
@@ -113,7 +113,7 @@ const withWidgetXcodeTarget: ConfigPlugin = (config) => config;
 const _withWidgetXcodeTargetImpl: ConfigPlugin = (config) =>
   withXcodeProject(config, (mod) => {
     const xcodeProject = mod.modResults;
-    const appBundleId = mod.ios?.bundleIdentifier ?? "life.foodloop.app";
+    const appBundleId = mod.ios?.bundleIdentifier ?? "com.foodloop.life";
     const widgetBundleId = `${appBundleId}${WIDGET_BUNDLE_ID_SUFFIX}`;
 
     // Check if target already exists to make the plugin idempotent
