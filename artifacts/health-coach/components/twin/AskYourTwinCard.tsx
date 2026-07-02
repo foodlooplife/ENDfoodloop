@@ -23,46 +23,8 @@ import Animated, { FadeIn, useReducedMotion } from "react-native-reanimated";
 import { tapFeedback } from "@/components/ui";
 import { COACH_NAME } from "@/constants/coach";
 import { useColors } from "@/hooks/useColors";
+import { buildQuickQuestions } from "@/lib/askYourTwinQuestions";
 import type { PillarKey } from "@/lib/types";
-
-// ── Quick questions ────────────────────────────────────────────────────────
-// Loopy-specific learning questions always included
-const LOOPY_Q = [
-  "Was hast du über mich gelernt?",
-  "Wie genau ist mein Twin?",
-  "Was fehlt noch?",
-  "Warum ist die Empfehlung heute besser?",
-];
-
-const BASE_Q = [
-  "Warum ist mein Score so?",
-  "Was sollte ich heute tun?",
-  "Was sollte ich heute vermeiden?",
-  "Wie verbessere ich morgen meinen Score?",
-];
-
-const PILLAR_Q: Record<PillarKey, string[]> = {
-  recover: [
-    "Wie kann ich meinen Score jetzt verbessern?",
-    "Sollte ich heute trainieren?",
-    "Erkläre meine Erholung",
-  ],
-  move: [
-    "Wie kann ich meinen Score jetzt verbessern?",
-    "Wie ist meine Belastung?",
-    "Kann ich heute intensiv trainieren?",
-  ],
-  fuel: [
-    "Wie kann ich meinen Score jetzt verbessern?",
-    "Was sollte ich heute essen?",
-    "Erkläre meinen Fuel-Score",
-  ],
-  mind: [
-    "Wie kann ich meinen Score jetzt verbessern?",
-    "Wie ist mein Stresslevel?",
-    "Wie verbessere ich meinen Schlaf?",
-  ],
-};
 
 function buildTagline(statusKey: string, lp: PillarKey): string {
   if (statusKey === "Overloaded")
@@ -94,18 +56,9 @@ export function AskYourTwinCard({
   const [input, setInput] = useState("");
   const reduced = useReducedMotion();
 
-  // Blend: 2 Loopy-specific questions + base + pillar-specific, deduplicated, max 7.
-  // Every pillar now leads with the "jetzt"-question, which supersedes the
-  // generic "morgen"-base question so all pillar chips fit within the cap.
-  const baseQ = BASE_Q.filter((q) => q !== "Wie verbessere ich morgen meinen Score?");
-  const questions = [
-    ...LOOPY_Q.slice(0, 2),
-    ...baseQ,
-    ...PILLAR_Q[limitingPillar],
-    ...LOOPY_Q.slice(2),
-  ]
-    .filter((v, i, a) => a.indexOf(v) === i)
-    .slice(0, 7);
+  // Blend: 2 Loopy-specific questions + base + pillar-specific, deduplicated,
+  // max 7. Composition lives in lib/askYourTwinQuestions.ts (pure, tested).
+  const questions = buildQuickQuestions(limitingPillar);
 
   const tagline = buildTagline(statusKey, limitingPillar);
   const canSend = input.trim().length > 0;
