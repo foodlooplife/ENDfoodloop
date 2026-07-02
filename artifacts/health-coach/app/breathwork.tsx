@@ -17,8 +17,18 @@ import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { usePaywallTriggers } from "@/hooks/usePaywallTriggers";
 import { BREATHWORK_PATTERNS, breathDurationPresets } from "@/lib/pillarEngines";
+import {
+  CLOSE_DIALOG_BUTTONS,
+  applyCloseAction,
+  breathworkCompletionPayload,
+  claimSave,
+  closeDialogCopy,
+  doneSummary,
+  shouldConfirmClose,
+  type BreathStage,
+} from "@/lib/breathworkSession";
 
-type Stage = "setup" | "running" | "done";
+type Stage = BreathStage;
 type Prog = { phaseIdx: number; secLeft: number; cycle: number };
 
 const FEEDBACK = [
@@ -129,14 +139,12 @@ export default function BreathworkScreen() {
     setStage("done");
   };
 
+  const savedRef = React.useRef(false);
   const save = () => {
     tapFeedback();
-    completeProtocol({
-      protocolId: `breath-${patternId}`,
-      pillar: "mind",
-      title: `${pattern.name} · ${pattern.subtitle}`,
-      effect: { breathworkDone: true },
-    });
+    // Guard: a double-tap on "Speichern" must never track the session twice.
+    if (!claimSave(savedRef)) return;
+    completeProtocol(breathworkCompletionPayload(patternId, pattern));
     if (shouldShowPaywallTrigger("protocol_complete")) {
       markPaywallShown("protocol_complete");
       setShowUpgradeSheet(true);
@@ -145,27 +153,29 @@ export default function BreathworkScreen() {
     }
   };
 
-  const minutesDone = Math.max(
-    1,
-    Math.round((prog.cycle * pattern.cycleSeconds) / 60),
-  );
-
   const onClosePress = () => {
     tapFeedback();
-    if (stage !== "running") {
+    // Only a running session needs a confirmation; setup/done close directly.
+    if (!shouldConfirmClose(stage)) {
       router.back();
       return;
     }
     // Pause the session while the user decides.
     setRunning(false);
+    const copy = closeDialogCopy(prog.cycle);
     Alert.alert(
-      "Session beenden?",
-      `Du hast ${prog.cycle} ${prog.cycle === 1 ? "Runde" : "Runden"} abgeschlossen.`,
-      [
-        { text: "Fortsetzen", style: "cancel", onPress: () => setRunning(true) },
-        { text: "Abbrechen", style: "destructive", onPress: () => router.back() },
-        { text: "Abschließen", onPress: finishEarly },
-      ],
+      copy.title,
+      copy.message,
+      CLOSE_DIALOG_BUTTONS.map((b) => ({
+        text: b.text,
+        style: b.style,
+        onPress: () =>
+          applyCloseAction(b.action, {
+            resume: () => setRunning(true),
+            back: () => router.back(),
+            finishEarly,
+          }),
+      })),
     );
   };
 
@@ -346,9 +356,7 @@ export default function BreathworkScreen() {
               <Feather name="check-circle" size={28} color={c.ink} />
               <Text style={[styles.bigTitle, { color: c.ink, marginTop: 10 }]}>Geschafft</Text>
               <Text style={[styles.body, { color: c.secondary }]}>
-                {prog.cycle} {prog.cycle === 1 ? "Runde" : "Runden"} {pattern.name} · ca.{" "}
-                {minutesDone} Min. Das stärkt deine Atem-Routine und fließt heute in deinen
-                Mind-Score.
+                {doneSummary(prog.cycle, pattern)}
               </Text>
             </View>
 
