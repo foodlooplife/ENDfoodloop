@@ -4,10 +4,16 @@ import { test } from "node:test";
 import type { ConnectStatItem, DayMetrics, PillarKey, ScoreResult } from "@/lib/types";
 import {
   SHARE_PILLAR_LABEL,
+  buildChallengeShareCardPayload,
   buildPillarSharePayload,
+  buildRunShareCardPayload,
   buildScoreSharePayload,
   buildShareCardPayload,
+  buildStreakShareCardPayload,
+  shareCardText,
   shareTagline,
+  shareTaglineOptions,
+  type ShareCardPayload,
   type ShareCardPillar,
 } from "@/lib/shareStats";
 
@@ -443,4 +449,302 @@ test("buildPillarSharePayload: deterministic for identical inputs", () => {
       buildPillarSharePayload(pk, score, today),
     );
   }
+});
+
+// ---------------------------------------------------------------------------
+// buildChallengeShareCardPayload
+// ---------------------------------------------------------------------------
+
+test("buildChallengeShareCardPayload: progress is rounded and clamped to 0–100", () => {
+  const base = {
+    title: "21 Tage Protein-Fokus",
+    pillar: "fuel" as PillarKey,
+    daysLogged: 13,
+    targetDays: 21,
+    remainingDays: 8,
+  };
+
+  assert.equal(buildChallengeShareCardPayload({ ...base, progress: 61.9 }).heroValue, "62");
+  assert.equal(buildChallengeShareCardPayload({ ...base, progress: 61.4 }).heroValue, "61");
+  assert.equal(buildChallengeShareCardPayload({ ...base, progress: -12 }).heroValue, "0");
+  assert.equal(buildChallengeShareCardPayload({ ...base, progress: 140 }).heroValue, "100");
+  assert.equal(buildChallengeShareCardPayload({ ...base, progress: 0 }).heroValue, "0");
+  assert.equal(buildChallengeShareCardPayload({ ...base, progress: 100 }).heroValue, "100");
+  // 99.6 rounds to 100 but must not exceed the clamp.
+  assert.equal(buildChallengeShareCardPayload({ ...base, progress: 99.6 }).heroValue, "100");
+});
+
+test("buildChallengeShareCardPayload: title as tagline, % unit, X/Y-Tage and pillar stats", () => {
+  const card = buildChallengeShareCardPayload({
+    title: "21 Tage Protein-Fokus",
+    pillar: "fuel",
+    progress: 61.9,
+    daysLogged: 13,
+    targetDays: 21,
+    remainingDays: 8,
+  });
+
+  assert.equal(card.pillar, "fuel");
+  assert.equal(card.pillarLabel, "CHALLENGE");
+  assert.equal(card.heroUnit, "%");
+  assert.equal(card.tagline, "21 Tage Protein-Fokus");
+  assert.equal(card.stats.length, 3);
+  assert.deepEqual(card.stats[0], {
+    label: "Tage geschafft",
+    value: "13/21",
+    icon: "check-circle",
+  });
+  assert.deepEqual(card.stats[2], { label: "Säule", value: "Fuel", icon: "coffee" });
+});
+
+test("buildChallengeShareCardPayload: remaining days singular/plural (Tag/Tage)", () => {
+  const base = {
+    title: "7 Tage Mobility",
+    pillar: "move" as PillarKey,
+    progress: 85,
+    daysLogged: 6,
+    targetDays: 7,
+  };
+
+  const one = buildChallengeShareCardPayload({ ...base, remainingDays: 1 });
+  assert.deepEqual(one.stats[1], { label: "Verbleibend", value: "1 Tag", icon: "clock" });
+
+  const many = buildChallengeShareCardPayload({ ...base, remainingDays: 2 });
+  assert.equal(many.stats[1].value, "2 Tage");
+
+  const zero = buildChallengeShareCardPayload({ ...base, remainingDays: 0 });
+  assert.equal(zero.stats[1].value, "0 Tage");
+});
+
+test("buildChallengeShareCardPayload: pillar stat label/icon per pillar", () => {
+  const base = {
+    title: "Challenge",
+    progress: 50,
+    daysLogged: 5,
+    targetDays: 10,
+    remainingDays: 5,
+  };
+  const expected: Record<PillarKey, [string, string]> = {
+    recover: ["Recover", "moon"],
+    move: ["Move", "zap"],
+    fuel: ["Fuel", "coffee"],
+    mind: ["Mind", "wind"],
+  };
+  for (const pk of Object.keys(expected) as PillarKey[]) {
+    const card = buildChallengeShareCardPayload({ ...base, pillar: pk });
+    assert.equal(card.stats[2].value, expected[pk][0], `${pk}: pillar label`);
+    assert.equal(card.stats[2].icon, expected[pk][1], `${pk}: pillar icon`);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// buildRunShareCardPayload
+// ---------------------------------------------------------------------------
+
+function makeRunStats(): ConnectStatItem[] {
+  return [
+    { label: "Distanz", value: "5,00 km", icon: "map" },
+    { label: "Dauer", value: "28 min", icon: "clock" },
+    { label: "Pace", value: "5:36 /km", icon: "trending-up" },
+    { label: "Puls", value: "152 bpm", icon: "heart" },
+  ];
+}
+
+test("buildRunShareCardPayload: km hero uses German decimal comma with two decimals", () => {
+  assert.equal(buildRunShareCardPayload(5, 70, makeRunStats()).heroValue, "5,00");
+  assert.equal(buildRunShareCardPayload(10.256, 70, makeRunStats()).heroValue, "10,26");
+  assert.equal(buildRunShareCardPayload(0.5, 70, makeRunStats()).heroValue, "0,50");
+  assert.equal(buildRunShareCardPayload(0, 70, makeRunStats()).heroValue, "0,00");
+  assert.equal(buildRunShareCardPayload(21.0975, 70, makeRunStats()).heroValue, "21,10");
+});
+
+test("buildRunShareCardPayload: LAUF label, km unit, move tagline, max three stats", () => {
+  const stats = makeRunStats();
+  const card = buildRunShareCardPayload(5, 88, stats);
+
+  assert.equal(card.pillar, "move");
+  assert.equal(card.pillarLabel, "LAUF");
+  assert.equal(card.heroUnit, "km");
+  assert.equal(card.tagline, shareTagline("move", 88));
+  assert.equal(card.stats.length, 3);
+  assert.deepEqual(
+    card.stats.map((s) => s.label),
+    ["Distanz", "Dauer", "Pace"],
+  );
+  // Original stats array untouched; fewer stats are safe.
+  assert.equal(stats.length, 4);
+  assert.equal(buildRunShareCardPayload(5, 88, stats.slice(0, 2)).stats.length, 2);
+  assert.deepEqual(buildRunShareCardPayload(5, 88, []).stats, []);
+});
+
+test("buildRunShareCardPayload: move score is rounded before the tagline band", () => {
+  // 84.6 rounds to 85 → top band; 84.4 rounds to 84 → band below.
+  const top = buildRunShareCardPayload(3, 84.6, makeRunStats());
+  const below = buildRunShareCardPayload(3, 84.4, makeRunStats());
+  assert.equal(top.tagline, shareTagline("move", 85));
+  assert.equal(below.tagline, shareTagline("move", 84));
+  assert.notEqual(top.tagline, below.tagline);
+});
+
+// ---------------------------------------------------------------------------
+// buildStreakShareCardPayload
+// ---------------------------------------------------------------------------
+
+test("buildStreakShareCardPayload: hero unit is Tag for 1 and Tage otherwise", () => {
+  const score = makeScoreResult();
+
+  const one = buildStreakShareCardPayload(1, score);
+  assert.equal(one.heroValue, "1");
+  assert.equal(one.heroUnit, "Tag");
+
+  const many = buildStreakShareCardPayload(14, score);
+  assert.equal(many.heroValue, "14");
+  assert.equal(many.heroUnit, "Tage");
+
+  assert.equal(buildStreakShareCardPayload(0, score).heroUnit, "Tage");
+});
+
+test("buildStreakShareCardPayload: strongest pillar wins the second stat", () => {
+  const score = makeScoreResult({ recover: 55, move: 62, fuel: 91, mind: 48 }, 68);
+  const card = buildStreakShareCardPayload(7, score);
+
+  assert.equal(card.pillar, "score");
+  assert.equal(card.pillarLabel, "TAGE-SERIE");
+  assert.equal(card.tagline, shareTagline("score", 68));
+  assert.deepEqual(card.stats[0], { label: "Biological Score", value: "68", icon: "activity" });
+  assert.deepEqual(card.stats[1], {
+    label: "Stärkste Säule · Fuel",
+    value: "91",
+    icon: "coffee",
+  });
+  assert.deepEqual(card.stats[2], { label: "Status", value: "Strong", icon: "trending-up" });
+});
+
+test("buildStreakShareCardPayload: tie on top pillar keeps the earlier pillar in key order", () => {
+  // recover and mind tie at 80 — reduce keeps the first (recover), since only
+  // a strictly greater score replaces the current best.
+  const tied = makeScoreResult({ recover: 80, move: 70, fuel: 60, mind: 80 });
+  const card = buildStreakShareCardPayload(3, tied);
+  assert.equal(card.stats[1].label, "Stärkste Säule · Recover");
+  assert.equal(card.stats[1].icon, "moon");
+
+  // All equal → still the first key (recover).
+  const flat = makeScoreResult({ recover: 66, move: 66, fuel: 66, mind: 66 });
+  assert.equal(buildStreakShareCardPayload(3, flat).stats[1].label, "Stärkste Säule · Recover");
+
+  // Later pillar strictly greater → it wins.
+  const mindTop = makeScoreResult({ recover: 80, move: 70, fuel: 60, mind: 80.1 });
+  assert.equal(buildStreakShareCardPayload(3, mindTop).stats[1].label, "Stärkste Säule · Mind");
+});
+
+test("buildStreakShareCardPayload: total and pillar values are rounded", () => {
+  const score = makeScoreResult({ recover: 70.6, move: 60, fuel: 50, mind: 40 }, 72.4);
+  const card = buildStreakShareCardPayload(5, score);
+  assert.equal(card.stats[0].value, "72");
+  assert.equal(card.stats[1].value, "71");
+  assert.equal(card.tagline, shareTagline("score", 72));
+});
+
+// ---------------------------------------------------------------------------
+// shareTaglineOptions
+// ---------------------------------------------------------------------------
+
+function makeCard(overrides: Partial<ShareCardPayload> = {}): ShareCardPayload {
+  return {
+    pillar: "move",
+    pillarLabel: "BEWEGUNG",
+    heroValue: "80",
+    heroUnit: "/100",
+    tagline: shareTagline("move", 80),
+    stats: [],
+    ...overrides,
+  };
+}
+
+test("shareTaglineOptions: current tagline first, exactly 3, no duplicates", () => {
+  const card = makeCard();
+  const options = shareTaglineOptions(card);
+
+  assert.equal(options.length, 3);
+  assert.equal(options[0], card.tagline);
+  assert.equal(new Set(options).size, options.length);
+});
+
+test("shareTaglineOptions: custom tagline (challenge title) is kept, never duplicated", () => {
+  const card = makeCard({ tagline: "21 Tage Protein-Fokus" });
+  const options = shareTaglineOptions(card);
+
+  assert.equal(options.length, 3);
+  assert.equal(options[0], "21 Tage Protein-Fokus");
+  assert.equal(new Set(options).size, 3);
+});
+
+test("shareTaglineOptions: dedupe holds for every pillar and band", () => {
+  for (const pillar of PILLARS) {
+    for (const value of [0, 50, 70, 85]) {
+      const options = shareTaglineOptions(
+        makeCard({ pillar, tagline: shareTagline(pillar, value) }),
+      );
+      assert.equal(options.length, 3, `${pillar}@${value}: exactly 3 options`);
+      assert.equal(
+        new Set(options).size,
+        3,
+        `${pillar}@${value}: options must be unique`,
+      );
+      assert.equal(options[0], shareTagline(pillar, value));
+    }
+  }
+});
+
+test("shareTaglineOptions: unknown pillar falls back to the score pool", () => {
+  const card = makeCard({
+    pillar: "unknown" as ShareCardPillar,
+    tagline: "Irgendwas",
+  });
+  const options = shareTaglineOptions(card);
+
+  assert.equal(options.length, 3);
+  assert.equal(options[0], "Irgendwas");
+  assert.equal(options[1], shareTagline("score", 0));
+});
+
+test("shareTaglineOptions: deterministic — same card yields the same options", () => {
+  const card = makeCard();
+  assert.deepEqual(shareTaglineOptions(card), shareTaglineOptions(card));
+});
+
+// ---------------------------------------------------------------------------
+// shareCardText
+// ---------------------------------------------------------------------------
+
+test("shareCardText: hero line, tagline, stats line and link in order", () => {
+  const card = makeCard({
+    heroValue: "5,00",
+    heroUnit: "km",
+    pillarLabel: "LAUF",
+    tagline: "Dranbleiben schlägt Motivation.",
+    stats: [
+      { label: "Dauer", value: "28 min", icon: "clock" },
+      { label: "Pace", value: "5:36 /km", icon: "trending-up" },
+    ],
+  });
+
+  const lines = shareCardText(card).split("\n");
+  assert.equal(lines[0], "LAUF 5,00km");
+  assert.equal(lines[1], "Dranbleiben schlägt Motivation.");
+  assert.equal(lines[2], "Dauer: 28 min · Pace: 5:36 /km");
+  assert.equal(lines[3], "");
+  assert.equal(lines[4], "Mein KI-Gesundheitscoach: https://foodloop.life");
+});
+
+test("shareCardText: missing unit and empty stats skip cleanly", () => {
+  const card = makeCard({ heroUnit: undefined, stats: [] });
+  const text = shareCardText(card);
+  const lines = text.split("\n");
+
+  assert.equal(lines[0], "BEWEGUNG 80");
+  assert.ok(!text.includes("undefined"));
+  // No stats line: tagline is directly followed by the blank line before the link.
+  assert.equal(lines[2], "");
+  assert.equal(lines[3], "Mein KI-Gesundheitscoach: https://foodloop.life");
 });
