@@ -48,6 +48,7 @@ import { useConnectStoreContext } from "@/context/ConnectStoreContext";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { buildPillarSharePayload } from "@/lib/shareStats";
+import { buildFuelScoreSummary, FUEL_EXPLAINER_META } from "@/lib/fuelScoreSummary";
 import { QUICK_LOG_DEBOUNCE_MS } from "@/lib/standardMealUtils";
 import { donateSiriActivity } from "@/lib/siriIntents";
 import { externalToFoodLog, photoToFoodLog, scaleExternalFood } from "@/lib/barcodeLog";
@@ -352,47 +353,8 @@ export function FuelDetailScreen({ tabParam, gutParam }: { tabParam?: string; gu
 }
 
 // ── Score-Erklärer: warum der Fuel-Score seinen Wert hat ──
-// Display-Mapping: Metrik-Key → deutscher Name + Gewichtungs-Anteil (%).
-// Die Gewichte sind reine Anzeige (spiegeln die Engine, berechnen nichts).
-const FUEL_EXPLAINER_META: Record<string, { name: string; weightPct: number }> = {
-  protein: { name: "Protein", weightPct: 20 },
-  fiber: { name: "Ballaststoffe", weightPct: 15 },
-  hydration: { name: "Hydration", weightPct: 15 },
-  calorie_consistency: { name: "Kalorienbalance", weightPct: 15 },
-  meal_timing: { name: "Mahlzeit-Timing", weightPct: 15 },
-  micro_supplement: { name: "Supplemente", weightPct: 20 },
-};
-
-// Deterministischer deutscher Zusammenfassungssatz: welche Metriken gut
-// laufen (>= 70) und welche die meisten Punkte kosten (größter Verlust
-// = Gewicht × (100 − Score)).
-function buildFuelScoreSummary(
-  metrics: ScoreResult["pillars"]["fuel"]["metrics"],
-): string {
-  const rows = metrics
-    .filter((m) => FUEL_EXPLAINER_META[m.key])
-    .map((m) => ({
-      name: FUEL_EXPLAINER_META[m.key].name,
-      score: Math.round(m.score),
-      loss: (FUEL_EXPLAINER_META[m.key].weightPct / 100) * (100 - m.score),
-    }));
-  if (!rows.length) return "Noch keine Fuel-Daten für heute.";
-
-  const good = rows.filter((r) => r.score >= 70).map((r) => r.name);
-  const worst = [...rows].sort((a, b) => b.loss - a.loss)[0];
-
-  const goodPart =
-    good.length >= 2
-      ? `${good.slice(0, 2).join(" und ")} laufen gut.`
-      : good.length === 1
-        ? `${good[0]} läuft gut.`
-        : "Heute ist noch keine Metrik im grünen Bereich.";
-
-  if (worst.score >= 70) {
-    return `${goodPart} Kein großer Bremser — Kurs halten.`;
-  }
-  return `${goodPart} ${worst.name} kostet dich heute die meisten Punkte.`;
-}
+// Logik lebt in @/lib/fuelScoreSummary (pure Datei ohne RN-Import, damit
+// `node --import tsx --test` sie ausführen kann).
 
 function FuelScoreExplainer({
   pillar,
