@@ -310,7 +310,7 @@ export function FuelDetailScreen({ tabParam }: { tabParam?: string }) {
             {displayedTab === "insights" && (
               <FuelInsightsTab pillar={pillar} series={fuelSeries} today={today} history={history} score={score} />
             )}
-            {displayedTab === "history" && <FuelVerlaufTab series={fuelSeries} />}
+            {displayedTab === "history" && <FuelVerlaufTab series={fuelSeries} history={history} />}
           </Animated.View>
         </ScrollView>
       </View>
@@ -1435,9 +1435,28 @@ function FuelInsightsTab({
 // ── Verlauf tab ──
 const FUEL_WEEKDAYS = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
 
-function FuelVerlaufTab({ series }: { series: { date: string; score: number }[] }) {
+function FuelVerlaufTab({
+  series,
+  history,
+}: {
+  series: { date: string; score: number }[];
+  history: DayMetrics[];
+}) {
   const c = useColors();
   const rows = [...series].reverse();
+
+  // Supplement adherence over the last 28 days. `history` ends WITH today
+  // (history contract) — no re-append, purely existing DayMetrics data.
+  const suppData = useMemo(() => {
+    const last = history.slice(-28);
+    return last.map((d) => Math.round(Math.max(0, Math.min(1, d.supplementAdherence)) * 100));
+  }, [history]);
+  const suppStats = useMemo(() => {
+    if (!suppData.length) return null;
+    const avg = Math.round(suppData.reduce((s, v) => s + v, 0) / suppData.length);
+    const solid = suppData.filter((v) => v >= 80).length;
+    return { avg, solid, n: suppData.length };
+  }, [suppData]);
   const label = (date: string, i: number) => {
     if (i === 0) return "Heute";
     if (i === 1) return "Gestern";
@@ -1475,6 +1494,20 @@ function FuelVerlaufTab({ series }: { series: { date: string; score: number }[] 
               </View>
             ))}
           </View>
+        </View>
+      </StaggerIn>
+
+      <StaggerIn index={2}>
+        <View style={[fuelStyles.card, shadow.sm, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
+          <Text style={[fuelStyles.paneTitle, { color: c.ink }]}>Supplement-Adhärenz</Text>
+          <Text style={[fuelStyles.paneSub, { color: c.secondary, marginBottom: 14 }]}>
+            {suppStats
+              ? `Wie konsequent du deinen Stack genommen hast — Ø ${suppStats.avg} %, an ${suppStats.solid} von ${suppStats.n} Tagen ≥ 80 %.`
+              : "Noch keine Verlaufsdaten zu deinem Stack."}
+          </Text>
+          {suppData.length > 0 ? (
+            <MetricCorridor data={suppData} unit="%" domain={[0, 100]} />
+          ) : null}
         </View>
       </StaggerIn>
 
