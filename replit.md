@@ -7,6 +7,7 @@ Premium native Expo (iOS) AI Health Super App. Tägliche Gesundheitsmetriken →
 - App-Workflow: `artifacts/health-coach: expo` — **nie** `expo` direkt, immer `restart_workflow`
 - `pnpm --filter @workspace/health-coach run typecheck` — App-Typecheck
 - `pnpm run typecheck` — vollständiger Workspace-Typecheck (baut zuerst die Libs)
+- `pnpm run typecheck:validate` — wie `typecheck`, aber ohne `mockup-sandbox` (bekannter React-19-Typkonflikt); läuft als registrierter Validation-Step `typecheck`
 - API-Server läuft separat: Workflow `artifacts/api-server: API Server` (Port 5000)
 - Native Builds via EAS: `pnpm --filter @workspace/health-coach run build:preview` → Details in `artifacts/health-coach/EAS_BUILD.md`
 

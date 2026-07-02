@@ -34,7 +34,7 @@ args = "billing-tests"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "app-typecheck"
+args = "typecheck"
 
 [[workflows.workflow]]
 name = "consent-privacy-tests"
@@ -81,12 +81,12 @@ args = "pnpm --filter @workspace/health-coach run test && pnpm --filter @workspa
 isValidation = true
 
 [[workflows.workflow]]
-name = "app-typecheck"
+name = "typecheck"
 author = "agent"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "pnpm --filter @workspace/health-coach run typecheck"
+args = "pnpm run typecheck:validate"
 
 [workflows.workflow.metadata]
 isValidation = true
