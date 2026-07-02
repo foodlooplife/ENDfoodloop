@@ -11,13 +11,14 @@ import Animated, {
 } from "react-native-reanimated";
 import { shadow } from "@/components/ui";
 import { useColors } from "@/hooks/useColors";
-import { buildScoreSummary, EXPLAINER_META } from "@/lib/scoreExplainerSummary";
+import { buildScoreSummary, explainerMetricName } from "@/lib/scoreExplainerSummary";
 import type { MetricBreakdown, PillarKey } from "@/lib/types";
 
 const EASE = Easing.bezier(0.25, 0.1, 0.25, 1);
 
 // ── Score-Erklärer: warum ein Säulen-Score seinen Wert hat ──
-// Meta (deutscher Name + Gewichts-Anteil) und Zusammenfassungssatz leben in
+// Gewichte und Namen kommen direkt aus den MetricBreakdowns der Engine
+// (computeScore) — nur bewusste deutsche Namens-Overrides leben in
 // @/lib/scoreExplainerSummary (pure Datei ohne RN-Import, damit
 // `node --import tsx --test` sie ausführen kann).
 
@@ -33,8 +34,6 @@ export function PillarScoreExplainer({
   const c = useColors();
   const reduce = useReducedMotion();
 
-  const meta = EXPLAINER_META[pillarKey];
-  const rows = metrics.filter((m) => meta[m.key]);
   const summary = buildScoreSummary(pillarKey, metrics);
 
   // Sanfte Einblendung — bei reduzierter Bewegung sofort statisch sichtbar.
@@ -67,8 +66,7 @@ export function PillarScoreExplainer({
       <Text style={[st.summary, { color: c.secondary }]}>{summary}</Text>
 
       <View style={{ marginTop: 14, gap: 12 }}>
-        {rows.map((m) => {
-          const info = meta[m.key];
+        {metrics.map((m) => {
           const rounded = Math.round(m.score);
           const ok = rounded >= 70;
           const width = Math.max(0, Math.min(100, rounded));
@@ -81,11 +79,11 @@ export function PillarScoreExplainer({
                   color={ok ? c.g1 : c.g4}
                 />
                 <Text style={[st.name, { color: c.ink }]} numberOfLines={1}>
-                  {info.name}
+                  {explainerMetricName(m)}
                 </Text>
                 <Text style={[st.value, { color: c.ink }]}>{rounded}</Text>
                 <Text style={[st.weight, { color: c.tertiary }]}>
-                  ×{info.weightPct} %
+                  ×{Math.round(m.weight * 100)} %
                 </Text>
               </View>
               <View style={[st.track, { backgroundColor: c.surfaceSunken }]}>

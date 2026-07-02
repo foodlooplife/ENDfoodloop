@@ -1,14 +1,54 @@
 import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
 import { computeScore, type DayMetrics } from "./scoreEngine";
-import {
-  buildFuelScoreSummary,
-  FUEL_EXPLAINER_META,
-  type FuelSummaryMetric,
-} from "./fuelScoreSummary";
+import { buildFuelScoreSummary, type FuelSummaryMetric } from "./fuelScoreSummary";
+
+// Die Anzeige speist sich direkt aus den MetricBreakdowns der Engine —
+// die Tests bauen ihre Szenarien deshalb aus echten Engine-Metriken
+// (Label + Gewicht aus computeScore) und setzen nur den Score.
+const engineDay: DayMetrics = {
+  date: "2026-07-01",
+  hrv: 60,
+  restingHR: 55,
+  sleepDuration: 450,
+  sleepEfficiency: 90,
+  sleepConsistency: 80,
+  subjectiveRecovery: 4,
+  steps: 8000,
+  activeMinutes: 40,
+  trainingLoad: 60,
+  mobilityMinutes: 10,
+  soreness: 2,
+  goalAdherence: 80,
+  protein: 120,
+  proteinTarget: 130,
+  fiber: 30,
+  hydration: 2.5,
+  calories: 2200,
+  calorieTarget: 2300,
+  mealTimingScore: 80,
+  supplementAdherence: 1,
+  stress: 2,
+  mood: 4,
+  focus: 4,
+  breathworkDone: true,
+};
+
+const engineFuelMetrics = computeScore(engineDay, []).pillars.fuel.metrics;
+
+function engineMetric(key: string, score: number): FuelSummaryMetric {
+  const m = engineFuelMetrics.find((e) => e.key === key);
+  assert.ok(m, `Fuel-Metrik "${key}" existiert nicht in der Engine`);
+  return { key: m.key, label: m.label, weight: m.weight, score };
+}
 
 function allMetricsAt(score: number): FuelSummaryMetric[] {
-  return Object.keys(FUEL_EXPLAINER_META).map((key) => ({ key, score }));
+  return engineFuelMetrics.map((m) => ({
+    key: m.key,
+    label: m.label,
+    weight: m.weight,
+    score,
+  }));
 }
 
 describe("buildFuelScoreSummary", () => {
@@ -29,10 +69,10 @@ describe("buildFuelScoreSummary", () => {
     // hydration (15%): Verlust 0.15 × (100 − 40) = 9 ← größter Verlust
     // fiber (15%): Verlust 0.15 × (100 − 90) = 1.5
     const metrics: FuelSummaryMetric[] = [
-      { key: "protein", score: 60 },
-      { key: "hydration", score: 40 },
-      { key: "fiber", score: 90 },
-      { key: "meal_timing", score: 95 },
+      engineMetric("protein", 60),
+      engineMetric("hydration", 40),
+      engineMetric("fiber", 90),
+      engineMetric("meal_timing", 95),
     ];
     const s = buildFuelScoreSummary(metrics);
     assert.ok(
@@ -46,8 +86,8 @@ describe("buildFuelScoreSummary", () => {
   it("bevorzugt bei gleichem Score die höher gewichtete Metrik als Bremser", () => {
     // Gleicher Score 50: protein (20%) verliert 10, fiber (15%) verliert 7.5.
     const metrics: FuelSummaryMetric[] = [
-      { key: "fiber", score: 50 },
-      { key: "protein", score: 50 },
+      engineMetric("fiber", 50),
+      engineMetric("protein", 50),
     ];
     const s = buildFuelScoreSummary(metrics);
     assert.ok(s.includes("Protein kostet dich heute die meisten Punkte."));
@@ -61,8 +101,8 @@ describe("buildFuelScoreSummary", () => {
 
   it("nennt eine einzelne gute Metrik im Singular", () => {
     const metrics: FuelSummaryMetric[] = [
-      { key: "protein", score: 80 },
-      { key: "hydration", score: 30 },
+      engineMetric("protein", 80),
+      engineMetric("hydration", 30),
     ];
     const s = buildFuelScoreSummary(metrics);
     assert.ok(s.startsWith("Protein läuft gut."));
@@ -73,80 +113,23 @@ describe("buildFuelScoreSummary", () => {
     assert.equal(buildFuelScoreSummary([]), "Noch keine Fuel-Daten für heute.");
   });
 
-  it("ignoriert unbekannte Metrik-Keys und liefert bei nur unbekannten den Platzhaltersatz", () => {
-    const onlyUnknown: FuelSummaryMetric[] = [{ key: "unbekannt", score: 10 }];
-    assert.equal(buildFuelScoreSummary(onlyUnknown), "Noch keine Fuel-Daten für heute.");
-
-    const mixed: FuelSummaryMetric[] = [
-      { key: "unbekannt", score: 0 },
-      { key: "protein", score: 90 },
-    ];
-    const s = buildFuelScoreSummary(mixed);
-    assert.match(s, /Kein großer Bremser — Kurs halten\.$/);
-  });
-
   it("rundet Scores für die 70er-Schwelle (69.6 zählt als 70)", () => {
-    const s = buildFuelScoreSummary([{ key: "protein", score: 69.6 }]);
+    const s = buildFuelScoreSummary([engineMetric("protein", 69.6)]);
     assert.ok(s.startsWith("Protein läuft gut."));
     assert.match(s, /Kein großer Bremser/);
   });
-});
 
-// ── Regression: Anzeige-Gewichte dürfen nie still von der Engine abweichen ──
-// FUEL_EXPLAINER_META ist reine Anzeige; die Wahrheit sind die weights in
-// @workspace/score-engine (buildFuel). Dieser Test rechnet die Engine einmal
-// durch und vergleicht Key-Menge und Gewichte 1:1 mit der Anzeige.
-describe("FUEL_EXPLAINER_META spiegelt die Engine-Gewichte", () => {
-  const day: DayMetrics = {
-    date: "2026-07-01",
-    hrv: 60,
-    restingHR: 55,
-    sleepDuration: 450,
-    sleepEfficiency: 90,
-    sleepConsistency: 80,
-    subjectiveRecovery: 4,
-    steps: 8000,
-    activeMinutes: 40,
-    trainingLoad: 60,
-    mobilityMinutes: 10,
-    soreness: 2,
-    goalAdherence: 80,
-    protein: 120,
-    proteinTarget: 130,
-    fiber: 30,
-    hydration: 2.5,
-    calories: 2200,
-    calorieTarget: 2300,
-    mealTimingScore: 80,
-    supplementAdherence: 1,
-    stress: 2,
-    mood: 4,
-    focus: 4,
-    breathworkDone: true,
-  };
-
-  const engineFuelMetrics = computeScore(day, []).pillars.fuel.metrics;
-
-  it("Engine und META haben exakt dieselben Fuel-Metrik-Keys", () => {
-    const engineKeys = engineFuelMetrics.map((m) => m.key).sort();
-    const metaKeys = Object.keys(FUEL_EXPLAINER_META).sort();
-    assert.deepEqual(
-      metaKeys,
-      engineKeys,
-      "FUEL_EXPLAINER_META muss genau die Fuel-Metriken der Score-Engine enthalten (keine fehlenden/überzähligen Keys)",
-    );
-  });
-
-  it("jedes Anzeige-Gewicht entspricht exakt dem Engine-Gewicht", () => {
-    for (const m of engineFuelMetrics) {
-      const meta = FUEL_EXPLAINER_META[m.key];
-      assert.ok(meta, `Fuel-Metrik "${m.key}" fehlt in FUEL_EXPLAINER_META`);
-      assert.equal(
-        meta.weightPct,
-        Math.round(m.weight * 100),
-        `Anzeige-Gewicht für "${m.key}" (${meta.weightPct}%) weicht vom Engine-Gewicht (${Math.round(m.weight * 100)}%) ab — FUEL_EXPLAINER_META in scoreExplainerSummary.ts nachziehen`,
-      );
-    }
+  it("nutzt die deutschen Namens-Overrides statt der Engine-Labels", () => {
+    // Engine-Label "Meal Timing" → Anzeige "Mahlzeit-Timing";
+    // "Mikro & Supplements" → "Supplemente"; "Kalorien-Konstanz" → "Kalorienbalance".
+    const s = buildFuelScoreSummary([
+      engineMetric("meal_timing", 90),
+      engineMetric("micro_supplement", 80),
+      engineMetric("calorie_consistency", 30),
+    ]);
+    assert.ok(s.includes("Mahlzeit-Timing und Supplemente laufen gut."));
+    assert.ok(s.includes("Kalorienbalance kostet dich heute die meisten Punkte."));
+    assert.ok(!s.includes("Meal Timing"), `Engine-Label sichtbar: ${s}`);
   });
 
   it("die Engine-Gewichte summieren sich auf 100 % (Anzeige-Annahme)", () => {
