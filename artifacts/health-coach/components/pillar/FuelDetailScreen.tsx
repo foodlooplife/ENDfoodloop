@@ -923,10 +923,6 @@ function FuelTrackTab({ today, score }: { today: DayMetrics; score: ScoreResult 
         </View>
       </StaggerIn>
 
-      <StaggerIn index={3}>
-        <MicronutrientSection micro={micro} />
-      </StaggerIn>
-
       <StandardMealsSection />
 
       <HydrationTracker today={today} />
@@ -1136,6 +1132,7 @@ function FuelInsightsTab({
   score: ScoreResult;
 }) {
   const c = useColors();
+  const micro = micronutrients(today);
   // Weighted deviation from the pillar score: which metrics push the score up
   // or drag it down today. Derived, never recomputed — the engine stays the
   // single source of truth.
@@ -1175,9 +1172,13 @@ function FuelInsightsTab({
         </View>
       </StaggerIn>
 
+      <StaggerIn index={5}>
+        <MicronutrientSection micro={micro} />
+      </StaggerIn>
+
       {/* Deep analytics (Score-Treiber, Stoffwechsel-Fingerprint, Gut-Brain,
           Food→Recovery, Makro-/Mikro-Trends) — shared with the classic screen. */}
-      <StaggerIn index={5}>
+      <StaggerIn index={6}>
         <View style={{ gap: 12 }}>
           <FuelFeatures view="insights" today={today} history={history} score={score} />
         </View>
