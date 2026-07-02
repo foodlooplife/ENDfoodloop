@@ -92,14 +92,32 @@ export type BreathworkCompletionPayload = Omit<
   "id" | "at" | "date"
 >;
 
+export type BreathFeeling = NonNullable<PillarProtocolCompletion["feeling"]>;
+
+/**
+ * Maps the "Wie fühlst du dich?" selection (2 = Ruhiger, 1 = Etwas ruhiger,
+ * 0 = Gleich) to the persisted feeling. "Etwas ruhiger" is deliberately
+ * mapped to "ruhiger" — it is directionally calmer, and the coarse persisted
+ * scale only distinguishes calmer / same / more restless. No selection stays
+ * undefined (feedback is never forced).
+ */
+export function feelingFromFeedback(
+  feedback: number | null,
+): BreathFeeling | undefined {
+  if (feedback === null) return undefined;
+  return feedback >= 1 ? "ruhiger" : "gleich";
+}
+
 export function breathworkCompletionPayload(
   patternId: "box" | "478",
   pattern: Pick<BreathPattern, "name" | "subtitle">,
+  feeling?: BreathFeeling,
 ): BreathworkCompletionPayload {
   return {
     protocolId: `breath-${patternId}`,
     pillar: "mind",
     title: `${pattern.name} · ${pattern.subtitle}`,
     effect: { breathworkDone: true },
+    ...(feeling !== undefined ? { feeling } : {}),
   };
 }

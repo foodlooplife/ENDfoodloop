@@ -22,6 +22,7 @@ import {
   applyCloseAction,
   breathworkCompletionPayload,
   claimSave,
+  feelingFromFeedback,
   closeDialogCopy,
   doneSummary,
   shouldConfirmClose,
@@ -144,7 +145,9 @@ export default function BreathworkScreen() {
     tapFeedback();
     // Guard: a double-tap on "Speichern" must never track the session twice.
     if (!claimSave(savedRef)) return;
-    completeProtocol(breathworkCompletionPayload(patternId, pattern));
+    completeProtocol(
+      breathworkCompletionPayload(patternId, pattern, feelingFromFeedback(feedback)),
+    );
     if (shouldShowPaywallTrigger("protocol_complete")) {
       markPaywallShown("protocol_complete");
       setShowUpgradeSheet(true);

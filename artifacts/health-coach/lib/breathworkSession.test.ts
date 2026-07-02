@@ -21,6 +21,7 @@ import {
   claimSave,
   closeDialogCopy,
   doneSummary,
+  feelingFromFeedback,
   minutesFromCycles,
   shouldConfirmClose,
   type BreathCloseAction,
@@ -196,6 +197,35 @@ test("applyCloseAction routet jede Aktion auf genau einen Effekt", () => {
     assert.equal(calls.finishEarly === 1, action === "finish");
     assert.equal(calls.resume === 1, action === "resume");
   }
+});
+
+test("feelingFromFeedback: 2→ruhiger, 1→ruhiger, 0→gleich, keine Auswahl→undefined", () => {
+  assert.equal(feelingFromFeedback(2), "ruhiger");
+  // "Etwas ruhiger" (1) is directionally calmer → maps to "ruhiger".
+  assert.equal(feelingFromFeedback(1), "ruhiger");
+  assert.equal(feelingFromFeedback(0), "gleich");
+  assert.equal(feelingFromFeedback(null), undefined);
+});
+
+test("breathworkCompletionPayload: feeling wird persistiert, ohne Auswahl bleibt es weg", () => {
+  const withFeeling = breathworkCompletionPayload(
+    "box",
+    BREATHWORK_PATTERNS.box,
+    feelingFromFeedback(2),
+  );
+  assert.equal(withFeeling.feeling, "ruhiger");
+  assert.deepEqual(withFeeling.effect, { breathworkDone: true });
+
+  const same = breathworkCompletionPayload("478", BREATHWORK_PATTERNS["478"], feelingFromFeedback(0));
+  assert.equal(same.feeling, "gleich");
+
+  const none = breathworkCompletionPayload(
+    "box",
+    BREATHWORK_PATTERNS.box,
+    feelingFromFeedback(null),
+  );
+  assert.equal(none.feeling, undefined);
+  assert.ok(!("feeling" in none), "no selection → feeling key absent");
 });
 
 test("minutesFromCycles: mindestens 1 Minute, sonst gerundet", () => {
