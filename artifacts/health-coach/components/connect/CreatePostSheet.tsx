@@ -163,6 +163,19 @@ export function CreatePostSheet({
   const handleConfirmPost = (level: any) => {
     if (!pendingType) return;
     const initial = displayName.charAt(0).toUpperCase() || "A";
+    // If the user customised the story-card tagline, carry it into the
+    // community post's caption: prepended before the prefilled caption, or as
+    // the caption itself when none exists. Unchanged tagline keeps old behavior.
+    const customTagline =
+      usePrefill && prefilledCard && effectiveCard && effectiveCard.tagline !== prefilledCard.tagline
+        ? effectiveCard.tagline
+        : undefined;
+    const baseCaption = usePrefill && prefilledCaption ? prefilledCaption : undefined;
+    const caption = customTagline
+      ? baseCaption
+        ? `${customTagline} — ${baseCaption}`
+        : customTagline
+      : baseCaption ?? "Mein heutiger Fortschritt — bleib dran!";
     const newPost: UserConnectPost = {
       id: `user-post-${Date.now()}`,
       type: pendingType,
@@ -171,7 +184,7 @@ export function CreatePostSheet({
       authorUsername: displayName.toLowerCase().replace(/\s+/g, "."),
       initial,
       pillar: pillarForType(pendingType),
-      caption: usePrefill && prefilledCaption ? prefilledCaption : "Mein heutiger Fortschritt — bleib dran!",
+      caption,
       stats: usePrefill && prefilledStats ? prefilledStats : [],
       privacy: level,
       likeCount: 0,
