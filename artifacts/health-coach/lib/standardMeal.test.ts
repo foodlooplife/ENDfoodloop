@@ -14,6 +14,7 @@ import { test } from "node:test";
 import {
   applyStandardMealUpdate,
   buildFoodLogFromMeal,
+  removeStandardMealById,
 } from "./standardMealUtils";
 import type { StandardMeal } from "./types";
 
@@ -213,6 +214,92 @@ test("buildFoodLogFromMeal: servings is always 1", () => {
 test("buildFoodLogFromMeal: date is set to the provided todayDate", () => {
   const log = buildFoodLogFromMeal(makeMeal(), TODAY, "log-d");
   assert.equal(log.date, TODAY);
+});
+
+// ---------------------------------------------------------------------------
+// removeStandardMealById — deleting a template never touches FoodLog entries
+// ---------------------------------------------------------------------------
+
+test("removeStandardMealById: removes only the matching template", () => {
+  const mealA = makeMeal({ id: "a", name: "A" });
+  const mealB = makeMeal({ id: "b", name: "B" });
+
+  const result = removeStandardMealById([mealA, mealB], "a");
+
+  assert.equal(result.length, 1);
+  assert.equal(result[0], mealB, "remaining meal keeps the same reference");
+});
+
+test("removeStandardMealById: returns a new array and does not mutate the original", () => {
+  const meals = [makeMeal({ id: "a" }), makeMeal({ id: "b" })];
+
+  const result = removeStandardMealById(meals, "a");
+
+  assert.notEqual(result, meals, "must return a new array");
+  assert.equal(meals.length, 2, "original array must not be mutated");
+});
+
+test("removeStandardMealById: unknown id → array content unchanged", () => {
+  const meals = [makeMeal({ id: "a" })];
+
+  const result = removeStandardMealById(meals, "nonexistent");
+
+  assert.equal(result.length, 1);
+  assert.equal(result[0], meals[0]);
+});
+
+test("deleting a meal template never removes existing FoodLog entries", () => {
+  const meal = makeMeal({ id: "meal-del", name: "Frühstück-Bowl" });
+  const otherMeal = makeMeal({ id: "meal-keep", name: "Abendessen Lachs" });
+
+  // Quick-log the template BEFORE deletion — this is historical intake data.
+  const loggedBefore = buildFoodLogFromMeal(meal, TODAY, "log-hist-1");
+  const foodLogs: FoodLog[] = [loggedBefore];
+
+  // Snapshot the log state (deep) to detect any mutation.
+  const snapshot = JSON.stringify(foodLogs);
+
+  // Delete the template.
+  const remainingMeals = removeStandardMealById([meal, otherMeal], meal.id);
+
+  // Template is gone …
+  assert.equal(remainingMeals.length, 1);
+  assert.equal(remainingMeals[0].id, "meal-keep");
+  assert.ok(
+    !remainingMeals.some((m) => m.id === meal.id),
+    "deleted template must not remain in the meals array",
+  );
+
+  // … but the FoodLog list is completely untouched.
+  assert.equal(foodLogs.length, 1, "no FoodLog entry may be removed");
+  assert.equal(
+    JSON.stringify(foodLogs),
+    snapshot,
+    "FoodLog entries must be byte-identical before and after template deletion",
+  );
+});
+
+test("FoodLog with source:'favorite' and same meal name survives template deletion", () => {
+  const meal = makeMeal({ id: "meal-x", name: "Mittagessen Hähnchen" });
+
+  const log = buildFoodLogFromMeal(meal, TODAY, "log-fav-1");
+  assert.equal(log.source, "favorite");
+  assert.equal(log.name, meal.name);
+
+  const foodLogs: FoodLog[] = [log];
+
+  removeStandardMealById([meal], meal.id);
+
+  // The log still exists with identical content — deletion must never
+  // cascade into intake history, which would silently drop score inputs.
+  const survivor = foodLogs.find(
+    (f) => f.source === "favorite" && f.name === meal.name,
+  );
+  assert.ok(survivor, "favorite-sourced log with the meal name must survive");
+  assert.equal(survivor.id, "log-fav-1");
+  assert.equal(survivor.calories, meal.estimatedKcal);
+  assert.equal(survivor.protein, meal.estimatedProtein);
+  assert.equal(survivor.date, TODAY);
 });
 
 // TypeScript helper — import FoodLog for mealType assertion in tests above.

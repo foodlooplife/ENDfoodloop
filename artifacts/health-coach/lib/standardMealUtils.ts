@@ -25,6 +25,25 @@ export function applyStandardMealUpdate(
 }
 
 /**
+ * Remove one template from a meals array.
+ *
+ * Contracts:
+ *   - The returned array is a new reference; the original is not mutated.
+ *   - Only the template array is touched — FoodLog entries that were
+ *     previously quick-logged from the template are NEVER affected by a
+ *     template deletion (they live in a separate list and are historical
+ *     intake data).
+ *   - Elements whose id doesn't match are returned unchanged (same reference).
+ *   - If no element matches, the array content is unchanged.
+ */
+export function removeStandardMealById(
+  meals: StandardMeal[],
+  id: string,
+): StandardMeal[] {
+  return meals.filter((m) => m.id !== id);
+}
+
+/**
  * Derive the mealType label from the template name (German keywords).
  */
 function mealTypeFromName(name: string): FoodLog["mealType"] {

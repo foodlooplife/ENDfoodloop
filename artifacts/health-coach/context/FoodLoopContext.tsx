@@ -203,6 +203,7 @@ import { computeTwinPatterns } from "@/lib/twinPatterns";
 import {
   applyStandardMealUpdate,
   buildFoodLogFromMeal,
+  removeStandardMealById,
 } from "@/lib/standardMealUtils";
 import {
   computeLoopyBadgeCount,
@@ -1838,7 +1839,9 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const removeStandardMeal = useCallback(
     (id: string) => {
       setStandardMeals((prev) => {
-        const next = prev.filter((m) => m.id !== id);
+        // Only the template list is touched — FoodLogs previously
+        // quick-logged from this template remain untouched (historical data).
+        const next = removeStandardMealById(prev, id);
         persist({ standardMeals: next });
         return next;
       });
