@@ -6,7 +6,6 @@
 - [Consent block hydrate merge](consent-block-hydrate-merge.md) — new defaultConsents blocks need a hydrate merge over defaults by id, or returning users silently never get the new opt-in.
 - [Rewards ledger design](rewards-ledger-design.md) — FoodLoop rewards: earn entries are DERIVED (never persisted, stable idempotency keys) so reloads can't double-award; only redemptions persist; credit goes through wallet path.
 - [Life Score composition](life-score-composition.md) — Life Score = Biological Score (4 pillars, 80%) + 3 supplementary sub-scores (Consistency/Lifestyle/Social, 20%); computeScore untouched, sub-scores from existing data only.
-- [mockup-sandbox typecheck](mockup-sandbox-typecheck.md) — full-workspace typecheck fails in artifacts/mockup-sandbox (React 19 type conflicts); pre-existing, not your backend/lib regression.
 - [Digital Twin tab & Home design](today-operating-plan.md) — Twin = own center tab; active body is GL 3D DigitalTwinBody3D (light-blue translucent hologram, rotatable, white stage); Home has no twin; GL-lifecycle guards; score visualized only.
 - [Clerk auth in monorepo](clerk-auth-foodloop.md) — Expo (@clerk/expo) + api-server (@clerk/express) auth wiring; gating via expo-router Stack.Protected; identity bridged via /api/me, demo data kept.
 - [Coach roles & proactive entries](coach-roles.md) — Coach personas only re-weight levers + prepend focusLine (never change score); safety runs in every role and rehab/longevity only widen the medical net; proactive entries derived from score + clock.
