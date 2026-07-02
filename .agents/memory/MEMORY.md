@@ -57,3 +57,4 @@
 - [Stale composite-lib typecheck](stale-composite-lib-typecheck.md) — leaf artifacts type-check referenced composite libs against dist/*.d.ts, not source; run `pnpm run typecheck:libs` before "fixing" a field that's already in source.
 - [Persist blob key omission](persist-blob-key-omission.md) — persisted state needs data-literal + deps + hydrate rule; a key missing from the persist literal silently drops user data on any unrelated persist.
 - [Roter Faden navigation layer](roter-faden-navigation.md) — ScoreConnectionBadge + CoreNavBar placement convention for the cross-app connective navigation layer; keeps linking decoupled from score/pillar engines.
+- [Shared pillar detail-screen shell](pillar-detail-screen-shell.md) — Recover/Move/Fuel/Mind share one hero-card+tab shell (PillarHeroShell/PillarSharedParts); [key].tsx is a thin dispatcher only; no pillar keeps an "Übersicht" tab.

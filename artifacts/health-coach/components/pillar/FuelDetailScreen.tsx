@@ -28,6 +28,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Line, Polyline } from "react-native-svg";
 import { useAuth } from "@clerk/expo";
 import { CreatePostSheet } from "@/components/connect/CreatePostSheet";
+import { CoreNavBar } from "@/components/CoreNavBar";
 import { BarcodeScanner } from "@/components/BarcodeScanner";
 import { PhotoFoodLogger } from "@/components/PhotoFoodLogger";
 import { StandardMealsSection } from "@/components/StandardMealsSection";
@@ -315,6 +316,10 @@ export function FuelDetailScreen({ tabParam, gutParam }: { tabParam?: string; gu
             )}
             {displayedTab === "history" && <FuelVerlaufTab series={fuelSeries} history={history} />}
           </Animated.View>
+
+          <View style={{ marginTop: 20 }}>
+            <CoreNavBar variant="inline" />
+          </View>
         </ScrollView>
       </View>
 
