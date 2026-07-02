@@ -37,6 +37,7 @@
     "@workspace/score-engine": "workspace:*",
     "@workspace/wrapped": "workspace:*",
     "babel-plugin-react-compiler": "^19.0.0-beta-e993439-20250117",
+    "babel-preset-expo": "54.0.11",
     "expo": "~54.0.27",
     "expo-auth-session": "~7.0.11",
     "expo-blur": "~15.0.8",
@@ -74,6 +75,7 @@
   },
   "dependencies": {
     "@react-navigation/bottom-tabs": "^7.18.3",
+    "expo": "~54.0.35",
     "expo-asset": "~12.0.13",
     "expo-av": "^16.0.8",
     "expo-calendar": "~15.0.7",
@@ -88,13 +90,12 @@
     "expo-sharing": "~14.0.8",
     "expo-speech": "^56.0.3",
     "expo-three": "^8.0.0",
+    "react": "19.1.0",
+    "react-native": "0.81.5",
     "react-native-health": "1.19.0",
     "react-native-health-connect": "3.5.3",
     "react-native-purchases": "^10.4.0",
     "react-native-view-shot": "4.0.3",
-    "three": "^0.166.0",
-    "expo": "~54.0.35",
-    "react": "19.1.0",
-    "react-native": "0.81.5"
+    "three": "^0.166.0"
   }
 }

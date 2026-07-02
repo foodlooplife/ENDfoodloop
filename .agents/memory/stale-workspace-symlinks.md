@@ -10,3 +10,5 @@ A leaf artifact typecheck failing with `TS2307: Cannot find module '@workspace/X
 **Fix:** run `pnpm install` at the repo root to relink. (If it says "Already up to date" but the symlink is still missing, the symlink usually does get created — re-check before assuming a deeper problem.)
 
 **Why:** isolated/parallel environments can carry a node_modules tree that predates a dependency being added to a leaf's package.json. `typecheck:libs` (tsc --build) won't fix this — it builds libs but doesn't create the consumer's symlink.
+
+Also: Metro "Cannot find module 'babel-preset-expo'" (referenced in babel.config.js but undeclared) is NOT fixed by `pnpm install` — the package must be added explicitly to the app's devDependencies. Typecheck passes; only the bundle fails.
