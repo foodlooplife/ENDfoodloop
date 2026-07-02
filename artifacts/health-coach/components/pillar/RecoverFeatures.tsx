@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import {
   BulletList,
@@ -17,6 +17,7 @@ import { InfoIcon } from "@/components/GlossarySheet";
 import { tapFeedback, withAlpha } from "@/components/ui";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
+import type { SleepLog } from "@/lib/types";
 import {
   biohackingLibrary,
   caffeineModel,
@@ -62,8 +63,8 @@ type PillarView = "plan" | "track" | "insights";
 //     correlations (sleep ↔ fuel/move); pure analysis.
 //
 // Messen / Track (recording actions only):
-//   - Recover has no manual recording actions in this component; the parent tab
-//     keeps the measured Metriken list.
+//   - SleepTracker — manueller Schlaf-Eintrag (Zubettgeh-/Aufwachzeit + Nickerchen);
+//     überschreibt today.sleepDuration deterministisch über den Context → Recover-Score.
 //
 // Bibliothek & Verlauf: unchanged.
 export function RecoverFeatures({
@@ -99,9 +100,13 @@ export function RecoverFeatures({
   const shades = { deep: c.g1, rem: c.g4, light: c.g6, awake: c.g7 };
   const plan = view === "plan";
   const insights = view === "insights";
+  const track = view === "track";
 
   return (
     <>
+      {track && (
+        <SleepTracker today={today} />
+      )}
       {insights && (
       <>
       <FeatureSection
@@ -360,5 +365,201 @@ export function RecoverFeatures({
       </>
       )}
     </>
+  );
+}
+
+// ── SleepTracker ──────────────────────────────────────────────────────────────
+
+const NAP_STEPS = [0, 15, 30, 45, 60, 90] as const;
+
+function fmtSleepDuration(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return m === 0 ? `${h} h` : `${h} h ${m} min`;
+}
+
+function sleepLogDuration(log: SleepLog): number {
+  const bed = log.bedtimeHour * 60 + log.bedtimeMinute;
+  const wake = log.wakeHour * 60 + log.wakeMinute;
+  const nightMin = wake > bed ? wake - bed : 1440 - bed + wake;
+  return nightMin + log.napMinutes;
+}
+
+function TimeField({
+  label,
+  hour,
+  minute,
+  onHour,
+  onMinute,
+}: {
+  label: string;
+  hour: number;
+  minute: number;
+  onHour: (h: number) => void;
+  onMinute: (m: number) => void;
+}) {
+  const c = useColors();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return (
+    <View style={{ flex: 1, gap: 4 }}>
+      <Text style={[styles.captionText, { color: c.tertiary }]}>{label}</Text>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+        <Pressable
+          onPress={() => { tapFeedback(); onHour((hour + 23) % 24); }}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={`${label} Stunde verringern`}
+          style={({ pressed }) => [styles.stepBtn, { borderColor: c.border, opacity: pressed ? 0.6 : 1 }]}
+        >
+          <Feather name="minus" size={13} color={c.secondary} />
+        </Pressable>
+        <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 18, color: c.ink, minWidth: 26, textAlign: "center" }}>
+          {pad(hour)}
+        </Text>
+        <Pressable
+          onPress={() => { tapFeedback(); onHour((hour + 1) % 24); }}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={`${label} Stunde erhöhen`}
+          style={({ pressed }) => [styles.stepBtn, { borderColor: c.border, opacity: pressed ? 0.6 : 1 }]}
+        >
+          <Feather name="plus" size={13} color={c.secondary} />
+        </Pressable>
+        <Text style={{ fontFamily: "Inter_400Regular", fontSize: 18, color: c.tertiary }}>:</Text>
+        <Pressable
+          onPress={() => { tapFeedback(); onMinute(minute === 0 ? 30 : 0); }}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={`${label} Minute wechseln`}
+          style={({ pressed }) => [styles.stepBtn, { borderColor: c.border, paddingHorizontal: 8, opacity: pressed ? 0.6 : 1 }]}
+        >
+          <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 16, color: c.ink }}>{pad(minute)}</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+function SleepTracker({ today }: { today: import("@/lib/types").DayMetrics }) {
+  const c = useColors();
+  const { sleepLogs, logSleep, removeSleepLog } = useFoodLoop();
+
+  const todayLog = sleepLogs?.find((s) => s.date === today.date);
+  const [bedH, setBedH] = useState(todayLog?.bedtimeHour ?? 23);
+  const [bedM, setBedM] = useState(todayLog?.bedtimeMinute ?? 0);
+  const [wakeH, setWakeH] = useState(todayLog?.wakeHour ?? 7);
+  const [wakeM, setWakeM] = useState(todayLog?.wakeMinute ?? 0);
+  const [napMin, setNapMin] = useState(todayLog?.napMinutes ?? 0);
+
+  const logId = todayLog?.id;
+  useEffect(() => {
+    if (todayLog) {
+      setBedH(todayLog.bedtimeHour);
+      setBedM(todayLog.bedtimeMinute);
+      setWakeH(todayLog.wakeHour);
+      setWakeM(todayLog.wakeMinute);
+      setNapMin(todayLog.napMinutes);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [logId]);
+
+  const bed = bedH * 60 + bedM;
+  const wake = wakeH * 60 + wakeM;
+  const nightMin = wake > bed ? wake - bed : 1440 - bed + wake;
+  const totalMin = nightMin + napMin;
+
+  const handleSave = () => {
+    tapFeedback();
+    logSleep({ bedtimeHour: bedH, bedtimeMinute: bedM, wakeHour: wakeH, wakeMinute: wakeM, napMinutes: napMin });
+  };
+
+  const summary = todayLog
+    ? `${fmtSleepDuration(sleepLogDuration(todayLog))} · eingetragen`
+    : `${today.sleepDuration >= 60 ? fmtSleepDuration(today.sleepDuration) : "–"} · aus Demo`;
+
+  return (
+    <FeatureSection icon="moon" title="Schlaf eintragen" tag="MESSEN" summary={summary} defaultOpen>
+      <Text style={[styles.bodyText, { color: c.secondary }]}>
+        Trage Zubettgeh- und Aufwachzeit ein — sie fließen direkt in deinen Recover-Score. Kein Wearable nötig.
+      </Text>
+
+      {todayLog ? (
+        <View style={[styles.loggedRow, { backgroundColor: c.surfaceSunken, marginBottom: 8 }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.loggedName, { color: c.ink }]}>
+              {fmtSleepDuration(sleepLogDuration(todayLog))} Schlaf
+            </Text>
+            <Text style={[styles.loggedMacros, { color: c.tertiary }]}>
+              {String(todayLog.bedtimeHour).padStart(2, "0")}:{String(todayLog.bedtimeMinute).padStart(2, "0")} →{" "}
+              {String(todayLog.wakeHour).padStart(2, "0")}:{String(todayLog.wakeMinute).padStart(2, "0")}
+              {todayLog.napMinutes > 0 ? ` · Nickerchen +${todayLog.napMinutes} min` : ""}
+            </Text>
+          </View>
+          <Pressable
+            onPress={() => { tapFeedback(); removeSleepLog(todayLog.id); }}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Schlaf-Eintrag entfernen"
+          >
+            <Feather name="x" size={17} color={c.tertiary} />
+          </Pressable>
+        </View>
+      ) : null}
+
+      <View style={{ gap: 14, marginTop: todayLog ? 4 : 8 }}>
+        <View style={{ flexDirection: "row", gap: 12 }}>
+          <TimeField label="Zubettgehen" hour={bedH} minute={bedM} onHour={setBedH} onMinute={setBedM} />
+          <TimeField label="Aufwachen" hour={wakeH} minute={wakeM} onHour={setWakeH} onMinute={setWakeM} />
+        </View>
+
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <Feather name="clock" size={13} color={c.tertiary} />
+          <Text style={[styles.captionText, { color: c.tertiary }]}>
+            Schlafzeit: <Text style={{ color: c.secondary }}>{fmtSleepDuration(nightMin)}</Text>
+          </Text>
+        </View>
+
+        <View style={{ gap: 6 }}>
+          <Text style={[styles.captionText, { color: c.tertiary }]}>Nickerchen</Text>
+          <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
+            {NAP_STEPS.map((n) => (
+              <Pressable
+                key={n}
+                onPress={() => { tapFeedback(); setNapMin(n); }}
+                accessibilityRole="button"
+                accessibilityLabel={n === 0 ? "Kein Nickerchen" : `${n} Minuten Nickerchen`}
+                style={({ pressed }) => ({
+                  paddingHorizontal: 12,
+                  paddingVertical: 6,
+                  borderRadius: 8,
+                  borderWidth: 1,
+                  borderColor: napMin === n ? c.ink : c.border,
+                  backgroundColor: napMin === n ? c.ink : "transparent",
+                  opacity: pressed ? 0.7 : 1,
+                })}
+              >
+                <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: napMin === n ? c.surface : c.secondary }}>
+                  {n === 0 ? "Kein" : `+${n} min`}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <Text style={[styles.captionText, { color: c.tertiary, flex: 1 }]}>
+            Gesamt: <Text style={{ color: c.secondary }}>{fmtSleepDuration(totalMin)}</Text>
+          </Text>
+          <Pressable
+            onPress={handleSave}
+            style={({ pressed }) => [styles.weightSaveBtn, { backgroundColor: c.ink, opacity: pressed ? 0.7 : 1 }]}
+            accessibilityRole="button"
+            accessibilityLabel="Schlaf-Eintrag speichern"
+          >
+            <Text style={[styles.mealChipText, { color: c.surface }]}>Speichern</Text>
+          </Pressable>
+        </View>
+      </View>
+    </FeatureSection>
   );
 }

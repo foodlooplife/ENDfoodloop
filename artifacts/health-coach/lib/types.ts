@@ -1384,6 +1384,28 @@ export interface WeightLog {
   at: number; // Unix ms timestamp
 }
 
+/**
+ * A manually entered sleep record for the preceding night (+ optional nap).
+ * `date` is the calendar day the user *woke up* on (= "today").
+ * Duration is derived: (wake − bed, crossing midnight) + napMinutes.
+ */
+export interface SleepLog {
+  id: string;
+  /** YYYY-MM-DD — the day the user woke up. */
+  date: string;
+  /** Hour user went to bed (0–23). */
+  bedtimeHour: number;
+  /** Minute user went to bed (0 or 30). */
+  bedtimeMinute: number;
+  /** Hour user woke up (0–23). */
+  wakeHour: number;
+  /** Minute user woke up (0 or 30). */
+  wakeMinute: number;
+  /** Extra nap duration in minutes (0 = no nap). */
+  napMinutes: number;
+  at: number;
+}
+
 /** A completed pillar protocol — feeds the deterministic feedback loop. */
 export interface PillarProtocolCompletion {
   id: string;

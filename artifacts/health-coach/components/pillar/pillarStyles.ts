@@ -337,6 +337,14 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
   },
+  stepBtn: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 8,
+    width: 30,
+    height: 30,
+    alignItems: "center" as const,
+    justifyContent: "center" as const,
+  },
 
   planTotals: { flexDirection: "row", gap: 8 },
   planTotal: {

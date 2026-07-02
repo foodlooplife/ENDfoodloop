@@ -139,6 +139,7 @@ import {
   FuelIntake,
   HealthProfile,
   WeightLog,
+  SleepLog,
   LifeScoreResult,
   LifeScoreSignals,
   LoggedMeal,
@@ -285,6 +286,7 @@ interface FoodLoopState {
   standardMeals: StandardMeal[];
   fuelIntakes: FuelIntake[];
   weightLogs: WeightLog[];
+  sleepLogs: SleepLog[];
   workoutSessions: WorkoutSession[];
   runSessions: RunSession[];
   // ---- Running Feature --------------------------------------------------------
@@ -358,6 +360,8 @@ interface FoodLoopState {
   removeFuelIntake: (id: string) => void;
   logWeight: (kg: number) => void;
   removeWeightLog: (id: string) => void;
+  logSleep: (entry: Omit<SleepLog, "id" | "at" | "date">) => void;
+  removeSleepLog: (id: string) => void;
   logWorkoutSession: (s: Omit<WorkoutSession, "id" | "at" | "date">) => void;
   removeWorkoutSession: (id: string) => void;
   logRunSession: (r: Omit<RunSession, "id" | "at" | "date">) => void;
@@ -585,6 +589,7 @@ interface Persisted {
   periodizedPlan?: PeriodizedPlan | null;
   protocolCompletions: PillarProtocolCompletion[];
   weightLogs: WeightLog[];
+  sleepLogs?: SleepLog[];
   trip: Trip | null;
   travelActive: boolean;
   rehabCase: RehabCase | null;
@@ -639,6 +644,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const [standardMeals, setStandardMeals] = useState<StandardMeal[]>(demoStandardMeals);
   const [fuelIntakes, setFuelIntakes] = useState<FuelIntake[]>([]);
   const [weightLogs, setWeightLogs] = useState<WeightLog[]>([]);
+  const [sleepLogs, setSleepLogs] = useState<SleepLog[]>([]);
   const [workoutSessions, setWorkoutSessions] = useState<WorkoutSession[]>([]);
   const [runSessions, setRunSessions] = useState<RunSession[]>([]);
   const [savedWorkoutTemplates, setSavedWorkoutTemplates] = useState<WorkoutTemplate[]>([]);
@@ -758,6 +764,17 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     if (todayWeightLog) {
       day = { ...day, weightKg: todayWeightLog.kg };
     }
+    // If the user manually entered last night's sleep, override sleepDuration so
+    // the Recover score uses the real measurement instead of the seeded demo value.
+    const todaySleepLog = sleepLogs
+      .filter((s) => s.date === base.date)
+      .sort((a, b) => b.at - a.at)[0];
+    if (todaySleepLog) {
+      const bed = todaySleepLog.bedtimeHour * 60 + todaySleepLog.bedtimeMinute;
+      const wake = todaySleepLog.wakeHour * 60 + todaySleepLog.wakeMinute;
+      const nightMin = wake > bed ? wake - bed : 1440 - bed + wake;
+      day = { ...day, sleepDuration: nightMin + todaySleepLog.napMinutes };
+    }
     return day;
   }, [
     baseHistory,
@@ -767,6 +784,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     foodLogs,
     fuelIntakes,
     weightLogs,
+    sleepLogs,
     workoutSessions,
     runSessions,
     protocolCompletions,
@@ -1232,6 +1250,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           if (p.standardMeals) setStandardMeals(p.standardMeals);
           if (p.fuelIntakes?.length) setFuelIntakes(p.fuelIntakes);
           if (p.weightLogs?.length) setWeightLogs(p.weightLogs);
+          if (p.sleepLogs?.length) setSleepLogs(p.sleepLogs);
           if (p.workoutSessions?.length) setWorkoutSessions(p.workoutSessions);
           if (p.runSessions?.length) setRunSessions(p.runSessions);
           if (p.savedWorkoutTemplates?.length) setSavedWorkoutTemplates(p.savedWorkoutTemplates);
@@ -1394,6 +1413,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         standardMeals,
         fuelIntakes,
         weightLogs,
+        sleepLogs,
         workoutSessions,
         runSessions,
         savedWorkoutTemplates,
@@ -1432,7 +1452,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ ...data, _localUpdatedAt: now })).catch(() => {});
       setLastPersistAt(now);
     },
-    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealPlanLogs, mealFavorites, standardMeals, fuelIntakes, weightLogs, workoutSessions, runSessions, savedWorkoutTemplates, labEntries, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, autopilotNotifications, selectedTier, subscriptionStatus, isTestPlan, resilienzStartDate, seenGuidance, reminderTime, loopSuggestions],
+    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealPlanLogs, mealFavorites, standardMeals, fuelIntakes, weightLogs, sleepLogs, workoutSessions, runSessions, savedWorkoutTemplates, labEntries, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, autopilotNotifications, selectedTier, subscriptionStatus, isTestPlan, resilienzStartDate, seenGuidance, reminderTime, loopSuggestions],
   );
 
   const submitCheckin = useCallback(
@@ -1721,6 +1741,34 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       setWeightLogs((prev) => {
         const next = prev.filter((w) => w.id !== id);
         persist({ weightLogs: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  const logSleep = useCallback(
+    (entry: Omit<SleepLog, "id" | "at" | "date">) => {
+      const date = baseHistory[baseHistory.length - 1].date;
+      setSleepLogs((prev) => {
+        // One entry per day — most-recent wins.
+        const filtered = prev.filter((s) => s.date !== date);
+        const next: SleepLog[] = [
+          ...filtered,
+          { id: uid(), date, at: Date.now(), ...entry },
+        ];
+        persist({ sleepLogs: next });
+        return next;
+      });
+    },
+    [persist, baseHistory],
+  );
+
+  const removeSleepLog = useCallback(
+    (id: string) => {
+      setSleepLogs((prev) => {
+        const next = prev.filter((s) => s.id !== id);
+        persist({ sleepLogs: next });
         return next;
       });
     },
@@ -2977,6 +3025,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     setStandardMeals(demoStandardMeals);
     setFuelIntakes([]);
     setWeightLogs([]);
+    setSleepLogs([]);
     setWorkoutSessions([]);
     setRunSessions([]);
     setProtocolCompletions([]);
@@ -3023,6 +3072,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       standardMeals: demoStandardMeals,
       fuelIntakes: [],
       weightLogs: [],
+      sleepLogs: [],
       workoutSessions: [],
       runSessions: [],
       protocolCompletions: [],
@@ -3083,6 +3133,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       standardMeals: typeof standardMeals;
       fuelIntakes: typeof fuelIntakes;
       weightLogs: typeof weightLogs;
+      sleepLogs: typeof sleepLogs;
       workoutSessions: typeof workoutSessions;
       runSessions: typeof runSessions;
       labEntries: typeof labEntries;
@@ -3170,6 +3221,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       if (has("standardMeals")) setStandardMeals(parsed.standardMeals ?? demoStandardMeals);
       if (has("fuelIntakes")) setFuelIntakes(parsed.fuelIntakes ?? []);
       if (has("weightLogs")) setWeightLogs(parsed.weightLogs ?? []);
+      if (has("sleepLogs")) setSleepLogs(parsed.sleepLogs ?? []);
       if (has("workoutSessions")) setWorkoutSessions(parsed.workoutSessions ?? []);
       if (has("runSessions")) setRunSessions(parsed.runSessions ?? []);
       if (has("labEntries")) setLabEntries(parsed.labEntries ?? []);
@@ -3548,6 +3600,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     standardMeals,
     fuelIntakes,
     weightLogs,
+    sleepLogs,
     workoutSessions,
     runSessions,
     runActivities,
@@ -3606,6 +3659,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     removeFuelIntake,
     logWeight,
     removeWeightLog,
+    logSleep,
+    removeSleepLog,
     logWorkoutSession,
     removeWorkoutSession,
     logRunSession,
