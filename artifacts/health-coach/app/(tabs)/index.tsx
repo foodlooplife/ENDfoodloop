@@ -1,5 +1,4 @@
 import { Feather } from "@expo/vector-icons";
-import * as Sharing from "expo-sharing";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -9,17 +8,15 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  Share,
   StyleSheet,
   Text,
   View,
 } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
-import { captureRef } from "react-native-view-shot";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { SocialShareCard, SocialShareCardPreview, SOCIAL_CARD_W } from "@/components/SocialShareCard";
-import { buildScoreSharePayload, shareCardText } from "@/lib/shareStats";
+import { ShareSheetModal } from "@/components/ShareSheetModal";
+import { buildScoreSharePayload } from "@/lib/shareStats";
 
 import { LogoMark } from "@/components/Logo";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
@@ -403,8 +400,6 @@ export default function HomeScreen() {
   const [quickLoopOpen, setQuickLoopOpen] = useState(false);
   const [expandedPillar, setExpandedPillar] = useState<PillarKey | null>(null);
   const [showScoreShare, setShowScoreShare] = useState(false);
-  const [shareToast, setShareToast] = useState<string | null>(null);
-  const shareCardRef = useRef<View | null>(null);
 
   // Toggle plan item: marks done in plan state AND applies the deterministic
   // metric effect via completeProtocol so the Biological Score responds.
@@ -479,30 +474,6 @@ export default function HomeScreen() {
     tapFeedback();
     setShowScoreShare(true);
   }, []);
-
-  const doShareScore = useCallback(async () => {
-    try {
-      if (Platform.OS !== "web" && shareCardRef.current) {
-        const uri = await captureRef(shareCardRef, { format: "png", quality: 1 });
-        const canShare = await Sharing.isAvailableAsync();
-        if (canShare) {
-          await Sharing.shareAsync(uri, {
-            mimeType: "image/png",
-            dialogTitle: "Score teilen",
-            UTI: "public.png",
-          });
-          setShowScoreShare(false);
-          return;
-        }
-      }
-      await Share.share({ message: shareCardText(scoreShareCard) });
-      setShowScoreShare(false);
-    } catch {
-      setShareToast("Teilen abgebrochen.");
-      setTimeout(() => setShareToast(null), 2000);
-      setShowScoreShare(false);
-    }
-  }, [scoreShareCard]);
 
   const donePlan = planActions.filter((a) => a.done).length;
   const totalPlan = planActions.length;
@@ -1226,74 +1197,12 @@ export default function HomeScreen() {
       </Modal>
 
       {/* ── Score Share Modal ── */}
-      <Modal
+      <ShareSheetModal
         visible={showScoreShare}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowScoreShare(false)}
-      >
-        <Pressable
-          style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "flex-end" }}
-          onPress={() => setShowScoreShare(false)}
-        >
-          <Pressable
-            onPress={(e) => e.stopPropagation()}
-            style={{
-              backgroundColor: c.background,
-              borderTopLeftRadius: 28,
-              borderTopRightRadius: 28,
-              padding: 24,
-              paddingBottom: insets.bottom + 24,
-              alignItems: "center",
-              gap: 20,
-            }}
-          >
-            <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: c.border }} />
-            <Text style={{ fontFamily: "Inter_700Bold", fontSize: 18, color: c.ink, letterSpacing: -0.3 }}>
-              Score teilen
-            </Text>
-
-            {/* Scaled preview — the full-size card below is what gets captured */}
-            <SocialShareCardPreview card={scoreShareCard} width={210} />
-
-            {shareToast ? (
-              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary }}>
-                {shareToast}
-              </Text>
-            ) : null}
-
-            <Pressable
-              onPress={doShareScore}
-              style={({ pressed }) => ({
-                backgroundColor: c.ink,
-                borderRadius: 999,
-                paddingVertical: 14,
-                paddingHorizontal: 48,
-                opacity: pressed ? 0.8 : 1,
-              })}
-            >
-              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: "#fff" }}>
-                Teilen
-              </Text>
-            </Pressable>
-            <Pressable onPress={() => setShowScoreShare(false)} hitSlop={8}>
-              <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.tertiary }}>
-                Abbrechen
-              </Text>
-            </Pressable>
-          </Pressable>
-        </Pressable>
-
-        {/* Off-screen full-size story card rendered for view-shot capture. */}
-        {Platform.OS !== "web" ? (
-          <View
-            style={{ position: "absolute", top: 0, left: -SOCIAL_CARD_W - 200, opacity: 0.011 }}
-            pointerEvents="none"
-          >
-            <SocialShareCard ref={shareCardRef} card={scoreShareCard} />
-          </View>
-        ) : null}
-      </Modal>
+        onClose={() => setShowScoreShare(false)}
+        card={scoreShareCard}
+        title="Score teilen"
+      />
     </View>
   );
 }

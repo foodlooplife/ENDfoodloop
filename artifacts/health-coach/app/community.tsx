@@ -1,11 +1,8 @@
 import { Feather } from "@expo/vector-icons";
-import { captureRef } from "react-native-view-shot";
-import * as Sharing from "expo-sharing";
 import { router } from "expo-router";
-import React, { useCallback, useMemo, useRef, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import {
   Alert,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -18,14 +15,13 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Badge, Card, SectionHeader, tapFeedback, withAlpha } from "@/components/ui";
-import { SocialShareCard, SocialShareCardPreview, SOCIAL_CARD_W } from "@/components/SocialShareCard";
+import { ShareSheetModal } from "@/components/ShareSheetModal";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { useWeeklyPulse } from "@/hooks/useWeeklyPulse";
 import {
   buildChallengeShareCardPayload,
   buildStreakShareCardPayload,
-  shareCardText,
   type ShareCardPayload,
 } from "@/lib/shareStats";
 import {
@@ -851,116 +847,22 @@ export default function CommunityScreen() {
 
       {/* Challenge Share Modal */}
       {challengeShareCard ? (
-        <CommunityShareModal
+        <ShareSheetModal
           visible={showChallengeShare}
           onClose={() => setShowChallengeShare(false)}
           card={challengeShareCard}
           title="Challenge teilen"
-          c={c}
-          insets={insets}
         />
       ) : null}
 
       {/* Streak Share Modal */}
-      <CommunityShareModal
+      <ShareSheetModal
         visible={showStreakShare}
         onClose={() => setShowStreakShare(false)}
         card={streakShareCard}
         title={`${rpi.streak} Tage Serie teilen`}
-        c={c}
-        insets={insets}
       />
     </View>
-  );
-}
-
-// ── Shared share-sheet modal ───────────────────────────────────────────────
-type CommunityShareModalProps = {
-  visible: boolean;
-  onClose: () => void;
-  card: ShareCardPayload;
-  title: string;
-  c: ReturnType<typeof import("@/hooks/useColors").useColors>;
-  insets: { bottom: number };
-};
-
-function CommunityShareModal({ visible, onClose, card, title, c, insets }: CommunityShareModalProps) {
-  const cardRef = useRef<View | null>(null);
-
-  const doShare = useCallback(async () => {
-    try {
-      if (Platform.OS !== "web" && cardRef.current) {
-        const uri = await captureRef(cardRef, { format: "png", quality: 1 });
-        const canShare = await Sharing.isAvailableAsync();
-        if (canShare) {
-          await Sharing.shareAsync(uri, { mimeType: "image/png", dialogTitle: title, UTI: "public.png" });
-          onClose();
-          return;
-        }
-      }
-      await Share.share({ message: shareCardText(card), title });
-      onClose();
-    } catch {
-      onClose();
-    }
-  }, [card, title, onClose]);
-
-  return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable
-        style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "flex-end" }}
-        onPress={onClose}
-      >
-        <Pressable
-          onPress={(e) => e.stopPropagation()}
-          style={{
-            backgroundColor: c.background,
-            borderTopLeftRadius: 28,
-            borderTopRightRadius: 28,
-            padding: 24,
-            paddingBottom: insets.bottom + 24,
-            alignItems: "center",
-            gap: 20,
-          }}
-        >
-          <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: c.border }} />
-          <Text style={{ fontFamily: "Inter_700Bold", fontSize: 18, color: c.ink, letterSpacing: -0.3 }}>
-            {title}
-          </Text>
-          {/* Scaled preview — the full-size card below is what gets captured */}
-          <SocialShareCardPreview card={card} width={210} />
-          <Pressable
-            onPress={doShare}
-            style={({ pressed }) => ({
-              backgroundColor: c.ink,
-              borderRadius: 999,
-              paddingVertical: 14,
-              paddingHorizontal: 48,
-              opacity: pressed ? 0.8 : 1,
-            })}
-          >
-            <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: "#fff" }}>
-              Teilen
-            </Text>
-          </Pressable>
-          <Pressable onPress={onClose} hitSlop={8}>
-            <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.tertiary }}>
-              Abbrechen
-            </Text>
-          </Pressable>
-        </Pressable>
-      </Pressable>
-
-      {/* Off-screen full-size story card rendered for view-shot capture. */}
-      {Platform.OS !== "web" ? (
-        <View
-          style={{ position: "absolute", top: 0, left: -SOCIAL_CARD_W - 200, opacity: 0.011 }}
-          pointerEvents="none"
-        >
-          <SocialShareCard ref={cardRef} card={card} />
-        </View>
-      ) : null}
-    </Modal>
   );
 }
 

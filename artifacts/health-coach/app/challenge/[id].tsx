@@ -1,27 +1,23 @@
 import { Feather } from "@expo/vector-icons";
-import * as Sharing from "expo-sharing";
 import { router, useLocalSearchParams } from "expo-router";
-import React, { useCallback, useMemo, useRef, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import {
-  Modal,
   Platform,
   Pressable,
   ScrollView,
-  Share,
   StyleSheet,
   Text,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { captureRef } from "react-native-view-shot";
 
 import { Badge, Card, SectionHeader, tapFeedback, withAlpha } from "@/components/ui";
-import { SocialShareCard, SocialShareCardPreview, SOCIAL_CARD_W } from "@/components/SocialShareCard";
+import { ShareSheetModal } from "@/components/ShareSheetModal";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { challengeFeed, challengeStatus, challengeTargetDays } from "@/lib/community";
 import { demoChallenges } from "@/lib/demoData";
-import { buildChallengeShareCardPayload, shareCardText } from "@/lib/shareStats";
+import { buildChallengeShareCardPayload } from "@/lib/shareStats";
 import type { PillarKey } from "@/lib/types";
 
 const PILLAR_ICON: Record<PillarKey, React.ComponentProps<typeof Feather>["name"]> = {
@@ -71,7 +67,6 @@ export default function ChallengeDetailScreen() {
   const feed = challengeFeed(challenge, 5);
   const targetDays = challengeTargetDays(challenge);
 
-  const shareCardRef = useRef<View>(null);
   const [showShareModal, setShowShareModal] = useState(false);
 
   const shareCard = useMemo(() => buildChallengeShareCardPayload({
@@ -82,24 +77,6 @@ export default function ChallengeDetailScreen() {
     targetDays: targetDays,
     remainingDays: st.remainingDays,
   }), [challenge, joined, st, targetDays]);
-
-  const doShareImage = useCallback(async () => {
-    try {
-      if (Platform.OS !== "web" && shareCardRef.current) {
-        const uri = await captureRef(shareCardRef, { format: "png", quality: 1 });
-        const canShare = await Sharing.isAvailableAsync();
-        if (canShare) {
-          await Sharing.shareAsync(uri, { mimeType: "image/png", dialogTitle: "Challenge teilen", UTI: "public.png" });
-          setShowShareModal(false);
-          return;
-        }
-      }
-      await Share.share({ message: shareCardText(shareCard), title: challenge.title });
-      setShowShareModal(false);
-    } catch {
-      setShowShareModal(false);
-    }
-  }, [shareCard, challenge.title]);
 
   const handleShare = useCallback(() => {
     tapFeedback();
@@ -293,66 +270,12 @@ export default function ChallengeDetailScreen() {
       </ScrollView>
 
       {/* Challenge Share Modal */}
-      <Modal
+      <ShareSheetModal
         visible={showShareModal}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowShareModal(false)}
-      >
-        <Pressable
-          style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "flex-end" }}
-          onPress={() => setShowShareModal(false)}
-        >
-          <Pressable
-            onPress={(e) => e.stopPropagation()}
-            style={{
-              backgroundColor: c.background,
-              borderTopLeftRadius: 28,
-              borderTopRightRadius: 28,
-              padding: 24,
-              paddingBottom: insets.bottom + 24,
-              alignItems: "center",
-              gap: 20,
-            }}
-          >
-            <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: c.border }} />
-            <Text style={{ fontFamily: "Inter_700Bold", fontSize: 18, color: c.ink, letterSpacing: -0.3 }}>
-              Challenge teilen
-            </Text>
-            {/* Scaled preview — the full-size card below is what gets captured */}
-            <SocialShareCardPreview card={shareCard} width={210} />
-            <Pressable
-              onPress={doShareImage}
-              style={({ pressed }) => ({
-                backgroundColor: c.ink,
-                borderRadius: 999,
-                paddingVertical: 14,
-                paddingHorizontal: 48,
-                opacity: pressed ? 0.8 : 1,
-              })}
-            >
-              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: "#fff" }}>
-                Teilen
-              </Text>
-            </Pressable>
-            <Pressable onPress={() => setShowShareModal(false)} hitSlop={8}>
-              <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.tertiary }}>
-                Abbrechen
-              </Text>
-            </Pressable>
-          </Pressable>
-        </Pressable>
-
-        {/* Off-screen full-size story card rendered for view-shot capture. */}
-        {Platform.OS !== "web" ? (
-          <View
-            style={{ position: "absolute", top: 0, left: -SOCIAL_CARD_W - 200, opacity: 0.011 }}
-            pointerEvents="none"
-          >
-            <SocialShareCard ref={shareCardRef} card={shareCard} />
-          </View>
-        ) : null}
-      </Modal>
+        onClose={() => setShowShareModal(false)}
+        card={shareCard}
+        title="Challenge teilen"
+      />
     </View>
   );
 }
