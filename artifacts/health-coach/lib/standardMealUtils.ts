@@ -5,7 +5,7 @@
  * environment.  The context delegates to these instead of inlining the logic.
  */
 
-import type { FoodLog, StandardMeal } from "./types";
+import type { FoodLog, MealFavorite, StandardMeal } from "./types";
 
 /**
  * Apply a patch to one template inside a meals array.
@@ -61,6 +61,26 @@ export function restoreStandardMeal(
 ): StandardMeal[] {
   if (meals.some((m) => m.id === meal.id)) return [...meals];
   return [...meals, meal].sort((a, b) => a.createdAt - b.createdAt);
+}
+
+/**
+ * Re-insert a previously removed meal favorite (Undo after delete).
+ *
+ * Mirrors restoreStandardMeal — same contracts:
+ *   - The returned array is a new reference; the original is not mutated.
+ *   - The favorite is restored EXACTLY as it was (same `id`, same
+ *     `createdAt`, same object) so nothing downstream changes.
+ *   - Idempotent: if a favorite with the same id already exists (double-tap
+ *     on "Rückgängig"), the array is returned with unchanged content.
+ *   - The list is re-sorted by `createdAt` ascending so the restored
+ *     favorite reappears at its original position.
+ */
+export function restoreMealFavorite(
+  favorites: MealFavorite[],
+  favorite: MealFavorite,
+): MealFavorite[] {
+  if (favorites.some((f) => f.id === favorite.id)) return [...favorites];
+  return [...favorites, favorite].sort((a, b) => a.createdAt - b.createdAt);
 }
 
 /**

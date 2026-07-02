@@ -2390,7 +2390,20 @@ function MealPlanner({
   planDayLabel?: string;
 }) {
   const c = useColors();
-  const { logMeal, addMealPlanLog, mealFavorites, removeMealFavorite } = useFoodLoop();
+  const { logMeal, addMealPlanLog, mealFavorites, removeMealFavorite, restoreMealFavorite } = useFoodLoop();
+
+  // Delete with Undo: a stray tap on the trash icon must never silently
+  // destroy a saved favorite. The toast's "Rückgängig" re-inserts the EXACT
+  // same favorite (same id/createdAt); restore is idempotent.
+  const deleteFavorite = (fav: MealFavorite) => {
+    removeMealFavorite(fav.id);
+    showToast({
+      message: `${fav.name} entfernt`,
+      detail: "Favorit gelöscht — Logs bleiben erhalten",
+      icon: "trash-2",
+      action: { label: "Rückgängig", onPress: () => restoreMealFavorite(fav) },
+    });
+  };
   const [mode, setMode] = useState("tag");
   const [tweakFav, setTweakFav] = React.useState<MealFavorite | null>(null);
   const dayDate = planDate ?? today.date;
@@ -2523,7 +2536,7 @@ function MealPlanner({
                     <Feather name="plus" size={13} color="#fff" />
                     <Text style={[styles.libBtnText, { color: "#fff" }]}>Loggen</Text>
                   </Pressable>
-                  <Pressable onPress={() => { tapFeedback(); removeMealFavorite(fav.id); }} hitSlop={8}>
+                  <Pressable onPress={() => { tapFeedback(); deleteFavorite(fav); }} hitSlop={8}>
                     <Feather name="trash-2" size={16} color={c.tertiary} />
                   </Pressable>
                 </View>

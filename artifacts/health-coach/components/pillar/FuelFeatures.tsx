@@ -594,7 +594,7 @@ export function PhotoBarcodeLogger({
 // is exactly one obvious camera entry point.
 export function FoodSearchAdd() {
   const c = useColors();
-  const { addFoodLog, foodLogs, today, mealFavorites, saveMealFavorite, removeMealFavorite } = useFoodLoop();
+  const { addFoodLog, foodLogs, today, mealFavorites, saveMealFavorite, removeMealFavorite, restoreMealFavorite } = useFoodLoop();
   const [search, setSearch] = useState("");
   const [external, setExternal] = useState<ExternalFood[]>([]);
   const [extLoading, setExtLoading] = useState(false);
@@ -679,7 +679,19 @@ export function FoodSearchAdd() {
                     </Text>
                   </Pressable>
                   <Pressable
-                    onPress={() => { tapFeedback(); removeMealFavorite(fav.id); }}
+                    onPress={() => {
+                      // Delete with Undo: a stray tap must never silently
+                      // destroy a saved favorite. Restore is idempotent and
+                      // re-inserts the EXACT same favorite (id/createdAt).
+                      tapFeedback();
+                      removeMealFavorite(fav.id);
+                      showToast({
+                        message: `${fav.name} entfernt`,
+                        detail: "Favorit gelöscht — Logs bleiben erhalten",
+                        icon: "trash-2",
+                        action: { label: "Rückgängig", onPress: () => restoreMealFavorite(fav) },
+                      });
+                    }}
                     hitSlop={8}
                     accessibilityLabel={`${fav.name} aus Favoriten entfernen`}
                   >
@@ -2175,7 +2187,20 @@ function MealPlanner({
   planDayLabel?: string;
 }) {
   const c = useColors();
-  const { logMeal, addMealPlanLog, mealFavorites, removeMealFavorite } = useFoodLoop();
+  const { logMeal, addMealPlanLog, mealFavorites, removeMealFavorite, restoreMealFavorite } = useFoodLoop();
+
+  // Delete with Undo: a stray tap on the trash icon must never silently
+  // destroy a saved favorite. The toast's "Rückgängig" re-inserts the EXACT
+  // same favorite (same id/createdAt); restore is idempotent.
+  const deleteFavorite = (fav: MealFavorite) => {
+    removeMealFavorite(fav.id);
+    showToast({
+      message: `${fav.name} entfernt`,
+      detail: "Favorit gelöscht — Logs bleiben erhalten",
+      icon: "trash-2",
+      action: { label: "Rückgängig", onPress: () => restoreMealFavorite(fav) },
+    });
+  };
   const [mode, setMode] = useState("tag");
   const [tweakFav, setTweakFav] = React.useState<MealFavorite | null>(null);
   const dayDate = planDate ?? today.date;
@@ -2308,7 +2333,7 @@ function MealPlanner({
                     <Feather name="plus" size={13} color="#fff" />
                     <Text style={[styles.libBtnText, { color: "#fff" }]}>Loggen</Text>
                   </Pressable>
-                  <Pressable onPress={() => { tapFeedback(); removeMealFavorite(fav.id); }} hitSlop={8}>
+                  <Pressable onPress={() => { tapFeedback(); deleteFavorite(fav); }} hitSlop={8}>
                     <Feather name="trash-2" size={16} color={c.tertiary} />
                   </Pressable>
                 </View>

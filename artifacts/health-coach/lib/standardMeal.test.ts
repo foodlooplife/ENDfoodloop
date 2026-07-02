@@ -17,9 +17,10 @@ import {
   isDuplicateQuickLog,
   QUICK_LOG_DEBOUNCE_MS,
   removeStandardMealById,
+  restoreMealFavorite,
   restoreStandardMeal,
 } from "./standardMealUtils";
-import type { StandardMeal } from "./types";
+import type { MealFavorite, StandardMeal } from "./types";
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -360,6 +361,85 @@ test("restoreStandardMeal: delete → restore round-trip leaves the list byte-id
   const original = [a, b];
   const roundTrip = restoreStandardMeal(
     removeStandardMealById(original, "meal-a"),
+    a,
+  );
+  assert.deepEqual(roundTrip, original);
+});
+
+// ---------------------------------------------------------------------------
+// restoreMealFavorite — Undo after an accidental favorite removal
+// ---------------------------------------------------------------------------
+
+function makeFavorite(overrides: Partial<MealFavorite> = {}): MealFavorite {
+  return {
+    id: "fav-1",
+    name: "Protein-Bowl",
+    mealType: "Mittag",
+    foods: [
+      {
+        name: "Quark",
+        servings: 1,
+        protein: 30,
+        carbs: 10,
+        fat: 2,
+        fiber: 0,
+        calories: 180,
+      },
+    ],
+    createdAt: 1_700_000_000_000,
+    ...overrides,
+  };
+}
+
+test("restoreMealFavorite: restored favorite is the exact same object (id & createdAt preserved)", () => {
+  const a = makeFavorite({ id: "fav-a", createdAt: 1_000 });
+  const b = makeFavorite({ id: "fav-b", createdAt: 2_000 });
+
+  const afterDelete = [a, b].filter((f) => f.id !== "fav-a");
+  const restored = restoreMealFavorite(afterDelete, a);
+  const found = restored.find((f) => f.id === "fav-a");
+  assert.ok(found, "restored favorite must be present again");
+  assert.equal(found, a, "must re-insert the identical object reference");
+  assert.equal(found.createdAt, 1_000);
+});
+
+test("restoreMealFavorite: restores original position (sorted by createdAt)", () => {
+  const a = makeFavorite({ id: "fav-a", createdAt: 1_000 });
+  const b = makeFavorite({ id: "fav-b", createdAt: 2_000 });
+  const cFav = makeFavorite({ id: "fav-c", createdAt: 3_000 });
+
+  const afterDelete = [a, b, cFav].filter((f) => f.id !== "fav-b");
+  const restored = restoreMealFavorite(afterDelete, b);
+  assert.deepEqual(
+    restored.map((f) => f.id),
+    ["fav-a", "fav-b", "fav-c"],
+    "restored favorite must reappear at its original position",
+  );
+});
+
+test("restoreMealFavorite: idempotent — double-tap on Undo cannot duplicate", () => {
+  const a = makeFavorite({ id: "fav-a", createdAt: 1_000 });
+  const once = restoreMealFavorite([], a);
+  const twice = restoreMealFavorite(once, a);
+  assert.equal(twice.length, 1);
+  assert.deepEqual(twice.map((f) => f.id), ["fav-a"]);
+});
+
+test("restoreMealFavorite: does not mutate the input array", () => {
+  const a = makeFavorite({ id: "fav-a", createdAt: 1_000 });
+  const b = makeFavorite({ id: "fav-b", createdAt: 2_000 });
+  const input = [b];
+  const result = restoreMealFavorite(input, a);
+  assert.notEqual(result, input, "must return a new array reference");
+  assert.deepEqual(input.map((f) => f.id), ["fav-b"], "input stays untouched");
+});
+
+test("restoreMealFavorite: delete → restore round-trip leaves the list byte-identical", () => {
+  const a = makeFavorite({ id: "fav-a", createdAt: 1_000 });
+  const b = makeFavorite({ id: "fav-b", createdAt: 2_000 });
+  const original = [a, b];
+  const roundTrip = restoreMealFavorite(
+    original.filter((f) => f.id !== "fav-a"),
     a,
   );
   assert.deepEqual(roundTrip, original);

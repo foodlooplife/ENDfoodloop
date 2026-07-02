@@ -217,6 +217,7 @@ import {
   isDuplicateWorkoutQuickLog,
   removeStandardMealById,
   restoreStandardMeal as restoreStandardMealById,
+  restoreMealFavorite as restoreMealFavoriteById,
 } from "@/lib/standardMealUtils";
 import {
   computeLoopyBadgeCount,
@@ -377,6 +378,7 @@ interface FoodLoopState {
   removeMealPlanLog: (id: string) => void;
   saveMealFavorite: (f: Omit<MealFavorite, "id" | "createdAt">) => void;
   removeMealFavorite: (id: string) => void;
+  restoreMealFavorite: (favorite: MealFavorite) => void;
   logMealFavorite: (id: string) => void;
   addStandardMeal: (m: Omit<StandardMeal, "id" | "createdAt">) => void;
   removeStandardMeal: (id: string) => void;
@@ -1989,6 +1991,20 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     (id: string) => {
       setMealFavorites((prev) => {
         const next = prev.filter((m) => m.id !== id);
+        persist({ mealFavorites: next });
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  // Undo for a favorite deletion: re-inserts the EXACT same favorite (same
+  // id/createdAt) at its original position. Idempotent — a double-tap on
+  // "Rückgängig" can't duplicate the favorite.
+  const restoreMealFavorite = useCallback(
+    (favorite: MealFavorite) => {
+      setMealFavorites((prev) => {
+        const next = restoreMealFavoriteById(prev, favorite);
         persist({ mealFavorites: next });
         return next;
       });
@@ -3887,6 +3903,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     removeMealPlanLog,
     saveMealFavorite,
     removeMealFavorite,
+    restoreMealFavorite,
     logMealFavorite,
     addStandardMeal,
     removeStandardMeal,
