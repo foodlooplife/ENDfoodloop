@@ -139,6 +139,9 @@ import {
   FeedReactionId,
   FoodLog,
   FuelIntake,
+  FuelRoutine,
+  FuelRoutineProgress,
+  FuelRoutineStepStatus,
   HealthProfile,
   WeightLog,
   SleepLog,
@@ -309,6 +312,11 @@ interface FoodLoopState {
   addUserSupplement: (s: Omit<CustomSupplement, "id">) => void;
   updateUserSupplement: (id: string, patch: Partial<Omit<CustomSupplement, "id">>) => void;
   removeUserSupplement: (id: string) => void;
+
+  /** The user's single saved Fuel routine (KI-Coach slot), or null. */
+  fuelRoutine: FuelRoutine | null;
+  /** Day-keyed completion progress for the Fuel routine (today only). */
+  fuelRoutineProgress: FuelRoutineProgress | null;
   weightLogs: WeightLog[];
   sleepLogs: SleepLog[];
   workoutSessions: WorkoutSession[];
@@ -383,6 +391,17 @@ interface FoodLoopState {
   logStandardMeal: (id: string) => string | null;
   addFuelIntake: (i: Omit<FuelIntake, "id" | "at" | "date">) => void;
   removeFuelIntake: (id: string) => void;
+  /** Save (create or replace) the single Fuel routine; resets day progress. */
+  saveFuelRoutine: (routine: FuelRoutine) => void;
+  deleteFuelRoutine: () => void;
+  /**
+   * Apply quick-run results for TODAY. Idempotent: each done step runs its
+   * logger effect at most once per day (tracked via loggedStepIds); skipped
+   * steps log nothing. May be called multiple times per day.
+   */
+  completeFuelRoutine: (
+    results: { stepId: string; status: FuelRoutineStepStatus; value?: number }[],
+  ) => void;
   logWeight: (kg: number) => void;
   removeWeightLog: (id: string) => void;
   logSleep: (entry: Omit<SleepLog, "id" | "at" | "date">) => void;
@@ -605,6 +624,8 @@ interface Persisted {
   standardMeals?: StandardMeal[];
   fuelIntakes: FuelIntake[];
   userSupplements?: CustomSupplement[];
+  fuelRoutine?: FuelRoutine | null;
+  fuelRoutineProgress?: FuelRoutineProgress | null;
   workoutSessions: WorkoutSession[];
   runSessions: RunSession[];
   savedWorkoutTemplates?: WorkoutTemplate[];
@@ -670,6 +691,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const [standardMeals, setStandardMeals] = useState<StandardMeal[]>(demoStandardMeals);
   const [fuelIntakes, setFuelIntakes] = useState<FuelIntake[]>([]);
   const [userSupplements, setUserSupplements] = useState<CustomSupplement[]>([]);
+  const [fuelRoutine, setFuelRoutine] = useState<FuelRoutine | null>(null);
+  const [fuelRoutineProgress, setFuelRoutineProgress] = useState<FuelRoutineProgress | null>(null);
   const [weightLogs, setWeightLogs] = useState<WeightLog[]>([]);
   const [sleepLogs, setSleepLogs] = useState<SleepLog[]>([]);
   const [workoutSessions, setWorkoutSessions] = useState<WorkoutSession[]>([]);
@@ -1288,6 +1311,11 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
               migrateSupplementStrings(p.healthProfile?.nutrition?.supplements);
             if (legacy.length) setUserSupplements(legacy);
           }
+          // Key-presence guards so an explicitly deleted routine (null)
+          // survives a reload instead of falling back to the default.
+          if ("fuelRoutine" in p) setFuelRoutine(p.fuelRoutine ?? null);
+          if ("fuelRoutineProgress" in p)
+            setFuelRoutineProgress(p.fuelRoutineProgress ?? null);
           if (p.weightLogs?.length) setWeightLogs(p.weightLogs);
           if (p.sleepLogs?.length) setSleepLogs(p.sleepLogs);
           if (p.workoutSessions?.length) setWorkoutSessions(p.workoutSessions);
@@ -1452,6 +1480,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         standardMeals,
         fuelIntakes,
         userSupplements,
+        fuelRoutine,
+        fuelRoutineProgress,
         weightLogs,
         sleepLogs,
         workoutSessions,
@@ -1492,7 +1522,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ ...data, _localUpdatedAt: now })).catch(() => {});
       setLastPersistAt(now);
     },
-    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealPlanLogs, mealFavorites, standardMeals, fuelIntakes, userSupplements, weightLogs, sleepLogs, workoutSessions, runSessions, savedWorkoutTemplates, labEntries, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, autopilotNotifications, selectedTier, subscriptionStatus, isTestPlan, resilienzStartDate, seenGuidance, reminderTime, loopSuggestions],
+    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealPlanLogs, mealFavorites, standardMeals, fuelIntakes, userSupplements, fuelRoutine, fuelRoutineProgress, weightLogs, sleepLogs, workoutSessions, runSessions, savedWorkoutTemplates, labEntries, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, autopilotNotifications, selectedTier, subscriptionStatus, isTestPlan, resilienzStartDate, seenGuidance, reminderTime, loopSuggestions],
   );
 
   const submitCheckin = useCallback(
@@ -1821,6 +1851,110 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       });
     },
     [persist],
+  );
+
+  // ---- Fuel-Routine (KI-Coach Slot) -----------------------------------------
+  // The routine itself and only user DECISIONS (per-day step statuses +
+  // loggedStepIds) persist. Logger effects run through the existing loggers so
+  // the score reacts identically to manual tracking; loggedStepIds is the
+  // per-day idempotency guard against double-logging.
+
+  const saveFuelRoutine = useCallback(
+    (routine: FuelRoutine) => {
+      setFuelRoutine(routine);
+      // A new/changed step set invalidates old per-step statuses.
+      setFuelRoutineProgress(null);
+      persist({ fuelRoutine: routine, fuelRoutineProgress: null });
+    },
+    [persist],
+  );
+
+  const deleteFuelRoutine = useCallback(() => {
+    setFuelRoutine(null);
+    setFuelRoutineProgress(null);
+    persist({ fuelRoutine: null, fuelRoutineProgress: null });
+  }, [persist]);
+
+  const completeFuelRoutine = useCallback(
+    (results: { stepId: string; status: FuelRoutineStepStatus; value?: number }[]) => {
+      if (!fuelRoutine) return;
+      const date = baseHistory[baseHistory.length - 1].date;
+      // Progress from a previous day is stale — start fresh for today.
+      const prev =
+        fuelRoutineProgress && fuelRoutineProgress.date === date
+          ? fuelRoutineProgress
+          : { date, steps: {}, values: {}, loggedStepIds: [] as string[] };
+      const steps: Record<string, FuelRoutineStepStatus> = { ...prev.steps };
+      const values: Record<string, number> = { ...prev.values };
+      const logged = new Set(prev.loggedStepIds);
+      for (const r of results) {
+        steps[r.stepId] = r.status;
+        if (r.value !== undefined) values[r.stepId] = r.value;
+        // Idempotency: each step logs at most once per day; skips log nothing.
+        if (r.status !== "done" || logged.has(r.stepId)) continue;
+        const step = fuelRoutine.steps.find((s) => s.id === r.stepId);
+        if (!step) continue;
+        // Only mark a step as logged when its logger effect actually fired —
+        // otherwise (e.g. a weigh step checked without a valid value) the step
+        // would be locked out of logging for the rest of the day.
+        let didLog = false;
+        switch (step.kind) {
+          case "weigh": {
+            // logWeight replaces the same-date entry — inherently idempotent.
+            if (r.value !== undefined && r.value > 0) {
+              logWeight(r.value);
+              didLog = true;
+            }
+            break;
+          }
+          case "hydration": {
+            const liters = r.value ?? step.amount ?? 0.5;
+            if (liters > 0) {
+              addFuelIntake({ kind: "hydration", label: step.label, amount: liters });
+              didLog = true;
+            }
+            break;
+          }
+          case "supplement": {
+            // One routine step = the full stack taken → adherence 1.
+            addFuelIntake({ kind: "supplement", label: step.label, amount: 1 });
+            didLog = true;
+            break;
+          }
+          case "meal": {
+            const protein = Math.max(1, Math.round(r.value ?? step.amount ?? 25));
+            const carbs = protein;
+            const fat = Math.round(protein * 0.4);
+            addFoodLog({
+              name: step.label,
+              mealType: "Frühstück",
+              servings: 1,
+              protein,
+              carbs,
+              fat,
+              fiber: 5,
+              calories: protein * 4 + carbs * 4 + fat * 9,
+            });
+            didLog = true;
+            break;
+          }
+          case "custom":
+            // No logger effect — mark as handled so the guard set stays stable.
+            didLog = true;
+            break;
+        }
+        if (didLog) logged.add(r.stepId);
+      }
+      const next: FuelRoutineProgress = {
+        date,
+        steps,
+        values,
+        loggedStepIds: Array.from(logged),
+      };
+      setFuelRoutineProgress(next);
+      persist({ fuelRoutineProgress: next });
+    },
+    [fuelRoutine, fuelRoutineProgress, baseHistory, logWeight, addFuelIntake, addFoodLog, persist],
   );
 
   const logSleep = useCallback(
@@ -3115,6 +3249,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     setStandardMeals(demoStandardMeals);
     setFuelIntakes([]);
     setUserSupplements([]);
+    setFuelRoutine(null);
+    setFuelRoutineProgress(null);
     setWeightLogs([]);
     setSleepLogs([]);
     setWorkoutSessions([]);
@@ -3163,6 +3299,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       standardMeals: demoStandardMeals,
       fuelIntakes: [],
       userSupplements: [],
+      fuelRoutine: null,
+      fuelRoutineProgress: null,
       weightLogs: [],
       sleepLogs: [],
       workoutSessions: [],
@@ -3225,6 +3363,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       standardMeals: typeof standardMeals;
       fuelIntakes: typeof fuelIntakes;
       userSupplements: typeof userSupplements;
+      fuelRoutine: typeof fuelRoutine;
+      fuelRoutineProgress: typeof fuelRoutineProgress;
       weightLogs: typeof weightLogs;
       sleepLogs: typeof sleepLogs;
       workoutSessions: typeof workoutSessions;
@@ -3314,6 +3454,9 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       if (has("standardMeals")) setStandardMeals(parsed.standardMeals ?? demoStandardMeals);
       if (has("fuelIntakes")) setFuelIntakes(parsed.fuelIntakes ?? []);
       if (has("userSupplements")) setUserSupplements(parsed.userSupplements ?? []);
+      if (has("fuelRoutine")) setFuelRoutine(parsed.fuelRoutine ?? null);
+      if (has("fuelRoutineProgress"))
+        setFuelRoutineProgress(parsed.fuelRoutineProgress ?? null);
       if (has("weightLogs")) setWeightLogs(parsed.weightLogs ?? []);
       if (has("sleepLogs")) setSleepLogs(parsed.sleepLogs ?? []);
       if (has("workoutSessions")) setWorkoutSessions(parsed.workoutSessions ?? []);
@@ -3756,6 +3899,11 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     addUserSupplement,
     updateUserSupplement,
     removeUserSupplement,
+    fuelRoutine,
+    fuelRoutineProgress,
+    saveFuelRoutine,
+    deleteFuelRoutine,
+    completeFuelRoutine,
     logWeight,
     removeWeightLog,
     logSleep,

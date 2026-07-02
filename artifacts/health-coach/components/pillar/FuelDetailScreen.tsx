@@ -102,6 +102,8 @@ import type {
 import { styles } from "./pillarStyles";
 import { addDaysIso } from "./pillarUtils";
 import { LoopSuggestionCards, HistoryTab } from "./HistoryComponents";
+import { FuelCoachSlot } from "./FuelCoachSlot";
+import { FuelRoutineQuickRun } from "@/components/FuelRoutineQuickRun";
 import { FuelFeatures, PhotoBarcodeLogger, FoodSearchAdd, NutritionGoalsSheet, FavoriteTweakSheet, SupplementTracker } from "./FuelFeatures";
 
 type PillarView = "plan" | "track" | "insights";
@@ -170,6 +172,7 @@ export function FuelDetailScreen({ tabParam }: { tabParam?: string }) {
 
   const [tab, setTab] = useState<FuelTabKey>(mapLegacyFuelTab(tabParam));
   const [displayedTab, setDisplayedTab] = useState<FuelTabKey>(mapLegacyFuelTab(tabParam));
+  const [quickRunOpen, setQuickRunOpen] = useState(false);
 
   // ── share sheet + toast (same wiring as the generic pillar screen) ──
   const [shareOpen, setShareOpen] = useState(false);
@@ -289,6 +292,9 @@ export function FuelDetailScreen({ tabParam }: { tabParam?: string }) {
 
           <FuelScoreExplainer pillar={pillar} fuelScore={Math.round(pillar.score)} />
 
+          {/* ── KI-Coach slot: chips + free text + routine flow ── */}
+          <FuelCoachSlot onOpenQuickRun={() => setQuickRunOpen(true)} />
+
           <View style={{ marginTop: 20 }}>
             <FuelTabBar active={tab} onChange={setTab} />
           </View>
@@ -305,6 +311,9 @@ export function FuelDetailScreen({ tabParam }: { tabParam?: string }) {
           </Animated.View>
         </ScrollView>
       </View>
+
+      {/* ── Routine quick-run checklist ── */}
+      <FuelRoutineQuickRun visible={quickRunOpen} onClose={() => setQuickRunOpen(false)} />
 
       {/* ── Share sheet ── */}
       <CreatePostSheet

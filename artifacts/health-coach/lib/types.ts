@@ -1403,6 +1403,58 @@ export interface FuelIntake {
   at: number;
 }
 
+// ── Fuel-Routine (KI-Coach Slot) ─────────────────────────────────────────────
+
+/** Step kinds a Fuel routine can contain — each maps to exactly one logger effect. */
+export type FuelRoutineStepKind =
+  | "weigh"
+  | "hydration"
+  | "supplement"
+  | "meal"
+  | "custom";
+
+/**
+ * One ordered step of the saved Fuel routine. `amount` semantics per kind:
+ *   hydration → liters, meal → grams protein, weigh/supplement/custom → unused.
+ */
+export interface FuelRoutineStep {
+  id: string;
+  kind: FuelRoutineStepKind;
+  /** Short user-facing step label, e.g. "0,5 L Wasser trinken". */
+  label: string;
+  amount?: number;
+  /** Optional time window, e.g. "nach dem Aufstehen". */
+  window?: string;
+}
+
+/**
+ * The user's single saved Fuel routine (exactly one; parsed deterministically
+ * from the Coach answer or built rule-based as fallback).
+ */
+export interface FuelRoutine {
+  id: string;
+  name: string;
+  steps: FuelRoutineStep[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** Per-day completion status of a routine step. Skipped counts as handled but logs nothing. */
+export type FuelRoutineStepStatus = "done" | "skipped";
+
+/**
+ * Day-keyed routine progress. `loggedStepIds` records which steps already ran
+ * through the context loggers TODAY — the idempotency guard that prevents
+ * double-logging when the quick-run popup is reopened.
+ */
+export interface FuelRoutineProgress {
+  date: string; // YYYY-MM-DD
+  steps: Record<string, FuelRoutineStepStatus>;
+  /** Per-step value overrides chosen at completion time (weight kg, water liters). */
+  values: Record<string, number>;
+  loggedStepIds: string[];
+}
+
 /** A daily body-weight measurement logged by the user. */
 export interface WeightLog {
   id: string;

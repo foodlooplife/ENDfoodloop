@@ -26,6 +26,7 @@ import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { tapFeedback } from "@/components/ui";
 import { CoachMark } from "@/components/CoachMark";
 import { WatchCheckinBanner } from "@/components/WatchCheckinBanner";
+import { FuelRoutineQuickRun } from "@/components/FuelRoutineQuickRun";
 import { InfoIcon } from "@/components/GlossarySheet";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { getGlossaryEntry } from "@/lib/glossary";
@@ -283,7 +284,11 @@ export default function HomeScreen() {
     rewardsPoints,
     lifeScore,
     rpi,
+    fuelRoutine,
+    fuelRoutineProgress,
   } = useFoodLoop();
+
+  const [routineRunOpen, setRoutineRunOpen] = useState(false);
 
   const checkinToday = !!checkin && checkin.date === today.date;
 
@@ -870,6 +875,79 @@ export default function HomeScreen() {
           </View>
         ) : null}
 
+        {/* ── Fuel-Routine — Nächste Aktionen quick-run card ──
+            Visible only while today still has open (undecided) steps; skipped
+            steps count as handled. Reappears fresh the next day because the
+            progress record is keyed to today's date. */}
+        {fuelRoutine &&
+        fuelRoutine.steps.some(
+          (st) =>
+            !(
+              fuelRoutineProgress &&
+              fuelRoutineProgress.date === today.date &&
+              fuelRoutineProgress.steps[st.id] !== undefined
+            ),
+        ) ? (
+          <View style={[s.card, { backgroundColor: c.surface, borderColor: c.border }]}>
+            <View style={s.cardHeader}>
+              <Text style={[s.cardEyebrow, { color: c.tertiary }]}>NÄCHSTE AKTIONEN</Text>
+              <Text style={[s.planProgress, { color: c.secondary }]}>
+                {fuelRoutineProgress && fuelRoutineProgress.date === today.date
+                  ? fuelRoutine.steps.filter(
+                      (st) => fuelRoutineProgress.steps[st.id] !== undefined,
+                    ).length
+                  : 0}
+                /{fuelRoutine.steps.length}
+              </Text>
+            </View>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+              <View
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 18,
+                  backgroundColor: c.ink,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Feather name="layers" size={16} color={c.primaryForeground} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: c.ink }} numberOfLines={1}>
+                  {fuelRoutine.name}
+                </Text>
+                <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.secondary, marginTop: 2 }}>
+                  {fuelRoutine.steps.length} Schritte · vom Fuel-Coach
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => setRoutineRunOpen(true)}
+                onPressIn={tapFeedback}
+                accessibilityRole="button"
+                accessibilityLabel="Fuel-Routine durchgehen"
+                style={({ pressed }) => [
+                  {
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 6,
+                    backgroundColor: c.ink,
+                    paddingHorizontal: 12,
+                    paddingVertical: 9,
+                    borderRadius: 12,
+                    opacity: pressed ? 0.8 : 1,
+                  },
+                ]}
+              >
+                <Feather name="play" size={12} color={c.primaryForeground} />
+                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: c.primaryForeground }}>
+                  Durchgehen
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
+
         {/* ── Quick Loop strip (horizontal scroll, visible actions) ── */}
         <ScrollView
           horizontal
@@ -1052,6 +1130,9 @@ export default function HomeScreen() {
           <FeedbackNudgeBanner onDismiss={dismissNudge} />
         </View>
       ) : null}
+
+      {/* ── Fuel-Routine quick-run checklist ── */}
+      <FuelRoutineQuickRun visible={routineRunOpen} onClose={() => setRoutineRunOpen(false)} />
 
       {/* ── Quick Loop Sheet ── */}
       <Modal
