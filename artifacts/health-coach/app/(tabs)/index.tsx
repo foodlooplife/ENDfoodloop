@@ -510,7 +510,7 @@ export default function HomeScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{
           paddingTop: insets.top + 12,
-          paddingBottom: insets.bottom + 140,
+          paddingBottom: insets.bottom + 170,
           paddingHorizontal: 20,
         }}
       >
@@ -1039,7 +1039,7 @@ export default function HomeScreen() {
           s.fab,
           {
             backgroundColor: c.ink,
-            bottom: insets.bottom + 76,
+            bottom: insets.bottom + 80,
           },
         ]}
       >
@@ -1048,7 +1048,7 @@ export default function HomeScreen() {
 
       {/* ── Feedback nudge banner ── */}
       {showNudge ? (
-        <View style={{ position: "absolute", bottom: insets.bottom + 76, left: 16, right: 16 }}>
+        <View style={{ position: "absolute", bottom: insets.bottom + 136, left: 16, right: 16 }}>
           <FeedbackNudgeBanner onDismiss={dismissNudge} />
         </View>
       ) : null}
