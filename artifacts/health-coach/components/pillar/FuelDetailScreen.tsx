@@ -287,6 +287,8 @@ export function FuelDetailScreen({ tabParam }: { tabParam?: string }) {
             onPotential={() => setTab("insights")}
           />
 
+          <FuelScoreExplainer pillar={pillar} fuelScore={Math.round(pillar.score)} />
+
           <View style={{ marginTop: 20 }}>
             <FuelTabBar active={tab} onChange={setTab} />
           </View>
@@ -338,6 +340,129 @@ export function FuelDetailScreen({ tabParam }: { tabParam?: string }) {
         </View>
       ) : null}
     </>
+  );
+}
+
+// ── Score-Erklärer: warum der Fuel-Score seinen Wert hat ──
+// Display-Mapping: Metrik-Key → deutscher Name + Gewichtungs-Anteil (%).
+// Die Gewichte sind reine Anzeige (spiegeln die Engine, berechnen nichts).
+const FUEL_EXPLAINER_META: Record<string, { name: string; weightPct: number }> = {
+  protein: { name: "Protein", weightPct: 20 },
+  fiber: { name: "Ballaststoffe", weightPct: 15 },
+  hydration: { name: "Hydration", weightPct: 15 },
+  calorie_consistency: { name: "Kalorienbalance", weightPct: 15 },
+  meal_timing: { name: "Mahlzeit-Timing", weightPct: 15 },
+  micro_supplement: { name: "Supplemente", weightPct: 20 },
+};
+
+// Deterministischer deutscher Zusammenfassungssatz: welche Metriken gut
+// laufen (>= 70) und welche die meisten Punkte kosten (größter Verlust
+// = Gewicht × (100 − Score)).
+function buildFuelScoreSummary(
+  metrics: ScoreResult["pillars"]["fuel"]["metrics"],
+): string {
+  const rows = metrics
+    .filter((m) => FUEL_EXPLAINER_META[m.key])
+    .map((m) => ({
+      name: FUEL_EXPLAINER_META[m.key].name,
+      score: Math.round(m.score),
+      loss: (FUEL_EXPLAINER_META[m.key].weightPct / 100) * (100 - m.score),
+    }));
+  if (!rows.length) return "Noch keine Fuel-Daten für heute.";
+
+  const good = rows.filter((r) => r.score >= 70).map((r) => r.name);
+  const worst = [...rows].sort((a, b) => b.loss - a.loss)[0];
+
+  const goodPart =
+    good.length >= 2
+      ? `${good.slice(0, 2).join(" und ")} laufen gut.`
+      : good.length === 1
+        ? `${good[0]} läuft gut.`
+        : "Heute ist noch keine Metrik im grünen Bereich.";
+
+  if (worst.score >= 70) {
+    return `${goodPart} Kein großer Bremser — Kurs halten.`;
+  }
+  return `${goodPart} ${worst.name} kostet dich heute die meisten Punkte.`;
+}
+
+function FuelScoreExplainer({
+  pillar,
+  fuelScore,
+}: {
+  pillar: ScoreResult["pillars"]["fuel"];
+  fuelScore: number;
+}) {
+  const c = useColors();
+  const reduce = useReducedMotion();
+
+  const rows = pillar.metrics.filter((m) => FUEL_EXPLAINER_META[m.key]);
+  const summary = buildFuelScoreSummary(pillar.metrics);
+
+  // Sanfte Einblendung — bei reduzierter Bewegung sofort statisch sichtbar.
+  const appear = useSharedValue(reduce ? 1 : 0);
+  useEffect(() => {
+    if (reduce) {
+      appear.value = 1;
+      return;
+    }
+    appear.value = withTiming(1, { duration: 380, easing: FUEL_EASE });
+  }, [reduce, appear]);
+  const appearStyle = useAnimatedStyle(() => ({
+    opacity: appear.value,
+    transform: [{ translateY: interpolate(appear.value, [0, 1], [8, 0]) }],
+  }));
+
+  return (
+    <Animated.View
+      style={[
+        fuelStyles.explainerCard,
+        shadow.sm,
+        appearStyle,
+        { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg },
+      ]}
+    >
+      <Text style={[fuelStyles.explainerKicker, { color: c.tertiary }]}>SCORE VERSTEHEN</Text>
+      <Text style={[fuelStyles.explainerTitle, { color: c.ink }]}>
+        Warum dein Score {fuelScore} ist
+      </Text>
+      <Text style={[fuelStyles.explainerSummary, { color: c.secondary }]}>{summary}</Text>
+
+      <View style={{ marginTop: 14, gap: 12 }}>
+        {rows.map((m) => {
+          const meta = FUEL_EXPLAINER_META[m.key];
+          const rounded = Math.round(m.score);
+          const ok = rounded >= 70;
+          const width = Math.max(0, Math.min(100, rounded));
+          return (
+            <View key={m.key} style={fuelStyles.explainerRow}>
+              <View style={fuelStyles.explainerRowTop}>
+                <Feather
+                  name={ok ? "check" : "arrow-up"}
+                  size={13}
+                  color={ok ? c.g1 : c.g4}
+                />
+                <Text style={[fuelStyles.explainerName, { color: c.ink }]} numberOfLines={1}>
+                  {meta.name}
+                </Text>
+                <Text style={[fuelStyles.explainerValue, { color: c.ink }]}>{rounded}</Text>
+                <Text style={[fuelStyles.explainerWeight, { color: c.tertiary }]}>
+                  ×{meta.weightPct} %
+                </Text>
+              </View>
+              <View style={[fuelStyles.explainerTrack, { backgroundColor: c.surfaceSunken }]}>
+                <View
+                  style={[
+                    fuelStyles.explainerFill,
+                    { width: `${width}%`, backgroundColor: ok ? c.g1 : c.g5 },
+                  ]}
+                />
+              </View>
+            </View>
+          );
+        })}
+      </View>
+    </Animated.View>
   );
 }
 
@@ -1348,6 +1473,61 @@ const fuelStyles = StyleSheet.create({
     borderRadius: 16,
     padding: 14,
     backgroundColor: "rgba(255,255,255,0.09)",
+  },
+  explainerCard: {
+    marginTop: 14,
+    padding: 20,
+    borderWidth: 1,
+  },
+  explainerKicker: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 10,
+    letterSpacing: 1.4,
+  },
+  explainerTitle: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 18,
+    marginTop: 6,
+  },
+  explainerSummary: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 13.5,
+    lineHeight: 19,
+    marginTop: 4,
+  },
+  explainerRow: {
+    gap: 6,
+  },
+  explainerRowTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  explainerName: {
+    flex: 1,
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 13.5,
+  },
+  explainerValue: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 13.5,
+    fontVariant: ["tabular-nums"],
+  },
+  explainerWeight: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 11.5,
+    fontVariant: ["tabular-nums"],
+    width: 44,
+    textAlign: "right",
+  },
+  explainerTrack: {
+    height: 5,
+    borderRadius: 2.5,
+    overflow: "hidden",
+  },
+  explainerFill: {
+    height: 5,
+    borderRadius: 2.5,
   },
   heroInsightLabel: {
     fontFamily: "Inter_700Bold",
