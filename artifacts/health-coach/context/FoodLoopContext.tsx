@@ -33,6 +33,8 @@ import { applyActionsToDay } from "@/lib/feedbackLoop";
 import { applyRoutineCompletion, restorePillarRoutine } from "@/lib/pillarRoutine";
 import { migratePillarRoutines, migratePillarRoutineProgress } from "@/lib/routineMigration";
 import { migrateUserSupplements } from "@/lib/supplementMigration";
+import { resolveStandardMeals } from "@/lib/standardMealMigration";
+import { mergeGutHealthQuickSources } from "@/lib/gutSourceMerge";
 import { buildDailyPlan, buildRecommendations } from "@/lib/recommendations";
 import { buildScoreSeries, computeScore } from "@/lib/scoreEngine";
 import { applySleepLogOverride } from "@/lib/sleepOverride";
@@ -1383,7 +1385,11 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           if (p.mealFavorites?.length) setMealFavorites(p.mealFavorites);
           // Key-presence guard so a user-emptied list survives a reload; blobs
           // written before this feature existed keep the demo seeds.
-          if (p.standardMeals) setStandardMeals(p.standardMeals);
+          // (Pure logic in lib/standardMealMigration.ts, tested standalone.)
+          {
+            const resolvedStandardMeals = resolveStandardMeals(p, demoStandardMeals);
+            if (resolvedStandardMeals !== undefined) setStandardMeals(resolvedStandardMeals);
+          }
           if (p.fuelIntakes?.length) setFuelIntakes(p.fuelIntakes);
           // Own supplement stack: key-presence guard (a user-emptied stack must
           // survive a reload). Blobs written before this feature existed migrate
@@ -1405,12 +1411,15 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           // Curated defaults come fresh from code (so info texts / new
           // defaults always appear); persisted custom & shop entries are
           // re-appended by id — same merge idea as the consent blocks.
-          if (p.gutHealthQuickSources?.length) {
-            const defaultIds = new Set(DEFAULT_GUT_HEALTH_SOURCES.map((d) => d.id));
-            setGutHealthQuickSources([
-              ...DEFAULT_GUT_HEALTH_SOURCES,
-              ...p.gutHealthQuickSources.filter((s) => !defaultIds.has(s.id)),
-            ]);
+          // (Pure logic in lib/gutSourceMerge.ts, shared with the snapshot path.)
+          if ("gutHealthQuickSources" in p) {
+            setGutHealthQuickSources(
+              mergeGutHealthQuickSources(
+                DEFAULT_GUT_HEALTH_SOURCES,
+                p.gutHealthQuickSources,
+                p.gutSourceTombstones ?? {},
+              ),
+            );
           }
           if (p.gutSourceTombstones) setGutSourceTombstones(p.gutSourceTombstones);
           if (p.supplementTombstones) setSupplementTombstones(p.supplementTombstones);
@@ -3776,12 +3785,18 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
             notTombstoned(parsed.mealFavoriteTombstones ?? {}, (f: MealFavorite) => f.addedAt ?? f.createdAt),
           ),
         );
-      if (has("standardMeals"))
-        setStandardMeals(
-          (parsed.standardMeals ?? demoStandardMeals).filter(
-            notTombstoned(parsed.standardMealTombstones ?? {}, (m: StandardMeal) => m.addedAt ?? m.createdAt),
-          ),
-        );
+      // Key-presence rule extracted to lib/standardMealMigration.ts (shared
+      // with the hydrate path); defensive tombstone filter on top, like the
+      // other tombstoned arrays above.
+      {
+        const resolvedStandardMeals = resolveStandardMeals(parsed, demoStandardMeals);
+        if (resolvedStandardMeals !== undefined)
+          setStandardMeals(
+            resolvedStandardMeals.filter(
+              notTombstoned(parsed.standardMealTombstones ?? {}, (m: StandardMeal) => m.addedAt ?? m.createdAt),
+            ),
+          );
+      }
       if (has("fuelIntakes"))
         setFuelIntakes(
           (parsed.fuelIntakes ?? []).filter(
@@ -3802,21 +3817,18 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         const migratedProgress = migratePillarRoutineProgress(parsed);
         if (migratedProgress !== undefined) setPillarRoutineProgress(migratedProgress);
       }
+      // Defensive tombstone filter: the merge path pre-filters, but a raw
+      // server snapshot may still carry both a custom entry and its newer
+      // removal tombstone — the tombstone wins unless re-added afterwards.
+      // (Pure logic in lib/gutSourceMerge.ts, shared with the hydrate path.)
       if (has("gutHealthQuickSources")) {
-        const defaultIds = new Set(DEFAULT_GUT_HEALTH_SOURCES.map((d) => d.id));
-        // Defensive tombstone filter: the merge path pre-filters, but a raw
-        // server snapshot may still carry both a custom entry and its newer
-        // removal tombstone — the tombstone wins unless re-added afterwards.
-        const tombstones = parsed.gutSourceTombstones ?? {};
-        setGutHealthQuickSources([
-          ...DEFAULT_GUT_HEALTH_SOURCES,
-          ...(parsed.gutHealthQuickSources ?? []).filter((s) => {
-            if (defaultIds.has(s.id)) return false;
-            const removedAt = tombstones[s.id];
-            if (typeof removedAt !== "number") return true;
-            return typeof s.addedAt === "number" && s.addedAt > removedAt;
-          }),
-        ]);
+        setGutHealthQuickSources(
+          mergeGutHealthQuickSources(
+            DEFAULT_GUT_HEALTH_SOURCES,
+            parsed.gutHealthQuickSources,
+            parsed.gutSourceTombstones ?? {},
+          ),
+        );
       }
       if (has("gutSourceTombstones"))
         setGutSourceTombstones(parsed.gutSourceTombstones ?? {});

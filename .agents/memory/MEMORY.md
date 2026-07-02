@@ -54,3 +54,4 @@
 - [Expo web e2e login path](expo-web-e2e-login.md) — demo button is a dead end without EXPO_PUBLIC_DEMO_* (guard is isSignedIn only); e2e must use testClerkAuth programmatic login + click through onboarding.
 - [Authed API-level E2E via Clerk backend API](clerk-api-e2e-verification.md) — mint real Clerk session tokens for curl E2E when the browser tester is flaky; consent rows seed only on first GET /api/consents.
 - [Stale composite-lib typecheck](stale-composite-lib-typecheck.md) — leaf artifacts type-check referenced composite libs against dist/*.d.ts, not source; run `pnpm run typecheck:libs` before "fixing" a field that's already in source.
+- [Persist blob key omission](persist-blob-key-omission.md) — persisted state needs data-literal + deps + hydrate rule; a key missing from the persist literal silently drops user data on any unrelated persist.
