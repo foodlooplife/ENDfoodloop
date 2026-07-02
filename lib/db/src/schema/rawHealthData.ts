@@ -9,6 +9,7 @@ export const rawHealthDataTable = pgTable("raw_health_data", {
     .notNull()
     .references(() => usersTable.id, { onDelete: "cascade" }),
   provider: text("provider").notNull(),
+  date: text("date"),
   externalId: text("external_id"),
   rawPayloadJson: jsonb("raw_payload_json").notNull(),
   receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),

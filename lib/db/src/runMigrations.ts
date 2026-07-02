@@ -397,6 +397,19 @@ const MIGRATIONS: Array<{ id: string; sql: string }> = [
         ADD COLUMN IF NOT EXISTS "billing_address"      JSONB;
     `,
   },
+  {
+    id: "0023_raw_health_data_date_dedup",
+    sql: `
+      -- Add a per-day date key to raw_health_data so each (user, provider, date)
+      -- triple has exactly one audit row. Existing rows without a date are left
+      -- as-is (NULL); the unique index excludes NULLs so they do not conflict.
+      ALTER TABLE "raw_health_data"
+        ADD COLUMN IF NOT EXISTS "date" TEXT;
+
+      CREATE UNIQUE INDEX IF NOT EXISTS "raw_health_data_user_provider_date_uniq"
+        ON "raw_health_data" ("user_id", "provider", "date");
+    `,
+  },
 ];
 
 const BOOTSTRAP_SQL = `

@@ -231,12 +231,35 @@ router.post("/import", requireConsent("health_metrics"), async (req, res) => {
   const userId = req.dbUser!.id;
   const body = ImportHealthDataBody.parse(req.body);
 
-  // 1. Persist the raw payload (audit/replay).
-  await db.insert(rawHealthDataTable).values({
-    userId,
-    provider: body.provider,
-    rawPayloadJson: body.samples,
-  });
+  // 1. Persist the raw payload per calendar day (audit/replay).
+  //
+  // Grouped by date so that each (userId, provider, date) triple has exactly
+  // one row. A delete → reconnect cycle therefore upserts the existing row
+  // rather than appending a duplicate, keeping raw_health_data clean even
+  // after multiple reconnect cycles.
+  const rawByDate = new Map<string, unknown[]>();
+  for (const s of body.samples) {
+    // Zod coerces startTime to a Date, but it may also arrive as an ISO string
+    // from internal callers; handle both so the fallback is always today.
+    const st = (s as Record<string, unknown>).startTime;
+    const date =
+      st instanceof Date
+        ? st.toISOString().slice(0, 10)
+        : typeof st === "string"
+          ? st.slice(0, 10)
+          : new Date().toISOString().slice(0, 10);
+    if (!rawByDate.has(date)) rawByDate.set(date, []);
+    rawByDate.get(date)!.push(s);
+  }
+  for (const [date, samples] of rawByDate) {
+    await db
+      .insert(rawHealthDataTable)
+      .values({ userId, provider: body.provider, date, rawPayloadJson: samples })
+      .onConflictDoUpdate({
+        target: [rawHealthDataTable.userId, rawHealthDataTable.provider, rawHealthDataTable.date],
+        set: { rawPayloadJson: sql`excluded.raw_payload_json`, receivedAt: sql`now()` },
+      });
+  }
 
   // 2. Normalize into canonical health_metrics. Upsert on the sample's natural
   // identity (user, provider, metricType, startTime) so re-importing the same

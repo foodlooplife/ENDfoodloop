@@ -35,6 +35,10 @@ export interface ServerScore {
   /** Whether the data is served from the backend or the offline demo. */
   source: "server" | "demo";
   loading: boolean;
+  /** True when the server returned an error and we fell back to demo. */
+  error: boolean;
+  /** Retry function — triggers a fresh fetch when called. No-op in demo mode. */
+  retry: () => void;
   total: number;
   category: string;
   categoryLabel: string;
@@ -95,10 +99,13 @@ function demoShape(
   score: ScoreResult,
   trend: { date: string; total: number }[],
   recommendations: Recommendation[],
+  opts: { loading?: boolean; error?: boolean; retry?: () => void } = {},
 ): ServerScore {
   return {
     source: "demo",
-    loading: false,
+    loading: opts.loading ?? false,
+    error: opts.error ?? false,
+    retry: opts.retry ?? (() => {}),
     total: score.total,
     category: score.category,
     categoryLabel: score.category,
@@ -158,6 +165,10 @@ export function useServerScore(): ServerScore {
 
   return useMemo<ServerScore>(() => {
     const exp = explanationQ.data;
+    const isLoading = enabled && (explanationQ.isLoading || historyQ.isLoading || recsQ.isLoading);
+    const isError = enabled && explanationQ.isError;
+    const retry = () => { void explanationQ.refetch(); };
+
     if (enabled && exp) {
       const { pillars, drivers } = fromExplanation(exp);
       if (!hasAllPillars(pillars)) {
@@ -169,11 +180,13 @@ export function useServerScore(): ServerScore {
           "[useServerScore] server explanation missing pillar keys; staying on demo. got:",
           pillars.map((p) => p.key),
         );
-        return demoShape(demo.score, demoTrend, demo.recommendations);
+        return demoShape(demo.score, demoTrend, demo.recommendations, { loading: isLoading, error: false, retry });
       }
       return {
         source: "server",
-        loading: explanationQ.isLoading || historyQ.isLoading || recsQ.isLoading,
+        loading: isLoading,
+        error: false,
+        retry,
         total: exp.total,
         category: exp.category,
         categoryLabel: exp.categoryLabel,
@@ -192,12 +205,23 @@ export function useServerScore(): ServerScore {
         })),
       };
     }
-    // Offline / demo fallback (same deterministic engine).
-    return demoShape(demo.score, demoTrend, demo.recommendations);
+
+    // If the server returned an error, surface it via the demo shape so the
+    // UI can display a retry prompt without showing a broken score.
+    if (isError) {
+      return demoShape(demo.score, demoTrend, demo.recommendations, { loading: false, error: true, retry });
+    }
+
+    // Offline / demo fallback (same deterministic engine). When enabled but
+    // still loading (first fetch in flight), forward loading:true so the UI
+    // shows the "wird geladen" indicator.
+    return demoShape(demo.score, demoTrend, demo.recommendations, { loading: isLoading, error: false, retry });
   }, [
     enabled,
     explanationQ.data,
     explanationQ.isLoading,
+    explanationQ.isError,
+    explanationQ.refetch,
     historyQ.data,
     historyQ.isLoading,
     recsQ.data,

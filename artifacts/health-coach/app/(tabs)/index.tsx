@@ -1,7 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import * as Sharing from "expo-sharing";
 import { useRouter } from "expo-router";
-import React, { useCallback, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   Linking,
@@ -14,6 +14,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { useReducedMotion } from "react-native-reanimated";
 import { captureRef } from "react-native-view-shot";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -344,6 +345,8 @@ export default function HomeScreen() {
 
   const activeRole = useMemo(() => resolveCoachRole(coachRoleId ?? "balanced"), [coachRoleId]);
 
+  const reduceMotion = useReducedMotion();
+
   // Score badge animation — springs when the Biological Score total changes.
   const scoreAnim = useRef(new Animated.Value(1)).current;
   const prevScoreRef = useRef(score.total);
@@ -356,6 +359,29 @@ export default function HomeScreen() {
       ]).start();
     }
   }, [score.total, scoreAnim]);
+
+  // Shimmer animation — pulses opacity while the server score is loading.
+  // Respects reduceMotion: stays at a static mid-opacity when true.
+  const shimmerAnim = useRef(new Animated.Value(1)).current;
+  const shimmerLoopRef = useRef<Animated.CompositeAnimation | null>(null);
+  useEffect(() => {
+    if (serverScoreRaw.loading && !reduceMotion) {
+      shimmerLoopRef.current = Animated.loop(
+        Animated.sequence([
+          Animated.timing(shimmerAnim, { toValue: 0.35, duration: 700, useNativeDriver: true }),
+          Animated.timing(shimmerAnim, { toValue: 1, duration: 700, useNativeDriver: true }),
+        ]),
+      );
+      shimmerLoopRef.current.start();
+    } else {
+      shimmerLoopRef.current?.stop();
+      shimmerLoopRef.current = null;
+      shimmerAnim.setValue(serverScoreRaw.loading ? 0.5 : 1);
+    }
+    return () => {
+      shimmerLoopRef.current?.stop();
+    };
+  }, [serverScoreRaw.loading, reduceMotion, shimmerAnim]);
 
   const [rolePickerOpen, setRolePickerOpen] = useState(false);
   const [quickLoopOpen, setQuickLoopOpen] = useState(false);
@@ -544,16 +570,46 @@ export default function HomeScreen() {
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                 <Text style={[s.cardEyebrow, { color: c.tertiary }]}>FOODLOOP SCORE</Text>
                 <InfoIcon glossaryId="score" size={11} />
+                {/* ── Score data-source badge ── */}
+                {serverScoreRaw.loading ? (
+                  <View style={[s.scoreBadge, { backgroundColor: c.surfaceSunken }]}>
+                    <Text style={[s.scoreBadgeTxt, { color: c.tertiary }]}>WIRD GELADEN</Text>
+                  </View>
+                ) : serverScoreRaw.source === "server" ? (
+                  <View style={[s.scoreBadge, { backgroundColor: c.ink }]}>
+                    <Text style={[s.scoreBadgeTxt, { color: c.background }]}>ECHTE DATEN</Text>
+                  </View>
+                ) : null}
               </View>
-              <View style={s.scoreNumRow}>
+              <Animated.View style={[s.scoreNumRow, { opacity: shimmerAnim }]}>
                 <Animated.Text
                   style={[s.scoreNum, { color: c.ink, transform: [{ scale: scoreAnim }] }]}
                 >
                   {Math.round(lifeScore.total)}
                 </Animated.Text>
                 <Text style={[s.scoreMax, { color: c.tertiary }]}>/100</Text>
-              </View>
-              <Text style={[s.scoreStatus, { color: c.secondary }]}>{twinStatus.label}</Text>
+              </Animated.View>
+              {/* ── Error / status row ── */}
+              {serverScoreRaw.error ? (
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 2 }}>
+                  <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11.5, color: c.tertiary }}>
+                    Score konnte nicht geladen werden.
+                  </Text>
+                  <Pressable
+                    onPress={(e) => { e.stopPropagation(); serverScoreRaw.retry(); }}
+                    hitSlop={8}
+                    style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+                    accessibilityRole="button"
+                    accessibilityLabel="Score neu laden"
+                  >
+                    <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 11.5, color: c.ink }}>
+                      Erneut versuchen
+                    </Text>
+                  </Pressable>
+                </View>
+              ) : (
+                <Text style={[s.scoreStatus, { color: c.secondary }]}>{twinStatus.label}</Text>
+              )}
             </View>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
               <Pressable
@@ -1320,6 +1376,16 @@ const s = StyleSheet.create({
     fontFamily: "Inter_500Medium",
     fontSize: 14,
     marginTop: 2,
+  },
+  scoreBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  scoreBadgeTxt: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 9,
+    letterSpacing: 0.6,
   },
   scorePillarsRow: {
     flexDirection: "row",
