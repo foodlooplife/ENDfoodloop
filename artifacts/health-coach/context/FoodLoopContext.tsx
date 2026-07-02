@@ -32,6 +32,7 @@ import {
 import { applyActionsToDay } from "@/lib/feedbackLoop";
 import { buildDailyPlan, buildRecommendations } from "@/lib/recommendations";
 import { buildScoreSeries, computeScore } from "@/lib/scoreEngine";
+import { applySleepLogOverride } from "@/lib/sleepOverride";
 import {
   buildRedemption,
   canRedeem,
@@ -771,15 +772,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     }
     // If the user manually entered last night's sleep, override sleepDuration so
     // the Recover score uses the real measurement instead of the seeded demo value.
-    const todaySleepLog = sleepLogs
-      .filter((s) => s.date === base.date)
-      .sort((a, b) => b.at - a.at)[0];
-    if (todaySleepLog) {
-      const bed = todaySleepLog.bedtimeHour * 60 + todaySleepLog.bedtimeMinute;
-      const wake = todaySleepLog.wakeHour * 60 + todaySleepLog.wakeMinute;
-      const nightMin = wake > bed ? wake - bed : 1440 - bed + wake;
-      day = { ...day, sleepDuration: nightMin + todaySleepLog.napMinutes };
-    }
+    // Math lives in lib/sleepOverride.ts so the regression test covers it.
+    day = applySleepLogOverride(day, sleepLogs);
     return day;
   }, [
     baseHistory,
