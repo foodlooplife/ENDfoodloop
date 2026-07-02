@@ -6,11 +6,26 @@ import type { PillarRoutine } from "@/lib/types";
 const FUEL_ROUTINE_REMINDER_ID = "foodloop_fuel_routine";
 
 /**
+ * Compute the default Fuel-routine reminder time: 15 minutes after the morning
+ * reminder, so both notifications don't stack at the exact same moment.
+ * Returns "HH:MM" (24-hour, zero-padded).
+ */
+export function defaultRoutineReminderTime(reminderTime: string): string {
+  const [hourStr, minuteStr] = reminderTime.split(":");
+  const baseHour = parseInt(hourStr ?? "8", 10);
+  const baseMinute = parseInt(minuteStr ?? "0", 10);
+  const total = (baseHour * 60 + baseMinute + 15) % (24 * 60);
+  const hour = Math.floor(total / 60);
+  const minute = total % 60;
+  return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+}
+
+/**
  * Schedules (or cancels) the optional local Fuel-routine reminder based on:
  *  - consent block "I" (Push-Erinnerungen)
  *  - the explicit opt-in setting `fuelRoutineReminderEnabled` (default off)
- *  - the profile `reminderTime` ("HH:MM") — the routine fires shortly after,
- *    matching the "nach dem Aufstehen" window
+ *  - the custom `routineReminderTime` ("HH:MM") if set; otherwise the profile
+ *    `reminderTime` + 15 min, matching the "nach dem Aufstehen" window
  *  - the saved Fuel routine (no routine → nothing to remind about)
  *  - `routineDoneToday` — when every step of today's routine is already
  *    completed or skipped, today's instance is suppressed: the repeating
@@ -35,13 +50,16 @@ export function useFuelRoutineReminder(
   routine: PillarRoutine | null,
   routineDoneToday: boolean,
   todayDate: string,
+  routineReminderTime: string | null,
 ) {
   const lastScheduledRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (Platform.OS === "web") return;
 
-    const key = `${consentGranted}|${reminderEnabled}|${reminderTime}|${routine?.id ?? "none"}|${routine?.steps.length ?? 0}|${routineDoneToday}|${todayDate}`;
+    const effectiveTime = routineReminderTime ?? defaultRoutineReminderTime(reminderTime);
+
+    const key = `${consentGranted}|${reminderEnabled}|${effectiveTime}|${routine?.id ?? "none"}|${routine?.steps.length ?? 0}|${routineDoneToday}|${todayDate}`;
     if (lastScheduledRef.current === key) return;
 
     async function reschedule() {
@@ -54,14 +72,9 @@ export function useFuelRoutineReminder(
         return;
       }
 
-      const [hourStr, minuteStr] = reminderTime.split(":");
-      const baseHour = parseInt(hourStr ?? "8", 10);
-      const baseMinute = parseInt(minuteStr ?? "0", 10);
-      // Fire 15 minutes after the morning reminder so both notifications
-      // don't stack at the exact same moment.
-      const total = (baseHour * 60 + baseMinute + 15) % (24 * 60);
-      const hour = Math.floor(total / 60);
-      const minute = total % 60;
+      const [hourStr, minuteStr] = effectiveTime.split(":");
+      const hour = parseInt(hourStr ?? "8", 10);
+      const minute = parseInt(minuteStr ?? "0", 10);
 
       const stepCount = routine.steps.length;
       const body =
@@ -110,5 +123,5 @@ export function useFuelRoutineReminder(
     }
 
     void reschedule();
-  }, [consentGranted, reminderEnabled, reminderTime, routine, routineDoneToday, todayDate]);
+  }, [consentGranted, reminderEnabled, reminderTime, routine, routineDoneToday, todayDate, routineReminderTime]);
 }

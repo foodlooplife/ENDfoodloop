@@ -19,6 +19,7 @@ export function LocalDailyReminderScheduler() {
     pillarRoutines,
     pillarRoutineProgress,
     fuelRoutineReminderEnabled,
+    fuelRoutineReminderTime,
     today,
   } = useFoodLoop();
 
@@ -45,6 +46,7 @@ export function LocalDailyReminderScheduler() {
     fuelRoutine,
     routineDoneToday,
     today.date,
+    fuelRoutineReminderTime,
   );
 
   return null;

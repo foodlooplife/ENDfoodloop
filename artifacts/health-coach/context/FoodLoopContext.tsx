@@ -570,6 +570,14 @@ interface FoodLoopState {
   /** Toggle the Fuel-routine reminder. Persisted to AsyncStorage. */
   setFuelRoutineReminderEnabled: (v: boolean) => void;
 
+  /**
+   * Custom time ("HH:MM", 24-hour) for the Fuel-routine reminder. `null` means
+   * "automatic": the reminder fires 15 minutes after the morning reminder.
+   */
+  fuelRoutineReminderTime: string | null;
+  /** Set (or clear with null) the custom Fuel-routine reminder time. Persisted. */
+  setFuelRoutineReminderTime: (t: string | null) => void;
+
   selectedTier: EntitlementTier;
   subscriptionStatus: SubscriptionStatus;
   isTestPlan: boolean;
@@ -699,6 +707,7 @@ interface Persisted {
   seenGuidance?: string[];
   reminderTime?: string;
   fuelRoutineReminderEnabled?: boolean;
+  fuelRoutineReminderTime?: string | null;
   loopSuggestions?: PillarLoopSuggestion[];
   demoExpiresAt: string | null;
 }
@@ -794,6 +803,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   // ---- Notification Settings -------------------------------------------------
   const [reminderTime, setReminderTimeState] = useState("08:00");
   const [fuelRoutineReminderEnabled, setFuelRoutineReminderEnabledState] = useState(false);
+  const [fuelRoutineReminderTime, setFuelRoutineReminderTimeState] = useState<string | null>(null);
 
   // Real tandem buddies — stored under a separate key so they survive demo resets.
   const [myInviteCode, setMyInviteCode] = useState<string>(() => generateInviteCode());
@@ -1444,6 +1454,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           if (p.reminderTime) setReminderTimeState(p.reminderTime);
           if (typeof p.fuelRoutineReminderEnabled === "boolean")
             setFuelRoutineReminderEnabledState(p.fuelRoutineReminderEnabled);
+          if (typeof p.fuelRoutineReminderTime === "string")
+            setFuelRoutineReminderTimeState(p.fuelRoutineReminderTime);
           if (p.loopSuggestions?.length) setLoopSuggestions(p.loopSuggestions);
         } catch {
           // ignore corrupt cache — keep defaults
@@ -1589,6 +1601,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         seenGuidance,
         reminderTime,
         fuelRoutineReminderEnabled,
+        fuelRoutineReminderTime,
         loopSuggestions,
         ...patch,
       };
@@ -1607,7 +1620,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ ...data, _localUpdatedAt: now })).catch(() => {});
       setLastPersistAt(now);
     },
-    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealPlanLogs, mealFavorites, standardMeals, fuelIntakes, userSupplements, pillarRoutines, pillarRoutineProgress, gutHealthQuickSources, gutSourceTombstones, weightLogs, sleepLogs, workoutSessions, runSessions, savedWorkoutTemplates, labEntries, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, autopilotNotifications, selectedTier, subscriptionStatus, isTestPlan, resilienzStartDate, seenGuidance, reminderTime, fuelRoutineReminderEnabled, loopSuggestions],
+    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, preventionRequests, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealPlanLogs, mealFavorites, standardMeals, fuelIntakes, userSupplements, pillarRoutines, pillarRoutineProgress, gutHealthQuickSources, gutSourceTombstones, weightLogs, sleepLogs, workoutSessions, runSessions, savedWorkoutTemplates, labEntries, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, autopilotNotifications, selectedTier, subscriptionStatus, isTestPlan, resilienzStartDate, seenGuidance, reminderTime, fuelRoutineReminderEnabled, fuelRoutineReminderTime, loopSuggestions],
   );
 
   const submitCheckin = useCallback(
@@ -3974,6 +3987,14 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     [persist],
   );
 
+  const setFuelRoutineReminderTime = useCallback(
+    (t: string | null) => {
+      setFuelRoutineReminderTimeState(t);
+      persist({ fuelRoutineReminderTime: t });
+    },
+    [persist],
+  );
+
   // ---- Widget Board actions ---------------------------------------------------
 
   const reorderWidgets = useCallback((ids: WidgetId[]) => {
@@ -4232,6 +4253,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     setReminderTime,
     fuelRoutineReminderEnabled,
     setFuelRoutineReminderEnabled,
+    fuelRoutineReminderTime,
+    setFuelRoutineReminderTime,
     selectedTier,
     subscriptionStatus,
     isTestPlan,
