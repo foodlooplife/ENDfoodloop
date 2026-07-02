@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import Animated, {
   Easing,
+  runOnJS,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -1341,128 +1342,174 @@ function WelcomeStep({ onStartDemo }: { onStartDemo?: () => void }) {
   );
 }
 
-const GEN_MESSAGES = [
-  "Daten werden gesichtet …",
-  "Säulen werden verbunden …",
-  "Baseline wird berechnet …",
-  "Erste Empfehlung wird abgeleitet …",
+const GEN_STEPS: { label: string; detail: string; icon: string }[] = [
+  { label: "Recover analysiert",   detail: "Schlaf, HRV & Erholung werden ausgewertet",   icon: "moon" },
+  { label: "Move kalibriert",      detail: "Training, Schritte & Leistungskurve berechnet", icon: "activity" },
+  { label: "Fuel personalisiert",  detail: "Makros, Mikros & Energiebedarf abgestimmt",    icon: "coffee" },
+  { label: "Mind verankert",       detail: "Fokus, Stimmung & Stressresistenz modelliert", icon: "wind" },
+  { label: "Biological Score live",detail: "Dein persönlicher Score ist bereit",           icon: "zap" },
 ];
+
+const GEN_FACTS = [
+  "Dein Herz schlägt ~100.000× am Tag — jeder Schlag hinterlässt einen Datenpunkt.",
+  "Schon 7 Minuten Bewegung senken deinen Cortisolspiegel messbar.",
+  "Die meisten Menschen unterschätzen ihren Schlafbedarf um 90 Minuten.",
+  "Dein Darmmikrobiom beeinflusst deine Stimmung stärker als jedes Supplement.",
+  "Eine einzige schlechte Nacht senkt kognitive Leistung um bis zu 30 %.",
+  "Regelmäßige Mahlzeitenzeiten verbessern die Schlafqualität nachweislich.",
+];
+
+const STEP_MS = 900;
+const TOTAL_MS = GEN_STEPS.length * STEP_MS + 400;
 
 function Generating({ onDone }: { onDone: () => void }) {
   const c = useColors();
   const reduce = useReducedMotion();
-  const [msg, setMsg] = useState(0);
-  const rot = useSharedValue(0);
-  const pulse = useSharedValue(0);
+  const [step, setStep]     = useState(0);
+  const [factIdx, setFactIdx] = useState(0);
   const onDoneRef = useRef(onDone);
   useEffect(() => { onDoneRef.current = onDone; }, [onDone]);
+
+  const progress  = useSharedValue(0);
+  const rot       = useSharedValue(0);
+  const pulse     = useSharedValue(0);
+  const factOpacity = useSharedValue(1);
 
   useEffect(() => {
     if (!reduce) {
       rot.value = withRepeat(
-        withTiming(1, { duration: 3600, easing: Easing.linear }),
-        -1,
+        withTiming(1, { duration: 4200, easing: Easing.linear }), -1,
       );
       pulse.value = withRepeat(
-        withTiming(1, { duration: 1400, easing: Easing.inOut(Easing.quad) }),
-        -1,
-        true,
+        withTiming(1, { duration: 1600, easing: Easing.inOut(Easing.quad) }), -1, true,
       );
     }
-    const stepMs = 700;
-    const timers = GEN_MESSAGES.map((_, i) =>
-      setTimeout(() => setMsg(i), i * stepMs),
+
+    progress.value = withTiming(1, {
+      duration: TOTAL_MS - 200,
+      easing: Easing.out(Easing.quad),
+    });
+
+    const stepTimers = GEN_STEPS.map((_, i) =>
+      setTimeout(() => setStep(i), i * STEP_MS),
     );
-    const done = setTimeout(() => onDoneRef.current(), GEN_MESSAGES.length * stepMs + 350);
+    const doneTimer = setTimeout(() => onDoneRef.current(), TOTAL_MS);
+
+    let factTimer: ReturnType<typeof setTimeout>;
+    const cycleFact = (nextIdx: number) => {
+      factOpacity.value = withTiming(0, { duration: 300 }, () => {
+        runOnJS(setFactIdx)(nextIdx % GEN_FACTS.length);
+        factOpacity.value = withTiming(1, { duration: 400 });
+      });
+      factTimer = setTimeout(() => cycleFact(nextIdx + 1), 3200);
+    };
+    factTimer = setTimeout(() => cycleFact(1), 3200);
+
     return () => {
-      timers.forEach(clearTimeout);
-      clearTimeout(done);
+      stepTimers.forEach(clearTimeout);
+      clearTimeout(doneTimer);
+      clearTimeout(factTimer);
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reduce]);
 
-  const ringStyle = useAnimatedStyle(() => ({
+  const ringStyle  = useAnimatedStyle(() => ({
     transform: [{ rotate: `${rot.value * 360}deg` }],
   }));
   const pulseStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: 1 + pulse.value * 0.08 }],
-    opacity: 0.5 + pulse.value * 0.5,
+    transform: [{ scale: 1 + pulse.value * 0.07 }],
+    opacity: 0.55 + pulse.value * 0.45,
   }));
+  const barStyle   = useAnimatedStyle(() => ({
+    width: `${progress.value * 100}%` as any,
+  }));
+  const factStyle  = useAnimatedStyle(() => ({ opacity: factOpacity.value }));
 
-  const nodes = [
-    { icon: "moon", angle: -90 },
-    { icon: "activity", angle: 0 },
-    { icon: "coffee", angle: 90 },
-    { icon: "wind", angle: 180 },
-  ];
-  const R = 78;
+  const pct = Math.round(((step + 1) / GEN_STEPS.length) * 100);
+  const R   = 80;
 
   return (
-    <View style={[styles.center, { backgroundColor: c.background }]}>
+    <View style={[styles.center, { backgroundColor: c.background, paddingHorizontal: 32 }]}>
       <Stack.Screen options={{ headerShown: false }} />
-      <View style={{ width: 220, height: 220, alignItems: "center", justifyContent: "center" }}>
-        <Animated.View
-          style={[
-            styles.ring,
-            { borderColor: c.border },
-            ringStyle,
-          ]}
-        >
+
+      {/* Orbital ring + nodes */}
+      <View style={{ width: 224, height: 224, alignItems: "center", justifyContent: "center" }}>
+        <Animated.View style={[styles.ring, { borderColor: c.border }, ringStyle]}>
           <View style={[styles.ringDot, { backgroundColor: c.ink, top: -4, left: 96 }]} />
         </Animated.View>
-        {nodes.map((n, i) => {
-          const rad = (n.angle * Math.PI) / 180;
-          const x = Math.cos(rad) * R;
-          const y = Math.sin(rad) * R;
-          const active = i <= msg;
+
+        {GEN_STEPS.map((s, i) => {
+          const rad = ((i / GEN_STEPS.length) * 2 * Math.PI) - Math.PI / 2;
+          const x   = Math.cos(rad) * R;
+          const y   = Math.sin(rad) * R;
+          const done = i <= step;
           return (
             <View
-              key={n.icon}
+              key={s.icon}
               style={[
                 styles.node,
                 {
                   transform: [{ translateX: x }, { translateY: y }],
-                  backgroundColor: active ? c.ink : c.surface,
-                  borderColor: active ? c.ink : c.border,
+                  backgroundColor: done ? c.ink : c.surface,
+                  borderColor:     done ? c.ink : c.border,
                 },
               ]}
             >
-              <Feather
-                name={n.icon as any}
-                size={16}
-                color={active ? "#fff" : c.tertiary}
-              />
+              <Feather name={s.icon as any} size={15} color={done ? "#fff" : c.tertiary} />
             </View>
           );
         })}
+
         <Animated.View style={pulseStyle}>
-          <LogoMark size={48} color={c.ink} />
+          <LogoMark size={50} color={c.ink} />
         </Animated.View>
       </View>
 
-      <Text
-        style={{
-          fontFamily: "Inter_700Bold",
-          fontSize: 22,
-          color: c.ink,
-          letterSpacing: -0.5,
-          marginTop: 40,
-          textAlign: "center",
-        }}
-      >
-        Dein AI-Health-Profil{"\n"}wird erstellt
+      {/* Title */}
+      <Text style={{ fontFamily: "Inter_700Bold", fontSize: 23, color: c.ink, letterSpacing: -0.6, marginTop: 36, textAlign: "center", lineHeight: 30 }}>
+        Dein Health-Profil{"\n"}wird gerade erstellt …
       </Text>
-      <Text
-        style={{
-          fontFamily: "Inter_500Medium",
-          fontSize: 14,
-          color: c.tertiary,
-          marginTop: 12,
-          textAlign: "center",
-        }}
-      >
-        {GEN_MESSAGES[msg]}
+
+      {/* Current step */}
+      <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13.5, color: c.ink, marginTop: 14, textAlign: "center" }}>
+        {GEN_STEPS[step].label}
       </Text>
+      <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12.5, color: c.tertiary, marginTop: 3, textAlign: "center" }}>
+        {GEN_STEPS[step].detail}
+      </Text>
+
+      {/* Progress bar */}
+      <View style={{ width: "100%", marginTop: 28 }}>
+        <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 8 }}>
+          <Text style={{ fontFamily: "Inter_500Medium", fontSize: 11.5, color: c.tertiary }}>Fortschritt</Text>
+          <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 11.5, color: c.ink }}>{pct} %</Text>
+        </View>
+        <View style={{ height: 6, borderRadius: 99, backgroundColor: c.surfaceSunken, overflow: "hidden" }}>
+          <Animated.View style={[{ height: 6, borderRadius: 99, backgroundColor: c.ink }, barStyle]} />
+        </View>
+      </View>
+
+      {/* Step dots */}
+      <View style={{ flexDirection: "row", gap: 6, marginTop: 14 }}>
+        {GEN_STEPS.map((_, i) => (
+          <View
+            key={i}
+            style={{
+              width:  i <= step ? 18 : 6,
+              height: 6,
+              borderRadius: 99,
+              backgroundColor: i <= step ? c.ink : c.border,
+            }}
+          />
+        ))}
+      </View>
+
+      {/* Rotating fact */}
+      <Animated.View style={[{ marginTop: 36, paddingHorizontal: 4 }, factStyle]}>
+        <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary, textAlign: "center", lineHeight: 18, fontStyle: "italic" }}>
+          💡 {GEN_FACTS[factIdx]}
+        </Text>
+      </Animated.View>
     </View>
   );
 }
