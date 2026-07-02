@@ -21,6 +21,7 @@ import { buildScoreSharePayload } from "@/lib/shareStats";
 import { LogoMark } from "@/components/Logo";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { tapFeedback } from "@/components/ui";
+import { CoreNavBar } from "@/components/CoreNavBar";
 import { CoachMark } from "@/components/CoachMark";
 import { WatchCheckinBanner } from "@/components/WatchCheckinBanner";
 import { RoutineQuickRun } from "@/components/RoutineQuickRun";
@@ -42,7 +43,7 @@ import {
 import { PILLAR_META } from "@/lib/scoreEngine";
 import { serverScoreToScoreResult } from "@/lib/serverScoreAdapter";
 import { buildPreventionMatches } from "@/lib/preventionHub";
-import { demoPreventionOffers } from "@/lib/demoData";
+import { demoPreventionOffers, demoChallenges } from "@/lib/demoData";
 import { ActionMetricEffect, PillarKey } from "@/lib/types";
 import { toWeatherContext } from "@/lib/weatherUtils";
 
@@ -273,6 +274,7 @@ export default function HomeScreen() {
     rehabCase,
     rehabEntries,
     addRehabEntry,
+    joinedChallenges,
     checkin,
     plan: planActions,
     togglePlanAction,
@@ -1042,6 +1044,36 @@ export default function HomeScreen() {
           </View>
         ) : null}
 
+        {/* ── Aktive Challenge card — pointer to community challenge tracking ── */}
+        {(() => {
+          const activeChallenge = joinedChallenges.length > 0
+            ? demoChallenges.find((ch) => ch.id === joinedChallenges[joinedChallenges.length - 1])
+            : undefined;
+          if (!activeChallenge) return null;
+          return (
+            <Pressable
+              onPress={() => navigate(`/challenge/${activeChallenge.id}` as any)}
+              onPressIn={tapFeedback}
+              accessibilityRole="button"
+              accessibilityLabel="Aktive Challenge öffnen"
+              style={({ pressed }) => [s.card, { backgroundColor: c.surface, borderColor: c.border }, pressed && { opacity: 0.8 }]}
+            >
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 10 }}>
+                <Feather name="award" size={14} color={c.secondary} />
+                <Text style={[s.cardEyebrow, { color: c.tertiary }]}>DEINE CHALLENGE</Text>
+                <View style={{ flex: 1 }} />
+                <Feather name="chevron-right" size={13} color={c.tertiary} />
+              </View>
+              <Text style={{ fontFamily: "Inter_700Bold", fontSize: 15.5, color: c.ink, letterSpacing: -0.2 }}>
+                {activeChallenge.title}
+              </Text>
+              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary, marginTop: 5, lineHeight: 19 }} numberOfLines={2}>
+                Wirkt auf {PILLAR_META[activeChallenge.pillar].label} · weiter im Community-Tab verfolgen
+              </Text>
+            </Pressable>
+          );
+        })()}
+
         {/* ── Prävention für dich ── */}
         {preventionMatches.length > 0 ? (
           <View>
@@ -1128,6 +1160,10 @@ export default function HomeScreen() {
           </View>
           <Feather name="arrow-right" size={16} color="rgba(255,255,255,0.7)" />
         </Pressable>
+
+        <View style={{ marginTop: 22 }}>
+          <CoreNavBar variant="inline" />
+        </View>
       </ScrollView>
 
       {/* ── FAB — Quick Loop (all 12 actions) ── */}

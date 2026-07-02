@@ -11,6 +11,8 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Badge, Card, EmptyState, SectionHeader, tapFeedback, withAlpha } from "@/components/ui";
+import { ScoreConnectionBadge } from "@/components/ScoreConnectionBadge";
+import { CoreNavBar } from "@/components/CoreNavBar";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { REWARD_CATALOG } from "@/lib/rewardsEngine";
@@ -95,6 +97,10 @@ export default function RewardsScreen() {
         <Text style={{ fontFamily: "Inter_400Regular", fontSize: 14, color: c.secondary, marginTop: 6, lineHeight: 20 }}>
           Verdiene Punkte für gesundes Verhalten und löse sie gegen echte Vorteile ein — transparent nachvollziehbar.
         </Text>
+
+        <View style={{ marginTop: 14 }}>
+          <ScoreConnectionBadge subScore="consistency" text="Punkte spiegeln deine Consistency wider" />
+        </View>
 
         {/* Balance hero */}
         <Card style={{ marginTop: 18, backgroundColor: c.ink }}>
@@ -226,6 +232,10 @@ export default function RewardsScreen() {
         <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary, textAlign: "center", marginTop: 16, lineHeight: 16 }}>
           Demo-Rewards. Punkte werden deterministisch aus deinem Verhalten berechnet; Einlösungen mit Guthaben laufen über das Wallet.
         </Text>
+
+        <View style={{ marginTop: 22 }}>
+          <CoreNavBar />
+        </View>
       </ScrollView>
     </View>
   );

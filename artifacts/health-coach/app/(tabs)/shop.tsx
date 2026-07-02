@@ -38,6 +38,7 @@ import {
 import { PartnerProfileSheet } from "@/components/connect/PartnerProfileSheet";
 import { showToast } from "@/components/StatusToast";
 import { SectionHeader, withAlpha } from "@/components/ui";
+import { CoreNavBar } from "@/components/CoreNavBar";
 import {
   shopBundles,
   useFoodLoop,
@@ -967,6 +968,10 @@ export default function ShopScreen() {
           Empfehlungen sind kein medizinischer Rat. Evidence-Tiers zeigen die
           Studienlage; Hardware/Tests folgen später.
         </Text>
+
+        <View style={{ marginTop: 20 }}>
+          <CoreNavBar variant="inline" />
+        </View>
       </ScrollView>
 
       <CartSheet visible={cartOpen} onClose={() => setCartOpen(false)} />

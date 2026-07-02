@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { withAlpha } from "@/components/ui";
 import { showToast } from "@/components/StatusToast";
+import { CoreNavBar } from "@/components/CoreNavBar";
 import { useColors } from "@/hooks/useColors";
 import { useCreateBillingPortal } from "@workspace/api-client-react";
 
@@ -300,6 +301,8 @@ export default function PaymentSettingsScreen() {
               )}
             </Pressable>
           </View>
+
+          <CoreNavBar />
         </ScrollView>
       </KeyboardAvoidingView>
     </View>

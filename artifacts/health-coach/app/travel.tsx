@@ -5,6 +5,8 @@ import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, V
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Card, PrimaryButton, tapFeedback, withAlpha } from "@/components/ui";
+import { ScoreConnectionBadge } from "@/components/ScoreConnectionBadge";
+import { CoreNavBar } from "@/components/CoreNavBar";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { buildTravelPlan, TravelPlan } from "@/lib/pillarEngines";
@@ -113,6 +115,10 @@ export default function TravelScreen() {
           Plane eine Reise und FoodLoop passt deinen Tagesplan deterministisch an Zeitverschiebung und Jetlag an — Schlaf,
           Licht, Koffein, Mahlzeiten, Hydration, Erholung und Bewegung.
         </Text>
+
+        <View style={{ marginTop: 14 }}>
+          <ScoreConnectionBadge pillar="recover" text="Jetlag-Anpassung wirkt auf deine Recover-Säule" />
+        </View>
 
         {/* Destination */}
         <Text style={styles.sectionLabel(c)}>Zielort</Text>
@@ -414,6 +420,10 @@ export default function TravelScreen() {
               <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: c.secondary }}>Reise entfernen</Text>
             </Pressable>
           ) : null}
+        </View>
+
+        <View style={{ marginTop: 22 }}>
+          <CoreNavBar />
         </View>
       </ScrollView>
     </View>

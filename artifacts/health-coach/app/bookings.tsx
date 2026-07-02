@@ -22,6 +22,8 @@ import {
   type ServerBooking,
 } from "@/lib/connectClient";
 import { tapFeedback } from "@/components/ui";
+import { ScoreConnectionBadge } from "@/components/ScoreConnectionBadge";
+import { CoreNavBar } from "@/components/CoreNavBar";
 
 type Section = "upcoming" | "past";
 
@@ -160,6 +162,10 @@ export default function BookingsScreen() {
 
         <Text style={[styles.title, { color: c.ink }]}>Meine Buchungen</Text>
 
+        <View style={{ marginBottom: 14 }}>
+          <ScoreConnectionBadge neutral text="Gebuchte Sessions kannst du danach im jeweiligen Pillar verfolgen" />
+        </View>
+
         {/* Section toggle */}
         <View style={[styles.toggle, { backgroundColor: c.surfaceSunken }]}>
           {(["upcoming", "past"] as Section[]).map((s) => (
@@ -220,6 +226,10 @@ export default function BookingsScreen() {
             ))}
           </View>
         )}
+
+        <View style={{ marginTop: 22 }}>
+          <CoreNavBar />
+        </View>
       </ScrollView>
     </View>
   );

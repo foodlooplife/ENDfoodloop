@@ -16,6 +16,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Badge, Card, SectionHeader, tapFeedback, withAlpha } from "@/components/ui";
 import { ShareSheetModal } from "@/components/ShareSheetModal";
+import { ScoreConnectionBadge } from "@/components/ScoreConnectionBadge";
+import { CoreNavBar } from "@/components/CoreNavBar";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { useWeeklyPulse } from "@/hooks/useWeeklyPulse";
@@ -843,6 +845,10 @@ export default function CommunityScreen() {
         <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary, textAlign: "center", marginTop: 16, lineHeight: 16 }}>
           Einladungscodes sind lokal — ohne Server-Synchronisation. Echte Buddys werden auf diesem Gerät gespeichert und bleiben nach einem Demo-Reset erhalten.
         </Text>
+
+        <View style={{ marginTop: 22 }}>
+          <CoreNavBar />
+        </View>
       </ScrollView>
 
       {/* Challenge Share Modal */}

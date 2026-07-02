@@ -7,6 +7,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Callout, Sparkline, StatGrid, StatusPill } from "@/components/pillars/parts";
 import { RehabTimeline } from "@/components/rehab/RehabTimeline";
 import { Badge, Card, PrimaryButton, ProgressBar, withAlpha } from "@/components/ui";
+import { ScoreConnectionBadge } from "@/components/ScoreConnectionBadge";
+import { CoreNavBar } from "@/components/CoreNavBar";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import {
@@ -100,6 +102,10 @@ export default function RehabScreen() {
         <Text style={{ fontFamily: "Inter_400Regular", fontSize: 14, color: c.secondary, marginTop: 4 }}>
           {rehabCase.bodyArea} · seit {cur.weeks} {cur.weeks === 1 ? "Woche" : "Wochen"}
         </Text>
+
+        <View style={{ marginTop: 14 }}>
+          <ScoreConnectionBadge pillar="recover" text="Reha-Fortschritt wirkt auf deine Recover-Säule" />
+        </View>
 
         {/* Daily recommendation hero */}
         <Card style={{ marginTop: 18, backgroundColor: c.ink }}>
@@ -314,6 +320,8 @@ export default function RehabScreen() {
         <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary, textAlign: "center", marginTop: 18, lineHeight: 16 }}>
           FoodLoop stellt keine Diagnose und ersetzt keine ärztliche oder physiotherapeutische Behandlung. Bei anhaltenden Beschwerden bitte ärztlich abklären.
         </Text>
+
+        <CoreNavBar homeLabel="Zurück zum Tagesplan" />
       </ScrollView>
     </View>
   );

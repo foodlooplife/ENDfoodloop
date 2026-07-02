@@ -5,6 +5,8 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-n
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Badge, Card, SectionHeader, tapFeedback, withAlpha } from "@/components/ui";
+import { ScoreConnectionBadge } from "@/components/ScoreConnectionBadge";
+import { CoreNavBar } from "@/components/CoreNavBar";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { WalletEntry, WalletEntryType } from "@/lib/types";
@@ -65,6 +67,10 @@ export default function WalletScreen() {
         <Text style={{ fontFamily: "Inter_400Regular", fontSize: 14, color: c.secondary, marginTop: 6, lineHeight: 20 }}>
           Arbeitgeber-Budget, Challenge-Belohnungen und Partner-Guthaben — transparent an einem Ort.
         </Text>
+
+        <View style={{ marginTop: 14 }}>
+          <ScoreConnectionBadge subScore="consistency" text="Guthaben entsteht aus deiner Consistency & den Rewards" />
+        </View>
 
         {/* Balance hero */}
         <Card style={{ marginTop: 18, backgroundColor: c.ink }}>
@@ -178,6 +184,10 @@ export default function WalletScreen() {
         <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary, textAlign: "center", marginTop: 16, lineHeight: 16 }}>
           Demo-Wallet. In der Vollversion laufen Auszahlungen über einen geprüften Zahlungsdienstleister.
         </Text>
+
+        <View style={{ marginTop: 22 }}>
+          <CoreNavBar />
+        </View>
       </ScrollView>
     </View>
   );

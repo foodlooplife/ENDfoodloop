@@ -4,6 +4,8 @@ import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Badge, Card, ProgressBar, SectionHeader, withAlpha } from "@/components/ui";
+import { ScoreConnectionBadge } from "@/components/ScoreConnectionBadge";
+import { CoreNavBar } from "@/components/CoreNavBar";
 import { useColors } from "@/hooks/useColors";
 import { demoCorporate } from "@/lib/demoData";
 import { CorporateCohort } from "@/lib/types";
@@ -95,6 +97,13 @@ export default function CorporateScreen() {
           {org.name} · aggregierte, anonymisierte Team-Gesundheit. Keine individuellen Daten — niemals.
         </Text>
 
+        <View style={{ marginTop: 14 }}>
+          <ScoreConnectionBadge
+            neutral
+            text="Anonymisierte Team-Einblicke — wirkt nicht auf deinen eigenen Score"
+          />
+        </View>
+
         {/* Org summary */}
         <Card style={{ marginTop: 18, gap: 16 }}>
           <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 16 }}>
@@ -151,6 +160,10 @@ export default function CorporateScreen() {
         <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary, textAlign: "center", marginTop: 16, lineHeight: 16 }}>
           Demo-Dashboard. Aggregation und Anonymisierung erfolgen serverseitig, bevor Arbeitgeber Daten sehen.
         </Text>
+
+        <View style={{ marginTop: 22 }}>
+          <CoreNavBar />
+        </View>
       </ScrollView>
     </View>
   );

@@ -35,6 +35,7 @@ import { ExploreGrid } from "@/components/connect/ExploreGrid";
 import { PostCard } from "@/components/connect/PostCard";
 import { StoriesRow } from "@/components/connect/StoriesRow";
 import { EmptyState, tapFeedback } from "@/components/ui";
+import { CoreNavBar } from "@/components/CoreNavBar";
 import { PartnerProfileSheet } from "@/components/connect/PartnerProfileSheet";
 import { demoPartners, useFoodLoop } from "@/context/FoodLoopContext";
 import { getListPartnerRecommendationsQueryKey, useListPartnerRecommendations } from "@workspace/api-client-react";
@@ -409,6 +410,10 @@ export default function ConnectScreen() {
           />
         </ScrollView>
       )}
+
+      <View style={{ paddingHorizontal: 16, paddingBottom: bottomPad, paddingTop: 4 }}>
+        <CoreNavBar variant="inline" />
+      </View>
 
       {/* ── FAB ───────────────────────────────────────────────────────── */}
       {(mainTab === "foryou" || mainTab === "following") && (

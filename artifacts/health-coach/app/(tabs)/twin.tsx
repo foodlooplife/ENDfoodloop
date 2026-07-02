@@ -54,6 +54,7 @@ import { TwinZoneSheet } from "@/components/twin/TwinZoneSheet";
 import { CoachMark } from "@/components/CoachMark";
 import { DigitalTwinBody3D } from "@/components/DigitalTwinBody3D";
 import { ScreenBackground, tapFeedback, withAlpha } from "@/components/ui";
+import { CoreNavBar } from "@/components/CoreNavBar";
 import { showToast } from "@/components/StatusToast";
 import { COACH_NAME } from "@/constants/coach";
 import { useFoodLoop } from "@/context/FoodLoopContext";
@@ -2834,6 +2835,9 @@ export default function DigitalTwinScreen() {
                 setPatternPos={setPatternPos}
               />
             )}
+          </View>
+          <View style={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 8, paddingTop: 4 }}>
+            <CoreNavBar variant="inline" />
           </View>
         </>
       )}

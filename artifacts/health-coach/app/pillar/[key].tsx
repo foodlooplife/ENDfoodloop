@@ -47,6 +47,7 @@ import {
 } from "@/components/pillars/parts";
 import { MetricCorridor, TargetBand, ZoneScale } from "@/components/viz";
 import { ErrorState, ProgressBar, shadow, Skeleton, tapFeedback, withAlpha } from "@/components/ui";
+import { CoreNavBar } from "@/components/CoreNavBar";
 import { InfoIcon } from "@/components/GlossarySheet";
 import { ProtocolPlayer } from "@/components/ProtocolPlayer";
 import {
@@ -374,6 +375,10 @@ export default function PillarDetailScreen() {
             {tab === "library" && pk !== "mind" && <LibraryTab pk={pk} />}
 
             {tab === "history" && <HistoryTab pk={pk} />}
+
+            <View style={{ marginTop: 20 }}>
+              <CoreNavBar variant="inline" />
+            </View>
           </>
         )}
       </ScrollView>

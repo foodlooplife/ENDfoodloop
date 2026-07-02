@@ -6,6 +6,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Sparkline, StatGrid } from "@/components/pillars/parts";
 import { Badge, Card, PrimaryButton, ProgressBar } from "@/components/ui";
+import { ScoreConnectionBadge } from "@/components/ScoreConnectionBadge";
+import { CoreNavBar } from "@/components/CoreNavBar";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import {
@@ -120,6 +122,10 @@ export default function RehabReportScreen() {
         <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary, textAlign: "center", marginTop: 20, lineHeight: 16 }}>
           Dieser Bericht ist eine strukturierte Zusammenfassung deiner Selbsteinschätzung und ersetzt keine ärztliche Beurteilung. Bei Unsicherheit bitte ärztlich abklären.
         </Text>
+
+        <View style={{ marginTop: 22 }}>
+          <CoreNavBar homeLabel="Zurück zur Reha" />
+        </View>
       </ScrollView>
     </View>
   );

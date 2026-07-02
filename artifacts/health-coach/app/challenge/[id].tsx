@@ -13,6 +13,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Badge, Card, SectionHeader, tapFeedback, withAlpha } from "@/components/ui";
 import { ShareSheetModal } from "@/components/ShareSheetModal";
+import { ScoreConnectionBadge } from "@/components/ScoreConnectionBadge";
+import { CoreNavBar } from "@/components/CoreNavBar";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { challengeFeed, challengeStatus, challengeTargetDays } from "@/lib/community";
@@ -111,6 +113,10 @@ export default function ChallengeDetailScreen() {
         <Text style={{ fontFamily: "Inter_400Regular", fontSize: 14, color: c.secondary, marginTop: 8, lineHeight: 21 }}>
           {challenge.detail}
         </Text>
+
+        <View style={{ marginTop: 14 }}>
+          <ScoreConnectionBadge pillar={challenge.pillar} text="Diese Challenge wirkt auf diese Säule" />
+        </View>
 
         <View style={{ flexDirection: "row", gap: 16, marginTop: 16 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
@@ -267,6 +273,10 @@ export default function ChallengeDetailScreen() {
             Zurück zur Community
           </Text>
         </Pressable>
+
+        <View style={{ marginTop: 18 }}>
+          <CoreNavBar />
+        </View>
       </ScrollView>
 
       {/* Challenge Share Modal */}

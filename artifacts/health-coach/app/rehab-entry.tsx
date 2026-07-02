@@ -5,6 +5,8 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-n
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Card, PrimaryButton, withAlpha } from "@/components/ui";
+import { ScoreConnectionBadge } from "@/components/ScoreConnectionBadge";
+import { CoreNavBar } from "@/components/CoreNavBar";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { latestEntry, loadClearance, rehabDailyRecommendation } from "@/lib/rehabEngine";
@@ -119,6 +121,10 @@ export default function RehabEntryScreen() {
         <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary, textAlign: "center", marginTop: 14, lineHeight: 16 }}>
           Bei starken Schmerzen, Fieber oder plötzlicher Schwellung bitte ärztlich abklären.
         </Text>
+
+        <View style={{ marginTop: 22 }}>
+          <CoreNavBar homeLabel="Zurück zur Reha" />
+        </View>
       </ScrollView>
     </View>
   );

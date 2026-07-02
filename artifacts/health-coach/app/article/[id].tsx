@@ -33,6 +33,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useAuth } from "@clerk/expo";
 import { useColors } from "@/hooks/useColors";
 import { tapFeedback, withAlpha } from "@/components/ui";
+import { ScoreConnectionBadge } from "@/components/ScoreConnectionBadge";
+import { CoreNavBar } from "@/components/CoreNavBar";
 import { getTodaySeedArticle, SEED_ARTICLES, type SeedArticle } from "@/lib/seedArticles";
 
 const BASE_URL = (process.env["EXPO_PUBLIC_API_BASE_URL"] ?? "").replace(/\/$/, "");
@@ -540,6 +542,13 @@ export default function ArticleScreen() {
               </View>
             </View>
           )}
+
+          <View style={{ marginTop: 22 }}>
+            <ScoreConnectionBadge subScore="lifestyle" text="Gelesene Artikel zählen in deinen Lifestyle-Anteil" />
+          </View>
+          <View style={{ marginTop: 14 }}>
+            <CoreNavBar />
+          </View>
         </Animated.View>
       </ScrollView>
     </>

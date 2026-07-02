@@ -19,6 +19,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { LoopFactorList, StatusChip } from "@/components/connect/parts";
 import { tapFeedback } from "@/components/ui";
+import { ScoreConnectionBadge } from "@/components/ScoreConnectionBadge";
+import { CoreNavBar } from "@/components/CoreNavBar";
 import {
   demoPartners,
   useFoodLoop,
@@ -192,6 +194,10 @@ export default function PartnerScreen() {
           </View>
         </View>
 
+        <View style={{ marginTop: 12 }}>
+          <ScoreConnectionBadge pillar={partner.pillar} text="Sessions bei diesem Partner wirken auf diese Säule" />
+        </View>
+
         {/* Price row */}
         <View style={[styles.priceRow, { borderColor: c.border }]}>
           <Text style={[styles.priceLabel, { color: c.tertiary }]}>Ab</Text>
@@ -343,6 +349,10 @@ export default function PartnerScreen() {
               </View>
             );
           })}
+        </View>
+
+        <View style={{ marginTop: 22 }}>
+          <CoreNavBar />
         </View>
       </ScrollView>
 

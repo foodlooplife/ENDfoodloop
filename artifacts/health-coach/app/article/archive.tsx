@@ -23,6 +23,8 @@ import { Stack, router } from "expo-router";
 import { useAuth } from "@clerk/expo";
 import { useColors } from "@/hooks/useColors";
 import { tapFeedback, EmptyState, withAlpha } from "@/components/ui";
+import { ScoreConnectionBadge } from "@/components/ScoreConnectionBadge";
+import { CoreNavBar } from "@/components/CoreNavBar";
 import { SEED_ARTICLES } from "@/lib/seedArticles";
 
 const BASE_URL = (process.env["EXPO_PUBLIC_API_BASE_URL"] ?? "").replace(/\/$/, "");
@@ -243,6 +245,10 @@ export default function ArticleArchiveScreen() {
             backgroundColor: c.background,
           }}
         >
+          <View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
+            <ScoreConnectionBadge subScore="lifestyle" text="Gelesene Artikel zählen in deinen Lifestyle-Anteil" />
+          </View>
+
           {/* Favorites toggle */}
           <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 }}>
             <Pressable
@@ -327,6 +333,7 @@ export default function ArticleArchiveScreen() {
           }
           onEndReached={loadMore}
           onEndReachedThreshold={0.3}
+          ListFooterComponent={displayed.length > 0 ? <CoreNavBar /> : null}
           ListEmptyComponent={
             loading ? null : (
               <EmptyState

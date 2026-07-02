@@ -21,6 +21,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAuth } from "@clerk/expo";
 import { tapFeedback, withAlpha } from "@/components/ui";
+import { ScoreConnectionBadge } from "@/components/ScoreConnectionBadge";
+import { CoreNavBar } from "@/components/CoreNavBar";
 import { formatEuro } from "@/components/shop/parts";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
@@ -232,6 +234,9 @@ export default function CheckoutConfirmationScreen() {
           >
             Demo-Bestellung · keine echte Transaktion
           </Animated.Text>
+          <Animated.View entering={FadeInDown.delay(350).duration(400)} style={{ marginTop: 10 }}>
+            <ScoreConnectionBadge neutral text="Produkte kannst du danach im passenden Pillar tracken" />
+          </Animated.View>
           <Animated.View
             entering={FadeInDown.delay(400).duration(400)}
             style={[

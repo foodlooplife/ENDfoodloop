@@ -15,6 +15,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@clerk/expo";
 
 import { tapFeedback } from "@/components/ui";
+import { ScoreConnectionBadge } from "@/components/ScoreConnectionBadge";
+import { CoreNavBar } from "@/components/CoreNavBar";
 import { PartnerProfileSheet } from "@/components/connect/PartnerProfileSheet";
 import { demoPartners, useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
@@ -111,6 +113,7 @@ export default function BookScreen() {
   const isRemote = partner.distanceKm === 0 || partner.address.startsWith("Online");
   const type = partnerType(partner.category);
   const extraFields = extraFieldsForType(type);
+  const bookingPillar = demoPartners.find((p) => p.id === partner.id)?.pillar ?? "move";
 
   const setExtra = (i: number, v: string) =>
     setExtraValues((prev) => { const next = [...prev]; next[i] = v; return next; });
@@ -364,6 +367,10 @@ export default function BookScreen() {
 
         <Text style={[styles.title, { color: c.ink }]}>Buchung prüfen</Text>
 
+        <View style={{ marginBottom: 14 }}>
+          <ScoreConnectionBadge pillar={bookingPillar} text="Diese Session lässt sich danach im Tracking verfolgen" />
+        </View>
+
         <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
           <Text style={[styles.sessionTitle, { color: c.ink }]}>{session.title}</Text>
           <Text style={[styles.partnerLine, { color: c.secondary }]}>{partner.name} · {partner.category}</Text>
@@ -425,6 +432,10 @@ export default function BookScreen() {
           )}
         </Pressable>
         <Text style={[styles.demoNote, { color: c.tertiary }]}>Demo-Buchung – es entstehen keine Kosten.</Text>
+
+        <View style={{ marginTop: 22 }}>
+          <CoreNavBar />
+        </View>
       </ScrollView>
     </View>
   );
