@@ -43,12 +43,12 @@ import {
 import { MetricCorridor, TargetBand, ZoneScale } from "@/components/viz";
 import { ErrorState, ProgressBar, shadow, Skeleton, tapFeedback, withAlpha } from "@/components/ui";
 import { LockedFeatureCard } from "@/components/LockedFeatureCard";
+import { PillarScoreExplainer } from "@/components/pillar/ScoreExplainer";
 import { showToast } from "@/components/StatusToast";
 import { useConnectStoreContext } from "@/context/ConnectStoreContext";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { buildPillarSharePayload } from "@/lib/shareStats";
-import { buildFuelScoreSummary, FUEL_EXPLAINER_META } from "@/lib/fuelScoreSummary";
 import { QUICK_LOG_DEBOUNCE_MS } from "@/lib/standardMealUtils";
 import { donateSiriActivity } from "@/lib/siriIntents";
 import { externalToFoodLog, photoToFoodLog, scaleExternalFood } from "@/lib/barcodeLog";
@@ -290,7 +290,11 @@ export function FuelDetailScreen({ tabParam, gutParam }: { tabParam?: string; gu
             onPotential={() => setTab("insights")}
           />
 
-          <FuelScoreExplainer pillar={pillar} fuelScore={Math.round(pillar.score)} />
+          <PillarScoreExplainer
+            pillarKey="fuel"
+            metrics={pillar.metrics}
+            pillarScore={Math.round(pillar.score)}
+          />
 
           {/* ── KI-Coach slot: chips + free text + routine flow ── */}
           <FuelCoachSlot onOpenQuickRun={() => setQuickRunOpen(true)} />
@@ -349,90 +353,6 @@ export function FuelDetailScreen({ tabParam, gutParam }: { tabParam?: string; gu
         </View>
       ) : null}
     </>
-  );
-}
-
-// ── Score-Erklärer: warum der Fuel-Score seinen Wert hat ──
-// Logik lebt in @/lib/fuelScoreSummary (pure Datei ohne RN-Import, damit
-// `node --import tsx --test` sie ausführen kann).
-
-function FuelScoreExplainer({
-  pillar,
-  fuelScore,
-}: {
-  pillar: ScoreResult["pillars"]["fuel"];
-  fuelScore: number;
-}) {
-  const c = useColors();
-  const reduce = useReducedMotion();
-
-  const rows = pillar.metrics.filter((m) => FUEL_EXPLAINER_META[m.key]);
-  const summary = buildFuelScoreSummary(pillar.metrics);
-
-  // Sanfte Einblendung — bei reduzierter Bewegung sofort statisch sichtbar.
-  const appear = useSharedValue(reduce ? 1 : 0);
-  useEffect(() => {
-    if (reduce) {
-      appear.value = 1;
-      return;
-    }
-    appear.value = withTiming(1, { duration: 380, easing: FUEL_EASE });
-  }, [reduce, appear]);
-  const appearStyle = useAnimatedStyle(() => ({
-    opacity: appear.value,
-    transform: [{ translateY: interpolate(appear.value, [0, 1], [8, 0]) }],
-  }));
-
-  return (
-    <Animated.View
-      style={[
-        fuelStyles.explainerCard,
-        shadow.sm,
-        appearStyle,
-        { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg },
-      ]}
-    >
-      <Text style={[fuelStyles.explainerKicker, { color: c.tertiary }]}>SCORE VERSTEHEN</Text>
-      <Text style={[fuelStyles.explainerTitle, { color: c.ink }]}>
-        Warum dein Score {fuelScore} ist
-      </Text>
-      <Text style={[fuelStyles.explainerSummary, { color: c.secondary }]}>{summary}</Text>
-
-      <View style={{ marginTop: 14, gap: 12 }}>
-        {rows.map((m) => {
-          const meta = FUEL_EXPLAINER_META[m.key];
-          const rounded = Math.round(m.score);
-          const ok = rounded >= 70;
-          const width = Math.max(0, Math.min(100, rounded));
-          return (
-            <View key={m.key} style={fuelStyles.explainerRow}>
-              <View style={fuelStyles.explainerRowTop}>
-                <Feather
-                  name={ok ? "check" : "arrow-up"}
-                  size={13}
-                  color={ok ? c.g1 : c.g4}
-                />
-                <Text style={[fuelStyles.explainerName, { color: c.ink }]} numberOfLines={1}>
-                  {meta.name}
-                </Text>
-                <Text style={[fuelStyles.explainerValue, { color: c.ink }]}>{rounded}</Text>
-                <Text style={[fuelStyles.explainerWeight, { color: c.tertiary }]}>
-                  ×{meta.weightPct} %
-                </Text>
-              </View>
-              <View style={[fuelStyles.explainerTrack, { backgroundColor: c.surfaceSunken }]}>
-                <View
-                  style={[
-                    fuelStyles.explainerFill,
-                    { width: `${width}%`, backgroundColor: ok ? c.g1 : c.g5 },
-                  ]}
-                />
-              </View>
-            </View>
-          );
-        })}
-      </View>
-    </Animated.View>
   );
 }
 
@@ -1583,61 +1503,6 @@ const fuelStyles = StyleSheet.create({
     borderRadius: 16,
     padding: 14,
     backgroundColor: "rgba(255,255,255,0.09)",
-  },
-  explainerCard: {
-    marginTop: 14,
-    padding: 20,
-    borderWidth: 1,
-  },
-  explainerKicker: {
-    fontFamily: "Inter_700Bold",
-    fontSize: 10,
-    letterSpacing: 1.4,
-  },
-  explainerTitle: {
-    fontFamily: "Inter_700Bold",
-    fontSize: 18,
-    marginTop: 6,
-  },
-  explainerSummary: {
-    fontFamily: "Inter_400Regular",
-    fontSize: 13.5,
-    lineHeight: 19,
-    marginTop: 4,
-  },
-  explainerRow: {
-    gap: 6,
-  },
-  explainerRowTop: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  explainerName: {
-    flex: 1,
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 13.5,
-  },
-  explainerValue: {
-    fontFamily: "Inter_700Bold",
-    fontSize: 13.5,
-    fontVariant: ["tabular-nums"],
-  },
-  explainerWeight: {
-    fontFamily: "Inter_500Medium",
-    fontSize: 11.5,
-    fontVariant: ["tabular-nums"],
-    width: 44,
-    textAlign: "right",
-  },
-  explainerTrack: {
-    height: 5,
-    borderRadius: 2.5,
-    overflow: "hidden",
-  },
-  explainerFill: {
-    height: 5,
-    borderRadius: 2.5,
   },
   heroInsightLabel: {
     fontFamily: "Inter_700Bold",

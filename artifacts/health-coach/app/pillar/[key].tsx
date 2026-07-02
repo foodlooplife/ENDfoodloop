@@ -82,6 +82,7 @@ import { MoveFeatures } from "@/components/pillar/MoveFeatures";
 import { FuelFeatures } from "@/components/pillar/FuelFeatures";
 import { MindFeatures } from "@/components/pillar/MindFeatures";
 import { FuelDetailScreen } from "@/components/pillar/FuelDetailScreen";
+import { PillarScoreExplainer } from "@/components/pillar/ScoreExplainer";
 import { styles } from "@/components/pillar/pillarStyles";
 import { addDaysIso } from "@/components/pillar/pillarUtils";
 
@@ -248,6 +249,13 @@ export default function PillarDetailScreen() {
           </View>
 
         </View>
+
+        {/* ── Score-Erklärer: warum der Säulen-Score seinen Wert hat ── */}
+        <PillarScoreExplainer
+          pillarKey={pk}
+          metrics={pillar.metrics}
+          pillarScore={Math.round(pillar.score)}
+        />
 
         {/* ── Alle Details toggle ── */}
         <Pressable
