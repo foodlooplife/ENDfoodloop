@@ -52,3 +52,4 @@
 - [Mind pillar 4-tab IA](mind-pillar-ia.md) — Mind uses 4 tabs (Übersicht/Track/Einblicke/Verlauf), others keep 6; never re-add Plan/Bibliothek for Mind, Track is the merge point, Einblicke stays analysis-only.
 - [pendingProviderSwitch lifecycle](provider-switch-flag.md) — migration-gap flag must always have an exit path; lazy TTL expiry in GET /connections (keyed on updatedAt = disconnect time) prevents eternal »SYNC LÄUFT«.
 - [Expo web e2e login path](expo-web-e2e-login.md) — demo button is a dead end without EXPO_PUBLIC_DEMO_* (guard is isSignedIn only); e2e must use testClerkAuth programmatic login + click through onboarding.
+- [Authed API-level E2E via Clerk backend API](clerk-api-e2e-verification.md) — mint real Clerk session tokens for curl E2E when the browser tester is flaky; consent rows seed only on first GET /api/consents.
