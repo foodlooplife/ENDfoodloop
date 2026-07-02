@@ -99,6 +99,7 @@ import type {
   MealFavorite,
   PillarKey,
   ScoreResult,
+  UserConnectPost,
 } from "@/lib/types";
 import { styles } from "./pillarStyles";
 import { addDaysIso } from "./pillarUtils";
@@ -167,7 +168,7 @@ export function FuelDetailScreen({ tabParam, gutParam }: { tabParam?: string; gu
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
   const { score, history, today, profile } = useFoodLoop();
-  const { addUserPost } = useConnectStoreContext();
+  const store = useConnectStoreContext();
   const pillar = score.pillars.fuel;
   const displayName = profile.displayName ?? "Anna";
 
@@ -324,7 +325,26 @@ export function FuelDetailScreen({ tabParam, gutParam }: { tabParam?: string; gu
       <CreatePostSheet
         visible={shareOpen}
         onClose={() => setShareOpen(false)}
-        onCreatePost={addUserPost}
+        onCreatePost={async (post) => {
+          // For non-user-created posts, just add locally
+          if (post.type === "partner_post" || post.type === "event") {
+            store.addUserPost(post);
+            return;
+          }
+          const p = post as UserConnectPost;
+          await store.createPost(
+            {
+              type: p.type,
+              caption: p.caption,
+              stats: p.stats,
+              privacy: p.privacy,
+              pillar: p.pillar,
+              authorName: p.authorName,
+              authorUsername: p.authorUsername,
+            },
+            p,
+          );
+        }}
         displayName={displayName}
         contextSuggestion={sharePayload.contextSuggestion}
         showToast={showShareToast}

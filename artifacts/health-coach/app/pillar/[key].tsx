@@ -76,6 +76,7 @@ import {
   Protocol,
   RunSession,
   ScoreResult,
+  UserConnectPost,
   WorkoutSession,
 } from "@/lib/types";
 import { computeActiveLoops, pillarLabel } from "@/lib/loopEngine";
@@ -133,7 +134,7 @@ export default function PillarDetailScreen() {
   const normalizedTabParam =
     pk === "mind" && (tabParam === "plan" || tabParam === "library") ? "track" : tabParam;
   const initialTab = TABS.some((t) => t.key === normalizedTabParam) ? (normalizedTabParam as string) : "uebersicht";
-  const { addUserPost } = useConnectStoreContext();
+  const store = useConnectStoreContext();
   const [tab, setTab] = useState(initialTab);
   const [showAllDetails, setShowAllDetails] = useState(true);
 
@@ -384,7 +385,26 @@ export default function PillarDetailScreen() {
       <CreatePostSheet
         visible={shareOpen}
         onClose={() => setShareOpen(false)}
-        onCreatePost={addUserPost}
+        onCreatePost={async (post) => {
+          // For non-user-created posts, just add locally
+          if (post.type === "partner_post" || post.type === "event") {
+            store.addUserPost(post);
+            return;
+          }
+          const p = post as UserConnectPost;
+          await store.createPost(
+            {
+              type: p.type,
+              caption: p.caption,
+              stats: p.stats,
+              privacy: p.privacy,
+              pillar: p.pillar,
+              authorName: p.authorName,
+              authorUsername: p.authorUsername,
+            },
+            p,
+          );
+        }}
         displayName={displayName}
         contextSuggestion={sharePayload.contextSuggestion}
         showToast={showShareToast}
