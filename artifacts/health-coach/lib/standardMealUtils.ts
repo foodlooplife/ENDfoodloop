@@ -1,0 +1,67 @@
+/**
+ * Pure helpers for StandardMeal template mutation and quick-logging.
+ *
+ * Extracted from FoodLoopContext so they can be unit-tested without a React
+ * environment.  The context delegates to these instead of inlining the logic.
+ */
+
+import type { FoodLog, StandardMeal } from "./types";
+
+/**
+ * Apply a patch to one template inside a meals array.
+ *
+ * Contracts:
+ *   - The returned array is a new reference; the original is not mutated.
+ *   - The patched element keeps its original `id` and `createdAt`.
+ *   - Elements whose id doesn't match are returned unchanged (same reference).
+ *   - If no element matches, the array is returned unchanged.
+ */
+export function applyStandardMealUpdate(
+  meals: StandardMeal[],
+  id: string,
+  patch: Omit<StandardMeal, "id" | "createdAt">,
+): StandardMeal[] {
+  return meals.map((m) => (m.id === id ? { ...m, ...patch } : m));
+}
+
+/**
+ * Derive the mealType label from the template name (German keywords).
+ */
+function mealTypeFromName(name: string): FoodLog["mealType"] {
+  const lower = name.toLowerCase();
+  if (lower.includes("frühstück")) return "Frühstück";
+  if (lower.includes("mittag")) return "Mittag";
+  if (lower.includes("abend")) return "Abend";
+  return "Snack";
+}
+
+/**
+ * Build a FoodLog entry from a StandardMeal template.
+ *
+ * Contracts:
+ *   - The FoodLog reflects the template's **current** macro values at call time.
+ *   - Every call produces a unique `id` (provided by the caller to keep this
+ *     function pure / testable without side-effects).
+ *   - `source` is always "favorite" so the feedback loop treats it identically
+ *     to any other logged meal.
+ */
+export function buildFoodLogFromMeal(
+  meal: StandardMeal,
+  todayDate: string,
+  id: string,
+): FoodLog {
+  return {
+    id,
+    date: todayDate,
+    name: meal.name,
+    mealType: mealTypeFromName(meal.name),
+    servings: 1,
+    protein: meal.estimatedProtein,
+    carbs: meal.estimatedCarbs,
+    fat: meal.estimatedFat,
+    fiber: meal.estimatedFiber,
+    calories: meal.estimatedKcal,
+    source: "favorite",
+    at: Date.now(),
+  };
+}

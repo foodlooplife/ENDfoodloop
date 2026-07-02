@@ -201,6 +201,10 @@ import {
 import * as Notifications from "expo-notifications";
 import { computeTwinPatterns } from "@/lib/twinPatterns";
 import {
+  applyStandardMealUpdate,
+  buildFoodLogFromMeal,
+} from "@/lib/standardMealUtils";
+import {
   computeLoopyBadgeCount,
   loadSeenPatternIds,
   markHighPatternsSeen,
@@ -1845,9 +1849,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const updateStandardMeal = useCallback(
     (id: string, patch: Omit<StandardMeal, "id" | "createdAt">) => {
       setStandardMeals((prev) => {
-        const next = prev.map((m) =>
-          m.id === id ? { ...m, ...patch } : m,
-        );
+        const next = applyStandardMealUpdate(prev, id, patch);
         persist({ standardMeals: next });
         return next;
       });
@@ -1863,28 +1865,11 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     (id: string): string | null => {
       const meal = standardMeals.find((m) => m.id === id);
       if (!meal) return null;
-      const name = meal.name.toLowerCase();
-      const mealType: FoodLog["mealType"] = name.includes("frühstück")
-        ? "Frühstück"
-        : name.includes("mittag")
-          ? "Mittag"
-          : name.includes("abend")
-            ? "Abend"
-            : "Snack";
-      const entry: FoodLog = {
-        id: uid(),
-        date: baseHistory[baseHistory.length - 1].date,
-        name: meal.name,
-        mealType,
-        servings: 1,
-        protein: meal.estimatedProtein,
-        carbs: meal.estimatedCarbs,
-        fat: meal.estimatedFat,
-        fiber: meal.estimatedFiber,
-        calories: meal.estimatedKcal,
-        source: "favorite",
-        at: Date.now(),
-      };
+      const entry = buildFoodLogFromMeal(
+        meal,
+        baseHistory[baseHistory.length - 1].date,
+        uid(),
+      );
       setFoodLogs((prev) => {
         const next = [...prev, entry];
         persist({ foodLogs: next });
