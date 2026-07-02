@@ -924,6 +924,37 @@ function ManualMealSection() {
   const c = useColors();
   const { loggedMeals, logMeal, removeMeal, today, mealFavorites, saveMealFavorite, removeMealFavorite } = useFoodLoop();
   const todaysMeals = loggedMeals.filter((m) => m.date === today.date);
+  // Chip tap selects the meal and shows an inline portion stepper (0.5x–2x,
+  // analog MicroFoodSheet) instead of logging 1 portion immediately.
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [mult, setMult] = useState(1);
+  const selected = MEAL_LIBRARY.find((m) => m.id === selectedId) ?? null;
+  const fmtMult = (n: number) => `${n.toString().replace(".", ",")}x`;
+
+  const stepMult = (delta: number) => {
+    tapFeedback();
+    setMult((prev) => Math.min(2, Math.max(0.5, prev + delta)));
+  };
+
+  const handleLogSelected = () => {
+    if (!selected) return;
+    tapFeedback();
+    // The score pipeline consumes macros as-is, so the logged values must
+    // already be scaled by the portion multiplier.
+    logMeal({
+      name: selected.name,
+      protein: Math.round(selected.protein * mult),
+      fiber: Math.round(selected.fiber * mult * 10) / 10,
+      calories: Math.round(selected.calories * mult),
+    });
+    showToast({
+      message: `${selected.name} geloggt`,
+      detail: mult === 1 ? "Fließt direkt in deinen Fuel-Score." : `${fmtMult(mult)} Portion — fließt direkt in deinen Fuel-Score.`,
+    });
+    setSelectedId(null);
+    setMult(1);
+  };
+
   return (
     <FeatureSection
       icon="edit-3"
@@ -931,20 +962,80 @@ function ManualMealSection() {
       summary="Aus der Bibliothek wählen oder eigene Mahlzeit eingeben — Makros fließen live in deinen Score."
     >
       <View style={styles.mealChips}>
-        {MEAL_LIBRARY.map((m) => (
-          <Pressable
-            key={m.id}
-            onPress={() => {
-              tapFeedback();
-              logMeal({ name: m.name, protein: m.protein, fiber: m.fiber, calories: m.calories });
-            }}
-            style={({ pressed }) => [styles.mealChip, { borderColor: c.borderStrong, opacity: pressed ? 0.6 : 1 }]}
-          >
-            <Feather name="plus" size={13} color={c.ink} />
-            <Text style={[styles.mealChipText, { color: c.ink }]}>{m.name}</Text>
-          </Pressable>
-        ))}
+        {MEAL_LIBRARY.map((m) => {
+          const isSelected = m.id === selectedId;
+          return (
+            <Pressable
+              key={m.id}
+              onPress={() => {
+                tapFeedback();
+                setSelectedId((prev) => (prev === m.id ? null : m.id));
+                setMult(1);
+              }}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isSelected }}
+              accessibilityLabel={isSelected ? `${m.name} abwählen` : `${m.name} auswählen — Portion wählen und loggen`}
+              style={({ pressed }) => [
+                styles.mealChip,
+                isSelected
+                  ? { borderColor: c.ink, backgroundColor: c.ink, opacity: pressed ? 0.8 : 1 }
+                  : { borderColor: c.borderStrong, opacity: pressed ? 0.6 : 1 },
+              ]}
+            >
+              <Feather name={isSelected ? "check" : "plus"} size={13} color={isSelected ? c.primaryForeground : c.ink} />
+              <Text style={[styles.mealChipText, { color: isSelected ? c.primaryForeground : c.ink }]}>{m.name}</Text>
+            </Pressable>
+          );
+        })}
       </View>
+
+      {selected ? (
+        <View style={[styles.loggedRow, { backgroundColor: c.surfaceSunken, flexWrap: "wrap" }]}>
+          <View style={{ flex: 1, minWidth: 150 }}>
+            <Text style={[styles.loggedName, { color: c.ink }]}>{selected.name}</Text>
+            <Text style={[styles.loggedMacros, { color: c.tertiary }]}>
+              {mult !== 1 ? `${fmtMult(mult)} Portion · ` : ""}{Math.round(selected.protein * mult)}g Protein · {Math.round(selected.fiber * mult * 10) / 10}g Ballast. · {Math.round(selected.calories * mult)} kcal
+            </Text>
+          </View>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <Pressable
+              onPress={() => stepMult(-0.5)}
+              disabled={mult <= 0.5}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={`Portion von ${selected.name} verkleinern`}
+              style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center", opacity: mult <= 0.5 ? 0.35 : 1 }}
+            >
+              <Feather name="minus" size={12} color={c.ink} />
+            </Pressable>
+            <Text style={{ fontFamily: "Inter_700Bold", fontSize: 13, color: c.ink, minWidth: 30, textAlign: "center" }}>
+              {fmtMult(mult)}
+            </Text>
+            <Pressable
+              onPress={() => stepMult(0.5)}
+              disabled={mult >= 2}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={`Portion von ${selected.name} vergrößern`}
+              style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center", opacity: mult >= 2 ? 0.35 : 1 }}
+            >
+              <Feather name="plus" size={12} color={c.ink} />
+            </Pressable>
+          </View>
+          <Pressable
+            onPress={handleLogSelected}
+            accessibilityRole="button"
+            accessibilityLabel={`${selected.name} loggen (${fmtMult(mult)} Portion)`}
+            style={({ pressed }) => [
+              styles.libBtn,
+              { backgroundColor: c.ink, borderColor: c.ink, opacity: pressed ? 0.8 : 1 },
+            ]}
+          >
+            <Feather name="plus" size={13} color={c.primaryForeground} />
+            <Text style={[styles.libBtnText, { color: c.primaryForeground }]}>Loggen</Text>
+          </Pressable>
+        </View>
+      ) : null}
 
       <CustomMealForm onAdd={logMeal} />
 
