@@ -135,4 +135,45 @@ export const FOOD_LIBRARY: FoodItem[] = [
   F("fd-bone-broth", "Knochenbrühe", "Getränk", "300 ml", 9, 1, 1, 0, 50, ["protein", "recover", "kollagen"], {}),
   F("fd-beetroot-juice", "Rote-Bete-Saft", "Getränk", "200 ml", 2, 16, 0, 0, 75, ["nitrate", "ausdauer"], { potassiumMg: 530 }),
   F("fd-soy-milk", "Sojadrink", "Getränk", "250 ml", 8, 6, 4, 1, 90, ["pflanzlich", "protein"], { calciumMg: 300 }),
+
+  // ---------- Brot & Getreide (erweitert) ----------
+  F("fd-rye-bread", "Roggenbrot", "Kohlenhydrate", "2 Scheiben", 8, 34, 2, 8, 200, ["ballaststoffe", "frühstück"], { magnesiumMg: 60 }),
+  F("fd-spelt-bread", "Dinkelbrot", "Kohlenhydrate", "2 Scheiben", 10, 35, 3, 7, 215, ["ballaststoffe", "frühstück"], { magnesiumMg: 75 }),
+  F("fd-tortilla", "Vollkorn-Tortilla", "Kohlenhydrate", "2 Stück", 8, 44, 6, 8, 280, ["ballaststoffe", "energie"], {}),
+  F("fd-oat-bran", "Haferkleie", "Kohlenhydrate", "40 g", 6, 22, 3, 7, 140, ["ballaststoffe", "cholesterin"], { magnesiumMg: 80 }),
+  F("fd-millet", "Hirse (gekocht)", "Kohlenhydrate", "200 g", 6, 42, 2, 4, 220, ["glutenfrei", "vollwert"], { magnesiumMg: 86, ironMg: 1.5 }),
+  F("fd-amaranth", "Amaranth (gekocht)", "Kohlenhydrate", "200 g", 8, 38, 3, 4, 220, ["vollwert", "glutenfrei", "protein"], { magnesiumMg: 130, ironMg: 3.0 }),
+
+  // ---------- Milchprodukte (erweitert) ----------
+  F("fd-ricotta", "Ricotta", "Milchprodukt", "100 g", 7, 4, 10, 0, 130, ["protein", "calcium"], { calciumMg: 200 }),
+  F("fd-feta", "Feta", "Milchprodukt", "60 g", 8, 1, 12, 0, 145, ["protein", "calcium"], { calciumMg: 320 }),
+
+  // ---------- Protein (erweitert) ----------
+  F("fd-smoked-salmon", "Räucherlachs", "Protein", "100 g", 21, 0, 5, 0, 140, ["omega3", "protein"], { omega3G: 1.4 }),
+  F("fd-sardines", "Sardinen (Dose, Öl)", "Protein", "100 g", 21, 0, 10, 0, 200, ["omega3", "protein", "vitamin-d"], { omega3G: 2.0, vitaminDIu: 270, calciumMg: 350 }),
+
+  // ---------- Gemüse (erweitert) ----------
+  F("fd-eggplant", "Aubergine", "Gemüse", "200 g", 2, 10, 0, 5, 50, ["ballaststoffe", "leicht"], { potassiumMg: 440 }),
+  F("fd-pumpkin", "Hokkaido-Kürbis", "Gemüse", "200 g", 2, 18, 0, 4, 80, ["vitamin-a", "ballaststoffe"], { potassiumMg: 600, vitaminCMg: 24 }),
+  F("fd-leek", "Lauch", "Gemüse", "150 g", 2, 10, 0, 4, 50, ["ballaststoffe", "mikronährstoffe"], { vitaminCMg: 15 }),
+  F("fd-corn", "Mais (Dose)", "Gemüse", "100 g", 3, 19, 1, 3, 100, ["energie", "ballaststoffe"], { magnesiumMg: 26 }),
+  F("fd-cherry-tomatoes", "Kirschtomaten", "Gemüse", "150 g", 1, 7, 0, 2, 35, ["lycopin", "vitamin-c"], { vitaminCMg: 22 }),
+  F("fd-canned-tomatoes", "Dosentomaten", "Gemüse", "200 g", 2, 8, 0, 3, 40, ["lycopin", "leicht"], { vitaminCMg: 22, potassiumMg: 380 }),
+
+  // ---------- Fette & Samen (erweitert) ----------
+  F("fd-sunflower-seeds", "Sonnenblumenkerne", "Fett", "30 g", 6, 5, 14, 3, 165, ["vitamin-e", "magnesium"], { magnesiumMg: 100, ironMg: 2.3 }),
+  F("fd-hemp-seeds", "Hanfsamen", "Fett", "30 g", 10, 3, 15, 2, 180, ["omega3", "protein", "pflanzlich"], { omega3G: 2.4, magnesiumMg: 121 }),
+  F("fd-sesame", "Sesam", "Fett", "20 g", 4, 4, 10, 2, 120, ["calcium", "eisen"], { calciumMg: 180, ironMg: 2.7 }),
+  F("fd-tahini", "Tahini", "Fett", "30 g", 8, 8, 16, 3, 200, ["gesunde-fette", "calcium"], { calciumMg: 85, ironMg: 2.6 }),
+  F("fd-coconut-milk", "Kokosmilch light", "Fett", "100 ml", 1, 4, 8, 0, 90, ["gesunde-fette", "sattigung"], {}),
+
+  // ---------- Gewürze & Basics ----------
+  F("fd-miso", "Misopaste", "Snack", "20 g", 3, 7, 1, 1, 45, ["fermentiert", "probiotika"], {}),
+  F("fd-soy-sauce", "Tamari (glutenfrei)", "Snack", "1 EL", 1, 1, 0, 0, 10, ["umami", "geschmack"], {}),
+  F("fd-lemon-juice", "Zitronensaft", "Getränk", "2 EL", 0, 2, 0, 0, 8, ["vitamin-c", "geschmack"], { vitaminCMg: 20 }),
+  F("fd-cinnamon", "Zimt", "Snack", "5 g", 0, 4, 0, 2, 15, ["antioxidantien", "blutzucker"], {}),
+  F("fd-honey", "Honig", "Snack", "1 TL", 0, 8, 0, 0, 30, ["energie", "antioxidantien"], {}),
+
+  // ---------- Obst (erweitert) ----------
+  F("fd-frozen-berries", "Tiefkühl-Beerenmix", "Obst", "150 g", 1, 16, 0, 6, 65, ["antioxidantien", "ballaststoffe"], { vitaminCMg: 40 }),
 ];
