@@ -13,9 +13,34 @@ For Privacy Labels, Store Metadata, Screenshot Plan and the Pre-Submission Check
   `bundleIdentifier` (`life.foodloop.app`), `android.package`, and the iOS submit block.
 - `app.json` — HealthKit entitlement, Health Connect permissions, usage strings, encryption
   exemption (`ITSAppUsesNonExemptEncryption: false`).
-- GitHub Actions workflow (`.github/workflows/eas-preview-build.yml`) — builds a preview
-  on every merge to `main`; manual trigger lets you choose platform/profile.
+- GitHub Actions workflow (`.github/workflows/eas-preview-build.yml`) — full pipeline on
+  every merge to `main` and on manual trigger:
+  1. **Native import guard** — rejects forbidden/missing native modules before EAS.
+  2. **TypeScript check** — full workspace typecheck.
+  3. **`expo-doctor`** — validates `app.json` plugins, SDK compatibility, and native config;
+     aborts the workflow (before spending any EAS build minutes) if it exits non-zero.
+  4. **EAS build** (`--wait --json`) — waits for the remote build to finish and captures
+     machine-readable JSON so the install URL is available immediately.
+  5. **GitHub PR comment** — posts a table with install links when the workflow runs in a PR.
+  6. **Tester email** — sends the install URL to every address in `TESTER_EMAILS` via Resend.
 - `pnpm` scripts: `eas:init`, `build:dev`, `build:preview`, `build:production`.
+- `scripts/notify-testers.mjs` — standalone Node.js notifier (no extra deps); reads the EAS
+  build JSON and sends a Resend email; used by the CI step and runnable locally.
+
+---
+
+## CI secrets to configure
+
+| Secret | Required | Purpose |
+|---|---|---|
+| `EXPO_TOKEN` | **Yes** | Authenticates EAS CLI; create at <https://expo.dev/settings/access-tokens> |
+| `RESEND_API_KEY` | Optional | Enables email notification; if absent, the email step is silently skipped |
+| `TESTER_EMAILS` | Optional | Comma-separated recipient list, e.g. `alice@example.com,bob@example.com` |
+
+All three go under **GitHub → Settings → Secrets and variables → Actions**.
+
+The `RESEND_API_KEY` must belong to an account that has `foodloop.life` as a verified
+sending domain (the domain is already configured in the Resend account).
 
 ---
 

@@ -8,6 +8,15 @@ name: EAS Preview Build (FoodLoop)
 #
 # `workflow_dispatch` also lets you trigger a build manually (and pick the
 # platform) from the GitHub Actions tab without pushing a commit.
+#
+# Required secrets
+#   EXPO_TOKEN      — Expo access token (https://expo.dev/settings/access-tokens)
+#
+# Optional secrets (enable the post-build tester notification)
+#   RESEND_API_KEY  — Resend API key (https://resend.com/api-keys); if absent,
+#                     the email step is silently skipped.
+#   TESTER_EMAILS   — comma-separated list of email addresses to notify on
+#                     successful builds (e.g. "alice@example.com,bob@example.com")
 
 on:
   push:
@@ -15,6 +24,14 @@ on:
       - main
     paths:
       # Only rebuild when something that affects the native app changes.
+      - "artifacts/health-coach/**"
+      - "lib/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/eas-preview-build.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
       - "artifacts/health-coach/**"
       - "lib/**"
       - "pnpm-lock.yaml"
@@ -45,7 +62,7 @@ concurrency:
 
 jobs:
   build:
-    name: Trigger EAS build
+    name: Check → Build → Notify
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -85,6 +102,10 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: pnpm install --frozen-lockfile
 
+      # ------------------------------------------------------------------
+      # Static checks (fail fast before spending EAS build minutes)
+      # ------------------------------------------------------------------
+
       - name: Guard against forbidden / missing native imports
         # Fails the build if the app imports a native module that isn't part of
         # the dependency set (e.g. react-native-maps), which TypeScript cannot
@@ -94,12 +115,178 @@ jobs:
       - name: Typecheck mobile app
         run: pnpm run typecheck
 
-      - name: Trigger EAS build
+      # ------------------------------------------------------------------
+      # Native config validation (expo-doctor)
+      # ------------------------------------------------------------------
+      # expo-doctor inspects app.json plugins, SDK compatibility, and native
+      # config consistency. Any issue it reports as an error exits non-zero and
+      # aborts the workflow here — before a single EAS build minute is spent.
+      #
+      # expo-doctor is bundled with the Expo CLI already installed in the
+      # workspace, so no extra install step is required.
+      #
+      # Treat warnings-only as success (doctor exits 0 for warnings, 1 for
+      # errors). The --non-interactive flag prevents it from prompting for
+      # account login when the project is already linked via EXPO_TOKEN.
+      - name: Run expo-doctor (native config + SDK validation)
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
+          echo "::group::expo-doctor output"
+          npx expo-doctor --non-interactive 2>&1 || {
+            echo "::endgroup::"
+            echo "::error::expo-doctor reported errors. Fix the issues above before retrying the build."
+            exit 1
+          }
+          echo "::endgroup::"
+
+      # ------------------------------------------------------------------
+      # EAS build (waits for completion so we can retrieve the install URL)
+      # ------------------------------------------------------------------
+      # --wait       blocks until the remote build finishes (or fails).
+      # --json       prints a machine-readable JSON array to stdout so the
+      #              next step can extract the install URL without screen-
+      #              scraping human-readable output.
+      # stderr (build logs) still streams to the Actions log normally.
+      # Typical iOS build time: 15–25 min; the runner has a 6-hour limit.
+      - name: Trigger EAS build and wait for completion
+        id: eas_build
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          # --json prints machine-readable JSON to stdout; --wait blocks until
+          # the remote build finishes. stderr (build progress logs) streams to
+          # the Actions log normally. stdout (JSON only) is captured to a file.
           eas build \
             --platform "${{ github.event.inputs.platform || 'all' }}" \
             --profile "${{ github.event.inputs.profile || 'preview' }}" \
             --non-interactive \
-            --no-wait
+            --wait \
+            --json \
+            1> eas-build-output.json
+          echo "eas_exit=$?" >> "$GITHUB_OUTPUT"
+
+      # ------------------------------------------------------------------
+      # Extract install URLs from the build JSON
+      # ------------------------------------------------------------------
+      - name: Extract install URLs from build output
+        id: build_urls
+        run: |
+          node -e "
+          const fs = require('fs');
+          const raw = fs.readFileSync('eas-build-output.json', 'utf8');
+
+          // EAS may mix human-readable lines before the JSON array; find the
+          // first '[' that starts a JSON array and parse from there.
+          const jsonStart = raw.indexOf('[');
+          const jsonPart = jsonStart >= 0 ? raw.slice(jsonStart) : raw;
+
+          let builds = [];
+          try {
+            builds = JSON.parse(jsonPart);
+            if (!Array.isArray(builds)) builds = [builds];
+          } catch (e) {
+            console.error('Could not parse build JSON — printing raw output:');
+            console.error(raw.slice(0, 2000));
+          }
+
+          const lines = builds
+            .filter(b => b.status === 'FINISHED' || b.status === 'finished')
+            .map(b => {
+              const platform = (b.platform || 'unknown').toLowerCase();
+              const installUrl =
+                (b.artifacts && b.artifacts.applicationArchiveUrl) ||
+                (b.artifacts && b.artifacts.buildUrl) || '';
+              const id = b.id || '';
+              const username = (b.metadata && b.metadata.username) || 'benebraun';
+              const appName = (b.metadata && b.metadata.appName) || 'health-coach';
+              const expoUrl = id
+                ? 'https://expo.dev/accounts/' + username + '/projects/' + appName + '/builds/' + id
+                : '';
+              return platform + '|' + installUrl + '|' + expoUrl;
+            });
+
+          // Write to GITHUB_OUTPUT so later steps can consume it
+          const out = process.env.GITHUB_OUTPUT || '';
+          const summary = lines.join('\n');
+          if (out) fs.appendFileSync(out, 'build_lines<<EOF_MARKER\n' + summary + '\nEOF_MARKER\n');
+
+          // Print a human-friendly summary in the Actions log
+          if (lines.length === 0) {
+            console.log('No finished builds found.');
+          } else {
+            lines.forEach(line => {
+              const parts = line.split('|');
+              console.log(parts[0] + ': install=' + (parts[1] || '(none)') + ' expo=' + parts[2]);
+            });
+          }
+          "
+
+      # ------------------------------------------------------------------
+      # Post a PR comment with the install links (only on pull requests)
+      # ------------------------------------------------------------------
+      - name: Post install links as PR comment
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_LINES: ${{ steps.build_urls.outputs.build_lines }}
+        run: |
+          if [ -z "$BUILD_LINES" ]; then
+            echo "No finished builds — skipping PR comment."
+            exit 0
+          fi
+
+          COMMENT_BODY="## 📦 FoodLoop preview build ready\n\n"
+          COMMENT_BODY+="| Platform | Install / QR | Expo Dashboard |\n"
+          COMMENT_BODY+="|---|---|---|\n"
+
+          while IFS='|' read -r platform install_url expo_url; do
+            [ -z "$platform" ] && continue
+            if [ -n "$install_url" ]; then
+              install_cell="[⬇ Download](${install_url})"
+            else
+              install_cell="—"
+            fi
+            if [ -n "$expo_url" ]; then
+              expo_cell="[Open](${expo_url})"
+            else
+              expo_cell="—"
+            fi
+            COMMENT_BODY+="| ${platform} | ${install_cell} | ${expo_cell} |\n"
+          done <<< "$BUILD_LINES"
+
+          COMMENT_BODY+="\n_Built from commit \`${GITHUB_SHA:0:7}\` · branch \`${GITHUB_REF_NAME}\`_"
+
+          gh pr comment "${{ github.event.pull_request.number }}" \
+            --body "$(printf '%b' "$COMMENT_BODY")" \
+            --repo "${{ github.repository }}"
+
+      # ------------------------------------------------------------------
+      # Send Resend email to tester list
+      # ------------------------------------------------------------------
+      # Silently skipped when RESEND_API_KEY or TESTER_EMAILS is not set.
+      - name: Notify testers via email (Resend)
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          TESTER_EMAILS: ${{ secrets.TESTER_EMAILS }}
+        run: |
+          if [ -z "$RESEND_API_KEY" ]; then
+            echo "RESEND_API_KEY not set — skipping email notification."
+            exit 0
+          fi
+          if [ -z "$TESTER_EMAILS" ]; then
+            echo "TESTER_EMAILS not set — skipping email notification."
+            exit 0
+          fi
+          node scripts/notify-testers.mjs eas-build-output.json
+
+      # ------------------------------------------------------------------
+      # Upload the raw build JSON as an artifact for debugging
+      # ------------------------------------------------------------------
+      - name: Upload build output JSON
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eas-build-output
+          path: artifacts/health-coach/eas-build-output.json
+          retention-days: 14
