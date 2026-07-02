@@ -114,6 +114,27 @@ export function buildSupplementAliasIndex(
   return index;
 }
 
+/**
+ * Resolves the CURRENT display name of a stack supplement for a (possibly
+ * old) intake label. Past intakes deliberately keep the label they were
+ * logged under (history stays honest) — this only answers "what is this
+ * supplement called today?" so the Verlauf can show both names side by side.
+ * Returns undefined when the label already IS the current name or when no
+ * stack supplement carries it as a rename alias.
+ */
+export function resolveCurrentSupplementName(
+  intakeLabel: string,
+  stack: Pick<CustomSupplement, "name" | "aliases">[],
+): string | undefined {
+  const lower = intakeLabel.toLowerCase();
+  for (const s of stack) {
+    if (!s.aliases?.length) continue;
+    if (s.name.toLowerCase() === lower) return undefined;
+    if (s.aliases.some((a) => a.toLowerCase() === lower)) return s.name;
+  }
+  return undefined;
+}
+
 export function computeLoopStreak(
   label: string,
   todayDate: string,

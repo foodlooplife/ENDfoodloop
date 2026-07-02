@@ -21,7 +21,12 @@ import Animated, {
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { buildFuelExplanation, fuelIntakeBadge } from "@/lib/fuelExplanations";
-import { buildSupplementAliasIndex, computeActiveLoops, pillarLabel } from "@/lib/loopEngine";
+import {
+  buildSupplementAliasIndex,
+  computeActiveLoops,
+  pillarLabel,
+  resolveCurrentSupplementName,
+} from "@/lib/loopEngine";
 import type { FoodLog, PillarKey } from "@/lib/types";
 import { tapFeedback } from "@/components/ui";
 import { styles } from "./pillarStyles";
@@ -295,6 +300,7 @@ export function HistoryTab({ pk }: { pk: PillarKey }) {
     removeMealPlanLog,
     removeFuelIntake,
     removeProtocolCompletion,
+    userSupplements,
   } = useFoodLoop();
 
   const todayDate = todayMetrics.date;
@@ -375,7 +381,15 @@ export function HistoryTab({ pk }: { pk: PillarKey }) {
       let meta: string;
       if (i.kind === "hydration") meta = `${de1(i.amount)} L Wasser`;
       else if (i.kind === "caffeine") meta = `${Math.round(i.amount)} mg Koffein`;
-      else if (i.kind === "supplement") meta = `${i.label} · Supplement`;
+      else if (i.kind === "supplement") {
+        // Renamed stack supplement: past intakes keep their old label
+        // (history stays honest), but we surface the CURRENT name so the
+        // user recognises both rows as the same Präparat.
+        const currentName = resolveCurrentSupplementName(i.label, userSupplements);
+        meta = currentName
+          ? `${i.label} · Supplement · heute: ${currentName}`
+          : `${i.label} · Supplement`;
+      }
       else if (i.kind === "fermented") meta = `${i.label} · fermentiert`;
       else meta = `${i.label} · präbiotisch`;
       entries.push({

@@ -4,6 +4,7 @@ import {
   buildSupplementAliasIndex,
   computeLoopStreak,
   computeActiveLoops,
+  resolveCurrentSupplementName,
 } from "./loopEngine.js";
 import type { CustomSupplement, FuelIntake, PillarLoopSuggestion } from "./types.js";
 
@@ -192,5 +193,39 @@ describe("computeLoopStreak with alias index (rename survival)", () => {
     const withIndex = computeActiveLoops([s], renamedIntakes, "2025-07-02", aliasIndex);
     assert.equal(withIndex.length, 1);
     assert.equal(withIndex[0]!.streak, 3);
+  });
+});
+
+// ============================================================
+// Verlauf hint — old intake labels resolve to the CURRENT stack name so
+// the history can show "heute: <neuer Name>" next to the honest old label.
+// ============================================================
+
+describe("resolveCurrentSupplementName", () => {
+  const stack = [supp("Fischöl Premium", ["Omega-3"]), supp("Magnesium")];
+
+  it("resolves an old alias label to the current name", () => {
+    assert.equal(resolveCurrentSupplementName("Omega-3", stack), "Fischöl Premium");
+  });
+
+  it("is case-insensitive on the alias", () => {
+    assert.equal(resolveCurrentSupplementName("omega-3", stack), "Fischöl Premium");
+  });
+
+  it("returns undefined when the label already IS the current name", () => {
+    assert.equal(resolveCurrentSupplementName("Fischöl Premium", stack), undefined);
+    assert.equal(resolveCurrentSupplementName("fischöl premium", stack), undefined);
+  });
+
+  it("returns undefined for labels with no rename history", () => {
+    assert.equal(resolveCurrentSupplementName("Magnesium", stack), undefined);
+    assert.equal(resolveCurrentSupplementName("Zink", stack), undefined);
+  });
+
+  it("resolves across a rename chain (any old alias → newest name)", () => {
+    const chained = [supp("Fischöl Ultra", ["Omega-3", "Fischöl Premium"])];
+    assert.equal(resolveCurrentSupplementName("Omega-3", chained), "Fischöl Ultra");
+    assert.equal(resolveCurrentSupplementName("Fischöl Premium", chained), "Fischöl Ultra");
+    assert.equal(resolveCurrentSupplementName("Fischöl Ultra", chained), undefined);
   });
 });
