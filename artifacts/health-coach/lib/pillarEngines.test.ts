@@ -49,6 +49,8 @@ import {
   metabolismFingerprint,
   gutHealthDeepDive,
   gutBrainInsight,
+  gutContributions,
+  gutRecommendation,
   GUT_RELEVANT_TAGS,
   FERMENTED_SOURCES,
   PREBIOTIC_SOURCES,
@@ -1263,4 +1265,124 @@ test("microFoodSuggestions: deterministic and sorted by coverage descending", ()
 test("microFoodSuggestions: unknown nutrient returns empty list, never throws", () => {
   assert.deepEqual(microFoodSuggestions("Unobtainium"), []);
   assert.deepEqual(microFoodSuggestions(""), []);
+});
+
+// ============================================================
+// gutContributions + gutRecommendation — Darm-Score sources
+// ============================================================
+
+/** Build a gut-source FuelIntake with a unique id/label for contribution tests. */
+function mkGutIntake(
+  id: string,
+  kind: FuelIntake["kind"],
+  amount = 1,
+  label = id,
+): FuelIntake {
+  return { id, date: "2026-07-02", kind, label, amount, at: 0 };
+}
+
+test("gutContributions: share percentages of all entries sum to ~100 %", () => {
+  const rows = gutContributions([
+    mkGutIntake("kefir", "fermented", 1),
+    mkGutIntake("joghurt", "fermented", 2),
+    mkGutIntake("floh", "prebiotic", 1),
+    mkGutIntake("inulin", "prebiotic", 1),
+  ]);
+  assert.equal(rows.length, 4);
+  const sum = rows.reduce((s, r) => s + r.sharePct, 0);
+  assert.ok(
+    Math.abs(sum - 100) <= 2,
+    `share percentages must sum to ~100 (rounding tolerance), got ${sum}`,
+  );
+  for (const r of rows) {
+    assert.ok(r.sharePct >= 0 && r.sharePct <= 100, `sharePct in [0,100], got ${r.sharePct}`);
+  }
+  assertAllFinite(rows);
+});
+
+test("gutContributions: fermented folds in 2 g, prebiotic 5 g per serving", () => {
+  const rows = gutContributions([
+    mkGutIntake("kefir", "fermented", 1),
+    mkGutIntake("floh", "prebiotic", 1),
+  ]);
+  const ferment = rows.find((r) => r.id === "kefir");
+  const prebio = rows.find((r) => r.id === "floh");
+  assert.equal(ferment?.fiberG, 2, "1 fermented serving must fold in 2 g");
+  assert.equal(prebio?.fiberG, 5, "1 prebiotic serving must fold in 5 g");
+  // Shares mirror the 2:5 ratio (total 7 g)
+  assert.equal(prebio?.sharePct, Math.round((5 / 7) * 100));
+  assert.equal(ferment?.sharePct, Math.round((2 / 7) * 100));
+  // Multiple servings scale linearly
+  const scaled = gutContributions([mkGutIntake("joghurt", "fermented", 3)]);
+  assert.equal(scaled[0]!.fiberG, 6, "3 fermented servings → 6 g");
+  assert.equal(scaled[0]!.sharePct, 100, "single entry owns 100 % of the fold-in");
+});
+
+test("gutContributions: sorted largest first, non-gut kinds filtered out", () => {
+  const rows = gutContributions([
+    mkGutIntake("kefir", "fermented", 1), // 2 g
+    mkGutIntake("wasser", "hydration", 2),
+    mkGutIntake("espresso", "caffeine", 80),
+    mkGutIntake("magnesium", "supplement", 1),
+    mkGutIntake("floh", "prebiotic", 1), // 5 g
+  ]);
+  assert.equal(rows.length, 2, "only fermented/prebiotic entries may appear");
+  assert.deepEqual(
+    rows.map((r) => r.id),
+    ["floh", "kefir"],
+    "largest fold-in first",
+  );
+  assert.ok(rows.every((r) => r.kind === "fermented" || r.kind === "prebiotic"));
+});
+
+test("gutContributions: empty intake list yields empty contribution list", () => {
+  assert.deepEqual(gutContributions([]), []);
+  // Non-gut-only input is equivalent to empty
+  assert.deepEqual(gutContributions([mkGutIntake("wasser", "hydration", 1)]), []);
+});
+
+test("gutContributions: deterministic (same input → byte-identical output)", () => {
+  const intakes = [
+    mkGutIntake("kefir", "fermented", 2),
+    mkGutIntake("floh", "prebiotic", 1),
+  ];
+  assert.deepStrictEqual(gutContributions(intakes), gutContributions(intakes));
+});
+
+test("gutRecommendation: missing fermented source → ferment recommendation", () => {
+  // No intakes at all → fermented gap has top priority
+  const status = gutHealthDeepDive(mkDay({ fiber: 10 }), []);
+  assert.equal(status.fermentedCount, 0);
+  const rec = gutRecommendation(status);
+  assert.ok(rec.includes("fermentierte"), `expected ferment recommendation, got: ${rec}`);
+});
+
+test("gutRecommendation: fermented covered, prebiotic missing → prebiotic recommendation", () => {
+  const status = gutHealthDeepDive(mkDay({ fiber: 10 }), [
+    mkGutIntake("kefir", "fermented", 1),
+  ]);
+  assert.equal(status.prebioticCount, 0);
+  const rec = gutRecommendation(status);
+  assert.ok(rec.includes("präbiotische"), `expected prebiotic recommendation, got: ${rec}`);
+});
+
+test("gutRecommendation: both sources covered but fiber under 90 % → fiber recommendation", () => {
+  const status = gutHealthDeepDive(mkDay({ fiber: 15 }), [
+    mkGutIntake("kefir", "fermented", 1),
+    mkGutIntake("floh", "prebiotic", 1),
+  ]);
+  assert.ok(status.fiberPct < 90);
+  const rec = gutRecommendation(status);
+  assert.ok(rec.includes("Ballaststoff"), `expected fiber recommendation, got: ${rec}`);
+});
+
+test("gutRecommendation: all three areas covered → positive default line", () => {
+  const status = gutHealthDeepDive(mkDay({ fiber: 30 }), [
+    mkGutIntake("kefir", "fermented", 1),
+    mkGutIntake("floh", "prebiotic", 1),
+  ]);
+  assert.ok(status.fiberPct >= 90);
+  const rec = gutRecommendation(status);
+  assert.ok(rec.includes("abgedeckt"), `expected all-covered line, got: ${rec}`);
+  assert.ok(rec.length > 0);
 });
