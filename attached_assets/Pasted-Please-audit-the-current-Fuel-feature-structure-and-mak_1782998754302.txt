@@ -1,0 +1,60 @@
+Please audit the current Fuel feature structure and make sure every feature is assigned to the correct tab with strict separation.
+
+Tab responsibility rules:
+
+1. Track
+Track is only for recording what the user has already consumed or is consuming now.
+Allowed in Track:
+- Foto / Barcode / Suche food logging
+- Macro summary of today’s logged intake
+- Standardmahlzeiten for one-tap logging recurring meals
+- Micronutrient summary based on logged intake
+- Quick logging actions
+
+Do not place future meal recommendations, planning, coaching plans, or strategy content in Track.
+
+2. Plan
+Plan is only for future-oriented nutrition planning and recommendations.
+Allowed in Plan:
+- Suggested meals for the rest of the day
+- Recommendations based on open macro gaps
+- Meal timing suggestions
+- Planned meals
+- “What should I eat next?” logic
+- Standard meals can be recommended here if they fit open goals, but they should not be managed here.
+
+Do not place raw tracking, barcode scanning, food logging, or macro input actions in Plan.
+
+3. Insights
+Insights is only for explanation and analysis.
+Allowed in Insights:
+- Why the Fuel Score changed
+- Score drivers
+- Trends
+- Macro/micronutrient patterns
+- Meal timing impact
+- Behavioral insights
+
+Do not place logging actions or meal planning creation flows in Insights.
+
+4. Verlauf
+Verlauf is only for history.
+Allowed in Verlauf:
+- Past daily Fuel Scores
+- Historical logged nutrition summaries
+- Previous meals
+- Trend over time
+
+Do not place active recommendations, current-day logging actions, or meal creation flows in Verlauf.
+
+Important:
+Avoid duplicate features across tabs. A feature may be referenced in another tab, but the primary action must live in only one place.
+
+Example:
+- Standardmahlzeiten are created and logged in Track.
+- Plan may recommend a saved Standardmahlzeit if it fits today’s open goals.
+- Insights may explain that standard meals improve consistency.
+- Verlauf may show that a standard meal was logged yesterday.
+But the creation/editing/logging flow belongs only in Track.
+
+Please review the existing implementation, adjust misplaced features if necessary, and document every structural change you make in a short “Feature Assignment Notes” section in the code comments or project notes.

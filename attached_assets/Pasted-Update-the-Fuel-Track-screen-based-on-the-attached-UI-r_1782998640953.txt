@@ -1,0 +1,229 @@
+Update the Fuel / Track screen based on the attached UI reference image.
+
+Goal:
+Add a new Track feature called “Standardmahlzeiten” that allows users to create reusable meal templates for meals they eat regularly. This replaces or upgrades the generic “Zuletzt verwendet” quick-add row. The feature should make daily nutrition tracking much faster and should later be usable for smarter FoodLoop recommendations.
+
+Design direction:
+- Keep the same visual style as the attached Fuel mockup.
+- Apple Health / Whoop-inspired, minimal, premium, clean.
+- White / off-white background.
+- Black, dark gray, light gray only.
+- Rounded cards, 16–20px radius.
+- SF Pro-like typography.
+- Generous spacing.
+- No bright colors, no playful illustrations, no clutter.
+- This should feel like a polished health-tech product, not a generic calorie tracker.
+
+Where to place it:
+In the Track tab, below the macro summary card and above the micronutrient preview card, add a section called:
+
+“Standardmahlzeiten”
+
+Subline:
+“Einmal erstellen, täglich schnell tracken”
+
+This section should contain:
+1. A “Standardmahlzeit erstellen” card.
+2. A list / horizontal scroll area of already saved standard meals.
+3. Each saved meal should be tappable for one-tap logging.
+
+Important:
+Do not make this feel like a random recent-items list. These are user-defined reusable meal templates.
+
+Section layout:
+- Header row:
+  - Left: “Standardmahlzeiten” in bold.
+  - Below or next to it: small gray helper text “Einmal erstellen, täglich schnell tracken”
+  - Right: small rounded button “Neu erstellen”
+
+Creation entry card:
+Create a prominent white rounded card:
+- Left: circular plus icon.
+- Main title: “Standardmahlzeit erstellen”
+- Subtitle: “Name vergeben · Zutaten per Barcode, Suche oder manuell hinzufügen”
+- Right: chevron icon.
+- Tapping this opens a creation flow.
+
+Saved meal cards:
+Show saved standard meal cards such as:
+1. “Mein Frühstück”
+   - “150 g Skyr · 50 g Mandeln · 1 EL Honig”
+   - small summary: “ca. 520 kcal · 38 g Protein”
+   - Button: “Schnell loggen”
+   - Plus icon on the right
+
+2. “Post-Workout Bowl”
+   - “Hähnchenbrust · Reis · Gemüse”
+   - small summary: “ca. 680 kcal · 52 g Protein”
+   - Button: “Schnell loggen”
+   - Plus icon on the right
+
+3. “Abend-Snack”
+   - “Skyr · Beeren · Nüsse”
+   - small summary: “ca. 310 kcal · 28 g Protein”
+   - Button: “Schnell loggen”
+   - Plus icon on the right
+
+Behavior:
+- Tapping “Schnell loggen” logs the full standard meal immediately into today’s Track data.
+- The macro summary should update after logging.
+- Use subtle animation: the card briefly compresses or highlights, then the macro bars update smoothly.
+- Show a small confirmation toast/snackbar:
+  “Mein Frühstück wurde getrackt”
+- Include an optional undo action:
+  “Rückgängig”
+
+Creation flow:
+When tapping “Standardmahlzeit erstellen” or “Neu erstellen”, open a clean bottom sheet or full-screen modal.
+
+Create Meal Modal:
+Title:
+“Standardmahlzeit erstellen”
+
+Fields:
+1. Meal name
+   - Label: “Name”
+   - Placeholder: “z. B. Mein Frühstück”
+
+2. Ingredients section
+   Header:
+   “Zutaten”
+
+Each ingredient row should include:
+- Ingredient name
+- Amount
+- Unit
+- Optional nutrition estimate
+
+Users should be able to add ingredients in four ways:
+A) Barcode scan
+- Button: “Barcode scannen”
+- Use this when the user wants precise product data.
+- Example: scanning a specific Skyr product.
+
+B) Search
+- Button: “Lebensmittel suchen”
+- User can search for “Skyr”, “Mandeln”, “Honig”, etc.
+
+C) Manual entry
+- Button: “Manuell hinzufügen”
+- User can type the food manually.
+- Example: “Mandeln”, “Honig”, “Banane”.
+
+D) Photo-assisted entry
+- Button: “Foto hinzufügen”
+- Optional feature / mock behavior only.
+- This can estimate ingredients from a photo, but should be clearly treated as an estimate.
+
+Amount and unit logic:
+The user should be able to choose between precise and approximate amounts.
+
+Supported units:
+- Gramm: “g”
+- Milliliter: “ml”
+- Stück
+- Portion
+- Teelöffel
+- Esslöffel
+- Handvoll
+
+Examples:
+- “150 g Skyr”
+- “50 g Mandeln”
+- “1 EL Honig”
+- “1 Banane”
+- “1 Handvoll Beeren”
+
+Accuracy logic:
+Add a small toggle or segmented control:
+“Genau” / “Pi mal Daumen”
+
+- “Genau” means the user enters precise grams/ml or scans exact products.
+- “Pi mal Daumen” means the user can use rough household units such as tablespoon, handful, portion, or piece.
+- The UX should make both valid. Do not force overly precise tracking.
+- The app should communicate that estimates are okay and reduce friction.
+
+Helper text:
+“Du kannst exakt tracken oder grob schätzen. Hauptsache, es bleibt einfach genug für jeden Tag.”
+
+Ingredient example inside modal:
+- Skyr — 150 g
+- Mandeln — 50 g
+- Honig — 1 EL
+
+Nutrition preview:
+At the bottom of the creation modal, show a live preview card:
+“Geschätzte Nährwerte”
+- “520 kcal”
+- “38 g Protein”
+- “42 g Kohlenhydrate”
+- “18 g Fett”
+
+Save button:
+Primary black button:
+“Standardmahlzeit speichern”
+
+After saving:
+- Close modal.
+- Add the new meal to the Standardmahlzeiten section.
+- Show toast:
+  “Standardmahlzeit gespeichert”
+
+Recommendation logic:
+Standard meals should also influence future Fuel recommendations.
+
+Add this logic in the prototype / mock data:
+If the user has defined standard meals and the current daily macro gaps match one of those meals, FoodLoop should prioritize recommending that standard meal.
+
+Reason:
+A standard meal is likely something the user regularly eats and probably has ingredients for at home. Therefore, if two recommendations solve the same nutrition gap, prefer the saved standard meal.
+
+Example:
+If the user still needs protein and hydration / calories, and “Mein Frühstück” or “Post-Workout Bowl” fits the missing macros, the recommendation card inside the Fuel Hero should say:
+
+Label:
+“HEUTE PASSEND”
+
+Title:
+“Post-Workout Bowl”
+
+Subtext:
+“Deckt 52 g Protein ab · Zutaten wahrscheinlich verfügbar”
+
+Alternative example:
+“Mein Frühstück”
+“38 g Protein · passt zu deinem offenen Ziel”
+
+This recommendation should still look like the existing dark recommendation card inside the hero section.
+
+Important UX logic:
+The recommendation should not say “eat this” blindly. It should explain why:
+- Which macro gap it helps with.
+- Why this meal is practical.
+- That it is based on the user’s own saved standard meals.
+
+Example microcopy:
+“Basierend auf deinen Standardmahlzeiten und offenen Makros.”
+
+Do not overbuild:
+This is a prototype. Use mock data. No real barcode database or backend is required.
+Barcode scan, photo entry, and search can open placeholder states or mock ingredient results.
+Prioritize the UX flow, visual quality, and interaction behavior.
+
+Interaction details:
+- Standard meal cards should feel tappable.
+- “Schnell loggen” should be the clearest action.
+- “Neu erstellen” opens the modal.
+- Ingredient rows can be editable.
+- Users can remove ingredients with a small trash or minus icon.
+- Macro preview updates when ingredients are added.
+- Smooth transitions, subtle press states, no flashy animations.
+
+Final result:
+The Track tab should now feel like:
+1. Fast logging for new meals via Foto / Barcode / Suche.
+2. Clear macro status.
+3. Personal reusable standard meals for one-tap tracking.
+4. A foundation for smarter recommendations in the Hero Card.
+
+The feature should make Fuel feel more personal, practical, and intelligent.
