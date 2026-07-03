@@ -55,7 +55,7 @@ const HTML_SHELL = (title: string, body: string) => `<!DOCTYPE html>
     <span>FoodLoop</span>
   </header>
   ${body}
-  <footer>FoodLoop Health GmbH &nbsp;·&nbsp; Musterstraße 1, 10115 Berlin &nbsp;·&nbsp; kontakt@foodloop.life</footer>
+  <footer>FoodLoop GmbH &nbsp;·&nbsp; Ballindamm 3, 20095 Hamburg &nbsp;·&nbsp; kontakt@foodloop.life</footer>
 </body>
 </html>`;
 
@@ -71,8 +71,8 @@ const PRIVACY_BODY = `
 
   <h2>1. Verantwortliche Stelle</h2>
   <p>
-    FoodLoop Health GmbH<br/>
-    Musterstraße 1, 10115 Berlin<br/>
+    FoodLoop GmbH<br/>
+    Ballindamm 3, 20095 Hamburg<br/>
     E-Mail: datenschutz@foodloop.life
   </p>
 
@@ -148,8 +148,8 @@ const TERMS_BODY = `
 
   <h2>1. Anbieter</h2>
   <p>
-    FoodLoop Health GmbH<br/>
-    Musterstraße 1, 10115 Berlin<br/>
+    FoodLoop GmbH<br/>
+    Ballindamm 3, 20095 Hamburg<br/>
     E-Mail: kontakt@foodloop.life
   </p>
 

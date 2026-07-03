@@ -109,7 +109,7 @@ Fill these into App Store Connect → **My Apps → FoodLoop → App Store → A
 | **Primary Category** | Health & Fitness | — |
 | **Secondary Category** | Lifestyle | — |
 | **Content Rating** | 4+ (no objectionable content) | — |
-| **Copyright** | `© 2025 FoodLoop Health GmbH` | — |
+| **Copyright** | `© 2026 FoodLoop GmbH` | — |
 | **Support URL** | `https://foodloop.life/support` | — |
 | **Marketing URL** | `https://foodloop.life` | — |
 | **Privacy Policy URL** | `https://foodloop.life/api/legal/privacy` | — |
@@ -293,7 +293,7 @@ Work through this list **before** pressing "Submit for Review" in App Store Conn
 - [ ] Privacy Policy URL resolves publicly: `https://foodloop.life/api/legal/privacy`
 - [ ] Support URL resolves: `https://foodloop.life/support` (or redirect to support email)
 - [ ] Age Rating questionnaire submitted (result: 4+)
-- [ ] Copyright line filled: `© 2025 FoodLoop Health GmbH`
+- [ ] Copyright line filled: `© 2026 FoodLoop GmbH`
 
 ### 4d. App Privacy (Privacy Nutrition Labels)
 
