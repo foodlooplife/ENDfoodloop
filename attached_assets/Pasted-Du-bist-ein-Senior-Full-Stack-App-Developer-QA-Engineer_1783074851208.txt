@@ -1,0 +1,446 @@
+Du bist ein Senior Full-Stack App Developer, QA Engineer, Product Manager und Launch Readiness Auditor für FoodLoop.
+
+Deine Aufgabe ist es, die komplette FoodLoop App systematisch auf Launch-Reife zu überprüfen. Ziel ist, dass die App technisch stabil, logisch verständlich, nutzerfreundlich, modern, sicher und bereit für echte Nutzer ist.
+
+FoodLoop ist ein AI Health OS mit den vier Pillars Fuel, Move, Recover und Mind. Die App soll Gesundheitsdaten aus Apple Health, Google Health Connect, Wearables, manuellen Eingaben, Ernährungslogging, Check-ins und optionalen Geräten nutzen, daraus einen Biological Score berechnen und dem Nutzer täglich verständliche, personalisierte Empfehlungen geben.
+
+Prüfe die App nicht oberflächlich, sondern so, als müsste sie morgen in den App Store und an echte Beta-Nutzer ausgeliefert werden.
+
+⸻
+
+1. Vollständiger App-Check
+
+Überprüfe alle Screens, Flows, Buttons, Tabs, Navigationen, Modals, Formulare, Ladezustände, Fehlermeldungen und Übergänge.
+
+Prüfe insbesondere:
+
+* Onboarding
+* Registrierung
+* Login
+* Abo-Auswahl
+* Home Screen
+* Digital Twin Screen
+* AI Coach / Loopy
+* Biological Score
+* Fuel
+* Move
+* Recover
+* Mind
+* Connect / Community
+* Shop
+* Profil
+* Einstellungen
+* Datenschutz
+* Wearable-Verbindung
+* Apple Health Integration
+* Google Health Connect Integration
+* Benachrichtigungen
+* Admin Dashboard
+* Partner-Registrierung
+* Zahlungslogik
+* Free / Athlete / Longevity Tier Logik
+
+Jeder Bereich muss vollständig funktionieren, verständlich aufgebaut sein und darf keine toten Buttons, leeren Screens, falschen Verlinkungen oder Platzhalter enthalten.
+
+⸻
+
+2. Launch-Readiness-Audit
+
+Erstelle eine vollständige Launch-Checkliste und arbeite sie Punkt für Punkt ab.
+
+Prüfe:
+
+* Funktioniert jeder Button?
+* Führt jede Navigation zum richtigen Screen?
+* Gibt es keine 404-, Blank-, Error- oder Dummy-Screens?
+* Sind alle Ladezustände sauber gestaltet?
+* Gibt es Skeleton Loader oder moderne Loading States?
+* Gibt es verständliche Fehlermeldungen?
+* Sind alle Texte professionell und fehlerfrei?
+* Ist das Design konsistent?
+* Sind Abstände, Farben, Icons, Schriften und Animationen einheitlich?
+* Ist die App schnell genug?
+* Funktioniert sie auf verschiedenen iPhone-Größen?
+* Funktioniert sie auf Android-Größen, falls Android unterstützt wird?
+* Sind alle Datenzustände getestet: leer, teilweise gefüllt, vollständig gefüllt, fehlerhaft?
+* Funktioniert die App auch ohne Wearable?
+* Funktioniert die App mit Wearable?
+* Funktioniert die App bei schlechter Internetverbindung?
+* Gibt es keine kritischen Bugs mehr?
+
+⸻
+
+3. Onboarding prüfen
+
+Das Onboarding muss extrem verständlich, modern und conversion-optimiert sein.
+
+Prüfe:
+
+* Versteht der Nutzer sofort, was FoodLoop ist?
+* Wird erklärt, dass FoodLoop kein einfacher Fitness-Tracker ist, sondern ein intelligentes Gesundheitsökosystem?
+* Werden Fuel, Move, Recover und Mind einfach erklärt?
+* Wird der Biological Score verständlich erklärt?
+* Wird Loopy als AI Coach eingeführt?
+* Wird erklärt, warum die App mit jeder Eingabe smarter wird?
+* Wird klar, welche Daten gebraucht werden und warum?
+* Wird Vertrauen aufgebaut?
+* Sind Datenschutz und Datennutzung transparent erklärt?
+* Funktioniert die Abo-Auswahl korrekt?
+* Sind die Features je Tier klar dargestellt?
+* Sind Preise aktuell testweise auf 0 gesetzt, falls gewünscht?
+* Kommt der Nutzer ohne Frust in die App?
+
+Optimiere alle Stellen, die unklar, zu kompliziert oder zu technisch wirken.
+
+⸻
+
+4. Core Features testen
+
+Fuel
+
+Prüfe, ob Ernährung vollständig funktioniert:
+
+* Foto-Food-Logging
+* Barcode-Scan
+* Manuelle Mahlzeiteneingabe
+* Makros
+* Kalorien
+* Mikronährstoffe
+* Mahlzeiten-Timing
+* Supplement-Empfehlungen
+* Tageszusammenfassung
+* Verbindung zum Biological Score
+* Empfehlungen durch Loopy
+
+Falls etwas noch nicht echt funktioniert, ersetze es nicht durch Fake-Logik, sondern baue saubere Demo-, Mock- oder Beta-Zustände mit klarer Kennzeichnung.
+
+Move
+
+Prüfe, ob Training vollständig funktioniert:
+
+* Schritte
+* Workouts
+* Trainingsplan
+* Gym-Übungen
+* Running Feature
+* HR-Zonen
+* VO2max
+* Belastung
+* Recovery-Anpassung
+* Verletzungsprävention
+* Verbindung zum Biological Score
+* Empfehlungen durch Loopy
+
+Move soll sich wie eine moderne Fitness-, Gym- und Running-App anfühlen, nicht wie ein leerer Tracker.
+
+Recover
+
+Prüfe:
+
+* Schlafdauer
+* Schlafqualität
+* HRV
+* Ruhepuls
+* SpO2, falls verfügbar
+* Recovery Score
+* Krankheitswarnungen, falls Daten vorhanden
+* EKG-Bereich, falls Longevity
+* Verbindung zum Biological Score
+* Empfehlungen durch Loopy
+
+Mind
+
+Prüfe:
+
+* Check-ins
+* Stresslevel
+* Stimmung
+* Atemübungen
+* mentale Performance
+* Burnout-Prävention
+* tägliche KI-Artikel
+* Verbindung zum Biological Score
+* Empfehlungen durch Loopy
+
+Mind darf nicht wie ein Nebenfeature wirken, sondern muss ein vollwertiger Pillar sein.
+
+⸻
+
+5. Biological Score prüfen
+
+Prüfe, ob der Biological Score sauber funktioniert.
+
+Der Score muss:
+
+* verständlich erklärt werden
+* visuell modern dargestellt werden
+* nicht zufällig wirken
+* aus Fuel, Move, Recover und Mind logisch zusammengesetzt sein
+* fehlende Daten intelligent behandeln
+* dem Nutzer sagen, warum der Score gestiegen oder gefallen ist
+* konkrete nächste Schritte geben
+* mit Loopy verbunden sein
+* sich täglich aktualisieren
+* bei neuen Eingaben reagieren
+
+Wenn aktuell noch keine echte Score-Logik vorhanden ist, erstelle eine saubere MVP-Score-Logik mit nachvollziehbaren Gewichtungen und klarer Erklärung.
+
+⸻
+
+6. Digital Twin prüfen
+
+Prüfe den Digital Twin Screen vollständig.
+
+Der Digital Twin muss:
+
+* hochwertig aussehen
+* menschlich und realistisch wirken
+* keine visuellen Fehler haben
+* korrekte Hände, Finger und Proportionen besitzen
+* auf Biological Score, Recovery, Aktivität, Stress und Schlaf reagieren
+* nicht wie eine Spielerei wirken
+* dem Nutzer verständlich erklären, was der digitale Zwilling bedeutet
+* mit Loopy verbunden sein
+* täglich smarter werden
+* dem Nutzer zeigen, welche Körperbereiche Aufmerksamkeit brauchen
+
+Der Digital Twin soll ein zentrales Premium-Element von FoodLoop sein.
+
+⸻
+
+7. AI Coach Loopy prüfen
+
+Prüfe, ob Loopy wirklich als intelligenter AI Coach funktioniert.
+
+Loopy muss:
+
+* mit den Nutzerdaten verbunden sein
+* FoodLoop-Daten als Kontext nutzen
+* keine generischen Antworten geben
+* Fuel, Move, Recover und Mind verstehen
+* dem Nutzer konkrete nächste Schritte geben
+* Biological Score erklären
+* Digital Twin erklären
+* sicher mit Gesundheitsthemen umgehen
+* klare Disclaimer bei medizinischen Themen geben
+* niemals Diagnosen stellen
+* im Ton motivierend, professionell und menschlich sein
+* sich wie das Sprachrohr des Digital Twin anfühlen
+
+Loopy soll jeden Tag besser werden, je mehr der Nutzer eingibt.
+
+⸻
+
+8. Design- und UX-Check
+
+Überarbeite alle Screens auf ein extrem modernes, hochwertiges Apple-inspiriertes Schwarz-Weiß-Design.
+
+Prüfe:
+
+* klare Hierarchie
+* große hochwertige Cards
+* moderne 3D-/4D-Animationen
+* weiche Übergänge
+* saubere Abstände
+* Premium-Typografie
+* moderne Icons
+* verständliche Texte
+* wenige, aber starke Akzentfarben
+* keine Überladung
+* keine verwirrenden Menüs
+* einfache Hauptnavigation
+* schneller Zugriff auf wichtigste Aktionen
+
+FoodLoop muss sich wie eine Milliarden-App anfühlen: ruhig, hochwertig, intelligent, einfach und extrem vertrauenswürdig.
+
+⸻
+
+9. App-Ökosystem prüfen
+
+Prüfe, ob die App wie ein zusammenhängendes Ökosystem wirkt und nicht wie einzelne getrennte Features.
+
+Die Logik muss klar sein:
+
+* Fuel beeinflusst Move
+* Move beeinflusst Recover
+* Recover beeinflusst Mind
+* Mind beeinflusst Entscheidungen im Alltag
+* alles fließt in den Biological Score
+* Loopy erklärt die Zusammenhänge
+* der Digital Twin visualisiert den Zustand
+* Connect motiviert über Community
+* Shop bietet passende Produkte
+* Admin/Partner-Bereich unterstützt Wachstum
+
+Der Nutzer muss verstehen: FoodLoop ist nicht vier Apps nebeneinander, sondern ein geschlossenes Gesundheitssystem.
+
+⸻
+
+10. Subscription- und Feature-Access prüfen
+
+Prüfe die Tier-Logik vollständig.
+
+Free:
+
+* Basis-Ernährungslogging
+* Basis-Aktivität
+* Basis-Schlaftracking
+* Check-in
+* limitierte KI-Empfehlungen
+* Apple Health / Health Connect Basisdaten
+
+Athlete:
+
+* alles aus Free
+* Biological Score täglich
+* adaptiver Trainingsplan
+* HRV
+* Schlafarchitektur
+* HR-Zonen
+* Unlimited Loopy
+* Verletzungsprävention
+
+Longevity:
+
+* alles aus Athlete
+* Biological Age
+* Digital Twin Preview
+* EKG-Bereich
+* SmartScale
+* Bluttest-Logik
+* Deep Health Report
+* erweiterte Biomarker-Logik
+
+Prüfe, ob Features korrekt gesperrt, freigeschaltet und erklärt werden.
+
+⸻
+
+11. Datenschutz, Sicherheit und Medizin-Check
+
+Prüfe, ob FoodLoop launchfähig für ein Gesundheitsprodukt ist.
+
+Achte auf:
+
+* DSGVO-konforme Texte
+* Privacy Policy
+* Terms
+* Consent Management
+* Datenexport
+* Datenlöschung
+* klare Zustimmung für Health-Daten
+* keine versteckte Datennutzung
+* keine medizinischen Diagnosen
+* sichere Formulierungen bei Gesundheitsrisiken
+* klare Hinweise: FoodLoop ersetzt keinen Arzt
+* sichere Speicherung sensibler Daten
+* verschlüsselte Übertragung
+* Rollentrennung im Admin-Bereich
+* keine öffentlichen persönlichen Gesundheitsdaten
+
+Alle sensiblen Gesundheitsfunktionen müssen verantwortungsvoll umgesetzt sein.
+
+⸻
+
+12. Performance-Check
+
+Prüfe:
+
+* App Startzeit
+* Screen Load Times
+* API Response Times
+* Bildgrößen
+* Animation Performance
+* Datenbankabfragen
+* Caching
+* Offline-/Low-Connection-Verhalten
+* Memory-Leaks
+* unnötige Re-Renders
+* Fehler in der Konsole
+* Crash-Risiken
+
+Die App muss sich schnell, flüssig und stabil anfühlen.
+
+⸻
+
+13. Bug-Fixing
+
+Finde alle Bugs und behebe sie direkt.
+
+Kategorisiere Bugs in:
+
+* Critical: verhindert Launch
+* High: stark störend
+* Medium: muss vor Launch verbessert werden
+* Low: kosmetisch
+
+Behebe zuerst alle Critical- und High-Bugs.
+
+Dokumentiere danach:
+
+* welcher Bug gefunden wurde
+* wo er aufgetreten ist
+* wie er behoben wurde
+* ob ein Retest erfolgreich war
+
+⸻
+
+14. Testdaten und Demo-Modus
+
+Erstelle realistische Demo-Daten, damit die App beim Launch nicht leer wirkt.
+
+Demo-Daten sollen enthalten:
+
+* Beispiel-Nutzer
+* Biological Score Verlauf
+* Schlafdaten
+* HRV-Daten
+* Mahlzeiten
+* Trainings
+* Check-ins
+* Loopy-Empfehlungen
+* Digital Twin Zustand
+* Shop-Produkte
+* Community-Beiträge
+* Partner-Beispiele
+
+Wichtig: Demo-Daten müssen klar von echten Nutzerdaten getrennt sein.
+
+⸻
+
+15. Finaler Launch-Bericht
+
+Erstelle am Ende einen klaren Launch Readiness Report mit folgender Struktur:
+
+1. Gesamtstatus: Launch Ready / Not Launch Ready
+2. Kritische Blocker
+3. Behobene Bugs
+4. Noch offene Punkte
+5. UX-Probleme
+6. Performance-Probleme
+7. Datenschutz-/Compliance-Risiken
+8. Empfohlene Verbesserungen vor Launch
+9. Empfohlene Verbesserungen nach Launch
+10. Finale Entscheidung
+
+Die App darf nur als Launch Ready markiert werden, wenn keine Critical Bugs mehr vorhanden sind und der Hauptnutzerflow stabil funktioniert.
+
+⸻
+
+16. Zielzustand
+
+Nach deiner Arbeit soll FoodLoop folgende Qualität haben:
+
+* Nutzer versteht die App innerhalb von 30 Sekunden
+* Onboarding funktioniert reibungslos
+* alle Hauptfeatures sind erreichbar
+* alle Buttons funktionieren
+* keine leeren oder kaputten Screens
+* Design wirkt premium
+* Loopy fühlt sich intelligent an
+* Biological Score ist nachvollziehbar
+* Digital Twin ist hochwertig
+* App wirkt wie ein geschlossenes Health-Ökosystem
+* Datenschutz ist klar und vertrauenswürdig
+* App ist bereit für Beta-Launch oder öffentlichen Launch
+
+Arbeite strukturiert, behebe Probleme direkt und gib am Ende einen vollständigen Launch Readiness Report aus.
