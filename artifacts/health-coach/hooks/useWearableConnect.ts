@@ -20,6 +20,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import * as WebBrowser from "expo-web-browser";
 import { useAuth } from "@clerk/expo";
+import { useStableGetToken } from "@/hooks/useStableGetToken";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   getGetWearableOAuthUrlQueryKey,
@@ -91,7 +92,8 @@ export interface UseWearableConnect {
 const IDLE: WearableSyncState = { phase: "idle", justSyncedAt: null, errorReason: null };
 
 export function useWearableConnect(): UseWearableConnect {
-  const { isSignedIn, getToken } = useAuth();
+  const { isSignedIn } = useAuth();
+  const getToken = useStableGetToken();
   const qc = useQueryClient();
   const syncM = useSyncWearableData();
   const disconnectM = useDisconnectHealthSource();

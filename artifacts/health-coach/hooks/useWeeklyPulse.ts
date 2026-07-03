@@ -1,7 +1,7 @@
-import { useAuth } from "@clerk/expo";
 import { useEffect, useState } from "react";
 
 import type { PillarKey } from "@/lib/types";
+import { useStableGetToken } from "@/hooks/useStableGetToken";
 
 const API_BASE = (process.env["EXPO_PUBLIC_API_BASE_URL"] ?? "").replace(/\/$/, "");
 
@@ -47,7 +47,7 @@ function seededFallback(): WeeklyPulse {
 
 export function useWeeklyPulse(): WeeklyPulse {
   const [data, setData] = useState<WeeklyPulse>(seededFallback);
-  const { getToken } = useAuth();
+  const getToken = useStableGetToken();
 
   useEffect(() => {
     let cancelled = false;

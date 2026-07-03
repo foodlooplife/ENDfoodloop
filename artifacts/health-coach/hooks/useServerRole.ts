@@ -1,6 +1,7 @@
 import React from "react";
 import { useAuth } from "@clerk/expo";
 import { useFoodLoop } from "@/context/FoodLoopContext";
+import { useStableGetToken } from "@/hooks/useStableGetToken";
 
 /**
  * useServerRole — fetches the canonical user role from GET /api/me.
@@ -20,7 +21,8 @@ export function useServerRole(): {
   isLoading: boolean;
 } {
   const { account, demoMode } = useFoodLoop();
-  const { isSignedIn, getToken } = useAuth();
+  const { isSignedIn } = useAuth();
+  const getToken = useStableGetToken();
   const localRole = account?.role ?? "user";
 
   const [serverRole, setServerRole] = React.useState<string | null>(null);

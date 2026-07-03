@@ -20,8 +20,8 @@ import {
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { Stack, router } from "expo-router";
-import { useAuth } from "@clerk/expo";
 import { useColors } from "@/hooks/useColors";
+import { useStableGetToken } from "@/hooks/useStableGetToken";
 import { tapFeedback, EmptyState, withAlpha } from "@/components/ui";
 import { ScoreConnectionBadge } from "@/components/ScoreConnectionBadge";
 import { CoreNavBar } from "@/components/CoreNavBar";
@@ -44,7 +44,7 @@ interface ArticleItem {
 
 export default function ArticleArchiveScreen() {
   const c = useColors();
-  const { getToken } = useAuth();
+  const getToken = useStableGetToken();
   const [articles, setArticles] = useState<ArticleItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);

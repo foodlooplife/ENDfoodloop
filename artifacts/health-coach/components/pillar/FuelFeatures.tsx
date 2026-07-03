@@ -20,7 +20,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { useAuth } from "@clerk/expo";
+import { useStableGetToken } from "@/hooks/useStableGetToken";
 import {
   BulletList,
   Callout,
@@ -423,7 +423,7 @@ export function PhotoBarcodeLogger({
 } = {}) {
   const c = useColors();
   const { addFoodLog, mealFavorites, saveMealFavorite, removeMealFavorite } = useFoodLoop();
-  const { getToken } = useAuth();
+  const getToken = useStableGetToken();
   const [scannerOpen, setScannerOpen] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
   const [photoToken, setPhotoToken] = useState<string | null>(null);

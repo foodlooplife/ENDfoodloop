@@ -6,9 +6,9 @@
 // records how precise the entry is and a live preview always shows the summed
 // nutrition. Strictly monochrome, reduced-motion aware, German UI.
 
-import { useAuth } from "@clerk/expo";
 import { Feather } from "@expo/vector-icons";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useStableGetToken } from "@/hooks/useStableGetToken";
 import {
   ActivityIndicator,
   Dimensions,
@@ -150,7 +150,7 @@ export function CreateStandardMealModal({ visible, onClose, onSave, initialMeal 
   const c = useColors();
   const reduce = useReducedMotion();
   const insets = useSafeAreaInsets();
-  const { getToken } = useAuth();
+  const getToken = useStableGetToken();
 
   const isEdit = !!initialMeal;
 

@@ -19,6 +19,7 @@ import { ClerkProvider, ClerkLoaded, useAuth } from "@clerk/expo";
 import { tokenCache } from "@clerk/expo/token-cache";
 import { setAuthTokenGetter, setBaseUrl } from "@workspace/api-client-react";
 import { buildPendingHref, storePendingRoute } from "@/lib/pendingRoute";
+import { useStableGetToken } from "@/hooks/useStableGetToken";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { LaunchSequence } from "@/components/LaunchSequence";
@@ -68,7 +69,8 @@ const publishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY!;
 const proxyUrl = process.env.EXPO_PUBLIC_CLERK_PROXY_URL || undefined;
 
 function RootLayoutNav() {
-  const { isLoaded, isSignedIn, getToken } = useAuth();
+  const { isLoaded, isSignedIn } = useAuth();
+  const getToken = useStableGetToken();
   const router = useRouter();
 
   // Keep a ref so deep-link effects can read the current auth state without

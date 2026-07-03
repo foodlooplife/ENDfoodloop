@@ -1,4 +1,4 @@
-import { useAuth } from "@clerk/expo";
+import { useStableGetToken } from "@/hooks/useStableGetToken";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { STORAGE_KEY } from "@/lib/syncStorageKey";
 import React, {
@@ -730,7 +730,7 @@ interface Persisted {
 const DEMO_WEATHER_COORDS = { lat: 48.137, lng: 11.576 };
 
 export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
-  const { getToken } = useAuth();
+  const getToken = useStableGetToken();
   const baseHistory = useMemo(() => generateHistory(), []);
 
   // Location is requested on-demand only (not on cold start). When granted the

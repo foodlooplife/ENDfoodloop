@@ -1,6 +1,6 @@
-import { useAuth } from "@clerk/expo";
 import { Feather } from "@expo/vector-icons";
 import React, { useCallback, useMemo, useState } from "react";
+import { useStableGetToken } from "@/hooks/useStableGetToken";
 import {
   Alert,
   Linking,
@@ -79,7 +79,7 @@ export default function LabTimelineScreen() {
     protocolCompletions,
     recoveryLogs,
   }), [loggedMeals, foodLogs, fuelIntakes, workoutSessions, runSessions, protocolCompletions, recoveryLogs]);
-  const { getToken } = useAuth();
+  const getToken = useStableGetToken();
 
   const clinicalConsent = clinicalDataConsentGranted(consents);
 

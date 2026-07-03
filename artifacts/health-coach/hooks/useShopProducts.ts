@@ -4,7 +4,7 @@
  */
 
 import { useEffect, useState } from "react";
-import { useAuth } from "@clerk/expo";
+import { useStableGetToken } from "@/hooks/useStableGetToken";
 import type {
   EvidenceTier,
   PillarKey,
@@ -82,7 +82,7 @@ function toProduct(raw: Record<string, unknown>): Product {
 }
 
 export function useShopProducts(pillar?: string): UseShopProductsResult {
-  const { getToken } = useAuth();
+  const getToken = useStableGetToken();
   const [result, setResult] = useState<UseShopProductsResult>({ status: "loading" });
 
   useEffect(() => {

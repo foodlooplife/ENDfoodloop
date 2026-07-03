@@ -8,8 +8,8 @@ import { Pressable, Text, View, ActivityIndicator } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useAuth } from "@clerk/expo";
 import { useColors } from "@/hooks/useColors";
+import { useStableGetToken } from "@/hooks/useStableGetToken";
 import { tapFeedback, withAlpha } from "@/components/ui";
 import { getTodaySeedArticle, type SeedArticle } from "@/lib/seedArticles";
 
@@ -37,7 +37,7 @@ function isSeedArticle(a: SeedArticle | ArticleListItem): a is SeedArticle {
 
 export function DailyArticleCard() {
   const c = useColors();
-  const { getToken } = useAuth();
+  const getToken = useStableGetToken();
   const [article, setArticle] = useState<ArticleListItem | SeedArticle | null>(null);
   const [loading, setLoading] = useState(true);
   const [streak, setStreak] = useState(0);

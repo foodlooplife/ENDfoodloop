@@ -12,10 +12,10 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useAuth } from "@clerk/expo";
 
 import { useColors } from "@/hooks/useColors";
 import { useFoodLoop } from "@/context/FoodLoopContext";
+import { useStableGetToken } from "@/hooks/useStableGetToken";
 import {
   cancelBooking,
   fetchBookings,
@@ -53,7 +53,7 @@ function statusLabel(status: ServerBooking["status"]): string {
 export default function BookingsScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const { getToken } = useAuth();
+  const getToken = useStableGetToken();
   const { bookings: localBookings, cancelBooking: localCancel } = useFoodLoop();
 
   const [serverBookings, setServerBookings] = useState<ServerBooking[] | null>(null);

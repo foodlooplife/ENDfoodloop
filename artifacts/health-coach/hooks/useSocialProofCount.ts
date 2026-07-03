@@ -1,7 +1,7 @@
-import { useAuth } from "@clerk/expo";
 import { useEffect, useState } from "react";
 
 import { localSocialProofCount } from "@/lib/shareCard";
+import { useStableGetToken } from "@/hooks/useStableGetToken";
 
 const API_BASE = (process.env["EXPO_PUBLIC_API_BASE_URL"] ?? "").replace(/\/$/, "");
 
@@ -11,7 +11,7 @@ const API_BASE = (process.env["EXPO_PUBLIC_API_BASE_URL"] ?? "").replace(/\/$/, 
  * then updates with the real API count if available.
  */
 export function useSocialProofCount(productId: string): number {
-  const { getToken } = useAuth();
+  const getToken = useStableGetToken();
   const [count, setCount] = useState(() => localSocialProofCount(productId));
 
   useEffect(() => {
