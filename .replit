@@ -40,6 +40,10 @@ args = "typecheck"
 task = "workflow.run"
 args = "app-typecheck"
 
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "schema-migrations-sync"
+
 [[workflows.workflow]]
 name = "consent-privacy-tests"
 author = "agent"
@@ -102,6 +106,17 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "pnpm --filter @workspace/health-coach run typecheck"
+
+[workflows.workflow.metadata]
+isValidation = true
+
+[[workflows.workflow]]
+name = "schema-migrations-sync"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "node --import tsx --test lib/db/src/schemaMigrationsSync.test.ts"
 
 [workflows.workflow.metadata]
 isValidation = true

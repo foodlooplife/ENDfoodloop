@@ -8,6 +8,7 @@ Premium native Expo (iOS) AI Health Super App. Tägliche Gesundheitsmetriken →
 - `pnpm --filter @workspace/health-coach run typecheck` — App-Typecheck
 - `pnpm run typecheck` — vollständiger Workspace-Typecheck (baut zuerst die Libs)
 - `pnpm run typecheck:validate` — wie `typecheck`, aber ohne `mockup-sandbox` (bekannter React-19-Typkonflikt); läuft als registrierter Validation-Step `typecheck`
+- `node --import tsx --test lib/db/src/schemaMigrationsSync.test.ts` — prüft, dass jede Drizzle-Schema-Spalte eine passende Migration in `runMigrations.ts` hat (Validation-Step `schema-migrations-sync`)
 - API-Server läuft separat: Workflow `artifacts/api-server: API Server` (Port 5000)
 - Native Builds via EAS: `pnpm --filter @workspace/health-coach run build:preview` → Details in `artifacts/health-coach/EAS_BUILD.md`
 

@@ -29,7 +29,7 @@ const noopLogger: MigrationLogger = {
  * Execution is tracked in a `_migrations` table so each migration runs exactly
  * once, but the underlying SQL is idempotent as a second safety net.
  */
-const MIGRATIONS: Array<{ id: string; sql: string }> = [
+export const MIGRATIONS: Array<{ id: string; sql: string }> = [
   {
     id: "0010_articles",
     sql: `
