@@ -429,6 +429,18 @@ const MIGRATIONS: Array<{ id: string; sql: string }> = [
         ADD COLUMN IF NOT EXISTS "dosage_label" TEXT;
     `,
   },
+  {
+    id: "0026_partner_applications_profile_reminder_columns",
+    sql: `
+      -- Tracks when an approved partner finishes their public profile and
+      -- when the reminder scheduler last nudged them — both were present in
+      -- the schema but missing a migration, which crashed
+      -- partnerProfileReminderScheduler with "column ... does not exist".
+      ALTER TABLE "partner_applications"
+        ADD COLUMN IF NOT EXISTS "profile_completed_at"     TIMESTAMPTZ,
+        ADD COLUMN IF NOT EXISTS "profile_reminder_sent_at" TIMESTAMPTZ;
+    `,
+  },
 ];
 
 const BOOTSTRAP_SQL = `
