@@ -27,7 +27,10 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://foodloop.life/api"
+        "EXPO_PUBLIC_API_URL": "https://foodloop.life/api",
+        "EXPO_PUBLIC_PRIVACY_URL": "https://foodloop.life/api/legal/privacy",
+        "EXPO_PUBLIC_TERMS_URL": "https://foodloop.life/api/legal/terms",
+        "EXPO_PUBLIC_SUPPORT_URL": "https://foodloop.life/api/legal/support"
       }
     },
     "production": {
@@ -38,7 +41,10 @@
         "buildType": "app-bundle"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://foodloop.life/api"
+        "EXPO_PUBLIC_API_URL": "https://foodloop.life/api",
+        "EXPO_PUBLIC_PRIVACY_URL": "https://foodloop.life/api/legal/privacy",
+        "EXPO_PUBLIC_TERMS_URL": "https://foodloop.life/api/legal/terms",
+        "EXPO_PUBLIC_SUPPORT_URL": "https://foodloop.life/api/legal/support"
       }
     }
   },

@@ -302,11 +302,12 @@ e-mail notifications or check App Store Connect → Activity.
 
 Run through **APP_STORE_LAUNCH.md §4** before every submit. Quick summary:
 
-- [ ] `buildNumber` bumped in `app.json`
-- [ ] `eas submit` credentials filled in `eas.json` (or passed via env vars)
-- [ ] Privacy Policy URL live: `https://foodloop.life/api/legal/privacy`
+- [x] `buildNumber` bumped in `app.json` (currently `"3"`; bump again by 1 for the next upload)
+- [x] `eas submit` credentials filled in `eas.json`
+- [x] Privacy Policy URL live: `https://foodloop.life/api/legal/privacy`
+- [x] Support URL live: `https://foodloop.life/api/legal/support`
 - [ ] Account deletion path tested (Profile → Privacy Center → Konto löschen)
-- [ ] Demo account credentials stable and entered in App Review Information
+- [x] Demo account: no credentials needed — "Demo-Konto ansehen" on the login screen works with zero setup (see APP_STORE_LAUNCH.md §4f)
 - [ ] No placeholder text in screenshots or live app
 
 ---

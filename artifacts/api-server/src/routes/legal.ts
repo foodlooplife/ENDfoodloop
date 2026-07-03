@@ -225,6 +225,63 @@ const TERMS_BODY = `
   </p>
 `;
 
+const SUPPORT_BODY = `
+  <h1>Support</h1>
+  <p class="meta">Wir helfen dir gerne weiter</p>
+
+  <p>
+    Du hast eine Frage zu FoodLoop, einen Fehler gefunden oder brauchst Hilfe
+    bei deinem Konto? Schreib uns – wir antworten in der Regel innerhalb von
+    1–2 Werktagen.
+  </p>
+
+  <h2>Kontakt</h2>
+  <p>
+    E-Mail: <a href="mailto:support@foodloop.life">support@foodloop.life</a><br/>
+    FoodLoop GmbH · Ballindamm 3, 20095 Hamburg
+  </p>
+
+  <h2>Häufige Fragen</h2>
+
+  <h2>Wie funktioniert der Biological Score?</h2>
+  <p>
+    Dein Score wird täglich aus deinen Gesundheitsdaten (Schlaf, Herzfrequenz,
+    HRV, Bewegung, Ernährung) berechnet – deterministisch, ohne Schätzungen.
+    Mehr Details findest du im Score-Bereich der App unter „Warum dieser Wert?".
+  </p>
+
+  <h2>Muss ich Apple Health verbinden?</h2>
+  <p>
+    Nein. FoodLoop funktioniert auch ohne Apple Health – du kannst Werte manuell
+    eintragen. Mit HealthKit-Zugriff aktualisiert sich dein Score automatisch.
+  </p>
+
+  <h2>Wie lösche ich mein Konto?</h2>
+  <p>
+    Direkt in der App unter <strong>Profil → Privacy Center → Konto löschen</strong>.
+    Alle deine Daten werden dabei unwiderruflich entfernt (siehe
+    <a href="/api/legal/privacy">Datenschutzerklärung</a>, Abschnitt 7).
+  </p>
+
+  <h2>Die App zeigt einen Fehler oder stürzt ab</h2>
+  <p>
+    Schreib uns kurz, was du gemacht hast, bevor der Fehler auftrat, sowie
+    dein Gerätemodell und die iOS-Version. Screenshots helfen uns sehr.
+  </p>
+
+  <h2>Ich möchte Feedback geben oder eine Funktion vorschlagen</h2>
+  <p>
+    Wir freuen uns über jedes Feedback – schreib uns einfach eine E-Mail
+    oder nutze die Feedback-Funktion im Profil-Tab.
+  </p>
+`;
+
+router.get("/support", (_req: Request, res: Response) => {
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  res.setHeader("Cache-Control", "public, max-age=86400");
+  res.send(HTML_SHELL("Support", SUPPORT_BODY));
+});
+
 router.get("/privacy", (_req: Request, res: Response) => {
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   res.setHeader("Cache-Control", "public, max-age=86400");

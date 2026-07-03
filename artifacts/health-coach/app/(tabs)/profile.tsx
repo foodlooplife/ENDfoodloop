@@ -666,6 +666,12 @@ export default function ProfileScreen() {
             color={c.ink}
             onPress={() => void openLegalUrl(LEGAL_URLS.terms)}
           />
+          <ControlRow
+            icon="help-circle"
+            label="Support"
+            color={c.ink}
+            onPress={() => void openLegalUrl(LEGAL_URLS.support)}
+          />
         </View>
 
         {/* Data sources */}

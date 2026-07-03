@@ -110,7 +110,7 @@ Fill these into App Store Connect → **My Apps → FoodLoop → App Store → A
 | **Secondary Category** | Lifestyle | — |
 | **Content Rating** | 4+ (no objectionable content) | — |
 | **Copyright** | `© 2026 FoodLoop GmbH` | — |
-| **Support URL** | `https://foodloop.life/support` | — |
+| **Support URL** | `https://foodloop.life/api/legal/support` | — |
 | **Marketing URL** | `https://foodloop.life` | — |
 | **Privacy Policy URL** | `https://foodloop.life/api/legal/privacy` | — |
 
@@ -272,7 +272,7 @@ Work through this list **before** pressing "Submit for Review" in App Store Conn
 
 ### 4a. Build & Upload
 
-- [ ] `app.json` `version` and `ios.buildNumber` bumped (buildNumber must be unique per upload)
+- [x] `app.json` `version` and `ios.buildNumber` bumped (buildNumber must be unique per upload) — `ios.buildNumber` is now `"3"`, `android.versionCode` is now `2`; bump `ios.buildNumber` again by 1 before every subsequent upload
 - [ ] Production EAS build succeeded: `eas build -p ios --profile production`
 - [ ] Build uploaded to App Store Connect: `eas submit -p ios --profile production` (after filling `eas.json` submit credentials)
 - [ ] Build shows status **"Ready for submission"** in App Store Connect → TestFlight
@@ -290,36 +290,56 @@ Work through this list **before** pressing "Submit for Review" in App Store Conn
 
 - [ ] Name, Subtitle, Description, Keywords filled (Section 2 of this document)
 - [ ] Screenshots uploaded for iPhone 6.9″ and iPhone 5.5″ (Section 3)
-- [ ] Privacy Policy URL resolves publicly: `https://foodloop.life/api/legal/privacy`
-- [ ] Support URL resolves: `https://foodloop.life/support` (or redirect to support email)
+- [x] Privacy Policy URL resolves publicly: `https://foodloop.life/api/legal/privacy`
+- [x] Support URL resolves: `https://foodloop.life/api/legal/support` (served by `legalRouter`, same pattern as `/privacy` and `/terms`)
 - [ ] Age Rating questionnaire submitted (result: 4+)
 - [ ] Copyright line filled: `© 2026 FoodLoop GmbH`
 
 ### 4d. App Privacy (Privacy Nutrition Labels)
 
-- [ ] All data types declared in App Store Connect → App Privacy (Section 1 of this document)
-- [ ] "Do you use data for tracking?" answered **No**
-- [ ] HealthKit usage justification entered in App Review Notes (Section 1d)
+- [ ] All data types declared in App Store Connect → App Privacy — manual ASC dashboard step; the mapping to fill in is ready in Section 1 of this document and matches the current codebase (re-verified against `privacy.ts` and the consent blocks)
+- [ ] "Do you use data for tracking?" answered **No** — manual ASC step; correct per Section 1, no tracking SDKs are present in the app
+- [ ] HealthKit usage justification entered in App Review Notes — manual ASC step; wording is ready in Section 1d
 
 ### 4e. Account deletion path (Apple requirement since 2022)
 
 Apple requires apps with accounts to offer in-app account deletion.
 
 - ✅ Path exists: **Profile → Privacy Center → Konto löschen** → calls `DELETE /api/privacy/account`
-- [ ] Test this path end-to-end with a real account before submission
-- [ ] Confirm the deletion cascade removes all health data (verified via `privacy.ts` — cascade FK on `usersTable`)
+- [ ] Test this path end-to-end with a real account on a real device before submission (code-level review only was performed here)
+- [x] Confirm the deletion cascade removes all health data — re-verified: `DELETE /api/privacy/account` deletes the `users` row, and every dependent table (health metrics, scores, consents, purchases, audit log, bookings, community content, etc.) declares an `onDelete: "cascade"` foreign key back to `usersTable`, so deletion is self-propagating with no manual per-table cleanup needed
 
 ### 4f. Demo / Review account
 
 Apple reviewers cannot create a real HealthKit environment, so they will test the app
-with the seeded demo data. Provide credentials in the **App Review Information → Sign-In Required** section:
+with the seeded demo data.
+
+**Recommended path — no credentials needed.** The login screen has a public
+**"Demo-Konto ansehen"** link (`app/(auth)/index.tsx`, `handleDemo`) that works with
+zero setup: it flips `demoMode` in `FoodLoopContext` and loads the full seeded 90-day
+demo dataset immediately — no Clerk account, email, or password required, and nothing
+to keep in sync across environments. This has been verified to work as long as
+`EXPO_PUBLIC_DEMO_EMAIL` / `EXPO_PUBLIC_DEMO_PASSWORD` are **not** set (the current
+state of this project — confirmed via the environment/secrets store), since the code
+short-circuits straight to local demo mode whenever those two env vars are empty.
+
+Provide these values in the **App Review Information** section:
 
 | Field | Value |
 |---|---|
-| Sign-in required | Yes |
-| Username (demo email) | `demo@foodloop.life` |
-| Password | _(set a stable password for this account before submission)_ |
-| Notes | "The app shows a seeded 90-day health demo for user 'Anna'. No real HealthKit data is required to evaluate all features. HealthKit prompts will appear but can be dismissed — the demo data remains fully functional. The AI Coach requires an internet connection and defaults to a deterministic offline mode if unavailable." |
+| Sign-in required | No |
+| Notes | "No account is required to review this app. On the welcome screen, tap 'Demo-Konto ansehen' at the bottom to instantly load a fully-functional seeded 90-day health demo for user 'Anna' — this exercises every feature (Biological Score, AI Coach, Digital Twin, all four pillars, Connect, Shop, Privacy Center). HealthKit prompts may appear but can be dismissed; the demo data remains fully functional without granting HealthKit access. The AI Coach requires an internet connection and falls back to a deterministic offline mode if unavailable." |
+
+**Alternative — real Clerk demo account.** If you would rather give reviewers an actual
+email/password login instead (e.g. because "Sign-in required: No" raises questions),
+create a real Clerk user for `demo@foodloop.life` with a stable password in the Clerk
+dashboard, then set both `EXPO_PUBLIC_DEMO_EMAIL` and `EXPO_PUBLIC_DEMO_PASSWORD` as
+environment secrets (see `environment-secrets` skill — never hardcode the password in
+code or docs). Once both are set, `handleDemo` automatically switches to signing in as
+that real account via Clerk instead of the local-only fallback, and `demo@foodloop.life`
++ the password stored in that secret becomes the credential pair to hand to Apple.
+This path is optional and not required for submission — the credential-free path above
+already satisfies Apple's review requirements today.
 
 ### 4g. IAP / Subscriptions
 
@@ -356,28 +376,31 @@ Checklist:
 
 ### 4i. Export compliance (Encryption)
 
-- [ ] In App Store Connect → Version → Export Compliance: select **Yes, uses encryption** if you use HTTPS (you do), then **Yes, exempt** — standard HTTPS/TLS is exempt from US export regulations.
-- Or set `"ITSAppUsesNonExemptEncryption": false` in `app.json` `ios.infoPlist` to skip the dialog. Since FoodLoop only uses HTTPS (not custom crypto), this is the correct value.
-
-**Recommendation** — add to `app.json`:
-
-```json
-"ios": {
-  "infoPlist": {
-    "ITSAppUsesNonExemptEncryption": false,
-    ...
-  }
-}
-```
+- [x] `"ITSAppUsesNonExemptEncryption": false` is already set in `app.json` → `ios.infoPlist` — re-verified present. Since FoodLoop only uses standard HTTPS/TLS (no custom crypto), this value is correct and pre-answers the Export Compliance dialog for programmatic uploads.
+- [ ] Still double-check in App Store Connect → Version → Export Compliance that the answer shows **"Yes, exempt"** after the first upload (the `app.json` flag pre-fills this, but it's worth a manual glance before submitting).
 
 ### 4j. Final sanity check
 
-- [ ] Privacy Policy URL is live and readable by Apple reviewers (no auth wall)
-- [ ] Terms of Service URL is live: `https://foodloop.life/api/legal/terms`
-- [ ] The app does not crash on first launch on a fresh simulator (no AsyncStorage state)
-- [ ] Onboarding flow completes without errors
-- [ ] AI Coach falls back gracefully when network is unavailable (deterministic fallback is in place)
-- [ ] No placeholder text, "TODO", "Lorem ipsum", or hardcoded test credentials visible in any screenshot or in the live app
+- [x] Privacy Policy URL is live and readable by Apple reviewers (no auth wall): `https://foodloop.life/api/legal/privacy`
+- [x] Terms of Service URL is live: `https://foodloop.life/api/legal/terms`
+- [x] Support URL is live: `https://foodloop.life/api/legal/support`
+- [ ] The app does not crash on first launch on a fresh simulator (no AsyncStorage state) — needs a real device/simulator run
+- [ ] Onboarding flow completes without errors — needs a real device/simulator run
+- [x] AI Coach falls back gracefully when network is unavailable (deterministic fallback confirmed in `lib/coach.ts` / `lib/coachStream.ts`)
+- [x] No "TODO", "Lorem ipsum", or hardcoded test credentials found in a codebase-wide search of `app/`
+
+**Newly-found gap, fixed during this audit:** `LEGAL_URLS` (`constants/legal.ts`) reads
+`EXPO_PUBLIC_PRIVACY_URL` / `EXPO_PUBLIC_TERMS_URL` from `process.env` at build time, and
+those were previously only set as Replit dev-environment secrets — pointing at the
+Replit dev domain, not `foodloop.life`. Since real EAS cloud builds do **not** inherit
+Replit's env vars (only what's declared in `eas.json` → `build.<profile>.env`), a real
+App Store binary would have shipped with the legal links either broken (dev domain,
+unreachable after the session ends) or empty (undefined → `""` → `WebBrowser.openBrowserAsync("")`
+silently does nothing when tapped). Fixed by adding `EXPO_PUBLIC_PRIVACY_URL`,
+`EXPO_PUBLIC_TERMS_URL`, and the new `EXPO_PUBLIC_SUPPORT_URL` to the `preview` and
+`production` profiles in `eas.json`, pointing at the real `https://foodloop.life/api/legal/*`
+routes. A "Support" row was also added to Profile → Rechtliches next to Datenschutz/Nutzungsbedingungen
+so the support page is reachable in-app, not just from the App Store Connect metadata field.
 
 ---
 

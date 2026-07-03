@@ -14,6 +14,7 @@ import * as WebBrowser from "expo-web-browser";
 export const LEGAL_URLS = {
   privacy: process.env.EXPO_PUBLIC_PRIVACY_URL ?? "",
   terms: process.env.EXPO_PUBLIC_TERMS_URL ?? "",
+  support: process.env.EXPO_PUBLIC_SUPPORT_URL ?? "",
 } as const;
 
 export async function openLegalUrl(url: string): Promise<void> {

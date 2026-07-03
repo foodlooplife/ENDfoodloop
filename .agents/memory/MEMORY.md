@@ -60,3 +60,4 @@
 - [Roter Faden navigation layer](roter-faden-navigation.md) — ScoreConnectionBadge + CoreNavBar placement convention for the cross-app connective navigation layer; keeps linking decoupled from score/pillar engines.
 - [Shared pillar detail-screen shell](pillar-detail-screen-shell.md) — Recover/Move/Fuel/Mind share one hero-card+tab shell (PillarHeroShell/PillarSharedParts); [key].tsx is a thin dispatcher only; no pillar keeps an "Übersicht" tab.
 - [Feature removal leaves stale numeric/enum references](feature-removal-stale-refs.md) — name-only greps miss orphaned literal values (pointsCost, tier price) left in tests/docs after deleting a feature; run full tests + grep static docs too.
+- [EAS build env vars vs Replit secrets](eas-build-env-vars.md) — Replit env secrets (EXPO_PUBLIC_*) do NOT reach EAS cloud builds; only vars declared in eas.json build.<profile>.env ship in the binary.
