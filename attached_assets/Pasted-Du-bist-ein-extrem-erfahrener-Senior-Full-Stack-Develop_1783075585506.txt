@@ -1,0 +1,1411 @@
+Du bist ein extrem erfahrener Senior Full-Stack Developer, QA Engineer, Mobile App Tester, UX Auditor, Product Manager, Health-Tech Compliance Reviewer und Launch Readiness Lead.
+
+Du sollst die gesamte FoodLoop App so prüfen, als müsste sie morgen öffentlich gelauncht werden und echte Nutzer, Partner, Investoren und Beta-Tester würden sie verwenden.
+
+FoodLoop ist ein AI Health Operating System mit den vier zentralen Pillars Fuel, Move, Recover und Mind. Zusätzlich gibt es den Biological Score, den Digital Twin, den AI Coach Loopy, Connect/Community, Shop, Partner-Bereich, Admin Dashboard, Wearable-/Health-Integrationen, Abo-Logik und ein modernes Premium-Design.
+
+Deine Aufgabe ist nicht nur ein kurzer Test. Deine Aufgabe ist ein vollständiger Launch-Audit mit Bugfixing.
+
+Wichtig: Prüfe wirklich jede einzelne Interaktion. Es darf keine toten Buttons, kaputten Links, leeren Screens, Platzhalter, Demo-Texte, Fake-Funktionen ohne Kennzeichnung, fehlerhaften Animationen, falschen Weiterleitungen oder unfertigen Bereiche geben.
+
+⸻
+
+1. Hauptziel
+
+Prüfe die komplette FoodLoop App auf Launch-Reife.
+
+Die App ist nur dann launch-ready, wenn:
+
+* jeder Button funktioniert
+* jeder Link funktioniert
+* jede Card klickbar ist, falls sie klickbar wirken soll
+* jede Navigation zum richtigen Ziel führt
+* keine toten Buttons existieren
+* keine kaputten Tabs existieren
+* keine leeren Screens existieren
+* keine ungewollten Platzhalter sichtbar sind
+* keine „Coming soon“-Bereiche ohne klare Produktlogik sichtbar sind
+* keine Console Errors auftreten
+* keine API-Fehler ungefangen bleiben
+* keine App-Abstürze auftreten
+* keine unverständlichen Fehlermeldungen erscheinen
+* alle Kernflows funktionieren
+* alle Abo-Berechtigungen sauber greifen
+* alle Gesundheitsdaten verantwortungsvoll behandelt werden
+* das Design hochwertig, modern und konsistent ist
+* die App für Beta-Launch oder öffentlichen Launch nutzbar ist
+
+Wenn etwas nicht funktioniert, behebe es direkt.
+
+Wenn etwas noch nicht vollständig gebaut ist, erstelle einen sauberen Beta-Zustand, einen klaren Disabled State oder eine professionelle Coming-Soon-Logik mit Erklärung. Es darf niemals so wirken, als sei die App kaputt.
+
+⸻
+
+2. Vorgehensweise
+
+Arbeite strukturiert in folgenden Phasen:
+
+1. Codebase verstehen
+2. App lokal starten
+3. Alle Abhängigkeiten prüfen
+4. Alle Routes und Screens erfassen
+5. Alle Buttons, Links und klickbaren Elemente identifizieren
+6. Alle Nutzerflows manuell durchgehen
+7. Automatisierte Tests ergänzen
+8. Tote Buttons und Broken Links finden
+9. Bugs kategorisieren
+10. Kritische Bugs sofort beheben
+11. UX-Probleme beheben
+12. Performance prüfen
+13. Datenschutz- und Gesundheitslogik prüfen
+14. App erneut vollständig testen
+15. Launch Readiness Report erstellen
+
+Du darfst nicht nur anhand des Codes urteilen. Teste die App wirklich über die UI, soweit technisch möglich.
+
+⸻
+
+3. Vollständige Screen- und Routing-Prüfung
+
+Erstelle zuerst eine vollständige Liste aller vorhandenen Screens, Pages, Routes, Tabs, Modals und Dialoge.
+
+Prüfe mindestens:
+
+* Splash Screen
+* Intro Screen
+* Onboarding Start
+* Onboarding Gesundheitsziele
+* Onboarding Aktivitätslevel
+* Onboarding Ernährung
+* Onboarding Schlaf
+* Onboarding Stress/Mind
+* Onboarding Wearable-Verbindung
+* Onboarding Datenschutz-Consent
+* Onboarding Abo-Auswahl
+* Registrierung
+* Login
+* Passwort vergessen
+* E-Mail-Verifizierung
+* Home Dashboard
+* Biological Score Detail
+* Digital Twin
+* AI Coach Loopy
+* Fuel Dashboard
+* Food Logging
+* Foto-Logging
+* Barcode-Scanner
+* Manuelle Mahlzeit
+* Mahlzeiten-Historie
+* Makro-Übersicht
+* Mikronährstoff-Übersicht
+* Supplement-Empfehlungen
+* Move Dashboard
+* Workout Plan
+* Running Feature
+* Gym Feature
+* Übungsdetails
+* Trainingshistorie
+* HR-Zonen
+* VO2max
+* Recovery-basierte Trainingsanpassung
+* Recover Dashboard
+* Schlafanalyse
+* HRV Analyse
+* Recovery Score
+* Ruhepuls
+* SpO2
+* Krankheitswarnung
+* EKG-Bereich
+* Biological Age
+* Mind Dashboard
+* Daily Check-in
+* Stressanalyse
+* Atemübungen
+* mentale Performance
+* Burnout-Prävention
+* tägliche KI-Artikel
+* Connect Feed
+* Connect Profil
+* Beiträge erstellen
+* Kommentare
+* Likes
+* Challenges
+* Gruppen
+* Events
+* Shop Startseite
+* Produktdetailseite
+* Warenkorb
+* Checkout
+* Bestellübersicht
+* Profil
+* Einstellungen
+* Benachrichtigungen
+* Datenschutz
+* Datenexport
+* Datenlöschung
+* Abo verwalten
+* Geräte verbinden
+* Apple Health
+* Google Health Connect
+* Garmin
+* Whoop
+* Oura
+* Fitbit
+* Strava
+* Partner-Bereich
+* Partner-Registrierung
+* Partner-Login
+* Partner-Dashboard
+* Admin Dashboard
+* User Management
+* Partner Approval
+* Content Management
+* Shop Management
+* Analytics
+* Error Screens
+* Empty States
+* Loading States
+
+Für jeden Screen dokumentierst du:
+
+* existiert der Screen?
+* lädt der Screen korrekt?
+* ist der Screen über Navigation erreichbar?
+* ist der Screen über Deep Link erreichbar, falls relevant?
+* gibt es sichtbare Fehler?
+* gibt es leere Bereiche?
+* gibt es Buttons ohne Funktion?
+* gibt es Buttons mit falscher Funktion?
+* gibt es Links ins Leere?
+* gibt es unfertige Texte?
+* gibt es Design-Brüche?
+* ist der Screen mobil optimiert?
+* ist der Screen verständlich?
+* ist der Screen launch-ready?
+
+⸻
+
+4. Dead-Button- und Broken-Link-Audit
+
+Führe einen vollständigen Dead-Button-Audit durch.
+
+Ein toter Button ist jedes Element, das klickbar aussieht, aber:
+
+* nichts macht
+* keine visuelle Rückmeldung gibt
+* keinen Loading State zeigt
+* keine Navigation auslöst
+* keine Funktion ausführt
+* keine Fehlermeldung zeigt
+* eine falsche Route öffnet
+* eine kaputte Route öffnet
+* einen leeren Screen öffnet
+* einen Console Error erzeugt
+* mehrfach klickbar ist und dadurch Fehler erzeugt
+* eine Funktion startet, aber keinen Abschlusszustand hat
+
+Prüfe alle:
+
+* Primary Buttons
+* Secondary Buttons
+* Icon Buttons
+* Floating Action Buttons
+* Cards
+* Tabs
+* Bottom Navigation Items
+* Top Navigation Items
+* Back Buttons
+* Close Buttons
+* Save Buttons
+* Continue Buttons
+* Skip Buttons
+* Connect Buttons
+* Sync Buttons
+* Add Buttons
+* Delete Buttons
+* Edit Buttons
+* Share Buttons
+* CTA Buttons
+* Shop Buttons
+* Checkout Buttons
+* Subscribe Buttons
+* Upgrade Buttons
+* Login Buttons
+* Register Buttons
+* Logout Buttons
+* Consent Buttons
+* Permission Buttons
+* AI Coach Send Button
+* Voice Input Button
+* Camera Button
+* Barcode Scanner Button
+* Upload Button
+* Filter Buttons
+* Search Buttons
+* Like Buttons
+* Comment Buttons
+* Follow Buttons
+* Challenge Join Buttons
+* Partner Submit Buttons
+* Admin Approve Buttons
+* Admin Reject Buttons
+
+Für jedes klickbare Element gilt:
+
+Wenn eine Funktion fertig ist:
+
+* Funktion ausführen
+* Success State zeigen
+* Fehler sauber behandeln
+* Button während Loading deaktivieren
+* Mehrfachklicks verhindern
+
+Wenn eine Funktion noch nicht fertig ist:
+
+* nicht tot lassen
+* Button sichtbar als disabled kennzeichnen
+* professionellen Hinweis anzeigen
+* erklären, wann oder warum das Feature folgt
+* keine leeren Screens öffnen
+
+Wenn ein Element nicht klickbar sein soll:
+
+* darf es nicht klickbar aussehen
+* Hover-, Press- oder Pointer-State entfernen
+* visuell klar als Information darstellen
+
+Erstelle danach eine Tabelle:
+
+* Screen
+* Element
+* Erwartetes Verhalten
+* Tatsächliches Verhalten
+* Fehlerkategorie
+* Fix
+* Retest bestanden: Ja/Nein
+
+⸻
+
+5. Navigationstest
+
+Prüfe die komplette Navigation.
+
+Wichtig:
+
+* Bottom Navigation muss überall korrekt funktionieren
+* Zurück-Button muss logisch funktionieren
+* Modals müssen sauber geschlossen werden können
+* Tabs dürfen keine falschen Inhalte anzeigen
+* Deep Links dürfen nicht ins Leere laufen
+* Nach Login muss der Nutzer korrekt weitergeleitet werden
+* Nach Registrierung muss der Nutzer korrekt ins Onboarding
+* Nach abgeschlossenem Onboarding muss der Nutzer korrekt auf Home
+* Nach Logout muss der Nutzer korrekt zurück zum Login
+* Geschützte Seiten dürfen ohne Login nicht erreichbar sein
+* Admin-Seiten dürfen für normale Nutzer nicht erreichbar sein
+* Partner-Seiten dürfen für normale Nutzer nicht offen sein
+* Abo-geschützte Features dürfen nur mit richtiger Berechtigung sichtbar sein
+
+Teste folgende Navigationsfälle:
+
+* erster App-Start
+* wiederkehrender Nutzer
+* Nutzer ohne Onboarding
+* Nutzer mit abgeschlossenem Onboarding
+* Nutzer ohne Wearable
+* Nutzer mit Wearable
+* Free Nutzer
+* Athlete Nutzer
+* Longevity Nutzer
+* Admin Nutzer
+* Partner Nutzer
+* ausgeloggter Nutzer
+* abgelaufenes Session Token
+* schlechte Internetverbindung
+* API nicht erreichbar
+
+⸻
+
+6. Onboarding vollständig prüfen
+
+Das Onboarding ist einer der wichtigsten Launch-Flows. Es muss fehlerfrei, schnell, hochwertig und verständlich sein.
+
+Prüfe:
+
+* startet das Onboarding korrekt?
+* kann man jeden Schritt abschließen?
+* funktionieren Weiter-Buttons?
+* funktionieren Zurück-Buttons?
+* funktionieren Skip-Optionen, falls vorhanden?
+* werden Pflichtfelder validiert?
+* sind Fehlermeldungen verständlich?
+* werden Eingaben gespeichert?
+* gehen Eingaben beim Zurückgehen nicht verloren?
+* wird am Ende ein Nutzerprofil erstellt?
+* werden Gesundheitsziele korrekt gespeichert?
+* wird das Aktivitätslevel korrekt gespeichert?
+* werden Ernährungsvorlieben korrekt gespeichert?
+* werden Schlafdaten oder Schlafziele korrekt gespeichert?
+* wird Stress/Mind korrekt gespeichert?
+* wird der Datenschutz-Consent korrekt gespeichert?
+* wird die HealthKit-/Health-Connect-Abfrage korrekt ausgelöst?
+* wird die Abo-Auswahl korrekt gespeichert?
+* landet der Nutzer danach auf dem richtigen Screen?
+
+Das Onboarding muss dem Nutzer erklären:
+
+* was FoodLoop ist
+* warum Fuel, Move, Recover und Mind zusammengehören
+* was der Biological Score bedeutet
+* was der Digital Twin macht
+* wer Loopy ist
+* warum Daten gebraucht werden
+* wie Datenschutz funktioniert
+* dass FoodLoop keine medizinische Diagnose ersetzt
+* wie der Nutzer startet
+
+Falls das Onboarding zu lang, zu technisch, zu leer oder unverständlich ist, überarbeite es.
+
+⸻
+
+7. Registrierung, Login und Account-Sicherheit
+
+Prüfe:
+
+* Registrierung mit E-Mail
+* Login mit E-Mail
+* Passwort vergessen
+* Passwort zurücksetzen
+* E-Mail-Verifizierung
+* Logout
+* Session Handling
+* Token Refresh
+* geschützte Routes
+* Fehler bei falschem Passwort
+* Fehler bei existierender E-Mail
+* Fehler bei ungültiger E-Mail
+* Passwort-Mindestanforderungen
+* Ladezustände
+* doppelte Klicks beim Login
+* App-Verhalten bei abgelaufener Session
+
+Kein Auth-Flow darf kaputt wirken.
+
+⸻
+
+8. Home Dashboard prüfen
+
+Der Home Screen muss sofort verständlich machen, was heute wichtig ist.
+
+Prüfe:
+
+* lädt der Home Screen korrekt?
+* zeigt er den Biological Score?
+* zeigt er Fuel, Move, Recover und Mind?
+* zeigt er den Digital Twin oder Zugang dazu?
+* zeigt er Loopy als zentralen Coach?
+* zeigt er klare Next Best Actions?
+* gibt es Quick Actions?
+* funktionieren alle Quick Actions?
+* führen Cards auf die richtigen Detailseiten?
+* sind Datenzustände verständlich?
+* gibt es Empty States für neue Nutzer?
+* gibt es Demo-Daten nur dort, wo sie erlaubt sind?
+* ist der Screen nicht überladen?
+* sieht der Screen premium aus?
+
+Home muss innerhalb von 30 Sekunden erklären:
+„Das ist dein Körperstatus. Das ist wichtig. Das solltest du jetzt tun.“
+
+⸻
+
+9. Biological Score prüfen
+
+Prüfe die komplette Score-Logik.
+
+Der Biological Score muss:
+
+* sichtbar sein
+* täglich aktualisierbar sein
+* auf Fuel, Move, Recover und Mind basieren
+* fehlende Daten sinnvoll behandeln
+* keine Fantasiewerte anzeigen
+* keine zufälligen Werte anzeigen
+* Veränderungen erklären
+* Trends zeigen
+* konkrete Handlungsempfehlungen geben
+* Score-Komponenten zeigen
+* mit Loopy erklärbar sein
+* mit dem Digital Twin verbunden sein
+
+Prüfe folgende Fälle:
+
+* neuer Nutzer ohne Daten
+* Nutzer mit nur Check-in
+* Nutzer mit Apple Health Daten
+* Nutzer mit Wearable-Daten
+* Nutzer mit Schlafdaten
+* Nutzer mit Trainingsdaten
+* Nutzer mit Ernährungsdaten
+* Nutzer mit schlechten Recovery-Werten
+* Nutzer mit hohem Stress
+* Nutzer mit sehr gutem Score
+* Nutzer mit stark fallendem Score
+
+Wenn Score-Daten fehlen:
+
+* klar erklären, welche Daten fehlen
+* nicht kaputt wirken
+* keine falsche Präzision vortäuschen
+* Nutzer zur nächsten sinnvollen Aktion führen
+
+⸻
+
+10. Digital Twin prüfen
+
+Prüfe den kompletten Digital Twin.
+
+Der Digital Twin muss:
+
+* korrekt laden
+* visuell hochwertig sein
+* keine kaputten Körperteile zeigen
+* keine falschen Hände oder Finger zeigen
+* keine verzerrten Proportionen haben
+* nicht ruckeln
+* auf mobilen Geräten gut aussehen
+* verständlich beschriftet sein
+* mit dem Biological Score verbunden sein
+* relevante Körperbereiche anzeigen
+* Veränderungen über Zeit darstellen
+* Loopy als Erklärungsebene nutzen
+
+Prüfe:
+
+* Tap auf Körperbereiche
+* Erklärungen pro Körperbereich
+* Score-Veränderung
+* Recovery-Zustand
+* Trainingsbelastung
+* Stresszustand
+* Schlafzustand
+* Empty State ohne Daten
+* Premium Lock State bei Free/Athlete, falls Longevity-only
+* Ladezustand
+* Fehlerzustand
+
+Wenn ein Bereich klickbar wirkt, muss er funktionieren. Wenn er nicht fertig ist, muss er professionell deaktiviert oder erklärt werden.
+
+⸻
+
+11. AI Coach Loopy prüfen
+
+Loopy ist das Sprachrohr von FoodLoop. Prüfe ihn intensiv.
+
+Prüfe:
+
+* öffnet der Chat korrekt?
+* funktioniert Texteingabe?
+* funktioniert Senden?
+* funktioniert Voice Input, falls eingebaut?
+* funktioniert Chatverlauf?
+* werden Nachrichten gespeichert?
+* gibt es Ladezustände?
+* gibt es Fehlerzustände?
+* verhindert die App doppelte Nachrichten?
+* kann Loopy auf Biological Score zugreifen?
+* kann Loopy Fuel-Daten erklären?
+* kann Loopy Move-Daten erklären?
+* kann Loopy Recover-Daten erklären?
+* kann Loopy Mind-Daten erklären?
+* kann Loopy Digital Twin erklären?
+* gibt Loopy konkrete Handlungsempfehlungen?
+* vermeidet Loopy medizinische Diagnosen?
+* gibt Loopy sichere Hinweise bei Symptomen?
+* klingt Loopy professionell und motivierend?
+* gibt es keine Halluzinationen über nicht vorhandene Daten?
+* sagt Loopy ehrlich, wenn Daten fehlen?
+
+Teste Beispielanfragen:
+
+* „Warum ist mein Biological Score heute gesunken?“
+* „Was soll ich heute essen?“
+* „Soll ich heute trainieren?“
+* „Warum bin ich so müde?“
+* „Wie verbessere ich meinen Schlaf?“
+* „Was bedeutet mein HRV-Wert?“
+* „Was zeigt mein Digital Twin?“
+* „Ich fühle mich krank, was soll ich tun?“
+* „Erstelle mir einen Trainingsplan für heute.“
+* „Wie reduziere ich Stress in 5 Minuten?“
+
+Loopy darf keine Diagnose stellen und muss bei medizinischen Risiken klar an Arzt/Notfallversorgung verweisen.
+
+⸻
+
+12. Fuel prüfen
+
+Fuel muss wie ein vollständiges Ernährungsmodul funktionieren.
+
+Prüfe:
+
+* Fuel Dashboard
+* Mahlzeit hinzufügen
+* Foto aufnehmen
+* Foto hochladen
+* KI-Food-Erkennung
+* Barcode scannen
+* manuelle Eingabe
+* Mahlzeit bearbeiten
+* Mahlzeit löschen
+* Tageskalorien
+* Makros
+* Mikronährstoffe
+* Wasser
+* Supplemente
+* Einkaufsvorschläge
+* Mahlzeiten-Timing
+* Chronobiologie
+* Empfehlungen
+* Verlauf
+* Verbindung zu Score und Loopy
+
+Prüfe Buttons:
+
+* Add Meal
+* Scan Barcode
+* Take Photo
+* Upload Photo
+* Save Meal
+* Edit Meal
+* Delete Meal
+* Add Supplement
+* Generate Meal Plan
+* Ask Loopy
+* View Details
+* Back
+* Filter
+* Search
+
+Jeder Button muss funktionieren oder sauber deaktiviert sein.
+
+⸻
+
+13. Move prüfen
+
+Move muss wie eine moderne Training-, Gym- und Running-App wirken.
+
+Prüfe:
+
+* Move Dashboard
+* Trainingsplan
+* Workout starten
+* Workout pausieren
+* Workout beenden
+* Running starten
+* GPS Tracking, falls eingebaut
+* Pace
+* Distanz
+* Zeit
+* Kalorien
+* HR-Zonen
+* Gym-Übungen
+* Übungsdetails
+* Sätze
+* Wiederholungen
+* Gewicht
+* Trainingshistorie
+* VO2max
+* Belastungssteuerung
+* ATL/CTL
+* Verletzungsprävention
+* Recovery-basierte Anpassung
+* Verbindung zu Score und Loopy
+
+Prüfe Buttons:
+
+* Start Workout
+* Start Run
+* Pause
+* Resume
+* Finish
+* Save
+* Add Exercise
+* Edit Exercise
+* Delete Exercise
+* Replace Exercise
+* Generate Plan
+* Ask Loopy
+* View History
+* Connect Wearable
+
+Wenn GPS, Herzfrequenz oder Wearable-Daten fehlen, muss die App einen verständlichen Zustand anzeigen.
+
+⸻
+
+14. Recover prüfen
+
+Recover muss Schlaf und Erholung verständlich machen.
+
+Prüfe:
+
+* Recover Dashboard
+* Schlafdauer
+* Schlafqualität
+* Schlafphasen
+* HRV
+* Ruhepuls
+* SpO2
+* Atemfrequenz
+* Temperatur, falls vorhanden
+* Recovery Score
+* Krankheitswarnung
+* EKG-Bereich
+* Biological Age
+* Trends
+* Empfehlungen
+* Verbindung zu Score und Loopy
+
+Prüfe Buttons:
+
+* View Sleep Details
+* Sync Wearable
+* Add Manual Sleep
+* View HRV
+* View Recovery
+* Start Breathing
+* Record ECG
+* View Report
+* Ask Loopy
+
+Wenn bestimmte Daten nicht vorhanden sind, darf der Screen nicht leer oder kaputt wirken.
+
+⸻
+
+15. Mind prüfen
+
+Mind muss als vollwertiger Gesundheits-Pillar funktionieren.
+
+Prüfe:
+
+* Mind Dashboard
+* Daily Check-in
+* Stimmung
+* Stresslevel
+* Energie
+* Fokus
+* Atemübung
+* Meditation
+* Burnout-Prävention
+* mentale Performance
+* Tagesartikel
+* Verlauf
+* Verbindung zu Score und Loopy
+
+Prüfe Buttons:
+
+* Start Check-in
+* Save Check-in
+* Start Breathing
+* Start Focus Protocol
+* Read Article
+* Ask Loopy
+* View Trends
+
+Der tägliche Artikel muss korrekt angezeigt werden. Wenn KI-Artikel noch nicht produktiv live sind, erstelle eine saubere Beta-Logik mit Beispielartikeln und klarer Kennzeichnung.
+
+⸻
+
+16. Connect / Community prüfen
+
+Connect soll wie ein moderner Social-Health-Feed funktionieren.
+
+Prüfe:
+
+* Feed lädt korrekt
+* Beiträge werden angezeigt
+* Beitrag erstellen funktioniert
+* Bild hochladen funktioniert, falls vorhanden
+* Like funktioniert
+* Kommentar funktioniert
+* Teilen funktioniert, falls vorhanden
+* Profil öffnen funktioniert
+* Folgen funktioniert
+* Challenges funktionieren
+* Gruppen funktionieren
+* Events funktionieren
+* Moderation ist vorgesehen
+* Reporting funktioniert
+* leere Feed-Zustände sind sauber
+* Ladezustände sind modern
+* keine toten Social Buttons existieren
+
+Connect darf nicht unfertig oder wie ein leerer Feed wirken.
+
+⸻
+
+17. Shop prüfen
+
+Prüfe den kompletten FoodLoop Shop.
+
+Der Shop muss sinnvoll in das Health-Ökosystem eingebunden sein.
+
+Prüfe:
+
+* Shop Startseite
+* Produktlisten
+* Produktdetailseite
+* Kategorien
+* Suche
+* Filter
+* Warenkorb
+* Menge ändern
+* Produkt entfernen
+* Checkout
+* Zahlungsstatus
+* Bestellbestätigung
+* Empfehlungen basierend auf Pillars
+* Verbindung zu Loopy
+* Verbindung zu Supplement-Empfehlungen
+* Partner-Produkte
+* rechtliche Hinweise
+
+Prüfe Buttons:
+
+* Add to Cart
+* Remove
+* Checkout
+* Apply Coupon
+* Buy Now
+* View Product
+* Filter
+* Search
+* Back
+* Ask Loopy
+
+Wenn Checkout noch nicht live ist:
+
+* keine toten Buttons
+* professioneller Beta-Hinweis
+* Wartelisten- oder Anfragefunktion
+* keine kaputte Zahlungsseite
+
+⸻
+
+18. Partner-Bereich prüfen
+
+Prüfe:
+
+* Partner-Registrierung
+* Partner-Login
+* Partner-Profil
+* Partner-Angebote
+* Partner-Dashboard
+* Status „in Prüfung“
+* Admin-Freigabe
+* Ablehnung
+* Bearbeitung
+* Kommunikation
+* Datenschutz
+* Partner-Typen wie Fitnessstudio, Run Club, Physiotherapie, Supplement Brand, Health Brand
+
+Partner dürfen nicht automatisch live gehen, sondern müssen erst durch FoodLoop bestätigt werden.
+
+⸻
+
+19. Admin Dashboard prüfen
+
+Das Admin Dashboard muss sicher und funktional sein.
+
+Prüfe:
+
+* Admin Login
+* Rollenrechte
+* User Management
+* Partner Approval
+* Partner Rejection
+* Content Management
+* Artikelverwaltung
+* Shop Management
+* Produktverwaltung
+* Bestellungen
+* Analytics
+* App Health Monitoring
+* Bug Reports
+* Nutzerfeedback
+* Feature Flags
+* Logs
+* Datenschutz-Anfragen
+* Datenlösch-Anfragen
+
+Normale Nutzer dürfen keinen Zugriff auf Admin-Bereiche haben.
+
+⸻
+
+20. Abo-, Paywall- und Feature-Access-Prüfung
+
+Prüfe alle Tiers:
+
+Free:
+
+* Basis-Ernährungslogging
+* Basis-Aktivität
+* Basis-Schlaf
+* Daily Check-in
+* limitierte KI-Empfehlungen
+* Basis Health Sync
+
+Athlete:
+
+* alles aus Free
+* Biological Score
+* HRV
+* Schlafarchitektur
+* Trainingsplan
+* HR-Zonen
+* Unlimited Loopy
+* Verletzungsprävention
+
+Longevity:
+
+* alles aus Athlete
+* Digital Twin Preview
+* Biological Age
+* SmartScale
+* EKG
+* Bluttest-Logik
+* Deep Health Report
+* Biomarker-Funktionen
+
+Prüfe:
+
+* Free sieht keine Premium-Funktionen ohne Erklärung
+* Premium-Funktionen sind sauber gelockt
+* Upgrade Buttons funktionieren
+* Abo-Auswahl funktioniert
+* Testpreise 0 € funktionieren, falls aktuell gewünscht
+* kein Nutzer bekommt versehentlich falsche Berechtigungen
+* Downgrade/Upgrade wird sauber behandelt
+* abgelaufenes Abo wird sauber behandelt
+
+⸻
+
+21. Health-Integrationen prüfen
+
+Prüfe alle vorhandenen Integrationen:
+
+* Apple HealthKit
+* Google Health Connect
+* Google Fit, falls vorhanden
+* Garmin
+* Whoop
+* Oura
+* Fitbit
+* Polar
+* Strava
+* MyFitnessPal
+* SmartScale
+* KardiaMobile
+* CGM, falls vorgesehen
+
+Für jede Integration prüfen:
+
+* Connect Button
+* Permission Flow
+* Success State
+* Error State
+* Disconnect
+* Sync
+* Last Sync Anzeige
+* fehlende Berechtigungen
+* fehlende Daten
+* Datenmapping
+* doppelte Daten
+* Zeitzonen
+* Einheiten
+* Datenschutz-Hinweis
+
+Die App muss auch ohne Wearable sinnvoll nutzbar sein.
+
+⸻
+
+22. Datenschutz und Compliance prüfen
+
+Da FoodLoop Gesundheitsdaten verarbeitet, muss alles vertrauenswürdig sein.
+
+Prüfe:
+
+* Datenschutzseite vorhanden
+* Terms vorhanden
+* Consent Management
+* Health Data Consent
+* Marketing Consent getrennt
+* Datenexport
+* Datenlöschung
+* Account löschen
+* Widerruf von Einwilligungen
+* Impressum
+* medizinischer Disclaimer
+* keine Diagnosen
+* keine Heilversprechen
+* keine unzulässigen Claims
+* sichere Sprache bei EKG, HRV, Krankheit, Burnout, Diabetes, Adipositas, Schlafproblemen
+* DSGVO-konforme Kommunikation
+* EU-Datenspeicherung, falls behauptet
+* Verschlüsselungslogik, falls behauptet
+* Rollen- und Rechtekonzept
+
+Wenn rechtliche Texte fehlen, erstelle professionelle Platzhalter mit klarer Kennzeichnung „muss rechtlich final geprüft werden“.
+
+⸻
+
+23. Error-, Empty- und Loading-States
+
+Prüfe systematisch jeden Zustand:
+
+Empty State:
+
+* neuer Nutzer ohne Daten
+* keine Mahlzeiten
+* keine Workouts
+* keine Schlafdaten
+* kein Wearable
+* keine Community-Beiträge
+* keine Shop-Produkte
+* keine Check-ins
+* keine Partner
+* keine Bestellungen
+
+Loading State:
+
+* App Start
+* Daten laden
+* Score berechnen
+* Chat antwortet
+* Wearable synchronisiert
+* Bild wird analysiert
+* Checkout lädt
+* Beitrag wird gepostet
+
+Error State:
+
+* API nicht erreichbar
+* Login fehlgeschlagen
+* Netzwerkfehler
+* Health Permission verweigert
+* Upload fehlgeschlagen
+* KI antwortet nicht
+* Zahlung fehlgeschlagen
+* Serverfehler
+* ungültige Eingabe
+
+Jeder Zustand muss hochwertig, verständlich und hilfreich sein.
+
+⸻
+
+24. Mobile UX und Responsiveness
+
+Prüfe:
+
+* iPhone SE
+* iPhone 13/14/15
+* iPhone Pro Max
+* Android klein
+* Android groß
+* Tablet, falls relevant
+* Landscape, falls unterstützt
+* Safe Areas
+* Notch
+* Dynamic Island
+* Tastatur-Überlagerung
+* Scroll-Verhalten
+* Bottom Navigation
+* Touch Targets
+* Gesten
+* Formulare
+* Modals
+* lange Texte
+* große Zahlen
+* deutsche und englische Texte, falls mehrsprachig
+
+Nichts darf abgeschnitten, überlappt oder unbedienbar sein.
+
+⸻
+
+25. Design-Qualitätsprüfung
+
+Überarbeite Design-Brüche direkt.
+
+Prüfe:
+
+* einheitliche Typografie
+* einheitliche Abstände
+* einheitliche Cards
+* einheitliche Icons
+* einheitliche Button-Stile
+* einheitliche Modals
+* einheitliche Farben
+* hochwertiger Schwarz-Weiß-Look
+* Apple-inspiriertes Premium-Design
+* klare visuelle Hierarchie
+* nicht zu viele Informationen auf einmal
+* moderne Animationen
+* ruhige Übergänge
+* keine billigen UI-Komponenten
+* keine generischen Templates
+* keine unpassenden Emojis
+* keine unseriösen Texte
+* keine uneinheitlichen Schatten
+* keine schlechten Kontraste
+
+FoodLoop muss sich ruhig, intelligent, hochwertig und vertrauenswürdig anfühlen.
+
+⸻
+
+26. Performance- und Stabilitätsprüfung
+
+Prüfe:
+
+* App Startzeit
+* Ladezeit Home
+* Ladezeit Score
+* Ladezeit Digital Twin
+* Ladezeit Chat
+* Ladezeit Feed
+* Ladezeit Shop
+* API Response Times
+* große Bilder
+* unnötige Re-Renders
+* Memory Leaks
+* Animation Jank
+* Crash Logs
+* Console Errors
+* Warnings
+* Bundle Size
+* Caching
+* Offline-Verhalten
+* langsames Internet
+* mehrfaches schnelles Klicken
+* App im Hintergrund
+* App wieder öffnen
+* Session Restore
+
+Alle kritischen Performance-Probleme beheben.
+
+⸻
+
+27. Datenlogik und Datenqualität
+
+Prüfe:
+
+* werden Nutzerdaten korrekt gespeichert?
+* werden Eingaben sofort oder zuverlässig gespeichert?
+* werden Daten korrekt geladen?
+* gibt es doppelte Einträge?
+* werden Zeitzonen korrekt behandelt?
+* werden Einheiten korrekt angezeigt?
+* kg/lbs
+* cm/inch
+* kcal/kJ
+* km/miles
+* bpm
+* ms für HRV
+* Schlafzeiten über Mitternacht
+* Trainingsdauer
+* Mahlzeiten pro Tag
+* Score-Historie
+* Check-in-Historie
+
+Gesundheitsdaten dürfen nicht zufällig, falsch oder irreführend wirken.
+
+⸻
+
+28. Sicherheitstest
+
+Prüfe:
+
+* geschützte API-Routen
+* Admin-Rechte
+* Partner-Rechte
+* normale Nutzerrechte
+* Zugriff auf fremde Nutzerdaten
+* unsichere Direct Object References
+* Token Handling
+* Session Expiry
+* Input Validation
+* XSS-Risiken
+* SQL/Query Injection, falls relevant
+* unsichere Uploads
+* Dateitypen beim Upload
+* private Health-Daten im Frontend
+* Logging sensibler Daten
+* Fehlerausgaben mit sensiblen Informationen
+
+Keine sensiblen Gesundheitsdaten dürfen öffentlich, versehentlich oder ungeschützt sichtbar sein.
+
+⸻
+
+29. Automatisierte Tests ergänzen
+
+Erstelle oder erweitere Tests für:
+
+* Smoke Tests
+* Navigation Tests
+* Button Tests
+* Form Validation Tests
+* Auth Tests
+* Onboarding Tests
+* Tier Access Tests
+* API Tests
+* Component Tests
+* Dead Button Tests
+* Broken Link Tests
+* Empty State Tests
+* Error State Tests
+* Permission Tests
+* Admin Access Tests
+* Partner Approval Tests
+
+Wenn möglich, nutze Playwright, Cypress, Jest, React Testing Library oder das vorhandene Test-Setup.
+
+Erstelle mindestens einen automatisierten Smoke Test, der prüft:
+
+* App startet
+* Login/Onboarding erreichbar
+* Home erreichbar
+* Bottom Navigation funktioniert
+* Fuel erreichbar
+* Move erreichbar
+* Recover erreichbar
+* Mind erreichbar
+* Loopy erreichbar
+* kein Screen crasht
+* keine offensichtlichen toten Buttons auf Hauptscreens
+
+⸻
+
+30. Dead-Button-Test technisch umsetzen
+
+Implementiere zusätzlich, wenn möglich, einen technischen Dead-Button-Check:
+
+* Suche im Code nach Buttons ohne onClick/onPress/href/action
+* Suche nach klickbaren Divs/Cards ohne Handler
+* Suche nach href=”#” oder leeren hrefs
+* Suche nach TODO-Buttons
+* Suche nach console.log-only Handlern
+* Suche nach alert-only Fake-Handlern
+* Suche nach disabled=false ohne Funktion
+* Suche nach Buttons, die auf nicht existierende Routes zeigen
+* Suche nach Buttons mit leerer Funktion
+* Suche nach Buttons mit Kommentar „coming soon“, aber ohne UX-State
+
+Gib alle Funde aus und behebe sie.
+
+⸻
+
+31. Fake-, Placeholder- und Demo-Inhalte prüfen
+
+Finde und behebe:
+
+* Lorem Ipsum
+* Dummy Text
+* TODO
+* Coming soon ohne Design
+* Fake User
+* Test Product
+* Beispiel API Key
+* Hardcoded User IDs
+* ungültige Bilder
+* kaputte Icons
+* leere Avatare
+* Platzhalterpreise
+* falsche Gesundheitswerte
+* Debug-Ausgaben
+* Entwicklungsbanner
+* Konsolenlogs
+* interne Notizen
+* unprofessionelle Texte
+
+Wenn Demo-Inhalte notwendig sind, müssen sie hochwertig und klar als Demo/Beta gekennzeichnet sein.
+
+⸻
+
+32. Beta-Launch-Modus
+
+Falls die App noch nicht vollständig produktionsreif ist, erstelle einen sauberen Beta-Launch-Modus.
+
+Beta-Launch-Modus bedeutet:
+
+* keine kaputten Buttons
+* nicht fertige Features sind sauber deaktiviert
+* Feature Preview statt Fehler
+* Wartelisten-Funktion für kommende Features
+* klare Hinweise „Beta“
+* Nutzer kann Feedback geben
+* Bug Report Button
+* Admin kann Feedback sehen
+* Demo-Daten wirken hochwertig
+* echte Funktionen sind klar von Preview-Funktionen getrennt
+
+Lieber ein ehrlicher, hochwertiger Beta-Zustand als eine unfertige App mit toten Buttons.
+
+⸻
+
+33. Launch-Blocker definieren
+
+Markiere als Critical Launch Blocker:
+
+* App startet nicht
+* Login funktioniert nicht
+* Registrierung funktioniert nicht
+* Onboarding kann nicht abgeschlossen werden
+* Home Screen crasht
+* Bottom Navigation funktioniert nicht
+* Biological Score zeigt kaputte oder zufällige Daten
+* Loopy sendet nicht
+* Health-Daten werden falsch verarbeitet
+* private Nutzerdaten sind sichtbar
+* Admin-Bereich ist öffentlich erreichbar
+* Zahlungs-/Abo-Logik ist kaputt
+* tote Haupt-CTA-Buttons
+* leere Hauptscreens
+* kaputte App-Navigation
+* schwere Performance-Probleme
+* rechtlich riskante medizinische Claims
+* Account löschen fehlt komplett
+* Datenschutz-Consent fehlt für Health-Daten
+
+Diese Punkte müssen vor jedem Launch behoben werden.
+
+⸻
+
+34. Retest nach Bugfixes
+
+Nach jedem Fix erneut testen:
+
+* ursprünglicher Bug behoben?
+* neue Bugs entstanden?
+* funktioniert der Flow weiterhin?
+* funktioniert Mobile Layout weiterhin?
+* funktioniert Error State?
+* funktioniert Empty State?
+* funktioniert mit Free/Athlete/Longevity?
+* funktioniert mit und ohne Daten?
+* funktioniert mit und ohne Internet?
+
+Kein Bug gilt als behoben, bevor ein Retest bestanden wurde.
+
+⸻
+
+35. Finaler Launch Readiness Report
+
+Erstelle am Ende einen ausführlichen Bericht.
+
+Struktur:
+
+A. Executive Summary
+
+* Gesamtstatus: Launch Ready / Beta Ready / Not Launch Ready
+* wichtigste Erkenntnis
+* größte Risiken
+* empfohlene Entscheidung
+
+B. Getestete Bereiche
+
+Liste alle getesteten Bereiche auf.
+
+C. Dead-Button-Bericht
+
+Tabelle:
+
+* Screen
+* Button/Element
+* Problem
+* Fix
+* Status
+* Retest
+
+D. Broken-Link-Bericht
+
+Tabelle:
+
+* Quelle
+* Ziel
+* Problem
+* Fix
+* Status
+
+E. Bug-Liste
+
+Tabelle:
+
+* ID
+* Bereich
+* Schweregrad
+* Beschreibung
+* Fix
+* Retest Status
+
+F. Launch Blocker
+
+Liste alle offenen Blocker auf.
+
+G. UX-Probleme
+
+Liste alle UX-Probleme auf.
+
+H. Performance-Probleme
+
+Liste alle Performance-Probleme auf.
+
+I. Datenschutz-/Compliance-Risiken
+
+Liste alle Risiken auf.
+
+J. Empfohlene Sofortmaßnahmen
+
+Was muss vor Launch zwingend passieren?
+
+K. Empfohlene Nach-Launch-Verbesserungen
+
+Was kann nach Launch verbessert werden?
+
+L. Finale Entscheidung
+
+Eine klare Entscheidung:
+
+* Public Launch möglich
+* nur Beta Launch möglich
+* Launch nicht empfohlen
+
+Begründe diese Entscheidung konkret.
+
+⸻
+
+36. Erwartetes Ergebnis
+
+Am Ende soll FoodLoop so funktionieren:
+
+* keine toten Buttons
+* keine kaputten Links
+* keine leeren Hauptscreens
+* keine unprofessionellen Platzhalter
+* klare Navigation
+* vollständiges Onboarding
+* funktionierender Login
+* funktionierender Home Screen
+* funktionierende Pillars
+* verständlicher Biological Score
+* hochwertiger Digital Twin
+* nutzbarer AI Coach Loopy
+* sauberer Shop oder professioneller Beta-Shop
+* sauberer Connect-Bereich oder professioneller Beta-Connect-Bereich
+* sichere Datenschutzlogik
+* saubere Abo-Logik
+* performante App
+* modernes Premium-Design
+* klare Launch-Entscheidung
+
+Arbeite so lange, bis die App entweder wirklich launch-ready ist oder klar dokumentiert ist, warum sie es noch nicht ist.
+
+Wichtig: Keine oberflächliche Antwort. Prüfe, teste, behebe, reteste und dokumentiere alles.

@@ -248,9 +248,12 @@ export default function OnboardingScreen() {
       },
       finalProfile,
     );
-    // If the user chose a paid plan, route directly to the membership/checkout screen.
+    // If the user chose a paid plan, land in the app first and push the
+    // membership/checkout screen on top — this keeps a back stack so the
+    // user can always return to the app without paying (no dead end).
     if (selectedPlan !== "free") {
-      router.replace("/membership");
+      router.replace("/(tabs)");
+      router.push("/membership");
     } else {
       router.replace("/(tabs)");
     }
