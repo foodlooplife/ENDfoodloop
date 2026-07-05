@@ -70,3 +70,4 @@
 - [Score-Engine v2 weights/caps/utility](score-engine-v2-weights-caps-utility.md) — Kap.8-11 spec: 30/25/25/20 dynamic reweighting, safety caps, cross-pillar rules, utility formula; guardrails need a recommendedAction or they're dead code; z-scores need real history variance.
 - [Routine reminder one-shot window](routine-reminder-one-shot-window.md) — suppressing today's routine reminder must schedule a multi-day window of one-shots, not a single "tomorrow" one-shot, or it goes permanently silent without app activity.
 - [Root stack guard = auth OR demoMode](root-stack-guard-demo-mode.md) — Stack.Protected guards in app/_layout.tsx must admit `demoMode` alongside `isSignedIn`, else the demo button's client-only fallback dead-ends on the auth screen.
+- [Native time picker & pnpm-add gotcha](native-time-picker.md) — RN DateTimePicker safely no-ops on web (never crashes); expo suggests exact pinned versions post-install, re-check logs and repin.

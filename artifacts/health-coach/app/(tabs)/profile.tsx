@@ -28,6 +28,8 @@ import { LEGAL_URLS, openLegalUrl } from "@/constants/legal";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { usePrivacyCenter } from "@/hooks/usePrivacyCenter";
 import { defaultReminderTimeForRoutine } from "@/lib/pillarRoutine";
+import type { PillarKey } from "@/lib/types";
+import { TimePickerModal } from "@/components/TimePickerModal";
 import { useWrappedList } from "@/hooks/useServerWrapped";
 import { useServerRole } from "@/hooks/useServerRole";
 import { useEntitlement } from "@/hooks/useEntitlement";
@@ -294,6 +296,8 @@ export default function ProfileScreen() {
   } = usePrivacyCenter();
   const { settings: speechSettings, update: updateSpeechSettings } = useSpeechSettings();
   const [germanVoices, setGermanVoices] = React.useState<Speech.Voice[]>([]);
+  const [morningPickerOpen, setMorningPickerOpen] = React.useState(false);
+  const [routinePickerPillar, setRoutinePickerPillar] = React.useState<PillarKey | null>(null);
 
   React.useEffect(() => {
     if (Platform.OS === "web") return;
@@ -759,21 +763,25 @@ export default function ProfileScreen() {
             <Pressable
               onPress={() => {
                 tapFeedback();
-                const times = ["06:00", "07:00", "08:00", "09:00", "10:00", "12:00"];
-                Alert.alert(
-                  "Erinnerungszeit",
-                  "Wann soll FoodLoop dich täglich erinnern?",
-                  [
-                    ...times.map((t) => ({
-                      text: `${t} Uhr${t === reminderTime ? " ✓" : ""}`,
-                      onPress: () => {
-                        setReminderTime(t);
-                        showToast({ message: `Erinnerung auf ${t} Uhr gesetzt` });
-                      },
-                    })),
-                    { text: "Abbrechen", style: "cancel" as const },
-                  ],
-                );
+                if (Platform.OS === "web") {
+                  const times = ["06:00", "07:00", "08:00", "09:00", "10:00", "12:00"];
+                  Alert.alert(
+                    "Erinnerungszeit",
+                    "Wann soll FoodLoop dich täglich erinnern?",
+                    [
+                      ...times.map((t) => ({
+                        text: `${t} Uhr${t === reminderTime ? " ✓" : ""}`,
+                        onPress: () => {
+                          setReminderTime(t);
+                          showToast({ message: `Erinnerung auf ${t} Uhr gesetzt` });
+                        },
+                      })),
+                      { text: "Abbrechen", style: "cancel" as const },
+                    ],
+                  );
+                  return;
+                }
+                setMorningPickerOpen(true);
               }}
               hitSlop={12}
               style={({ pressed }) => ({
@@ -843,28 +851,32 @@ export default function ProfileScreen() {
                     <Pressable
                       onPress={() => {
                         tapFeedback();
-                        const times = ["06:00", "07:00", "08:00", "09:00", "10:00", "12:00", "16:00", "18:00", "20:00"];
-                        Alert.alert(
-                          "Routine-Erinnerungszeit",
-                          `Wann soll FoodLoop dich an deine ${pillarLabel}-Routine erinnern?`,
-                          [
-                            {
-                              text: `Automatisch (${autoTime} Uhr)${setting.time === null ? " ✓" : ""}`,
-                              onPress: () => {
-                                setRoutineReminder(pk, { time: null });
-                                showToast({ message: `Routine-Erinnerung folgt dem Zeitfenster (${autoTime} Uhr)` });
+                        if (Platform.OS === "web") {
+                          const times = ["06:00", "07:00", "08:00", "09:00", "10:00", "12:00", "16:00", "18:00", "20:00"];
+                          Alert.alert(
+                            "Routine-Erinnerungszeit",
+                            `Wann soll FoodLoop dich an deine ${pillarLabel}-Routine erinnern?`,
+                            [
+                              {
+                                text: `Automatisch (${autoTime} Uhr)${setting.time === null ? " ✓" : ""}`,
+                                onPress: () => {
+                                  setRoutineReminder(pk, { time: null });
+                                  showToast({ message: `Routine-Erinnerung folgt dem Zeitfenster (${autoTime} Uhr)` });
+                                },
                               },
-                            },
-                            ...times.map((t) => ({
-                              text: `${t} Uhr${t === setting.time ? " ✓" : ""}`,
-                              onPress: () => {
-                                setRoutineReminder(pk, { time: t });
-                                showToast({ message: `Routine-Erinnerung auf ${t} Uhr gesetzt` });
-                              },
-                            })),
-                            { text: "Abbrechen", style: "cancel" as const },
-                          ],
-                        );
+                              ...times.map((t) => ({
+                                text: `${t} Uhr${t === setting.time ? " ✓" : ""}`,
+                                onPress: () => {
+                                  setRoutineReminder(pk, { time: t });
+                                  showToast({ message: `Routine-Erinnerung auf ${t} Uhr gesetzt` });
+                                },
+                              })),
+                              { text: "Abbrechen", style: "cancel" as const },
+                            ],
+                          );
+                          return;
+                        }
+                        setRoutinePickerPillar(pk);
                       }}
                       hitSlop={12}
                       style={({ pressed }) => ({
@@ -1325,6 +1337,51 @@ export default function ProfileScreen() {
           FoodLoop ist ein Wellness-Produkt und ersetzt keine medizinische Beratung.
         </Text>
       </ScrollView>
+
+      <TimePickerModal
+        visible={morningPickerOpen}
+        title="Erinnerungszeit"
+        initialTime={reminderTime}
+        onClose={() => setMorningPickerOpen(false)}
+        onConfirm={(t) => {
+          setReminderTime(t);
+          setMorningPickerOpen(false);
+          showToast({ message: `Erinnerung auf ${t} Uhr gesetzt` });
+        }}
+      />
+
+      {routinePickerPillar
+        ? (() => {
+            const pk = routinePickerPillar;
+            const routine = pillarRoutines[pk];
+            if (!routine) return null;
+            const setting = routineReminders[pk] ?? { enabled: false, time: null };
+            const pillarLabel = { recover: "Recover", move: "Move", fuel: "Fuel", mind: "Mind" }[pk];
+            const autoTime = defaultReminderTimeForRoutine(routine, reminderTime);
+            return (
+              <TimePickerModal
+                visible
+                title={`${pillarLabel}-Routine`}
+                initialTime={setting.time ?? autoTime}
+                onClose={() => setRoutinePickerPillar(null)}
+                onConfirm={(t) => {
+                  setRoutineReminder(pk, { time: t });
+                  setRoutinePickerPillar(null);
+                  showToast({ message: `Routine-Erinnerung auf ${t} Uhr gesetzt` });
+                }}
+                automaticOption={{
+                  label: `Automatisch (${autoTime} Uhr)`,
+                  selected: setting.time === null,
+                  onSelect: () => {
+                    setRoutineReminder(pk, { time: null });
+                    setRoutinePickerPillar(null);
+                    showToast({ message: `Routine-Erinnerung folgt dem Zeitfenster (${autoTime} Uhr)` });
+                  },
+                }}
+              />
+            );
+          })()
+        : null}
     </View>
   );
 }
