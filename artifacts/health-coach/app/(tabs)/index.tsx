@@ -16,6 +16,7 @@ import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ShareSheetModal } from "@/components/ShareSheetModal";
+import { BatteryGauge } from "@/components/BatteryGauge";
 import { buildScoreSharePayload } from "@/lib/shareStats";
 
 import { LogoMark } from "@/components/Logo";
@@ -570,19 +571,23 @@ export default function HomeScreen() {
               </View>
               {serverScoreRaw.pendingProviderSwitch ? (
                 // Score is transiently degraded during a provider migration gap —
-                // show a neutral placeholder instead of a misleading low number.
+                // show a neutral/empty battery instead of a misleading low fill.
                 <View style={s.scoreNumRow}>
-                  <Text style={[s.scoreNum, { color: c.border }]}>–</Text>
-                  <Text style={[s.scoreMax, { color: c.tertiary }]}>/100</Text>
+                  <BatteryGauge value={0} neutral />
+                  <View style={s.scoreBatteryLabel}>
+                    <Text style={[s.scoreNum, { color: c.border }]}>–</Text>
+                    <Text style={[s.scoreMax, { color: c.tertiary }]}>/100</Text>
+                  </View>
                 </View>
               ) : (
                 <Animated.View style={[s.scoreNumRow, { opacity: shimmerAnim }]}>
-                  <Animated.Text
-                    style={[s.scoreNum, { color: c.ink, transform: [{ scale: scoreAnim }] }]}
-                  >
-                    {Math.round(lifeScore.total)}
-                  </Animated.Text>
-                  <Text style={[s.scoreMax, { color: c.tertiary }]}>/100</Text>
+                  <BatteryGauge value={Math.round(lifeScore.total)} />
+                  <Animated.View style={[s.scoreBatteryLabel, { transform: [{ scale: scoreAnim }] }]}>
+                    <Text style={[s.scoreNum, { color: c.ink }]}>
+                      {Math.round(lifeScore.total)}
+                    </Text>
+                    <Text style={[s.scoreMax, { color: c.tertiary }]}>/100</Text>
+                  </Animated.View>
                 </Animated.View>
               )}
               {/* ── Error / status row ── */}
@@ -1409,19 +1414,24 @@ const s = StyleSheet.create({
   },
   scoreNumRow: {
     flexDirection: "row",
+    alignItems: "center",
+    marginTop: 10,
+  },
+  scoreBatteryLabel: {
+    flexDirection: "row",
     alignItems: "flex-end",
-    marginTop: 6,
+    marginLeft: 12,
   },
   scoreNum: {
     fontFamily: "Inter_700Bold",
-    fontSize: 48,
-    letterSpacing: -1.5,
-    lineHeight: 52,
+    fontSize: 34,
+    letterSpacing: -1,
+    lineHeight: 38,
   },
   scoreMax: {
     fontFamily: "Inter_500Medium",
-    fontSize: 16,
-    marginBottom: 8,
+    fontSize: 14,
+    marginBottom: 6,
     marginLeft: 2,
   },
   scoreStatus: {
