@@ -803,6 +803,40 @@ describe("DELETE /privacy/account — cascade deletion", () => {
     expect(exportRes.body.purchases).toHaveLength(0);
   });
 
+  it("fhir export after deletion returns only the bare Patient shell (no leaked Observations/ServiceRequests)", async () => {
+    seedRow("users",    { id: USER_A, email: "a@example.com" });
+    seedRow("consents", { userId: USER_A, consentType: "health_metrics", status: "granted" });
+    seedRow("scores",   { userId: USER_A, date: "2026-06-01", biologicalScore: 74 });
+    seedRow("daily_health_summary", { userId: USER_A, date: "2026-06-01", steps: 8000, avgHrv: 55 });
+    seedRow("recommendations", {
+      userId: USER_A,
+      date: "2026-06-01",
+      recommendationText: "Mehr Schlaf",
+      category: "recover",
+      priority: 2,
+      completed: false,
+    });
+
+    const client = buildApp(USER_A);
+    await client.delete("/privacy/account");
+
+    // Re-fetch the FHIR export for the same (now-deleted) user id — the route
+    // still receives a dbUser via test middleware, matching the real app
+    // contract where req.dbUser is looked up before the handler runs, but the
+    // underlying tables must be empty now that the cascade has fired.
+    const res = await client.get("/privacy/export?format=fhir");
+    expect(res.status).toBe(200);
+    expect(res.body.resourceType).toBe("Bundle");
+
+    const resources = (res.body.entry as { resource: Record<string, unknown> }[]).map(
+      (e) => e.resource.resourceType,
+    );
+    // Only the bare Patient shell — no Observation/ServiceRequest resources
+    // should be derived from the deleted user's (now-gone) scores, daily
+    // summaries, or recommendations.
+    expect(resources).toEqual(["Patient"]);
+  });
+
   // ---------------------------------------------------------------------------
   // Audit log cascade (#126)
   // ---------------------------------------------------------------------------
