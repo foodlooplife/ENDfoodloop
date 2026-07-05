@@ -127,6 +127,7 @@ import type {
   SavePaymentMethodResponse,
   Score,
   ScoreExplanation,
+  ScoreModelChange,
   ScorePoint,
   ScoreRecomputeInput,
   SetFeatureFlagRequest,
@@ -5265,6 +5266,83 @@ export function useGetScoreExplanation<TData = Awaited<ReturnType<typeof getScor
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetScoreExplanationQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetScoreModelChangesUrl = () => {
+
+
+
+
+  return `/api/scores/model-changes`
+}
+
+/**
+ * @summary Whether a model/policy update recently changed how the score is computed
+ */
+export const getScoreModelChanges = async ( options?: RequestInit): Promise<ScoreModelChange> => {
+
+  return customFetch<ScoreModelChange>(getGetScoreModelChangesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetScoreModelChangesQueryKey = () => {
+    return [
+    `/api/scores/model-changes`
+    ] as const;
+    }
+
+
+export const getGetScoreModelChangesQueryOptions = <TData = Awaited<ReturnType<typeof getScoreModelChanges>>, TError = ErrorType<ErrorResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getScoreModelChanges>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetScoreModelChangesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getScoreModelChanges>>> = ({ signal }) => getScoreModelChanges({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getScoreModelChanges>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetScoreModelChangesQueryResult = NonNullable<Awaited<ReturnType<typeof getScoreModelChanges>>>
+export type GetScoreModelChangesQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Whether a model/policy update recently changed how the score is computed
+ */
+
+export function useGetScoreModelChanges<TData = Awaited<ReturnType<typeof getScoreModelChanges>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getScoreModelChanges>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetScoreModelChangesQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

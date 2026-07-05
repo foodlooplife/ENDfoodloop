@@ -198,6 +198,8 @@ export * from './score';
 export * from './scoreDriverDto';
 export * from './scoreDriverDtoDirection';
 export * from './scoreExplanation';
+export * from './scoreModelChange';
+export * from './scoreModelChangeChangedStagesItem';
 export * from './scorePillarBreakdown';
 export * from './scorePoint';
 export * from './scoreRecomputeInput';

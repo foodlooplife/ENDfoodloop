@@ -2080,6 +2080,24 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /scores/model-changes:
+    get:
+      operationId: getScoreModelChanges
+      tags: [scores]
+      summary: Whether a model/policy update recently changed how the score is computed
+      responses:
+        "200":
+          description: Model version change note (subtle "what changed" info)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScoreModelChange"
+        "403":
+          description: Consent required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /scores/recompute:
     post:
       operationId: recomputeScores
@@ -5005,6 +5023,34 @@ components:
         - userId
         - date
         - createdAt
+
+    # Kap. 12.1 — a subtle, read-only "what changed" note. Derived purely from
+    # the version fields already stamped on stored score rows; never recomputes
+    # the score. `changed` is true when the most recent score carries a
+    # different model/policy version set than the previous distinct one.
+    ScoreModelChange:
+      type: object
+      properties:
+        changed:
+          type: boolean
+        effectiveDate:
+          type: string
+          format: date
+          nullable: true
+        changedStages:
+          type: array
+          items:
+            type: string
+            enum:
+              - connectorVersion
+              - qualityModelVersion
+              - featureVersion
+              - scoreModelVersion
+              - recommendationPolicyVersion
+              - coachPromptVersion
+      required:
+        - changed
+        - changedStages
 
     # ----- Coach -----
     CoachMessage:

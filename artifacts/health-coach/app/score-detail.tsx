@@ -18,6 +18,7 @@ import { ActionFeedbackCard } from "@/components/ActionFeedbackCard";
 import { DriverCard } from "@/components/DriverCard";
 import { HealthGraphConstellation } from "@/components/HealthGraphConstellation";
 import { InfoIcon } from "@/components/GlossarySheet";
+import { ModelUpdateNote } from "@/components/ModelUpdateNote";
 import { ScoreRing } from "@/components/ScoreRing";
 import { ScoreTrend } from "@/components/ScoreTrend";
 import { ProgressBar, Skeleton, withAlpha } from "@/components/ui";
@@ -365,6 +366,11 @@ export default function ScoreDetailScreen() {
               : "Quelle: Demo-Daten (offline)"}
           </Text>
         </View>
+      </View>
+
+      {/* Model/policy update note — subtle "what changed" info (read-only). */}
+      <View style={{ marginTop: 16 }}>
+        <ModelUpdateNote />
       </View>
 
       {/* Band position — where today sits across the five categories */}

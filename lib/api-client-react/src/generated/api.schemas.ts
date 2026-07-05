@@ -761,6 +761,24 @@ export interface Score {
   createdAt: string;
 }
 
+export type ScoreModelChangeChangedStagesItem = typeof ScoreModelChangeChangedStagesItem[keyof typeof ScoreModelChangeChangedStagesItem];
+
+
+export const ScoreModelChangeChangedStagesItem = {
+  connectorVersion: 'connectorVersion',
+  qualityModelVersion: 'qualityModelVersion',
+  featureVersion: 'featureVersion',
+  scoreModelVersion: 'scoreModelVersion',
+  recommendationPolicyVersion: 'recommendationPolicyVersion',
+  coachPromptVersion: 'coachPromptVersion',
+} as const;
+
+export interface ScoreModelChange {
+  changed: boolean;
+  effectiveDate?: string | null;
+  changedStages: ScoreModelChangeChangedStagesItem[];
+}
+
 export type CoachMessageRole = typeof CoachMessageRole[keyof typeof CoachMessageRole];
 
 

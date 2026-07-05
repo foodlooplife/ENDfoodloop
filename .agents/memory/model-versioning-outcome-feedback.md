@@ -36,3 +36,15 @@ DB-touching outcome-feedback functions (`submitOutcomeFeedback`,
 `computeAndStoreOutcomeDelta`) are tested with an in-memory fake-db `vi.mock`
 on `@workspace/db` (see `outcomeFeedback.test.ts`) rather than a route-level
 supertest, since they don't depend on consent/audit routing.
+
+**User-facing "what changed" note:** the version fields now surface a subtle
+note to users. `GET /scores/model-changes` (consent-gated `health_metrics`)
+returns `{changed, effectiveDate, changedStages}` by diffing the newest score
+row's version set against the previous *distinct* one. The diff logic lives in
+the DB-free `modelVersionChange.ts` (pure `deriveModelVersionChange`, unit-
+tested via node:test — excluded from vitest + added to the tsx test script) so
+`score.ts` only does the DB read. App renders it on `score-detail.tsx` via
+`components/ModelUpdateNote.tsx`; dismissal is keyed to the change signature
+(effectiveDate + sorted stages) in AsyncStorage so a later update re-surfaces.
+Rows with all-null versions (pre-migration) are skipped, never counted as a
+change. It is read-only — never recomputes the score.

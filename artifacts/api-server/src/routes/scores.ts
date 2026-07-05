@@ -5,6 +5,7 @@ import {
   GetScoreTodayResponse,
   ListScoreHistoryResponse,
   GetScoreExplanationResponse,
+  GetScoreModelChangesResponse,
   RecomputeScoresBody,
   RecomputeScoresResponse,
 } from "@workspace/api-zod";
@@ -13,6 +14,7 @@ import { writeAudit } from "../lib/audit";
 import {
   recomputeScoresForUser,
   explanationFor,
+  computeModelVersionChange,
   type ScoreExplanationPayload,
 } from "../lib/health/score";
 import { computeScoreResultForDate } from "../lib/health/score";
@@ -99,6 +101,17 @@ router.get("/explanation", async (req, res) => {
       ...payload,
     }),
   );
+});
+
+/**
+ * Read-only "what changed" note: did a model/policy update recently change how
+ * the score is computed? Pure read of the version fields already stamped on
+ * stored score rows — never recomputes the score.
+ */
+router.get("/model-changes", async (req, res) => {
+  const userId = req.dbUser!.id;
+  const change = await computeModelVersionChange(userId);
+  res.json(GetScoreModelChangesResponse.parse(change));
 });
 
 /** Recompute and persist scores from the stored daily summaries. */

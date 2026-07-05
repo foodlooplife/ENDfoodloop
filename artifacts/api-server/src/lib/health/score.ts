@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import {
   db,
   dailyHealthSummaryTable,
@@ -6,6 +6,11 @@ import {
   type DailyHealthSummary,
   type InsertScore,
 } from "@workspace/db";
+import {
+  deriveModelVersionChange,
+  type ModelVersionChange,
+  type VersionRow,
+} from "./modelVersionChange";
 import {
   computeScore,
   categoryOf,
@@ -232,6 +237,34 @@ export async function latestSummaryDate(userId: string): Promise<string | null> 
 }
 
 export { explanationFor };
+
+/**
+ * A subtle, read-only "what changed" note: does the user's most recent score
+ * carry a different model/policy version set than the previous distinct one?
+ *
+ * This is pure bookkeeping — it never recomputes the score. It reads the
+ * version fields already persisted on the score rows and delegates the diff to
+ * the pure `deriveModelVersionChange` helper.
+ */
+export async function computeModelVersionChange(
+  userId: string,
+): Promise<ModelVersionChange> {
+  const rows = (await db
+    .select({
+      date: scoresTable.date,
+      connectorVersion: scoresTable.connectorVersion,
+      qualityModelVersion: scoresTable.qualityModelVersion,
+      featureVersion: scoresTable.featureVersion,
+      scoreModelVersion: scoresTable.scoreModelVersion,
+      recommendationPolicyVersion: scoresTable.recommendationPolicyVersion,
+      coachPromptVersion: scoresTable.coachPromptVersion,
+    })
+    .from(scoresTable)
+    .where(eq(scoresTable.userId, userId))
+    .orderBy(desc(scoresTable.date))) as VersionRow[];
+
+  return deriveModelVersionChange(rows);
+}
 
 /** Helper: does a summary exist for (user, date)? */
 export async function summaryExists(userId: string, date: string): Promise<boolean> {

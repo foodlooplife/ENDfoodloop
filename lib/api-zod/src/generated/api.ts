@@ -1751,6 +1751,16 @@ export const GetScoreExplanationResponse = zod.object({
 
 
 /**
+ * @summary Whether a model/policy update recently changed how the score is computed
+ */
+export const GetScoreModelChangesResponse = zod.object({
+  "changed": zod.boolean(),
+  "effectiveDate": zod.coerce.date().nullish(),
+  "changedStages": zod.array(zod.enum(['connectorVersion', 'qualityModelVersion', 'featureVersion', 'scoreModelVersion', 'recommendationPolicyVersion', 'coachPromptVersion']))
+})
+
+
+/**
  * @summary Recompute scores from daily summaries
  */
 export const RecomputeScoresBody = zod.object({
