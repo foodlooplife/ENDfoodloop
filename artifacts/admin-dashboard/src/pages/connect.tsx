@@ -32,9 +32,64 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Loader2, X, BadgeCheck, Globe, ExternalLink } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
+
+function ConfirmActionButton({
+  title,
+  description,
+  confirmLabel = "Bestätigen",
+  disabled,
+  variant = "outline",
+  onConfirm,
+  children,
+}: {
+  title: string;
+  description: string;
+  confirmLabel?: string;
+  disabled?: boolean;
+  variant?: "outline" | "ghost";
+  onConfirm: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button size="sm" variant={variant} disabled={disabled}>
+          {children}
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Abbrechen</AlertDialogCancel>
+          <AlertDialogAction onClick={onConfirm}>{confirmLabel}</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+const DESTRUCTIVE_REPORT_ACTIONS = new Set<ReportAction>([
+  ResolveConnectReportBodyAction.suspend_account,
+  ResolveConnectReportBodyAction.restrict_public_posting,
+  ResolveConnectReportBodyAction.remove_verification,
+]);
 
 function fmtDate(iso?: string | null): string {
   if (!iso) return "—";
@@ -249,18 +304,30 @@ function ApplicationDetail({ id, apps, onClose }: {
             onClick={() => verifyMutation.mutate({ userId: app.userId, data: { isVerified: true } })}>
             <BadgeCheck className="h-4 w-4 mr-1" /> Verifizieren
           </Button>
-          <Button size="sm" variant="ghost" disabled={busy}
-            onClick={() => verifyMutation.mutate({ userId: app.userId, data: { isVerified: false } })}>
+          <ConfirmActionButton
+            variant="ghost"
+            disabled={busy}
+            title="Verifizierung entziehen?"
+            description={`${app.displayName || (app.username ? `@${app.username}` : app.userId)} verliert damit den Verifiziert-Status und alle daran gebundenen Rechte.`}
+            confirmLabel="Verifizierung entziehen"
+            onConfirm={() => verifyMutation.mutate({ userId: app.userId, data: { isVerified: false } })}
+          >
             Verifizierung entziehen
-          </Button>
+          </ConfirmActionButton>
           <Button size="sm" variant="outline" disabled={busy}
             onClick={() => postingMutation.mutate({ userId: app.userId, data: { publicPostingEnabled: true } })}>
             <Globe className="h-4 w-4 mr-1" /> Öffentl. Posten an
           </Button>
-          <Button size="sm" variant="ghost" disabled={busy}
-            onClick={() => postingMutation.mutate({ userId: app.userId, data: { publicPostingEnabled: false } })}>
+          <ConfirmActionButton
+            variant="ghost"
+            disabled={busy}
+            title="Öffentliches Posten deaktivieren?"
+            description={`${app.displayName || (app.username ? `@${app.username}` : app.userId)} kann danach keine öffentlichen Beiträge mehr veröffentlichen.`}
+            confirmLabel="Posten deaktivieren"
+            onConfirm={() => postingMutation.mutate({ userId: app.userId, data: { publicPostingEnabled: false } })}
+          >
             Öffentl. Posten aus
-          </Button>
+          </ConfirmActionButton>
         </div>
       </div>
     </div>
@@ -387,14 +454,27 @@ function ReportActionRow({ report, onDone }: { report: ConnectReportItem; onDone
         </SelectContent>
       </Select>
       <Input placeholder="Notiz (optional)" value={note} onChange={(e) => setNote(e.target.value)} className="md:max-w-[220px]" />
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={!action || resolveMutation.isPending}
-        onClick={() => action && resolveMutation.mutate({ id: report.id, data: { action, note: note.trim() || undefined } })}
-      >
-        Ausführen
-      </Button>
+      {action && DESTRUCTIVE_REPORT_ACTIONS.has(action) ? (
+        <ConfirmActionButton
+          variant="outline"
+          disabled={resolveMutation.isPending}
+          title={`${REPORT_ACTION_LABEL[action]}?`}
+          description={`Diese Aktion betrifft ${report.postAuthorId ? `den Account ${report.postAuthorId}` : "den gemeldeten Account"} und ist nicht ohne Weiteres rückgängig zu machen.`}
+          confirmLabel={REPORT_ACTION_LABEL[action]}
+          onConfirm={() => resolveMutation.mutate({ id: report.id, data: { action, note: note.trim() || undefined } })}
+        >
+          Ausführen
+        </ConfirmActionButton>
+      ) : (
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={!action || resolveMutation.isPending}
+          onClick={() => action && resolveMutation.mutate({ id: report.id, data: { action, note: note.trim() || undefined } })}
+        >
+          Ausführen
+        </Button>
+      )}
     </div>
   );
 }
@@ -584,20 +664,32 @@ function VerifiedTab() {
                     <TableCell>
                       <div className="flex justify-end gap-2">
                         {u.publicPostingEnabled ? (
-                          <Button size="sm" variant="ghost" disabled={busy}
-                            onClick={() => postingMutation.mutate({ userId: u.id, data: { publicPostingEnabled: false } })}>
+                          <ConfirmActionButton
+                            variant="ghost"
+                            disabled={busy}
+                            title="Öffentliches Posten deaktivieren?"
+                            description={`${u.name ?? u.email ?? (u.username ? `@${u.username}` : u.id)} kann danach keine öffentlichen Beiträge mehr veröffentlichen.`}
+                            confirmLabel="Posten deaktivieren"
+                            onConfirm={() => postingMutation.mutate({ userId: u.id, data: { publicPostingEnabled: false } })}
+                          >
                             Posten aus
-                          </Button>
+                          </ConfirmActionButton>
                         ) : (
                           <Button size="sm" variant="outline" disabled={busy}
                             onClick={() => postingMutation.mutate({ userId: u.id, data: { publicPostingEnabled: true } })}>
                             Posten an
                           </Button>
                         )}
-                        <Button size="sm" variant="outline" disabled={busy}
-                          onClick={() => verifyMutation.mutate({ userId: u.id, data: { isVerified: false } })}>
+                        <ConfirmActionButton
+                          variant="outline"
+                          disabled={busy}
+                          title="Verifizierung entziehen?"
+                          description={`${u.name ?? u.email ?? (u.username ? `@${u.username}` : u.id)} verliert damit den Verifiziert-Status und alle daran gebundenen Rechte.`}
+                          confirmLabel="Verifizierung entziehen"
+                          onConfirm={() => verifyMutation.mutate({ userId: u.id, data: { isVerified: false } })}
+                        >
                           Verifizierung entziehen
-                        </Button>
+                        </ConfirmActionButton>
                       </div>
                     </TableCell>
                   </TableRow>
