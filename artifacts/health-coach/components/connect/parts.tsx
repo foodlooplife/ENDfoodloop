@@ -130,8 +130,14 @@ export function PartnerCard({
         style={StyleSheet.absoluteFill}
       />
 
-      <View style={styles.partnerCatPill}>
-        <Text style={styles.partnerCatTxt}>{partner.category}</Text>
+      <View style={styles.partnerTopLeft}>
+        <View style={styles.partnerRatingBadge}>
+          <Feather name="star" size={10} color="#fff" />
+          <Text style={styles.partnerRatingTxt}>{partner.quality.toFixed(1)}</Text>
+        </View>
+        <View style={styles.partnerCatPill}>
+          <Text style={styles.partnerCatTxt}>{partner.category}</Text>
+        </View>
       </View>
       {matches ? (
         <View style={styles.partnerMatchPill}>
@@ -271,10 +277,25 @@ const styles = StyleSheet.create({
     backgroundColor: "#ECECEE",
   },
   partnerImg: { ...StyleSheet.absoluteFillObject, width: "100%", height: "100%" },
-  partnerCatPill: {
+  partnerTopLeft: {
     position: "absolute",
     top: 12,
     left: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  partnerRatingBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    backgroundColor: "#1D1D1F",
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  partnerRatingTxt: { fontFamily: "Inter_700Bold", fontSize: 10.5, color: "#fff" },
+  partnerCatPill: {
     backgroundColor: "rgba(255,255,255,0.92)",
     paddingHorizontal: 11,
     paddingVertical: 5,

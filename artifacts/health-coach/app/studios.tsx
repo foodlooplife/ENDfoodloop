@@ -41,6 +41,14 @@ export default function StudiosScreen() {
     [],
   );
 
+  const filterCounts = useMemo(() => {
+    const counts: Record<string, number> = { Alle: demoPartners.length };
+    for (const cat of PARTNER_CATEGORIES) {
+      counts[cat] = demoPartners.filter((p) => p.category === cat).length;
+    }
+    return counts;
+  }, []);
+
   const partners = useMemo(() => {
     const q = query.trim().toLowerCase();
     return demoPartners.filter((p) => {
@@ -173,6 +181,25 @@ export default function StudiosScreen() {
                 >
                   {f}
                 </Text>
+                <View
+                  style={[
+                    styles.chipCount,
+                    {
+                      backgroundColor: active
+                        ? "rgba(255,255,255,0.22)"
+                        : "rgba(255,255,255,0.9)",
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.chipCountTxt,
+                      { color: active ? "#fff" : CONNECT_ACCENT.chipInk },
+                    ]}
+                  >
+                    {filterCounts[f] ?? 0}
+                  </Text>
+                </View>
               </Pressable>
             );
           })}
@@ -201,24 +228,30 @@ export default function StudiosScreen() {
                   style={StyleSheet.absoluteFill}
                 />
 
-                {/* Favorite */}
-                <Pressable
-                  onPress={() => toggleFav(p.id)}
-                  hitSlop={8}
-                  style={styles.favBtn}
-                  accessibilityRole="button"
-                  accessibilityLabel={fav ? "Aus Favoriten entfernen" : "Zu Favoriten"}
-                >
-                  <Feather
-                    name="heart"
-                    size={18}
-                    color={fav ? CONNECT_ACCENT.sage : "#1D1D1F"}
-                  />
-                </Pressable>
-
-                {/* Category pill */}
-                <View style={styles.catPill}>
-                  <Text style={styles.catPillTxt}>{p.category}</Text>
+                {/* Top row: rating badge + category pill (left), favorite (right) */}
+                <View style={styles.cardTopRow}>
+                  <View style={styles.cardTopLeft}>
+                    <View style={styles.ratingBadge}>
+                      <Feather name="star" size={11} color="#fff" />
+                      <Text style={styles.ratingBadgeTxt}>{p.quality.toFixed(1)}</Text>
+                    </View>
+                    <View style={styles.catPill}>
+                      <Text style={styles.catPillTxt}>{p.category}</Text>
+                    </View>
+                  </View>
+                  <Pressable
+                    onPress={() => toggleFav(p.id)}
+                    hitSlop={8}
+                    style={styles.favBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel={fav ? "Aus Favoriten entfernen" : "Zu Favoriten"}
+                  >
+                    <Feather
+                      name="heart"
+                      size={18}
+                      color={fav ? CONNECT_ACCENT.sage : "#1D1D1F"}
+                    />
+                  </Pressable>
                 </View>
 
                 {/* Bottom content */}
@@ -226,10 +259,6 @@ export default function StudiosScreen() {
                   <View style={styles.locRow}>
                     <Feather name="map-pin" size={12} color="rgba(255,255,255,0.85)" />
                     <Text style={styles.locTxt}>{p.city}</Text>
-                    <View style={styles.ratingPill}>
-                      <Feather name="star" size={11} color="#fff" />
-                      <Text style={styles.ratingTxt}>{p.quality.toFixed(1)}</Text>
-                    </View>
                   </View>
                   <Text style={styles.cardName}>{p.name}</Text>
 
@@ -327,8 +356,25 @@ const styles = StyleSheet.create({
   },
 
   chipsRow: { gap: 8, paddingHorizontal: 20, paddingVertical: 14 },
-  chip: { paddingHorizontal: 16, paddingVertical: 9, borderRadius: 999 },
+  chip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    paddingRight: 8,
+    borderRadius: 999,
+  },
   chipTxt: { fontFamily: "Inter_600SemiBold", fontSize: 13 },
+  chipCount: {
+    minWidth: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 5,
+  },
+  chipCountTxt: { fontFamily: "Inter_700Bold", fontSize: 11 },
 
   cards: { paddingHorizontal: 20, gap: 18, marginTop: 2 },
   card: {
@@ -338,10 +384,17 @@ const styles = StyleSheet.create({
     backgroundColor: "#ECECEE",
   },
   cardImg: { ...StyleSheet.absoluteFillObject, width: "100%", height: "100%" },
-  favBtn: {
+  cardTopRow: {
     position: "absolute",
-    top: 14,
-    right: 14,
+    top: 16,
+    left: 16,
+    right: 16,
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+  },
+  cardTopLeft: { flexDirection: "row", alignItems: "center", gap: 8 },
+  favBtn: {
     width: 38,
     height: 38,
     borderRadius: 19,
@@ -349,10 +402,17 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  ratingBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "#1D1D1F",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  ratingBadgeTxt: { fontFamily: "Inter_700Bold", fontSize: 11.5, color: "#fff" },
   catPill: {
-    position: "absolute",
-    top: 16,
-    left: 16,
     backgroundColor: "rgba(255,255,255,0.92)",
     paddingHorizontal: 12,
     paddingVertical: 6,
@@ -363,17 +423,6 @@ const styles = StyleSheet.create({
   cardBottom: { position: "absolute", left: 18, right: 18, bottom: 16 },
   locRow: { flexDirection: "row", alignItems: "center", gap: 5 },
   locTxt: { fontFamily: "Inter_500Medium", fontSize: 12.5, color: "rgba(255,255,255,0.9)" },
-  ratingPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 3,
-    marginLeft: 8,
-    backgroundColor: "rgba(255,255,255,0.2)",
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
-  },
-  ratingTxt: { fontFamily: "Inter_600SemiBold", fontSize: 11, color: "#fff" },
   cardName: {
     fontFamily: "Inter_700Bold",
     fontSize: 22,
