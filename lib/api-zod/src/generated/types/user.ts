@@ -11,6 +11,9 @@ export interface User {
   id: string;
   email: string;
   name?: string | null;
+  username?: string | null;
+  isVerified?: boolean;
+  publicPostingEnabled?: boolean;
   role: UserRole;
   dateOfBirth?: Date | null;
   gender?: string | null;

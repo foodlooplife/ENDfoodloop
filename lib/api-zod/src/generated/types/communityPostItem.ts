@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { CommunityPostItemStatsItem } from './communityPostItemStatsItem';
+import type { CommunityPostItemVisibility } from './communityPostItemVisibility';
 
 export interface CommunityPostItem {
   id: string;
@@ -21,4 +22,10 @@ export interface CommunityPostItem {
   likeCount: number;
   commentCount: number;
   viewerLiked: boolean;
+  visibility: CommunityPostItemVisibility;
+  mediaUrls: string[];
+  challengeId?: string | null;
+  healthDisclaimer: boolean;
+  authorIsVerified: boolean;
+  viewerSaved: boolean;
 }

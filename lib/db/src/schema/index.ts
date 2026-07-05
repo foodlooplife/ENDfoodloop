@@ -24,6 +24,7 @@ export * from "./llmUsageLog";
 export * from "./appStateSnapshots";
 export * from "./wrappedSnapshots";
 export * from "./community";
+export * from "./connect";
 export * from "./bookings";
 export * from "./shopProducts";
 export * from "./shopOrders";

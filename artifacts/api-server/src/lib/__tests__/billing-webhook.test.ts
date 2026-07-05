@@ -162,6 +162,9 @@ function makeUser(overrides: Partial<User> = {}): User {
     demoExpiresAt: null,
     savedPaymentMethod: null,
     billingAddress: null,
+    username: null,
+    isVerified: false,
+    publicPostingEnabled: false,
     ...overrides,
   };
 }

@@ -20,6 +20,7 @@ import partnerRouter from "./partner";
 import partnerApplicationsRouter, {
   partnerApplicationsAdminRouter,
 } from "./partnerApplications";
+import connectAdminRouter from "./connectAdmin";
 import mailRouter from "./mail";
 import notificationsRouter from "./notifications";
 import mapsRouter from "./maps";
@@ -75,6 +76,10 @@ router.use("/connect", connectPartnersRouter);
 // Admin partner-applications sub-tree (self-guarded with requireRole("admin")).
 // Mount BEFORE the general admin router so the more-specific path wins first.
 router.use("/admin/partner-applications", partnerApplicationsAdminRouter);
+
+// Admin Connect verification-application review (self-guarded with
+// requireRole("admin")). Mount BEFORE the general admin router.
+router.use("/admin/connect/verification-applications", connectAdminRouter);
 
 // Admin shop product management — mounted BEFORE the general admin router so
 // the more-specific path wins first. Self-guarded with requireRole("admin").

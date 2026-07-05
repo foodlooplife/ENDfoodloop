@@ -25,6 +25,9 @@ export const GetMeResponse = zod.object({
   "id": zod.string().uuid(),
   "email": zod.string(),
   "name": zod.string().nullish(),
+  "username": zod.string().nullish(),
+  "isVerified": zod.boolean().optional(),
+  "publicPostingEnabled": zod.boolean().optional(),
   "role": zod.enum(['user', 'coach', 'partner', 'admin', 'physio', 'lab_partner']).describe('Server-enforced role of a user'),
   "dateOfBirth": zod.coerce.date().nullish(),
   "gender": zod.string().nullish(),
@@ -52,6 +55,9 @@ export const UpdateMeResponse = zod.object({
   "id": zod.string().uuid(),
   "email": zod.string(),
   "name": zod.string().nullish(),
+  "username": zod.string().nullish(),
+  "isVerified": zod.boolean().optional(),
+  "publicPostingEnabled": zod.boolean().optional(),
   "role": zod.enum(['user', 'coach', 'partner', 'admin', 'physio', 'lab_partner']).describe('Server-enforced role of a user'),
   "dateOfBirth": zod.coerce.date().nullish(),
   "gender": zod.string().nullish(),
@@ -97,6 +103,9 @@ export const ListUsersResponseItem = zod.object({
   "id": zod.string().uuid(),
   "email": zod.string(),
   "name": zod.string().nullish(),
+  "username": zod.string().nullish(),
+  "isVerified": zod.boolean().optional(),
+  "publicPostingEnabled": zod.boolean().optional(),
   "role": zod.enum(['user', 'coach', 'partner', 'admin', 'physio', 'lab_partner']).describe('Server-enforced role of a user'),
   "dateOfBirth": zod.coerce.date().nullish(),
   "gender": zod.string().nullish(),
@@ -1227,6 +1236,9 @@ export const ExportPrivacyDataResponse = zod.union([zod.object({
   "id": zod.string().uuid(),
   "email": zod.string(),
   "name": zod.string().nullish(),
+  "username": zod.string().nullish(),
+  "isVerified": zod.boolean().optional(),
+  "publicPostingEnabled": zod.boolean().optional(),
   "role": zod.enum(['user', 'coach', 'partner', 'admin', 'physio', 'lab_partner']).describe('Server-enforced role of a user'),
   "dateOfBirth": zod.coerce.date().nullish(),
   "gender": zod.string().nullish(),
@@ -2714,7 +2726,13 @@ export const GetCommunityFeedResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "likeCount": zod.number(),
   "commentCount": zod.number(),
-  "viewerLiked": zod.boolean()
+  "viewerLiked": zod.boolean(),
+  "visibility": zod.enum(['public', 'followers', 'friends', 'selected_friends', 'private']),
+  "mediaUrls": zod.array(zod.string()),
+  "challengeId": zod.string().uuid().nullish(),
+  "healthDisclaimer": zod.boolean(),
+  "authorIsVerified": zod.boolean(),
+  "viewerSaved": zod.boolean()
 })),
   "nextCursor": zod.string().nullable().describe('ISO-8601 cursor for next page, null when no more pages')
 })
@@ -2725,7 +2743,7 @@ export const GetCommunityFeedResponse = zod.object({
  */
 export const createCommunityPostBodyCaptionMax = 2000;
 
-
+export const createCommunityPostBodyHealthDisclaimerDefault = false;
 
 export const CreateCommunityPostBody = zod.object({
   "type": zod.string().optional(),
@@ -2734,7 +2752,11 @@ export const CreateCommunityPostBody = zod.object({
   "privacy": zod.string().optional(),
   "pillar": zod.string().optional(),
   "authorName": zod.string().optional(),
-  "authorUsername": zod.string().optional()
+  "authorUsername": zod.string().optional(),
+  "visibility": zod.enum(['public', 'followers', 'friends', 'selected_friends', 'private']).optional().describe('Defaults to \"friends\" when omitted. Server clamps \"public\"\/\"followers\" down to \"friends\" unless the author has isVerified=true AND publicPostingEnabled=true — this is a hard rule enforced in code, never trust a client-sent value.'),
+  "mediaUrls": zod.array(zod.string()).optional(),
+  "challengeId": zod.string().uuid().nullish(),
+  "healthDisclaimer": zod.boolean().default(createCommunityPostBodyHealthDisclaimerDefault)
 })
 
 export const CreateCommunityPostResponse = zod.object({
@@ -2750,7 +2772,13 @@ export const CreateCommunityPostResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "likeCount": zod.number(),
   "commentCount": zod.number(),
-  "viewerLiked": zod.boolean()
+  "viewerLiked": zod.boolean(),
+  "visibility": zod.enum(['public', 'followers', 'friends', 'selected_friends', 'private']),
+  "mediaUrls": zod.array(zod.string()),
+  "challengeId": zod.string().uuid().nullish(),
+  "healthDisclaimer": zod.boolean(),
+  "authorIsVerified": zod.boolean(),
+  "viewerSaved": zod.boolean()
 })
 
 
@@ -2842,6 +2870,378 @@ export const ReportCommunityPostBody = zod.object({
 })
 
 export const ReportCommunityPostResponse = zod.void()
+
+
+/**
+ * @summary Search users by username (Connect friend search)
+ */
+
+
+
+export const SearchConnectUsersQueryParams = zod.object({
+  "q": zod.coerce.string().min(1)
+})
+
+export const SearchConnectUsersResponse = zod.object({
+  "users": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string().nullish(),
+  "username": zod.string().nullish(),
+  "isVerified": zod.boolean(),
+  "friendshipStatus": zod.enum(['none', 'pending_outgoing', 'pending_incoming', 'friends', 'blocked'])
+}))
+})
+
+
+/**
+ * @summary List accepted friends of the current user
+ */
+export const ListConnectFriendsResponse = zod.object({
+  "friends": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string().nullish(),
+  "username": zod.string().nullish(),
+  "isVerified": zod.boolean(),
+  "friendshipStatus": zod.enum(['none', 'pending_outgoing', 'pending_incoming', 'friends', 'blocked'])
+}))
+})
+
+
+/**
+ * @summary List pending incoming and outgoing friend requests
+ */
+export const ListConnectFriendRequestsResponse = zod.object({
+  "incoming": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string().nullish(),
+  "username": zod.string().nullish(),
+  "isVerified": zod.boolean(),
+  "friendshipStatus": zod.enum(['none', 'pending_outgoing', 'pending_incoming', 'friends', 'blocked'])
+})),
+  "outgoing": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string().nullish(),
+  "username": zod.string().nullish(),
+  "isVerified": zod.boolean(),
+  "friendshipStatus": zod.enum(['none', 'pending_outgoing', 'pending_incoming', 'friends', 'blocked'])
+}))
+})
+
+
+/**
+ * @summary Send (or re-send) a friend request
+ */
+export const SendConnectFriendRequestParams = zod.object({
+  "userId": zod.coerce.string().uuid()
+})
+
+export const SendConnectFriendRequestResponse = zod.object({
+  "id": zod.string().uuid(),
+  "requesterId": zod.string().uuid(),
+  "addresseeId": zod.string().uuid(),
+  "status": zod.enum(['pending', 'accepted']),
+  "createdAt": zod.coerce.date(),
+  "respondedAt": zod.coerce.date().nullish()
+})
+
+
+/**
+ * @summary Remove a friend, or cancel/decline a pending request
+ */
+export const RemoveConnectFriendshipParams = zod.object({
+  "userId": zod.coerce.string().uuid()
+})
+
+export const RemoveConnectFriendshipResponse = zod.void()
+
+
+/**
+ * @summary Accept an incoming friend request
+ */
+export const AcceptConnectFriendRequestParams = zod.object({
+  "userId": zod.coerce.string().uuid()
+})
+
+export const AcceptConnectFriendRequestResponse = zod.object({
+  "id": zod.string().uuid(),
+  "requesterId": zod.string().uuid(),
+  "addresseeId": zod.string().uuid(),
+  "status": zod.enum(['pending', 'accepted']),
+  "createdAt": zod.coerce.date(),
+  "respondedAt": zod.coerce.date().nullish()
+})
+
+
+/**
+ * @summary Block a user (removes any friendship both ways)
+ */
+export const BlockConnectUserParams = zod.object({
+  "userId": zod.coerce.string().uuid()
+})
+
+export const BlockConnectUserResponse = zod.void()
+
+
+/**
+ * @summary Unblock a user
+ */
+export const UnblockConnectUserParams = zod.object({
+  "userId": zod.coerce.string().uuid()
+})
+
+export const UnblockConnectUserResponse = zod.void()
+
+
+/**
+ * @summary Save (bookmark) a post
+ */
+export const SaveConnectPostParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const SaveConnectPostResponse = zod.void()
+
+
+/**
+ * @summary Un-save a post
+ */
+export const UnsaveConnectPostParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const UnsaveConnectPostResponse = zod.void()
+
+
+/**
+ * @summary List the current user's saved posts
+ */
+export const ListSavedConnectPostsResponse = zod.object({
+  "posts": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "type": zod.string(),
+  "caption": zod.string(),
+  "stats": zod.array(zod.record(zod.string(), zod.unknown())),
+  "privacy": zod.string(),
+  "pillar": zod.string(),
+  "authorName": zod.string(),
+  "authorUsername": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "likeCount": zod.number(),
+  "commentCount": zod.number(),
+  "viewerLiked": zod.boolean(),
+  "visibility": zod.enum(['public', 'followers', 'friends', 'selected_friends', 'private']),
+  "mediaUrls": zod.array(zod.string()),
+  "challengeId": zod.string().uuid().nullish(),
+  "healthDisclaimer": zod.boolean(),
+  "authorIsVerified": zod.boolean(),
+  "viewerSaved": zod.boolean()
+}))
+})
+
+
+/**
+ * @summary List active/upcoming Connect challenges
+ */
+export const ListConnectChallengesResponse = zod.object({
+  "challenges": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "description": zod.string().nullish(),
+  "pillar": zod.string().nullish(),
+  "startDate": zod.coerce.date(),
+  "endDate": zod.coerce.date(),
+  "memberCount": zod.number(),
+  "viewerJoined": zod.boolean()
+}))
+})
+
+
+/**
+ * @summary Join a challenge
+ */
+export const JoinConnectChallengeParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const JoinConnectChallengeResponse = zod.void()
+
+
+/**
+ * @summary List active (non-expired) stories from friends and the current user
+ */
+export const ListConnectStoriesResponse = zod.object({
+  "stories": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "authorName": zod.string().nullish(),
+  "mediaUrl": zod.string(),
+  "caption": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "expiresAt": zod.coerce.date()
+}))
+})
+
+
+/**
+ * @summary Create a story (auto-expires after 24h)
+ */
+
+
+
+export const CreateConnectStoryBody = zod.object({
+  "mediaUrl": zod.string().min(1),
+  "caption": zod.string().nullish()
+})
+
+export const CreateConnectStoryResponse = zod.object({
+  "id": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "authorName": zod.string().nullish(),
+  "mediaUrl": zod.string(),
+  "caption": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "expiresAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary List the current user's Connect notifications
+ */
+export const ListConnectNotificationsResponse = zod.object({
+  "notifications": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "type": zod.enum(['friend_request', 'friend_accepted', 'post_like', 'post_comment', 'challenge_invite', 'verification_reviewed']),
+  "actorUserId": zod.string().uuid().nullish(),
+  "targetId": zod.string().nullish(),
+  "message": zod.string(),
+  "readAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date()
+}))
+})
+
+
+/**
+ * @summary Mark a notification as read
+ */
+export const MarkConnectNotificationReadParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const MarkConnectNotificationReadResponse = zod.void()
+
+
+/**
+ * Does NOT grant verification directly — an admin must review and approve it before `users.isVerified` is ever set. See /admin/connect/verification-applications.
+ * @summary Submit (or resubmit) a Connect verification application
+ */
+
+export const submitConnectVerificationApplicationBodyReasonMax = 2000;
+
+
+
+export const SubmitConnectVerificationApplicationBody = zod.object({
+  "displayName": zod.string().min(1),
+  "reason": zod.string().min(1).max(submitConnectVerificationApplicationBodyReasonMax),
+  "credentialUrl": zod.string().nullish()
+})
+
+export const SubmitConnectVerificationApplicationResponse = zod.object({
+  "id": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "displayName": zod.string(),
+  "reason": zod.string(),
+  "credentialUrl": zod.string().nullish(),
+  "status": zod.enum(['draft', 'pending_review', 'approved', 'rejected']),
+  "reviewNote": zod.string().nullish(),
+  "reviewedByUserId": zod.string().uuid().nullish(),
+  "createdAt": zod.coerce.date(),
+  "reviewedAt": zod.coerce.date().nullish()
+})
+
+
+/**
+ * @summary Get the current user's latest verification application status
+ */
+export const GetConnectVerificationStatusResponse = zod.object({
+  "application": zod.object({
+  "id": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "displayName": zod.string(),
+  "reason": zod.string(),
+  "credentialUrl": zod.string().nullish(),
+  "status": zod.enum(['draft', 'pending_review', 'approved', 'rejected']),
+  "reviewNote": zod.string().nullish(),
+  "reviewedByUserId": zod.string().uuid().nullish(),
+  "createdAt": zod.coerce.date(),
+  "reviewedAt": zod.coerce.date().nullish()
+}).nullable(),
+  "isVerified": zod.boolean(),
+  "publicPostingEnabled": zod.boolean()
+})
+
+
+/**
+ * Only takes effect while `users.isVerified` is true; the flag is stored regardless but is never sufficient on its own to unlock public/followers visibility (see hard rule on CreateCommunityPostInput.visibility).
+ * @summary Toggle whether verified public/followers posting is enabled
+ */
+export const SetConnectPublicPostingBody = zod.object({
+  "enabled": zod.boolean()
+})
+
+export const SetConnectPublicPostingResponse = zod.object({
+  "isVerified": zod.boolean(),
+  "publicPostingEnabled": zod.boolean()
+})
+
+
+/**
+ * @summary List Connect verification applications (admin only)
+ */
+export const ListConnectVerificationApplicationsQueryParams = zod.object({
+  "status": zod.enum(['draft', 'pending_review', 'approved', 'rejected']).optional()
+})
+
+export const ListConnectVerificationApplicationsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "displayName": zod.string(),
+  "reason": zod.string(),
+  "credentialUrl": zod.string().nullish(),
+  "status": zod.enum(['draft', 'pending_review', 'approved', 'rejected']),
+  "reviewNote": zod.string().nullish(),
+  "reviewedByUserId": zod.string().uuid().nullish(),
+  "createdAt": zod.coerce.date(),
+  "reviewedAt": zod.coerce.date().nullish()
+})
+export const ListConnectVerificationApplicationsResponse = zod.array(ListConnectVerificationApplicationsResponseItem)
+
+
+/**
+ * The only server code path allowed to set `users.isVerified = true`.
+ * @summary Approve or reject a verification application (admin only)
+ */
+export const ReviewConnectVerificationApplicationParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const ReviewConnectVerificationApplicationBody = zod.object({
+  "action": zod.enum(['approve', 'reject']),
+  "note": zod.string().nullish()
+})
+
+export const ReviewConnectVerificationApplicationResponse = zod.object({
+  "id": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "displayName": zod.string(),
+  "reason": zod.string(),
+  "credentialUrl": zod.string().nullish(),
+  "status": zod.enum(['draft', 'pending_review', 'approved', 'rejected']),
+  "reviewNote": zod.string().nullish(),
+  "reviewedByUserId": zod.string().uuid().nullish(),
+  "createdAt": zod.coerce.date(),
+  "reviewedAt": zod.coerce.date().nullish()
+})
 
 
 /**

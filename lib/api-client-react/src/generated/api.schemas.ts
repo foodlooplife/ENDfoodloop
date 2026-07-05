@@ -81,6 +81,9 @@ export interface User {
   id: string;
   email: string;
   name?: string | null;
+  username?: string | null;
+  isVerified?: boolean;
+  publicPostingEnabled?: boolean;
   role: UserRole;
   dateOfBirth?: string | null;
   gender?: string | null;
@@ -1234,6 +1237,17 @@ export interface Product {
 
 export type CommunityPostItemStatsItem = { [key: string]: unknown };
 
+export type CommunityPostItemVisibility = typeof CommunityPostItemVisibility[keyof typeof CommunityPostItemVisibility];
+
+
+export const CommunityPostItemVisibility = {
+  public: 'public',
+  followers: 'followers',
+  friends: 'friends',
+  selected_friends: 'selected_friends',
+  private: 'private',
+} as const;
+
 export interface CommunityPostItem {
   id: string;
   userId: string;
@@ -1248,6 +1262,12 @@ export interface CommunityPostItem {
   likeCount: number;
   commentCount: number;
   viewerLiked: boolean;
+  visibility: CommunityPostItemVisibility;
+  mediaUrls: string[];
+  challengeId?: string | null;
+  healthDisclaimer: boolean;
+  authorIsVerified: boolean;
+  viewerSaved: boolean;
 }
 
 export interface CommunityFeedResponse {
@@ -1257,6 +1277,20 @@ export interface CommunityFeedResponse {
 }
 
 export type CreateCommunityPostInputStatsItem = { [key: string]: unknown };
+
+/**
+ * Defaults to "friends" when omitted. Server clamps "public"/"followers" down to "friends" unless the author has isVerified=true AND publicPostingEnabled=true — this is a hard rule enforced in code, never trust a client-sent value.
+ */
+export type CreateCommunityPostInputVisibility = typeof CreateCommunityPostInputVisibility[keyof typeof CreateCommunityPostInputVisibility];
+
+
+export const CreateCommunityPostInputVisibility = {
+  public: 'public',
+  followers: 'followers',
+  friends: 'friends',
+  selected_friends: 'selected_friends',
+  private: 'private',
+} as const;
 
 export interface CreateCommunityPostInput {
   type?: string;
@@ -1270,6 +1304,11 @@ export interface CreateCommunityPostInput {
   pillar?: string;
   authorName?: string;
   authorUsername?: string;
+  /** Defaults to "friends" when omitted. Server clamps "public"/"followers" down to "friends" unless the author has isVerified=true AND publicPostingEnabled=true — this is a hard rule enforced in code, never trust a client-sent value. */
+  visibility?: CreateCommunityPostInputVisibility;
+  mediaUrls?: string[];
+  challengeId?: string | null;
+  healthDisclaimer?: boolean;
 }
 
 export interface CommunityCommentItem {
@@ -1279,6 +1318,143 @@ export interface CommunityCommentItem {
   authorName: string;
   content: string;
   createdAt: string;
+}
+
+export type ConnectUserSummaryFriendshipStatus = typeof ConnectUserSummaryFriendshipStatus[keyof typeof ConnectUserSummaryFriendshipStatus];
+
+
+export const ConnectUserSummaryFriendshipStatus = {
+  none: 'none',
+  pending_outgoing: 'pending_outgoing',
+  pending_incoming: 'pending_incoming',
+  friends: 'friends',
+  blocked: 'blocked',
+} as const;
+
+export interface ConnectUserSummary {
+  id: string;
+  name?: string | null;
+  username?: string | null;
+  isVerified: boolean;
+  friendshipStatus: ConnectUserSummaryFriendshipStatus;
+}
+
+export type ConnectFriendshipStatus = typeof ConnectFriendshipStatus[keyof typeof ConnectFriendshipStatus];
+
+
+export const ConnectFriendshipStatus = {
+  pending: 'pending',
+  accepted: 'accepted',
+} as const;
+
+export interface ConnectFriendship {
+  id: string;
+  requesterId: string;
+  addresseeId: string;
+  status: ConnectFriendshipStatus;
+  createdAt: string;
+  respondedAt?: string | null;
+}
+
+export interface ConnectFriendRequestsResponse {
+  incoming: ConnectUserSummary[];
+  outgoing: ConnectUserSummary[];
+}
+
+export interface ConnectChallengeItem {
+  id: string;
+  title: string;
+  description?: string | null;
+  pillar?: string | null;
+  startDate: string;
+  endDate: string;
+  memberCount: number;
+  viewerJoined: boolean;
+}
+
+export interface ConnectStoryItem {
+  id: string;
+  userId: string;
+  authorName?: string | null;
+  mediaUrl: string;
+  caption?: string | null;
+  createdAt: string;
+  expiresAt: string;
+}
+
+export interface CreateConnectStoryInput {
+  /** @minLength 1 */
+  mediaUrl: string;
+  caption?: string | null;
+}
+
+export type ConnectNotificationItemType = typeof ConnectNotificationItemType[keyof typeof ConnectNotificationItemType];
+
+
+export const ConnectNotificationItemType = {
+  friend_request: 'friend_request',
+  friend_accepted: 'friend_accepted',
+  post_like: 'post_like',
+  post_comment: 'post_comment',
+  challenge_invite: 'challenge_invite',
+  verification_reviewed: 'verification_reviewed',
+} as const;
+
+export interface ConnectNotificationItem {
+  id: string;
+  type: ConnectNotificationItemType;
+  actorUserId?: string | null;
+  targetId?: string | null;
+  message: string;
+  readAt?: string | null;
+  createdAt: string;
+}
+
+export interface SubmitConnectVerificationApplicationInput {
+  /** @minLength 1 */
+  displayName: string;
+  /**
+     * @minLength 1
+     * @maxLength 2000
+     */
+  reason: string;
+  credentialUrl?: string | null;
+}
+
+export type ReviewConnectVerificationApplicationInputAction = typeof ReviewConnectVerificationApplicationInputAction[keyof typeof ReviewConnectVerificationApplicationInputAction];
+
+
+export const ReviewConnectVerificationApplicationInputAction = {
+  approve: 'approve',
+  reject: 'reject',
+} as const;
+
+export interface ReviewConnectVerificationApplicationInput {
+  action: ReviewConnectVerificationApplicationInputAction;
+  note?: string | null;
+}
+
+export type ConnectVerificationApplicationItemStatus = typeof ConnectVerificationApplicationItemStatus[keyof typeof ConnectVerificationApplicationItemStatus];
+
+
+export const ConnectVerificationApplicationItemStatus = {
+  draft: 'draft',
+  pending_review: 'pending_review',
+  approved: 'approved',
+  rejected: 'rejected',
+} as const;
+
+export interface ConnectVerificationApplicationItem {
+  id: string;
+  userId: string;
+  displayName: string;
+  reason: string;
+  credentialUrl?: string | null;
+  status: ConnectVerificationApplicationItemStatus;
+  reviewNote?: string | null;
+  reviewedByUserId?: string | null;
+  createdAt: string;
+  reviewedAt?: string | null;
 }
 
 export interface Challenge {
@@ -2164,6 +2340,66 @@ export type AddCommunityCommentBody = {
 export type ReportCommunityPostBody = {
   reason: string;
 };
+
+export type SearchConnectUsersParams = {
+/**
+ * @minLength 1
+ */
+q: string;
+};
+
+export type SearchConnectUsers200 = {
+  users: ConnectUserSummary[];
+};
+
+export type ListConnectFriends200 = {
+  friends: ConnectUserSummary[];
+};
+
+export type ListSavedConnectPosts200 = {
+  posts: CommunityPostItem[];
+};
+
+export type ListConnectChallenges200 = {
+  challenges: ConnectChallengeItem[];
+};
+
+export type ListConnectStories200 = {
+  stories: ConnectStoryItem[];
+};
+
+export type ListConnectNotifications200 = {
+  notifications: ConnectNotificationItem[];
+};
+
+export type GetConnectVerificationStatus200 = {
+  application: ConnectVerificationApplicationItem | null;
+  isVerified: boolean;
+  publicPostingEnabled: boolean;
+};
+
+export type SetConnectPublicPostingBody = {
+  enabled: boolean;
+};
+
+export type SetConnectPublicPosting200 = {
+  isVerified: boolean;
+  publicPostingEnabled: boolean;
+};
+
+export type ListConnectVerificationApplicationsParams = {
+status?: ListConnectVerificationApplicationsStatus;
+};
+
+export type ListConnectVerificationApplicationsStatus = typeof ListConnectVerificationApplicationsStatus[keyof typeof ListConnectVerificationApplicationsStatus];
+
+
+export const ListConnectVerificationApplicationsStatus = {
+  draft: 'draft',
+  pending_review: 'pending_review',
+  approved: 'approved',
+  rejected: 'rejected',
+} as const;
 
 export type ListShopProductsParams = {
 /**

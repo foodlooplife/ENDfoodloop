@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { CreateCommunityPostInputStatsItem } from './createCommunityPostInputStatsItem';
+import type { CreateCommunityPostInputVisibility } from './createCommunityPostInputVisibility';
 
 export interface CreateCommunityPostInput {
   type?: string;
@@ -19,4 +20,9 @@ export interface CreateCommunityPostInput {
   pillar?: string;
   authorName?: string;
   authorUsername?: string;
+  /** Defaults to "friends" when omitted. Server clamps "public"/"followers" down to "friends" unless the author has isVerified=true AND publicPostingEnabled=true — this is a hard rule enforced in code, never trust a client-sent value. */
+  visibility?: CreateCommunityPostInputVisibility;
+  mediaUrls?: string[];
+  challengeId?: string | null;
+  healthDisclaimer?: boolean;
 }

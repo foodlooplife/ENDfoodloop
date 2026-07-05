@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, timestamp, unique } from "drizzle-orm/pg-core";
+import { pgTable, uuid, text, timestamp, unique, boolean, jsonb } from "drizzle-orm/pg-core";
 import { usersTable } from "./users";
 
 export const communityPostsTable = pgTable("community_posts", {
@@ -17,6 +17,24 @@ export const communityPostsTable = pgTable("community_posts", {
     .notNull()
     .defaultNow(),
   hiddenAt: timestamp("hidden_at", { withTimezone: true }),
+  /**
+   * Connect (task #1086) audience level: "public" | "followers" | "friends" |
+   * "selected_friends" | "private". Independent from the legacy `privacy`
+   * field above, which the original achievement-share feature still writes.
+   * The hard rule enforced server-side (never trust the client): "public" and
+   * "followers" are only accepted from an author whose `users.isVerified`
+   * AND `users.publicPostingEnabled` are both true — every other author is
+   * silently clamped to "friends" at write time.
+   */
+  visibility: text("visibility").notNull().default("friends"),
+  mediaUrls: jsonb("media_urls").notNull().default([]),
+  challengeId: uuid("challenge_id"),
+  /**
+   * True when the post contains a personal health metric/value the author
+   * chose to disclose (e.g. a score number, a sleep stat). Purely a display
+   * flag for a "health data shared" badge — never used for access control.
+   */
+  healthDisclaimer: boolean("health_disclaimer").notNull().default(false),
 });
 
 export type CommunityPost = typeof communityPostsTable.$inferSelect;

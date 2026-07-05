@@ -483,6 +483,124 @@ export const MIGRATIONS: Array<{ id: string; sql: string }> = [
       );
     `,
   },
+  {
+    id: "0028_connect_backend",
+    sql: `
+      -- Task #1086 — FoodLoop Connect private social/accountability layer.
+
+      ALTER TABLE "users"
+        ADD COLUMN IF NOT EXISTS "username"                TEXT,
+        ADD COLUMN IF NOT EXISTS "is_verified"              BOOLEAN NOT NULL DEFAULT false,
+        ADD COLUMN IF NOT EXISTS "public_posting_enabled"   BOOLEAN NOT NULL DEFAULT false;
+
+      CREATE UNIQUE INDEX IF NOT EXISTS "users_username_unique"
+        ON "users" ("username") WHERE "username" IS NOT NULL;
+
+      ALTER TABLE "community_posts"
+        ADD COLUMN IF NOT EXISTS "visibility"         TEXT NOT NULL DEFAULT 'friends',
+        ADD COLUMN IF NOT EXISTS "media_urls"          JSONB NOT NULL DEFAULT '[]',
+        ADD COLUMN IF NOT EXISTS "challenge_id"        UUID,
+        ADD COLUMN IF NOT EXISTS "health_disclaimer"   BOOLEAN NOT NULL DEFAULT false;
+
+      CREATE TABLE IF NOT EXISTS "connect_friendships" (
+        "id"           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        "requester_id" UUID NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "receiver_id"  UUID NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "status"       TEXT NOT NULL DEFAULT 'pending',
+        "created_at"   TIMESTAMPTZ NOT NULL DEFAULT now(),
+        "responded_at" TIMESTAMPTZ,
+        CONSTRAINT "connect_friendships_pair_unique" UNIQUE ("requester_id", "receiver_id")
+      );
+
+      CREATE TABLE IF NOT EXISTS "connect_blocks" (
+        "id"          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        "blocker_id"  UUID NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "blocked_id"  UUID NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "created_at"  TIMESTAMPTZ NOT NULL DEFAULT now(),
+        CONSTRAINT "connect_blocks_pair_unique" UNIQUE ("blocker_id", "blocked_id")
+      );
+
+      CREATE TABLE IF NOT EXISTS "connect_post_audience" (
+        "id"         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        "post_id"    UUID NOT NULL REFERENCES "community_posts"("id") ON DELETE CASCADE,
+        "user_id"    UUID NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "created_at" TIMESTAMPTZ NOT NULL DEFAULT now(),
+        CONSTRAINT "connect_post_audience_post_user_unique" UNIQUE ("post_id", "user_id")
+      );
+
+      CREATE TABLE IF NOT EXISTS "connect_saved_posts" (
+        "id"         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        "user_id"    UUID NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "post_id"    UUID NOT NULL REFERENCES "community_posts"("id") ON DELETE CASCADE,
+        "created_at" TIMESTAMPTZ NOT NULL DEFAULT now(),
+        CONSTRAINT "connect_saved_posts_user_post_unique" UNIQUE ("user_id", "post_id")
+      );
+
+      CREATE TABLE IF NOT EXISTS "connect_challenges" (
+        "id"                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        "title"             TEXT NOT NULL,
+        "description"       TEXT NOT NULL DEFAULT '',
+        "pillar"            TEXT NOT NULL DEFAULT 'move',
+        "start_date"        TEXT NOT NULL,
+        "end_date"          TEXT NOT NULL,
+        "created_by_user_id" UUID REFERENCES "users"("id") ON DELETE SET NULL,
+        "created_at"        TIMESTAMPTZ NOT NULL DEFAULT now()
+      );
+
+      CREATE TABLE IF NOT EXISTS "connect_challenge_members" (
+        "id"            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        "challenge_id"  UUID NOT NULL REFERENCES "connect_challenges"("id") ON DELETE CASCADE,
+        "user_id"       UUID NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "joined_at"     TIMESTAMPTZ NOT NULL DEFAULT now(),
+        "progress_json" JSONB NOT NULL DEFAULT '{}',
+        CONSTRAINT "connect_challenge_members_unique" UNIQUE ("challenge_id", "user_id")
+      );
+
+      CREATE TABLE IF NOT EXISTS "connect_stories" (
+        "id"         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        "user_id"    UUID NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "media_url"  TEXT NOT NULL,
+        "pillar"     TEXT,
+        "created_at" TIMESTAMPTZ NOT NULL DEFAULT now(),
+        "expires_at" TIMESTAMPTZ NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS "connect_verification_applications" (
+        "id"                        UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        "user_id"                   UUID NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "account_type"              TEXT NOT NULL DEFAULT 'creator',
+        "links"                     JSONB NOT NULL DEFAULT '[]',
+        "reason"                    TEXT NOT NULL DEFAULT '',
+        "topics"                    JSONB NOT NULL DEFAULT '[]',
+        "health_disclosure_consent" BOOLEAN NOT NULL DEFAULT false,
+        "status"                    TEXT NOT NULL DEFAULT 'draft',
+        "review_note"               TEXT,
+        "reviewed_by_user_id"       UUID REFERENCES "users"("id") ON DELETE SET NULL,
+        "submitted_at"              TIMESTAMPTZ,
+        "reviewed_at"               TIMESTAMPTZ,
+        "created_at"                TIMESTAMPTZ NOT NULL DEFAULT now(),
+        "updated_at"                TIMESTAMPTZ NOT NULL DEFAULT now()
+      );
+
+      CREATE TABLE IF NOT EXISTS "connect_notifications" (
+        "id"           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        "user_id"      UUID NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "type"         TEXT NOT NULL,
+        "payload_json" JSONB NOT NULL DEFAULT '{}',
+        "read_at"      TIMESTAMPTZ,
+        "created_at"   TIMESTAMPTZ NOT NULL DEFAULT now()
+      );
+
+      CREATE INDEX IF NOT EXISTS "connect_friendships_receiver_status_idx"
+        ON "connect_friendships" ("receiver_id", "status");
+      CREATE INDEX IF NOT EXISTS "connect_friendships_requester_status_idx"
+        ON "connect_friendships" ("requester_id", "status");
+      CREATE INDEX IF NOT EXISTS "connect_notifications_user_created_idx"
+        ON "connect_notifications" ("user_id", "created_at" DESC);
+      CREATE INDEX IF NOT EXISTS "community_posts_visibility_idx"
+        ON "community_posts" ("visibility");
+    `,
+  },
 ];
 
 const BOOTSTRAP_SQL = `

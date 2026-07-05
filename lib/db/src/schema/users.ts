@@ -89,6 +89,26 @@ export const usersTable = pgTable("users", {
    */
   billingAddress: jsonb("billing_address"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  /**
+   * Unique, user-chosen handle for Connect (friend search, @mentions, profile
+   * links). Nullable — most users never set one; Connect features that need a
+   * handle (search, share links) treat a null username as "not discoverable".
+   */
+  username: text("username").unique(),
+  /**
+   * Server-controlled verification badge for Connect. Only an approved
+   * `connect_verification_applications` row (reviewed by an admin) can set
+   * this true — it is never client-settable. Gates public/followers post
+   * visibility together with `publicPostingEnabled` (see connectPosts skill
+   * notes / task #1086 hard rule).
+   */
+  isVerified: boolean("is_verified").notNull().default(false),
+  /**
+   * Second, independently-toggleable gate a verified user must also enable
+   * before public/followers-visible posting is allowed. Verification alone is
+   * not sufficient — both flags must be true server-side.
+   */
+  publicPostingEnabled: boolean("public_posting_enabled").notNull().default(false),
 });
 
 export const insertUserSchema = createInsertSchema(usersTable).omit({

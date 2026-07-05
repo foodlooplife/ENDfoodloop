@@ -160,6 +160,9 @@ function makeStoreUser(expiresAt: Date | null): User {
     demoExpiresAt: null,
     savedPaymentMethod: null,
     billingAddress: null,
+    username: null,
+    isVerified: false,
+    publicPostingEnabled: false,
   };
 }
 

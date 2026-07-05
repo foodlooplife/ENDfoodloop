@@ -185,6 +185,9 @@ function makeFreeUser(): User {
     demoExpiresAt: null,
     savedPaymentMethod: null,
     billingAddress: null,
+    username: null,
+    isVerified: false,
+    publicPostingEnabled: false,
   };
 }
 
@@ -212,6 +215,9 @@ function makePremiumUser(tier: "athlete" | "longevity"): User {
     demoExpiresAt: null,
     savedPaymentMethod: null,
     billingAddress: null,
+    username: null,
+    isVerified: false,
+    publicPostingEnabled: false,
   };
 }
 

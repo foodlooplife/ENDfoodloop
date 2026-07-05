@@ -164,6 +164,9 @@ function makeStaleAthleteUser() {
     demoExpiresAt: null,
     savedPaymentMethod: null,
     billingAddress: null,
+    username: null,
+    isVerified: false,
+    publicPostingEnabled: false,
   };
 }
 
@@ -212,6 +215,9 @@ function makeCancellingAthleteUser() {
     demoExpiresAt: null,
     savedPaymentMethod: null,
     billingAddress: null,
+    username: null,
+    isVerified: false,
+    publicPostingEnabled: false,
   };
 }
 
@@ -501,6 +507,9 @@ function makeExpiredStoreUser() {
     demoExpiresAt: null,
     savedPaymentMethod: null,
     billingAddress: null,
+    username: null,
+    isVerified: false,
+    publicPostingEnabled: false,
   };
 }
 
@@ -584,6 +593,9 @@ function makeDemoUser() {
     demoExpiresAt: null,
     savedPaymentMethod: null,
     billingAddress: null,
+    username: null,
+    isVerified: false,
+    publicPostingEnabled: false,
   };
 }
 
@@ -611,6 +623,9 @@ function makeActiveTrialUser() {
     demoExpiresAt: null,
     savedPaymentMethod: null,
     billingAddress: null,
+    username: null,
+    isVerified: false,
+    publicPostingEnabled: false,
   };
 }
 

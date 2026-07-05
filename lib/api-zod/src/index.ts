@@ -11,3 +11,4 @@ export { UpdateAdminArticleSettingsBody } from "./generated/api";
 export { AddCommunityCommentBody } from "./generated/api";
 export { ReportCommunityPostBody } from "./generated/api";
 export { ToggleCommunityReactionBody } from "./generated/api";
+export { SetConnectPublicPostingBody } from "./generated/api";

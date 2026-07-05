@@ -1,0 +1,766 @@
+Du bist Senior Product Designer, UX Architect, Conversion Specialist und Full-Stack Engineer. Überarbeite das komplette FoodLoop Onboarding so, wie es im Strategiemeeting besprochen wurde.
+
+FoodLoop ist keine klassische Fitness-App und kein reiner Tracker. FoodLoop ist eine Biological Intelligence Platform mit vier Pillars: Fuel, Move, Recover und Mind. Die App nutzt eine Core Engine, um Gesundheitsdaten, Lebenssituation, Ziele und tägliche Check-ins zu verstehen und daraus konkrete Empfehlungen abzuleiten.
+
+Das Onboarding muss genau darauf ausgelegt sein:
+
+Der Nutzer soll nicht mit langen Fragen, Pricing, Videos oder komplizierten Health-Begriffen überfordert werden. Das Ziel ist, ihn möglichst schnell in die App zu bringen, seine E-Mail zu sichern, seine Lebenssituation grob zu verstehen und ihm früh zu zeigen, welchen Nutzen FoodLoop für ihn hat.
+
+Wichtigster Grundsatz:
+**Conversion ist das höchste Prinzip.**
+
+---
+
+## 1. Grundlogik des neuen Onboardings
+
+Das Onboarding soll nicht wie ein medizinischer Fragebogen wirken.
+
+Es soll sich anfühlen wie:
+
+* schnell
+* hochwertig
+* persönlich
+* neugierig machend
+* einfach
+* modern
+* Apple-like
+* emotional
+* nicht überfordernd
+
+Der Nutzer soll nach wenigen Sekunden verstehen:
+
+“FoodLoop versteht meinen Körper und meinen Alltag — und sagt mir, was heute wirklich zählt.”
+
+Keine langen 13-Step-Flows.
+Keine frühe Paywall.
+Kein Video am Anfang.
+Kein Pricing am Anfang.
+Keine komplizierten Gesundheitsfragen direkt zu Beginn.
+Keine Fachbegriffe ohne Erklärung.
+Keine harten medizinischen Aussagen.
+
+---
+
+## 2. Ziele des Onboardings
+
+Das Onboarding hat klare Prioritäten:
+
+1. Nutzer schnell aktivieren
+2. E-Mail einsammeln
+3. Basisprofil erstellen
+4. Lebenssituation verstehen
+5. Ziel oder Problem des Nutzers erkennen
+6. Datenquellen vorbereiten
+7. ersten FoodLoop-Moment erzeugen
+8. Nutzer schnell in die Hauptapp bringen
+
+Die Reihenfolge ist wichtig:
+Erst Wert zeigen, dann Daten abfragen.
+Erst Neugier, dann Details.
+Erst App erleben, dann Pricing.
+
+---
+
+## 3. Was entfernt oder nach hinten verschoben werden muss
+
+Entferne aus dem frühen Onboarding:
+
+* Pricing Screen
+* Paywall
+* lange Videos
+* komplexe Subscription-Auswahl
+* zu viele Fragen
+* 13-Step-Onboarding
+* medizinische Detailfragen
+* zu viele Zielabfragen
+* komplizierte Trainingsminuten-Fragen
+* zu technische Integrationsdetails
+* aggressive Conversion-Texte
+* lange Texte
+
+Diese Dinge können später kommen:
+
+* Pricing
+* Subscription
+* Add-ons
+* detaillierte Gesundheitsdaten
+* tiefe Biomarker-Fragen
+* Bluttest-Upload
+* CGM
+* SmartScale
+* KardiaMobile
+* Advanced Health Profile
+
+---
+
+## 4. Design des Onboardings
+
+Das Onboarding muss im FoodLoop Premium-Stil gebaut werden:
+
+* schwarz-weiß
+* sehr clean
+* Apple-inspiriert
+* große Typografie
+* hochwertige Animationen
+* viel Weißraum
+* ruhige Übergänge
+* starke Hero-Screens
+* minimalistische Cards
+* keine billigen Fitnessfarben
+* keine überladenen Formularscreens
+* keine langen Textblöcke
+* mobile-first
+* für iPhone optimiert
+* sehr flüssig und hochwertig
+
+Animationen:
+
+* sanfte Core-Engine-Animation
+* vier Pillars fließen zusammen
+* Biological Score entsteht visuell
+* kleine Micro-Interactions bei Auswahl
+* Fortschritt subtil anzeigen
+* keine lauten Gamification-Effekte
+
+---
+
+## 5. Onboarding-Länge
+
+Das neue Onboarding soll kurz sein.
+
+Ideal:
+
+* 6 bis maximal 8 Screens
+* pro Screen nur eine Hauptentscheidung
+* Fortschritt klar, aber nicht stressig
+* Nutzer soll jederzeit das Gefühl haben: “Ich bin gleich drin.”
+
+Der Flow soll nicht länger als 60–90 Sekunden dauern, wenn der Nutzer schnell durchgeht.
+
+---
+
+## 6. Empfohlener Onboarding-Flow
+
+Baue folgenden Flow:
+
+### Screen 1 — Hero / Einstieg
+
+Ziel:
+Sofort erklären, was FoodLoop ist.
+
+Headline:
+
+“Your body. Understood.”
+
+Subheadline:
+
+“FoodLoop connects nutrition, movement, recovery and mind into one intelligent daily system.”
+
+Visual:
+Vier subtile Linien oder Pillars fließen in eine zentrale Core Engine.
+
+CTA:
+
+“Start your loop”
+
+Secondary optional:
+
+“I already have an account”
+
+Keine Pricing-Info.
+Kein Video.
+Keine Ablenkung.
+
+---
+
+### Screen 2 — Nutzen erklären
+
+Ziel:
+Dem Nutzer erklären, warum FoodLoop anders ist.
+
+Headline:
+
+“Not another tracker.”
+
+Subheadline:
+
+“FoodLoop turns your health data into simple daily actions — adapted to your body, your goals and your real life.”
+
+Drei kurze Benefit-Punkte:
+
+* Understand what your body needs today
+* Get one clear daily plan
+* Connect Fuel, Move, Recover and Mind
+
+CTA:
+
+“Continue”
+
+Wichtig:
+Nicht zu technisch. Nicht erklären wie eine Core Engine mathematisch funktioniert. Nur Nutzen.
+
+---
+
+### Screen 3 — E-Mail und Basisprofil
+
+Ziel:
+E-Mail sichern und Basisprofil starten.
+
+Headline:
+
+“Let’s build your first loop.”
+
+Felder:
+
+* Name
+* E-Mail
+* Alter
+* Größe
+* Gewicht
+
+Optional:
+
+* Geschlecht
+
+Wichtig:
+E-Mail ist das wichtigste Conversion-Ziel. Die Eingabe muss einfach, freundlich und nicht aggressiv wirken.
+
+Microcopy:
+
+“Your email keeps your FoodLoop profile safe and lets your loop improve over time.”
+
+CTA:
+
+“Continue”
+
+Validierung:
+
+* E-Mail Pflicht
+* Name Pflicht
+* Alter optional oder Pflicht je nach App-Logik
+* Größe/Gewicht optional möglich, falls Conversion darunter leidet
+
+Wenn Nutzer nicht alles ausfüllen will:
+Erlaube “Skip for now” für Größe/Gewicht, aber nicht für E-Mail.
+
+---
+
+### Screen 4 — Lebenssituation verstehen
+
+Ziel:
+Nicht nach komplizierten Trainingsminuten fragen, sondern den Alltag verstehen.
+
+Headline:
+
+“What does your real life look like?”
+
+Subheadline:
+
+“FoodLoop works best when it understands your day — not just your data.”
+
+Fragen als einfache Auswahlkarten:
+
+1. Wie sieht dein Alltag meistens aus?
+
+Optionen:
+
+* Mostly sitting
+* Mixed
+* Very active
+* Irregular / changing
+
+2. Wie viel Zeit hast du realistisch pro Tag für Gesundheit?
+
+Optionen:
+
+* 5 minutes
+* 15 minutes
+* 30 minutes
+* 60+ minutes
+* It depends
+
+3. Was beschreibt dich am besten?
+
+Optionen:
+
+* Busy job
+* Family responsibilities
+* Student life
+* Shift work
+* High stress phase
+* Building routine
+* Performance focused
+
+CTA:
+
+“Continue”
+
+Wichtig:
+Diese Fragen sollen helfen, die Lebenssituation zu verstehen. Nicht wie ein Fitness-Fragebogen bauen.
+
+---
+
+### Screen 5 — Problem statt nur Ziel erkennen
+
+Ziel:
+Nutzer abholen, die ihr Ziel noch nicht klar kennen.
+
+Headline:
+
+“What feels hardest right now?”
+
+Subheadline:
+
+“You don’t need to know the perfect goal. FoodLoop helps identify what matters first.”
+
+Optionen:
+
+* I feel low on energy
+* I sleep poorly
+* I struggle with consistency
+* I eat without structure
+* I feel stressed
+* I don’t know how to train
+* I want to lose weight
+* I want to build muscle
+* I want to feel healthier
+* I’m not sure yet
+
+Nutzer darf mehrere auswählen.
+
+CTA:
+
+“Continue”
+
+Wichtig:
+Nicht nur Ziele wie “Abnehmen” oder “Muskelaufbau”. Das eigentliche Problem muss sichtbar werden.
+
+---
+
+### Screen 6 — Zielrichtung festlegen
+
+Ziel:
+Aus Problem + Lebenssituation eine grobe Zielrichtung ableiten.
+
+Headline:
+
+“What should FoodLoop help you improve first?”
+
+Optionen:
+
+* More energy
+* Better sleep
+* Better fitness
+* Less stress
+* Better nutrition
+* Weight management
+* Muscle growth
+* Recovery
+* Healthy routine
+* Longevity
+
+Microcopy:
+
+“Your plan can change anytime.”
+
+CTA:
+
+“Continue”
+
+Wichtig:
+Diese Ziele sollen später Pillar-Gewichtung und Empfehlungen beeinflussen.
+
+---
+
+### Screen 7 — Datenquellen verbinden
+
+Ziel:
+Datenquellen vorbereiten, aber nicht blockieren.
+
+Headline:
+
+“Connect your health data.”
+
+Subheadline:
+
+“FoodLoop becomes more accurate when it can read your existing data.”
+
+Optionen:
+
+* Apple Health
+* Google Health Connect
+* Garmin
+* Whoop
+* Oura
+* Fitbit
+* Polar
+* Strava
+* MyFitnessPal
+* I’ll do this later
+
+Wichtig:
+Der Nutzer darf überspringen.
+
+Wenn Nutzer verbindet:
+Zeige hochwertigen Connect-State.
+
+Wenn Nutzer überspringt:
+Zeige:
+
+“No problem. You can start with a 15-second check-in and connect data later.”
+
+CTA:
+
+“Build my first loop”
+
+Keine technischen API-Details anzeigen.
+Keine Fehlermeldungen, die Nutzer verunsichern.
+Im Prototyp mit Mock-Verbindungen arbeiten.
+
+---
+
+### Screen 8 — Erster FoodLoop-Moment
+
+Ziel:
+Nutzer spürt sofort Wert.
+
+Headline:
+
+“Your first loop is ready.”
+
+Visual:
+Vier Pillars Fuel, Move, Recover und Mind fließen in die Core Engine.
+
+Zeige einen ersten groben Tagesstatus, auch wenn Daten noch begrenzt sind:
+
+Beispiel:
+
+“Based on your profile, your first focus is consistency.”
+
+Oder:
+
+“Your first loop will focus on better sleep and low-friction movement.”
+
+Zeige:
+
+* Primary Focus
+* First Action
+* Confidence Hinweis
+
+Beispiel:
+
+Primary Focus:
+“Build consistency”
+
+First Action:
+“Start with one 10-minute action today.”
+
+Confidence:
+“Accuracy improves as you connect data and complete check-ins.”
+
+CTA:
+
+“Go to Today”
+
+Danach öffnet sich der Today Screen.
+
+---
+
+## 7. Today nach Onboarding
+
+Nach dem Onboarding muss der Nutzer direkt auf Today landen.
+
+Nicht auf Home.
+Nicht auf Pricing.
+Nicht auf Profil.
+Nicht auf Connect.
+Nicht auf Settings.
+
+Today ist der zentrale Core-Engine-Hub.
+
+Direkt nach Onboarding soll Today zeigen:
+
+* Begrüßung mit Name
+* erster Biological Score oder Initial Loop Score
+* Confidence Hinweis, falls wenig Daten vorhanden
+* wichtigste Empfehlung
+* 4 Pillar Cards
+* CTA zum 15-Sekunden-Check-in
+* CTA zum Verbinden weiterer Datenquellen
+* Loopy AI Coach Einstieg
+
+Beispiel:
+
+“Welcome, Benedict.”
+
+“Your first loop is active.”
+
+“Today, FoodLoop will start simple: one action, one check-in, one clear direction.”
+
+---
+
+## 8. 15-Sekunden-Check-in nach Onboarding
+
+Nach dem ersten Eintritt in Today soll ein kurzer Check-in angeboten werden, aber nicht blockierend.
+
+Check-in-Fragen:
+
+* How is your energy?
+* How stressed do you feel?
+* How did you sleep?
+* How motivated do you feel?
+* Any soreness today?
+
+Antworten als Slider oder Emoji-Skala.
+
+Der Check-in verbessert sofort:
+
+* Mind Score
+* Recover Einschätzung
+* Tagesempfehlung
+* Loopy Kontext
+* Biological Score Confidence
+
+Wichtig:
+Check-in soll sich leicht anfühlen. Keine langen Texte.
+
+---
+
+## 9. Technische Anforderungen
+
+Baue das Onboarding so, dass alle Daten sauber gespeichert werden.
+
+Datenmodelle:
+
+onboarding_progress:
+
+* userId
+* currentStep
+* completedSteps
+* startedAt
+* completedAt
+* skippedFields
+
+user_profile:
+
+* id
+* name
+* email
+* age
+* height
+* weight
+* gender
+* createdAt
+* updatedAt
+
+life_context:
+
+* userId
+* dailyLifeType
+* availableTimePerDay
+* workLifeContext
+* familyLoad
+* stressContext
+* routineLevel
+* scheduleType
+
+user_problems:
+
+* userId
+* selectedProblems
+* primaryProblem
+* createdAt
+
+user_goals:
+
+* userId
+* selectedGoals
+* primaryGoal
+* goalPriority
+* createdAt
+
+connected_sources:
+
+* userId
+* sourceName
+* status
+* connectedAt
+* lastSyncAt
+* dataTypesAvailable
+
+initial_loop_profile:
+
+* userId
+* primaryFocus
+* recommendedFirstAction
+* confidence
+* explanation
+* createdAt
+
+daily_checkins:
+
+* userId
+* date
+* energy
+* stress
+* sleepQuality
+* motivation
+* soreness
+* notes optional
+
+---
+
+## 10. Core Engine Anbindung
+
+Das Onboarding muss direkt die Core Engine füttern.
+
+Nutze die Onboarding-Daten für:
+
+* erste Pillar-Gewichtung
+* erste Empfehlung
+* Lebenssituations-Anpassung
+* Zielkontext
+* verfügbare Zeit
+* Recommendation Difficulty
+* Loopy Kontext
+* initiale Biological Score Confidence
+
+Beispiele:
+
+Wenn Nutzer “High stress phase” auswählt:
+
+* Mind höher gewichten
+* Empfehlungen einfacher machen
+* kurze Actions priorisieren
+* keine aggressiven Trainingspläne
+
+Wenn Nutzer “Family responsibilities” auswählt:
+
+* kurze flexible Actions
+* einfache Mahlzeiten
+* abendliche Recovery-Routine
+* realistische Tagesplanung
+
+Wenn Nutzer “I struggle with consistency” auswählt:
+
+* Streaks
+* Mini-Actions
+* niedrige Einstiegshürde
+* Daily Loop Fokus
+
+Wenn Nutzer “Better fitness” + “60+ minutes” auswählt:
+
+* Move stärker gewichten
+* adaptiver Trainingsplan
+* aber Recovery weiterhin beachten
+
+Wenn Nutzer keine Datenquelle verbindet:
+
+* mit Check-ins und Smartphone-Daten starten
+* Confidence niedrig bis mittel anzeigen
+* Datenverbindung später erneut anbieten
+
+---
+
+## 11. UX-Regeln
+
+Halte dich strikt an folgende UX-Regeln:
+
+* pro Screen maximal eine Hauptaufgabe
+* kurze Headlines
+* klare CTAs
+* keine langen Absätze
+* keine medizinische Sprache
+* keine Panikbegriffe
+* keine Fachbegriffe ohne Erklärung
+* keine frühe Paywall
+* kein Pricing im Onboarding
+* kein Video im Onboarding
+* keine unnötigen Pflichtfelder
+* kein “alles oder nichts”
+* immer Skip ermöglichen, außer bei E-Mail
+* immer Fortschritt speichern
+* Nutzer kann später alles ändern
+* Screens müssen schnell laden
+* Onboarding darf nie wie ein Formularmonster wirken
+
+---
+
+## 12. Copywriting Tonalität
+
+Die Sprache soll hochwertig, einfach und motivierend sein.
+
+Beispiele:
+
+* “Your body. Understood.”
+* “Not another tracker.”
+* “One daily plan, built around your real life.”
+* “You don’t need the perfect goal to start.”
+* “FoodLoop gets smarter as your loop grows.”
+* “Start simple. Improve daily.”
+* “Your first loop is ready.”
+* “Go to Today.”
+
+Nicht verwenden:
+
+* “Maximize your biomarkers now”
+* “Unlock premium”
+* “Buy now”
+* “You are unhealthy”
+* “You failed”
+* “Bad score”
+* “Medical risk detected”
+* “Diagnosis”
+
+---
+
+## 13. Empty / Skip States
+
+Wenn Nutzer etwas überspringt, muss die App positiv reagieren.
+
+Beispiele:
+
+Wenn Größe/Gewicht übersprungen:
+“No problem. You can add this later to improve personalization.”
+
+Wenn Datenquelle übersprungen:
+“You can start without a wearable. FoodLoop will use your check-ins first.”
+
+Wenn Ziel unsicher:
+“That’s okay. FoodLoop will help you find the right starting point.”
+
+Wenn wenig Daten:
+“Your first loop is based on limited information. Accuracy improves over time.”
+
+---
+
+## 14. Erfolgskriterien
+
+Das Onboarding ist erfolgreich, wenn:
+
+* Nutzer schnell in Today landet
+* E-Mail früh gesichert wird
+* Nutzer versteht, was FoodLoop bringt
+* Lebenssituation grob verstanden wird
+* Ziel oder Problem erfasst wird
+* Datenquellen vorbereitet sind
+* erste Empfehlung generiert wird
+* keine Paywall Conversion blockiert
+* keine Überforderung entsteht
+* die App sofort persönlich wirkt
+
+---
+
+## 15. Ergebnis
+
+Am Ende soll das FoodLoop Onboarding wie ein Premium-Einstieg in ein persönliches Health Operating System wirken.
+
+Es soll nicht fragen:
+“Wie viele Minuten trainierst du pro Woche?”
+
+Sondern verstehen:
+“Wie sieht dein Leben aus — und wie kann FoodLoop Gesundheit realistisch dort hineinbringen?”
+
+Baue das Onboarding so, dass der Nutzer nach maximal 60–90 Sekunden auf dem Today Screen landet und denkt:
+
+“FoodLoop versteht nicht nur meine Daten. FoodLoop versteht meinen Alltag.”

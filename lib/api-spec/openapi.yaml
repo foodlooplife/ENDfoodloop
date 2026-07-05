@@ -3249,6 +3249,512 @@ paths:
         "404":
           description: Post not found
 
+  # ───────────────────────────── Connect (task #1086) ─────────────────────────
+  /community/users/search:
+    get:
+      operationId: searchConnectUsers
+      tags: [connect]
+      summary: Search users by username (Connect friend search)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string, minLength: 1 }
+      responses:
+        "200":
+          description: Matching users
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  users:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ConnectUserSummary"
+                required: [users]
+        "401":
+          description: Unauthorized
+
+  /community/friends:
+    get:
+      operationId: listConnectFriends
+      tags: [connect]
+      summary: List accepted friends of the current user
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Friends
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  friends:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ConnectUserSummary"
+                required: [friends]
+        "401":
+          description: Unauthorized
+
+  /community/friends/requests:
+    get:
+      operationId: listConnectFriendRequests
+      tags: [connect]
+      summary: List pending incoming and outgoing friend requests
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Pending requests
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectFriendRequestsResponse"
+        "401":
+          description: Unauthorized
+
+  /community/friends/{userId}:
+    post:
+      operationId: sendConnectFriendRequest
+      tags: [connect]
+      summary: Send (or re-send) a friend request
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "201":
+          description: Friendship request created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectFriendship"
+        "400":
+          description: Cannot friend yourself, or user is blocked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: removeConnectFriendship
+      tags: [connect]
+      summary: Remove a friend, or cancel/decline a pending request
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204":
+          description: Removed
+
+  /community/friends/{userId}/accept:
+    post:
+      operationId: acceptConnectFriendRequest
+      tags: [connect]
+      summary: Accept an incoming friend request
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Friendship accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectFriendship"
+        "404":
+          description: No pending request from this user
+
+  /community/blocks/{userId}:
+    post:
+      operationId: blockConnectUser
+      tags: [connect]
+      summary: Block a user (removes any friendship both ways)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204":
+          description: Blocked
+    delete:
+      operationId: unblockConnectUser
+      tags: [connect]
+      summary: Unblock a user
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204":
+          description: Unblocked
+
+  /community/posts/{id}/save:
+    post:
+      operationId: saveConnectPost
+      tags: [connect]
+      summary: Save (bookmark) a post
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204":
+          description: Saved
+        "404":
+          description: Post not found
+    delete:
+      operationId: unsaveConnectPost
+      tags: [connect]
+      summary: Un-save a post
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204":
+          description: Unsaved
+
+  /community/saved:
+    get:
+      operationId: listSavedConnectPosts
+      tags: [connect]
+      summary: List the current user's saved posts
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Saved posts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  posts:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/CommunityPostItem"
+                required: [posts]
+        "401":
+          description: Unauthorized
+
+  /community/challenges:
+    get:
+      operationId: listConnectChallenges
+      tags: [connect]
+      summary: List active/upcoming Connect challenges
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Challenges
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  challenges:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ConnectChallengeItem"
+                required: [challenges]
+        "401":
+          description: Unauthorized
+
+  /community/challenges/{id}/join:
+    post:
+      operationId: joinConnectChallenge
+      tags: [connect]
+      summary: Join a challenge
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204":
+          description: Joined
+        "404":
+          description: Challenge not found
+
+  /community/stories:
+    get:
+      operationId: listConnectStories
+      tags: [connect]
+      summary: List active (non-expired) stories from friends and the current user
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Stories
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  stories:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ConnectStoryItem"
+                required: [stories]
+        "401":
+          description: Unauthorized
+    post:
+      operationId: createConnectStory
+      tags: [connect]
+      summary: Create a story (auto-expires after 24h)
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateConnectStoryInput"
+      responses:
+        "201":
+          description: Created story
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectStoryItem"
+        "401":
+          description: Unauthorized
+
+  /community/notifications:
+    get:
+      operationId: listConnectNotifications
+      tags: [connect]
+      summary: List the current user's Connect notifications
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Notifications
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  notifications:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ConnectNotificationItem"
+                required: [notifications]
+        "401":
+          description: Unauthorized
+
+  /community/notifications/{id}/read:
+    post:
+      operationId: markConnectNotificationRead
+      tags: [connect]
+      summary: Mark a notification as read
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204":
+          description: Marked read
+        "404":
+          description: Notification not found
+
+  /community/verification/apply:
+    post:
+      operationId: submitConnectVerificationApplication
+      tags: [connect]
+      summary: Submit (or resubmit) a Connect verification application
+      description: >-
+        Does NOT grant verification directly — an admin must review and
+        approve it before `users.isVerified` is ever set. See
+        /admin/connect/verification-applications.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmitConnectVerificationApplicationInput"
+      responses:
+        "201":
+          description: Application submitted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectVerificationApplicationItem"
+        "401":
+          description: Unauthorized
+
+  /community/verification/status:
+    get:
+      operationId: getConnectVerificationStatus
+      tags: [connect]
+      summary: Get the current user's latest verification application status
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Latest application (or null if never applied)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  application:
+                    allOf:
+                      - $ref: "#/components/schemas/ConnectVerificationApplicationItem"
+                    nullable: true
+                  isVerified: { type: boolean }
+                  publicPostingEnabled: { type: boolean }
+                required: [application, isVerified, publicPostingEnabled]
+        "401":
+          description: Unauthorized
+
+  /community/settings/public-posting:
+    put:
+      operationId: setConnectPublicPosting
+      tags: [connect]
+      summary: Toggle whether verified public/followers posting is enabled
+      description: >-
+        Only takes effect while `users.isVerified` is true; the flag is
+        stored regardless but is never sufficient on its own to unlock
+        public/followers visibility (see hard rule on CreateCommunityPostInput.visibility).
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                enabled: { type: boolean }
+              required: [enabled]
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  isVerified: { type: boolean }
+                  publicPostingEnabled: { type: boolean }
+                required: [isVerified, publicPostingEnabled]
+        "401":
+          description: Unauthorized
+
+  /admin/connect/verification-applications:
+    get:
+      operationId: listConnectVerificationApplications
+      tags: [admin]
+      summary: List Connect verification applications (admin only)
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [draft, pending_review, approved, rejected]
+      responses:
+        "200":
+          description: Applications
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ConnectVerificationApplicationItem"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/connect/verification-applications/{id}/review:
+    post:
+      operationId: reviewConnectVerificationApplication
+      tags: [admin]
+      summary: Approve or reject a verification application (admin only)
+      description: >-
+        The only server code path allowed to set `users.isVerified = true`.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewConnectVerificationApplicationInput"
+      responses:
+        "200":
+          description: Reviewed application
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectVerificationApplicationItem"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Application not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /shop/products:
     get:
       operationId: listShopProducts
@@ -3627,6 +4133,13 @@ components:
         name:
           type: string
           nullable: true
+        username:
+          type: string
+          nullable: true
+        isVerified:
+          type: boolean
+        publicPostingEnabled:
+          type: boolean
         role:
           $ref: "#/components/schemas/UserRole"
         dateOfBirth:
@@ -5889,6 +6402,16 @@ components:
         likeCount: { type: integer }
         commentCount: { type: integer }
         viewerLiked: { type: boolean }
+        visibility:
+          type: string
+          enum: [public, followers, friends, selected_friends, private]
+        mediaUrls:
+          type: array
+          items: { type: string }
+        challengeId: { type: string, format: uuid, nullable: true }
+        healthDisclaimer: { type: boolean }
+        authorIsVerified: { type: boolean }
+        viewerSaved: { type: boolean }
       required:
         - id
         - userId
@@ -5903,6 +6426,11 @@ components:
         - likeCount
         - commentCount
         - viewerLiked
+        - visibility
+        - mediaUrls
+        - healthDisclaimer
+        - authorIsVerified
+        - viewerSaved
 
     CommunityFeedResponse:
       type: object
@@ -5929,6 +6457,19 @@ components:
         pillar: { type: string }
         authorName: { type: string }
         authorUsername: { type: string }
+        visibility:
+          type: string
+          enum: [public, followers, friends, selected_friends, private]
+          description: >-
+            Defaults to "friends" when omitted. Server clamps "public"/"followers"
+            down to "friends" unless the author has isVerified=true AND
+            publicPostingEnabled=true — this is a hard rule enforced in code,
+            never trust a client-sent value.
+        mediaUrls:
+          type: array
+          items: { type: string }
+        challengeId: { type: string, format: uuid, nullable: true }
+        healthDisclaimer: { type: boolean, default: false }
       required: [caption]
 
     CommunityCommentItem:
@@ -5941,6 +6482,133 @@ components:
         content: { type: string }
         createdAt: { type: string, format: date-time }
       required: [id, postId, userId, authorName, content, createdAt]
+
+    # ----- Connect (task #1086) -----
+    ConnectUserSummary:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, nullable: true }
+        username: { type: string, nullable: true }
+        isVerified: { type: boolean }
+        friendshipStatus:
+          type: string
+          enum: [none, pending_outgoing, pending_incoming, friends, blocked]
+      required: [id, isVerified, friendshipStatus]
+
+    ConnectFriendship:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        requesterId: { type: string, format: uuid }
+        addresseeId: { type: string, format: uuid }
+        status: { type: string, enum: [pending, accepted] }
+        createdAt: { type: string, format: date-time }
+        respondedAt: { type: string, format: date-time, nullable: true }
+      required: [id, requesterId, addresseeId, status, createdAt]
+
+    ConnectFriendRequestsResponse:
+      type: object
+      properties:
+        incoming:
+          type: array
+          items: { $ref: "#/components/schemas/ConnectUserSummary" }
+        outgoing:
+          type: array
+          items: { $ref: "#/components/schemas/ConnectUserSummary" }
+      required: [incoming, outgoing]
+
+    ConnectChallengeItem:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        description: { type: string, nullable: true }
+        pillar: { type: string, nullable: true }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        memberCount: { type: integer }
+        viewerJoined: { type: boolean }
+      required:
+        - id
+        - title
+        - startDate
+        - endDate
+        - memberCount
+        - viewerJoined
+
+    ConnectStoryItem:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        authorName: { type: string, nullable: true }
+        mediaUrl: { type: string }
+        caption: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+      required: [id, userId, mediaUrl, createdAt, expiresAt]
+
+    CreateConnectStoryInput:
+      type: object
+      properties:
+        mediaUrl: { type: string, minLength: 1 }
+        caption: { type: string, nullable: true }
+      required: [mediaUrl]
+
+    ConnectNotificationItem:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        type:
+          type: string
+          enum:
+            [
+              friend_request,
+              friend_accepted,
+              post_like,
+              post_comment,
+              challenge_invite,
+              verification_reviewed,
+            ]
+        actorUserId: { type: string, format: uuid, nullable: true }
+        targetId: { type: string, nullable: true }
+        message: { type: string }
+        readAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+      required: [id, type, message, createdAt]
+
+    SubmitConnectVerificationApplicationInput:
+      type: object
+      properties:
+        displayName: { type: string, minLength: 1 }
+        reason: { type: string, minLength: 1, maxLength: 2000 }
+        credentialUrl: { type: string, nullable: true }
+      required: [displayName, reason]
+
+    ReviewConnectVerificationApplicationInput:
+      type: object
+      properties:
+        action: { type: string, enum: [approve, reject] }
+        note: { type: string, nullable: true }
+      required: [action]
+
+    ConnectVerificationApplicationItem:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        displayName: { type: string }
+        reason: { type: string }
+        credentialUrl: { type: string, nullable: true }
+        status:
+          type: string
+          enum: [draft, pending_review, approved, rejected]
+        reviewNote: { type: string, nullable: true }
+        reviewedByUserId: { type: string, format: uuid, nullable: true }
+        createdAt: { type: string, format: date-time }
+        reviewedAt: { type: string, format: date-time, nullable: true }
+      required: [id, userId, displayName, reason, status, createdAt]
 
     # ----- Community (legacy demo schemas) -----
     Challenge:
