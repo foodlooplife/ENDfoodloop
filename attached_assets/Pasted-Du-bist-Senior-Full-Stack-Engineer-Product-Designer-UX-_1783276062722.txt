@@ -1,0 +1,1814 @@
+Du bist Senior Full-Stack Engineer, Product Designer, UX Architect, Social Product Strategist und Trust & Safety Architect. Entwickle das Community-Modul **FoodLoop Connect** als integralen Bestandteil der bestehenden FoodLoop App.
+
+FoodLoop ist eine Biological Intelligence Platform mit vier Pillars: Fuel, Move, Recover und Mind. Die App basiert auf einer zentralen Core Engine, die Gesundheitsdaten verarbeitet, Zusammenhänge erkennt und daraus tägliche Empfehlungen ableitet. FoodLoop Connect soll diese Core Engine nicht ersetzen, sondern als sozialer Layer darüber liegen.
+
+Connect ist kein eigenständiges Social Network. Connect ist der Community- und Accountability-Layer von FoodLoop.
+
+Das Ziel:
+Nutzer sollen ihre Gesundheitsreise mit echten Freunden, ausgewählten Kontakten und geprüften Experten teilen können — ohne öffentlichen Vergleichsdruck, ohne sichtbare Follower-Zahlen und ohne toxische Social-Media-Dynamik.
+
+FoodLoop Connect soll sich anfühlen wie ein hochwertiges, privates Instagram für Gesundheit, Training, Ernährung, Recovery und Mindset — aber vollständig in die Logik von FoodLoop integriert.
+
+---
+
+## 1. Produktrolle von FoodLoop Connect
+
+FoodLoop Connect hat drei Kernaufgaben:
+
+1. **Accountability**
+   Nutzer bleiben eher dran, wenn sie ihre Fortschritte mit echten Freunden teilen können.
+
+2. **Motivation**
+   Nutzer sehen gesunde Routinen, Challenges, Workouts, Mahlzeiten, Recovery Wins und Mindset-Impulse von Menschen, denen sie vertrauen.
+
+3. **Contextual Inspiration**
+   Connect zeigt nicht einfach beliebigen Content, sondern Inhalte, die zum aktuellen Zustand des Nutzers passen: Biological Score, Pillar Scores, Ziele, Zeitbudget, Recovery, Stress und Lebenssituation.
+
+Connect soll also nicht ablenken, sondern den Daily Loop unterstützen.
+
+Der Nutzer soll nach der Nutzung nicht denken:
+„Ich habe wieder 20 Minuten gescrollt.“
+
+Sondern:
+„Ich weiß jetzt besser, was ich heute für meinen Körper tun kann.“
+
+---
+
+## 2. Integration in die bestehende FoodLoop App
+
+Die bestehende Hauptnavigation der FoodLoop App soll grundsätzlich erhalten bleiben.
+
+Die Bottom Navigation bleibt:
+
+1. Today
+2. Fuel
+3. Move
+4. Recover
+5. Mind
+
+Connect wird **nicht** als sechster Hauptpunkt in die Bottom Navigation aufgenommen, damit die App nicht überladen wird.
+
+Connect wird stattdessen sinnvoll integriert über:
+
+### Einstieg 1: Today Screen
+
+Auf dem Today Screen gibt es eine hochwertige Connect-Karte:
+
+**Connect**
+“See what your friends and verified experts are doing today.”
+
+Die Karte zeigt maximal 2–3 relevante Impulse:
+
+* ein Freund hat eine Challenge abgeschlossen
+* ein verifizierter Coach hat einen passenden Recovery-Tipp geteilt
+* ein Freund hat einen Daily Loop geteilt
+* eine Challenge passt zum heutigen Score
+
+CTA:
+“Open Connect”
+
+### Einstieg 2: Floating Action Button
+
+Im bestehenden Quick Action / Floating Button soll es eine Option geben:
+
+* Share progress
+* Ask Loopy
+* Log meal
+* Start workout
+* Open Connect
+
+### Einstieg 3: Profil / Account
+
+Im Profilbereich gibt es:
+
+* My Connect Profile
+* Friends
+* Friend Requests
+* Saved Posts
+* Creator Application
+* Privacy Settings
+
+### Einstieg 4: Pillar Screens
+
+Connect wird in jeden Pillar sinnvoll eingebettet:
+
+Fuel Screen:
+
+* “Fuel inspiration from friends”
+* “Verified nutrition tips”
+* “Share your meal”
+* “Join a protein challenge”
+
+Move Screen:
+
+* “Friends training today”
+* “Run club challenge”
+* “Share workout”
+* “Verified coach workout”
+
+Recover Screen:
+
+* “Sleep consistency challenge”
+* “Recovery routines from experts”
+* “Share recovery win”
+* “Evening wind-down with friends”
+
+Mind Screen:
+
+* “Mind reset challenge”
+* “Breathwork from verified experts”
+* “Share check-in with friends”
+* “Focus routine inspiration”
+
+Wichtig:
+Connect soll sich überall wie ein unterstützender Layer anfühlen, nicht wie eine Ablenkung.
+
+---
+
+## 3. Grundprinzip von FoodLoop Connect
+
+FoodLoop Connect funktioniert wie Instagram, aber mit FoodLoop-spezifischen Regeln:
+
+1. Normale Nutzer können Beiträge nur mit Freunden teilen.
+2. Freunde werden über den Nutzernamen hinzugefügt.
+3. Normale Nutzer können nicht öffentlich posten.
+4. Öffentliche Beiträge dürfen nur verifizierte Accounts erstellen.
+5. Verifizierte Accounts müssen sich vorher über das Connect Dashboard bewerben.
+6. Es gibt keine öffentlich sichtbaren Follower-, Following- oder Freundeszahlen.
+7. Der Nutzer selbst kann seine Zahlen privat einsehen.
+8. Der Algorithmus priorisiert Gesundheit, Relevanz, Beziehung, Qualität und Sicherheit.
+9. Connect ist mit Core Engine, Biological Score und vier Pillars verbunden.
+10. Connect soll Motivation und Accountability erzeugen, aber keinen sozialen Druck.
+
+---
+
+## 4. Designrichtung
+
+Das Design soll exakt im Stil des bereitgestellten Referenzfotos umgesetzt werden.
+
+Übernimm aus dem Referenzfoto:
+
+* Layoutgefühl
+* Feed-Struktur
+* Card-Stil
+* Abstände
+* Rundungen
+* Profilwirkung
+* Bild-/Video-Inszenierung
+* Typografiegefühl
+* visuelle Hierarchie
+* Look & Feel
+
+Passe es aber an FoodLoop an:
+
+* Premium Apple Style
+* schwarz-weißes Grunddesign
+* minimalistisch
+* hochwertig
+* ruhig
+* keine grellen Social-Media-Farben
+* keine überladenen Buttons
+* keine billigen Badges
+* keine öffentlichen Zahlen als Statussymbol
+* viele subtile Micro-Animations
+* starke Bild-/Video-Darstellung
+* flüssige Übergänge
+* mobile-first iPhone Experience
+
+Connect soll wie ein Premium-Social-Layer innerhalb eines Health Operating Systems wirken.
+
+---
+
+## 5. Connect Home
+
+Baue einen zentralen Connect Home Screen.
+
+Dieser Screen wird über Today, Profil, Floating Action Button oder Pillar-Screens geöffnet.
+
+Connect Home enthält:
+
+1. Story-Leiste oben
+2. Feed-Tabs
+3. Feed Cards
+4. Create Button
+5. Search / Add Friends
+6. Notifications
+7. Challenges Einstieg
+
+Feed-Tabs:
+
+* Friends
+* For You
+* Creators
+* Challenges
+
+### Friends
+
+Zeigt nur Inhalte von Freunden:
+
+* Posts
+* Stories
+* Daily Loop Shares
+* Workout Shares
+* Meal Shares
+* Recovery Wins
+* Mind Check-ins
+* private Challenges
+
+### For You
+
+Algorithmisch personalisierter Feed:
+
+* Freunde
+* gefolgte Creator
+* verifizierte öffentliche Inhalte
+* Inhalte passend zum Biological Score
+* Inhalte passend zum schwächsten Pillar
+* Inhalte passend zu Zielen
+* Inhalte passend zur Lebenssituation
+
+### Creators
+
+Nur verifizierte Accounts:
+
+* Coaches
+* Influencer
+* Athleten
+* Physiotherapeuten
+* Nutrition Experts
+* Run Clubs
+* Studios
+* FoodLoop Partner
+* FoodLoop Official
+
+### Challenges
+
+Alle relevanten Challenges:
+
+* Friends Challenges
+* Creator Challenges
+* FoodLoop Official Challenges
+* Pillar Challenges
+* aktuelle persönliche Empfehlungen
+
+---
+
+## 6. Freunde über Nutzernamen hinzufügen
+
+Normale Nutzer können andere Nutzer über ihren @username hinzufügen.
+
+Funktionen:
+
+* eindeutiger @username
+* Suche nach @username
+* Freundschaftsanfrage senden
+* Anfrage annehmen
+* Anfrage ablehnen
+* Freund entfernen
+* Nutzer blockieren
+* Nutzer melden
+* private Freundesliste einsehen
+
+Öffentliches Profil normaler Nutzer zeigt:
+
+* Profilbild
+* Name
+* @username
+* Bio
+* Pillar-Interessen
+* Add Friend Button
+* gemeinsame Freunde optional
+* keine Freundeszahl
+* keine Followerzahl
+* keine Followingzahl
+* keine Gesamtlikes
+* keine Reichweitenzahlen
+
+Privater eigener Account zeigt:
+
+* eigene Freundeanzahl
+* offene Anfragen
+* gesendete Anfragen
+* blockierte Nutzer
+* eigene Inhalte
+* gespeicherte Inhalte
+* Privatsphäre-Einstellungen
+
+Die Zahlen sind nur für den Nutzer selbst sichtbar.
+
+---
+
+## 7. Sichtbarkeit und Privacy
+
+Normale Nutzer dürfen nur privat oder mit Freunden teilen.
+
+Sichtbarkeitsoptionen für normale Nutzer:
+
+* Friends only
+* Selected friends
+* Private / only me
+
+Normale Nutzer dürfen nicht öffentlich posten.
+
+Wenn ein normaler Nutzer versucht, öffentlich zu posten:
+
+Text:
+“Public sharing is only available for verified FoodLoop creators. You can apply through the Connect Dashboard.”
+
+CTA:
+“Apply for verification”
+
+Backend muss diese Regel hart prüfen:
+Ein Post mit `visibility: public` darf nur erstellt werden, wenn:
+
+* `isVerified === true`
+* `publicPostingEnabled === true`
+
+Nur den Button auszublenden reicht nicht.
+
+---
+
+## 8. Verifizierte Accounts
+
+Nur verifizierte Accounts dürfen öffentlich posten.
+
+Verifizierte Accounts können sein:
+
+* Influencer
+* Athleten
+* Coaches
+* Physiotherapeuten
+* Ärzte / Health Professionals
+* Nutrition Coaches
+* Fitnessstudios
+* Run Clubs
+* FoodLoop Partner
+* Markenpartner
+* FoodLoop Official Accounts
+
+Verifizierte Accounts erhalten ein dezentes FoodLoop Verification Badge.
+
+Badge-Stil:
+
+* minimalistisch
+* schwarz-weiß
+* hochwertig
+* subtil
+* nicht wie ein billiger blauer Haken
+* passend zum Apple-inspirierten FoodLoop Design
+
+Verifizierte Accounts können posten mit:
+
+* Public
+* Followers / Community
+* Friends only
+* Selected friends
+* Private
+
+Normale Nutzer können verifizierten Accounts folgen.
+
+Aber:
+Die Followerzahl wird öffentlich nicht prominent angezeigt. Der Creator kann sie nur im privaten Creator Dashboard sehen.
+
+---
+
+## 9. Connect Dashboard für Creator-Bewerbung
+
+Baue ein Connect Dashboard, über das sich Nutzer als verifizierter Account bewerben können.
+
+Integration:
+
+Das Dashboard ist erreichbar über:
+
+* Profil
+* Connect Settings
+* Hinweis beim Versuch öffentlich zu posten
+* Creator Bereich
+
+Bewerbungsformular:
+
+* Account-Typ:
+
+  * Influencer
+  * Athlete
+  * Coach
+  * Doctor / Health Professional
+  * Physiotherapist
+  * Nutritionist
+  * Gym / Studio
+  * Run Club
+  * Brand Partner
+  * Other
+
+* Name / Organisation
+
+* @username
+
+* E-Mail
+
+* Website optional
+
+* Instagram / TikTok / YouTube / LinkedIn optional
+
+* Warum möchtest du öffentlich auf FoodLoop posten?
+
+* Welche Themen möchtest du teilen?
+
+* Fachliche Qualifikation optional
+
+* Reichweite optional
+
+* Upload für Nachweise optional
+
+* Zustimmung zu Community Guidelines
+
+* Zustimmung zu Health Content Rules
+
+Bewerbungsstatus:
+
+* Draft
+* Submitted
+* Under Review
+* Approved
+* Rejected
+* Needs More Info
+
+Nach Absenden:
+
+“Your application has been submitted. FoodLoop reviews creator accounts manually to keep Connect safe and high quality.”
+
+---
+
+## 10. Admin Review Dashboard
+
+Baue ein internes FoodLoop Admin Dashboard.
+
+Admin kann:
+
+* Bewerbungen ansehen
+* Bewerbungen filtern
+* Account-Typ sehen
+* Social Links prüfen
+* Nachweise sehen
+* Status ändern
+* Account verifizieren
+* Account ablehnen
+* Nachforderung stellen
+* Notiz hinzufügen
+* Verification Badge vergeben
+* öffentliche Postingrechte aktivieren
+* öffentliche Postingrechte deaktivieren
+* Account sperren
+* Inhalte moderieren
+* gemeldete Inhalte prüfen
+
+Admin-Status:
+
+* pending
+* approved
+* rejected
+* needs_more_info
+* suspended
+* publicPostingEnabled true/false
+* verificationBadge true/false
+
+Das Admin Dashboard muss nachvollziehbar machen, warum ein Account freigegeben wurde.
+
+---
+
+## 11. Post-Typen
+
+FoodLoop Connect unterstützt folgende Post-Typen:
+
+1. Bild-Post
+2. Video-Post
+3. Carousel-Post
+4. Text-Post
+5. Workout-Post
+6. Meal-Post
+7. Recovery-Post
+8. Mind-Post
+9. Achievement-Post
+10. Challenge-Post
+11. Daily Loop Share
+12. Biological Score Share
+13. Pillar Score Share
+14. Digital Twin Share optional
+15. Creator Education Post
+
+Jeder Post kann mit einem Pillar verknüpft werden:
+
+* Fuel
+* Move
+* Recover
+* Mind
+* Full Loop
+
+---
+
+## 12. FoodLoop-spezifische Share-Funktionen
+
+Connect soll nicht nur normale Posts haben, sondern FoodLoop-spezifische Shares.
+
+### Daily Loop Share
+
+Nutzer kann seinen Tagesfortschritt mit Freunden teilen:
+
+* Daily Loop completed
+* heutige Actions erledigt
+* Streak
+* Pillar Balance
+* persönliche Notiz
+
+Keine sensiblen Rohdaten öffentlich anzeigen.
+
+### Biological Score Share
+
+Nutzer kann den Biological Score teilen, aber privacy-sensibel.
+
+Standard:
+Nicht die exakte Zahl öffentlich aggressiv zeigen, sondern Status teilen:
+
+* “Strong day”
+* “Recovery focus”
+* “Low-friction day”
+* “Back on track”
+* “Full Loop completed”
+
+Optional für Freunde:
+exakte Zahl anzeigen, wenn Nutzer aktiv zustimmt.
+
+### Workout Share
+
+* Training abgeschlossen
+* Dauer
+* Typ
+* Intensität
+* Gefühl danach
+* Verbindung zur Core Engine
+
+Beispiel:
+“Kept it light today because Recover was low.”
+
+### Meal Share
+
+* Mahlzeit
+* Foto
+* Protein / Energie grob
+* Fuel Insight
+* keine zwanghafte Kalorienkultur
+
+### Recovery Share
+
+* Sleep consistency
+* Wind-down completed
+* Recovery day
+* Mobility
+* Breathwork
+
+### Mind Share
+
+* Check-in
+* Atemübung
+* Focus Session
+* Stress Reset
+* keine sensiblen mentalen Details ohne aktive Zustimmung
+
+---
+
+## 13. Create Post Flow
+
+Baue einen modernen Create-Post-Flow.
+
+Einstiege:
+
+* Connect Home
+* Floating Action Button
+* Today Action Card
+* Pillar Screens
+* Challenge Screen
+
+Schritte:
+
+1. Was möchtest du teilen?
+
+   * Daily Loop
+   * Workout
+   * Meal
+   * Recovery
+   * Mind Reset
+   * Challenge
+   * Photo / Video
+   * Text
+
+2. Medium auswählen:
+
+   * Foto
+   * Video
+   * Carousel
+   * Text
+   * Score Card
+   * Pillar Card
+
+3. Caption schreiben
+
+4. Pillar auswählen:
+
+   * Fuel
+   * Move
+   * Recover
+   * Mind
+   * Full Loop
+
+5. Sichtbarkeit wählen:
+   Für normale Nutzer:
+
+   * Friends only
+   * Selected friends
+   * Private
+
+   Für verifizierte Nutzer:
+
+   * Public
+   * Followers / Community
+   * Friends only
+   * Selected friends
+   * Private
+
+6. Preview
+
+7. Publish
+
+Wenn sensible Gesundheitsdaten geteilt werden:
+Zeige Privacy Reminder:
+
+“Only share health details you feel comfortable sharing. You control who can see this.”
+
+---
+
+## 14. Feed Cards
+
+Feed Cards sollen hochwertig und Instagram-ähnlich sein.
+
+Jede Feed Card enthält:
+
+* Profilbild
+* Name
+* @username
+* Verification Badge, falls vorhanden
+* Zeitstempel
+* Pillar Tag
+* Bild / Video / Carousel / Score Card
+* Caption
+* Reactions
+* Kommentare
+* Speichern
+* Teilen intern
+* Melden
+* Sichtbarkeitshinweis
+
+Sichtbarkeitshinweis subtil:
+
+* Friends only
+* Selected friends
+* Public creator post
+* Private
+
+Keine öffentlichen Followerzahlen.
+Keine übertriebene Like-Dominanz.
+
+Reaktionen eher FoodLoop-spezifisch:
+
+* Strong
+* Inspiring
+* Let’s go
+* Helpful
+* Proud
+* Saved
+* Support
+
+---
+
+## 15. Stories
+
+Baue Stories wie bei Instagram, aber FoodLoop-spezifisch.
+
+Story-Leiste oben im Connect Feed.
+
+Story-Typen:
+
+* Workout done
+* Meal logged
+* Sleep win
+* Recovery day
+* Mind reset
+* Challenge progress
+* Daily Loop completed
+* Creator tip
+* FoodLoop Official update
+
+Normale Nutzer:
+Stories nur für Freunde oder selected friends.
+
+Verifizierte Accounts:
+Stories öffentlich oder eingeschränkt.
+
+Story UI:
+
+* runde Profilkreise
+* hochwertige Animation
+* minimalistischer Look
+* Pillar Tag sichtbar
+* Reply nur bei Freunden oder wenn Creator Replies erlaubt
+* Reactions möglich
+
+---
+
+## 16. Reels / Short Videos
+
+Baue einen Short-Video-Bereich ähnlich Instagram Reels, aber health-first.
+
+Normale Nutzer:
+Videos nur für Freunde.
+
+Verifizierte Accounts:
+öffentliche Reels erlaubt.
+
+Reel-Kategorien:
+
+* Fuel
+* Move
+* Recover
+* Mind
+* Full Loop
+* Workouts
+* Meal ideas
+* Recovery routines
+* Breathwork
+* Mobility
+* Running
+* Gym
+* Mindset
+* Creator tips
+* FoodLoop education
+
+Reel UI:
+
+* Fullscreen Video
+* Caption Overlay
+* Creator Info
+* Follow/Add Friend Button
+* Reaction
+* Comment
+* Save
+* Share intern
+* Pillar Tag
+* “Try this” CTA
+
+Core-Engine-Anbindung:
+Wenn eine Reel-Empfehlung nicht zum Tageszustand passt, soll sie nicht hoch priorisiert werden.
+
+Beispiel:
+Bei niedrigem Recover Score keine aggressiven HIIT-Reels priorisieren.
+
+---
+
+## 17. Algorithmus
+
+Baue einen Feed-Algorithmus ähnlich Instagram, aber FoodLoop-spezifisch.
+
+Der Algorithmus soll nicht reine Aufmerksamkeit maximieren, sondern:
+
+* Beziehung
+* Relevanz
+* Gesundheit
+* Qualität
+* Sicherheit
+* Pillar-Balance
+* Tageszustand
+
+Algorithmus-Faktoren:
+
+### Relationship Score
+
+Höher ranken:
+
+* enge Freunde
+* akzeptierte Freundschaft
+* häufige Interaktionen
+* gegenseitige Kommentare
+* gegenseitige Reactions
+* gemeinsame Challenges
+* ähnliche Ziele
+* ähnliche Pillar-Interessen
+
+### Relevance Score
+
+Höher ranken:
+
+* passend zum aktuellen Ziel
+* passend zum schwächsten Pillar
+* passend zum Biological Score
+* passend zum heutigen Main Limiter
+* passend zur heutigen Main Opportunity
+* passend zur verfügbaren Zeit
+* passend zum Trainingslevel
+* passend zu Ernährungsvorlieben
+* passend zur Recovery-Situation
+* passend zur Stresslage
+
+### Quality Score
+
+Höher ranken:
+
+* verifizierte Accounts
+* FoodLoop Official
+* hilfreiche Caption
+* gespeicherte Inhalte
+* positive Reactions
+* niedrige Report-Rate
+* evidenzbasierter Content
+* kein Clickbait
+* keine gefährlichen Health Claims
+
+### Freshness Score
+
+Höher ranken:
+
+* neue Beiträge
+* heutige Stories
+* aktive Challenges
+* aktuelle Daily Loop Shares
+
+### Diversity Boost
+
+Sicherstellen:
+
+* nicht nur ein Account
+* nicht nur ein Pillar
+* nicht nur Fitness
+* Fuel, Move, Recover und Mind regelmäßig sichtbar
+* Mischung aus Freunden, Creator Content und Challenges
+
+### Safety Penalty
+
+Runterstufen oder ausschließen:
+
+* gemeldete Inhalte
+* extreme Körpervergleiche
+* gefährliche Diätversprechen
+* medizinische Heilversprechen
+* toxische Kommentare
+* Clickbait
+* Doping-/Steroidverherrlichung
+* unpassende Inhalte
+* Inhalte von blockierten Nutzern
+
+Algorithmus-Formel:
+
+feedScore =
+relationshipScore * 0.30
+
+* relevanceScore * 0.25
+* qualityScore * 0.20
+* freshnessScore * 0.15
+* diversityBoost * 0.10
+
+- safetyPenalty
+
+Für öffentliche Creator-Inhalte:
+
+publicFeedScore =
+creatorQualityScore * 0.25
+
+* relevanceScore * 0.25
+* engagementQualityScore * 0.20
+* freshnessScore * 0.15
+* pillarDiversityBoost * 0.10
+* saveRate * 0.05
+
+- safetyPenalty
+
+Wichtig:
+Keine reine Like-Maximierung. FoodLoop soll hilfreiche, gesunde und hochwertige Inhalte fördern.
+
+---
+
+## 18. Verbindung zur Core Engine
+
+FoodLoop Connect muss aktiv mit der FoodLoop Core Engine verbunden sein.
+
+Connect soll folgende Core-Engine-Daten nutzen:
+
+* Biological Score
+* Fuel Score
+* Move Score
+* Recover Score
+* Mind Score
+* Main Limiter
+* Main Opportunity
+* Nutzerziele
+* verfügbare Zeit
+* Lebenssituation
+* Trainingslevel
+* Stresslevel
+* Sleep Debt
+* Recovery State
+* aktuelle Challenges
+* erledigte Actions
+
+Beispiele:
+
+Wenn Recover niedrig ist:
+
+* Feed priorisiert Recovery-Routinen
+* Sleep-Tipps
+* Mobility
+* ruhige Spaziergänge
+* Breathwork
+* keine aggressiven HIIT-Inhalte
+
+Wenn Mind hoch belastet ist:
+
+* kurze Reset-Inhalte
+* Low-Friction-Actions
+* Atemübungen
+* beruhigende Routinen
+* keine überfordernden Challenges
+
+Wenn Fuel schwach ist:
+
+* einfache Meal-Ideen
+* Protein-Tipps
+* Hydration Challenges
+* Meal Prep von Freunden
+
+Wenn Move niedrig ist:
+
+* Mini-Workouts
+* Walk Challenges
+* Anfängerfreundliche Bewegungsimpulse
+* Accountability mit Freunden
+
+Wenn Biological Score hoch ist:
+
+* ambitioniertere Challenges
+* anspruchsvollere Workouts
+* Performance Content
+
+Connect soll dadurch nicht wie ein Scroll-Feed wirken, sondern wie ein **sozialer Verstärker der täglichen Core-Engine-Empfehlungen**.
+
+---
+
+## 19. Challenges
+
+Challenges sind ein zentraler Bestandteil von FoodLoop Connect.
+
+Challenge-Typen:
+
+* 7-day walking challenge
+* 14-day sleep consistency
+* 30-day protein goal
+* hydration streak
+* breathwork challenge
+* zone 2 challenge
+* mobility challenge
+* run club challenge
+* gym consistency challenge
+* recovery week
+* Daily Loop challenge
+* Mind reset challenge
+* friends accountability challenge
+
+Challenge-Sichtbarkeit:
+
+* private Freundes-Challenge
+* selected friends
+* Creator Challenge
+* FoodLoop Official Challenge
+
+Normale Nutzer:
+
+* können private Challenges mit Freunden starten
+* können Freunde einladen
+* können Fortschritt teilen
+
+Verifizierte Accounts:
+
+* können öffentliche Challenges erstellen
+
+FoodLoop Admin:
+
+* kann offizielle Challenges erstellen
+
+Challenge UI:
+
+* Titel
+* Pillar
+* Dauer
+* tägliche Aufgabe
+* Fortschritt
+* Teilnehmer
+* Streak
+* Feed-Integration
+* Kommentare
+* Share mit Freunden
+* Reminder optional
+* kein toxisches Ranking
+
+Leaderboards nur optional und nur innerhalb einer Challenge, wenn Nutzer zugestimmt haben.
+
+Fokus:
+Consistency, nicht Perfektion.
+
+---
+
+## 20. Profilintegration
+
+### Eigenes Connect Profil
+
+Im eigenen Profil sieht der Nutzer:
+
+* Profilbild
+* Name
+* @username
+* Bio
+* eigene Posts
+* eigene Stories
+* gespeicherte Inhalte
+* eigene Challenges
+* Freundeanzahl nur für mich
+* Followerzahl nur für mich, falls Creator
+* offene Freundesanfragen
+* gesendete Anfragen
+* Privacy Settings
+* Verification Application Status
+
+### Fremdes normales Profil
+
+Andere sehen:
+
+* Profilbild
+* Name
+* @username
+* Bio
+* Pillar-Interessen
+* Add Friend Button
+* gemeinsame Freunde optional
+* sichtbare Posts nur bei Freundschaft oder Freigabe
+* keine Freundeszahl
+* keine Followerzahl
+* keine Followingzahl
+* keine Gesamtlikes
+
+### Verifiziertes Profil
+
+Andere sehen:
+
+* Profilbild
+* Name
+* @username
+* Verification Badge
+* Kategorie
+* Bio
+* Website optional
+* öffentliche Posts
+* Reels
+* Challenges
+* Follow Button
+* keine prominent öffentliche Followerzahl
+* optional “Verified FoodLoop Creator”
+* private Analytics nur für Account-Inhaber
+
+---
+
+## 21. Direct Messages optional vorbereiten
+
+DMs sind optional, aber strukturell vorzubereiten.
+
+Regeln:
+
+* normale Nutzer können nur Freunden schreiben
+* verifizierte Accounts können Message Requests erlauben
+* Nutzer können DMs deaktivieren
+* blockieren und melden möglich
+* keine offenen Spam-DMs
+
+MVP:
+Falls DMs zu aufwendig sind, baue mindestens:
+
+* Datenmodell
+* UI-Einstieg
+* “Coming soon”-Status
+* Privacy-Regeln
+
+---
+
+## 22. Notifications
+
+Baue Notifications:
+
+* neue Freundesanfrage
+* Freundesanfrage angenommen
+* Reaction
+* Kommentar
+* Challenge Einladung
+* Challenge Fortschritt
+* Creator Bewerbung Update
+* gespeicherter Beitrag optional
+* FoodLoop Official Challenge
+* Admin Review Ergebnis
+
+Keine manipulativen Push-Nachrichten.
+Keine Suchtmechaniken.
+Keine künstliche Dringlichkeit.
+
+---
+
+## 23. Safety, Moderation und Health Claims
+
+Trust & Safety muss von Anfang an eingebaut werden.
+
+Meldegründe:
+
+* gefährliche Gesundheitsratschläge
+* Essstörungsförderung
+* extreme Diäten
+* medizinische Heilversprechen
+* Belästigung
+* Hassrede
+* Nacktheit / Sexual Content
+* Spam
+* Fake Account
+* Betrug
+* gefährliches Training
+* Selbstverletzung
+* Doping / Steroide
+* Sonstiges
+
+Health-Content-Regeln:
+
+* keine Heilversprechen
+* keine medizinischen Diagnosen
+* keine gefährlichen Diätversprechen
+* keine extremen Körperideale pushen
+* keine Dopingverherrlichung
+* keine toxischen Vorher-Nachher-Vergleiche priorisieren
+* bei sensiblen Themen Disclaimer anzeigen
+
+Disclaimer:
+
+“FoodLoop content is for wellness and education only and does not replace professional medical advice.”
+
+Moderation:
+
+* Reports speichern
+* Admin Review Queue
+* Content aus Feed entfernen
+* Account verwarnen
+* Account sperren
+* öffentliche Postingrechte entziehen
+* Verification entfernen
+
+---
+
+## 24. Datenmodell
+
+Erstelle folgende Tabellen / Collections:
+
+users:
+
+* id
+* name
+* username
+* email
+* profileImage
+* bio
+* accountType
+* isVerified
+* verificationStatus
+* publicPostingEnabled
+* createdAt
+* updatedAt
+
+connect_profiles:
+
+* id
+* userId
+* bio
+* profileImage
+* pillarInterests
+* privacyLevel
+* allowFriendRequests
+* allowMessageRequests
+* showScoreSharesToFriends
+* createdAt
+* updatedAt
+
+friendships:
+
+* id
+* requesterId
+* receiverId
+* status: pending / accepted / rejected / blocked
+* createdAt
+* updatedAt
+
+follows:
+
+* id
+* followerId
+* followingId
+* createdAt
+
+posts:
+
+* id
+* userId
+* type
+* caption
+* mediaUrls
+* pillarTag
+* visibility: friends / selected_friends / private / public / followers
+* challengeId optional
+* relatedScoreType optional
+* healthDisclaimerRequired
+* createdAt
+* updatedAt
+
+post_visibility_users:
+
+* id
+* postId
+* userId
+
+reactions:
+
+* id
+* postId
+* userId
+* reactionType
+* createdAt
+
+comments:
+
+* id
+* postId
+* userId
+* comment
+* parentCommentId optional
+* createdAt
+* updatedAt
+* deletedAt optional
+
+stories:
+
+* id
+* userId
+* mediaUrl
+* caption
+* pillarTag
+* visibility
+* expiresAt
+* createdAt
+
+reels:
+
+* id
+* userId
+* videoUrl
+* caption
+* pillarTag
+* visibility
+* duration
+* createdAt
+
+saved_posts:
+
+* id
+* userId
+* postId
+* createdAt
+
+challenges:
+
+* id
+* creatorId
+* title
+* description
+* pillar
+* type
+* visibility
+* startDate
+* endDate
+* createdAt
+
+challenge_members:
+
+* id
+* challengeId
+* userId
+* status
+* progress
+* joinedAt
+
+verification_applications:
+
+* id
+* userId
+* accountType
+* organizationName
+* website
+* socialLinks
+* qualification
+* reason
+* topics
+* documents
+* status
+* adminNotes
+* submittedAt
+* reviewedAt
+* reviewedBy
+
+reports:
+
+* id
+* reporterId
+* targetType
+* targetId
+* reason
+* description
+* status
+* createdAt
+* reviewedAt
+
+feed_events:
+
+* id
+* userId
+* postId
+* eventType
+* dwellTime
+* createdAt
+
+algorithm_scores:
+
+* id
+* userId
+* postId
+* relationshipScore
+* relevanceScore
+* qualityScore
+* freshnessScore
+* diversityBoost
+* safetyPenalty
+* coreEngineRelevance
+* finalScore
+* createdAt
+
+connect_notifications:
+
+* id
+* userId
+* type
+* actorId
+* targetType
+* targetId
+* read
+* createdAt
+
+---
+
+## 25. Backend Services
+
+Baue folgende Services:
+
+connectService:
+
+* createPost
+* updatePost
+* deletePost
+* getFeed
+* getFriendsFeed
+* getForYouFeed
+* getCreatorFeed
+* getUserProfile
+* getOwnProfile
+* savePost
+* reactToPost
+* commentOnPost
+
+friendService:
+
+* searchUserByUsername
+* sendFriendRequest
+* acceptFriendRequest
+* rejectFriendRequest
+* removeFriend
+* blockUser
+* listOwnFriends
+* listRequests
+
+verificationService:
+
+* submitApplication
+* getApplicationStatus
+* adminReviewApplication
+* approveVerification
+* rejectVerification
+* requestMoreInfo
+* revokeVerification
+
+feedAlgorithmService:
+
+* calculateRelationshipScore
+* calculateRelevanceScore
+* calculateQualityScore
+* calculateFreshnessScore
+* calculateDiversityBoost
+* calculateSafetyPenalty
+* calculateCoreEngineRelevance
+* rankFeed
+
+challengeService:
+
+* createChallenge
+* joinChallenge
+* inviteFriendsToChallenge
+* updateChallengeProgress
+* getChallengeFeed
+* leaveChallenge
+
+moderationService:
+
+* reportContent
+* reviewReport
+* removeContent
+* suspendAccount
+* restrictPublicPosting
+* removeVerification
+
+coreEngineConnectService:
+
+* getUserPillarContext
+* getRecommendedContentCategories
+* adjustFeedByBiologicalScore
+* adjustFeedByRecoveryState
+* adjustFeedByMindState
+* adjustFeedByFuelState
+* adjustFeedByMoveState
+* suggestChallengeFromDailyLoop
+* suggestShareableMoment
+
+notificationService:
+
+* createNotification
+* listNotifications
+* markAsRead
+
+---
+
+## 26. Frontend Screens
+
+Baue folgende Screens:
+
+### Connect Entry Card auf Today
+
+* kompakte Karte
+* 2–3 relevante Connect-Impulse
+* CTA “Open Connect”
+* Verbindung zur heutigen Core-Engine-Empfehlung
+
+### Connect Home
+
+* Story-Leiste
+* Tabs: Friends, For You, Creators, Challenges
+* Feed Cards
+* Floating Create Button
+* Search / Add Friends
+* Notifications
+
+### Friends Feed
+
+* nur Inhalte von Freunden
+* private Stories
+* private Posts
+* private Challenges
+* Daily Loop Shares
+
+### For You Feed
+
+* personalisiert über Algorithmus
+* Freunde + verifizierte Inhalte
+* Core Engine Kontext
+* keine fremden normalen Nutzer
+
+### Creators Feed
+
+* nur verifizierte Accounts
+* öffentliche Inhalte
+* Filter nach Fuel / Move / Recover / Mind / Full Loop
+
+### Challenges
+
+* aktive Challenges
+* empfohlene Challenges
+* private Freundes-Challenges
+* Creator Challenges
+* FoodLoop Official Challenges
+
+### Add Friends
+
+* Suche über @username
+* User Card
+* Add Friend
+* Request Sent
+* Friends
+* Block
+
+### Friend Requests
+
+* erhaltene Anfragen
+* gesendete Anfragen
+* annehmen / ablehnen
+
+### Create Post
+
+* Share-Typ
+* Medium
+* Caption
+* Pillar Tag
+* Sichtbarkeit
+* Preview
+* Publish
+
+### Connect Profile
+
+* eigenes Profil
+* fremdes Profil
+* verifiziertes Profil
+* keine öffentlichen Zahlen
+
+### Verification Application
+
+* Bewerbungsformular
+* Statusanzeige
+* Nachweise
+* Submit
+
+### Admin Connect Dashboard
+
+* Bewerbungen
+* Reports
+* verifizierte Accounts
+* Content Moderation
+* Public Posting Rights
+
+### Connect Settings
+
+* Privacy
+* Friend Requests
+* Score Sharing
+* DMs optional
+* Blocked Users
+* Report History optional
+
+---
+
+## 27. Sichtbarkeitslogik im Backend
+
+Implementiere harte Regeln:
+
+Normale Nutzer:
+
+* `visibility: public` ist verboten
+* `visibility: followers` ist verboten, außer Creator/Verified
+* dürfen Friends only posten
+* dürfen Selected friends posten
+* dürfen Private posten
+* ihre Inhalte dürfen nie im öffentlichen Creator Feed erscheinen
+* ihre Inhalte dürfen nie fremden Nutzern angezeigt werden, wenn keine Freundschaft oder Freigabe besteht
+
+Verifizierte Nutzer:
+
+* dürfen öffentlich posten, wenn `publicPostingEnabled === true`
+* dürfen Creator Feed bedienen
+* dürfen öffentliche Reels posten
+* dürfen öffentliche Challenges erstellen
+* dürfen auch private/friends-only Inhalte posten
+
+Admin:
+
+* kann Verification vergeben
+* kann publicPostingEnabled setzen
+* kann publicPostingEnabled entziehen
+* kann Verification entfernen
+* kann Inhalte entfernen
+
+---
+
+## 28. Algorithmus im Detail
+
+Implementiere eine erste Version des Algorithmus im Code.
+
+Für jeden möglichen Feed-Post:
+
+### 1. Sichtbarkeit prüfen
+
+* Ist Post public und Ersteller verifiziert?
+* Ist User mit Post-Ersteller befreundet?
+* Folgt User dem verifizierten Account?
+* Ist Post selected friends und User enthalten?
+* Ist Post private? Dann nur Ersteller.
+* Ist der Ersteller blockiert? Dann ausschließen.
+
+### 2. Relationship Score
+
+* Freundschaft: +40
+* gegenseitige Interaktion: +20
+* gemeinsame Challenge: +15
+* häufige Kommentare/Reactions: +15
+* ähnliche Ziele/Pillars: +10
+
+### 3. Relevance Score
+
+* passt zum aktuellen Ziel: +25
+* passt zum schwächsten Pillar: +20
+* passt zum Biological Score Zustand: +20
+* passt zur verfügbaren Zeit: +10
+* passt zu aktueller Challenge: +15
+* passt zu Interessen: +10
+
+### 4. Core Engine Relevance
+
+* passt zum Main Limiter: +25
+* passt zur Main Opportunity: +20
+* unterstützt heutige Action: +20
+* passt zu Recovery State: +15
+* passt zu Stress State: +15
+* vermeidet Überlastung: +10
+
+### 5. Quality Score
+
+* verifiziert: +20
+* FoodLoop Official: +25
+* gespeichert von ähnlichen Nutzern: +15
+* positive Reactions: +10
+* hilfreiche Caption: +10
+* geringe Report-Rate: +20
+
+### 6. Freshness Score
+
+* jünger als 2 Stunden: +20
+* heute: +15
+* diese Woche: +5
+* älter: 0
+
+### 7. Diversity Boost
+
+* Pillar zuletzt wenig gesehen: +10
+* neuer Creator: +5
+* neuer Content-Type: +5
+* Freunde/Creator Balance: +5
+
+### 8. Safety Penalty
+
+* gemeldet: -30
+* Health Claim Risiko: -20
+* extreme Körperfokussierung: -20
+* Clickbait: -15
+* blockierter Nutzer: ausschließen
+* gefährliche Diät: ausschließen oder stark downranken
+* medizinisches Heilversprechen: ausschließen oder Review
+
+Final Score:
+
+feedScore =
+relationshipScore * 0.25
+
+* relevanceScore * 0.20
+* coreEngineRelevance * 0.25
+* qualityScore * 0.15
+* freshnessScore * 0.10
+* diversityBoost * 0.05
+
+- safetyPenalty
+
+Wichtig:
+Die Core Engine Relevance muss ein echter Ranking-Faktor sein. Connect ist Teil von FoodLoop, nicht nur ein Social Feed.
+
+---
+
+## 29. Keine öffentlichen Followerzahlen
+
+Implementiere diese Regel konsequent.
+
+Niemals öffentlich anzeigen:
+
+* Anzahl Freunde
+* Anzahl Follower
+* Anzahl Following
+* Gesamtlikes
+* Gesamtreichweite
+* öffentliche Popularitätsstatistiken
+
+Nur der Nutzer selbst sieht im privaten Bereich:
+
+* eigene Freundeanzahl
+* eigene Followerzahl, falls Creator
+* eigene Reichweite
+* eigene Post-Insights
+* offene Anfragen
+* Bewerbungsstatus
+
+Im öffentlichen Profil erscheinen nur:
+
+* Name
+* @username
+* Bio
+* Profilbild
+* Badge
+* Kategorie bei Creators
+* Add Friend / Follow Button
+* sichtbares Content Grid
+* gemeinsame Freunde optional
+
+---
+
+## 30. FoodLoop Tonalität
+
+Die Texte sollen einfach, motivierend und hochwertig sein.
+
+Beispiele:
+
+* “Share your progress with friends.”
+* “Your post is visible to friends only.”
+* “Public sharing is reserved for verified FoodLoop creators.”
+* “Apply to become a verified creator.”
+* “No follower pressure. Just real progress.”
+* “Connect is built around health, trust and accountability.”
+* “Your community should support your loop, not distract from it.”
+* “This fits your recovery focus today.”
+* “Your friends are staying consistent today.”
+* “A verified expert shared something that matches your loop.”
+
+---
+
+## 31. MVP-Priorität
+
+Baue zuerst:
+
+1. Connect Entry Card auf Today
+2. Connect Home
+3. Friends Feed
+4. Freunde per @username
+5. Freundesanfragen
+6. private Posts nur für Freunde
+7. Create Post
+8. normale Profile ohne öffentliche Zahlen
+9. verifizierte Accounts
+10. Bewerbung über Connect Dashboard
+11. Admin Review Dashboard
+12. öffentlicher Creator Feed
+13. Basic Algorithmus mit Sichtbarkeitslogik
+14. Challenges Basic
+15. Reports / Moderation Basic
+16. Core Engine Kontext als Feed-Faktor
+
+Danach:
+
+1. Stories
+2. Reels
+3. DMs
+4. Advanced Algorithmus
+5. Creator Analytics
+6. Advanced Core Engine Feed-Personalisierung
+7. Advanced Challenges
+8. Digital Twin Share
+
+---
+
+## 32. Ergebnis
+
+Am Ende soll FoodLoop Connect nicht wie ein separates Social Network wirken, sondern wie ein sinnvoll integrierter Community-Layer der FoodLoop App.
+
+Connect muss:
+
+* über Today, Pillars, Profil und Floating Action Button erreichbar sein
+* die bestehende Navigation nicht überladen
+* normale Nutzer nur mit Freunden teilen lassen
+* Freunde über @username hinzufügen
+* öffentliche Posts nur für verifizierte Accounts erlauben
+* Bewerbungen über das Connect Dashboard abwickeln
+* Admin Review ermöglichen
+* keine öffentlichen Freundes- oder Followerzahlen anzeigen
+* Health-first Algorithmus nutzen
+* mit Biological Score, Pillar Scores und Core Engine verbunden sein
+* Challenges, Posts, Stories und später Reels unterstützen
+* hochwertige Creator-Inhalte ermöglichen
+* Datenschutz, Safety und Health Claims ernst nehmen
+* im Design exakt dem Referenzfoto folgen, aber im FoodLoop Premium-Stil bleiben
+
+Baue FoodLoop Connect so, dass der Nutzer sofort versteht:
+
+“Connect ist nicht noch ein Social Feed. Connect ist mein privater Gesundheitskreis innerhalb von FoodLoop — mit Freunden, geprüften Experten und Inspiration, die zu meinem heutigen Körperzustand passt.”
