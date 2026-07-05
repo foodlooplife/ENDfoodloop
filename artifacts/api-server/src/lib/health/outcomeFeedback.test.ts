@@ -151,6 +151,7 @@ import {
   getOrCreateOutcomeFeedback,
   submitOutcomeFeedback,
   computeAndStoreOutcomeDelta,
+  sweepPendingOutcomeDeltas,
 } from "./outcomeFeedback";
 
 const USER = "user-1";
@@ -290,6 +291,58 @@ describe("computeAndStoreOutcomeDelta", () => {
     const result = await computeAndStoreOutcomeDelta(USER, "rec-2");
     expect(result).not.toBeNull();
     expect(result?.outcomeDelta).toBeLessThan(0);
+  });
+});
+
+describe("sweepPendingOutcomeDeltas", () => {
+  it("backfills outcome_delta for every tracked rec whose day t+1 has landed", async () => {
+    seed("recommendations", [
+      recommendationRow("rec-hrv", "2026-06-05", "recovery_protocol", "hrv"),
+      recommendationRow("rec-load", "2026-06-05", "plan_adjustment", "load_balance"),
+      recommendationRow("rec-fuel", "2026-06-05", "fuel_protocol", "protein"), // untracked kind
+    ]);
+    seed("daily_health_summary", [
+      summaryRow("2026-06-03", { avgHrv: 50, trainingLoad: 60 }),
+      summaryRow("2026-06-04", { avgHrv: 50, trainingLoad: 60 }),
+      summaryRow("2026-06-05", { avgHrv: 50, trainingLoad: 60 }), // day t
+      summaryRow("2026-06-06", { avgHrv: 65, trainingLoad: 100 }), // day t+1
+    ]);
+
+    const computed = await sweepPendingOutcomeDeltas(USER);
+    expect(computed).toBe(2); // only the two tracked recommendations
+
+    const hrv = await getOrCreateOutcomeFeedback(USER, "rec-hrv");
+    expect(hrv?.outcomeDelta).toBeGreaterThan(0);
+    const load = await getOrCreateOutcomeFeedback(USER, "rec-load");
+    expect(load?.outcomeDelta).toBeLessThan(0);
+  });
+
+  it("does not recompute recommendations that already have an outcome_delta", async () => {
+    seed("recommendations", [
+      recommendationRow("rec-hrv", "2026-06-05", "recovery_protocol", "hrv"),
+    ]);
+    seed("daily_health_summary", [
+      summaryRow("2026-06-04", { avgHrv: 50 }),
+      summaryRow("2026-06-05", { avgHrv: 50 }),
+      summaryRow("2026-06-06", { avgHrv: 65 }),
+    ]);
+
+    const first = await sweepPendingOutcomeDeltas(USER);
+    expect(first).toBe(1);
+    // Second sweep is a no-op: the delta already exists.
+    const second = await sweepPendingOutcomeDeltas(USER);
+    expect(second).toBe(0);
+  });
+
+  it("is a no-op while day t+1 is still missing", async () => {
+    seed("recommendations", [
+      recommendationRow("rec-hrv", "2026-06-05", "recovery_protocol", "hrv"),
+    ]);
+    seed("daily_health_summary", [
+      summaryRow("2026-06-04", { avgHrv: 50 }),
+      summaryRow("2026-06-05", { avgHrv: 50 }), // no t+1 yet
+    ]);
+    expect(await sweepPendingOutcomeDeltas(USER)).toBe(0);
   });
 });
 

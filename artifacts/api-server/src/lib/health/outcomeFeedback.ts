@@ -5,10 +5,12 @@ import {
   outcomeFeedbackTable,
   recommendationsTable,
   type OutcomeFeedback,
+  type Recommendation,
 } from "@workspace/db";
 import {
   isOutcomeTrackedKind,
   computeOutcomeDelta,
+  type DayMetrics,
 } from "@workspace/score-engine";
 import { summaryToDayMetrics } from "./score";
 
@@ -16,6 +18,74 @@ import { summaryToDayMetrics } from "./score";
 interface RecommendationDetailsJson {
   kind?: string;
   metricKey?: string | null;
+}
+
+/** True for a recommendation whose kind + metricKey are outcome-delta eligible. */
+function isTrackedRecommendation(rec: {
+  inputMetricsJson: unknown;
+}): boolean {
+  const details = (rec.inputMetricsJson ?? null) as RecommendationDetailsJson | null;
+  return Boolean(details?.metricKey && details?.kind && isOutcomeTrackedKind(details.kind));
+}
+
+/**
+ * Compute + upsert the outcome_delta for one recommendation against a
+ * pre-loaded, date-ordered DayMetrics window. Returns null (no-op) when the
+ * recommendation isn't outcome-tracked, its day t isn't in the window, or day
+ * t+1 hasn't landed yet. Shared by the single-recommendation trigger and the
+ * on-ingest sweep so both use the exact same baseline convention.
+ */
+async function persistOutcomeDelta(
+  userId: string,
+  rec: Pick<Recommendation, "id" | "date" | "inputMetricsJson">,
+  days: DayMetrics[],
+): Promise<OutcomeFeedback | null> {
+  const details = (rec.inputMetricsJson ?? null) as RecommendationDetailsJson | null;
+  const kind = details?.kind;
+  const metricKey = details?.metricKey;
+  if (!metricKey || !kind || !isOutcomeTrackedKind(kind)) return null;
+
+  const tIdx = days.findIndex((d) => d.date === rec.date);
+  if (tIdx < 0) return null;
+  const nextDay = days[tIdx + 1];
+  if (!nextDay) return null; // day t+1 hasn't landed yet
+
+  // Same baseline window the engine used to score day t: prior days only.
+  const baselineHistory = days.slice(0, tIdx);
+  const result = computeOutcomeDelta(metricKey, baselineHistory, nextDay);
+  if (!result) return null;
+
+  const [saved] = await db
+    .insert(outcomeFeedbackTable)
+    .values({
+      userId,
+      recommendationId: rec.id,
+      date: rec.date,
+      biometricMetricKey: result.metricKey,
+      biometricDelta: result.actualValue - result.expectedBaseline,
+      outcomeDelta: result.delta,
+    })
+    .onConflictDoUpdate({
+      target: outcomeFeedbackTable.recommendationId,
+      set: {
+        biometricMetricKey: result.metricKey,
+        biometricDelta: result.actualValue - result.expectedBaseline,
+        outcomeDelta: result.delta,
+        updatedAt: new Date(),
+      },
+    })
+    .returning();
+  return saved ?? null;
+}
+
+/** Load a user's date-ordered DayMetrics window from stored daily summaries. */
+async function loadDayMetrics(userId: string): Promise<DayMetrics[]> {
+  const summaries = await db
+    .select()
+    .from(dailyHealthSummaryTable)
+    .where(eq(dailyHealthSummaryTable.userId, userId))
+    .orderBy(dailyHealthSummaryTable.date);
+  return summaries.map(summaryToDayMetrics);
 }
 
 /**
@@ -43,50 +113,55 @@ export async function computeAndStoreOutcomeDelta(
     .limit(1);
   if (!rec) return null;
 
-  const details = (rec.inputMetricsJson ?? null) as RecommendationDetailsJson | null;
-  const kind = details?.kind;
-  const metricKey = details?.metricKey;
-  if (!metricKey || !kind || !isOutcomeTrackedKind(kind)) return null;
+  const days = await loadDayMetrics(userId);
+  if (!days.length) return null;
 
-  const summaries = await db
+  return persistOutcomeDelta(userId, rec, days);
+}
+
+/**
+ * On-ingest sweep — after new daily_health_summary data lands, backfill
+ * outcome_delta for every outcome-tracked recommendation whose day t+1 is now
+ * available and that doesn't already have a computed delta. This closes the
+ * gap where a recommendation the user never revisits would otherwise keep a
+ * null outcome_delta forever.
+ *
+ * Idempotent and cheap to re-run: recommendations that already have an
+ * outcome_delta are skipped (no duplicate computation), and days without a
+ * landed t+1 remain no-ops until their next-day summary arrives. Returns the
+ * number of recommendations for which a delta was freshly computed/stored.
+ */
+export async function sweepPendingOutcomeDeltas(userId: string): Promise<number> {
+  const recs = await db
     .select()
-    .from(dailyHealthSummaryTable)
-    .where(eq(dailyHealthSummaryTable.userId, userId))
-    .orderBy(dailyHealthSummaryTable.date);
-  if (!summaries.length) return null;
+    .from(recommendationsTable)
+    .where(eq(recommendationsTable.userId, userId));
 
-  const days = summaries.map(summaryToDayMetrics);
-  const tIdx = days.findIndex((d) => d.date === rec.date);
-  if (tIdx < 0) return null;
-  const nextDay = days[tIdx + 1];
-  if (!nextDay) return null; // day t+1 hasn't landed yet
+  const tracked = recs.filter(isTrackedRecommendation);
+  if (!tracked.length) return 0;
 
-  // Same baseline window the engine used to score day t: prior days only.
-  const baselineHistory = days.slice(0, tIdx);
-  const result = computeOutcomeDelta(metricKey, baselineHistory, nextDay);
-  if (!result) return null;
+  // Skip recommendations that already carry a computed outcome_delta so the
+  // sweep never recomputes an existing result.
+  const existing = await db
+    .select()
+    .from(outcomeFeedbackTable)
+    .where(eq(outcomeFeedbackTable.userId, userId));
+  const alreadyComputed = new Set(
+    existing.filter((f) => f.outcomeDelta != null).map((f) => f.recommendationId),
+  );
 
-  const [saved] = await db
-    .insert(outcomeFeedbackTable)
-    .values({
-      userId,
-      recommendationId,
-      date: rec.date,
-      biometricMetricKey: result.metricKey,
-      biometricDelta: result.actualValue - result.expectedBaseline,
-      outcomeDelta: result.delta,
-    })
-    .onConflictDoUpdate({
-      target: outcomeFeedbackTable.recommendationId,
-      set: {
-        biometricMetricKey: result.metricKey,
-        biometricDelta: result.actualValue - result.expectedBaseline,
-        outcomeDelta: result.delta,
-        updatedAt: new Date(),
-      },
-    })
-    .returning();
-  return saved ?? null;
+  const pending = tracked.filter((r) => !alreadyComputed.has(r.id));
+  if (!pending.length) return 0;
+
+  const days = await loadDayMetrics(userId);
+  if (!days.length) return 0;
+
+  let computed = 0;
+  for (const rec of pending) {
+    const saved = await persistOutcomeDelta(userId, rec, days);
+    if (saved?.outcomeDelta != null) computed += 1;
+  }
+  return computed;
 }
 
 /**

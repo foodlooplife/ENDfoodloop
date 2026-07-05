@@ -30,6 +30,7 @@ import { requireConsent } from "../lib/consent";
 import { writeAudit } from "../lib/audit";
 import { normalizeSamples, aggregateDay, sampleDate, type RawSample } from "../lib/health/normalize";
 import { recomputeScoresForUser } from "../lib/health/score";
+import { sweepPendingOutcomeDeltas } from "../lib/health/outcomeFeedback";
 
 const router: IRouter = Router();
 
@@ -378,6 +379,15 @@ router.post("/import", requireConsent("health_metrics"), async (req, res) => {
     ? await recomputeScoresForUser(userId, affected)
     : [];
 
+  // 4b. Backfill outcome_delta for any tracked recommendation whose day t+1
+  //     just landed — never blocks the import response if it fails.
+  if (affected.length) {
+    await sweepPendingOutcomeDeltas(userId).catch((err) => {
+      req.log.warn({ err }, "outcome-delta sweep failed after health import");
+      return 0;
+    });
+  }
+
   // 5. Clear the pending-provider-switch flag for ALL of the user's connections
   //    now that real data has arrived. This handles the common switch pattern
   //    where Provider A was disconnected (flag set on A) and Provider B is now
@@ -423,6 +433,13 @@ router.post("/sync", requireConsent("wearable_sync"), async (req, res) => {
     await aggregateDate(userId, s.date);
   }
   const scores = await recomputeScoresForUser(userId);
+
+  // Backfill outcome_delta for tracked recommendations whose day t+1 is now
+  // present after re-aggregation — never blocks the sync response if it fails.
+  await sweepPendingOutcomeDeltas(userId).catch((err) => {
+    req.log.warn({ err }, "outcome-delta sweep failed after health sync");
+    return 0;
+  });
 
   // Stamp lastSyncAt on the affected connections and clear the
   // pending-provider-switch flag — a successful sync means data is present.
@@ -686,6 +703,13 @@ router.post("/lab/entries", requireConsent("clinical_data"), async (req, res) =>
   }
   await aggregateDate(userId, body.date);
   await recomputeScoresForUser(userId, [body.date]).catch(() => {});
+
+  // Manual lab entries also land daily_health_summary data, so backfill
+  // outcome_delta for any tracked recommendation whose day t+1 is now present.
+  await sweepPendingOutcomeDeltas(userId).catch((err) => {
+    req.log.warn({ err }, "outcome-delta sweep failed after lab entry");
+    return 0;
+  });
 
   await writeAudit(userId, "lab_entry_added", body.metricKey, {
     value: body.value,

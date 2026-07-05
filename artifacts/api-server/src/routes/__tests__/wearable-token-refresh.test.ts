@@ -66,6 +66,8 @@ const { db, tables, resetStores, seed, all, writeAuditMock } = vi.hoisted(() => 
     healthMetricsTable: "health_metrics",
     healthConnectionsTable: "health_connections",
     dailyHealthSummaryTable: "daily_health_summary",
+    recommendationsTable: "recommendations",
+    outcomeFeedbackTable: "outcome_feedback",
   };
   const tables: Record<string, ReturnType<typeof makeTable>> = {};
   for (const k of Object.keys(tableNames)) tables[k] = makeTable(tableNames[k]);
@@ -215,6 +217,8 @@ vi.mock("@workspace/db", () => ({
   healthMetricsTable: tables.healthMetricsTable,
   healthConnectionsTable: tables.healthConnectionsTable,
   dailyHealthSummaryTable: tables.dailyHealthSummaryTable,
+  recommendationsTable: tables.recommendationsTable,
+  outcomeFeedbackTable: tables.outcomeFeedbackTable,
 }));
 
 vi.mock("drizzle-orm", () => ({

@@ -24,6 +24,7 @@ import { writeAudit } from "../lib/audit";
 import { logger } from "../lib/logger";
 import { normalizeSamples, aggregateDay as aggregateDayFn } from "../lib/health/normalize";
 import { recomputeScoresForUser } from "../lib/health/score";
+import { sweepPendingOutcomeDeltas } from "../lib/health/outcomeFeedback";
 import { generateDemoSamples, isWearableProvider, wearableDisplayName } from "../lib/health/wearable/demo";
 import { encryptToken, decryptToken } from "../lib/health/wearable/tokenEncryption";
 import {
@@ -252,6 +253,15 @@ async function runImportPipeline(
 
   // Recompute scores
   const scores = affected.length ? await recomputeScoresForUser(userId, affected) : [];
+
+  // Backfill outcome_delta for tracked recommendations whose day t+1 just
+  // landed via this provider sync — never blocks the pipeline if it fails.
+  if (affected.length) {
+    await sweepPendingOutcomeDeltas(userId).catch((err) => {
+      logger.warn({ err }, "outcome-delta sweep failed after wearable import");
+      return 0;
+    });
+  }
 
   // Clear pending-provider-switch for ALL the user's connections so that the
   // common switch flow (disconnect A → connect/import B) exits the migration
