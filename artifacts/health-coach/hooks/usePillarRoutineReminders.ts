@@ -6,6 +6,7 @@ import { defaultReminderTimeForRoutine } from "@/lib/pillarRoutine";
 import {
   buildRoutineRemindersKey,
   isRoutineDoneToday,
+  ONE_SHOT_REMINDER_WINDOW_DAYS,
   planRoutineReminder,
   type PillarReminderEntry,
 } from "@/lib/routineReminderUtils";
@@ -16,6 +17,15 @@ const REMINDER_PILLARS: PillarKey[] = ["recover", "move", "fuel", "mind"];
 /** One notification identifier per pillar — max. one reminder per day per pillar. */
 function reminderIdentifier(pillar: PillarKey): string {
   return `foodloop_routine_${pillar}`;
+}
+
+/**
+ * One identifier per pillar per day-offset in the one-shot window, used once
+ * today's routine is done to keep firing on the following days even if the
+ * app is never reopened to restore the repeating trigger.
+ */
+function oneShotIdentifier(pillar: PillarKey, dayOffset: number): string {
+  return `foodloop_routine_${pillar}_d${dayOffset}`;
 }
 
 /** Legacy Fuel-only identifier (pre per-pillar reminders) — always cancelled. */
@@ -33,12 +43,16 @@ const LEGACY_FUEL_REMINDER_ID = "foodloop_fuel_routine";
  *    a stable per-pillar identifier)
  *  - when every step of today's routine is already decided (done or skipped),
  *    today's instance is suppressed: the repeating trigger is replaced with a
- *    one-shot for tomorrow at the same time. On the next app activity after
- *    the day rolls over (`todayDate` changes) the repeating schedule returns.
+ *    whole window of one-shots (`ONE_SHOT_REMINDER_WINDOW_DAYS` days, one
+ *    fixed identifier per day-offset) at the same time, so the reminder keeps
+ *    firing daily even if the app is never reopened. On the next app activity
+ *    after the day rolls over (`todayDate` changes) the repeating schedule
+ *    returns and any leftover one-shots are re-cancelled.
  *
- * The whole flow is idempotent: each pillar reschedules under one identifier,
- * every reschedule cancels first, and a key ref prevents redundant work for
- * unchanged inputs.
+ * The whole flow is idempotent: each pillar reschedules under its fixed set
+ * of identifiers (repeating id + one id per one-shot day-offset), every
+ * reschedule cancels all of them first, and a key ref prevents redundant
+ * work for unchanged inputs.
  *
  * The notification payload carries `route: "/?openRoutine=<pillar>"` so the
  * deep-link handler in `_layout.tsx` lands on the Today tab and the Home
@@ -90,7 +104,16 @@ export function usePillarRoutineReminders(
 
       for (const p of perPillar) {
         const identifier = reminderIdentifier(p.pillar);
+        // Always cancel the repeating identifier AND every one-shot
+        // day-offset identifier in the window before scheduling anew — this
+        // is what keeps the whole scheme idempotent even though a
+        // "one-shot-series" plan spans several fixed identifiers.
         await Notifications.cancelScheduledNotificationAsync(identifier).catch(() => {});
+        for (let d = 1; d <= ONE_SHOT_REMINDER_WINDOW_DAYS; d++) {
+          await Notifications.cancelScheduledNotificationAsync(oneShotIdentifier(p.pillar, d)).catch(
+            () => {},
+          );
+        }
 
         const plan = planRoutineReminder(p);
         if (plan.kind === "none" || !p.routine) continue;
@@ -109,23 +132,27 @@ export function usePillarRoutineReminders(
           sound: true,
         };
 
-        if (plan.kind === "one-shot-tomorrow") {
-          // Routine already fully decided today — suppress today's instance by
-          // replacing the repeating trigger with a one-shot for tomorrow at
-          // the same time. The repeating schedule is restored on the next app
-          // activity after the day changes (the effect key includes todayDate).
-          const next = new Date();
-          next.setDate(next.getDate() + 1);
-          next.setHours(hour, minute, 0, 0);
+        if (plan.kind === "one-shot-series") {
+          // Routine already fully decided today — suppress today's instance
+          // and instead arm a standing one-shot for each of the next
+          // `plan.days` day-offsets under its own fixed identifier. Even if
+          // the app is never reopened, each day's one-shot still fires; once
+          // it *is* reopened, the effect re-plans from scratch (the key
+          // includes todayDate) and restores the repeating trigger.
+          for (const dayOffset of plan.days) {
+            const next = new Date();
+            next.setDate(next.getDate() + dayOffset);
+            next.setHours(hour, minute, 0, 0);
 
-          await Notifications.scheduleNotificationAsync({
-            identifier,
-            content,
-            trigger: {
-              type: Notifications.SchedulableTriggerInputTypes.DATE,
-              date: next,
-            },
-          }).catch(() => {});
+            await Notifications.scheduleNotificationAsync({
+              identifier: oneShotIdentifier(p.pillar, dayOffset),
+              content,
+              trigger: {
+                type: Notifications.SchedulableTriggerInputTypes.DATE,
+                date: next,
+              },
+            }).catch(() => {});
+          }
         } else {
           await Notifications.scheduleNotificationAsync({
             identifier,

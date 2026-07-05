@@ -9,6 +9,7 @@ import { test, describe } from "node:test";
 import {
   buildRoutineRemindersKey,
   isRoutineDoneToday,
+  ONE_SHOT_REMINDER_WINDOW_DAYS,
   planRoutineReminder,
   type PillarReminderEntry,
 } from "./routineReminderUtils";
@@ -111,9 +112,23 @@ describe("planRoutineReminder", () => {
     assert.deepEqual(plan, { kind: "repeating", hour: 8, minute: 15 });
   });
 
-  test("routine done today → one-shot for tomorrow, never a second instance today", () => {
+  test("routine done today → one-shot series for the next window of days, never a second instance today", () => {
     const plan = planRoutineReminder(makeEntry({ doneToday: true }));
-    assert.deepEqual(plan, { kind: "one-shot-tomorrow", hour: 8, minute: 15 });
+    assert.equal(plan.kind, "one-shot-series");
+    assert.deepEqual(plan, {
+      kind: "one-shot-series",
+      hour: 8,
+      minute: 15,
+      days: Array.from({ length: ONE_SHOT_REMINDER_WINDOW_DAYS }, (_, i) => i + 1),
+    });
+  });
+
+  test("one-shot series covers more than a single day, so a reminder still fires even if the app stays closed for days", () => {
+    const plan = planRoutineReminder(makeEntry({ doneToday: true }));
+    if (plan.kind !== "one-shot-series") throw new Error("expected one-shot-series");
+    assert.ok(plan.days.length > 1, "must schedule more than just tomorrow");
+    assert.deepEqual(plan.days, [...plan.days].sort((a, b) => a - b));
+    assert.equal(new Set(plan.days).size, plan.days.length, "day offsets must be unique");
   });
 
   test("inactive pillar (no consent / no opt-in) → nothing scheduled", () => {
@@ -139,7 +154,7 @@ describe("planRoutineReminder", () => {
     const routine = makeRoutine(["a", "b"]);
     // Yesterday evening: routine done → one-shot for tomorrow.
     const evening = planRoutineReminder(makeEntry({ routine, doneToday: true, time: "07:30" }));
-    assert.equal(evening.kind, "one-shot-tomorrow");
+    assert.equal(evening.kind, "one-shot-series");
     // Next day: progress no longer matches today → done flag is false again
     // → repeating trigger comes back.
     const progress = makeProgress(YESTERDAY, { a: "done", b: "done" });

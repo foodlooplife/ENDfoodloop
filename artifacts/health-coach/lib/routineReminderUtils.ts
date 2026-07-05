@@ -55,23 +55,40 @@ export function buildRoutineRemindersKey(
   );
 }
 
+/**
+ * How many upcoming days get a standing one-shot reminder once today's
+ * routine is fully handled. iOS never re-arms a repeating trigger on its
+ * own once it has been replaced by a one-shot, and the app-side "restore the
+ * repeating trigger" effect only runs on the next app activity — so a single
+ * one-shot for tomorrow goes silent forever if the app isn't opened for
+ * several days. Scheduling a whole window of one-shots up front keeps the
+ * reminder firing daily even while the app stays closed; the window is
+ * re-planned (and any leftovers re-cancelled) the next time the app *is*
+ * opened, so it self-heals rather than needing to be exactly right forever.
+ */
+export const ONE_SHOT_REMINDER_WINDOW_DAYS = 14;
+
 /** The scheduling decision derived from one pillar's reminder inputs. */
 export type RoutineReminderPlan =
   | { kind: "none" }
-  | { kind: "one-shot-tomorrow"; hour: number; minute: number }
+  | { kind: "one-shot-series"; hour: number; minute: number; days: number[] }
   | { kind: "repeating"; hour: number; minute: number };
 
 /**
  * Decide what should be scheduled for one pillar's routine reminder:
  *  - `none` when the pillar is inactive (no consent/opt-in, no routine with
  *    steps) or no time can be resolved
- *  - `one-shot-tomorrow` when today's routine is already fully handled —
- *    today's instance is suppressed, tomorrow still fires exactly once
+ *  - `one-shot-series` when today's routine is already fully handled —
+ *    today's instance is suppressed, and a one-shot fires exactly once on
+ *    each of the next `ONE_SHOT_REMINDER_WINDOW_DAYS` days (so the reminder
+ *    keeps coming back even if the app is never reopened to restore the
+ *    repeating trigger)
  *  - `repeating` otherwise (the normal daily trigger)
  *
- * The caller always cancels the pillar's existing scheduled notification
- * first and the one-shot / repeating instance share a single per-pillar
- * identifier, so the reminder can never fire twice for the same day.
+ * The caller always cancels the pillar's existing scheduled notifications
+ * first (the repeating identifier and every day-indexed one-shot identifier
+ * in the window) before scheduling the new plan under those same fixed
+ * identifiers, so the reminder can never fire twice for the same day.
  */
 export function planRoutineReminder(entry: PillarReminderEntry): RoutineReminderPlan {
   if (!entry.active || !entry.routine || entry.routine.steps.length === 0 || !entry.time) {
@@ -83,7 +100,8 @@ export function planRoutineReminder(entry: PillarReminderEntry): RoutineReminder
   const minute = parseInt(minuteStr ?? "0", 10);
 
   if (entry.doneToday) {
-    return { kind: "one-shot-tomorrow", hour, minute };
+    const days = Array.from({ length: ONE_SHOT_REMINDER_WINDOW_DAYS }, (_, i) => i + 1);
+    return { kind: "one-shot-series", hour, minute, days };
   }
   return { kind: "repeating", hour, minute };
 }
