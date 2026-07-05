@@ -12,6 +12,7 @@ import {
   useListPrivacyAudit,
   useListPrivacyConnections,
   useRevokeConsent,
+  type FhirBundle,
   type PrivacyExport,
 } from "@workspace/api-client-react";
 
@@ -53,6 +54,7 @@ export interface PrivacyCenter {
   toggleConsent: (id: string) => void;
   toggleSource: (id: string) => void;
   exportData: () => Promise<PrivacyExport | null>;
+  exportFhirData: () => Promise<FhirBundle | null>;
   deleteAccount: () => Promise<void>;
 }
 
@@ -116,6 +118,13 @@ export function usePrivacyCenter(): PrivacyCenter {
     return data;
   }, [enabled, invalidate]);
 
+  const exportFhirData = useCallback(async (): Promise<FhirBundle | null> => {
+    if (!enabled) return null;
+    const data = (await exportPrivacyData({ format: "fhir" })) as FhirBundle;
+    invalidate();
+    return data;
+  }, [enabled, invalidate]);
+
   const deleteAccount = useCallback(async (): Promise<void> => {
     if (!enabled) return;
     await deletePrivacyAccount();
@@ -152,6 +161,7 @@ export function usePrivacyCenter(): PrivacyCenter {
         // so the UI stays read-only for connections when signed in.
         toggleSource: () => {},
         exportData,
+        exportFhirData,
         deleteAccount,
       };
     }
@@ -178,6 +188,7 @@ export function usePrivacyCenter(): PrivacyCenter {
       toggleConsent: demo.toggleConsent,
       toggleSource: demo.toggleSource,
       exportData,
+      exportFhirData,
       deleteAccount,
     };
   }, [
@@ -190,6 +201,7 @@ export function usePrivacyCenter(): PrivacyCenter {
     auditQ.isLoading,
     serverToggleConsent,
     exportData,
+    exportFhirData,
     deleteAccount,
     demo.consents,
     demo.sources,

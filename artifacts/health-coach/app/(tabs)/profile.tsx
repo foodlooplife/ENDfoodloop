@@ -289,6 +289,7 @@ export default function ProfileScreen() {
     audit,
     toggleConsent,
     exportData,
+    exportFhirData,
     deleteAccount,
   } = usePrivacyCenter();
   const { settings: speechSettings, update: updateSpeechSettings } = useSpeechSettings();
@@ -451,6 +452,25 @@ export default function ProfileScreen() {
       Alert.alert("Export fehlgeschlagen", "Bitte versuche es später erneut.");
     }
   }, [exportData]);
+
+  const onExportFhir = React.useCallback(async () => {
+    try {
+      const data = await exportFhirData();
+      if (!data) {
+        Alert.alert(
+          "Export nicht verfügbar",
+          "Melde dich an, um deinen FHIR-Export für Ärzte & Partner zu erstellen.",
+        );
+        return;
+      }
+      await Share.share({
+        title: "FoodLoop FHIR-Export",
+        message: JSON.stringify(data, null, 2),
+      });
+    } catch {
+      Alert.alert("Export fehlgeschlagen", "Bitte versuche es später erneut.");
+    }
+  }, [exportFhirData]);
 
   const onDeleteAccount = React.useCallback(() => {
     Alert.alert(
@@ -1274,6 +1294,12 @@ export default function ProfileScreen() {
         <SectionLabel icon="sliders" title="Datenkontrolle" />
         <View style={{ gap: 10 }}>
           <ControlRow icon="download" label="Daten exportieren" color={c.ink} onPress={() => void onExport()} />
+          <ControlRow
+            icon="file-text"
+            label="FHIR-Export für Ärzte & Partner"
+            color={c.ink}
+            onPress={() => void onExportFhir()}
+          />
           <ControlRow icon="refresh-ccw" label="Demo zurücksetzen" color={c.ink} onPress={reseed} />
           <ControlRow icon="trash-2" label="Alle Daten löschen" color={c.red} onPress={onDeleteAccount} />
         </View>
