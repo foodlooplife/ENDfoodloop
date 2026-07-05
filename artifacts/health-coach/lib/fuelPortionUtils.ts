@@ -82,3 +82,34 @@ export function scaleMealPortion(base: MealPortionMacros, mult: number): MealPor
 export function formatPortionMult(mult: number): string {
   return `${mult.toString().replace(".", ",")}x`;
 }
+
+/**
+ * Parse a "150 g" / "80g" style portion-size string into grams.
+ * Returns null for non-gram units (e.g. "1 Stück", "2 EL", "½ Frucht") so
+ * callers know to fall back to multiplier-only input.
+ */
+export function parsePortionGrams(portion: string): number | null {
+  const m = portion.trim().match(/^(\d+(?:[.,]\d+)?)\s*g$/i);
+  if (!m) return null;
+  const grams = parseFloat(m[1].replace(",", "."));
+  return Number.isFinite(grams) && grams > 0 ? grams : null;
+}
+
+/**
+ * Resolve a free-text portion input into a clamped portion multiplier.
+ * When `baseGrams` is known, the input is interpreted as grams eaten
+ * (e.g. "130" for 130g of a 150g base portion → ~0.87x). When `baseGrams`
+ * is null (the base portion has no gram unit, e.g. "1 Stück"), the input
+ * is interpreted as a direct multiplier (e.g. "1.3" → 1.3x).
+ * Accepts German comma or dot as decimal separator.
+ * Returns null for empty, non-numeric, or non-positive input — callers
+ * should keep the previous multiplier in that case.
+ */
+export function resolvePortionInput(input: string, baseGrams: number | null): number | null {
+  const trimmed = input.trim().replace(",", ".");
+  if (!trimmed) return null;
+  const value = parseFloat(trimmed);
+  if (!Number.isFinite(value) || value <= 0) return null;
+  const mult = baseGrams && baseGrams > 0 ? value / baseGrams : value;
+  return clampPortionMult(mult);
+}

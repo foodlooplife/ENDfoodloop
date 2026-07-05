@@ -14,6 +14,8 @@ import {
   formatPortionMult,
   MAX_PORTION_MULT,
   MIN_PORTION_MULT,
+  parsePortionGrams,
+  resolvePortionInput,
   scaleMealPortion,
   scalePortionMacros,
   stepPortionMult,
@@ -94,6 +96,50 @@ describe("stepPortionMult", () => {
     assert.equal(stepPortionMult(2, 0.5), 2); // clamped at max
     assert.equal(stepPortionMult(1, -0.5), 0.5);
     assert.equal(stepPortionMult(0.5, -0.5), 0.5); // clamped at min
+  });
+});
+
+describe("parsePortionGrams", () => {
+  it("parses gram-unit portions", () => {
+    assert.equal(parsePortionGrams("150 g"), 150);
+    assert.equal(parsePortionGrams("80g"), 80);
+    assert.equal(parsePortionGrams("30 G"), 30);
+  });
+
+  it("returns null for non-gram units", () => {
+    assert.equal(parsePortionGrams("1 Stück"), null);
+    assert.equal(parsePortionGrams("2 EL"), null);
+    assert.equal(parsePortionGrams("½ Frucht"), null);
+    assert.equal(parsePortionGrams(""), null);
+  });
+});
+
+describe("resolvePortionInput", () => {
+  it("interprets input as grams when baseGrams is known", () => {
+    assert.equal(resolvePortionInput("130", 150), 130 / 150);
+    assert.equal(resolvePortionInput("150", 150), 1);
+  });
+
+  it("accepts German comma decimals", () => {
+    assert.equal(resolvePortionInput("1,5", null), 1.5);
+    assert.equal(resolvePortionInput("75,5", 150), 75.5 / 150);
+  });
+
+  it("interprets input as a direct multiplier when baseGrams is null", () => {
+    assert.equal(resolvePortionInput("1.3", null), 1.3);
+  });
+
+  it("clamps grams input outside the allowed multiplier range", () => {
+    assert.equal(resolvePortionInput("10", 150), MIN_PORTION_MULT); // 10/150 far below 0.5x
+    assert.equal(resolvePortionInput("600", 150), MAX_PORTION_MULT); // 600/150 = 4x, clamped to 2x
+  });
+
+  it("returns null for empty, non-numeric or non-positive input", () => {
+    assert.equal(resolvePortionInput("", 150), null);
+    assert.equal(resolvePortionInput("   ", null), null);
+    assert.equal(resolvePortionInput("abc", 150), null);
+    assert.equal(resolvePortionInput("0", 150), null);
+    assert.equal(resolvePortionInput("-5", null), null);
   });
 });
 

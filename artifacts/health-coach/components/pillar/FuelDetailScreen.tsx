@@ -54,7 +54,14 @@ import { buildPillarSharePayload } from "@/lib/shareStats";
 import { QUICK_LOG_DEBOUNCE_MS } from "@/lib/standardMealUtils";
 import { donateSiriActivity } from "@/lib/siriIntents";
 import { externalToFoodLog, photoToFoodLog, scaleExternalFood } from "@/lib/barcodeLog";
-import { formatPortionMult, scaleMealPortion, scalePortionMacros, stepPortionMult } from "@/lib/fuelPortionUtils";
+import {
+  formatPortionMult,
+  parsePortionGrams,
+  resolvePortionInput,
+  scaleMealPortion,
+  scalePortionMacros,
+  stepPortionMult,
+} from "@/lib/fuelPortionUtils";
 import {
   lookupBarcode,
   searchExternalFoods,
@@ -836,11 +843,15 @@ function MicroFoodSheet({ nutrient, onClose }: { nutrient: Micronutrient | null;
   const [loggedNames, setLoggedNames] = useState<string[]>([]);
   // Per-suggestion portion multiplier (0.5x steps, 0.5–2x), keyed by food name.
   const [servingsMap, setServingsMap] = useState<Record<string, number>>({});
+  // Free-text portion input (grams when the base portion has a gram unit,
+  // otherwise a direct multiplier), keyed by food name.
+  const [gramInputMap, setGramInputMap] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (nutrient) {
       setLoggedNames([]);
       setServingsMap({});
+      setGramInputMap({});
     }
   }, [nutrient]);
 
@@ -849,6 +860,19 @@ function MicroFoodSheet({ nutrient, onClose }: { nutrient: Micronutrient | null;
   const stepServings = (name: string, delta: number) => {
     tapFeedback();
     setServingsMap((m) => ({ ...m, [name]: stepPortionMult(m[name] ?? 1, delta) }));
+    setGramInputMap((m) => ({ ...m, [name]: "" }));
+  };
+
+  const applyGramInput = (s: MicroFoodSuggestion) => {
+    const raw = gramInputMap[s.name];
+    if (raw === undefined) return;
+    const baseGrams = parsePortionGrams(s.portion);
+    const resolved = resolvePortionInput(raw, baseGrams);
+    if (resolved === null) {
+      setGramInputMap((m) => ({ ...m, [s.name]: "" }));
+      return;
+    }
+    setServingsMap((m) => ({ ...m, [s.name]: resolved }));
   };
 
   const fmtMult = formatPortionMult;
@@ -939,6 +963,21 @@ function MicroFoodSheet({ nutrient, onClose }: { nutrient: Micronutrient | null;
                       >
                         <Feather name="plus" size={12} color={c.ink} />
                       </Pressable>
+                      <TextInput
+                        value={gramInputMap[s.name] ?? ""}
+                        onChangeText={(t) => setGramInputMap((m) => ({ ...m, [s.name]: t }))}
+                        onBlur={() => applyGramInput(s)}
+                        onSubmitEditing={() => applyGramInput(s)}
+                        keyboardType="decimal-pad"
+                        placeholder={parsePortionGrams(s.portion) !== null ? "g" : "x"}
+                        placeholderTextColor={c.tertiary}
+                        accessibilityLabel={
+                          parsePortionGrams(s.portion) !== null
+                            ? `Portion von ${s.name} in Gramm eingeben`
+                            : `Portion von ${s.name} als Multiplikator eingeben`
+                        }
+                        style={{ width: 40, height: 26, borderRadius: 8, borderWidth: 1, borderColor: c.border, paddingHorizontal: 4, fontSize: 12, color: c.ink, textAlign: "center" }}
+                      />
                     </View>
                   ) : null}
                   <Pressable
@@ -981,12 +1020,26 @@ function ManualMealSection() {
   // analog MicroFoodSheet) instead of logging 1 portion immediately.
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [mult, setMult] = useState(1);
+  // Free-text multiplier input (MEAL_LIBRARY meals have no gram unit, so this
+  // is always a direct multiplier, e.g. "1.3").
+  const [multInput, setMultInput] = useState("");
   const selected = MEAL_LIBRARY.find((m) => m.id === selectedId) ?? null;
   const fmtMult = formatPortionMult;
 
   const stepMult = (delta: number) => {
     tapFeedback();
     setMult((prev) => stepPortionMult(prev, delta));
+    setMultInput("");
+  };
+
+  const applyMultInput = () => {
+    if (!multInput) return;
+    const resolved = resolvePortionInput(multInput, null);
+    if (resolved === null) {
+      setMultInput("");
+      return;
+    }
+    setMult(resolved);
   };
 
   const handleLogSelected = () => {
@@ -1004,6 +1057,7 @@ function ManualMealSection() {
     });
     setSelectedId(null);
     setMult(1);
+    setMultInput("");
   };
 
   return (
@@ -1030,6 +1084,7 @@ function ManualMealSection() {
                 tapFeedback();
                 setSelectedId((prev) => (prev === m.id ? null : m.id));
                 setMult(1);
+                setMultInput("");
               }}
               accessibilityRole="button"
               accessibilityState={{ selected: isSelected }}
@@ -1081,6 +1136,17 @@ function ManualMealSection() {
             >
               <Feather name="plus" size={12} color={c.ink} />
             </Pressable>
+            <TextInput
+              value={multInput}
+              onChangeText={setMultInput}
+              onBlur={applyMultInput}
+              onSubmitEditing={applyMultInput}
+              keyboardType="decimal-pad"
+              placeholder="x"
+              placeholderTextColor={c.tertiary}
+              accessibilityLabel={`Portion von ${selected.name} als Multiplikator eingeben`}
+              style={{ width: 40, height: 26, borderRadius: 8, borderWidth: 1, borderColor: c.border, paddingHorizontal: 4, fontSize: 12, color: c.ink, textAlign: "center" }}
+            />
           </View>
           <Pressable
             onPress={handleLogSelected}
