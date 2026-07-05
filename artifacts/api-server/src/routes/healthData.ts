@@ -28,9 +28,26 @@ import {
 } from "@workspace/api-zod";
 import { requireConsent } from "../lib/consent";
 import { writeAudit } from "../lib/audit";
-import { normalizeSamples, aggregateDay, sampleDate, type RawSample } from "../lib/health/normalize";
+import {
+  normalizeSamples,
+  aggregateDay,
+  sampleDate,
+  canonicalMetricFor,
+  containsClinicalData,
+  type RawSample,
+} from "../lib/health/normalize";
 import { recomputeScoresForUser } from "../lib/health/score";
 import { sweepPendingOutcomeDeltas } from "../lib/health/outcomeFeedback";
+import { hasConsent } from "../lib/consent";
+
+/**
+ * Providers that are clinical-grade by nature (CGM). Any import claiming one
+ * of these — or any import whose samples normalize to a clinical metric
+ * (blood glucose, lab values, EKG) regardless of the declared provider —
+ * requires the separate `clinical_data` consent (Privacy Center block M) on
+ * top of the base `health_metrics` consent already enforced on this route.
+ */
+const CGM_PROVIDERS = new Set(["dexcom", "abbott"]);
 
 const router: IRouter = Router();
 
@@ -312,6 +329,23 @@ router.post("/delete", async (req, res) => {
 router.post("/import", requireConsent("health_metrics"), async (req, res) => {
   const userId = req.dbUser!.id;
   const body = ImportHealthDataBody.parse(req.body);
+
+  // Clinical data (CGM glucose, lab values, EKG) needs the separate
+  // `clinical_data` consent regardless of which provider is declared — a
+  // request claiming provider "dexcom"/"abbott", or one whose samples simply
+  // normalize to a clinical metric, must not bypass block M by only holding
+  // `health_metrics`.
+  if (CGM_PROVIDERS.has(body.provider) || containsClinicalData(body.samples)) {
+    const clinicalOk = await hasConsent(userId, "clinical_data");
+    if (!clinicalOk) {
+      res.status(403).json({
+        error: "consent_required",
+        consentType: "clinical_data",
+        message: "Klinische Daten-Einwilligung (Block M) erforderlich, um klinische Werte zu importieren.",
+      });
+      return;
+    }
+  }
 
   // 1. Persist the raw payload per calendar day (audit/replay).
   //
@@ -760,16 +794,46 @@ router.delete("/lab/entries/:id", requireConsent("clinical_data"), async (req, r
     sql`
       DELETE FROM "clinical_lab_entries"
       WHERE "id" = ${entryId}::uuid AND "user_id" = ${userId}::uuid
-      RETURNING "id", "metric_key" as "metricKey"
+      RETURNING "id", "metric_key" as "metricKey", "date"::text, "source"
     `,
-  ) as unknown as { rows: { id: string; metricKey: string }[] };
+  ) as unknown as {
+    rows: { id: string; metricKey: string; date: string; source: string }[];
+  };
 
   const deleted = result.rows?.[0];
   if (!deleted) {
     res.status(404).json({ error: "not_found", message: "Lab entry not found" });
     return;
   }
-  await writeAudit(userId, "lab_entry_deleted", deleted.metricKey);
+
+  // The visible lab-entry row is only half the picture: POST /lab/entries also
+  // normalizes the same value into health_metrics (used by daily summaries and
+  // score recomputation). Deleting only the lab-entry row would leave the
+  // sensitive clinical value alive in the canonical pipeline — mirror it here
+  // by removing the derived metric for this exact (provider, metric, day) and
+  // rebuilding the downstream aggregate + score, same as the other
+  // delete/disconnect flows in this file.
+  const canonical = canonicalMetricFor(deleted.metricKey);
+  if (canonical) {
+    const startTime = new Date(`${deleted.date}T12:00:00.000Z`);
+    await db
+      .delete(healthMetricsTable)
+      .where(
+        and(
+          eq(healthMetricsTable.userId, userId),
+          eq(healthMetricsTable.provider, deleted.source),
+          eq(healthMetricsTable.metricType, canonical),
+          eq(healthMetricsTable.startTime, startTime),
+        ),
+      );
+    await aggregateDate(userId, deleted.date);
+    await recomputeScoresForUser(userId, [deleted.date]).catch(() => {});
+  }
+
+  await writeAudit(userId, "lab_entry_deleted", deleted.metricKey, {
+    date: deleted.date,
+    derivedMetricRemoved: Boolean(canonical),
+  });
   res.json({ id: deleted.id, deleted: true });
 });
 

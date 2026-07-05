@@ -89,6 +89,33 @@ const SPECS: Record<CanonicalMetric, CanonicalSpec> = {
   ekg_resting_hr: { metric: "ekg_resting_hr", agg: "avg", unit: "bpm" },
 };
 
+/**
+ * Canonical metrics that are clinical-grade and therefore gated behind the
+ * separate `clinical_data` consent (Privacy Center block M) — CGM glucose and
+ * lab/EKG values. Used by every ingestion path (import, wearable-sync, OAuth)
+ * to decide whether a batch of samples requires clinical consent, regardless
+ * of which `provider` string the request claims.
+ */
+export const CLINICAL_METRICS: ReadonlySet<CanonicalMetric> = new Set([
+  "blood_glucose",
+  "lab_vitamin_d",
+  "lab_ldl",
+  "lab_hba1c",
+  "lab_crp",
+  "lab_ferritin",
+  "lab_vitamin_b12",
+  "lab_tsh",
+  "ekg_resting_hr",
+]);
+
+/** True if any raw sample in the batch normalizes to a clinical metric. */
+export function containsClinicalData(samples: RawSample[]): boolean {
+  return samples.some((s) => {
+    const metric = canonicalMetricFor(s.metricType);
+    return metric != null && CLINICAL_METRICS.has(metric);
+  });
+}
+
 /** Map a provider metric identifier onto a canonical metric (or null). */
 export function canonicalMetricFor(metricType: string): CanonicalMetric | null {
   const k = metricType.trim().toLowerCase();

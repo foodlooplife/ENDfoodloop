@@ -77,3 +77,4 @@
 - [Model/policy versioning & outcome-feedback loop](model-versioning-outcome-feedback.md) — Score/Recommendation version stamps from one CURRENT_MODEL_VERSIONS constant; outcome_delta scoped to recovery_protocol/plan_adjustment only.
 - [Cross-pillar signals UI must read localScore](crosspillar-signals-ui-source.md) — server score adapter hardcodes crossPillarSignals:[]; bind signal UIs to localScore.crossPillarSignals (silent-empty otherwise).
 - [Admin KPI dashboard (Kap. 17)](admin-kpi-dashboard.md) — server-side aggregation reads only existing tables; Fuel/Mind "data coverage" is a documented wearable proxy, not real nutrition/mind tracking.
+- [Clinical data consent on every ingestion path](clinical-data-consent-ingestion-paths.md) — clinical_data must be re-checked on every route that can write CGM/lab data, not just OAuth connect; deleting a lab entry must also purge its derived health_metrics/score effect.

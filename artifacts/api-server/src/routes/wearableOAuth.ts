@@ -757,6 +757,19 @@ router.get("/oauth/demo-connect", async (req, res) => {
     res.status(403).send(errorPage("Wearable-Sync-Einwilligung wurde widerrufen. Bitte erneut in den Datenschutzeinstellungen aktivieren."));
     return;
   }
+  // CGM providers additionally require clinical_data consent — the demo
+  // fallback must not be able to seed synthetic glucose samples without it.
+  if (provider === "dexcom" || provider === "abbott") {
+    const clinicalOk = await hasConsent(userId, "clinical_data");
+    if (!clinicalOk) {
+      (req.log ?? logger).warn(
+        { provider, userId: redactUserId(userId) },
+        "wearable oauth demo-connect blocked: clinical_data consent missing",
+      );
+      res.status(403).send(errorPage("Klinische Daten-Einwilligung (Block M) erforderlich, um CGM-Demo-Daten zu verbinden."));
+      return;
+    }
+  }
 
   try {
     const grantedPermissions = demoPermissionsFor(provider);
@@ -806,6 +819,21 @@ router.post("/wearable-sync", requireAuth, requireConsent("wearable_sync"), asyn
   const userId = req.dbUser!.id;
   const body = SyncWearableDataBody.parse(req.body);
   const provider = body.provider;
+
+  // CGM providers keep requiring `clinical_data` on every sync, not just at
+  // connect time — a user who revoked block M after connecting Dexcom/Abbott
+  // must not be able to keep pulling fresh glucose data through this route.
+  if (provider === "dexcom" || provider === "abbott") {
+    const clinicalOk = await hasConsent(userId, "clinical_data");
+    if (!clinicalOk) {
+      res.status(403).json({
+        error: "consent_required",
+        consentType: "clinical_data",
+        message: "Klinische Daten-Einwilligung (Block M) erforderlich, um CGM-Daten zu synchronisieren.",
+      });
+      return;
+    }
+  }
 
   const [conn] = await db
     .select()

@@ -6,6 +6,7 @@ import {
   normalizeSamples,
   aggregateDay,
   sampleDate,
+  containsClinicalData,
   type RawSample,
 } from "./normalize.js";
 
@@ -656,5 +657,34 @@ describe("aggregateDay – clinical columns populated from normalized samples", 
     expect(summary.labVitaminB12).toBeNull();
     expect(summary.labTsh).toBeNull();
     expect(summary.ekgRestingHr).toBeNull();
+  });
+});
+
+describe("containsClinicalData — clinical-consent gate helper", () => {
+  const sample = (metricType: string, value = 1): RawSample => ({ metricType, value });
+
+  it("flags CGM glucose samples regardless of the declared metric-type casing/alias", () => {
+    expect(containsClinicalData([sample("blood_glucose")])).toBe(true);
+    expect(containsClinicalData([sample("EGV")])).toBe(true);
+    expect(containsClinicalData([sample("libre_glucose")])).toBe(true);
+  });
+
+  it("flags lab and EKG metric samples", () => {
+    expect(containsClinicalData([sample("vitamin_d")])).toBe(true);
+    expect(containsClinicalData([sample("hba1c")])).toBe(true);
+    expect(containsClinicalData([sample("ekg_resting_hr")])).toBe(true);
+  });
+
+  it("is false for ordinary wearable metrics", () => {
+    expect(containsClinicalData([sample("steps"), sample("hrv"), sample("sleep_duration")])).toBe(false);
+  });
+
+  it("is false for an empty or all-unknown sample batch", () => {
+    expect(containsClinicalData([])).toBe(false);
+    expect(containsClinicalData([sample("totally_unknown_metric")])).toBe(false);
+  });
+
+  it("flags a batch that mixes clinical and non-clinical samples", () => {
+    expect(containsClinicalData([sample("steps"), sample("blood_glucose")])).toBe(true);
   });
 });
