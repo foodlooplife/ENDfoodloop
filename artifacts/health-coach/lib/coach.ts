@@ -28,7 +28,7 @@ import {
   RED_FLAGS,
   MEDICAL_FLAGS,
 } from "@workspace/coach-core";
-import type { TravelPlan } from "./pillarEngines";
+import type { SupplementAdherenceRow, TravelPlan } from "./pillarEngines";
 import type { CustomSupplement, FuelIntake } from "./types";
 
 // Re-exported so existing imports from "./coach" keep working; the canonical
@@ -1894,6 +1894,30 @@ export function supplementReminderHint(
   return `Kurzer Check vor dem Abend: ${countLine} (${openNames}${suffix}). In Fuel → Track kannst du sie in einer Minute abhaken.`;
 }
 
+/**
+ * Consistently-skipped supplement nudge. Where `supplementReminderHint` fires
+ * on today's still-open items, this surfaces a PATTERN over the observed
+ * window: when one stack item's rolling adherence has dropped notably low, it
+ * names that specific supplement so the user can turn the visible skip pattern
+ * into an actionable habit loop. Pure/derived — it consumes the ready-made
+ * `perSupplementAdherence` rows (already sorted worst-first) and computes no
+ * new adherence, persists nothing, never touches the score. Returns null when
+ * no item is both sufficiently observed (>= `SKIPPED_SUPPLEMENT_MIN_DAYS`) and
+ * clearly skipped (pct < `SKIPPED_SUPPLEMENT_PCT_THRESHOLD`).
+ */
+export const SKIPPED_SUPPLEMENT_PCT_THRESHOLD = 50;
+export const SKIPPED_SUPPLEMENT_MIN_DAYS = 5;
+
+export function skippedSupplementHint(rows: SupplementAdherenceRow[]): string | null {
+  const worst = rows.find(
+    (r) =>
+      r.daysTracked >= SKIPPED_SUPPLEMENT_MIN_DAYS &&
+      r.pct < SKIPPED_SUPPLEMENT_PCT_THRESHOLD,
+  );
+  if (!worst) return null;
+  return `Muster erkannt: ${worst.name} hast du zuletzt nur an ${worst.pct}% der letzten ${worst.daysTracked} Tage genommen. Wenn es fest zu deinem Stack gehört, hilft ein fester Anker (z. B. neben dem Frühstück) — sonst nimm es raus, falls es nicht mehr passt.`;
+}
+
 /** Deterministically pick the relevant entry kind from the clock. */
 export function pickContextKind(hour: number, weekday: number): CoachContextKind {
   if (weekday === 0) return "weekly"; // Sunday → weekly review
@@ -1925,6 +1949,7 @@ export function coachContextEntry(
     weekScores?: number[];
     loopHint?: string;
     supplementHint?: string;
+    skipHint?: string;
   },
 ): CoachContextEntry {
   const kind = pickContextKind(opts.hour, opts.weekday);
@@ -2036,6 +2061,13 @@ export function coachContextEntry(
     body = {
       ...body,
       text: body.text + "\n\n" + opts.supplementHint,
+    };
+  }
+
+  if (opts.skipHint) {
+    body = {
+      ...body,
+      text: body.text + "\n\n" + opts.skipHint,
     };
   }
 

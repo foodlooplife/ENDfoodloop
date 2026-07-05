@@ -45,6 +45,9 @@ import {
   suggestedQuestions,
   supplementReminderHint,
   supplementReminderThresholdHour,
+  skippedSupplementHint,
+  SKIPPED_SUPPLEMENT_MIN_DAYS,
+  SKIPPED_SUPPLEMENT_PCT_THRESHOLD,
   SUPPLEMENT_REMINDER_HOUR,
   COACH_ROLE_ORDER,
   RED_FLAG_RESPONSE,
@@ -747,6 +750,63 @@ test("supplement reminder: deterministic and appended to the proactive evening e
 
   const without = coachContextEntry(score, "balanced", { hour: 20, weekday: 1 });
   assert.ok(!without.response.text.includes("Supplemente"), "no hint → no reminder text");
+});
+
+// ============================================================
+// Consistently-skipped supplement nudge — pattern over the window,
+// derived from perSupplementAdherence rows (never persisted).
+// ============================================================
+
+test("skipped nudge: names the worst clearly-skipped, sufficiently-observed supplement", () => {
+  const rows = [
+    { id: "a", name: "Vitamin D3", pct: 30, daysTracked: 20 },
+    { id: "b", name: "Magnesium", pct: 90, daysTracked: 20 },
+  ];
+  const hint = skippedSupplementHint(rows);
+  assert.ok(hint, "a clearly-skipped supplement must produce a nudge");
+  assert.ok(hint.includes("Vitamin D3"), "the specific supplement is named");
+  assert.ok(hint.includes("30%"), "the actual rate is surfaced");
+  assert.ok(!hint.includes("Magnesium"), "the well-adhered item is not nudged");
+});
+
+test("skipped nudge: silent when nothing is clearly skipped or observed enough", () => {
+  assert.equal(skippedSupplementHint([]), null, "no rows → silent");
+  assert.equal(
+    skippedSupplementHint([{ id: "a", name: "Zink", pct: SKIPPED_SUPPLEMENT_PCT_THRESHOLD, daysTracked: 14 }]),
+    null,
+    "at/above the threshold → silent",
+  );
+  assert.equal(
+    skippedSupplementHint([{ id: "a", name: "Zink", pct: 0, daysTracked: SKIPPED_SUPPLEMENT_MIN_DAYS - 1 }]),
+    null,
+    "too few observed days → silent (avoids nudging on noise)",
+  );
+});
+
+test("skipped nudge: picks the worst even when a lower-pct item lacks enough days", () => {
+  // Sorted worst-first: the 0% item has too few days, so the nudge falls
+  // through to the next clearly-skipped, sufficiently-observed item.
+  const rows = [
+    { id: "a", name: "Kreatin", pct: 0, daysTracked: SKIPPED_SUPPLEMENT_MIN_DAYS - 1 },
+    { id: "b", name: "Omega-3", pct: 40, daysTracked: 15 },
+  ];
+  const hint = skippedSupplementHint(rows);
+  assert.ok(hint?.includes("Omega-3"), "skips the under-observed item, nudges the real pattern");
+  assert.ok(!hint?.includes("Kreatin"), "under-observed item is not nudged");
+});
+
+test("skipped nudge: deterministic and appended to the proactive entry", () => {
+  const rows = [{ id: "a", name: "Vitamin D3", pct: 25, daysTracked: 18 }];
+  const hint = skippedSupplementHint(rows);
+  assert.ok(hint);
+  assert.equal(hint, skippedSupplementHint(rows), "same inputs → same hint");
+
+  const score = mkDriverScore();
+  const withHint = coachContextEntry(score, "balanced", { hour: 10, weekday: 1, skipHint: hint });
+  assert.ok(withHint.response.text.includes(hint), "entry body must contain the skip nudge");
+
+  const without = coachContextEntry(score, "balanced", { hour: 10, weekday: 1 });
+  assert.ok(!without.response.text.includes("Muster erkannt"), "no hint → no nudge text");
 });
 
 // ============================================================

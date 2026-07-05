@@ -40,6 +40,7 @@ import {
   buildRehabCoachContext,
   coachContextEntry,
   supplementReminderHint,
+  skippedSupplementHint,
   coachRole as resolveRole,
   COACH_ROLE_ORDER,
   COACH_ROLES,
@@ -63,6 +64,7 @@ import { buildScoreSeries } from "@/lib/scoreEngine";
 import { aiProcessingConsentGranted, CONSENT_BLOCK_IDS } from "@/lib/consentGates";
 import { CoachChip, CoachMessage } from "@/lib/types";
 import { buildLoopHintLine, buildSupplementAliasIndex, computeActiveLoops } from "@/lib/loopEngine";
+import { perSupplementAdherence } from "@/lib/pillarEngines";
 import { usePaywallTriggers } from "@/hooks/usePaywallTriggers";
 
 const FREE_COACH_LIMIT = 5;
@@ -294,12 +296,16 @@ export default function CoachScreen() {
     const supplementHint =
       supplementReminderHint(userSupplements, fuelIntakes, today.date, now.getHours(), reminderTime) ??
       undefined;
+    const skipHint =
+      skippedSupplementHint(perSupplementAdherence(userSupplements, fuelIntakes, history)) ??
+      undefined;
     return coachContextEntry(score, coachRole, {
       hour: now.getHours(),
       weekday: now.getDay(),
       weekScores,
       loopHint,
       supplementHint,
+      skipHint,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [score, coachRole, history, loopSuggestions, fuelIntakes, userSupplements, reminderTime, today.date]);
