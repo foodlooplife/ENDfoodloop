@@ -629,6 +629,113 @@ describe("GET /privacy/export — data portability", () => {
 });
 
 // ---------------------------------------------------------------------------
+// Privacy — export?format=fhir (route-level, real auth + DB fetch + audit)
+// ---------------------------------------------------------------------------
+//
+// The FHIR mapping functions themselves are unit-tested in isolation
+// (fhirMapping.test.ts). These tests exercise the actual route: the real
+// Express handler, the real DB fetch (via the in-memory fake), buildFhirBundle
+// wired to real rows, the fhirBundleSchema.parse response validation, and the
+// data_exported audit write with format: "fhir" in the detail payload.
+
+describe("GET /privacy/export?format=fhir — FHIR bundle export", () => {
+  it("returns a valid Bundle with a Patient resource for the requesting user", async () => {
+    seedRow("users", { id: USER_A, email: "a@example.com", name: "Alex Test" });
+
+    const res = await buildApp(USER_A).get("/privacy/export?format=fhir");
+
+    expect(res.status).toBe(200);
+    expect(res.body.resourceType).toBe("Bundle");
+    expect(res.body.type).toBe("collection");
+    expect(typeof res.body.timestamp).toBe("string");
+    expect(Array.isArray(res.body.entry)).toBe(true);
+
+    const patient = (res.body.entry as { resource: Record<string, unknown> }[]).find(
+      (e) => e.resource.resourceType === "Patient",
+    );
+    expect(patient).toBeTruthy();
+    expect(patient!.resource.id).toBe(USER_A);
+  });
+
+  it("maps scores and daily summaries to Observation resources, and recommendations to ServiceRequest", async () => {
+    // Drizzle's `date` column mode returns plain "YYYY-MM-DD" strings (not Date
+    // objects), which is what fhirMapping's toIsoDate() expects — mirror that
+    // real-world shape here rather than a JS Date.
+    seedRow("users", { id: USER_A, email: "a@example.com" });
+    seedRow("scores", { userId: USER_A, date: "2026-06-01", biologicalScore: 74 });
+    seedRow("daily_health_summary", {
+      userId: USER_A,
+      date: "2026-06-01",
+      steps: 8000,
+      avgHrv: 55,
+    });
+    seedRow("recommendations", {
+      userId: USER_A,
+      date: "2026-06-01",
+      recommendationText: "Mehr Schlaf",
+      category: "recover",
+      priority: 2,
+      completed: false,
+    });
+
+    const res = await buildApp(USER_A).get("/privacy/export?format=fhir");
+    expect(res.status).toBe(200);
+
+    const resources = (res.body.entry as { resource: Record<string, unknown> }[]).map(
+      (e) => e.resource.resourceType,
+    );
+    // Expected resource count: 1 Patient + 3 Observations (1 score observation,
+    // 1 health-metric observation for avgHrv, 1 activity observation for steps)
+    // + 1 ServiceRequest for the recommendation.
+    expect(resources).toEqual(["Patient", "Observation", "Observation", "Observation", "ServiceRequest"]);
+  });
+
+  it("does not leak another user's rows into the bundle", async () => {
+    seedRow("users", { id: USER_A, email: "a@example.com" });
+    seedRow("users", { id: USER_B, email: "b@example.com" });
+    seedRow("scores", { userId: USER_B, date: new Date("2026-06-01"), biologicalScore: 91 });
+    seedRow("recommendations", {
+      userId: USER_B,
+      date: new Date("2026-06-01"),
+      recommendationText: "Nur für B",
+      category: "fuel",
+      priority: 1,
+      completed: false,
+    });
+
+    const res = await buildApp(USER_A).get("/privacy/export?format=fhir");
+    expect(res.status).toBe(200);
+
+    const resources = res.body.entry as { resource: Record<string, unknown> }[];
+    // Only the requesting user's Patient resource, and no ServiceRequest/Observation
+    // derived from User B's rows (User A has no scores/recommendations seeded).
+    const patients = resources.filter((e) => e.resource.resourceType === "Patient");
+    expect(patients).toHaveLength(1);
+    expect(patients[0].resource.id).toBe(USER_A);
+    expect(resources.some((e) => e.resource.resourceType === "ServiceRequest")).toBe(false);
+  });
+
+  it("writes a data_exported audit entry with format: fhir", async () => {
+    const { writeAudit } = await import("../../lib/audit");
+    seedRow("users", { id: USER_A, email: "a@example.com" });
+
+    await buildApp(USER_A).get("/privacy/export?format=fhir");
+
+    expect(writeAudit).toHaveBeenCalledWith(
+      USER_A,
+      "data_exported",
+      expect.any(String),
+      expect.objectContaining({ format: "fhir", counts: expect.any(Object) }),
+    );
+  });
+
+  it("an invalid format query param is rejected before touching the DB", async () => {
+    const res = await buildApp(USER_A).get("/privacy/export?format=xml");
+    expect(res.status).toBe(400);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Privacy — account deletion cascade
 // ---------------------------------------------------------------------------
 

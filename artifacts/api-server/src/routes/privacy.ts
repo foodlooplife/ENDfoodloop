@@ -81,7 +81,12 @@ router.get("/audit", async (req, res) => {
 router.get("/export", async (req, res) => {
   const user = req.dbUser!;
   const userId = user.id;
-  const { format } = ExportPrivacyDataQueryParams.parse(req.query);
+  const parsedQuery = ExportPrivacyDataQueryParams.safeParse(req.query);
+  if (!parsedQuery.success) {
+    res.status(400).json({ error: "invalid_query", message: parsedQuery.error.message });
+    return;
+  }
+  const { format } = parsedQuery.data;
 
   const [
     consents,
