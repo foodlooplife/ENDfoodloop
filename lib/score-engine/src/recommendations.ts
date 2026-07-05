@@ -185,8 +185,13 @@ export function buildRecommendations(score: ScoreResult): Recommendation[] {
 
   recs.sort((a, b) => b.priority - a.priority);
   // Keep the red-flag referral first if present, then top 3 by utility.
+  // Zero-utility candidates (friction outweighing impact*urgency*feasibility*
+  // safety*confidence*preferenceFit) are dropped entirely rather than
+  // occupying one of the 3 no-spam slots with a suggestion worth nothing.
   const flagged = recs.filter((r) => r.kind === "medical_referral");
-  const rest = recs.filter((r) => r.kind !== "medical_referral").slice(0, 3);
+  const rest = recs
+    .filter((r) => r.kind !== "medical_referral" && r.priority > 0)
+    .slice(0, 3);
   return [...flagged, ...rest];
 }
 

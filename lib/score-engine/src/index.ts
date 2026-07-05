@@ -5,3 +5,4 @@
 export * from "./types";
 export * from "./scoreEngine";
 export * from "./recommendations";
+export * from "./recommendationQuality";

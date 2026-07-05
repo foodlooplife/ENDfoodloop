@@ -72,3 +72,4 @@
 - [Root stack guard = auth OR demoMode](root-stack-guard-demo-mode.md) — Stack.Protected guards in app/_layout.tsx must admit `demoMode` alongside `isSignedIn`, else the demo button's client-only fallback dead-ends on the auth screen.
 - [Native time picker & pnpm-add gotcha](native-time-picker.md) — RN DateTimePicker safely no-ops on web (never crashes); expo suggests exact pinned versions post-install, re-check logs and repin.
 - [Daily check-in history archiving](checkin-history-archiving.md) — date-scoped "today's X" context state needs a parallel append-only *History list archived at every date-mismatch check site (live effect + both hydrate paths), not just one.
+- [Recommendation quality harness](recommendation-quality-harness.md) — score-engine checks buildRecommendations across a scenario matrix (not one fixture); catches dead guardrails + zero-utility recs eating no-spam slots.
