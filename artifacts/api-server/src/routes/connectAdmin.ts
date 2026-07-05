@@ -43,7 +43,7 @@ type ApplicantMeta = {
   reviewerName: string | null;
 };
 
-function shape(
+export function shape(
   row: typeof connectVerificationApplicationsTable.$inferSelect,
   meta: ApplicantMeta = { applicantName: null, applicantUsername: null, reviewerName: null },
 ) {
