@@ -553,7 +553,7 @@ function FileUploadSlot({ label, hint, uploaded, onUploaded, onRemove }: FileUpl
             className="flex items-center gap-2 px-3 py-2 border border-dashed border-gray-300 rounded-lg cursor-pointer hover:border-gray-500 hover:bg-gray-50 transition-colors text-sm text-gray-600">
             <span>⬆</span><span>PDF oder Bild auswählen</span>
           </label>
-          {error && <p className="text-xs text-red-600 mt-1">{error.message}</p>}
+          {error && <p className="text-xs text-neutral-900 font-medium mt-1">{error.message}</p>}
         </div>
       )}
     </div>
@@ -685,7 +685,7 @@ function Step6({ form, setForm }: { form: FormData; setForm: (f: FormData) => vo
 
       {isLoaded && isSignedIn && (
         <div className="flex items-center gap-2 px-4 py-3 bg-gray-50 rounded-lg border border-gray-200 text-sm">
-          <span className="text-green-700">✓</span>
+          <span className="text-neutral-900">✓</span>
           <span className="text-gray-700">
             Angemeldet als <strong>{user?.primaryEmailAddress?.emailAddress}</strong>
           </span>

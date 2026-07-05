@@ -41,13 +41,13 @@ function statusBadge(status: BookingStatus) {
   switch (status) {
     case "pending":
       return (
-        <Badge variant="outline" className="text-amber-700 border-amber-300 bg-amber-50">
+        <Badge variant="outline" className="text-neutral-700 border-neutral-400 bg-neutral-100">
           Ausstehend
         </Badge>
       );
     case "confirmed":
       return (
-        <Badge variant="outline" className="text-green-700 border-green-300 bg-green-50">
+        <Badge variant="outline" className="text-white border-neutral-900 bg-neutral-900">
           Bestätigt
         </Badge>
       );
@@ -159,9 +159,9 @@ export default function PartnerBookingsPage() {
 
       {/* Pending alert */}
       {pendingCount > 0 && (
-        <div className="flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3">
-          <div className="h-2 w-2 rounded-full bg-amber-500 shrink-0" />
-          <p className="text-sm text-amber-800">
+        <div className="flex items-center gap-3 rounded-2xl border border-neutral-300 bg-neutral-50 px-4 py-3">
+          <div className="h-2 w-2 rounded-full bg-neutral-900 shrink-0" />
+          <p className="text-sm text-neutral-700">
             <span className="font-semibold">{pendingCount}</span>{" "}
             {pendingCount === 1
               ? "Buchungsanfrage wartet auf deine Bestätigung."
@@ -185,7 +185,7 @@ export default function PartnerBookingsPage() {
           >
             {opt.label}
             {opt.value === "pending" && pendingCount > 0 && (
-              <span className="ml-1.5 inline-flex items-center justify-center h-4 w-4 rounded-full bg-amber-500 text-white text-[10px]">
+              <span className="ml-1.5 inline-flex items-center justify-center h-4 w-4 rounded-full bg-neutral-900 text-white text-[10px]">
                 {pendingCount}
               </span>
             )}
@@ -270,7 +270,7 @@ function BookingCard({
       className={[
         "rounded-2xl border bg-white transition-shadow duration-300",
         booking.status === "pending"
-          ? "border-amber-200 shadow-soft"
+          ? "border-neutral-400 shadow-soft"
           : "border-neutral-200",
       ].join(" ")}
     >
