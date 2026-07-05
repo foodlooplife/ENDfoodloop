@@ -43,6 +43,7 @@ import {
 } from "@/components/pillars/parts";
 import { MetricCorridor, TargetBand, ZoneScale } from "@/components/viz";
 import { EmptyState, ErrorState, ProgressBar, shadow, Skeleton, tapFeedback, withAlpha } from "@/components/ui";
+import { FUEL_ACCENT } from "@/constants/fuelAccent";
 import { LockedFeatureCard } from "@/components/LockedFeatureCard";
 import { PillarScoreExplainer } from "@/components/pillar/ScoreExplainer";
 import { showToast } from "@/components/StatusToast";
@@ -676,7 +677,7 @@ function LogActionButton({
       style={({ pressed }) => [
         fuelStyles.logAction,
         primary
-          ? { backgroundColor: c.ink }
+          ? { backgroundColor: FUEL_ACCENT.orange }
           : { backgroundColor: c.surface, borderWidth: 1, borderColor: c.borderStrong },
         pressed && { opacity: 0.8 },
       ]}
@@ -693,17 +694,21 @@ function MacroGoalRow({
   unit,
   current,
   target,
+  accentColor,
 }: {
   label: string;
   unit: string;
   current: number;
   target: number;
+  /** Scoped Fuel-accent color (see constants/fuelAccent.ts) — omit for the neutral calorie row. */
+  accentColor?: string;
 }) {
   const c = useColors();
   const scaleMax = Math.max(target * 1.25, current, 1);
   const fillPct = Math.min(100, (current / scaleMax) * 100);
   const tickPct = Math.min(100, (target / scaleMax) * 100);
   const tickCovered = fillPct >= tickPct;
+  const fillColor = accentColor ?? c.ink;
   return (
     <View>
       <View style={fuelStyles.macroRowHead}>
@@ -713,7 +718,7 @@ function MacroGoalRow({
         </Text>
       </View>
       <View style={[fuelStyles.macroTrack, { backgroundColor: c.surfaceSunken }]}>
-        <View style={[fuelStyles.macroFill, { backgroundColor: c.ink, width: `${fillPct}%` }]} />
+        <View style={[fuelStyles.macroFill, { backgroundColor: fillColor, width: `${fillPct}%` }]} />
         <View
           style={[
             fuelStyles.macroTick,
@@ -738,9 +743,9 @@ function MacroSummaryCard({ today }: { today: DayMetrics }) {
       </View>
       <View style={{ gap: 14, marginTop: 14 }}>
         <MacroGoalRow label="Kalorien" unit="kcal" current={targets.calories} target={targets.calorieTarget} />
-        <MacroGoalRow label="Protein" unit="g" current={targets.protein} target={targets.proteinTarget} />
-        <MacroGoalRow label="Kohlenhydrate" unit="g" current={targets.carbs} target={targets.carbsTarget} />
-        <MacroGoalRow label="Fett" unit="g" current={targets.fat} target={targets.fatTarget} />
+        <MacroGoalRow label="Protein" unit="g" current={targets.protein} target={targets.proteinTarget} accentColor={FUEL_ACCENT.green} />
+        <MacroGoalRow label="Kohlenhydrate" unit="g" current={targets.carbs} target={targets.carbsTarget} accentColor={FUEL_ACCENT.orange} />
+        <MacroGoalRow label="Fett" unit="g" current={targets.fat} target={targets.fatTarget} accentColor={FUEL_ACCENT.purple} />
       </View>
       <Pressable
         onPress={() => {

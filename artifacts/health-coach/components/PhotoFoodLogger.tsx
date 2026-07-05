@@ -41,6 +41,7 @@ import {
 import { useReducedMotion } from "react-native-reanimated";
 
 import { ConfidenceMeter, ErrorState, tapFeedback, withAlpha } from "@/components/ui";
+import { FUEL_ACCENT } from "@/constants/fuelAccent";
 import { scaleExternalFood } from "@/lib/barcodeLog";
 import {
   BARCODE_ENTRY_COPY,
@@ -876,9 +877,35 @@ export function PhotoFoodLogger({
   // ── Review sheet ───────────────────────────────────────────────────────────
 
   if (phase === "review") {
+    const hero = foods.length > 0 ? scaledFood(foods[0], portionOf(0)) : null;
     return (
       <View style={[styles.fill, { backgroundColor: c.background }]}>
         <CloseBar onClose={onClose} title="Erkannte Lebensmittel" light={false} c={c} />
+        {hero && shots.length > 0 && (
+          <View style={styles.detectedHeroWrap}>
+            <Image source={{ uri: dataUri(shots[0]) }} style={styles.detectedHeroImg} />
+            <View style={styles.detectedHeroScrim} />
+            <View style={styles.detectedCard}>
+              <Text style={styles.detectedLabel}>DETECTED FOOD</Text>
+              <Text style={styles.detectedName}>{hero.name}</Text>
+              <Text style={styles.detectedKcal}>{hero.calories} kcal</Text>
+              <View style={styles.detectedMacroRow}>
+                <View style={styles.detectedMacroChip}>
+                  <View style={[styles.detectedMacroDot, { backgroundColor: FUEL_ACCENT.green }]} />
+                  <Text style={styles.detectedMacroTxt}>Protein {hero.protein}g</Text>
+                </View>
+                <View style={styles.detectedMacroChip}>
+                  <View style={[styles.detectedMacroDot, { backgroundColor: FUEL_ACCENT.orange }]} />
+                  <Text style={styles.detectedMacroTxt}>Carbs {hero.carbs}g</Text>
+                </View>
+                <View style={styles.detectedMacroChip}>
+                  <View style={[styles.detectedMacroDot, { backgroundColor: FUEL_ACCENT.purple }]} />
+                  <Text style={styles.detectedMacroTxt}>Fats {hero.fat}g</Text>
+                </View>
+              </View>
+            </View>
+          </View>
+        )}
         <ScrollView contentContainerStyle={{ padding: 20, gap: 12 }} showsVerticalScrollIndicator={false}>
           {foods.length === 0 ? (
             <View style={styles.center}>
@@ -1132,6 +1159,12 @@ export function PhotoFoodLogger({
           </View>
         ) : (
           <View style={styles.frame}>
+            {phase !== "analyzing" && (
+              <View style={styles.scanHeadlineWrap}>
+                <Text style={styles.scanHeadline}>Was isst du?</Text>
+                <Text style={styles.scanSubline}>Fotografiere deine Mahlzeit — wir erkennen den Rest</Text>
+              </View>
+            )}
             <View style={[styles.corner, styles.cornerTL, { borderColor: "#fff" }]} />
             <View style={[styles.corner, styles.cornerTR, { borderColor: "#fff" }]} />
             <View style={[styles.corner, styles.cornerBL, { borderColor: "#fff" }]} />
@@ -1234,6 +1267,7 @@ export function PhotoFoodLogger({
               onPress={() => void capture()}
               style={({ pressed }) => [
                 styles.captureRing,
+                !isBarcode && { borderColor: withAlpha(FUEL_ACCENT.orange, 0.55) },
                 { opacity: pressed ? 0.8 : 1 },
               ]}
             >
@@ -1747,6 +1781,72 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
   },
+  detectedHeroWrap: {
+    width: "100%",
+    height: 260,
+    position: "relative",
+  },
+  detectedHeroImg: {
+    width: "100%",
+    height: "100%",
+  },
+  detectedHeroScrim: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(0,0,0,0.15)",
+  },
+  detectedCard: {
+    position: "absolute",
+    left: 16,
+    right: 16,
+    bottom: 16,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 20,
+    padding: 16,
+    shadowColor: "#000000",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.14,
+    shadowRadius: 20,
+    elevation: 6,
+  },
+  detectedLabel: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 10,
+    letterSpacing: 1.2,
+    color: "#8A8A8A",
+    marginBottom: 4,
+  },
+  detectedName: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 18,
+    color: "#111111",
+  },
+  detectedKcal: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 14,
+    color: "#8A8A8A",
+    marginTop: 2,
+    marginBottom: 10,
+  },
+  detectedMacroRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+  },
+  detectedMacroChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  detectedMacroDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  detectedMacroTxt: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 12,
+    color: "#3A3A3A",
+  },
   foodTopRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -1914,6 +2014,27 @@ const styles = StyleSheet.create({
     flex: 1,
     margin: 48,
     position: "relative",
+  },
+  scanHeadlineWrap: {
+    position: "absolute",
+    top: -32,
+    left: 0,
+    right: 0,
+    alignItems: "center",
+  },
+  scanHeadline: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 22,
+    color: "#fff",
+    textAlign: "center",
+  },
+  scanSubline: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 13,
+    color: "rgba(255,255,255,0.75)",
+    textAlign: "center",
+    marginTop: 6,
+    paddingHorizontal: 24,
   },
   corner: {
     position: "absolute",

@@ -19,6 +19,7 @@ import { ShareSheetModal } from "@/components/ShareSheetModal";
 import { buildScoreSharePayload } from "@/lib/shareStats";
 
 import { LogoMark } from "@/components/Logo";
+import { FuelCalorieCard } from "@/components/FuelCalorieCard";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { tapFeedback } from "@/components/ui";
 import { CoreNavBar } from "@/components/CoreNavBar";
@@ -697,6 +698,9 @@ export default function HomeScreen() {
             </View>
           ) : null}
         </Pressable>
+
+        {/* ── Fuel Calorie Card (scoped color exception, see fuelAccent.ts) ── */}
+        <FuelCalorieCard />
 
         {/* ── Biologisches Alter Teaser ── */}
         {bioAge.chronologicalAge != null && (

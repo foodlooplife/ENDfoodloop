@@ -66,3 +66,4 @@
 - [Clerk getToken referential instability](clerk-gettoken-instability.md) — @clerk/expo's useAuth().getToken is a new fn every render; raw dep-array usage causes infinite fetch loops → use hooks/useStableGetToken.ts.
 - [Mind pastel accent gating](mind-pastel-accent-gating.md) — MIND_ACCENT color exception only via existing pk/pillar discriminators in shared components; verify via typecheck+bundle, not screenshots (LaunchSequence blanks web reloads).
 - [FHIR export mapping](fhir-export-mapping.md) — FHIR is export-only (never internal model); Patient mapper is the only one touching identity, everything else uses a pseudonymous reference; recommendations map to ServiceRequest proposals, never CarePlan.
+- [Fuel pillar scoped color exception](fuel-accent-scoped-color.md) — calorie/macro screens are a 2nd sanctioned color exception (constants/fuelAccent.ts); accentColor prop pattern keeps other callers monochrome by default.
