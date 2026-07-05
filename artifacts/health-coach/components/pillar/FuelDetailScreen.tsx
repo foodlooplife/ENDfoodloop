@@ -72,6 +72,7 @@ import {
   micronutrients,
   type Micronutrient,
   type MicroFoodSuggestion,
+  perSupplementAdherence,
   periWorkout,
   supplementIntelligence,
 } from "@/lib/pillarEngines";
@@ -95,8 +96,10 @@ import type { PlannedTrainingDay } from "@/lib/periodizationEngine";
 import { foodProvider } from "@/lib/providers";
 import { computeScore, PILLAR_META } from "@/lib/scoreEngine";
 import type {
+  CustomSupplement,
   DayMetrics,
   FoodLog,
+  FuelIntake,
   HealthProfile,
   MealFavorite,
   PillarKey,
@@ -169,7 +172,7 @@ export function FuelDetailScreen({ tabParam, gutParam }: { tabParam?: string; gu
   const c = useColors();
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
-  const { score, history, today, profile } = useFoodLoop();
+  const { score, history, today, profile, userSupplements, fuelIntakes } = useFoodLoop();
   const store = useConnectStoreContext();
   const pillar = score.pillars.fuel;
   const displayName = profile.displayName ?? "Anna";
@@ -315,7 +318,14 @@ export function FuelDetailScreen({ tabParam, gutParam }: { tabParam?: string; gu
             {displayedTab === "insights" && (
               <FuelInsightsTab pillar={pillar} series={fuelSeries} today={today} history={history} score={score} />
             )}
-            {displayedTab === "history" && <FuelVerlaufTab series={fuelSeries} history={history} />}
+            {displayedTab === "history" && (
+              <FuelVerlaufTab
+                series={fuelSeries}
+                history={history}
+                userSupplements={userSupplements}
+                fuelIntakes={fuelIntakes}
+              />
+            )}
           </Animated.View>
 
           <View style={{ marginTop: 20 }}>
@@ -1596,12 +1606,24 @@ const FUEL_WEEKDAYS = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag"
 function FuelVerlaufTab({
   series,
   history,
+  userSupplements,
+  fuelIntakes,
 }: {
   series: { date: string; score: number }[];
   history: DayMetrics[];
+  userSupplements: CustomSupplement[];
+  fuelIntakes: FuelIntake[];
 }) {
   const c = useColors();
   const rows = [...series].reverse();
+
+  // Per-supplement intake ratio over the last 28 days — which individual
+  // stack items are regularly skipped. Pure derivation from existing
+  // FuelIntake + userSupplements data; score untouched.
+  const supplementRows = useMemo(
+    () => perSupplementAdherence(userSupplements, fuelIntakes, history),
+    [userSupplements, fuelIntakes, history],
+  );
 
   // Supplement adherence over the last 28 days. `history` ends WITH today
   // (history contract) — no re-append, purely existing DayMetrics data.
@@ -1677,6 +1699,27 @@ function FuelVerlaufTab({
           ) : null}
         </View>
       </StaggerIn>
+
+      {supplementRows.length > 0 && (
+        <StaggerIn index={3}>
+          <View style={[fuelStyles.card, shadow.sm, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
+            <Text style={[fuelStyles.paneTitle, { color: c.ink }]}>Pro Supplement</Text>
+            <Text style={[fuelStyles.paneSub, { color: c.secondary, marginBottom: 14 }]}>
+              Einnahmequote je Stack-Eintrag über die letzten {supplementRows[0]?.daysTracked ?? 28} Tage.
+            </Text>
+            <ZoneScale
+              min={0}
+              max={100}
+              rows={supplementRows.map((s) => ({
+                label: s.name,
+                lo: 0,
+                hi: s.pct,
+                valueText: `${s.pct} %`,
+              }))}
+            />
+          </View>
+        </StaggerIn>
+      )}
 
       <HistoryTab pk="fuel" />
     </View>

@@ -1520,6 +1520,61 @@ export function customSupplementAdherence(
   return clamp(taken / stack.length, 0, 1);
 }
 
+/** Per-supplement intake ratio over a rolling window, sorted worst-first. */
+export interface SupplementAdherenceRow {
+  id: string;
+  name: string;
+  pct: number; // 0-100, rounded
+  daysTracked: number;
+}
+
+/**
+ * Breaks the stack-wide adherence corridor down per individual supplement:
+ * how often each stack item was actually taken over the last `history` days.
+ * A supplement is only judged over the days it existed in the stack
+ * (`addedAt` onward) — days before it was added never count against it.
+ * Renames are honored via `aliases` so a rename never resets the streak to 0.
+ * Pure/derived from existing FuelIntake + CustomSupplement data — no new
+ * metrics, score untouched. Sorted ascending by `pct` so the most-skipped
+ * supplement surfaces first.
+ */
+export function perSupplementAdherence(
+  stack: CustomSupplement[],
+  intakes: FuelIntake[],
+  history: DayMetrics[],
+): SupplementAdherenceRow[] {
+  if (!stack.length || !history.length) return [];
+  const days = history.slice(-28).map((d) => d.date);
+  const takenByDate = new Map<string, Set<string>>();
+  for (const i of intakes) {
+    if (i.kind !== "supplement") continue;
+    if (!takenByDate.has(i.date)) takenByDate.set(i.date, new Set());
+    takenByDate.get(i.date)!.add(i.label);
+  }
+  const rows = stack.map((s) => {
+    const names = new Set([s.name, ...(s.aliases ?? [])]);
+    const eligibleDays = s.addedAt
+      ? days.filter((date) => new Date(`${date}T23:59:59Z`).getTime() >= s.addedAt!)
+      : days;
+    if (!eligibleDays.length) return { id: s.id, name: s.name, pct: 0, daysTracked: 0 };
+    const takenCount = eligibleDays.filter((date) => {
+      const taken = takenByDate.get(date);
+      if (!taken) return false;
+      for (const n of names) if (taken.has(n)) return true;
+      return false;
+    }).length;
+    return {
+      id: s.id,
+      name: s.name,
+      pct: Math.round((takenCount / eligibleDays.length) * 100),
+      daysTracked: eligibleDays.length,
+    };
+  });
+  return rows
+    .filter((r) => r.daysTracked > 0)
+    .sort((a, b) => a.pct - b.pct);
+}
+
 /**
  * Rename-safe intake carry-over: when a stack supplement is renamed, today's
  * matching FuelIntake entries (kind === "supplement", date === todayDate,

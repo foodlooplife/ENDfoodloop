@@ -58,6 +58,7 @@ import {
   moodCorrelation,
   buildResilienzProgram,
   customSupplementAdherence,
+  perSupplementAdherence,
   migrateSupplementStrings,
   recordSupplementAlias,
   renameSupplementIntakes,
@@ -1131,6 +1132,52 @@ test("customSupplementAdherence: result is always clamped to 0..1", () => {
   const intakes = [mkSuppIntake({ label: "Kreatin" }), mkSuppIntake({ label: "Kreatin" })];
   const v = customSupplementAdherence(stack, intakes, SUPP_TODAY);
   assert.ok(v !== null && v >= 0 && v <= 1);
+});
+
+function suppHist(dates: string[]): DayMetrics[] {
+  return dates.map((date) => mkDay({ date }));
+}
+const SUPP_DATES = ["2026-06-30", "2026-07-01", "2026-07-02"];
+
+test("perSupplementAdherence: empty stack or empty history returns []", () => {
+  assert.deepEqual(perSupplementAdherence([], [], suppHist(SUPP_DATES)), []);
+  assert.deepEqual(perSupplementAdherence([mkSupp("a", "Kreatin")], [], []), []);
+});
+
+test("perSupplementAdherence: per-item ratio over the window, sorted worst-first", () => {
+  const stack = [mkSupp("a", "Kreatin"), mkSupp("b", "Magnesium")];
+  const intakes = [
+    mkSuppIntake({ label: "Kreatin", date: "2026-06-30" }),
+    mkSuppIntake({ label: "Kreatin", date: "2026-07-01" }),
+    mkSuppIntake({ label: "Kreatin", date: "2026-07-02" }),
+    mkSuppIntake({ label: "Magnesium", date: "2026-07-02" }),
+  ];
+  const rows = perSupplementAdherence(stack, intakes, suppHist(SUPP_DATES));
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].name, "Magnesium");
+  assert.equal(rows[0].pct, 33);
+  assert.equal(rows[1].name, "Kreatin");
+  assert.equal(rows[1].pct, 100);
+});
+
+test("perSupplementAdherence: addedAt excludes days before the supplement existed", () => {
+  const addedAt = new Date("2026-07-02T00:00:00Z").getTime();
+  const stack = [{ ...mkSupp("a", "Zink"), addedAt }];
+  // Never taken on its only eligible day → 0%, not penalized for the days before it existed.
+  const rows = perSupplementAdherence(stack, [], suppHist(SUPP_DATES));
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].daysTracked, 1);
+  assert.equal(rows[0].pct, 0);
+});
+
+test("perSupplementAdherence: renamed supplement counts old-label intakes via aliases", () => {
+  const stack = [{ ...mkSupp("a", "Omega-3 Premium"), aliases: ["Omega-3"] }];
+  const intakes = [
+    mkSuppIntake({ label: "Omega-3", date: "2026-06-30" }),
+    mkSuppIntake({ label: "Omega-3 Premium", date: "2026-07-01" }),
+  ];
+  const rows = perSupplementAdherence(stack, intakes, suppHist(SUPP_DATES));
+  assert.equal(rows[0].pct, 67);
 });
 
 // ============================================================
