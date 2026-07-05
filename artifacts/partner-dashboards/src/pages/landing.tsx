@@ -4,10 +4,21 @@ import {
   CalendarCheck,
   CheckCircle,
   ChevronRight,
+  Dumbbell,
+  Flower2,
+  Footprints,
   Globe,
   Handshake,
+  HeartPulse,
+  Microscope,
+  Pill,
+  Salad,
+  Stethoscope,
+  Target,
+  Snowflake,
   TrendingUp,
   Users,
+  UtensilsCrossed,
   Zap,
 } from "lucide-react";
 import { LogoMark } from "@/components/brand";
@@ -38,17 +49,17 @@ const STEPS = [
 ];
 
 const CATEGORIES = [
-  { label: "Fitnessstudio", emoji: "🏋️" },
-  { label: "Run Club", emoji: "🏃" },
-  { label: "Physio / Reha", emoji: "🦴" },
-  { label: "Ernährungsberatung", emoji: "🥗" },
-  { label: "Personal Coaching", emoji: "🎯" },
-  { label: "Recovery Studio", emoji: "🧊" },
-  { label: "Labor / Diagnostik", emoji: "🔬" },
-  { label: "Yoga / Meditation", emoji: "🧘" },
-  { label: "Sportmedizin", emoji: "⚕️" },
-  { label: "Supplement-Marke", emoji: "💊" },
-  { label: "Food-Marke", emoji: "🥙" },
+  { label: "Fitnessstudio", icon: Dumbbell },
+  { label: "Run Club", icon: Footprints },
+  { label: "Physio / Reha", icon: HeartPulse },
+  { label: "Ernährungsberatung", icon: Salad },
+  { label: "Personal Coaching", icon: Target },
+  { label: "Recovery Studio", icon: Snowflake },
+  { label: "Labor / Diagnostik", icon: Microscope },
+  { label: "Yoga / Meditation", icon: Flower2 },
+  { label: "Sportmedizin", icon: Stethoscope },
+  { label: "Supplement-Marke", icon: Pill },
+  { label: "Food-Marke", icon: UtensilsCrossed },
 ];
 
 const TESTIMONIALS = [
@@ -56,7 +67,7 @@ const TESTIMONIALS = [
     name: "Moritz K.",
     role: "Inhaber, Prime Fitness München",
     quote:
-      "Seit der FoodLoop-Partnerschaft haben wir 40 % mehr qualifizierte Neuanmeldungen — und die Absprungquote ist deutlich gesunken.",
+      "Seit der FoodLoop-Partnerschaft bekommen wir spürbar mehr qualifizierte Neuanmeldungen — und die Absprungquote ist deutlich gesunken.",
   },
   {
     name: "Jana M.",
@@ -109,19 +120,19 @@ export default function Landing() {
         <div className="relative max-w-6xl mx-auto px-4 sm:px-8 pt-24 pb-28 text-center">
           <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-white/20 text-xs text-white/70 mb-8">
             <Zap className="h-3.5 w-3.5" />
-            Deutschlands führendes Health-App-Netzwerk
+            FoodLoop Partner-Netzwerk
           </div>
 
           <LogoMark className="mx-auto mb-8 h-12 w-12 text-white/90" />
 
           <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-[1.05] mb-6">
-            Partner werden
+            Alles verbunden.
             <br />
-            <span className="text-white/60">bei FoodLoop</span>
+            <span className="text-white/60">Partner werden bei FoodLoop.</span>
           </h1>
 
           <p className="text-lg sm:text-xl text-white/70 max-w-2xl mx-auto mb-10 leading-relaxed">
-            Erreiche tausende gesundheitsbewusste Nutzer in deiner Stadt — algorithmisch auf ihre
+            Erreiche gesundheitsbewusste Nutzer in deiner Stadt — algorithmisch auf ihre
             Gesundheitsziele zugeschnitten. Kein Streuverlust.
           </p>
 
@@ -139,21 +150,6 @@ export default function Landing() {
             >
               Mehr erfahren
             </a>
-          </div>
-
-          {/* Stats bar */}
-          <div className="mt-16 grid grid-cols-2 sm:grid-cols-4 gap-6 border-t border-white/10 pt-12">
-            {[
-              { val: "2.400+", label: "Aktive Nutzer" },
-              { val: "12", label: "Partner-Kategorien" },
-              { val: "5", label: "Städte" },
-              { val: "3–5", label: "Tage Prüfzeit" },
-            ].map(({ val, label }) => (
-              <div key={label} className="text-center">
-                <div className="text-3xl font-bold mb-1">{val}</div>
-                <div className="text-sm text-white/50">{label}</div>
-              </div>
-            ))}
           </div>
         </div>
       </section>
@@ -215,12 +211,12 @@ export default function Landing() {
             </p>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-            {CATEGORIES.map(({ label, emoji }) => (
+            {CATEGORIES.map(({ label, icon: Icon }) => (
               <div
                 key={label}
                 className="flex items-center gap-3 px-4 py-3 rounded-2xl border border-gray-100 bg-white hover:border-gray-300 hover:shadow-soft transition-all cursor-default"
               >
-                <span className="text-xl">{emoji}</span>
+                <Icon className="h-4.5 w-4.5 text-black shrink-0" />
                 <span className="text-sm font-medium text-gray-800">{label}</span>
               </div>
             ))}

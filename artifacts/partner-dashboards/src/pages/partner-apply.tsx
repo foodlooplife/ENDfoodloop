@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Clock, Euro, Plus, Trash2, Upload, ImageIcon } from "lucide-react";
+import { Clock, Euro, FileText, Plus, Trash2, Upload, ImageIcon } from "lucide-react";
 
 // ─── Constants ─────────────────────────────────────────────────────────────
 
@@ -533,7 +533,7 @@ function FileUploadSlot({ label, hint, uploaded, onUploaded, onRemove }: FileUpl
       </div>
       {uploaded ? (
         <div className="flex items-center gap-2 px-3 py-2 bg-gray-50 rounded border border-gray-200 text-sm">
-          <span className="text-gray-500">📄</span>
+          <FileText className="h-4 w-4 text-gray-500 shrink-0" />
           <span className="flex-1 truncate text-gray-700">{uploaded.fileName}</span>
           <span className="text-xs font-medium shrink-0">✓ Hochgeladen</span>
         </div>

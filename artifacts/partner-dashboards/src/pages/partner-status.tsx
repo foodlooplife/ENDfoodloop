@@ -3,6 +3,7 @@ import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { LogoMark, BrandLoading } from "@/components/brand";
 import { useUser } from "@clerk/react";
+import { Lock } from "lucide-react";
 import {
   useGetMyPartnerApplication,
   getGetMyPartnerApplicationQueryKey,
@@ -109,8 +110,8 @@ export default function PartnerStatusPage() {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="max-w-sm mx-auto px-4 py-20 text-center">
-          <div className="w-16 h-16 rounded-full border-2 border-black flex items-center justify-center text-2xl mx-auto mb-6 shadow-soft">
-            🔒
+          <div className="w-16 h-16 rounded-full border-2 border-black flex items-center justify-center mx-auto mb-6 shadow-soft">
+            <Lock className="h-6 w-6" />
           </div>
           <h1 className="text-xl font-bold tracking-tight mb-2">
             Anmeldung erforderlich
