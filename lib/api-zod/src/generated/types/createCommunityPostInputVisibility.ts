@@ -7,7 +7,7 @@
  */
 
 /**
- * Defaults to "friends" when omitted. Server clamps "public"/"followers" down to "friends" unless the author has isVerified=true AND publicPostingEnabled=true — this is a hard rule enforced in code, never trust a client-sent value.
+ * Defaults to "friends" when omitted or unrecognized (safe, non-gated default). An *explicit* "public"/"followers" request is REJECTED with 403 (public_posting_not_allowed) unless the author has isVerified=true AND publicPostingEnabled=true — this is a hard rule enforced server-side; the server never trusts a client-sent value, nor does it silently downgrade an explicit unauthorized request to a different visibility. "selected_friends" requires selectedAudienceUserIds.
  */
 export type CreateCommunityPostInputVisibility = typeof CreateCommunityPostInputVisibility[keyof typeof CreateCommunityPostInputVisibility];
 

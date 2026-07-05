@@ -3094,8 +3094,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CommunityPostItem"
+        "400":
+          description: >-
+            Missing/invalid caption, or visibility="selected_friends" with no
+            resolvable accepted-friend recipients in selectedAudienceUserIds.
         "401":
           description: Unauthorized
+        "403":
+          description: >-
+            Rejected: account_suspended, or public_posting_not_allowed (an
+            explicit public/followers request from an author who is not both
+            isVerified and publicPostingEnabled — see hard rule on
+            CreateCommunityPostInput.visibility).
 
   /community/posts/{id}:
     delete:
@@ -6650,15 +6660,29 @@ components:
           type: string
           enum: [public, followers, friends, selected_friends, private]
           description: >-
-            Defaults to "friends" when omitted. Server clamps "public"/"followers"
-            down to "friends" unless the author has isVerified=true AND
-            publicPostingEnabled=true — this is a hard rule enforced in code,
-            never trust a client-sent value.
+            Defaults to "friends" when omitted or unrecognized (safe,
+            non-gated default). An *explicit* "public"/"followers" request is
+            REJECTED with 403 (public_posting_not_allowed) unless the author
+            has isVerified=true AND publicPostingEnabled=true — this is a
+            hard rule enforced server-side; the server never trusts a
+            client-sent value, nor does it silently downgrade an explicit
+            unauthorized request to a different visibility. "selected_friends"
+            requires selectedAudienceUserIds.
         mediaUrls:
           type: array
           items: { type: string }
         challengeId: { type: string, format: uuid, nullable: true }
         healthDisclaimer: { type: boolean, default: false }
+        selectedAudienceUserIds:
+          type: array
+          items: { type: string, format: uuid }
+          description: >-
+            Only used when visibility="selected_friends". Every id is
+            validated server-side against the author's current accepted
+            friends; ids that are not an accepted friend (stranger, pending,
+            or blocked) are silently dropped rather than persisted. If no id
+            resolves to an accepted friend, the request is rejected with 400
+            (selected_audience_required).
       required: [caption]
 
     CommunityCommentItem:

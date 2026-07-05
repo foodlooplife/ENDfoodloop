@@ -2753,10 +2753,11 @@ export const CreateCommunityPostBody = zod.object({
   "pillar": zod.string().optional(),
   "authorName": zod.string().optional(),
   "authorUsername": zod.string().optional(),
-  "visibility": zod.enum(['public', 'followers', 'friends', 'selected_friends', 'private']).optional().describe('Defaults to \"friends\" when omitted. Server clamps \"public\"\/\"followers\" down to \"friends\" unless the author has isVerified=true AND publicPostingEnabled=true — this is a hard rule enforced in code, never trust a client-sent value.'),
+  "visibility": zod.enum(['public', 'followers', 'friends', 'selected_friends', 'private']).optional().describe('Defaults to \"friends\" when omitted or unrecognized (safe, non-gated default). An \*explicit\* \"public\"\/\"followers\" request is REJECTED with 403 (public_posting_not_allowed) unless the author has isVerified=true AND publicPostingEnabled=true — this is a hard rule enforced server-side; the server never trusts a client-sent value, nor does it silently downgrade an explicit unauthorized request to a different visibility. \"selected_friends\" requires selectedAudienceUserIds.'),
   "mediaUrls": zod.array(zod.string()).optional(),
   "challengeId": zod.string().uuid().nullish(),
-  "healthDisclaimer": zod.boolean().default(createCommunityPostBodyHealthDisclaimerDefault)
+  "healthDisclaimer": zod.boolean().default(createCommunityPostBodyHealthDisclaimerDefault),
+  "selectedAudienceUserIds": zod.array(zod.string().uuid()).optional().describe('Only used when visibility=\"selected_friends\". Every id is validated server-side against the author\'s current accepted friends; ids that are not an accepted friend (stranger, pending, or blocked) are silently dropped rather than persisted. If no id resolves to an accepted friend, the request is rejected with 400 (selected_audience_required).')
 })
 
 export const CreateCommunityPostResponse = zod.object({

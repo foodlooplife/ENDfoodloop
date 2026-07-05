@@ -1279,7 +1279,7 @@ export interface CommunityFeedResponse {
 export type CreateCommunityPostInputStatsItem = { [key: string]: unknown };
 
 /**
- * Defaults to "friends" when omitted. Server clamps "public"/"followers" down to "friends" unless the author has isVerified=true AND publicPostingEnabled=true — this is a hard rule enforced in code, never trust a client-sent value.
+ * Defaults to "friends" when omitted or unrecognized (safe, non-gated default). An *explicit* "public"/"followers" request is REJECTED with 403 (public_posting_not_allowed) unless the author has isVerified=true AND publicPostingEnabled=true — this is a hard rule enforced server-side; the server never trusts a client-sent value, nor does it silently downgrade an explicit unauthorized request to a different visibility. "selected_friends" requires selectedAudienceUserIds.
  */
 export type CreateCommunityPostInputVisibility = typeof CreateCommunityPostInputVisibility[keyof typeof CreateCommunityPostInputVisibility];
 
@@ -1304,11 +1304,13 @@ export interface CreateCommunityPostInput {
   pillar?: string;
   authorName?: string;
   authorUsername?: string;
-  /** Defaults to "friends" when omitted. Server clamps "public"/"followers" down to "friends" unless the author has isVerified=true AND publicPostingEnabled=true — this is a hard rule enforced in code, never trust a client-sent value. */
+  /** Defaults to "friends" when omitted or unrecognized (safe, non-gated default). An *explicit* "public"/"followers" request is REJECTED with 403 (public_posting_not_allowed) unless the author has isVerified=true AND publicPostingEnabled=true — this is a hard rule enforced server-side; the server never trusts a client-sent value, nor does it silently downgrade an explicit unauthorized request to a different visibility. "selected_friends" requires selectedAudienceUserIds. */
   visibility?: CreateCommunityPostInputVisibility;
   mediaUrls?: string[];
   challengeId?: string | null;
   healthDisclaimer?: boolean;
+  /** Only used when visibility="selected_friends". Every id is validated server-side against the author's current accepted friends; ids that are not an accepted friend (stranger, pending, or blocked) are silently dropped rather than persisted. If no id resolves to an accepted friend, the request is rejected with 400 (selected_audience_required). */
+  selectedAudienceUserIds?: string[];
 }
 
 export interface CommunityCommentItem {

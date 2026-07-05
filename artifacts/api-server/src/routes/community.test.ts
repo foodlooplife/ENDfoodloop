@@ -195,6 +195,57 @@ describe("POST /community/posts", () => {
     const res = await supertest(app).post("/community/posts").send({ type: "workout" });
     expect(res.status).toBe(400);
   });
+
+  it("writes connect_post_audience rows for visibility=selected_friends with accepted friends", async () => {
+    const post = makePost({ visibility: "selected_friends" });
+    // Call order:
+    //   1. select author gate → limit → []
+    //   2. getFriendIdSet select → (bare .where, no .limit) → [{requesterId, receiverId}]
+    //   3. insert post → returning() → [post]
+    //   4. insert connect_post_audience → (bare, no .returning) → []
+    enqueueResults(
+      [],
+      [{ requesterId: USER_B.id, receiverId: USER_A.id }],
+      [post],
+      [],
+    );
+
+    const app = await buildApp();
+    const res = await supertest(app).post("/community/posts").send({
+      caption: "Only for you two",
+      visibility: "selected_friends",
+      selectedAudienceUserIds: [USER_B.id, "not-a-friend-id"],
+    });
+
+    expect(res.status).toBe(201);
+    expect(dbMock.insert).toHaveBeenCalledWith({ tableName: "connect_post_audience" });
+  });
+
+  it("returns 400 for visibility=selected_friends when no id resolves to an accepted friend", async () => {
+    // Call order: 1. select author gate → limit → []; 2. getFriendIdSet → [] (no friends)
+    enqueueResults([], []);
+
+    const app = await buildApp();
+    const res = await supertest(app).post("/community/posts").send({
+      caption: "Nobody can see this",
+      visibility: "selected_friends",
+      selectedAudienceUserIds: [USER_B.id],
+    });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe("selected_audience_required");
+  });
+
+  it("returns 400 for visibility=selected_friends when selectedAudienceUserIds is omitted", async () => {
+    const app = await buildApp();
+    const res = await supertest(app).post("/community/posts").send({
+      caption: "Missing audience",
+      visibility: "selected_friends",
+    });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe("selected_audience_required");
+  });
 });
 
 // ═════════════════════════════════════════════════════════════════════════════

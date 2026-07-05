@@ -463,6 +463,7 @@ router.post("/posts", requireAuth, async (req: Request, res: Response) => {
     mediaUrls,
     challengeId,
     healthDisclaimer,
+    selectedAudienceUserIds,
   } = req.body as Record<string, unknown>;
 
   if (!caption || typeof caption !== "string" || caption.trim().length === 0) {
@@ -501,6 +502,29 @@ router.post("/posts", requireAuth, async (req: Request, res: Response) => {
     }
     const resolvedVisibility = visibilityDecision.visibility;
 
+    // "selected_friends" only makes sense with an explicit recipient list —
+    // never trust it for any other visibility, and every id must resolve to
+    // a *current accepted friend* (never a stranger, pending, or blocked
+    // relation) or it's silently dropped rather than persisted.
+    let resolvedAudienceUserIds: string[] = [];
+    if (resolvedVisibility === "selected_friends") {
+      const requestedAudienceIds = Array.isArray(selectedAudienceUserIds)
+        ? selectedAudienceUserIds.filter((id): id is string => typeof id === "string")
+        : [];
+      if (requestedAudienceIds.length === 0) {
+        res.status(400).json({ error: "selected_audience_required" });
+        return;
+      }
+      const friendIdSet = await getFriendIdSet(userId);
+      resolvedAudienceUserIds = [
+        ...new Set(requestedAudienceIds.filter((id) => friendIdSet.has(id))),
+      ].slice(0, 200);
+      if (resolvedAudienceUserIds.length === 0) {
+        res.status(400).json({ error: "selected_audience_required" });
+        return;
+      }
+    }
+
     const safeMediaUrls = Array.isArray(mediaUrls)
       ? mediaUrls.filter((u): u is string => typeof u === "string").slice(0, 10)
       : [];
@@ -527,6 +551,15 @@ router.post("/posts", requireAuth, async (req: Request, res: Response) => {
     if (!post) {
       res.status(500).json({ error: "internal_error" });
       return;
+    }
+
+    if (resolvedAudienceUserIds.length > 0) {
+      await db.insert(connectPostAudienceTable).values(
+        resolvedAudienceUserIds.map((audienceUserId) => ({
+          postId: post.id,
+          userId: audienceUserId,
+        })),
+      );
     }
 
     res.status(201).json(
