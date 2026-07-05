@@ -304,6 +304,9 @@ interface FoodLoopState {
   setLeaderboardOptIn: (v: boolean) => void;
   rpi: RpiBreakdown;
   checkin: DailyCheckin | null;
+  // Completed check-ins from previous days, archived on day rollover so the
+  // Mind-Verlauf keeps showing them after `checkin` (today's slot) rolls over.
+  checkinHistory: DailyCheckin[];
   // Set briefly when a pending Apple Watch Quick Check-in is consumed, so the
   // Today screen can confirm the wrist input landed and show the score delta.
   watchCheckin: { at: number; scoreBefore: number; scoreDelta: number } | null;
@@ -656,6 +659,7 @@ interface Persisted {
   reportedPosts: string[];
   leaderboardOptIn: boolean;
   checkin: DailyCheckin | null;
+  checkinHistory: DailyCheckin[];
   loggedMeals: LoggedMeal[];
   foodLogs: FoodLog[];
   mealPlanLogs: MealPlanLog[];
@@ -743,6 +747,9 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   // All consumers must guard on status === "ready" before using the data.
   const weather = useWeather(weatherCoords);
   const [checkin, setCheckin] = useState<DailyCheckin | null>(null);
+  // Archived once a past day's checkin rolls over so the Mind-Verlauf keeps
+  // showing it. Never rewritten in place (append-only, ordered by date).
+  const [checkinHistory, setCheckinHistory] = useState<DailyCheckin[]>([]);
   const [watchCheckin, setWatchCheckin] = useState<
     { at: number; scoreBefore: number; scoreDelta: number } | null
   >(null);
@@ -1364,8 +1371,24 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           if (p.reportedPosts) setReportedPosts(p.reportedPosts);
           if (typeof p.leaderboardOptIn === "boolean")
             setLeaderboardOptInState(p.leaderboardOptIn);
-          if (p.checkin && p.checkin.date === baseHistory[baseHistory.length - 1].date) {
-            setCheckin(p.checkin);
+          {
+            const todayISO = baseHistory[baseHistory.length - 1].date;
+            const restoredHistory = p.checkinHistory ?? [];
+            if (p.checkin && p.checkin.date === todayISO) {
+              setCheckin(p.checkin);
+              setCheckinHistory(restoredHistory);
+            } else if (p.checkin) {
+              // A check-in from a previous session rolled over while the app
+              // was closed — archive it instead of silently dropping it.
+              setCheckin(null);
+              setCheckinHistory(
+                restoredHistory.some((c) => c.date === p.checkin!.date)
+                  ? restoredHistory
+                  : [...restoredHistory, p.checkin],
+              );
+            } else {
+              setCheckinHistory(restoredHistory);
+            }
           }
           if (p.loggedMeals?.length) {
             const todayISO = baseHistory[baseHistory.length - 1].date;
@@ -1588,6 +1611,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         reportedPosts,
         leaderboardOptIn,
         checkin,
+        checkinHistory,
         loggedMeals,
         foodLogs,
         mealPlanLogs,
@@ -1653,7 +1677,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ ...data, _localUpdatedAt: now })).catch(() => {});
       setLastPersistAt(now);
     },
-    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, loggedMeals, foodLogs, mealPlanLogs, mealFavorites, standardMeals, fuelIntakes, userSupplements, pillarRoutines, pillarRoutineProgress, gutHealthQuickSources, gutSourceTombstones, supplementTombstones, fuelIntakeTombstones, mealFavoriteTombstones, standardMealTombstones, workoutTemplateTombstones, weightLogs, sleepLogs, workoutSessions, runSessions, savedWorkoutTemplates, labEntries, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, autopilotNotifications, selectedTier, subscriptionStatus, isTestPlan, resilienzStartDate, seenGuidance, reminderTime, routineReminders, loopSuggestions],
+    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, checkinHistory, loggedMeals, foodLogs, mealPlanLogs, mealFavorites, standardMeals, fuelIntakes, userSupplements, pillarRoutines, pillarRoutineProgress, gutHealthQuickSources, gutSourceTombstones, supplementTombstones, fuelIntakeTombstones, mealFavoriteTombstones, standardMealTombstones, workoutTemplateTombstones, weightLogs, sleepLogs, workoutSessions, runSessions, savedWorkoutTemplates, labEntries, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, autopilotNotifications, selectedTier, subscriptionStatus, isTestPlan, resilienzStartDate, seenGuidance, reminderTime, routineReminders, loopSuggestions],
   );
 
   const submitCheckin = useCallback(
@@ -1673,6 +1697,22 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     setCheckin(null);
     persist({ checkin: null });
   }, [persist]);
+
+  // Day-rollover archiving: `checkin` is date-scoped (auto-expires for
+  // scoring the moment `today.date` moves on), but a completed check-in
+  // should still be visible in the Mind-Verlauf afterwards. If the app stays
+  // open across midnight, move the stale checkin into checkinHistory once.
+  useEffect(() => {
+    if (!checkin) return;
+    const todayISO = baseHistory[baseHistory.length - 1].date;
+    if (checkin.date === todayISO) return;
+    const archived = checkin;
+    setCheckinHistory((prev) =>
+      prev.some((c) => c.date === archived.date) ? prev : [...prev, archived],
+    );
+    setCheckin(null);
+    persist({ checkin: null, checkinHistory: [...checkinHistory, archived] });
+  }, [checkin, baseHistory, persist, checkinHistory]);
 
   // Apple Watch Quick Check-in: the Watch writes a pending payload (recovery +
   // mood) into the shared App Group; the phone consumes it here and applies it
@@ -3519,6 +3559,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     setReportedPosts([]);
     setLeaderboardOptInState(false);
     setCheckin(null);
+    setCheckinHistory([]);
     setLoggedMeals([]);
     setFoodLogs([]);
     setMealPlanLogs([]);
@@ -3568,6 +3609,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       reportedPosts: [],
       leaderboardOptIn: false,
       checkin: null,
+      checkinHistory: [],
       loggedMeals: [],
       foodLogs: [],
       mealPlanLogs: [],
@@ -3631,6 +3673,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       reportedPosts: string[];
       leaderboardOptIn: boolean;
       checkin: typeof checkin;
+      checkinHistory: typeof checkinHistory;
       loggedMeals: typeof loggedMeals;
       foodLogs: typeof foodLogs;
       mealPlanLogs: typeof mealPlanLogs;
@@ -3719,13 +3762,27 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       if (has("reportedPosts")) setReportedPosts(parsed.reportedPosts ?? []);
       if (has("leaderboardOptIn")) setLeaderboardOptInState(Boolean(parsed.leaderboardOptIn));
       if (has("checkin")) {
-        // Only apply if it matches today (checkin is date-scoped).
+        // Only apply if it matches today (checkin is date-scoped). A stale
+        // check-in from a previous day is archived into checkinHistory below
+        // instead of silently discarded.
         const todayDate = baseHistory[baseHistory.length - 1].date;
+        const incomingHistory = has("checkinHistory") ? parsed.checkinHistory ?? [] : checkinHistory;
         if (parsed.checkin && parsed.checkin.date === todayDate) {
           setCheckin(parsed.checkin);
-        } else if (!parsed.checkin) {
+          setCheckinHistory(incomingHistory);
+        } else if (parsed.checkin) {
           setCheckin(null);
+          setCheckinHistory(
+            incomingHistory.some((c) => c.date === parsed.checkin!.date)
+              ? incomingHistory
+              : [...incomingHistory, parsed.checkin],
+          );
+        } else {
+          setCheckin(null);
+          setCheckinHistory(incomingHistory);
         }
+      } else if (has("checkinHistory")) {
+        setCheckinHistory(parsed.checkinHistory ?? []);
       }
       if (has("loggedMeals")) {
         const todayISO = baseHistory[baseHistory.length - 1].date;
@@ -4198,6 +4255,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     setLeaderboardOptIn,
     rpi,
     checkin,
+    checkinHistory,
     watchCheckin,
     clearWatchCheckin,
     loggedMeals,

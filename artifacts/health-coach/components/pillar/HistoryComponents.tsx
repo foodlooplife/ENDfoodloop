@@ -318,6 +318,7 @@ export function HistoryTab({ pk }: { pk: PillarKey }) {
     removeProtocolCompletion,
     userSupplements,
     checkin,
+    checkinHistory,
   } = useFoodLoop();
 
   const todayDate = todayMetrics.date;
@@ -445,18 +446,23 @@ export function HistoryTab({ pk }: { pk: PillarKey }) {
   }
 
   // Mind: der heutige Check-in gehört in die Chronik (Werte + Uhrzeit).
-  if (pk === "mind" && checkin && checkin.date === todayDate) {
-    entries.push({
-      id: `checkin-${checkin.date}`,
-      at: checkin.at,
-      date: checkin.date,
-      title: "Täglicher Check-in",
-      meta: `Stress ${checkin.stress.toFixed(1)}/5 · Stimmung ${checkin.mood.toFixed(1)}/5 · Fokus ${checkin.focus.toFixed(1)}/5`,
-      badge: { label: "Check-in", icon: "edit-3" },
-      time: clockHM(checkin.at),
-      hideRemove: true,
-      onRemove: () => {},
-    });
+  // Abgeschlossene Check-ins früherer Tage bleiben dauerhaft sichtbar
+  // (checkinHistory wird beim Tageswechsel archiviert, siehe FoodLoopContext).
+  if (pk === "mind") {
+    const allCheckins = [...checkinHistory, ...(checkin ? [checkin] : [])];
+    for (const ci of allCheckins) {
+      entries.push({
+        id: `checkin-${ci.date}`,
+        at: ci.at,
+        date: ci.date,
+        title: "Täglicher Check-in",
+        meta: `Stress ${ci.stress.toFixed(1)}/5 · Stimmung ${ci.mood.toFixed(1)}/5 · Fokus ${ci.focus.toFixed(1)}/5`,
+        badge: { label: "Check-in", icon: "edit-3" },
+        time: clockHM(ci.at),
+        hideRemove: true,
+        onRemove: () => {},
+      });
+    }
   }
 
   entries.sort((a, b) => b.at - a.at);
