@@ -42,12 +42,15 @@ const LEGACY_FUEL_REMINDER_ID = "foodloop_fuel_routine";
  *  - max. ONE notification per day per pillar (single repeating trigger under
  *    a stable per-pillar identifier)
  *  - when every step of today's routine is already decided (done or skipped),
- *    today's instance is suppressed: the repeating trigger is replaced with a
- *    whole window of one-shots (`ONE_SHOT_REMINDER_WINDOW_DAYS` days, one
- *    fixed identifier per day-offset) at the same time, so the reminder keeps
- *    firing daily even if the app is never reopened. On the next app activity
- *    after the day rolls over (`todayDate` changes) the repeating schedule
- *    returns and any leftover one-shots are re-cancelled.
+ *    today's instance is suppressed. If the reminder time has already elapsed,
+ *    the repeating trigger is (re)armed — iOS puts its next occurrence on
+ *    tomorrow, so today stays quiet AND the reminder keeps firing daily
+ *    forever, surviving an absence of any length. Only when the routine is
+ *    finished BEFORE its reminder time (where a repeating trigger would fire
+ *    again later today) does it fall back to a finite window of one-shots
+ *    (`ONE_SHOT_REMINDER_WINDOW_DAYS` days, one fixed identifier per
+ *    day-offset); that bridge self-heals into the repeating trigger on the
+ *    next app activity once the reminder time has passed.
  *
  * The whole flow is idempotent: each pillar reschedules under its fixed set
  * of identifiers (repeating id + one id per one-shot day-offset), every
@@ -73,6 +76,9 @@ export function usePillarRoutineReminders(
   useEffect(() => {
     if (Platform.OS === "web") return;
 
+    const now = new Date();
+    const nowMinutes = now.getHours() * 60 + now.getMinutes();
+
     const perPillar: PillarReminderEntry[] = REMINDER_PILLARS.map((pillar) => {
       const routine = pillarRoutines[pillar] ?? null;
       const setting = routineReminders[pillar] ?? null;
@@ -90,7 +96,18 @@ export function usePillarRoutineReminders(
         setting?.time ??
         (routine ? defaultReminderTimeForRoutine(routine, reminderTime) : null);
 
-      return { pillar, routine, active, doneToday, time };
+      // Has the pillar's reminder time already passed for today? Decides
+      // whether a done routine can restore the unbounded repeating trigger
+      // (next occurrence is tomorrow) or must fall back to the finite one-shot
+      // bridge (a repeating trigger would fire again later today).
+      let reminderTimeElapsed = false;
+      if (time) {
+        const [h, m] = time.split(":");
+        const timeMinutes = parseInt(h ?? "0", 10) * 60 + parseInt(m ?? "0", 10);
+        reminderTimeElapsed = nowMinutes >= timeMinutes;
+      }
+
+      return { pillar, routine, active, doneToday, time, reminderTimeElapsed };
     });
 
     const key = buildRoutineRemindersKey(perPillar, todayDate);

@@ -55,6 +55,7 @@ function makeEntry(overrides: Partial<PillarReminderEntry> = {}): PillarReminder
     active: true,
     doneToday: false,
     time: "08:15",
+    reminderTimeElapsed: false,
     ...overrides,
   };
 }
@@ -112,8 +113,10 @@ describe("planRoutineReminder", () => {
     assert.deepEqual(plan, { kind: "repeating", hour: 8, minute: 15 });
   });
 
-  test("routine done today → one-shot series for the next window of days, never a second instance today", () => {
-    const plan = planRoutineReminder(makeEntry({ doneToday: true }));
+  test("routine done BEFORE its reminder time → one-shot bridge, never a second instance today", () => {
+    const plan = planRoutineReminder(
+      makeEntry({ doneToday: true, reminderTimeElapsed: false }),
+    );
     assert.equal(plan.kind, "one-shot-series");
     assert.deepEqual(plan, {
       kind: "one-shot-series",
@@ -123,8 +126,40 @@ describe("planRoutineReminder", () => {
     });
   });
 
-  test("one-shot series covers more than a single day, so a reminder still fires even if the app stays closed for days", () => {
-    const plan = planRoutineReminder(makeEntry({ doneToday: true }));
+  test("routine done AFTER its reminder time elapsed → repeating trigger (unbounded, next fire tomorrow)", () => {
+    // The common path: the reminder already fired today and prompted the user
+    // to complete the routine. Restoring the repeating daily trigger keeps the
+    // reminder alive forever — no finite window that can run out — while iOS
+    // schedules its next occurrence for tomorrow, so today stays suppressed.
+    const plan = planRoutineReminder(
+      makeEntry({ doneToday: true, reminderTimeElapsed: true }),
+    );
+    assert.deepEqual(plan, { kind: "repeating", hour: 8, minute: 15 });
+  });
+
+  test("repeating trigger has no finite day window, so the reminder survives an absence longer than the one-shot window", () => {
+    // Regression guard for the multi-week-absence bug: a finite one-shot series
+    // goes silent once its last day passes; a repeating trigger never does. The
+    // done + elapsed path (the usual way a routine gets completed) must resolve
+    // to the repeating trigger and MUST NOT carry any bounded `days` array.
+    const plan = planRoutineReminder(
+      makeEntry({ doneToday: true, reminderTimeElapsed: true }),
+    );
+    assert.equal(plan.kind, "repeating");
+    assert.ok(
+      !("days" in plan),
+      "repeating trigger must not degrade into a finite one-shot window",
+    );
+    assert.ok(
+      ONE_SHOT_REMINDER_WINDOW_DAYS > 1,
+      "the fallback bridge still covers more than a single day",
+    );
+  });
+
+  test("one-shot bridge covers more than a single day, so a reminder still fires even if the app stays closed for days", () => {
+    const plan = planRoutineReminder(
+      makeEntry({ doneToday: true, reminderTimeElapsed: false }),
+    );
     if (plan.kind !== "one-shot-series") throw new Error("expected one-shot-series");
     assert.ok(plan.days.length > 1, "must schedule more than just tomorrow");
     assert.deepEqual(plan.days, [...plan.days].sort((a, b) => a - b));
