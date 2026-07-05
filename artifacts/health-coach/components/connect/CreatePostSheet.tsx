@@ -19,8 +19,8 @@ import { tapFeedback } from "@/components/ui";
 import { useColors } from "@/hooks/useColors";
 import { captureAndShare } from "@/lib/shareCapture";
 import { composePostCaption, shareCardText, shareTaglineOptions, type ShareCardPayload } from "@/lib/shareStats";
-import type { ConnectPost, ConnectStatItem, UserConnectPost, UserConnectPostType } from "@/lib/types";
-import { SharePrivacySheet } from "./SharePrivacySheet";
+import type { ConnectPost, ConnectStatItem, PostPrivacyLevel, UserConnectPost, UserConnectPostType } from "@/lib/types";
+import { SharePrivacySheet, type PrivacyOptions } from "./SharePrivacySheet";
 
 interface CreateAction {
   id: UserConnectPostType;
@@ -154,7 +154,7 @@ export function CreatePostSheet({
     return "recover";
   };
 
-  const handleConfirmPost = (level: any) => {
+  const handleConfirmPost = (level: PostPrivacyLevel, _opts: PrivacyOptions) => {
     if (!pendingType) return;
     const initial = displayName.charAt(0).toUpperCase() || "A";
     // If the user customised the story-card tagline, carry it into the
