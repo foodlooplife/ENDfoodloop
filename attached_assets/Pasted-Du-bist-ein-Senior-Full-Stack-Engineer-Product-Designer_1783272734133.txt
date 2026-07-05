@@ -1,0 +1,1180 @@
+Du bist ein Senior Full-Stack Engineer, Product Designer, UX Architect und AI Health Product Strategist. Baue FoodLoop als moderne, mobile-first Web-App / App-Prototyp in Replit.
+
+FoodLoop ist keine klassische Fitness-App, kein reiner Tracker und keine einfache Health-Dashboard-App. FoodLoop ist eine Biological Intelligence Platform: ein geschlossenes, kontinuierlich lernendes KI-Gesundheitsbetriebssystem, das die vier Gesundheitsbereiche Fuel, Move, Recover und Mind in einer Core Engine verbindet.
+
+Ziel ist es, eine extrem hochwertige, moderne, conversion-starke und verständliche App zu bauen, die so wirkt, als wäre sie von einem Apple-Designteam entwickelt worden: clean, schwarz-weiß, hochwertig, ruhig, stark animiert, extrem intuitiv und ohne visuelle Überforderung.
+
+Wichtig: Alle vier Pillars müssen umgesetzt werden:
+
+1. Fuel — Ernährung
+2. Move — Bewegung, Training und Aktivität
+3. Recover — Schlaf, Erholung und Regeneration
+4. Mind — Stress, mentale Gesundheit und Fokus
+
+Der wichtigste Produktfokus liegt auf der FoodLoop Core Engine. Diese Core Engine verbindet alle vier Pillars miteinander, verarbeitet Daten konsistent, erkennt Zusammenhänge und erzeugt daraus täglich einfache, konkrete Empfehlungen.
+
+Baue FoodLoop als ein geschlossenes System, nicht als vier getrennte Module.
+
+---
+
+## 1. Grundprinzip der App
+
+FoodLoop soll dem Nutzer nicht einfach Zahlen zeigen, sondern erklären:
+
+* Was passiert gerade in meinem Körper?
+* Warum fühle ich mich so?
+* Was sollte ich heute konkret tun?
+* Was sollte ich lieber vermeiden?
+* Wie beeinflussen Ernährung, Bewegung, Schlaf und Stress sich gegenseitig?
+* Was ist heute der einfachste nächste Schritt?
+
+Die App soll den Nutzer „an die Hand nehmen“. Das bedeutet:
+
+* weniger Zahlengeballer
+* weniger Fachsprache
+* weniger mentale Anstrengung
+* mehr visuelle Führung
+* mehr klare Empfehlungen
+* mehr Alltagstauglichkeit
+* mehr spielerische Elemente
+* mehr persönliche Erklärung
+
+Der Nutzer soll nicht selbst interpretieren müssen, was HRV, Schlaf, Kalorien, Stress, Training Load oder Check-ins bedeuten. Die Core Engine soll diese Interpretation übernehmen.
+
+---
+
+## 2. Designrichtung
+
+Baue die App im modernen Apple-inspirierten Premium-Design:
+
+* schwarz-weißes Grunddesign
+* viel Weißraum
+* hochwertige Typografie
+* abgerundete Cards
+* dezente Schatten
+* Glassmorphism nur sehr sparsam und hochwertig
+* flüssige Micro-Animations
+* moderne 3D-/4D-artige Bewegungen, aber nicht überladen
+* sehr klare Hierarchie
+* keine bunten, billigen Fitness-App-Farben
+* keine überfüllten Dashboards
+* keine Tabellenoptik
+* keine typischen Health-App-Kacheln ohne Zusammenhang
+
+Die App soll wirken wie ein hochwertiges Health Operating System.
+
+Jeder Screen muss sofort verständlich sein. Wenn eine Zahl angezeigt wird, muss immer erklärt werden, was sie bedeutet und welche Handlung daraus folgt.
+
+---
+
+## 3. Onboarding nach Meeting-Logik
+
+Das Onboarding muss conversion-optimiert sein.
+
+Baue kein langes 13-Step-Onboarding. Der Nutzer soll so schnell wie möglich in die App kommen.
+
+Ziel des Onboardings:
+
+1. Nutzer neugierig machen
+2. E-Mail einsammeln
+3. Lebenssituation verstehen
+4. erste Personalisierung erzeugen
+5. schnell in die Hauptapp führen
+
+Payment, Pricing und harte Paywall sollen nicht am Anfang stehen. Pricing kann später als eigener Screen vorbereitet werden, aber nicht im initialen Flow blockieren.
+
+Onboarding-Struktur:
+
+Screen 1:
+Hero-Screen mit FoodLoop Claim:
+
+“Your body. Understood.”
+
+Untertitel:
+
+“FoodLoop connects nutrition, movement, recovery and mind into one intelligent daily system.”
+
+CTA:
+
+“Start your loop”
+
+Screen 2:
+Kurze Erklärung:
+
+“FoodLoop is not another tracker. It turns your health data into simple daily actions.”
+
+Screen 3:
+Basisdaten:
+
+* Name
+* Alter
+* Geschlecht optional
+* Größe
+* Gewicht
+* E-Mail
+
+E-Mail ist Pflichtziel, aber sympathisch integrieren.
+
+Screen 4:
+Lebenssituation:
+
+Frage nicht kompliziert nach Trainingsminuten. Frage alltagsnah:
+
+* Wie sieht dein Alltag aus?
+* Arbeitest du sitzend, aktiv oder gemischt?
+* Hast du Kinder oder starke familiäre Verpflichtungen?
+* Wie viel Energie hast du aktuell im Alltag?
+* Wie viel Zeit hast du realistisch pro Tag für Gesundheit?
+* Was fühlt sich gerade am schwersten an?
+
+Screen 5:
+Zielklärung:
+
+Viele Nutzer kennen ihr Ziel nicht genau. Deshalb Ziele verständlich anbieten:
+
+* mehr Energie
+* besser schlafen
+* fitter werden
+* Gewicht reduzieren
+* Stress reduzieren
+* gesünder essen
+* Muskeln aufbauen
+* wieder in Routine kommen
+* langfristig gesünder leben
+
+Screen 6:
+Datenquellen verbinden:
+
+* Apple Health
+* Google Health Connect
+* Garmin
+* Whoop
+* Oura
+* Fitbit
+* Polar
+* Strava
+* MyFitnessPal
+* manuelle Eingabe
+
+Für den Prototyp sollen diese Integrationen als UI und Datenmodell vorbereitet werden. Wenn echte APIs noch nicht möglich sind, arbeite mit Mock-Daten, aber baue die Architektur so, dass echte APIs später angeschlossen werden können.
+
+Screen 7:
+Erster Core-Engine-Moment:
+
+Zeige:
+
+“FoodLoop is building your first Biological Profile.”
+
+Animation:
+Vier Pillars fließen visuell in eine zentrale Core Engine.
+
+Danach:
+
+“Your first daily loop is ready.”
+
+Dann in die Hauptapp.
+
+---
+
+## 4. Hauptnavigation
+
+Die bestehende Navigationsleiste soll grundsätzlich gleich bleiben und nicht komplett neu erfunden werden.
+
+Wichtig:
+Der bisherige Menüpunkt Home soll durch Today ersetzt werden.
+
+Die Navigation soll also weiterhin die vertraute Struktur behalten, aber der zentrale Einstiegspunkt heißt ab jetzt Today, weil dieser Screen nicht nur eine Startseite ist, sondern der tägliche Core-Engine-Hub von FoodLoop.
+
+Die Bottom Navigation soll so aufgebaut sein:
+
+1. Today
+2. Fuel
+3. Move
+4. Recover
+5. Mind
+
+Falls in der aktuellen App bereits eine andere Navigationsstruktur vorhanden ist, darf diese optisch und technisch beibehalten werden. Es muss jedoch überall konsequent gelten:
+
+* Home wird zu Today
+* der Today Screen ist der zentrale Tages-Hub
+* Today zeigt den Biological Score
+* Today zeigt die wichtigsten Empfehlungen
+* Today verbindet alle vier Pillars über die Core Engine
+* Today ist der erste Screen nach dem Onboarding
+* bestehende Icons, Abstände, Animationen und Navigationsverhalten sollen möglichst erhalten bleiben, sofern sie hochwertig und nutzerfreundlich sind
+
+Die Navigation darf nicht überladen werden. Keine zusätzlichen Hauptpunkte hinzufügen. Zusätzliche Funktionen wie Loopy AI Coach, Profil, Settings, Digital Twin, Integrationen oder Admin-Debug-Panel sollen über sekundäre Einstiege erreichbar sein, nicht als zusätzliche Hauptnavigation.
+
+Zusätzlich:
+
+* Floating Action Button für schnellen Zugriff
+* AI Coach “Loopy”
+* Profil / Settings oben rechts oder als eigener Bereich
+
+Der wichtigste Screen ist Today. Dort laufen alle vier Pillars zusammen.
+
+---
+
+## 5. Today Screen — zentrale Core Engine
+
+Der Today Screen ist das Herzstück der App.
+
+Er soll zeigen:
+
+1. Biological Score 0–100
+2. kurzer Zustand des Tages
+3. wichtigste Ursache
+4. wichtigste Empfehlung
+5. vier Pillar-Statuskarten
+6. Tagesplan
+7. AI Coach Loopy
+8. Cross-Pillar Insight
+
+Beispiel:
+
+Biological Score: 78
+
+Text:
+
+“Your body is ready, but your recovery is slightly behind.”
+
+Warum:
+
+“Your sleep duration was good, but HRV is below your baseline and yesterday’s training load was high.”
+
+Heute tun:
+
+“Keep training light, eat protein-rich meals, and avoid late caffeine.”
+
+Pillar Cards:
+
+* Fuel: 82 — stable
+* Move: 74 — reduce intensity
+* Recover: 68 — needs attention
+* Mind: 80 — balanced
+
+Wichtig:
+Der Score darf nie isoliert stehen. Er muss immer erklärt werden.
+
+Baue eine zentrale Visualisierung:
+Vier Pillars kreisen oder fließen in die FoodLoop Core Engine. Daraus entsteht der Biological Score.
+
+---
+
+## 6. Core Engine — technische Logik
+
+Implementiere eine erste Version der Core Engine im Code.
+
+Die Core Engine soll folgende Funktionen haben:
+
+### 6.1 Datenmodell
+
+Erstelle Datenstrukturen für:
+
+UserProfile:
+
+* id
+* name
+* email
+* age
+* gender
+* height
+* weight
+* lifestyleType
+* workType
+* familyLoad
+* availableTimePerDay
+* primaryGoals
+* healthExperienceLevel
+* connectedSources
+* createdAt
+
+DailyCheckIn:
+
+* userId
+* date
+* mood
+* energy
+* stress
+* soreness
+* motivation
+* focus
+* subjectiveSleepQuality
+* notes
+
+FuelData:
+
+* date
+* calories
+* protein
+* carbs
+* fat
+* fiber
+* hydration
+* mealTimingScore
+* micronutrientScore
+* supplementAdherence
+* glucoseStability optional
+* dataQuality
+
+MoveData:
+
+* date
+* steps
+* activeMinutes
+* workouts
+* trainingLoad
+* intensityMinutes
+* heartRateZones
+* vo2max optional
+* recoveryAdjustedLoad
+* dataQuality
+
+RecoverData:
+
+* date
+* sleepDuration
+* sleepEfficiency
+* deepSleep
+* remSleep
+* hrv
+* restingHeartRate
+* respiratoryRate
+* spo2 optional
+* sleepDebt
+* recoveryScore
+* dataQuality
+
+MindData:
+
+* date
+* stressLevel
+* mood
+* focus
+* breathworkMinutes
+* meditationMinutes
+* burnoutRisk
+* cognitiveLoad
+* emotionalBalance
+* dataQuality
+
+BiologicalScore:
+
+* date
+* totalScore
+* fuelScore
+* moveScore
+* recoverScore
+* mindScore
+* confidence
+* mainLimiter
+* mainOpportunity
+* explanation
+* recommendations
+
+Recommendation:
+
+* id
+* pillar
+* priority
+* title
+* explanation
+* action
+* estimatedEffort
+* expectedImpact
+* timeOfDay
+* feedbackStatus
+
+---
+
+## 7. Normalisierung
+
+Alle Rohdaten müssen auf 0–100 normalisiert werden.
+
+Beispiele:
+
+* Schlafdauer nicht absolut bewerten, sondern gegen persönliche Baseline und Zielbereich
+* HRV gegen persönliche Baseline
+* Schritte gegen Ziel und verfügbare Zeit
+* Protein gegen Körpergewicht und Ziel
+* Stress gegen Check-in und HRV
+* Training Load gegen Recovery
+* Kalorien nicht pauschal gut/schlecht, sondern im Zielkontext bewerten
+
+Nutze keine simplen statischen Scores, sondern baue eine Mischung aus:
+
+* persönlicher Baseline
+* Zielwert
+* Tageskontext
+* Datenqualität
+* Lebenssituation
+* Pillar-Abhängigkeiten
+
+---
+
+## 8. Datenqualität
+
+Jeder Pillar bekommt einen dataQualityScore von 0–100.
+
+Beispiel:
+
+* Wearable-Daten vorhanden: hohe Qualität
+* manuelle Eingabe teilweise vorhanden: mittlere Qualität
+* keine Daten: niedrige Qualität
+* geschätzte Daten: niedrigere Qualität
+
+Der Biological Score soll eine confidence anzeigen:
+
+* High confidence
+* Medium confidence
+* Low confidence
+
+Wenn Daten fehlen, soll die App nicht kaputtgehen. Sie soll verständlich sagen:
+
+“Today’s score is based on limited data. Connect Apple Health or complete your check-in to improve accuracy.”
+
+---
+
+## 9. Score-Gewichtung
+
+Berechne den Biological Score aus allen vier Pillars.
+
+Standardgewichtung:
+
+* Fuel: 25 %
+* Move: 25 %
+* Recover: 30 %
+* Mind: 20 %
+
+Aber:
+
+* Recover darf bei schlechtem Schlaf oder niedriger HRV stärker gewichtet werden.
+* Mind darf bei hohem Stress stärker gewichtet werden.
+* Fuel darf bei Ziel Gewichtsmanagement stärker gewichtet werden.
+* Move darf bei Ziel Fitness/Muskelaufbau stärker gewichtet werden.
+
+Implementiere dynamische Gewichtung je nach Ziel und Tageszustand.
+
+---
+
+## 10. Cross-Pillar-Rückschlüsse
+
+Das ist extrem wichtig.
+
+Die App darf die Pillars nicht isoliert bewerten.
+
+Baue konkrete Cross-Pillar-Regeln:
+
+Fuel beeinflusst Move:
+
+* Wenn Protein niedrig und Training geplant ist, Empfehlung: proteinreiche Mahlzeit vor/nach Training.
+* Wenn Hydration niedrig, Trainingsempfehlung reduzieren.
+* Wenn Mahlzeiten-Timing schlecht, Energieprognose senken.
+
+Fuel beeinflusst Recover:
+
+* Späte schwere Mahlzeiten können Schlafqualität negativ beeinflussen.
+* Zu wenig Kalorien bei hoher Belastung verschlechtert Recovery.
+* Gute Mikronährstoff- und Proteinversorgung verbessert Regeneration.
+
+Fuel beeinflusst Mind:
+
+* Unregelmäßige Mahlzeiten oder wenig Flüssigkeit können Fokus und Stimmung verschlechtern.
+* Stabile Ernährung unterstützt mentale Performance.
+
+Move beeinflusst Fuel:
+
+* Nach hoher Trainingsbelastung steigt Protein- und Energiebedarf.
+* Nach Ausdauertraining steigt Hydration- und Elektrolytbedarf.
+* Bei Ruhetag werden Kalorien-/Makroempfehlungen angepasst.
+
+Move beeinflusst Recover:
+
+* Hohe Trainingslast senkt kurzfristig Recovery.
+* Zu viel Intensität bei schlechter HRV erhöht Verletzungsrisiko.
+* Leichte Bewegung kann Recovery verbessern.
+
+Move beeinflusst Mind:
+
+* Moderate Bewegung kann Stress senken.
+* Zu harte Einheiten bei hohem Stress erhöhen mentale Last.
+
+Recover beeinflusst Move:
+
+* Schlechter Schlaf reduziert Trainingsintensität.
+* Hohe Sleep Debt führt zu Recovery Day.
+* Gute HRV erlaubt intensivere Einheit.
+
+Recover beeinflusst Fuel:
+
+* Schlechter Schlaf erhöht Risiko für Cravings.
+* Bei schlechter Recovery: einfache Mahlzeiten und stabile Blutzuckerführung empfehlen.
+* Koffein-Timing abhängig von Schlafqualität anpassen.
+
+Recover beeinflusst Mind:
+
+* Schlafmangel erhöht Stress- und Burnout-Risiko.
+* Gute Erholung verbessert Fokus und emotionale Balance.
+
+Mind beeinflusst Fuel:
+
+* Hoher Stress erhöht Risiko für emotionales Essen.
+* Bei hohem Stress: einfache, realistische Mahlzeiten statt komplexe Pläne.
+* Mind-Status beeinflusst Adherence-Erwartung.
+
+Mind beeinflusst Move:
+
+* Hoher mentaler Stress reduziert Trainingsintensität.
+* Niedrige Motivation führt zu Mini-Workouts statt hartem Plan.
+* Gute mentale Energie erlaubt anspruchsvollere Einheiten.
+
+Mind beeinflusst Recover:
+
+* Hoher Stress verschlechtert Schlafprognose.
+* Abendliche Atemübung oder Downshift-Routine empfehlen.
+* Burnout-Risiko reduziert Tagesbelastung.
+
+Diese Rückschlüsse müssen in der Recommendation Engine sichtbar werden.
+
+---
+
+## 11. Biological Score
+
+Der Biological Score ist ein täglicher 0–100 Score.
+
+Er darf nicht wie ein beliebiger Fitnessscore wirken. Er soll ausdrücken:
+
+“Wie gut ist mein Körper heute auf meinen Alltag vorbereitet?”
+
+Score-Bereiche:
+
+90–100:
+Excellent
+“Your system is highly aligned today.”
+
+75–89:
+Strong
+“You are ready, but one area needs attention.”
+
+60–74:
+Moderate
+“Your body can perform, but should not be overloaded.”
+
+40–59:
+Low
+“Today should focus on recovery and stabilization.”
+
+0–39:
+Critical
+“Your system needs rest and simple actions today.”
+
+Der Score muss immer enthalten:
+
+* Zahl
+* Zustand
+* Hauptgrund
+* wichtigster limitierender Faktor
+* beste Handlung
+* confidence
+* Veränderung zu gestern
+* Trend der letzten 7 Tage
+
+Baue auch eine kleine 7-Tage-Trendansicht.
+
+---
+
+## 12. Fuel Pillar
+
+Fuel ist nicht nur Kalorientracking.
+
+Baue den Fuel Screen mit folgenden Bereichen:
+
+1. Fuel Score
+2. Tagesziel Ernährung
+3. Mahlzeiten-Logging
+4. Makros
+5. Hydration
+6. Meal Timing
+7. Supplement-Protokoll
+8. Empfehlungen aus der Core Engine
+
+Features:
+
+* Foto-KI UI für Mahlzeit erfassen
+* Barcode-Scanner UI
+* manuelle Mahlzeit hinzufügen
+* Makroübersicht: Protein, Carbs, Fat
+* Hydration Tracker
+* Meal Timing Score
+* einfache Tagesempfehlung
+* Verbindung zu Move und Recover
+
+Beispiele für Empfehlungen:
+
+* “Eat 30g protein within 2 hours after your workout.”
+* “Avoid a heavy meal late tonight because your sleep debt is elevated.”
+* “Hydration is your easiest win today. Add 750ml before 4 PM.”
+* “Your recovery is low. Keep meals simple and protein-rich.”
+
+Fuel soll mit der Core Engine verbunden sein:
+
+* Training erhöht Protein-/Energiebedarf
+* schlechter Schlaf verändert Hunger-/Craving-Risiko
+* Stress beeinflusst Ernährungsadhärenz
+* Ernährung beeinflusst Recovery und Mind
+
+---
+
+## 13. Move Pillar
+
+Move umfasst Aktivität, Training, Fitness und Belastungssteuerung.
+
+Baue den Move Screen mit folgenden Bereichen:
+
+1. Move Score
+2. heutige Trainingsempfehlung
+3. Schritte / Aktivität
+4. Trainingsplan
+5. HR-Zonen
+6. Training Load
+7. Verletzungsrisiko
+8. Verbindung zu Recover, Fuel und Mind
+
+Features:
+
+* adaptiver KI-Trainingsplan
+* Workout Cards
+* Gym / Running / Mobility Optionen
+* Trainingsintensität abhängig von Recovery
+* HR-Zonen-Anzeige
+* VO2max-Feld optional
+* ATL/CTL-Logik als vorbereitete Struktur
+* Verletzungsrisiko-Indikator
+
+Beispiele:
+
+* “Today is not a max-effort day. Your HRV is below baseline.”
+* “Do 35 minutes Zone 2 instead of intervals.”
+* “Your sleep debt is high. Replace leg day with mobility.”
+* “Fuel is low. Eat before training.”
+
+Move soll nicht einfach Training planen, sondern täglich an den Körperzustand angepasst werden.
+
+---
+
+## 14. Recover Pillar
+
+Recover ist einer der wichtigsten Pillars.
+
+Baue den Recover Screen mit folgenden Bereichen:
+
+1. Recover Score
+2. Schlafdauer
+3. Schlafqualität
+4. Sleep Debt
+5. HRV
+6. Resting Heart Rate
+7. Recovery Trend
+8. Illness / Overload Signal als nicht-medizinischer Hinweis
+9. Abendroutine
+
+Features:
+
+* Schlaftracking UI
+* HRV-Baseline-Vergleich
+* Sleep Debt Anzeige
+* Recovery Readiness
+* Erholungsprotokoll
+* Atemfrequenz / SpO2 optional als vorbereitetes Datenfeld
+* keine medizinischen Diagnosen
+
+Beispiele:
+
+* “You slept enough, but your HRV is still below baseline.”
+* “Your body looks under-recovered. Keep training light.”
+* “Your sleep debt is 2h 15m. Aim for an earlier wind-down.”
+* “Your evening routine is today’s highest-impact action.”
+
+Wichtig:
+Predictive Illness Detection darf nur vorsichtig formuliert werden.
+
+Nicht sagen:
+“You are getting sick.”
+
+Sondern:
+“Your recovery signals are unusual today. Consider reducing intensity and monitoring how you feel.”
+
+---
+
+## 15. Mind Pillar
+
+Mind muss voll umgesetzt werden und darf kein nebensächliches Meditationstab sein.
+
+Baue den Mind Screen mit folgenden Bereichen:
+
+1. Mind Score
+2. täglicher mentaler Check-in
+3. Stress-Level
+4. Fokus-Level
+5. Mood
+6. mentale Belastung
+7. Atemübungen
+8. Focus Protocols
+9. Burnout-Risk als vorsichtiger Belastungsindikator
+10. Loopy AI Coach Zugang
+
+Features:
+
+* Emoji-/Slider-Check-in
+* 15-Sekunden-Check-in
+* Stress-Auswertung aus Check-in + HRV
+* kurze Atemübungen
+* Fokus-Protokolle
+* Abend-Downshift
+* mentale Performance Empfehlungen
+* Verbindung zu Fuel, Move und Recover
+
+Beispiele:
+
+* “Your stress is high and recovery is low. Today should be a low-friction day.”
+* “Do a 3-minute breathing reset before your next task.”
+* “Your mental load is high. Choose a short walk instead of intense training.”
+* “Keep dinner simple tonight. High stress lowers adherence.”
+
+Mind soll helfen, den Alltag wirklich zu verstehen.
+
+---
+
+## 16. Loopy — AI Coach
+
+Baue einen AI Coach namens Loopy.
+
+Loopy ist das Sprachrohr der Core Engine.
+
+Loopy soll nicht generisch antworten, sondern immer auf Basis der vier Pillars, des Biological Scores, der Lebenssituation und der Tagesdaten antworten.
+
+Loopy-Funktionen:
+
+* Chat UI
+* Daily Briefing
+* Erklärung des Biological Scores
+* “Why am I feeling like this?”
+* “What should I do today?”
+* “Can I train today?”
+* “What should I eat today?”
+* “How can I sleep better tonight?”
+* “I only have 10 minutes, what should I do?”
+* “I feel stressed, what now?”
+
+Loopy soll immer:
+
+* einfach erklären
+* keine Diagnosen stellen
+* keine medizinischen Versprechen machen
+* konkrete nächste Schritte geben
+* Aufwand und Wirkung berücksichtigen
+* Lebenssituation beachten
+
+Beispielantwort:
+
+“Today your recovery is the limiting factor. Your sleep was shorter than usual and HRV is below your baseline. You can still move, but keep it easy: 25 minutes Zone 2 or a walk. Your highest-impact action is hydration and an earlier wind-down tonight.”
+
+---
+
+## 17. Recommendation Engine
+
+Baue Action Cards.
+
+Jede Empfehlung braucht:
+
+* Titel
+* Pillar
+* Warum diese Empfehlung?
+* konkrete Handlung
+* Aufwand
+* erwarteter Effekt
+* Zeitpunkt
+* Feedback Buttons
+
+Feedback Buttons:
+
+* Done
+* Skip
+* Too hard
+* Not relevant
+* Felt good
+* Felt bad
+
+Dieses Feedback muss gespeichert werden und später die Empfehlungen beeinflussen.
+
+Beispiel:
+
+Wenn Nutzer oft “Too hard” klickt, sollen Empfehlungen einfacher werden.
+Wenn Nutzer oft Abendroutine skipped, soll die App kürzere Routinen vorschlagen.
+Wenn Nutzer regelmäßig Walks erledigt, kann Move langsam gesteigert werden.
+
+---
+
+## 18. Datenbank / Backend
+
+Baue eine saubere Backend-Struktur.
+
+Tabellen / Collections:
+
+* users
+* profiles
+* connected_sources
+* daily_checkins
+* fuel_entries
+* move_entries
+* recover_entries
+* mind_entries
+* biological_scores
+* recommendations
+* recommendation_feedback
+* baselines
+* goals
+* app_events
+* subscriptions
+* coach_messages
+
+Jeder Datensatz braucht:
+
+* id
+* userId
+* createdAt
+* updatedAt
+* source
+* dataQuality optional
+
+Nutze Mock-Daten, aber strukturiere alles so, dass echte Integrationen später anschließbar sind.
+
+---
+
+## 19. API-/Integrations-Vorbereitung
+
+Lege Integrationsmodule an für:
+
+* Apple HealthKit
+* Google Health Connect
+* Garmin
+* Whoop
+* Oura
+* Fitbit
+* Polar
+* Strava
+* MyFitnessPal
+* Barcode/Nutrition Database
+* optional CGM
+* optional SmartScale
+* optional KardiaMobile 6L
+* optional Blood Test Upload
+
+Für jetzt:
+
+* UI anzeigen
+* Mock Sync Status
+* Datenmodell vorbereiten
+* Service-Dateien / Adapterstruktur erstellen
+* klare TODOs für echte API-Anbindung schreiben
+
+---
+
+## 20. Personalisierung und Baselines
+
+FoodLoop muss mit der Zeit besser werden.
+
+Baue Baseline-Logik:
+
+Für jeden Nutzer:
+
+* HRV Baseline
+* Sleep Baseline
+* Resting Heart Rate Baseline
+* Step Baseline
+* Training Load Baseline
+* Stress Baseline
+* Mood Baseline
+* Nutrition Adherence Baseline
+
+Nutze 7-Tage-, 14-Tage- und 30-Tage-Trends.
+
+Wenn noch keine Daten vorhanden sind:
+
+* mit Default-Werten starten
+* klar erklären, dass die Genauigkeit steigt
+* Nutzer motivieren, Datenquellen zu verbinden
+
+Text:
+
+“FoodLoop gets more accurate as your loop grows.”
+
+---
+
+## 21. Gamification / spielerische Einfachheit
+
+Baue dezente, hochwertige Gamification:
+
+* Daily Loop completed
+* Streaks
+* Pillar Balance
+* Weekly Progress
+* kleine visuelle Belohnung nach erledigten Actions
+* keine billigen Badges
+* keine kindischen Farben
+* keine übertriebene Fitness-Gamification
+
+Ziel:
+Gesundheit soll einfach, motivierend und leicht wirken.
+
+---
+
+## 22. Fehlende Daten und Empty States
+
+Die App muss auch funktionieren, wenn Daten fehlen.
+
+Beispiele:
+
+Wenn keine Schlafdaten:
+“Connect a wearable or add a quick sleep estimate to improve your Recover Score.”
+
+Wenn keine Ernährung:
+“Log your first meal or use a quick estimate. FoodLoop will still guide you.”
+
+Wenn keine Bewegung:
+“Your Move Score is based on available activity data only.”
+
+Wenn keine Health-Integration:
+“Start with a 15-second check-in. Your loop will become smarter as more data comes in.”
+
+Keine leeren Screens. Jeder leere Zustand braucht:
+
+* Erklärung
+* Nutzen
+* klaren CTA
+
+---
+
+## 23. Datenschutz und Sicherheit
+
+Baue Datenschutz sichtbar und professionell ein:
+
+* DSGVO-by-design Hinweis
+* Datenexport vorbereiten
+* Konto löschen vorbereiten
+* Consent Management
+* Health Data Consent
+* keine Weitergabe zu Werbezwecken
+* EU Hosting Hinweis
+* Verschlüsselung als Konzept sichtbar machen
+* Privacy Screen in Settings
+
+Keine medizinischen Diagnosen. Immer Disclaimer:
+
+“FoodLoop provides wellness and prevention insights and does not replace professional medical advice.”
+
+---
+
+## 24. Subscription / Tiers vorbereiten, aber nicht blockierend
+
+Bereite drei Tiers vor:
+
+Free:
+
+* Basis-Ernährungslogging
+* Basis-Aktivität
+* Basis-Schlaf
+* täglicher Check-in
+* begrenzte Empfehlungen
+
+Athlete:
+
+* Biological Score täglich
+* voller AI Coach
+* HRV / Schlafarchitektur
+* adaptiver Trainingsplan
+* HR-Zonen
+* Wearable Integration
+
+Longevity:
+
+* Biological Age
+* SmartScale Integration
+* KardiaMobile Integration
+* Bluttest-Upload
+* Deep Health Report
+* Digital Twin Preview
+
+Wichtig:
+Im aktuellen Prototyp darf Pricing nicht direkt am Anfang blockieren.
+Der Nutzer soll erst Produktwert erleben.
+
+---
+
+## 25. Digital Twin Preview
+
+Baue eine Digital Twin Preview als Premium-/Longevity-Bereich.
+
+Noch keine vollständige medizinische Simulation.
+
+Der Digital Twin soll zeigen:
+
+* Biological Score
+* Pillar Balance
+* Körperzustand
+* Recovery Zustand
+* Training Readiness
+* Stress Load
+* langfristige Trends
+
+Der Digital Twin soll mit Loopy verbunden sein:
+
+“Ask Loopy what your digital twin means today.”
+
+---
+
+## 26. Admin / Debug Core Engine Panel
+
+Baue intern ein Admin-/Debug-Panel, damit man die Core Engine prüfen kann.
+
+Es soll anzeigen:
+
+* Rohdaten
+* normalisierte Werte
+* Pillar Scores
+* Gewichtungen
+* Biological Score
+* Confidence
+* Hauptlimiter
+* generierte Empfehlungen
+* Cross-Pillar-Regeln, die ausgelöst wurden
+* Datenqualität
+
+Das ist wichtig, damit FoodLoop nachvollziehbar und testbar bleibt.
+
+---
+
+## 27. Technische Anforderungen
+
+Nutze eine moderne Architektur:
+
+Frontend:
+
+* React / Next.js oder Replit-kompatibler moderner Stack
+* Mobile-first
+* Component-based
+* saubere State-Struktur
+* Animationen mit Framer Motion oder vergleichbar
+* responsive Design
+
+Backend:
+
+* Node.js / Express oder Next API Routes
+* klare Service Layer
+* Core Engine als eigenes Modul
+* Mock Data Seed
+* REST oder tRPC-Struktur
+
+Datenbank:
+
+* PostgreSQL / Supabase / Prisma oder Replit-kompatible Alternative
+* sauber modellierte Tabellen
+* Migrationen
+* Seed-Daten
+
+Core Engine:
+
+* eigener Ordner /core-engine
+* scoreCalculator
+* baselineService
+* normalizationService
+* recommendationEngine
+* crossPillarRules
+* confidenceService
+* mockDataGenerator
+
+---
+
+## 28. Dateien / Struktur
+
+Erstelle eine klare Projektstruktur:
+
+/src
+/app
+/components
+/components/pillars
+/components/today
+/components/onboarding
+/components/coach
+/components/core-visuals
+/core-engine
+scoreCalculator.ts
+normalizationService.ts
+baselineService.ts
+crossPillarRules.ts
+recommendationEngine.ts
+confidenceService.ts
+types.ts
+mockData.ts
+/services
+/healthIntegrations
+appleHealthAdapter.ts
+googleHealthAdapter.ts
+garminAdapter.ts
+whoopAdapter.ts
+ouraAdapter.ts
+nutritionAdapter.ts
+/db
+/lib
+/styles
+
+---
+
+## 29. Qualitätserwartung
+
+Baue nicht nur statische Screens.
+
+Die App muss sich echt anfühlen:
+
+* Onboarding speichert Daten
+* Today Screen nutzt Nutzerprofil
+* Scores ändern sich auf Basis von Mock-Daten
+* Empfehlungen entstehen aus Regeln
+* Pillars beeinflussen sich gegenseitig
+* Feedback wird gespeichert
+* Empty States funktionieren
+* Loopy nutzt Score und Pillar-Daten als Kontext
+* Navigation funktioniert
+* bestehende Navigationsleiste bleibt grundsätzlich erhalten
+* Home wird konsequent zu Today
+* Design ist hochwertig und konsistent
+
+---
+
+## 30. Konkretes Ergebnis
+
+Am Ende soll eine funktionierende FoodLoop App in Replit entstehen mit:
+
+1. conversion-optimiertem Onboarding
+2. bestehender Navigation, aber Home ersetzt durch Today
+3. Today Dashboard mit Core Engine
+4. allen vier Pillars: Fuel, Move, Recover, Mind
+5. Biological Score 0–100
+6. Cross-Pillar-Logik
+7. Recommendation Engine
+8. Loopy AI Coach UI
+9. Integrations-Screens
+10. Baseline- und Datenqualitätslogik
+11. Feedback Loop
+12. Digital Twin Preview
+13. Settings und Privacy Bereich
+14. Admin-/Debug-Panel für Core Engine
+15. hochwertigem Apple-inspiriertem Schwarz-Weiß-Design
+16. sauberer, erweiterbarer Code-Struktur
+
+Das wichtigste Ziel:
+FoodLoop muss sich nicht wie ein Tracker anfühlen, sondern wie ein intelligenter täglicher Gesundheitsbegleiter, der Ernährung, Bewegung, Erholung und mentale Gesundheit in einem geschlossenen System versteht und daraus einfache, konkrete Handlungen ableitet.
+
+Baue es so, dass der Nutzer sofort versteht:
+
+“FoodLoop zeigt mir nicht nur meine Daten. FoodLoop versteht meinen Körper, meinen Alltag und sagt mir, was heute wirklich zählt.”
