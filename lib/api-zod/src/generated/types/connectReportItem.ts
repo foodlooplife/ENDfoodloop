@@ -15,6 +15,8 @@ export interface ConnectReportItem {
   reviewedAt: Date | null;
   resolutionAction: string | null;
   postAuthorId?: string | null;
+  postAuthorName?: string | null;
+  postAuthorUsername?: string | null;
   postCaption?: string | null;
   postHiddenAt?: Date | null;
 }

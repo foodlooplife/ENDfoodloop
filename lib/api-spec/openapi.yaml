@@ -6867,6 +6867,8 @@ components:
         reviewedAt: { type: string, format: date-time, nullable: true }
         resolutionAction: { type: string, nullable: true }
         postAuthorId: { type: string, format: uuid, nullable: true }
+        postAuthorName: { type: string, nullable: true }
+        postAuthorUsername: { type: string, nullable: true }
         postCaption: { type: string, nullable: true }
         postHiddenAt: { type: string, format: date-time, nullable: true }
       required: [id, postId, reporterUserId, reason, createdAt, reviewedAt, resolutionAction]

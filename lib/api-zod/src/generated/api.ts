@@ -3290,6 +3290,8 @@ export const ListConnectReportsResponseItem = zod.object({
   "reviewedAt": zod.coerce.date().nullable(),
   "resolutionAction": zod.string().nullable(),
   "postAuthorId": zod.string().uuid().nullish(),
+  "postAuthorName": zod.string().nullish(),
+  "postAuthorUsername": zod.string().nullish(),
   "postCaption": zod.string().nullish(),
   "postHiddenAt": zod.coerce.date().nullish()
 })
@@ -3318,6 +3320,8 @@ export const ResolveConnectReportResponse = zod.object({
   "reviewedAt": zod.coerce.date().nullable(),
   "resolutionAction": zod.string().nullable(),
   "postAuthorId": zod.string().uuid().nullish(),
+  "postAuthorName": zod.string().nullish(),
+  "postAuthorUsername": zod.string().nullish(),
   "postCaption": zod.string().nullish(),
   "postHiddenAt": zod.coerce.date().nullish()
 })

@@ -268,11 +268,14 @@ router.get("/reports", async (req: Request, res: Response) => {
         reviewedAt: communityReportsTable.reviewedAt,
         resolutionAction: communityReportsTable.resolutionAction,
         postAuthorId: communityPostsTable.userId,
+        postAuthorName: usersTable.name,
+        postAuthorUsername: usersTable.username,
         postCaption: communityPostsTable.caption,
         postHiddenAt: communityPostsTable.hiddenAt,
       })
       .from(communityReportsTable)
       .leftJoin(communityPostsTable, eq(communityReportsTable.postId, communityPostsTable.id))
+      .leftJoin(usersTable, eq(communityPostsTable.userId, usersTable.id))
       .orderBy(desc(communityReportsTable.createdAt));
 
     const filtered = onlyPending ? rows.filter((r) => r.reviewedAt === null) : rows;
@@ -287,6 +290,8 @@ router.get("/reports", async (req: Request, res: Response) => {
         reviewedAt: r.reviewedAt ? r.reviewedAt.toISOString() : null,
         resolutionAction: r.resolutionAction ?? null,
         postAuthorId: r.postAuthorId ?? null,
+        postAuthorName: r.postAuthorName ?? null,
+        postAuthorUsername: r.postAuthorUsername ?? null,
         postCaption: r.postCaption ?? null,
         postHiddenAt: r.postHiddenAt ? r.postHiddenAt.toISOString() : null,
       })),
@@ -374,8 +379,11 @@ router.post("/reports/:id/resolve", async (req: Request, res: Response) => {
             userId: communityPostsTable.userId,
             caption: communityPostsTable.caption,
             hiddenAt: communityPostsTable.hiddenAt,
+            authorName: usersTable.name,
+            authorUsername: usersTable.username,
           })
           .from(communityPostsTable)
+          .leftJoin(usersTable, eq(communityPostsTable.userId, usersTable.id))
           .where(eq(communityPostsTable.id, post.id))
           .limit(1)
       : [];
@@ -389,6 +397,8 @@ router.post("/reports/:id/resolve", async (req: Request, res: Response) => {
       reviewedAt: updated.reviewedAt ? updated.reviewedAt.toISOString() : null,
       resolutionAction: updated.resolutionAction ?? null,
       postAuthorId: refreshedPost?.userId ?? null,
+      postAuthorName: refreshedPost?.authorName ?? null,
+      postAuthorUsername: refreshedPost?.authorUsername ?? null,
       postCaption: refreshedPost?.caption ?? null,
       postHiddenAt: refreshedPost?.hiddenAt ? refreshedPost.hiddenAt.toISOString() : null,
     });

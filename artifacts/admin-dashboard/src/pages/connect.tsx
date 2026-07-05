@@ -96,6 +96,20 @@ function fmtDate(iso?: string | null): string {
   return new Date(iso).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
+function reportedAuthorIdentity(report: {
+  postAuthorName?: string | null;
+  postAuthorUsername?: string | null;
+  postAuthorId?: string | null;
+}): string | null {
+  if (report.postAuthorName) {
+    return report.postAuthorUsername
+      ? `${report.postAuthorName} (@${report.postAuthorUsername})`
+      : report.postAuthorName;
+  }
+  if (report.postAuthorUsername) return `@${report.postAuthorUsername}`;
+  return report.postAuthorId ?? null;
+}
+
 const APP_STATUS_LABEL: Record<string, string> = {
   draft: "Entwurf",
   submitted: "Eingereicht",
@@ -437,6 +451,7 @@ function ReportActionRow({ report, onDone }: { report: ConnectReportItem; onDone
   const { toast } = useToast();
   const [action, setAction] = useState<ReportAction | "">("");
   const [note, setNote] = useState("");
+  const authorIdentity = reportedAuthorIdentity(report);
 
   const resolveMutation = useResolveConnectReport({
     mutation: {
@@ -459,7 +474,9 @@ function ReportActionRow({ report, onDone }: { report: ConnectReportItem; onDone
           variant="outline"
           disabled={resolveMutation.isPending}
           title={`${REPORT_ACTION_LABEL[action]}?`}
-          description={`Diese Aktion betrifft ${report.postAuthorId ? `den Account ${report.postAuthorId}` : "den gemeldeten Account"} und ist nicht ohne Weiteres rückgängig zu machen.`}
+          description={`Diese Aktion betrifft ${
+            authorIdentity ? `den Account ${authorIdentity}` : "den gemeldeten Account"
+          } und ist nicht ohne Weiteres rückgängig zu machen.`}
           confirmLabel={REPORT_ACTION_LABEL[action]}
           onConfirm={() => resolveMutation.mutate({ id: report.id, data: { action, note: note.trim() || undefined } })}
         >
@@ -541,8 +558,19 @@ function ReportsTab() {
                         {r.postHiddenAt && <Badge variant="outline" className="mr-1 text-muted-foreground">entfernt</Badge>}
                         <span className="align-middle line-clamp-2">{r.postCaption ?? <span className="font-mono text-xs">{r.postId}</span>}</span>
                       </TableCell>
-                      <TableCell className="font-mono text-xs text-muted-foreground truncate max-w-[110px]">
-                        {r.postAuthorId ?? "—"}
+                      <TableCell className="text-sm text-muted-foreground truncate max-w-[140px]">
+                        {r.postAuthorName ? (
+                          <span title={r.postAuthorId ?? undefined}>
+                            {r.postAuthorName}
+                            {r.postAuthorUsername ? (
+                              <span className="text-muted-foreground/70"> @{r.postAuthorUsername}</span>
+                            ) : null}
+                          </span>
+                        ) : r.postAuthorUsername ? (
+                          <span title={r.postAuthorId ?? undefined}>@{r.postAuthorUsername}</span>
+                        ) : (
+                          <span className="font-mono text-xs">{r.postAuthorId ?? "—"}</span>
+                        )}
                       </TableCell>
                       <TableCell>
                         {isOpen ? (

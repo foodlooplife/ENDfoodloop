@@ -1492,6 +1492,8 @@ export interface ConnectReportItem {
   reviewedAt: string | null;
   resolutionAction: string | null;
   postAuthorId?: string | null;
+  postAuthorName?: string | null;
+  postAuthorUsername?: string | null;
   postCaption?: string | null;
   postHiddenAt?: string | null;
 }
