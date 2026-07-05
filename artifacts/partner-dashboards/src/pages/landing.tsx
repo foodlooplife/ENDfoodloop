@@ -105,7 +105,7 @@ export default function Landing() {
 
       {/* ─── Hero ───────────────────────────────────────────────────────── */}
       <section className="relative overflow-hidden bg-black text-white">
-        <LogoMark className="pointer-events-none absolute -right-24 -top-24 h-[28rem] w-[28rem] text-white/[0.05] sm:-right-16 sm:-top-16" />
+        <LogoMark decorative className="pointer-events-none absolute -right-24 -top-24 h-[28rem] w-[28rem] text-white/[0.05] sm:-right-16 sm:-top-16" />
         <div className="relative max-w-6xl mx-auto px-4 sm:px-8 pt-24 pb-28 text-center">
           <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-white/20 text-xs text-white/70 mb-8">
             <Zap className="h-3.5 w-3.5" />
@@ -298,7 +298,7 @@ export default function Landing() {
 
       {/* ─── CTA Banner ──────────────────────────────────────────────────── */}
       <section className="relative overflow-hidden py-20 bg-black text-white">
-        <LogoMark className="pointer-events-none absolute -left-16 -bottom-16 h-72 w-72 text-white/[0.06]" />
+        <LogoMark decorative className="pointer-events-none absolute -left-16 -bottom-16 h-72 w-72 text-white/[0.06]" />
         <div className="relative max-w-2xl mx-auto px-4 sm:px-8 text-center">
           <LogoMark className="mx-auto mb-6 h-9 w-9 text-white/80" />
           <h2 className="text-3xl sm:text-4xl font-bold tracking-tight mb-4">
@@ -329,7 +329,7 @@ export default function Landing() {
       <footer className="py-10 border-t border-gray-100">
         <div className="max-w-6xl mx-auto px-4 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-gray-400">
           <div className="flex items-center gap-2">
-            <LogoMark className="h-5 w-5" opacity={0.5} />
+            <LogoMark decorative className="h-5 w-5" opacity={0.5} />
             <span>© 2026 FoodLoop GmbH</span>
           </div>
           <div className="flex items-center gap-5">
