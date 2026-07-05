@@ -35,7 +35,11 @@ import { migratePillarRoutines, migratePillarRoutineProgress } from "@/lib/routi
 import { migrateUserSupplements } from "@/lib/supplementMigration";
 import { resolveStandardMeals } from "@/lib/standardMealMigration";
 import { mergeGutHealthQuickSources } from "@/lib/gutSourceMerge";
-import { buildDailyPlan, buildRecommendations } from "@/lib/recommendations";
+import {
+  buildDailyPlan,
+  buildRecommendations,
+  buildPreferenceProfile,
+} from "@/lib/recommendations";
 import { buildScoreSeries, computeScore } from "@/lib/scoreEngine";
 import { applySleepLogOverride } from "@/lib/sleepOverride";
 import {
@@ -87,6 +91,7 @@ import {
   demoStandardMeals,
   demoWallet,
   generateHistory,
+  goalPillar,
   seedDemoRehabCase,
   shopBundles,
 } from "@/lib/demoData";
@@ -1315,14 +1320,25 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   // Combine the score-driven actions with at most one shop recommendation, then
   // fold in the active rehab case: it pins a top recommendation and, while pain
   // is elevated, deterministically removes high-intensity Move recommendations.
+  // Derive a deterministic per-user preference profile from the prioritised
+  // onboarding goals (rank 1 first). It only re-weights how well each
+  // recommendation fits the user (preferenceFit) — it never changes the score.
+  const preferenceProfile = useMemo(() => {
+    const goalPillars = [...healthProfile.goalPriorities]
+      .sort((a, b) => a.rank - b.rank)
+      .map((g) => goalPillar(g.goalId))
+      .filter((p): p is PillarKey => p !== null);
+    return buildPreferenceProfile({ goalPillars });
+  }, [healthProfile.goalPriorities]);
+
   const recommendations = useMemo<Recommendation[]>(() => {
-    const base = buildRecommendations(score);
+    const base = buildRecommendations(score, preferenceProfile);
     const withShop = topShopRec
       ? [...base, shopRecToRecommendation(topShopRec)]
       : base;
     const ranked = withShop.sort((a, b) => b.priority - a.priority).slice(0, 4);
     return applyRehabToRecommendations(ranked, rehabCase, rehabDaily).slice(0, 4);
-  }, [score, topShopRec, rehabCase, rehabDaily]);
+  }, [score, preferenceProfile, topShopRec, rehabCase, rehabDaily]);
 
   // hydrate
   useEffect(() => {

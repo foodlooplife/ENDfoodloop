@@ -294,6 +294,8 @@ export interface HealthProfile {
   country: string;
   language: string;
   goalPriorities: GoalPriority[];
+  /** Optional contact email captured during onboarding (context-only, never scored). */
+  email?: string;
   body: BodyProfile;
   activity: ActivityProfile;
   nutrition: NutritionProfile;

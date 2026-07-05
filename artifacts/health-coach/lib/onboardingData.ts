@@ -215,6 +215,7 @@ export function makeDefaultHealthProfile(): HealthProfile {
     country: "Deutschland",
     language: "Deutsch",
     goalPriorities: [{ goalId: goalOptions[0].id, rank: 1 }],
+    email: "",
     body: {
       heightCm: null,
       weightKg: null,

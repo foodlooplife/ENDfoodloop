@@ -404,6 +404,13 @@ export default function OnboardingScreen() {
                 autoFocus
               />
               <Field
+                label="E-Mail (optional)"
+                value={draft.email ?? ""}
+                onChangeText={(t) => setDraft((d) => ({ ...d, email: t }))}
+                placeholder="du@beispiel.de"
+                keyboardType="default"
+              />
+              <Field
                 label="Geburtsdatum (optional)"
                 value={draft.dateOfBirth}
                 onChangeText={(t) => setDraft((d) => ({ ...d, dateOfBirth: t }))}

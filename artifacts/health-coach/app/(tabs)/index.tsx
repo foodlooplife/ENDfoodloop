@@ -20,6 +20,7 @@ import { buildScoreSharePayload } from "@/lib/shareStats";
 
 import { LogoMark } from "@/components/Logo";
 import { FuelCalorieCard } from "@/components/FuelCalorieCard";
+import { CrossPillarSignalsCard } from "@/components/CrossPillarSignalsCard";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { tapFeedback } from "@/components/ui";
 import { CoreNavBar } from "@/components/CoreNavBar";
@@ -834,6 +835,11 @@ export default function HomeScreen() {
               : "Heute keine auffälligen Veränderungen — schöne Konstanz. Bleib bei deiner Routine."}
           </Text>
         </Pressable>
+
+        {/* ── Säulen-Verbindungen — cross-pillar signals made visible ──
+            Rendered from localScore (the server score adapter does not carry
+            crossPillarSignals), so these deterministic links always show. */}
+        <CrossPillarSignalsCard signals={localScore.crossPillarSignals} />
 
         {/* ── Tagesplan — checkable plan items ── */}
         {planActions.length > 0 ? (

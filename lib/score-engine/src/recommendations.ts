@@ -13,6 +13,7 @@
 
 import {
   PlanAction,
+  PreferenceProfile,
   Recommendation,
   RecommendationEffort,
   RecommendationKind,
@@ -24,7 +25,13 @@ import {
 const SUPPLEMENT_DISCLAIMER =
   "Nahrungsergänzung ersetzt keine ausgewogene Ernährung oder ärztlichen Rat. Bei bestehenden Erkrankungen oder Medikation vorher Rücksprache halten.";
 
-const FEEDBACK_OPTIONS = ["Hilfreich", "Nicht jetzt", "Nicht hilfreich"];
+const FEEDBACK_OPTIONS = [
+  "Hilfreich",
+  "Gemacht",
+  "Zu schwer",
+  "Nicht relevant",
+  "Nicht hilfreich",
+];
 
 const EFFORT_BY_METRIC: Record<string, RecommendationEffort> = {
   sleep_duration: "mittel",
@@ -120,7 +127,10 @@ function redFlagRecommendation(score: ScoreResult): Recommendation | null {
   };
 }
 
-export function buildRecommendations(score: ScoreResult): Recommendation[] {
+export function buildRecommendations(
+  score: ScoreResult,
+  prefs?: PreferenceProfile,
+): Recommendation[] {
   const recs: Recommendation[] = [];
 
   const redFlag = redFlagRecommendation(score);
@@ -143,7 +153,14 @@ export function buildRecommendations(score: ScoreResult): Recommendation[] {
     const feasibility = effort === "gering" ? 0.95 : effort === "mittel" ? 0.8 : 0.6;
     const friction = effort === "gering" ? 0.05 : effort === "mittel" ? 0.15 : 0.3;
     const safety = 1; // guardrails already dropped unsafe candidates above
-    const preferenceFit = 0.9; // no per-user preference profile wired in yet
+    // Per-user preference fit: neutral 0.9 baseline, scaled by how well this
+    // recommendation's pillar matches the user's prioritised goals and by how
+    // its effort tier lands against repeated effort feedback. With no profile
+    // wired in (prefs undefined) this stays exactly 0.9, so the deterministic
+    // score/utility outputs are unchanged.
+    const pillarMul = prefs?.pillarFit[d.pillar] ?? 1;
+    const effortMul = prefs?.effortFit[effort] ?? 1;
+    const preferenceFit = clamp01(0.9 * pillarMul * effortMul);
 
     const utility: RecommendationUtility = {
       impact,

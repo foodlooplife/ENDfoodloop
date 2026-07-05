@@ -814,6 +814,28 @@ export const goalOptions: GoalOption[] = [
   { id: "longevity", label: "Longevity", detail: "Langfristige Gesundheit", icon: "heart" },
 ];
 
+// Maps an onboarding goal id to the pillar it most directly loads. Drives the
+// per-user preference profile (buildPreferenceProfile): recommendations in a
+// prioritised goal's pillar get a fit boost. "longevity" spans all four pillars
+// (balance), so it intentionally maps to null and adds no single-pillar boost.
+export function goalPillar(goalId: string): PillarKey | null {
+  switch (goalId) {
+    case "recovery":
+    case "sleep":
+    case "energy":
+      return "recover";
+    case "fatloss":
+      return "fuel";
+    case "muscle":
+      return "move";
+    case "mind":
+      return "mind";
+    case "longevity":
+    default:
+      return null;
+  }
+}
+
 export const trainingLevels = ["Einsteiger", "Fortgeschritten", "Athlet"];
 export const dietaryStyles = ["Ausgewogen", "High-Protein", "Pflanzenbasiert", "Low-Carb"];
 

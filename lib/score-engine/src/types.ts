@@ -131,6 +131,27 @@ export interface CrossPillarSignal {
   recommendation: string;
 }
 
+/**
+ * A deterministic per-user preference profile. It only re-weights how well a
+ * recommendation fits the user (its `preferenceFit`); it never changes the
+ * Biological Score. All multipliers are relative to a neutral 1.0 — an empty
+ * profile leaves recommendations exactly as the unweighted engine produces them.
+ */
+export interface PreferenceProfile {
+  /** Multiplier per pillar (>1 boosts, <1 dampens) from the user's goals. */
+  pillarFit: Partial<Record<PillarKey, number>>;
+  /** Multiplier per effort tier, down-weighting repeatedly-rejected tiers. */
+  effortFit: Partial<Record<RecommendationEffort, number>>;
+}
+
+/** Aggregate recommendation-feedback counts used to shape a PreferenceProfile. */
+export interface PreferenceFeedbackCounts {
+  tooHard: number;
+  tooEasy: number;
+  helpful: number;
+  notHelpful: number;
+}
+
 export interface ScoreResult {
   date: string;
   total: number; // 0-100
