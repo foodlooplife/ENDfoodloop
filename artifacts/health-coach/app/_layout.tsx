@@ -32,7 +32,7 @@ import { useDemoSync } from "@/hooks/useDemoSync";
 import { HealthAutoSync } from "@/components/auth/HealthAutoSync";
 import { PushRegistration } from "@/components/auth/PushRegistration";
 import { LocalDailyReminderScheduler } from "@/components/auth/LocalDailyReminderScheduler";
-import { FoodLoopProvider } from "@/context/FoodLoopContext";
+import { FoodLoopProvider, useFoodLoop } from "@/context/FoodLoopContext";
 import { ConnectStoreProvider } from "@/context/ConnectStoreContext";
 import { initAnalytics } from "@/lib/analytics";
 import {
@@ -70,8 +70,10 @@ const proxyUrl = process.env.EXPO_PUBLIC_CLERK_PROXY_URL || undefined;
 
 function RootLayoutNav() {
   const { isLoaded, isSignedIn } = useAuth();
+  const { demoMode } = useFoodLoop();
   const getToken = useStableGetToken();
   const router = useRouter();
+  const authed = !!isSignedIn || demoMode;
 
   // Keep a ref so deep-link effects can read the current auth state without
   // being re-registered every time isSignedIn changes.
@@ -215,11 +217,11 @@ function RootLayoutNav() {
 
   return (
     <Stack screenOptions={{ headerBackTitle: "Zurück" }}>
-      <Stack.Protected guard={!isSignedIn}>
+      <Stack.Protected guard={!authed}>
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
       </Stack.Protected>
 
-      <Stack.Protected guard={!!isSignedIn}>
+      <Stack.Protected guard={authed}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen
           name="onboarding"
