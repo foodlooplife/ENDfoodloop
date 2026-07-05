@@ -1,9 +1,11 @@
 import { Feather } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { Stack, router, useLocalSearchParams } from "expo-router";
+import * as Speech from "expo-speech";
 import React, { useEffect, useState } from "react";
 import { donateSiriActivity } from "@/lib/siriIntents";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Platform, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -44,7 +46,13 @@ const FEEDBACK = [
 export default function BreathworkScreen() {
   const c = useColors();
   const reduce = useReducedMotion();
-  const { completeProtocol } = useFoodLoop();
+  const {
+    completeProtocol,
+    breathworkHapticsEnabled,
+    setBreathworkHapticsEnabled,
+    breathworkAudioEnabled,
+    setBreathworkAudioEnabled,
+  } = useFoodLoop();
   const params = useLocalSearchParams<{ pattern?: string }>();
   const { shouldShowPaywallTrigger, markPaywallShown, markPaywallDismissed } = usePaywallTriggers();
   const [showUpgradeSheet, setShowUpgradeSheet] = useState(false);
@@ -128,6 +136,44 @@ export default function BreathworkScreen() {
 
   const circleStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   const glowStyle = useAnimatedStyle(() => ({ opacity: glow.value }));
+
+  // Phase-synchronous haptics + spoken cues so the user can close their eyes
+  // instead of watching the screen. Independent of `reduce` (these are sense
+  // cues, not motion) — only gated by the two settings toggles + running state.
+  useEffect(() => {
+    if (stage !== "running" || !running) return;
+    const ph = pattern.phases[prog.phaseIdx];
+
+    if (breathworkHapticsEnabled && Platform.OS !== "web") {
+      const style =
+        ph.key === "in" || ph.key === "out"
+          ? Haptics.ImpactFeedbackStyle.Light
+          : null;
+      if (style) {
+        Haptics.impactAsync(style).catch(() => {});
+      } else {
+        Haptics.selectionAsync().catch(() => {});
+      }
+    }
+
+    if (breathworkAudioEnabled && Platform.OS !== "web") {
+      Speech.stop();
+      Speech.speak(ph.label, { language: "de-DE", volume: 0.35, rate: 0.95 });
+    }
+  }, [prog.phaseIdx, running, stage, breathworkHapticsEnabled, breathworkAudioEnabled, pattern]);
+
+  // Stop any in-flight speech the moment the session pauses, ends, or the
+  // screen is left — never let a cue keep talking after the user leaves.
+  useEffect(() => {
+    if (stage === "running" && running) return;
+    if (Platform.OS !== "web") Speech.stop();
+  }, [stage, running]);
+
+  useEffect(() => {
+    return () => {
+      if (Platform.OS !== "web") Speech.stop();
+    };
+  }, []);
 
   const start = () => {
     tapFeedback();
@@ -302,6 +348,54 @@ export default function BreathworkScreen() {
               })}
             </View>
 
+            <Text style={[styles.label, { color: MIND_ACCENT.tertiary, marginTop: 4 }]}>
+              Führung
+            </Text>
+            <View
+              style={[
+                styles.toggleCard,
+                { backgroundColor: MIND_ACCENT.surface, borderColor: MIND_ACCENT.border },
+              ]}
+            >
+              <View style={styles.toggleRow}>
+                <View style={{ flex: 1, paddingRight: 12 }}>
+                  <Text style={[styles.toggleTitle, { color: MIND_ACCENT.ink }]}>Haptik</Text>
+                  <Text style={[styles.toggleSub, { color: MIND_ACCENT.secondary }]}>
+                    Leichter Impuls bei jedem Phasenwechsel
+                  </Text>
+                </View>
+                <Switch
+                  testID="toggle-breathwork-haptics"
+                  value={breathworkHapticsEnabled}
+                  onValueChange={(v) => {
+                    tapFeedback();
+                    setBreathworkHapticsEnabled(v);
+                  }}
+                  trackColor={{ true: MIND_ACCENT.ink, false: MIND_ACCENT.border }}
+                  thumbColor="#fff"
+                />
+              </View>
+              <View style={[styles.toggleDivider, { backgroundColor: MIND_ACCENT.border }]} />
+              <View style={styles.toggleRow}>
+                <View style={{ flex: 1, paddingRight: 12 }}>
+                  <Text style={[styles.toggleTitle, { color: MIND_ACCENT.ink }]}>Ton</Text>
+                  <Text style={[styles.toggleSub, { color: MIND_ACCENT.secondary }]}>
+                    Leise Ansage „Einatmen / Halten / Ausatmen"
+                  </Text>
+                </View>
+                <Switch
+                  testID="toggle-breathwork-audio"
+                  value={breathworkAudioEnabled}
+                  onValueChange={(v) => {
+                    tapFeedback();
+                    setBreathworkAudioEnabled(v);
+                  }}
+                  trackColor={{ true: MIND_ACCENT.ink, false: MIND_ACCENT.border }}
+                  thumbColor="#fff"
+                />
+              </View>
+            </View>
+
             <View style={{ flex: 1 }} />
             <Pressable onPress={start}>
               <LinearGradient colors={MIND_ACCENT.buttonGradient} style={styles.primaryBtn}>
@@ -464,6 +558,21 @@ const styles = StyleSheet.create({
     borderRadius: 16,
   },
   primaryBtnText: { fontFamily: "Inter_600SemiBold", fontSize: 16 },
+  toggleCard: {
+    borderWidth: 1,
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    marginBottom: 20,
+  },
+  toggleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 14,
+  },
+  toggleDivider: { height: StyleSheet.hairlineWidth },
+  toggleTitle: { fontFamily: "Inter_600SemiBold", fontSize: 15 },
+  toggleSub: { fontFamily: "Inter_400Regular", fontSize: 12, marginTop: 3, lineHeight: 16 },
   cycleLabel: {
     fontFamily: "Inter_600SemiBold",
     fontSize: 13,

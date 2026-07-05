@@ -308,6 +308,12 @@ interface FoodLoopState {
   reportPost: (id: string) => void;
   leaderboardOptIn: boolean;
   setLeaderboardOptIn: (v: boolean) => void;
+  /** Haptic feedback on each breathwork phase change. Default true. */
+  breathworkHapticsEnabled: boolean;
+  setBreathworkHapticsEnabled: (v: boolean) => void;
+  /** Spoken/audio phase cues during breathwork sessions. Default true. */
+  breathworkAudioEnabled: boolean;
+  setBreathworkAudioEnabled: (v: boolean) => void;
   rpi: RpiBreakdown;
   checkin: DailyCheckin | null;
   // Completed check-ins from previous days, archived on day rollover so the
@@ -664,6 +670,8 @@ interface Persisted {
   challengeCheckins: ChallengeCheckin[];
   reportedPosts: string[];
   leaderboardOptIn: boolean;
+  breathworkHapticsEnabled?: boolean;
+  breathworkAudioEnabled?: boolean;
   checkin: DailyCheckin | null;
   checkinHistory: DailyCheckin[];
   loggedMeals: LoggedMeal[];
@@ -990,6 +998,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const [challengeCheckins, setChallengeCheckins] = useState<ChallengeCheckin[]>([]);
   const [reportedPosts, setReportedPosts] = useState<string[]>([]);
   const [leaderboardOptIn, setLeaderboardOptInState] = useState(false);
+  const [breathworkHapticsEnabled, setBreathworkHapticsEnabledState] = useState(true);
+  const [breathworkAudioEnabled, setBreathworkAudioEnabledState] = useState(true);
 
   // ---- Score-to-Cart feedback loop -------------------------------------------
   // Completed Connect sessions (past bookings) resolved to their pillar, plus
@@ -1407,6 +1417,10 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           if (p.reportedPosts) setReportedPosts(p.reportedPosts);
           if (typeof p.leaderboardOptIn === "boolean")
             setLeaderboardOptInState(p.leaderboardOptIn);
+          if (typeof p.breathworkHapticsEnabled === "boolean")
+            setBreathworkHapticsEnabledState(p.breathworkHapticsEnabled);
+          if (typeof p.breathworkAudioEnabled === "boolean")
+            setBreathworkAudioEnabledState(p.breathworkAudioEnabled);
           {
             const todayISO = baseHistory[baseHistory.length - 1].date;
             const restoredHistory = p.checkinHistory ?? [];
@@ -1646,6 +1660,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         challengeCheckins,
         reportedPosts,
         leaderboardOptIn,
+        breathworkHapticsEnabled,
+        breathworkAudioEnabled,
         checkin,
         checkinHistory,
         loggedMeals,
@@ -1713,7 +1729,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ ...data, _localUpdatedAt: now })).catch(() => {});
       setLastPersistAt(now);
     },
-    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, checkin, checkinHistory, loggedMeals, foodLogs, mealPlanLogs, mealFavorites, standardMeals, fuelIntakes, userSupplements, pillarRoutines, pillarRoutineProgress, gutHealthQuickSources, gutSourceTombstones, supplementTombstones, fuelIntakeTombstones, mealFavoriteTombstones, standardMealTombstones, workoutTemplateTombstones, weightLogs, sleepLogs, workoutSessions, runSessions, savedWorkoutTemplates, labEntries, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, autopilotNotifications, selectedTier, subscriptionStatus, isTestPlan, resilienzStartDate, seenGuidance, reminderTime, routineReminders, loopSuggestions],
+    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, breathworkHapticsEnabled, breathworkAudioEnabled, checkin, checkinHistory, loggedMeals, foodLogs, mealPlanLogs, mealFavorites, standardMeals, fuelIntakes, userSupplements, pillarRoutines, pillarRoutineProgress, gutHealthQuickSources, gutSourceTombstones, supplementTombstones, fuelIntakeTombstones, mealFavoriteTombstones, standardMealTombstones, workoutTemplateTombstones, weightLogs, sleepLogs, workoutSessions, runSessions, savedWorkoutTemplates, labEntries, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, autopilotNotifications, selectedTier, subscriptionStatus, isTestPlan, resilienzStartDate, seenGuidance, reminderTime, routineReminders, loopSuggestions],
   );
 
   const submitCheckin = useCallback(
@@ -3256,6 +3272,22 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     [persist],
   );
 
+  const setBreathworkHapticsEnabled = useCallback(
+    (v: boolean) => {
+      setBreathworkHapticsEnabledState(v);
+      persist({ breathworkHapticsEnabled: v });
+    },
+    [persist],
+  );
+
+  const setBreathworkAudioEnabled = useCallback(
+    (v: boolean) => {
+      setBreathworkAudioEnabledState(v);
+      persist({ breathworkAudioEnabled: v });
+    },
+    [persist],
+  );
+
   const toggleLike = useCallback(
     (id: string) => {
       setLikedPosts((prev) => {
@@ -3708,6 +3740,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       challengeCheckins: typeof challengeCheckins;
       reportedPosts: string[];
       leaderboardOptIn: boolean;
+      breathworkHapticsEnabled: boolean;
+      breathworkAudioEnabled: boolean;
       checkin: typeof checkin;
       checkinHistory: typeof checkinHistory;
       loggedMeals: typeof loggedMeals;
@@ -3945,6 +3979,10 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         setSubscriptionStatusState(parsed.subscriptionStatus);
       if (has("isTestPlan")) setIsTestPlanState(Boolean(parsed.isTestPlan));
       if (has("resilienzStartDate")) setResilienzStartDate(parsed.resilienzStartDate ?? null);
+      if (has("breathworkHapticsEnabled"))
+        setBreathworkHapticsEnabledState(Boolean(parsed.breathworkHapticsEnabled));
+      if (has("breathworkAudioEnabled"))
+        setBreathworkAudioEnabledState(Boolean(parsed.breathworkAudioEnabled));
       if (has("completedPlan")) {
         const ids = parsed.completedPlan ?? [];
         setPlan((prev) => prev.map((a) => ({ ...a, done: ids.includes(a.id) })));
@@ -4289,6 +4327,10 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     reportPost,
     leaderboardOptIn,
     setLeaderboardOptIn,
+    breathworkHapticsEnabled,
+    setBreathworkHapticsEnabled,
+    breathworkAudioEnabled,
+    setBreathworkAudioEnabled,
     rpi,
     checkin,
     checkinHistory,
