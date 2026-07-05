@@ -79,3 +79,4 @@
 - [Admin KPI dashboard (Kap. 17)](admin-kpi-dashboard.md) — server-side aggregation reads only existing tables; Fuel/Mind "data coverage" is a documented wearable proxy, not real nutrition/mind tracking.
 - [Clinical data consent on every ingestion path](clinical-data-consent-ingestion-paths.md) — clinical_data must be re-checked on every route that can write CGM/lab data, not just OAuth connect; deleting a lab entry must also purge its derived health_metrics/score effect.
 - [Storage upload binding limitations](storage-upload-binding.md) — signed URLs here can't bind declared contentType/size (no client_email, no extension-header support); verify real GCS metadata at finalize/read checkpoints instead.
+- [pnpm override precedence quirk](pnpm-override-precedence.md) — this repo's pnpm resolver only reliably honors dependency overrides from root package.json `pnpm.overrides`, not `pnpm-workspace.yaml` top-level `overrides`, for at least some transitive deps.
