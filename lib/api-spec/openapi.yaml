@@ -4545,6 +4545,11 @@ components:
           type: integer
         privacyOpen:
           type: integer
+        partnerApplicationsPending:
+          type: integer
+          description: >-
+            Number of partner applications currently awaiting admin review
+            (status `pending_review` or `needs_more_info`).
         cohorts:
           type: array
           items:
@@ -4566,6 +4571,7 @@ components:
         - revenueByTier
         - moderationOpen
         - privacyOpen
+        - partnerApplicationsPending
         - cohorts
     CostWeekRow:
       type: object

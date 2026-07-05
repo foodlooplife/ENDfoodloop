@@ -26,5 +26,7 @@ export interface AdminOverviewResponse {
   revenueByTier: AdminRevenueTier[];
   moderationOpen: number;
   privacyOpen: number;
+  /** Number of partner applications currently awaiting admin review (status `pending_review` or `needs_more_info`). */
+  partnerApplicationsPending: number;
   cohorts: AdminCohortRow[];
 }

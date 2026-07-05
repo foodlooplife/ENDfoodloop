@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { and, asc, desc, eq, gte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { generateArticle, type ArticleScoreContext } from "../lib/article/generator";
 import { SEED_ARTICLES_JSON } from "../lib/article/seedArticles";
 import {
@@ -10,6 +10,7 @@ import {
   featureFlagsTable,
   contentReportsTable,
   privacyRequestsTable,
+  partnerApplicationsTable,
   partnerRecommendationsTable,
   rewardTriggersTable,
   coachConfigTable,
@@ -340,7 +341,7 @@ router.get("/overview", async (_req, res) => {
   ];
 
   // Open queues (real)
-  const [openReports, openPrivacy] = await Promise.all([
+  const [openReports, openPrivacy, pendingApplications] = await Promise.all([
     db
       .select()
       .from(contentReportsTable)
@@ -349,6 +350,15 @@ router.get("/overview", async (_req, res) => {
       .select()
       .from(privacyRequestsTable)
       .where(eq(privacyRequestsTable.status, "open")),
+    db
+      .select()
+      .from(partnerApplicationsTable)
+      .where(
+        inArray(partnerApplicationsTable.status, [
+          "pending_review",
+          "needs_more_info",
+        ]),
+      ),
   ]);
 
   // Personal cohorts — deterministic, demonstrating the n≥10 suppression rule.
@@ -385,6 +395,7 @@ router.get("/overview", async (_req, res) => {
     revenueByTier,
     moderationOpen: openReports.length,
     privacyOpen: openPrivacy.length,
+    partnerApplicationsPending: pendingApplications.length,
     cohorts,
   };
 

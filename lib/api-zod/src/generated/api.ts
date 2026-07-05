@@ -144,6 +144,7 @@ export const GetAdminOverviewResponse = zod.object({
 })),
   "moderationOpen": zod.number(),
   "privacyOpen": zod.number(),
+  "partnerApplicationsPending": zod.number().describe('Number of partner applications currently awaiting admin review (status `pending_review` or `needs_more_info`).'),
   "cohorts": zod.array(zod.object({
   "label": zod.string(),
   "members": zod.number(),

@@ -88,3 +88,4 @@
 - [Connect app-experience layer](connect-app-experience.md) — Connect Home is a PUSHED screen (/connect), never a bottom tab; bottom nav untouched; reachable from Today/FAB/Profile/Pillar header; verification badge subtle-monochrome; NEVER render public follower/like/post counts.
 - [Generated API client staleness](openapi-codegen-staleness.md) — route/schema/component can already be correct while lib/api-client-react's generated types lag; check the generated file before assuming a feature is unimplemented.
 - [Breathwork phase haptics/audio cues](breathwork-phase-cues.md) — sensory cues (haptic/spoken) must live in a separate effect from the reduced-motion-gated animation effect, never inside it.
+- [Admin overview response/field-name drift](admin-overview-field-drift.md) — admin-dashboard pages hand-typed nested response shapes that no longer matched the flat orval-generated AdminOverviewResponse; silently rendered 0s everywhere.

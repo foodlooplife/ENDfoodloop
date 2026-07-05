@@ -24,18 +24,8 @@ function KpiCard({ label, value, sub }: { label: string; value: string; sub?: st
   );
 }
 
-type AdminOverview = {
-  users?: { total?: number; newLast7d?: number; activeMonthly?: number };
-  partners?: { total?: number; active?: number; pendingReview?: number };
-  sessions?: { totalBookings?: number; last30d?: number };
-  revenue?: { mrr?: number; arr?: number; last30d?: number };
-  partnerApplications?: { total?: number; pending?: number; approvedLast30d?: number };
-  moderation?: { open?: number; resolvedLast30d?: number };
-  privacy?: { open?: number; completedLast30d?: number };
-};
-
 export default function OverviewPage() {
-  const { data, isLoading, error } = useGetAdminOverview({
+  const { data: ov, isLoading, error } = useGetAdminOverview({
     query: { queryKey: getGetAdminOverviewQueryKey(), staleTime: 60_000 },
   });
 
@@ -47,15 +37,13 @@ export default function OverviewPage() {
     );
   }
 
-  if (error || !data) {
+  if (error || !ov) {
     return (
       <div className="p-8">
         <p className="text-sm text-muted-foreground">Fehler beim Laden der Übersicht.</p>
       </div>
     );
   }
-
-  const ov = data as AdminOverview;
 
   return (
     <div className="p-6 space-y-8">
@@ -67,55 +55,43 @@ export default function OverviewPage() {
       <section className="space-y-3">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Nutzer</h2>
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-          <KpiCard label="Gesamt" value={String(ov.users?.total ?? 0)} sub={`+${ov.users?.newLast7d ?? 0} letzte 7 Tage`} />
-          <KpiCard label="Aktiv (MAU)" value={String(ov.users?.activeMonthly ?? 0)} />
+          <KpiCard label="Gesamt" value={String(ov.usersTotal)} sub={`+${ov.usersNewThisWeek} letzte 7 Tage`} />
+          <KpiCard label="Aktiv (30 Tage)" value={String(ov.usersActive30d)} />
         </div>
       </section>
 
       <section className="space-y-3">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Partner</h2>
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-          <KpiCard label="Gesamt" value={String(ov.partners?.total ?? 0)} />
-          <KpiCard label="Aktiv" value={String(ov.partners?.active ?? 0)} />
-          <KpiCard label="In Prüfung" value={String(ov.partners?.pendingReview ?? 0)} sub="Bewerbungen offen" />
+          <KpiCard label="Gesamt" value={String(ov.partnersTotal)} />
+          <KpiCard label="Aktive Empfehlungen" value={String(ov.partnerActiveRecommendations)} />
+          <KpiCard label="In Prüfung" value={String(ov.partnerApplicationsPending)} sub="Bewerbungen offen" />
         </div>
       </section>
 
       <section className="space-y-3">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Revenue</h2>
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-          <KpiCard label="MRR" value={fmtEur(ov.revenue?.mrr ?? 0)} />
-          <KpiCard label="ARR" value={fmtEur(ov.revenue?.arr ?? 0)} />
-          <KpiCard label="Letzte 30 Tage" value={fmtEur(ov.revenue?.last30d ?? 0)} />
+          <KpiCard label="Gesamt" value={fmtEur(ov.revenueTotalCents)} />
+          <KpiCard label="Letzte 30 Tage" value={fmtEur(ov.revenueLast30dCents)} />
         </div>
       </section>
 
       <section className="space-y-3">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Sessions & Buchungen</h2>
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-          <KpiCard label="Buchungen gesamt" value={String(ov.sessions?.totalBookings ?? 0)} />
-          <KpiCard label="Letzte 30 Tage" value={String(ov.sessions?.last30d ?? 0)} />
+          <KpiCard label="Buchungen gesamt" value={String(ov.sessionsTotal)} />
+          <KpiCard label="Letzte 30 Tage" value={String(ov.sessionsLast30d)} />
+          <KpiCard label="Abgeschlossen" value={String(ov.sessionsCompleted)} />
         </div>
       </section>
 
       <section className="space-y-3">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Warteschlangen</h2>
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-          <KpiCard
-            label="Bewerbungen offen"
-            value={String(ov.partnerApplications?.pending ?? 0)}
-            sub={`${ov.partnerApplications?.approvedLast30d ?? 0} genehmigt (30 Tage)`}
-          />
-          <KpiCard
-            label="Moderation offen"
-            value={String(ov.moderation?.open ?? 0)}
-            sub={`${ov.moderation?.resolvedLast30d ?? 0} gelöst (30 Tage)`}
-          />
-          <KpiCard
-            label="Datenschutz offen"
-            value={String(ov.privacy?.open ?? 0)}
-            sub={`${ov.privacy?.completedLast30d ?? 0} abgeschlossen (30 Tage)`}
-          />
+          <KpiCard label="Bewerbungen offen" value={String(ov.partnerApplicationsPending)} />
+          <KpiCard label="Moderation offen" value={String(ov.moderationOpen)} />
+          <KpiCard label="Datenschutz offen" value={String(ov.privacyOpen)} />
         </div>
       </section>
     </div>

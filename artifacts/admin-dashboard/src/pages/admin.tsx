@@ -63,17 +63,11 @@ function AdminRouter() {
     query: { queryKey: getGetAdminOverviewQueryKey(), staleTime: 60_000 },
   });
 
-  const ov = overview as {
-    partnerApplications?: { pending?: number };
-    moderation?: { open?: number };
-    privacy?: { open?: number };
-  } | undefined;
-
   return (
     <AdminLayout
-      pendingApplications={ov?.partnerApplications?.pending ?? 0}
-      openReports={ov?.moderation?.open ?? 0}
-      openPrivacy={ov?.privacy?.open ?? 0}
+      pendingApplications={overview?.partnerApplicationsPending ?? 0}
+      openReports={overview?.moderationOpen ?? 0}
+      openPrivacy={overview?.privacyOpen ?? 0}
     >
       <Switch>
         <Route path="/" component={OverviewPage} />
