@@ -37,6 +37,46 @@ export class ObjectNotFoundError extends Error {
   }
 }
 
+/**
+ * Upload policy — the single source of truth for what an uploaded object is
+ * allowed to be, shared by the request-URL route (validates client-declared
+ * metadata before signing) and `assertUploadedObjectMeetsPolicy` (validates
+ * the *actual* bytes GCS received, after upload). Signed PUT URLs minted by
+ * the Replit storage sidecar cannot carry GCS extension-header conditions
+ * (e.g. `x-goog-content-length-range`), so the declared-metadata check alone
+ * cannot stop a client from PUTting different bytes than it claimed. The
+ * post-upload check closes that gap: any object that violates policy is
+ * deleted and can never be read back through the app.
+ */
+export const ALLOWED_OBJECT_CONTENT_TYPES = new Set([
+  "application/pdf",
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/webp",
+]);
+export const MAX_OBJECT_SIZE_BYTES = 15 * 1024 * 1024; // 15 MB
+
+export class UploadPolicyViolationError extends Error {
+  constructor(reason: string) {
+    super(`Uploaded object violates upload policy: ${reason}`);
+    this.name = "UploadPolicyViolationError";
+    Object.setPrototypeOf(this, UploadPolicyViolationError.prototype);
+  }
+}
+
+/**
+ * Given an app-facing storage URL (e.g. `/api/storage/objects/<uuid>`,
+ * as returned to clients via `useUpload`), extract the internal
+ * `/objects/<uuid>` path used by `getObjectEntityFile`. Returns null for any
+ * URL that isn't one of our own object-storage read URLs (e.g. legacy/
+ * external image URLs), which callers should leave unvalidated.
+ */
+export function extractObjectPathFromStorageUrl(url: string): string | null {
+  const match = /^\/api\/storage(\/objects\/.+)$/.exec(url);
+  return match ? match[1] : null;
+}
+
 export class ObjectStorageService {
   constructor() {}
 
@@ -152,6 +192,32 @@ export class ObjectStorageService {
       throw new ObjectNotFoundError();
     }
     return objectFile;
+  }
+
+  /**
+   * Validates that the object *actually stored* at `objectPath` (as reported
+   * by GCS metadata — not whatever the client claimed when it requested the
+   * signed URL) meets the upload policy. Deletes and rejects any violation.
+   * Must be called before an object is ever served or persisted into an app
+   * record (application documents/photos, profile photos, etc.).
+   */
+  async assertUploadedObjectMeetsPolicy(objectPath: string): Promise<void> {
+    const file = await this.getObjectEntityFile(objectPath);
+    const [metadata] = await file.getMetadata();
+    const size = Number(metadata.size ?? 0);
+    const contentType = metadata.contentType ?? "";
+
+    const violation =
+      !ALLOWED_OBJECT_CONTENT_TYPES.has(contentType)
+        ? `content type "${contentType}" is not allowed`
+        : size <= 0 || size > MAX_OBJECT_SIZE_BYTES
+          ? `size ${size} bytes exceeds the ${MAX_OBJECT_SIZE_BYTES}-byte limit`
+          : null;
+
+    if (violation) {
+      await file.delete({ ignoreNotFound: true }).catch(() => {});
+      throw new UploadPolicyViolationError(violation);
+    }
   }
 
   normalizeObjectEntityPath(rawPath: string): string {

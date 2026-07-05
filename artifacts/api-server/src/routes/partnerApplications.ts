@@ -18,8 +18,41 @@ import { requireAuth, requireRole } from "../lib/auth";
 import { writeAudit } from "../lib/audit";
 import { sendEmail, sendPartnerApprovedEmail } from "../lib/mail/mailer";
 import { logger } from "../lib/logger";
+import {
+  ObjectStorageService,
+  UploadPolicyViolationError,
+  extractObjectPathFromStorageUrl,
+} from "../lib/objectStorage";
 
 const router: IRouter = Router();
+const objectStorageService = new ObjectStorageService();
+
+/**
+ * Verifies every FoodLoop-hosted storage URL referenced by a submission
+ * (documents, photos, logo) against the actual uploaded object's real GCS
+ * metadata — not just what the client declared when it requested the signed
+ * upload URL. This is the finalize checkpoint: it runs at the moment an
+ * upload is first attached to an app record, before it's ever persisted or
+ * served. Violating objects are deleted; the whole submission is rejected so
+ * a partial/malicious upload can never sneak into a record via one field.
+ * Non-FoodLoop URLs (external images, legacy data) are left untouched.
+ */
+async function assertReferencedUploadsAreValid(urls: (string | null | undefined)[]): Promise<string | null> {
+  for (const url of urls) {
+    if (!url) continue;
+    const objectPath = extractObjectPathFromStorageUrl(url);
+    if (!objectPath) continue;
+    try {
+      await objectStorageService.assertUploadedObjectMeetsPolicy(objectPath);
+    } catch (error) {
+      if (error instanceof UploadPolicyViolationError) {
+        return "One or more uploaded files are invalid or exceed the allowed size/type.";
+      }
+      return "One or more uploaded files could not be found.";
+    }
+  }
+  return null;
+}
 
 // ─── Demo seed data ────────────────────────────────────────────────────────
 // Shown in the admin panel when the DB has no real partner applications yet.
@@ -300,6 +333,18 @@ router.post("/apply", async (req, res) => {
   );
   if (docError) {
     res.status(422).json({ error: docError });
+    return;
+  }
+
+  // Finalize check: verify every referenced upload's actual GCS metadata
+  // against the upload policy before this application is ever persisted.
+  const uploadError = await assertReferencedUploadsAreValid([
+    ...(body.documents ?? []).map((d) => d.url),
+    ...(body.photoUrls ?? []),
+    body.logoUrl,
+  ]);
+  if (uploadError) {
+    res.status(422).json({ error: uploadError });
     return;
   }
 

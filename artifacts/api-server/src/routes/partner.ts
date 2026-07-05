@@ -11,8 +11,36 @@ import { requireAuth } from "../lib/auth";
 import { writeAudit } from "../lib/audit";
 import { logger } from "../lib/logger";
 import { sendPartnerProfileCompletedEmail } from "../lib/mail/mailer";
+import {
+  ObjectStorageService,
+  UploadPolicyViolationError,
+  extractObjectPathFromStorageUrl,
+} from "../lib/objectStorage";
 
 const router: IRouter = Router();
+const objectStorageService = new ObjectStorageService();
+
+/**
+ * Finalize check (mirrors partnerApplications.ts): verifies every
+ * FoodLoop-hosted storage URL a partner attaches to their profile against
+ * the actual uploaded object's real GCS metadata before it's persisted.
+ */
+async function assertReferencedUploadsAreValid(urls: (string | null | undefined)[]): Promise<string | null> {
+  for (const url of urls) {
+    if (!url) continue;
+    const objectPath = extractObjectPathFromStorageUrl(url);
+    if (!objectPath) continue;
+    try {
+      await objectStorageService.assertUploadedObjectMeetsPolicy(objectPath);
+    } catch (error) {
+      if (error instanceof UploadPolicyViolationError) {
+        return "One or more uploaded files are invalid or exceed the allowed size/type.";
+      }
+      return "One or more uploaded files could not be found.";
+    }
+  }
+  return null;
+}
 
 // All partner routes require auth
 router.use(requireAuth);
@@ -149,6 +177,18 @@ router.put("/profile", async (req, res) => {
   }
 
   const body = parsed.data;
+
+  // Finalize check: verify every referenced upload's actual GCS metadata
+  // against the upload policy before it's persisted to the partner profile.
+  const uploadError = await assertReferencedUploadsAreValid([
+    body.logoUrl,
+    ...(body.photoUrls ?? []),
+  ]);
+  if (uploadError) {
+    res.status(422).json({ error: uploadError });
+    return;
+  }
+
   const now = new Date();
 
   // Determine if this update completes the profile for the first time
