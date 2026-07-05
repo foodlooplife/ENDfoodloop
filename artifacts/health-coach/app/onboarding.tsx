@@ -1,5 +1,4 @@
 import { Feather } from "@expo/vector-icons";
-import { Audio, ResizeMode, Video as ExpoVideo } from "expo-av";
 import { LinearGradient } from "expo-linear-gradient";
 import { Redirect, Stack, useRouter } from "expo-router";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -27,76 +26,58 @@ import {
   Chip,
   ChipWrap,
   ChoiceTile,
-  Disclaimer,
   Field,
   GroupLabel,
-  PriorityList,
-  ScaleRow,
-  SegmentRow,
   StepShell,
-  Stepper,
-  ToggleRow,
 } from "@/components/onboarding/parts";
-import { FeatureCompareModal } from "@/components/onboarding/FeatureCompareModal";
-import { PlanCard } from "@/components/onboarding/PlanCard";
 import { EntryView, PrimaryButton, shadow, withAlpha } from "@/components/ui";
-import { useAuth } from "@clerk/expo";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { track } from "@/lib/analytics";
-import { goalOptions, trainingLevels } from "@/lib/demoData";
-import { type EntitlementTier, suggestTierForGoal } from "@/lib/featureAccess";
+import { goalOptions } from "@/lib/demoData";
+import { computeInitialFocus } from "@/lib/initialFocus";
 import {
-  activityLevelOptions,
-  alcoholOptions,
-  coachingStyleOptions,
-  cookingTimeOptions,
-  countryOptions,
-  dietTypeOptions,
-  equipmentOptions,
-  firstFocusForGoal,
-  foodNoGoOptions,
-  foodPreferenceOptions,
+  dailyPatternOptions,
   genderOptions,
-  homeOfficeOptions,
-  jobStrainOptions,
-  languageOptions,
+  lifeContextOptions,
   makeDefaultHealthProfile,
-  mentalLoadOptions,
-  mindInterestOptions,
+  problemOptions,
   profileInsights,
-  sportOptions,
-  supplementOptions,
-  trainingTimeOptions,
-  weekdayOptions,
+  timeBudgetOptions,
 } from "@/lib/onboardingData";
 import type {
+  DailyPatternId,
   Gender,
   HealthProfile,
+  LifeContextId,
   PillarKey,
+  ProblemTag,
   ScoreCategory,
-  WeekdayKey,
 } from "@/lib/types";
 
-const INJURY_OPTIONS = ["Knie", "Schulter", "Rücken", "Sprunggelenk", "Hüfte", "Handgelenk", "Nacken"];
-const ALLERGY_OPTIONS = ["Nüsse", "Erdnüsse", "Gluten", "Laktose", "Soja", "Eier", "Fisch", "Schalentiere"];
-const INTOLERANCE_OPTIONS = ["Laktose", "Fruktose", "Histamin", "Gluten", "Sorbit"];
-const CONDITION_OPTIONS = ["Bluthochdruck", "Diabetes", "Schilddrüse", "Asthma", "Migräne", "PCOS"];
+/** Approximate DOB (Jan 1 of birth year) from a plain age input — good enough
+ * for a skippable onboarding field; users can enter an exact date later in
+ * "Profil vervollständigen". */
+function deriveDateOfBirthFromAge(ageStr: string): string {
+  const age = parseInt(ageStr, 10);
+  if (!Number.isFinite(age) || age <= 0 || age > 120) return "";
+  return `${new Date().getFullYear() - age}-01-01`;
+}
+
+function ageFromDateOfBirth(dob: string): string {
+  const year = parseInt(dob.slice(0, 4), 10);
+  if (!Number.isFinite(year)) return "";
+  const age = new Date().getFullYear() - year;
+  return age > 0 && age < 130 ? String(age) : "";
+}
 
 const STEP_TITLES = [
-  "Willkommen",
-  "Basisdaten",
-  "Ziele",
-  "Plan wählen",
-  "Körper",
-  "Aktivität",
-  "Ernährung",
-  "Training",
-  "Schlaf",
-  "Mind",
-  "Tagesrhythmus",
+  "Vorteile",
+  "Basis",
+  "Lebenssituation",
+  "Herausforderung",
+  "Ziel",
   "Datenquellen",
-  "Datenschutz",
 ];
 
 const PILLAR_LABEL: Record<PillarKey, string> = {
@@ -114,7 +95,7 @@ const CATEGORY_LABEL: Record<ScoreCategory, string> = {
   Peak: "Spitze",
 };
 
-type Phase = "intro" | "steps" | "generating" | "summary";
+type Phase = "hero" | "steps" | "generating" | "summary";
 
 function toggleIn<T>(arr: T[], v: T): T[] {
   return arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v];
@@ -124,11 +105,8 @@ export default function OnboardingScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { getToken } = useAuth();
   const {
-    consents,
     sources,
-    toggleConsent,
     toggleSource,
     completeOnboarding,
     hydrated,
@@ -138,67 +116,27 @@ export default function OnboardingScreen() {
     setDemoExpiresAt,
   } = useFoodLoop();
 
-  const [phase, setPhase] = useState<Phase>("intro");
+  const [phase, setPhase] = useState<Phase>("hero");
   const [step, setStep] = useState(0);
   const [name, setName] = useState("");
-  const [selectedGoals, setSelectedGoals] = useState<string[]>([
-    goalOptions[0].id,
-  ]);
+  const [ageInput, setAgeInput] = useState("");
+  const [selectedGoals, setSelectedGoals] = useState<string[]>([]);
   const [draft, setDraft] = useState<HealthProfile>(() =>
     makeDefaultHealthProfile(),
   );
-  const [comparePlanOpen, setComparePlanOpen] = useState(false);
-
-  const suggestedTier = useMemo<EntitlementTier>(
-    () => suggestTierForGoal(selectedGoals[0] ?? ""),
-    [selectedGoals],
-  );
-  const [selectedPlan, setSelectedPlan] = useState<EntitlementTier>(suggestedTier);
 
   useEffect(() => {
     track("onboarding_started");
   }, []);
 
-  useEffect(() => {
-    if (step === 3) {
-      track("onboarding_plan_screen_viewed");
-      setSelectedPlan(suggestedTier);
-    }
-  }, [step, suggestedTier]);
-
   const topPad = Platform.OS === "web" ? 24 : insets.top;
   const bottomPad = (Platform.OS === "web" ? 24 : insets.bottom) + 16;
 
-  const setBody = (patch: Partial<HealthProfile["body"]>) =>
-    setDraft((d) => ({ ...d, body: { ...d.body, ...patch } }));
-  const setActivity = (patch: Partial<HealthProfile["activity"]>) =>
-    setDraft((d) => ({ ...d, activity: { ...d.activity, ...patch } }));
-  const setNutrition = (patch: Partial<HealthProfile["nutrition"]>) =>
-    setDraft((d) => ({ ...d, nutrition: { ...d.nutrition, ...patch } }));
-  const setTraining = (patch: Partial<HealthProfile["training"]>) =>
-    setDraft((d) => ({ ...d, training: { ...d.training, ...patch } }));
-  const setRecovery = (patch: Partial<HealthProfile["recovery"]>) =>
-    setDraft((d) => ({ ...d, recovery: { ...d.recovery, ...patch } }));
-  const setMind = (patch: Partial<HealthProfile["mind"]>) =>
-    setDraft((d) => ({ ...d, mind: { ...d.mind, ...patch } }));
-  const setWork = (patch: Partial<HealthProfile["work"]>) =>
-    setDraft((d) => ({ ...d, work: { ...d.work, ...patch } }));
-
-  const moveGoal = (id: string, dir: -1 | 1) =>
-    setSelectedGoals((prev) => {
-      const i = prev.indexOf(id);
-      const j = i + dir;
-      if (i < 0 || j < 0 || j >= prev.length) return prev;
-      const next = [...prev];
-      [next[i], next[j]] = [next[j], next[i]];
-      return next;
-    });
-
   const canProceed = useMemo(() => {
-    if (step === 1) return name.trim().length >= 2;
-    if (step === 2) return selectedGoals.length >= 1;
+    if (step === 1) return draft.email != null && draft.email.trim().includes("@");
+    if (step === 4) return selectedGoals.length >= 1;
     return true;
-  }, [step, name, selectedGoals]);
+  }, [step, draft.email, selectedGoals]);
 
   const isLast = step === STEP_TITLES.length - 1;
 
@@ -213,50 +151,27 @@ export default function OnboardingScreen() {
 
   const back = () => setStep((s) => Math.max(0, s - 1));
 
-  const skipBody = () => {
-    setBody({
-      heightCm: null,
-      weightKg: null,
-      targetWeightKg: null,
-      bodyFatPct: null,
-      muscleMassKg: null,
-      injuries: [],
-      allergies: [],
-      intolerances: [],
-      conditions: [],
-      notes: "",
-    });
-    setStep((s) => s + 1);
-  };
-
   const finish = () => {
-    const topGoal = goalOptions.find((g) => g.id === selectedGoals[0]);
     const finalProfile: HealthProfile = {
       ...draft,
+      dateOfBirth: draft.dateOfBirth || deriveDateOfBirthFromAge(ageInput),
       completedAt: new Date().toISOString().slice(0, 10),
       goalPriorities: selectedGoals.map((id, i) => ({ goalId: id, rank: i + 1 })),
     };
-    // Always start on Free — paid tiers require real Stripe checkout.
+    // Always start on Free — paid tiers require real Stripe checkout and are
+    // offered later via the "complete your profile" / membership entry point.
     setSelectedTier("free");
-    track("onboarding_plan_confirmed", { tier: selectedPlan });
+    track("onboarding_completed");
     completeOnboarding(
       {
         displayName: name.trim(),
-        primaryGoal: topGoal?.label ?? goalOptions[0].label,
+        primaryGoal: goalOptions.find((g) => g.id === selectedGoals[0])?.label ?? goalOptions[0].label,
         trainingLevel: draft.training.level,
         dietaryStyle: draft.nutrition.dietType,
       },
       finalProfile,
     );
-    // If the user chose a paid plan, land in the app first and push the
-    // membership/checkout screen on top — this keeps a back stack so the
-    // user can always return to the app without paying (no dead end).
-    if (selectedPlan !== "free") {
-      router.replace("/(tabs)");
-      router.push("/membership");
-    } else {
-      router.replace("/(tabs)");
-    }
+    router.replace("/(tabs)");
   };
 
   const handleStartDemo = React.useCallback(() => {
@@ -266,6 +181,8 @@ export default function OnboardingScreen() {
       completedAt: new Date().toISOString().slice(0, 10),
       goalPriorities: [{ goalId: topGoal.id, rank: 1 }],
     };
+    // Local estimate — useDemoSync (mounted app-wide) refreshes this against
+    // the server-authoritative value for signed-in users right after mount.
     const localExpiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
     setDemoMode(true);
     setDemoExpiresAt(localExpiresAt);
@@ -280,32 +197,23 @@ export default function OnboardingScreen() {
       },
       defaultProfile,
     );
-    // Initiate server-side demo activation before navigating away.
-    // Attaches the Clerk bearer token when the user is already signed in;
-    // the call gracefully 401s for non-authenticated users (expected in the
-    // standard offline-demo flow). The response carries the authoritative
-    // demoExpiresAt which may differ slightly from the locally-computed one.
-    void (async () => {
-      try {
-        const token = await getToken().catch(() => null);
-        const headers: Record<string, string> = { "Content-Type": "application/json" };
-        if (token) headers["Authorization"] = `Bearer ${token}`;
-        const r = await fetch("/api/billing/demo", { method: "POST", headers });
-        if (r.ok) {
-          const data = await r.json() as { demoExpiresAt?: string };
-          if (data?.demoExpiresAt) setDemoExpiresAt(new Date(data.demoExpiresAt).toISOString());
-        }
-      } catch { /* network failure — keep local estimate */ }
-    })();
     router.replace("/(tabs)");
-  }, [draft, getToken, setDemoMode, setDemoExpiresAt, setSelectedTier, completeOnboarding, router]);
+  }, [draft, setDemoMode, setDemoExpiresAt, setSelectedTier, completeOnboarding, router]);
 
   if (hydrated && onboarded) {
     return <Redirect href="/(tabs)" />;
   }
 
-  if (phase === "intro") {
-    return <IntroVideo onDone={() => setPhase("steps")} />;
+  if (phase === "hero") {
+    return (
+      <Hero
+        onStart={() => {
+          setPhase("steps");
+          setStep(0);
+        }}
+        onStartDemo={handleStartDemo}
+      />
+    );
   }
 
   if (phase === "generating") {
@@ -339,19 +247,17 @@ export default function OnboardingScreen() {
           >
             FoodLoop
           </Text>
-          {step > 0 ? (
-            <Pressable onPress={back} hitSlop={10} style={{ marginLeft: "auto" }}>
-              <Text
-                style={{
-                  fontFamily: "Inter_600SemiBold",
-                  fontSize: 14,
-                  color: c.tertiary,
-                }}
-              >
-                Zurück
-              </Text>
-            </Pressable>
-          ) : null}
+          <Pressable onPress={back} hitSlop={10} style={{ marginLeft: "auto" }}>
+            <Text
+              style={{
+                fontFamily: "Inter_600SemiBold",
+                fontSize: 14,
+                color: c.tertiary,
+              }}
+            >
+              Zurück
+            </Text>
+          </Pressable>
         </View>
 
         <View style={styles.progress}>
@@ -389,67 +295,77 @@ export default function OnboardingScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <EntryView key={step} duration={420} distance={12}>
-          {step === 0 && <WelcomeStep onStartDemo={handleStartDemo} />}
+          {step === 0 && <BenefitsStep />}
 
           {step === 1 && (
             <StepShell
-              title="Erzähl uns von dir"
-              subtitle="Diese Basis hilft, deinen Plan persönlich zu machen. Du kannst alles später ändern."
+              title="Wie erreichen wir dich?"
+              subtitle="Nur deine E-Mail ist nötig — alles andere kannst du jederzeit später ergänzen."
             >
               <Field
-                label="Wie sollen wir dich nennen?"
+                label="Wie sollen wir dich nennen? (optional)"
                 value={name}
                 onChangeText={setName}
                 placeholder="Vorname"
                 autoFocus
               />
               <Field
-                label="E-Mail (optional)"
+                label="E-Mail"
                 value={draft.email ?? ""}
                 onChangeText={(t) => setDraft((d) => ({ ...d, email: t }))}
                 placeholder="du@beispiel.de"
                 keyboardType="default"
               />
-              <Field
-                label="Geburtsdatum (optional)"
-                value={draft.dateOfBirth}
-                onChangeText={(t) => setDraft((d) => ({ ...d, dateOfBirth: t }))}
-                placeholder="JJJJ-MM-TT"
-              />
-              <GroupLabel>Geschlecht</GroupLabel>
+
+              <GroupLabel>Für eine genauere Baseline (optional)</GroupLabel>
+              <View style={{ flexDirection: "row", gap: 10 }}>
+                <View style={{ flex: 1 }}>
+                  <Field
+                    label="Alter"
+                    value={ageInput}
+                    onChangeText={setAgeInput}
+                    placeholder="30"
+                    keyboardType="number-pad"
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Field
+                    label="Größe (cm)"
+                    value={draft.body.heightCm != null ? String(draft.body.heightCm) : ""}
+                    onChangeText={(t) =>
+                      setDraft((d) => ({
+                        ...d,
+                        body: { ...d.body, heightCm: t.trim() ? Number(t) || null : null },
+                      }))
+                    }
+                    placeholder="175"
+                    keyboardType="number-pad"
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Field
+                    label="Gewicht (kg)"
+                    value={draft.body.weightKg != null ? String(draft.body.weightKg) : ""}
+                    onChangeText={(t) =>
+                      setDraft((d) => ({
+                        ...d,
+                        body: { ...d.body, weightKg: t.trim() ? Number(t) || null : null },
+                      }))
+                    }
+                    placeholder="70"
+                    keyboardType="number-pad"
+                  />
+                </View>
+              </View>
+
+              <GroupLabel>Geschlecht (optional)</GroupLabel>
               <ChipWrap>
                 {genderOptions.map((g) => (
                   <Chip
                     key={g.id}
                     label={g.label}
                     active={draft.gender === g.id}
-                    onPress={() =>
-                      setDraft((d) => ({ ...d, gender: g.id as Gender }))
-                    }
-                  />
-                ))}
-              </ChipWrap>
-              <View style={{ height: 18 }} />
-              <GroupLabel>Land</GroupLabel>
-              <ChipWrap>
-                {countryOptions.map((co) => (
-                  <Chip
-                    key={co}
-                    label={co}
-                    active={draft.country === co}
-                    onPress={() => setDraft((d) => ({ ...d, country: co }))}
-                  />
-                ))}
-              </ChipWrap>
-              <View style={{ height: 18 }} />
-              <GroupLabel>Sprache</GroupLabel>
-              <ChipWrap>
-                {languageOptions.map((l) => (
-                  <Chip
-                    key={l}
-                    label={l}
-                    active={draft.language === l}
-                    onPress={() => setDraft((d) => ({ ...d, language: l }))}
+                    onPress={() => setDraft((d) => ({ ...d, gender: g.id as Gender }))}
                   />
                 ))}
               </ChipWrap>
@@ -458,20 +374,96 @@ export default function OnboardingScreen() {
 
           {step === 2 && (
             <StepShell
-              title="Was ist dein Fokus?"
-              subtitle="Wähle bis zu drei Ziele und ordne sie nach Priorität. Dein Ziel gewichtet Empfehlungen — der Biological Score bleibt davon unberührt."
+              title="Wie sieht dein Alltag aus?"
+              subtitle="Damit deine Empfehlungen realistisch für deine Lebenssituation sind."
             >
-              <GroupLabel>Ziele auswählen</GroupLabel>
-              <View style={{ gap: 10, marginBottom: 20 }}>
+              <View style={{ gap: 10 }}>
+                {lifeContextOptions.map((o) => (
+                  <ChoiceTile
+                    key={o.id}
+                    icon={o.icon}
+                    label={o.label}
+                    detail={o.detail}
+                    active={draft.lifeContext === o.id}
+                    onPress={() =>
+                      setDraft((d) => ({ ...d, lifeContext: o.id as LifeContextId }))
+                    }
+                  />
+                ))}
+              </View>
+
+              <GroupLabel>Wie tickst du im Tagesverlauf?</GroupLabel>
+              <View style={{ gap: 10 }}>
+                {dailyPatternOptions.map((o) => (
+                  <ChoiceTile
+                    key={o.id}
+                    icon={o.icon}
+                    label={o.label}
+                    detail={o.detail}
+                    active={draft.dailyPattern === o.id}
+                    onPress={() =>
+                      setDraft((d) => ({ ...d, dailyPattern: o.id as DailyPatternId }))
+                    }
+                  />
+                ))}
+              </View>
+
+              <GroupLabel>Wie viel Zeit hast du realistisch pro Tag?</GroupLabel>
+              <ChipWrap>
+                {timeBudgetOptions.map((o) => (
+                  <Chip
+                    key={o.minutes}
+                    label={o.label}
+                    active={draft.availableMinutesPerDay === o.minutes}
+                    onPress={() =>
+                      setDraft((d) => ({ ...d, availableMinutesPerDay: o.minutes }))
+                    }
+                  />
+                ))}
+              </ChipWrap>
+            </StepShell>
+          )}
+
+          {step === 3 && (
+            <StepShell
+              title="Was fühlt sich gerade am schwersten an?"
+              subtitle="Wähle, was gerade zutrifft — das hilft dem Coach, direkt am Richtigen anzusetzen. Optional."
+            >
+              <GroupLabel>Herausforderungen</GroupLabel>
+              <ChipWrap>
+                {problemOptions.map((o) => (
+                  <Chip
+                    key={o.id}
+                    label={o.label}
+                    active={draft.problems.includes(o.id)}
+                    onPress={() =>
+                      setDraft((d) => ({
+                        ...d,
+                        problems: toggleIn(d.problems, o.id) as ProblemTag[],
+                      }))
+                    }
+                  />
+                ))}
+              </ChipWrap>
+            </StepShell>
+          )}
+
+          {step === 4 && (
+            <StepShell
+              title="Was ist dein Fokus?"
+              subtitle="Wähle bis zu drei Ziele — in der Reihenfolge, in der sie dir wichtig sind. Dein Ziel gewichtet Empfehlungen, der Biological Score bleibt davon unberührt."
+            >
+              <View style={{ gap: 10 }}>
                 {goalOptions.map((g) => {
-                  const active = selectedGoals.includes(g.id);
+                  const rank = selectedGoals.indexOf(g.id);
+                  const active = rank >= 0;
                   const full = selectedGoals.length >= 3;
                   return (
                     <ChoiceTile
                       key={g.id}
                       icon={g.icon}
                       label={g.label}
-                      detail={g.detail}
+                      detail={active ? `${g.detail} · Priorität ${rank + 1}` : g.detail}
                       active={active}
                       onPress={() => {
                         if (!active && full) return;
@@ -481,591 +473,13 @@ export default function OnboardingScreen() {
                   );
                 })}
               </View>
-              {selectedGoals.length > 1 ? (
-                <>
-                  <GroupLabel>Priorität (1 = wichtigstes)</GroupLabel>
-                  <PriorityList
-                    items={selectedGoals.map((id) => {
-                      const g = goalOptions.find((x) => x.id === id)!;
-                      return { id, label: g.label, detail: g.detail };
-                    })}
-                    onMove={moveGoal}
-                  />
-                </>
-              ) : null}
-            </StepShell>
-          )}
-
-          {step === 3 && (
-            <StepShell
-              title="Wähle deinen Plan"
-              subtitle="Wähle deinen Einstieg — du kannst jederzeit upgraden oder wechseln."
-            >
-              <View style={{ gap: 12 }}>
-                {(["free", "athlete", "longevity"] as const).map((t) => (
-                  <PlanCard
-                    key={t}
-                    tier={t}
-                    selected={selectedPlan === t}
-                    recommended={suggestedTier === t}
-                    onPress={() => {
-                      setSelectedPlan(t);
-                      track(
-                        t === "free"
-                          ? "onboarding_plan_selected_free"
-                          : t === "athlete"
-                          ? "onboarding_plan_selected_athlete"
-                          : "onboarding_plan_selected_longevity",
-                      );
-                    }}
-                  />
-                ))}
-              </View>
-              <Pressable
-                onPress={() => {
-                  setComparePlanOpen(true);
-                  track("compare_features_opened");
-                }}
-                style={{ alignSelf: "center", paddingVertical: 14, paddingHorizontal: 20 }}
-              >
-                <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.secondary }}>
-                  Alle Features vergleichen ↓
-                </Text>
-              </Pressable>
-            </StepShell>
-          )}
-
-          {step === 4 && (
-            <StepShell
-              title="Deine Körperdaten"
-              subtitle="Verfeinert Kalorien-, Makro- und Trainingsempfehlungen."
-              sensitive
-              onSkip={skipBody}
-            >
-              <Stepper
-                label="Größe"
-                unit="cm"
-                value={draft.body.heightCm ?? 172}
-                onChange={(v) => setBody({ heightCm: v })}
-                min={120}
-                max={220}
-              />
-              <Stepper
-                label="Gewicht"
-                unit="kg"
-                value={draft.body.weightKg ?? 72}
-                onChange={(v) => setBody({ weightKg: v })}
-                min={35}
-                max={250}
-              />
-              <Stepper
-                label="Zielgewicht"
-                unit="kg"
-                value={draft.body.targetWeightKg ?? draft.body.weightKg ?? 70}
-                onChange={(v) => setBody({ targetWeightKg: v })}
-                min={35}
-                max={250}
-              />
-              <Stepper
-                label="Körperfett (optional)"
-                unit="%"
-                value={draft.body.bodyFatPct ?? 22}
-                onChange={(v) => setBody({ bodyFatPct: v })}
-                min={3}
-                max={60}
-              />
-              <View style={{ height: 6 }} />
-              <GroupLabel>Verletzungen</GroupLabel>
-              <ChipWrap>
-                {INJURY_OPTIONS.map((o) => (
-                  <Chip
-                    key={o}
-                    label={o}
-                    active={draft.body.injuries.includes(o)}
-                    onPress={() =>
-                      setBody({ injuries: toggleIn(draft.body.injuries, o) })
-                    }
-                  />
-                ))}
-              </ChipWrap>
-              <View style={{ height: 18 }} />
-              <GroupLabel>Allergien</GroupLabel>
-              <ChipWrap>
-                {ALLERGY_OPTIONS.map((o) => (
-                  <Chip
-                    key={o}
-                    label={o}
-                    active={draft.body.allergies.includes(o)}
-                    onPress={() =>
-                      setBody({ allergies: toggleIn(draft.body.allergies, o) })
-                    }
-                  />
-                ))}
-              </ChipWrap>
-              <View style={{ height: 18 }} />
-              <GroupLabel>Unverträglichkeiten</GroupLabel>
-              <ChipWrap>
-                {INTOLERANCE_OPTIONS.map((o) => (
-                  <Chip
-                    key={o}
-                    label={o}
-                    active={draft.body.intolerances.includes(o)}
-                    onPress={() =>
-                      setBody({
-                        intolerances: toggleIn(draft.body.intolerances, o),
-                      })
-                    }
-                  />
-                ))}
-              </ChipWrap>
-              <View style={{ height: 18 }} />
-              <GroupLabel>Vorerkrankungen</GroupLabel>
-              <ChipWrap>
-                {CONDITION_OPTIONS.map((o) => (
-                  <Chip
-                    key={o}
-                    label={o}
-                    active={draft.body.conditions.includes(o)}
-                    onPress={() =>
-                      setBody({ conditions: toggleIn(draft.body.conditions, o) })
-                    }
-                  />
-                ))}
-              </ChipWrap>
-              <Disclaimer>
-                FoodLoop ist kein Medizinprodukt und ersetzt keine ärztliche
-                Beratung. Diese Angaben dienen nur zur Personalisierung deiner
-                Empfehlungen.
-              </Disclaimer>
             </StepShell>
           )}
 
           {step === 5 && (
             <StepShell
-              title="Wie aktiv bist du?"
-              subtitle="Dein Alltag bestimmt den Energiebedarf und die Trainingslast."
-            >
-              <GroupLabel>Aktivitätslevel</GroupLabel>
-              <View style={{ gap: 10, marginBottom: 18 }}>
-                {activityLevelOptions.map((o) => (
-                  <ChoiceTile
-                    key={o.id}
-                    label={o.label}
-                    detail={o.detail}
-                    active={draft.activity.level === o.id}
-                    onPress={() => setActivity({ level: o.id })}
-                  />
-                ))}
-              </View>
-              <GroupLabel>Belastung im Job</GroupLabel>
-              <SegmentRow
-                options={jobStrainOptions}
-                value={draft.activity.jobStrain}
-                onChange={(v) => setActivity({ jobStrain: v })}
-              />
-              <View style={{ height: 18 }} />
-              <Stepper
-                label="Sporteinheiten / Woche"
-                value={draft.activity.sportsPerWeek}
-                onChange={(v) => setActivity({ sportsPerWeek: v })}
-                min={0}
-                max={14}
-              />
-              <ScaleRow
-                label="Wie fit fühlst du dich?"
-                value={draft.activity.fitnessSelf}
-                onChange={(v) => setActivity({ fitnessSelf: v })}
-                lowLabel="Untrainiert"
-                highLabel="Topform"
-              />
-            </StepShell>
-          )}
-
-          {step === 6 && (
-            <StepShell
-              title="Deine Ernährung"
-              subtitle="Damit Fuel-Empfehlungen zu deinem Alltag passen."
-            >
-              <GroupLabel>Ernährungsstil</GroupLabel>
-              <ChipWrap>
-                {dietTypeOptions.map((d) => (
-                  <Chip
-                    key={d}
-                    label={d}
-                    active={draft.nutrition.dietType === d}
-                    onPress={() => setNutrition({ dietType: d })}
-                  />
-                ))}
-              </ChipWrap>
-              <View style={{ height: 18 }} />
-              <Stepper
-                label="Mahlzeiten / Tag"
-                value={draft.nutrition.mealsPerDay}
-                onChange={(v) => setNutrition({ mealsPerDay: v })}
-                min={1}
-                max={8}
-              />
-              <Stepper
-                label="Wasserziel"
-                unit="l"
-                value={draft.nutrition.waterGoalL}
-                onChange={(v) => setNutrition({ waterGoalL: v })}
-                min={0.5}
-                max={6}
-                step={0.1}
-                decimals={1}
-              />
-              <Stepper
-                label="Koffein / Tag"
-                unit="Tassen"
-                value={draft.nutrition.caffeinePerDay}
-                onChange={(v) => setNutrition({ caffeinePerDay: v })}
-                min={0}
-                max={10}
-              />
-              <ToggleRow
-                label="Frühstück"
-                detail="Isst du morgens regelmäßig?"
-                value={draft.nutrition.eatsBreakfast}
-                onToggle={(v) => setNutrition({ eatsBreakfast: v })}
-              />
-              <ToggleRow
-                label="Intervallfasten"
-                detail="Begrenztes Essensfenster"
-                value={draft.nutrition.intermittentFasting}
-                onToggle={(v) => setNutrition({ intermittentFasting: v })}
-              />
-              <GroupLabel>Kochzeit</GroupLabel>
-              <SegmentRow
-                options={cookingTimeOptions}
-                value={draft.nutrition.cookingTime}
-                onChange={(v) => setNutrition({ cookingTime: v })}
-              />
-              <View style={{ height: 18 }} />
-              <GroupLabel>Vorlieben</GroupLabel>
-              <ChipWrap>
-                {foodPreferenceOptions.map((o) => (
-                  <Chip
-                    key={o}
-                    label={o}
-                    active={draft.nutrition.preferences.includes(o)}
-                    onPress={() =>
-                      setNutrition({
-                        preferences: toggleIn(draft.nutrition.preferences, o),
-                      })
-                    }
-                  />
-                ))}
-              </ChipWrap>
-              <View style={{ height: 18 }} />
-              <GroupLabel>No-Gos</GroupLabel>
-              <ChipWrap>
-                {foodNoGoOptions.map((o) => (
-                  <Chip
-                    key={o}
-                    label={o}
-                    active={draft.nutrition.noGos.includes(o)}
-                    onPress={() =>
-                      setNutrition({ noGos: toggleIn(draft.nutrition.noGos, o) })
-                    }
-                  />
-                ))}
-              </ChipWrap>
-              <View style={{ height: 18 }} />
-              <GroupLabel>Supplemente</GroupLabel>
-              <ChipWrap>
-                {supplementOptions.map((o) => (
-                  <Chip
-                    key={o}
-                    label={o}
-                    active={draft.nutrition.supplements.includes(o)}
-                    onPress={() =>
-                      setNutrition({
-                        supplements: toggleIn(draft.nutrition.supplements, o),
-                      })
-                    }
-                  />
-                ))}
-              </ChipWrap>
-            </StepShell>
-          )}
-
-          {step === 7 && (
-            <StepShell
-              title="Dein Training"
-              subtitle="Move-Empfehlungen richten sich nach Sportarten, Equipment und Häufigkeit."
-            >
-              <GroupLabel>Sportarten</GroupLabel>
-              <ChipWrap>
-                {sportOptions.map((o) => (
-                  <Chip
-                    key={o}
-                    label={o}
-                    active={draft.training.sports.includes(o)}
-                    onPress={() =>
-                      setTraining({ sports: toggleIn(draft.training.sports, o) })
-                    }
-                  />
-                ))}
-              </ChipWrap>
-              <View style={{ height: 18 }} />
-              <GroupLabel>Trainingsniveau</GroupLabel>
-              <ChipWrap>
-                {trainingLevels.map((t) => (
-                  <Chip
-                    key={t}
-                    label={t}
-                    active={draft.training.level === t}
-                    onPress={() => setTraining({ level: t })}
-                  />
-                ))}
-              </ChipWrap>
-              <View style={{ height: 18 }} />
-              <Stepper
-                label="Einheiten / Woche"
-                value={draft.training.sessionsPerWeek}
-                onChange={(v) => setTraining({ sessionsPerWeek: v })}
-                min={0}
-                max={14}
-              />
-              <Stepper
-                label="Dauer pro Einheit"
-                unit="min"
-                value={draft.training.sessionDurationMin}
-                onChange={(v) => setTraining({ sessionDurationMin: v })}
-                min={10}
-                max={180}
-                step={5}
-              />
-              <ToggleRow
-                label="Zugang zum Gym"
-                value={draft.training.hasGym}
-                onToggle={(v) => setTraining({ hasGym: v })}
-              />
-              <GroupLabel>Equipment zu Hause</GroupLabel>
-              <ChipWrap>
-                {equipmentOptions.map((o) => (
-                  <Chip
-                    key={o}
-                    label={o}
-                    active={draft.training.equipment.includes(o)}
-                    onPress={() =>
-                      setTraining({
-                        equipment: toggleIn(draft.training.equipment, o),
-                      })
-                    }
-                  />
-                ))}
-              </ChipWrap>
-              <View style={{ height: 18 }} />
-              <GroupLabel>Bevorzugte Trainingszeit</GroupLabel>
-              <SegmentRow
-                options={trainingTimeOptions}
-                value={draft.training.preferredTime}
-                onChange={(v) => setTraining({ preferredTime: v })}
-              />
-              <View style={{ height: 18 }} />
-              <ToggleRow
-                label="Aktuell in Reha / Wiederaufbau"
-                detail="Wir passen die Belastung behutsam an"
-                value={draft.training.rehabActive}
-                onToggle={(v) => setTraining({ rehabActive: v })}
-              />
-            </StepShell>
-          )}
-
-          {step === 8 && (
-            <StepShell
-              title="Schlaf & Erholung"
-              subtitle="Recovery ist die Basis deines Biological Scores."
-            >
-              <Field
-                label="Übliche Schlafenszeit"
-                value={draft.recovery.bedtime}
-                onChangeText={(t) => setRecovery({ bedtime: t })}
-                placeholder="23:00"
-              />
-              <Field
-                label="Übliche Aufwachzeit"
-                value={draft.recovery.wakeTime}
-                onChangeText={(t) => setRecovery({ wakeTime: t })}
-                placeholder="06:30"
-              />
-              <Stepper
-                label="Durchschnittlicher Schlaf"
-                unit="h"
-                value={draft.recovery.avgSleepHours}
-                onChange={(v) => setRecovery({ avgSleepHours: v })}
-                min={3}
-                max={12}
-                step={0.5}
-                decimals={1}
-              />
-              <ScaleRow
-                label="Schlafqualität"
-                value={draft.recovery.sleepQuality}
-                onChange={(v) => setRecovery({ sleepQuality: v })}
-                lowLabel="Schlecht"
-                highLabel="Erholsam"
-              />
-              <ScaleRow
-                label="Gefühl am Morgen"
-                value={draft.recovery.morningFeeling}
-                onChange={(v) => setRecovery({ morningFeeling: v })}
-                lowLabel="Erschöpft"
-                highLabel="Frisch"
-              />
-              <ToggleRow
-                label="Einschlafprobleme"
-                value={draft.recovery.troubleFallingAsleep}
-                onToggle={(v) => setRecovery({ troubleFallingAsleep: v })}
-              />
-              <ToggleRow
-                label="Nächtliches Aufwachen"
-                value={draft.recovery.nightWaking}
-                onToggle={(v) => setRecovery({ nightWaking: v })}
-              />
-              <ToggleRow
-                label="Koffein nach 14 Uhr"
-                value={draft.recovery.caffeineAfter14}
-                onToggle={(v) => setRecovery({ caffeineAfter14: v })}
-              />
-              <GroupLabel>Alkohol am Abend</GroupLabel>
-              <SegmentRow
-                options={alcoholOptions}
-                value={draft.recovery.alcoholEvening}
-                onChange={(v) => setRecovery({ alcoholEvening: v })}
-              />
-            </StepShell>
-          )}
-
-          {step === 9 && (
-            <StepShell
-              title="Kopf & Stimmung"
-              subtitle="Damit der Coach im richtigen Ton mit dir spricht."
-            >
-              <ScaleRow
-                label="Stresslevel"
-                value={draft.mind.stressLevel}
-                onChange={(v) => setMind({ stressLevel: v })}
-                lowLabel="Entspannt"
-                highLabel="Hoch"
-              />
-              <ScaleRow
-                label="Fokus"
-                value={draft.mind.focusLevel}
-                onChange={(v) => setMind({ focusLevel: v })}
-                lowLabel="Zerstreut"
-                highLabel="Klar"
-              />
-              <ScaleRow
-                label="Energie"
-                value={draft.mind.energyLevel}
-                onChange={(v) => setMind({ energyLevel: v })}
-                lowLabel="Müde"
-                highLabel="Voller Energie"
-              />
-              <ScaleRow
-                label="Stimmung"
-                value={draft.mind.mood}
-                onChange={(v) => setMind({ mood: v })}
-                lowLabel="Gedrückt"
-                highLabel="Gut"
-              />
-              <GroupLabel>Mentale Belastung</GroupLabel>
-              <SegmentRow
-                options={mentalLoadOptions}
-                value={draft.mind.mentalLoad}
-                onChange={(v) => setMind({ mentalLoad: v })}
-              />
-              <View style={{ height: 18 }} />
-              <GroupLabel>Interessen</GroupLabel>
-              <ChipWrap>
-                {mindInterestOptions.map((o) => (
-                  <Chip
-                    key={o}
-                    label={o}
-                    active={draft.mind.interests.includes(o)}
-                    onPress={() =>
-                      setMind({ interests: toggleIn(draft.mind.interests, o) })
-                    }
-                  />
-                ))}
-              </ChipWrap>
-              <View style={{ height: 18 }} />
-              <GroupLabel>Coaching-Stil</GroupLabel>
-              <View style={{ gap: 10 }}>
-                {coachingStyleOptions.map((o) => (
-                  <ChoiceTile
-                    key={o.id}
-                    label={o.label}
-                    detail={o.detail}
-                    active={draft.mind.coachingStyle === o.id}
-                    onPress={() => setMind({ coachingStyle: o.id })}
-                  />
-                ))}
-              </View>
-            </StepShell>
-          )}
-
-          {step === 10 && (
-            <StepShell
-              title="Dein Tagesrhythmus"
-              subtitle="So legt der Coach Trainings-, Essens- und Fokusfenster passend an."
-            >
-              <GroupLabel>Arbeitstage</GroupLabel>
-              <ChipWrap>
-                {weekdayOptions.map((d) => (
-                  <Chip
-                    key={d.id}
-                    label={d.label}
-                    active={draft.work.workDays.includes(d.id)}
-                    onPress={() =>
-                      setWork({
-                        workDays: toggleIn(draft.work.workDays, d.id) as WeekdayKey[],
-                      })
-                    }
-                  />
-                ))}
-              </ChipWrap>
-              <View style={{ height: 16 }} />
-              <Field
-                label="Arbeitsbeginn"
-                value={draft.work.workStart}
-                onChangeText={(t) => setWork({ workStart: t })}
-                placeholder="09:00"
-              />
-              <Field
-                label="Arbeitsende"
-                value={draft.work.workEnd}
-                onChangeText={(t) => setWork({ workEnd: t })}
-                placeholder="18:00"
-              />
-              <GroupLabel>Homeoffice</GroupLabel>
-              <SegmentRow
-                options={homeOfficeOptions}
-                value={draft.work.homeOffice}
-                onChange={(v) => setWork({ homeOffice: v })}
-              />
-              <View style={{ height: 16 }} />
-              <ToggleRow
-                label="Schichtarbeit"
-                value={draft.work.shiftWork}
-                onToggle={(v) => setWork({ shiftWork: v })}
-              />
-              <ToggleRow
-                label="Wochenende anders"
-                detail="Anderer Rhythmus am Wochenende"
-                value={draft.work.weekendDiffers}
-                onToggle={(v) => setWork({ weekendDiffers: v })}
-              />
-            </StepShell>
-          )}
-
-          {step === 11 && (
-            <StepShell
               title="Verbinde deine Daten"
-              subtitle="Je mehr Quellen, desto höher die Konfidenz deines Scores. Du kannst alles später ändern."
+              subtitle="Optional — je mehr Quellen, desto höher die Konfidenz deines Scores. Du kannst das jederzeit später erledigen."
             >
               <View
                 style={[
@@ -1117,25 +531,6 @@ export default function OnboardingScreen() {
               </View>
             </StepShell>
           )}
-
-          {step === 12 && (
-            <StepShell
-              title="Du besitzt deine Daten"
-              subtitle="Granulare Einwilligung pro Zweck. Standardmäßig teilen wir nichts mit Partnern."
-            >
-              <View style={{ gap: 12 }}>
-                {consents.map((block) => (
-                  <ToggleRow
-                    key={block.id}
-                    label={block.title}
-                    detail={block.purpose}
-                    value={block.enabled}
-                    onToggle={() => toggleConsent(block.id)}
-                  />
-                ))}
-              </View>
-            </StepShell>
-          )}
         </EntryView>
       </ScrollView>
 
@@ -1147,181 +542,73 @@ export default function OnboardingScreen() {
           color={canProceed ? c.ink : c.tertiary}
         />
       </View>
-
-      <FeatureCompareModal
-        visible={comparePlanOpen}
-        onClose={() => setComparePlanOpen(false)}
-      />
     </View>
   );
 }
 
-function IntroVideo({ onDone }: { onDone: () => void }) {
-  const videoRef = useRef<ExpoVideo>(null);
-  const soundRef = useRef<Audio.Sound | null>(null);
-  const insets = useSafeAreaInsets();
-  const reducedMotion = useReducedMotion();
-
-  const stopSound = async () => {
-    try {
-      const s = soundRef.current;
-      if (s) {
-        await s.stopAsync();
-        await s.unloadAsync();
-        soundRef.current = null;
-      }
-    } catch {
-      // silent no-op
-    }
-  };
-
-  const handleDone = async () => {
-    await stopSound();
-    onDone();
-  };
-
-  useEffect(() => {
-    if (reducedMotion) return;
-
-    let mounted = true;
-    (async () => {
-      try {
-        await Audio.setAudioModeAsync({ playsInSilentModeIOS: false });
-        const { sound } = await Audio.Sound.createAsync(
-          require("../assets/audio/intro_chime.mp3"),
-          { shouldPlay: true, volume: 0.75 },
-        );
-        if (!mounted) {
-          await sound.unloadAsync();
-          return;
-        }
-        soundRef.current = sound;
-      } catch {
-        // silent no-op — web or permission error
-      }
-    })();
-
-    return () => {
-      mounted = false;
-      stopSound();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  return (
-    <View style={{ flex: 1, backgroundColor: "#000" }}>
-      <Stack.Screen options={{ headerShown: false }} />
-      <ExpoVideo
-        ref={videoRef}
-        source={require("../assets/videos/foodloop_intro.mp4")}
-        style={{ flex: 1 }}
-        resizeMode={ResizeMode.COVER}
-        shouldPlay
-        isLooping={false}
-        useNativeControls={false}
-        onPlaybackStatusUpdate={(status) => {
-          if (status.isLoaded && status.didJustFinish) {
-            handleDone();
-          }
-        }}
-        onError={() => handleDone()}
-      />
-      <Pressable
-        onPress={handleDone}
-        hitSlop={12}
-        style={{
-          position: "absolute",
-          top: insets.top + 16,
-          right: 20,
-          paddingVertical: 8,
-          paddingHorizontal: 18,
-          backgroundColor: "rgba(255,255,255,0.18)",
-          borderRadius: 20,
-          borderWidth: 1,
-          borderColor: "rgba(255,255,255,0.25)",
-        }}
-      >
-        <Text
-          style={{
-            fontFamily: "Inter_500Medium",
-            fontSize: 14,
-            color: "#fff",
-            letterSpacing: 0.1,
-          }}
-        >
-          Überspringen
-        </Text>
-      </Pressable>
-    </View>
-  );
-}
-
-function WelcomeStep({ onStartDemo }: { onStartDemo?: () => void }) {
+function Hero({
+  onStart,
+  onStartDemo,
+}: {
+  onStart: () => void;
+  onStartDemo: () => void;
+}) {
   const c = useColors();
-  const pillars = [
-    { icon: "moon", label: "Recover", detail: "Schlaf & Erholung" },
-    { icon: "activity", label: "Move", detail: "Bewegung & Kraft" },
-    { icon: "coffee", label: "Fuel", detail: "Ernährung & Energie" },
-    { icon: "wind", label: "Mind", detail: "Fokus & Stress" },
-  ];
+  const insets = useSafeAreaInsets();
+  const topPad = Platform.OS === "web" ? 24 : insets.top;
+  const bottomPad = (Platform.OS === "web" ? 24 : insets.bottom) + 16;
   return (
-    <View>
-      <LogoMark size={56} color={c.ink} />
-      <Text
-        style={{
-          fontFamily: "Inter_700Bold",
-          fontSize: 30,
-          color: c.ink,
-          letterSpacing: -0.8,
-          marginTop: 18,
-          lineHeight: 36,
+    <View style={{ flex: 1, backgroundColor: c.background }}>
+      <Stack.Screen options={{ headerShown: false }} />
+      <ScrollView
+        contentContainerStyle={{
+          flexGrow: 1,
+          paddingHorizontal: 20,
+          paddingTop: topPad + 40,
+          justifyContent: "center",
         }}
+        showsVerticalScrollIndicator={false}
       >
-        Willkommen bei{"\n"}FoodLoop.
-      </Text>
-      <Text
-        style={{
-          fontFamily: "Inter_400Regular",
-          fontSize: 15,
-          color: c.secondary,
-          marginTop: 10,
-          lineHeight: 22,
-        }}
-      >
-        In wenigen Minuten erstellen wir dein persönliches AI-Health-Profil. Aus
-        deinen Angaben entsteht ein erster Biological Score und ein Plan für
-        heute.
-      </Text>
-      <View style={{ gap: 10, marginTop: 24 }}>
-        {pillars.map((p) => (
-          <View
-            key={p.label}
-            style={[
-              styles.pillarRow,
-              { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radius },
-            ]}
-          >
-            <View style={[styles.pillarIcon, { backgroundColor: c.backgroundAlt }]}>
-              <Feather name={p.icon as any} size={18} color={c.ink} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: c.ink }}>
-                {p.label}
-              </Text>
-              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary }}>
-                {p.detail}
-              </Text>
-            </View>
+        <EntryView>
+          <View style={{ alignItems: "center" }}>
+            <LogoMark size={64} color={c.ink} />
+            <Text
+              style={{
+                fontFamily: "Inter_700Bold",
+                fontSize: 32,
+                color: c.ink,
+                letterSpacing: -0.9,
+                marginTop: 22,
+                lineHeight: 38,
+                textAlign: "center",
+              }}
+            >
+              Dein Körper,{"\n"}endlich erklärt.
+            </Text>
+            <Text
+              style={{
+                fontFamily: "Inter_400Regular",
+                fontSize: 15,
+                color: c.secondary,
+                marginTop: 12,
+                lineHeight: 22,
+                textAlign: "center",
+                maxWidth: 320,
+              }}
+            >
+              In etwa einer Minute erstellen wir deinen ersten Biological
+              Score und einen Plan für heute.
+            </Text>
           </View>
-        ))}
-      </View>
-      {onStartDemo ? (
+        </EntryView>
+      </ScrollView>
+      <View style={{ paddingHorizontal: 20, paddingBottom: bottomPad, gap: 10 }}>
+        <PrimaryButton label="Los geht's" icon="arrow-right" onPress={onStart} />
         <Pressable
           onPress={onStartDemo}
           accessibilityRole="button"
           accessibilityLabel="FoodLoop 30 Tage kostenlos als Demo testen"
           style={({ pressed }) => ({
-            marginTop: 28,
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "center",
@@ -1347,8 +634,49 @@ function WelcomeStep({ onStartDemo }: { onStartDemo?: () => void }) {
             30 Tage kostenlos testen
           </Text>
         </Pressable>
-      ) : null}
+      </View>
     </View>
+  );
+}
+
+const BENEFITS = [
+  { icon: "zap", label: "Täglicher Biological Score", detail: "4 Säulen: Recover, Move, Fuel, Mind" },
+  { icon: "message-circle", label: "AI Coach, der erklärt", detail: "Kein Rätselraten — nur klare Gründe" },
+  { icon: "target", label: "Ein Fokus statt 20 Baustellen", detail: "Wir priorisieren, was jetzt zählt" },
+  { icon: "lock", label: "Streng privat", detail: "Du besitzt deine Daten, immer" },
+];
+
+function BenefitsStep() {
+  const c = useColors();
+  return (
+    <StepShell
+      title="Was dich erwartet"
+      subtitle="FoodLoop macht deine Gesundheit messbar — ohne Fachjargon, ohne Rätselraten."
+    >
+      <View style={{ gap: 10 }}>
+        {BENEFITS.map((b) => (
+          <View
+            key={b.label}
+            style={[
+              styles.pillarRow,
+              { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radius },
+            ]}
+          >
+            <View style={[styles.pillarIcon, { backgroundColor: c.backgroundAlt }]}>
+              <Feather name={b.icon as any} size={18} color={c.ink} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: c.ink }}>
+                {b.label}
+              </Text>
+              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary }}>
+                {b.detail}
+              </Text>
+            </View>
+          </View>
+        ))}
+      </View>
+    </StepShell>
   );
 }
 
@@ -1369,8 +697,8 @@ const GEN_FACTS = [
   "Regelmäßige Mahlzeitenzeiten verbessern die Schlafqualität nachweislich.",
 ];
 
-const STEP_MS = 900;
-const TOTAL_MS = GEN_STEPS.length * STEP_MS + 400;
+const STEP_MS = 700;
+const TOTAL_MS = GEN_STEPS.length * STEP_MS + 300;
 
 function Generating({ onDone }: { onDone: () => void }) {
   const c = useColors();
@@ -1542,9 +870,20 @@ function Summary({
   const bottomPad = (Platform.OS === "web" ? 24 : insets.bottom) + 16;
 
   const goalPriorities = goalIds.map((id, i) => ({ goalId: id, rank: i + 1 }));
-  const focus = firstFocusForGoal(goalPriorities);
+  const focus = useMemo(
+    () =>
+      computeInitialFocus({
+        lifeContext: profile.lifeContext,
+        dailyPattern: profile.dailyPattern,
+        problems: profile.problems,
+        goalPriorities,
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [profile.lifeContext, profile.dailyPattern, profile.problems, goalIds],
+  );
   const insights = useMemo(
     () => profileInsights({ ...profile, goalPriorities }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [profile, goalIds],
   );
   const rec = recommendations[0];
@@ -1574,7 +913,7 @@ function Summary({
                 textAlign: "center",
               }}
             >
-              {name.trim() ? `${name.trim()}, dein Profil ist bereit` : "Dein Profil ist bereit"}
+              {name.trim() ? `${name.trim()}, dein erster Loop steht` : "Dein erster Loop steht"}
             </Text>
             <Text
               style={{
@@ -1586,8 +925,19 @@ function Summary({
                 lineHeight: 20,
               }}
             >
-              {focus}
+              {focus.focusText}
             </Text>
+            <View
+              style={[
+                styles.confidencePill,
+                { backgroundColor: c.surface, borderColor: c.border, borderRadius: 999 },
+              ]}
+            >
+              <Feather name="target" size={12} color={c.secondary} />
+              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: c.secondary }}>
+                Fokus-Konfidenz {Math.round(focus.confidence * 100)}%
+              </Text>
+            </View>
           </View>
         </EntryView>
 
@@ -1668,35 +1018,33 @@ function Summary({
           </EntryView>
         ) : null}
 
-        {rec ? (
-          <EntryView delay={200}>
-            <View
-              style={[
-                styles.recCard,
-                { backgroundColor: c.ink, borderRadius: c.radiusLg },
-                shadow.md,
-              ]}
-            >
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                <View style={[styles.recBadge, { backgroundColor: withAlpha("#FFFFFF", 0.16) }]}>
-                  <Feather name="zap" size={13} color="#fff" />
-                </View>
-                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: withAlpha("#FFFFFF", 0.7), letterSpacing: 0.3 }}>
-                  ERSTE EMPFEHLUNG
-                </Text>
+        <EntryView delay={200}>
+          <View
+            style={[
+              styles.recCard,
+              { backgroundColor: c.ink, borderRadius: c.radiusLg },
+              shadow.md,
+            ]}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <View style={[styles.recBadge, { backgroundColor: withAlpha("#FFFFFF", 0.16) }]}>
+                <Feather name="zap" size={13} color="#fff" />
               </View>
-              <Text style={{ fontFamily: "Inter_700Bold", fontSize: 18, color: "#fff", marginTop: 12, letterSpacing: -0.3 }}>
-                {rec.title}
-              </Text>
-              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: withAlpha("#FFFFFF", 0.75), marginTop: 6, lineHeight: 19 }}>
-                {rec.reason}
-              </Text>
-              <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: "#fff", marginTop: 10 }}>
-                → {rec.action}
+              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: withAlpha("#FFFFFF", 0.7), letterSpacing: 0.3 }}>
+                ERSTE EMPFEHLUNG
               </Text>
             </View>
-          </EntryView>
-        ) : null}
+            <Text style={{ fontFamily: "Inter_700Bold", fontSize: 18, color: "#fff", marginTop: 12, letterSpacing: -0.3 }}>
+              {rec ? rec.title : PILLAR_LABEL[focus.pillar]}
+            </Text>
+            <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: withAlpha("#FFFFFF", 0.75), marginTop: 6, lineHeight: 19 }}>
+              {rec ? rec.reason : focus.focusText}
+            </Text>
+            <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: "#fff", marginTop: 10 }}>
+              → {rec ? rec.action : focus.focusAction}
+            </Text>
+          </View>
+        </EntryView>
       </ScrollView>
 
       <View style={{ paddingHorizontal: 20, paddingBottom: bottomPad }}>
@@ -1758,6 +1106,15 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     alignItems: "center",
     justifyContent: "center",
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  confidencePill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     borderWidth: StyleSheet.hairlineWidth,
   },
   scoreCard: {

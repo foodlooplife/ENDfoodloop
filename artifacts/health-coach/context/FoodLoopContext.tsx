@@ -95,6 +95,7 @@ import {
   seedDemoRehabCase,
   shopBundles,
 } from "@/lib/demoData";
+import { lifeSituationPillars, problemPillars } from "@/lib/initialFocus";
 import {
   demoHealthProfile,
   mergeHealthProfile,
@@ -1324,12 +1325,31 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   // onboarding goals (rank 1 first). It only re-weights how well each
   // recommendation fits the user (preferenceFit) — it never changes the score.
   const preferenceProfile = useMemo(() => {
-    const goalPillars = [...healthProfile.goalPriorities]
+    const fromGoals = [...healthProfile.goalPriorities]
       .sort((a, b) => a.rank - b.rank)
       .map((g) => goalPillar(g.goalId))
       .filter((p): p is PillarKey => p !== null);
+    // Onboarding "problems" refine the goal-derived pillars: they're appended
+    // after (buildPreferenceProfile keeps the first-seen, i.e. highest-rank,
+    // occurrence of each pillar), so an explicit goal always outranks a
+    // problem tag but a problem can still surface a pillar no goal named.
+    const fromProblems = problemPillars(healthProfile.problems);
+    // The life situation (context bucket + daily rhythm) is the lowest-
+    // priority signal: it only surfaces a pillar goals/problems didn't
+    // already name, e.g. shift work nudging Recover for someone who picked
+    // an unrelated top goal.
+    const fromSituation = lifeSituationPillars({
+      lifeContext: healthProfile.lifeContext,
+      dailyPattern: healthProfile.dailyPattern,
+    });
+    const goalPillars = [...fromGoals, ...fromProblems, ...fromSituation];
     return buildPreferenceProfile({ goalPillars });
-  }, [healthProfile.goalPriorities]);
+  }, [
+    healthProfile.goalPriorities,
+    healthProfile.problems,
+    healthProfile.lifeContext,
+    healthProfile.dailyPattern,
+  ]);
 
   const recommendations = useMemo<Recommendation[]>(() => {
     const base = buildRecommendations(score, preferenceProfile);

@@ -644,6 +644,15 @@ export default function ProfileScreen() {
         <SectionLabel icon="award" title="Mitgliedschaft" subtitle="Aktueller Plan & Upgrade-Optionen" />
         <MembershipCard tier={entitlementStatus} />
 
+        {/* Complete health profile */}
+        <SectionLabel icon="edit-3" title="Health-Profil" subtitle="Körper, Training, Ernährung & mehr ergänzen" />
+        <ControlRow
+          icon="plus-circle"
+          label="Profil vervollständigen"
+          color={c.ink}
+          onPress={() => router.push("/complete-profile")}
+        />
+
         {/* Privacy Center */}
         <SectionLabel icon="lock" title="Privacy Center" subtitle="Du besitzt deine Daten. Granulare Kontrolle." />
         <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>

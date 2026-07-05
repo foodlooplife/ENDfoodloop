@@ -149,6 +149,45 @@ export interface GoalPriority {
   rank: number;
 }
 
+/**
+ * Coarse life-situation bucket captured on the short onboarding's
+ * "Life Situation" screen. Context-only — feeds `computeInitialFocus`
+ * (lib/initialFocus.ts) and recommendation-fit weighting, never the score.
+ */
+export type LifeContextId =
+  | "student"
+  | "parent"
+  | "shift_worker"
+  | "office"
+  | "athlete"
+  | "other";
+
+/**
+ * Coarse daily-rhythm bucket captured on the short onboarding's "Life
+ * Situation" screen, alongside `LifeContextId`. Context-only — feeds
+ * `computeInitialFocus` + recommendation-fit pillar weighting, never the
+ * score.
+ */
+export type DailyPatternId =
+  | "early_riser"
+  | "night_owl"
+  | "structured"
+  | "irregular";
+
+/**
+ * A self-reported "what feels hardest right now" tag, matches a
+ * problemOptions id (lib/onboardingData.ts). Context-only, drives
+ * `computeInitialFocus` + preference-fit pillar boosts, never the score.
+ */
+export type ProblemTag =
+  | "sleep"
+  | "energy"
+  | "motivation"
+  | "nutrition"
+  | "stress"
+  | "time"
+  | "consistency";
+
 export type ActivityLevel =
   | "sitzend"
   | "leicht_aktiv"
@@ -296,6 +335,14 @@ export interface HealthProfile {
   goalPriorities: GoalPriority[];
   /** Optional contact email captured during onboarding (context-only, never scored). */
   email?: string;
+  /** Coarse life-situation bucket from the short onboarding (see LifeContextId). */
+  lifeContext: LifeContextId;
+  /** Daily-rhythm bucket from the short onboarding (see DailyPatternId). */
+  dailyPattern: DailyPatternId;
+  /** Minutes/day realistically available for health routines (short onboarding). */
+  availableMinutesPerDay: number;
+  /** "What feels hardest right now" tags from the short onboarding (see ProblemTag). */
+  problems: ProblemTag[];
   body: BodyProfile;
   activity: ActivityProfile;
   nutrition: NutritionProfile;

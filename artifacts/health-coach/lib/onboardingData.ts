@@ -7,9 +7,12 @@
 import { goalOptions } from "./demoData";
 import type {
   ActivityLevel,
+  DailyPatternId,
   Gender,
   GoalPriority,
   HealthProfile,
+  LifeContextId,
+  ProblemTag,
   WeekdayKey,
 } from "./types";
 
@@ -20,6 +23,44 @@ export const genderOptions: { id: Gender; label: string }[] = [
   { id: "maennlich", label: "Männlich" },
   { id: "divers", label: "Divers" },
   { id: "keine_angabe", label: "Keine Angabe" },
+];
+
+export const lifeContextOptions: { id: LifeContextId; label: string; detail: string; icon: string }[] = [
+  { id: "student", label: "Studium", detail: "Unregelmäßiger Tagesablauf, knappes Budget", icon: "book-open" },
+  { id: "parent", label: "Elternteil", detail: "Wenig planbare Zeit für dich selbst", icon: "users" },
+  { id: "shift_worker", label: "Schichtarbeit", detail: "Wechselnde Arbeits- & Schlafzeiten", icon: "clock" },
+  { id: "office", label: "Büroalltag", detail: "Viel Sitzen, feste Arbeitszeiten", icon: "briefcase" },
+  { id: "athlete", label: "Sportlich aktiv", detail: "Training ist fester Bestandteil", icon: "activity" },
+  { id: "other", label: "Andere Situation", detail: "Nichts davon trifft genau zu", icon: "compass" },
+];
+
+export const dailyPatternOptions: {
+  id: DailyPatternId;
+  label: string;
+  detail: string;
+  icon: string;
+}[] = [
+  { id: "early_riser", label: "Früh aktiv", detail: "Am produktivsten am Morgen", icon: "sunrise" },
+  { id: "night_owl", label: "Abendmensch", detail: "Kommt abends erst in Schwung", icon: "moon" },
+  { id: "structured", label: "Fester Rhythmus", detail: "Planbarer Tagesablauf", icon: "calendar" },
+  { id: "irregular", label: "Unregelmäßig", detail: "Wechselnde Tage, wenig Routine", icon: "shuffle" },
+];
+
+export const timeBudgetOptions: { minutes: number; label: string }[] = [
+  { minutes: 10, label: "~10 min/Tag" },
+  { minutes: 20, label: "~20 min/Tag" },
+  { minutes: 40, label: "~40 min/Tag" },
+  { minutes: 60, label: "60+ min/Tag" },
+];
+
+export const problemOptions: { id: ProblemTag; label: string; icon: string }[] = [
+  { id: "sleep", label: "Schlaf & Erholung", icon: "moon" },
+  { id: "energy", label: "Energielevel tagsüber", icon: "zap" },
+  { id: "motivation", label: "Motivation durchhalten", icon: "trending-up" },
+  { id: "nutrition", label: "Ernährung im Alltag", icon: "coffee" },
+  { id: "stress", label: "Stress & Kopf frei bekommen", icon: "wind" },
+  { id: "time", label: "Zeit für Gesundheit finden", icon: "clock" },
+  { id: "consistency", label: "Dranbleiben, nicht abbrechen", icon: "repeat" },
 ];
 
 export const countryOptions = [
@@ -216,6 +257,10 @@ export function makeDefaultHealthProfile(): HealthProfile {
     language: "Deutsch",
     goalPriorities: [{ goalId: goalOptions[0].id, rank: 1 }],
     email: "",
+    lifeContext: "other",
+    dailyPattern: "structured",
+    availableMinutesPerDay: 20,
+    problems: [],
     body: {
       heightCm: null,
       weightKg: null,
@@ -314,6 +359,10 @@ export function mergeHealthProfile(
       stored.goalPriorities && stored.goalPriorities.length > 0
         ? stored.goalPriorities
         : base.goalPriorities,
+    lifeContext: stored.lifeContext ?? base.lifeContext,
+    dailyPattern: stored.dailyPattern ?? base.dailyPattern,
+    availableMinutesPerDay: stored.availableMinutesPerDay ?? base.availableMinutesPerDay,
+    problems: stored.problems ?? base.problems,
   };
 }
 
@@ -330,6 +379,8 @@ export const demoHealthProfile: HealthProfile = {
     { goalId: "energy", rank: 2 },
     { goalId: "muscle", rank: 3 },
   ],
+  lifeContext: "office",
+  problems: ["sleep", "energy"],
   body: {
     heightCm: 172,
     weightKg: 71,
