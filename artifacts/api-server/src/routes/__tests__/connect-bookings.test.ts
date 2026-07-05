@@ -17,7 +17,7 @@ import supertest from "supertest";
 
 // ── 1. In-memory store ────────────────────────────────────────────────────────
 
-const { store, resetStores, seedBooking, idGen } = vi.hoisted(() => {
+const { store, resetStores, seedBooking, seedPartnerApplication, idGen } = vi.hoisted(() => {
   const stores = new Map<string, Record<string, unknown>[]>();
 
   function store(name: string): Record<string, unknown>[] {
@@ -27,6 +27,22 @@ const { store, resetStores, seedBooking, idGen } = vi.hoisted(() => {
 
   let counter = 0;
   const idGen = () => `uuid-${++counter}`;
+
+  function seedPartnerApplication(data: Partial<Record<string, unknown>> = {}) {
+    const row: Record<string, unknown> = {
+      id: "11111111-1111-1111-1111-111111111111",
+      userId: "partner-user-1",
+      status: "approved",
+      companyName: "Real Studio GmbH",
+      profileIsPublished: true,
+      profileCompletedAt: new Date(),
+      profileServices: JSON.stringify([{ id: "s1", name: "Yin Restore", durationMin: 60 }]),
+      profileAvailability: JSON.stringify([{ dayOfWeek: 0, openTime: "18:45" }]),
+      ...data,
+    };
+    store("partner_applications").push(row);
+    return row;
+  }
 
   function seedBooking(data: Partial<Record<string, unknown>> = {}) {
     const row: Record<string, unknown> = {
@@ -52,7 +68,7 @@ const { store, resetStores, seedBooking, idGen } = vi.hoisted(() => {
     stores.clear();
   }
 
-  return { store, resetStores, seedBooking, idGen };
+  return { store, resetStores, seedBooking, seedPartnerApplication, idGen };
 });
 
 // ── 2. DB mock ────────────────────────────────────────────────────────────────
@@ -223,6 +239,82 @@ describe("POST /connect/bookings", () => {
         notes: "Knie schonen bitte",
       });
     expect(res.status).toBe(201);
+  });
+});
+
+describe("POST /connect/bookings — live partner authorization", () => {
+  beforeEach(resetStores);
+
+  it("400 — rejects an unknown/unrecognized partnerId (not live-, not demo)", async () => {
+    const res = await supertest(buildApp())
+      .post("/connect/bookings")
+      .send({
+        partnerId: "totally-made-up-id",
+        partnerName: "Fake Studio",
+        sessionDate: "2026-07-20",
+        sessionTime: "18:45",
+        sessionType: "Yin Restore",
+      });
+    expect(res.status).toBe(400);
+  });
+
+  it("404 — rejects a live- partnerId with no matching partner application", async () => {
+    const res = await supertest(buildApp())
+      .post("/connect/bookings")
+      .send({
+        partnerId: "live-11111111-1111-1111-1111-111111111111",
+        partnerName: "Fake Studio",
+        sessionDate: "2026-07-20",
+        sessionTime: "18:45",
+        sessionType: "Yin Restore",
+      });
+    expect(res.status).toBe(404);
+  });
+
+  it("404 — rejects a live partnerId that exists but is not approved/published", async () => {
+    seedPartnerApplication({ status: "pending" });
+    const res = await supertest(buildApp())
+      .post("/connect/bookings")
+      .send({
+        partnerId: "live-11111111-1111-1111-1111-111111111111",
+        partnerName: "Attacker Supplied Name",
+        sessionDate: "2026-07-20",
+        sessionTime: "18:45",
+        sessionType: "Yin Restore",
+      });
+    expect(res.status).toBe(404);
+  });
+
+  it("400 — rejects a slot the partner never published (spoofed sessionType/time)", async () => {
+    seedPartnerApplication();
+    const res = await supertest(buildApp())
+      .post("/connect/bookings")
+      .send({
+        partnerId: "live-11111111-1111-1111-1111-111111111111",
+        partnerName: "Attacker Supplied Name",
+        sessionDate: "2026-07-20", // a Monday, dayOfWeek 0
+        sessionTime: "23:59", // not an offered openTime
+        sessionType: "Made Up Session",
+        notes: "spam",
+      });
+    expect(res.status).toBe(400);
+  });
+
+  it("201 — accepts a genuinely offered slot and overrides client-supplied partnerName", async () => {
+    seedPartnerApplication();
+    // 2026-07-20 is a Monday → isoDay 0, matching the seeded availability window.
+    const res = await supertest(buildApp())
+      .post("/connect/bookings")
+      .send({
+        partnerId: "live-11111111-1111-1111-1111-111111111111",
+        partnerName: "Attacker Supplied Name",
+        sessionDate: "2026-07-20",
+        sessionTime: "18:45",
+        sessionType: "Yin Restore",
+      });
+    expect(res.status).toBe(201);
+    expect(res.body.partnerName).toBe("Real Studio GmbH");
+    expect(res.body.partnerId).toBe("live-11111111-1111-1111-1111-111111111111");
   });
 });
 

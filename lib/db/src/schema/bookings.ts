@@ -19,8 +19,15 @@ export const bookingStatusEnum = pgEnum("booking_status", BOOKING_STATUSES);
 
 /**
  * Connect bookings table. partnerId is a plain text field so it can hold
- * both real partner UUIDs (from partner_applications) and demo partner IDs
- * (e.g. "p1", "p2"). The FK constraint is intentionally omitted for this reason.
+ * both real partner UUIDs (from partner_applications, prefixed "live-") and
+ * demo partner IDs (e.g. "p1", "p2"). The FK constraint is intentionally
+ * omitted for this reason.
+ *
+ * IMPORTANT: this table has no DB-level tenant isolation, so the API layer
+ * (POST /api/connect/bookings in routes/connect.ts) is the sole enforcement
+ * point. It must verify that a "live-" partnerId refers to a real,
+ * approved + published partner and that the requested date/time/sessionType
+ * matches a slot that partner actually publishes before writing a row here.
  */
 export const bookingsTable = pgTable("bookings", {
   id: uuid("id").primaryKey().defaultRandom(),

@@ -154,6 +154,31 @@ const CreateBookingSchema = z.object({
   notes: z.string().nullish(),
 });
 
+/** Demo (client-only) partner IDs are of the form "p1", "p2", … — never DB-backed. */
+const DEMO_PARTNER_ID_RE = /^p\d+$/;
+
+/**
+ * Builds the set of (dayOfWeek, openTime, serviceName) tuples a live partner
+ * actually publishes, so a booking request can be checked against a slot the
+ * partner really offers instead of trusting arbitrary client input.
+ */
+function buildOfferedSlotKeys(
+  windows: RawAvailabilityWindow[],
+  services: RawService[],
+): Set<string> {
+  const validServices = services.filter((s) => s.name?.trim());
+  const keys = new Set<string>();
+  for (const win of windows) {
+    const dow = win.dayOfWeek;
+    if (dow == null || dow < 0 || dow > 6) continue;
+    const time = win.openTime ?? "09:00";
+    for (const svc of validServices) {
+      keys.add(`${dow}|${time}|${svc.name!.trim().toLowerCase()}`);
+    }
+  }
+  return keys;
+}
+
 router.post("/bookings", async (req, res) => {
   const user = req.dbUser!;
 
@@ -166,13 +191,72 @@ router.post("/bookings", async (req, res) => {
   const body = parsed.data;
   const confirmationCode = generateConfirmationCode();
 
+  let partnerId = body.partnerId;
+  let partnerName = body.partnerName;
+
+  const dbId = extractDbPartnerId(body.partnerId);
+
+  if (dbId) {
+    // Live partner: verify the partner is a real, published, approved
+    // tenant and that the requested slot matches something they actually
+    // publish. Never trust the client's partnerName for a live partner.
+    try {
+      const rows = await db
+        .select()
+        .from(partnerApplicationsTable)
+        .where(eq(partnerApplicationsTable.id, dbId))
+        .limit(1);
+
+      const app = rows[0];
+      if (
+        !app ||
+        app.status !== "approved" ||
+        !app.profileIsPublished ||
+        !app.profileCompletedAt
+      ) {
+        res.status(404).json({ error: "Partner not found" });
+        return;
+      }
+
+      const windows = parseJsonArray<RawAvailabilityWindow>(app.profileAvailability);
+      const services = parseJsonArray<RawService>(app.profileServices);
+      const offeredKeys = buildOfferedSlotKeys(windows, services);
+
+      const requestedDow = (new Date(`${body.sessionDate}T00:00:00Z`).getUTCDay() + 6) % 7;
+      const requestedKey = `${requestedDow}|${body.sessionTime}|${body.sessionType.trim().toLowerCase()}`;
+
+      if (!offeredKeys.has(requestedKey)) {
+        res.status(400).json({ error: "Requested slot is not offered by this partner" });
+        return;
+      }
+
+      // Booking date must not be in the past.
+      const todayIso = isoDate(0);
+      if (body.sessionDate < todayIso) {
+        res.status(400).json({ error: "Session date is in the past" });
+        return;
+      }
+
+      partnerId = body.partnerId.startsWith("live-") ? body.partnerId : `live-${dbId}`;
+      partnerName = app.companyName;
+    } catch (err) {
+      logger.error({ err, partnerId: body.partnerId }, "connect/bookings partner lookup failed");
+      res.status(500).json({ error: "Internal server error" });
+      return;
+    }
+  } else if (!DEMO_PARTNER_ID_RE.test(body.partnerId)) {
+    // Not a valid live-partner reference and not a recognized demo partner ID.
+    res.status(400).json({ error: "Unknown partner" });
+    return;
+  }
+
   try {
     const [booking] = await db
       .insert(bookingsTable)
       .values({
         userId: user.id,
-        partnerId: body.partnerId,
-        partnerName: body.partnerName,
+        partnerId,
+        partnerName,
         sessionDate: body.sessionDate,
         sessionTime: body.sessionTime,
         sessionType: body.sessionType,
@@ -182,7 +266,7 @@ router.post("/bookings", async (req, res) => {
       .returning();
 
     logger.info(
-      { bookingId: booking.id, userId: user.id, partnerId: body.partnerId },
+      { bookingId: booking.id, userId: user.id, partnerId },
       "Booking created",
     );
 
