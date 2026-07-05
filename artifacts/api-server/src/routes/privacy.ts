@@ -16,8 +16,10 @@ import {
   ListPrivacyConnectionsResponse,
   ListPrivacyAuditResponse,
   ExportPrivacyDataResponse,
+  ExportPrivacyDataQueryParams,
 } from "@workspace/api-zod";
 import { writeAudit } from "../lib/audit";
+import { buildFhirBundle, fhirBundleSchema } from "../lib/fhirMapping";
 
 const router: IRouter = Router();
 
@@ -79,6 +81,7 @@ router.get("/audit", async (req, res) => {
 router.get("/export", async (req, res) => {
   const user = req.dbUser!;
   const userId = user.id;
+  const { format } = ExportPrivacyDataQueryParams.parse(req.query);
 
   const [
     consents,
@@ -131,7 +134,14 @@ router.get("/export", async (req, res) => {
       partnerEvents: partnerEvents.length,
       purchases: purchases.length,
     },
+    format,
   });
+
+  if (format === "fhir") {
+    const bundle = buildFhirBundle({ user, dailySummaries, scores, recommendations });
+    res.json(fhirBundleSchema.parse(bundle));
+    return;
+  }
 
   const exportPayload = {
     exportedAt: new Date(),

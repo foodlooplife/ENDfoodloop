@@ -1160,10 +1160,16 @@ export const ListPrivacyAuditResponse = zod.array(ListPrivacyAuditResponseItem)
 
 
 /**
- * Returns a structured export of every record stored for the user.
+ * Returns a structured export of every record stored for the user. The internal canonical model stays the source of truth; `format=fhir` additionally offers a FHIR-nahe Bundle for interoperability/export only (no FHIR server, no search API, no $everything operation).
  * @summary Export all of the user's data (GDPR data portability)
  */
-export const ExportPrivacyDataResponse = zod.object({
+export const exportPrivacyDataQueryFormatDefault = `json`;
+
+export const ExportPrivacyDataQueryParams = zod.object({
+  "format": zod.enum(['json', 'fhir']).default(exportPrivacyDataQueryFormatDefault).describe('`json` (default) returns the existing structured export unchanged. `fhir` returns an additional FHIR-nahe Bundle (Patient\/Observation\/ ServiceRequest) instead, for partner\/interoperability use cases.')
+})
+
+export const ExportPrivacyDataResponse = zod.union([zod.object({
   "exportedAt": zod.coerce.date(),
   "user": zod.object({
   "id": zod.string().uuid(),
@@ -1272,7 +1278,16 @@ export const ExportPrivacyDataResponse = zod.object({
   "detail": zod.string().nullish(),
   "createdAt": zod.coerce.date()
 })).optional()
-}).describe('A structured export of all data stored for the user (GDPR).')
+}).describe('A structured export of all data stored for the user (GDPR).'),zod.object({
+  "resourceType": zod.enum(['Bundle']),
+  "type": zod.enum(['collection']),
+  "timestamp": zod.coerce.date(),
+  "entry": zod.array(zod.object({
+  "resource": zod.object({
+  "resourceType": zod.string()
+})
+}))
+}).describe('FHIR-nahes Export-Bundle (Kap. 14.2) — Interoperabilitäts-\/Export-Format, NICHT das interne Datenmodell. Enthält genau eine Patient-Ressource (Identitätsdaten) sowie Observation\/ServiceRequest-Ressourcen (reine Gesundheits-\/Empfehlungsdaten, klar getrennt von der Identität). Loosely typed: no full FHIR schema validation, only the minimal export shape.')])
 
 
 /**

@@ -897,6 +897,39 @@ export interface PrivacyExport {
   auditLog?: AuditLogEntry[];
 }
 
+export type FhirBundleResourceType = typeof FhirBundleResourceType[keyof typeof FhirBundleResourceType];
+
+
+export const FhirBundleResourceType = {
+  Bundle: 'Bundle',
+} as const;
+
+export type FhirBundleType = typeof FhirBundleType[keyof typeof FhirBundleType];
+
+
+export const FhirBundleType = {
+  collection: 'collection',
+} as const;
+
+export type FhirBundleEntryItemResource = {
+  resourceType: string;
+  [key: string]: unknown;
+ };
+
+export type FhirBundleEntryItem = {
+  resource: FhirBundleEntryItemResource;
+};
+
+/**
+ * FHIR-nahes Export-Bundle (Kap. 14.2) — Interoperabilitäts-/Export-Format, NICHT das interne Datenmodell. Enthält genau eine Patient-Ressource (Identitätsdaten) sowie Observation/ServiceRequest-Ressourcen (reine Gesundheits-/Empfehlungsdaten, klar getrennt von der Identität). Loosely typed: no full FHIR schema validation, only the minimal export shape.
+ */
+export interface FhirBundle {
+  resourceType: FhirBundleResourceType;
+  type: FhirBundleType;
+  timestamp: string;
+  entry: FhirBundleEntryItem[];
+}
+
 export interface Partner {
   id: string;
   name: string;
@@ -1706,6 +1739,21 @@ export const ListPartnerApplicationsStatus = {
   approved: 'approved',
   rejected: 'rejected',
   suspended: 'suspended',
+} as const;
+
+export type ExportPrivacyDataParams = {
+/**
+ * `json` (default) returns the existing structured export unchanged. `fhir` returns an additional FHIR-nahe Bundle (Patient/Observation/ ServiceRequest) instead, for partner/interoperability use cases.
+ */
+format?: ExportPrivacyDataFormat;
+};
+
+export type ExportPrivacyDataFormat = typeof ExportPrivacyDataFormat[keyof typeof ExportPrivacyDataFormat];
+
+
+export const ExportPrivacyDataFormat = {
+  json: 'json',
+  fhir: 'fhir',
 } as const;
 
 export type ListHealthMetricsParams = {

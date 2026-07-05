@@ -109,7 +109,9 @@ export function usePrivacyCenter(): PrivacyCenter {
 
   const exportData = useCallback(async (): Promise<PrivacyExport | null> => {
     if (!enabled) return null;
-    const data = await exportPrivacyData();
+    // No `format` param is passed here, so the server always returns the
+    // default `json` shape (PrivacyExport), never the FHIR bundle variant.
+    const data = (await exportPrivacyData()) as PrivacyExport;
     invalidate();
     return data;
   }, [enabled, invalidate]);

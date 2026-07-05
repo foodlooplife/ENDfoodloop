@@ -57,7 +57,9 @@ import type {
   DailyHealthSummary,
   DemoResponse,
   ErrorResponse,
+  ExportPrivacyDataParams,
   FeatureFlag,
+  FhirBundle,
   GenerateArticleTodayBody,
   GetCommunityFeedParams,
   GetScoreExplanationParams,
@@ -3884,21 +3886,28 @@ export function useListPrivacyAudit<TData = Awaited<ReturnType<typeof listPrivac
 
 
 
-export const getExportPrivacyDataUrl = () => {
+export const getExportPrivacyDataUrl = (params?: ExportPrivacyDataParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/privacy/export`
+  return stringifiedParams.length > 0 ? `/api/privacy/export?${stringifiedParams}` : `/api/privacy/export`
 }
 
 /**
- * Returns a structured export of every record stored for the user.
+ * Returns a structured export of every record stored for the user. The internal canonical model stays the source of truth; `format=fhir` additionally offers a FHIR-nahe Bundle for interoperability/export only (no FHIR server, no search API, no $everything operation).
  * @summary Export all of the user's data (GDPR data portability)
  */
-export const exportPrivacyData = async ( options?: RequestInit): Promise<PrivacyExport> => {
+export const exportPrivacyData = async (params?: ExportPrivacyDataParams, options?: RequestInit): Promise<PrivacyExport | FhirBundle> => {
 
-  return customFetch<PrivacyExport>(getExportPrivacyDataUrl(),
+  return customFetch<PrivacyExport | FhirBundle>(getExportPrivacyDataUrl(params),
   {
     ...options,
     method: 'GET'
@@ -3911,23 +3920,23 @@ export const exportPrivacyData = async ( options?: RequestInit): Promise<Privacy
 
 
 
-export const getExportPrivacyDataQueryKey = () => {
+export const getExportPrivacyDataQueryKey = (params?: ExportPrivacyDataParams,) => {
     return [
-    `/api/privacy/export`
+    `/api/privacy/export`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getExportPrivacyDataQueryOptions = <TData = Awaited<ReturnType<typeof exportPrivacyData>>, TError = ErrorType<ErrorResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof exportPrivacyData>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getExportPrivacyDataQueryOptions = <TData = Awaited<ReturnType<typeof exportPrivacyData>>, TError = ErrorType<ErrorResponse>>(params?: ExportPrivacyDataParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof exportPrivacyData>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getExportPrivacyDataQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getExportPrivacyDataQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportPrivacyData>>> = ({ signal }) => exportPrivacyData({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportPrivacyData>>> = ({ signal }) => exportPrivacyData(params, { signal, ...requestOptions });
 
 
 
@@ -3945,11 +3954,11 @@ export type ExportPrivacyDataQueryError = ErrorType<ErrorResponse>
  */
 
 export function useExportPrivacyData<TData = Awaited<ReturnType<typeof exportPrivacyData>>, TError = ErrorType<ErrorResponse>>(
-  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof exportPrivacyData>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+ params?: ExportPrivacyDataParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof exportPrivacyData>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
-  const queryOptions = getExportPrivacyDataQueryOptions(options)
+  const queryOptions = getExportPrivacyDataQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

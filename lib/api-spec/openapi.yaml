@@ -1582,14 +1582,32 @@ paths:
       operationId: exportPrivacyData
       tags: [consent]
       summary: Export all of the user's data (GDPR data portability)
-      description: Returns a structured export of every record stored for the user.
+      description: >-
+        Returns a structured export of every record stored for the user. The
+        internal canonical model stays the source of truth; `format=fhir`
+        additionally offers a FHIR-nahe Bundle for interoperability/export
+        only (no FHIR server, no search API, no $everything operation).
+      parameters:
+        - name: format
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [json, fhir]
+            default: json
+          description: >-
+            `json` (default) returns the existing structured export unchanged.
+            `fhir` returns an additional FHIR-nahe Bundle (Patient/Observation/
+            ServiceRequest) instead, for partner/interoperability use cases.
       responses:
         "200":
           description: The structured data export
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/PrivacyExport"
+                oneOf:
+                  - $ref: "#/components/schemas/PrivacyExport"
+                  - $ref: "#/components/schemas/FhirBundle"
         "401":
           description: Unauthorized
           content:
@@ -5111,6 +5129,38 @@ components:
       required:
         - exportedAt
         - user
+    FhirBundle:
+      type: object
+      description: >-
+        FHIR-nahes Export-Bundle (Kap. 14.2) — Interoperabilitäts-/Export-Format,
+        NICHT das interne Datenmodell. Enthält genau eine Patient-Ressource
+        (Identitätsdaten) sowie Observation/ServiceRequest-Ressourcen (reine
+        Gesundheits-/Empfehlungsdaten, klar getrennt von der Identität). Loosely
+        typed: no full FHIR schema validation, only the minimal export shape.
+      properties:
+        resourceType:
+          type: string
+          enum: [Bundle]
+        type:
+          type: string
+          enum: [collection]
+        timestamp:
+          type: string
+          format: date-time
+        entry:
+          type: array
+          items:
+            type: object
+            properties:
+              resource:
+                type: object
+                properties:
+                  resourceType:
+                    type: string
+                additionalProperties: true
+                required: [resourceType]
+            required: [resource]
+      required: [resourceType, type, timestamp, entry]
 
     # ----- Connect / Partner -----
     Partner:
