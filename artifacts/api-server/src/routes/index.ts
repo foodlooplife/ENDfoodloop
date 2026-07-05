@@ -79,7 +79,7 @@ router.use("/admin/partner-applications", partnerApplicationsAdminRouter);
 
 // Admin Connect verification-application review (self-guarded with
 // requireRole("admin")). Mount BEFORE the general admin router.
-router.use("/admin/connect/verification-applications", connectAdminRouter);
+router.use("/admin/connect", connectAdminRouter);
 
 // Admin shop product management — mounted BEFORE the general admin router so
 // the more-specific path wins first. Self-guarded with requireRole("admin").

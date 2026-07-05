@@ -9,9 +9,9 @@
  *   - db.insert, db.update, db.delete follow the same pattern.
  *
  * Coverage (16 tests):
- *   A. POST /community/posts            — 201 + 400 (missing caption)
- *   B. GET  /community/feed?tab=foryou  — empty, with posts, with counts
- *   C. GET  /community/feed?tab=following — with follows, empty
+ *   A. POST /community/posts               — 201 + 400 (missing caption)
+ *   B. GET  /community/feed?scope=for-you  — empty, with posts, with counts
+ *   C. GET  /community/feed?scope=friends  — with friends, empty
  *   D. POST /community/posts/:id/reactions — like, unlike, 404
  *   E. POST /community/posts/:id/report   — 204, 404, hide at threshold
  *   F. POST /community/follows/:userId    — 204, 400 self-follow
@@ -86,6 +86,7 @@ vi.mock("@workspace/db", () => ({
   connectStoriesTable:     { tableName: "connect_stories" },
   connectVerificationApplicationsTable: { tableName: "connect_verification_applications" },
   connectNotificationsTable: { tableName: "connect_notifications" },
+  dailyHealthSummaryTable: { tableName: "daily_health_summary" },
 }));
 
 // ── Auth mock ─────────────────────────────────────────────────────────────────
@@ -197,18 +198,22 @@ describe("POST /community/posts", () => {
 });
 
 // ═════════════════════════════════════════════════════════════════════════════
-// B. Feed — foryou tab
+// B. Feed — for-you scope
 // ═════════════════════════════════════════════════════════════════════════════
 
-describe("GET /community/feed?tab=foryou", () => {
+describe("GET /community/feed?scope=for-you", () => {
   beforeEach(() => { currentUser = USER_B; });
 
   it("returns 200 with empty posts list when DB has no rows", async () => {
-    // posts query → limit → []  (route returns early)
-    enqueueResults([]);
+    // Call order:
+    //   1. getFriendIdSet awaited    → []
+    //   2. getFollowingIdSet awaited → []
+    //   3. getBlockedIdSet awaited   → []
+    //   4. db.select(candidateRows/posts).limit() → []  (route returns early)
+    enqueueResults([], [], [], []);
 
     const app = await buildApp();
-    const res = await supertest(app).get("/community/feed?tab=foryou");
+    const res = await supertest(app).get("/community/feed?scope=for-you");
 
     expect(res.status).toBe(200);
     expect(res.body.posts).toEqual([]);
@@ -216,26 +221,27 @@ describe("GET /community/feed?tab=foryou", () => {
   });
 
   it("returns 200 with shaped posts from the DB", async () => {
-    const post = makePost();
     // Call order:
-    //   1. db.select(candidateRows/posts).limit() → [post]
-    //   2. getBlockedIdSet awaited                → []
-    //   3. getFriendIdSet awaited                  → []
-    //   4. getFollowingIdSet awaited                → []
+    //   1. getFriendIdSet awaited                  → []
+    //   2. getFollowingIdSet awaited                → []
+    //   3. getBlockedIdSet awaited                  → []
+    //   4. db.select(candidateRows/posts).limit()   → [visiblePost]
     //   (post.visibility defaults to "friends", but author === viewer here
     //    is not the case; makePost() has no `visibility` field so
     //    canViewConnectPost treats it as "friends" — not visible unless
     //    friend. Use a public-visibility post to keep this test about shape.)
-    //   5. db.select(reactionCounts).groupBy()     → []
-    //   6. db.select(commentCounts).groupBy()      → []
-    //   7. db.select(viewerLikes) awaited          → []
-    //   8. db.select(authorRows) awaited            → []
-    //   9. db.select(savedRows) awaited             → []
+    //   5. db.select(reactionCounts).groupBy()      → []
+    //   6. db.select(commentCounts).groupBy()       → []
+    //   7. db.select(reportCounts).groupBy()        → []
+    //   8. db.select(viewerLikes) awaited           → []
+    //   9. db.select(authorRows) awaited            → []
+    //  10. db.select(savedRows) awaited             → []
+    //  11. latestSummaryDate select (ranking ctx)   → []  (no score history)
     const visiblePost = makePost({ visibility: "public" });
-    enqueueResults([visiblePost], [], [], [], [], [], [], [], []);
+    enqueueResults([], [], [], [visiblePost], [], [], [], [], [], [], []);
 
     const app = await buildApp();
-    const res = await supertest(app).get("/community/feed?tab=foryou");
+    const res = await supertest(app).get("/community/feed?scope=for-you");
 
     expect(res.status).toBe(200);
     expect(res.body.posts).toHaveLength(1);
@@ -247,20 +253,30 @@ describe("GET /community/feed?tab=foryou", () => {
   it("propagates likeCount and viewerLiked from DB counts", async () => {
     const post = makePost({ visibility: "public" });
     const postId = post.id;
+    // NOTE on dequeue order within the ranking Promise.all: chains whose
+    // terminal call is .groupBy()/.limit() dequeue synchronously as soon as
+    // that method is invoked (during array construction), while chains that
+    // end in a bare .where() (thenable-only) dequeue later, when Promise.all
+    // calls their .then() as a microtask. buildFeedRankingContext's internal
+    // latestSummaryDate query ends in .limit(1), so it dequeues synchronously
+    // too — placing it right after the groupBy() queries and before the
+    // bare-.where() ones (viewerLikes, authorRows, savedRows).
     enqueueResults(
-      [post],                          // candidate posts
-      [],                               // blocked
       [],                               // friends
       [],                               // following
+      [],                               // blocked
+      [post],                           // candidate posts
       [{ postId, count: 3 }],          // reaction counts
       [{ postId, count: 2 }],          // comment counts
+      [],                               // report counts
+      [],                               // latestSummaryDate rows (sync dequeue)
       [{ postId }],                    // viewer likes (user has liked)
       [],                               // author rows
       [],                               // saved rows
     );
 
     const app = await buildApp();
-    const res = await supertest(app).get("/community/feed?tab=foryou");
+    const res = await supertest(app).get("/community/feed?scope=for-you");
 
     expect(res.status).toBe(200);
     expect(res.body.posts[0].likeCount).toBe(3);
@@ -270,30 +286,31 @@ describe("GET /community/feed?tab=foryou", () => {
 });
 
 // ═════════════════════════════════════════════════════════════════════════════
-// C. Feed — following tab
+// C. Feed — friends scope
 // ═════════════════════════════════════════════════════════════════════════════
 
-describe("GET /community/feed?tab=following", () => {
+describe("GET /community/feed?scope=friends", () => {
   beforeEach(() => { currentUser = USER_B; });
 
-  it("returns posts from followed users", async () => {
+  it("returns posts from friends", async () => {
     const post = makePost({ visibility: "public" });
-    const postId = post.id;
     // Call order:
-    //   1. getFollowingIdSet awaited              → [{ followeeId: USER_A.id }]
-    //   2. db.select(candidateRows/posts).limit()  → [post]
-    //   3. getBlockedIdSet awaited                 → []
-    //   4. getFriendIdSet awaited                   → []
-    //   5. getFollowingIdSet awaited (visibility)    → []
-    //   6. db.select(reactionCounts).groupBy()      → []
-    //   7. db.select(commentCounts).groupBy()       → []
-    //   8. db.select(viewerLikes) awaited            → []
-    //   9. db.select(authorRows) awaited              → []
-    //   10. db.select(savedRows) awaited               → []
+    //   1. getFriendIdSet awaited     → [{ requesterId: USER_B.id, receiverId: USER_A.id }]
+    //   2. getFollowingIdSet awaited  → []
+    //   3. getBlockedIdSet awaited    → []
+    //   4. db.select(candidateRows/posts).limit() → [post]
+    //   5. db.select(reactionCounts).groupBy()    → []
+    //   6. db.select(commentCounts).groupBy()     → []
+    //   7. db.select(reportCounts).groupBy()      → []
+    //   8. db.select(viewerLikes) awaited         → []
+    //   9. db.select(authorRows) awaited          → []
+    //  10. db.select(savedRows) awaited           → []
+    //  11. latestSummaryDate select (ranking ctx) → []
     enqueueResults(
-      [{ followeeId: USER_A.id }],
-      [post],
+      [{ requesterId: USER_B.id, receiverId: USER_A.id }],
       [],
+      [],
+      [post],
       [],
       [],
       [],
@@ -304,20 +321,22 @@ describe("GET /community/feed?tab=following", () => {
     );
 
     const app = await buildApp();
-    const res = await supertest(app).get("/community/feed?tab=following");
+    const res = await supertest(app).get("/community/feed?scope=friends");
 
     expect(res.status).toBe(200);
     expect(res.body.posts).toHaveLength(1);
     expect(res.body.posts[0].userId).toBe(USER_A.id);
   });
 
-  it("returns empty list when user has no follows and no own posts", async () => {
-    // follows → [] → ids = [USER_B.id]
+  it("returns empty list when user has no friends and no own posts", async () => {
+    // friends → [] → ids = [USER_B.id]
+    // following → []
+    // blocked → []
     // posts for [USER_B.id] → limit → []   (route returns early)
-    enqueueResults([{ followeeId: USER_B.id }], []);
+    enqueueResults([], [], [], []);
 
     const app = await buildApp();
-    const res = await supertest(app).get("/community/feed?tab=following");
+    const res = await supertest(app).get("/community/feed?scope=friends");
 
     expect(res.status).toBe(200);
     expect(res.body.posts).toEqual([]);

@@ -301,6 +301,7 @@ function buildApp(userId: string, userRow?: Record<string, unknown>) {
       username: null,
       isVerified: false,
       publicPostingEnabled: false,
+      isSuspended: false,
       createdAt: new Date("2026-01-01T00:00:00.000Z"),
       ...userRow,
     };

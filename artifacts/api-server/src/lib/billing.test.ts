@@ -167,6 +167,7 @@ function makeStaleAthleteUser() {
     username: null,
     isVerified: false,
     publicPostingEnabled: false,
+    isSuspended: false,
   };
 }
 
@@ -218,6 +219,7 @@ function makeCancellingAthleteUser() {
     username: null,
     isVerified: false,
     publicPostingEnabled: false,
+    isSuspended: false,
   };
 }
 
@@ -510,6 +512,7 @@ function makeExpiredStoreUser() {
     username: null,
     isVerified: false,
     publicPostingEnabled: false,
+    isSuspended: false,
   };
 }
 
@@ -596,6 +599,7 @@ function makeDemoUser() {
     username: null,
     isVerified: false,
     publicPostingEnabled: false,
+    isSuspended: false,
   };
 }
 
@@ -626,6 +630,7 @@ function makeActiveTrialUser() {
     username: null,
     isVerified: false,
     publicPostingEnabled: false,
+    isSuspended: false,
   };
 }
 

@@ -486,7 +486,7 @@ export const MIGRATIONS: Array<{ id: string; sql: string }> = [
   {
     id: "0028_connect_backend",
     sql: `
-      -- Task #1086 — FoodLoop Connect private social/accountability layer.
+      -- Connect private social/accountability layer.
 
       ALTER TABLE "users"
         ADD COLUMN IF NOT EXISTS "username"                TEXT,
@@ -599,6 +599,23 @@ export const MIGRATIONS: Array<{ id: string; sql: string }> = [
         ON "connect_notifications" ("user_id", "created_at" DESC);
       CREATE INDEX IF NOT EXISTS "community_posts_visibility_idx"
         ON "community_posts" ("visibility");
+    `,
+  },
+  {
+    id: "0029_connect_admin_hardening",
+    sql: `
+      -- Connect admin hardening — moderation + suspension support.
+
+      ALTER TABLE "users"
+        ADD COLUMN IF NOT EXISTS "is_suspended" BOOLEAN NOT NULL DEFAULT false;
+
+      ALTER TABLE "community_reports"
+        ADD COLUMN IF NOT EXISTS "reviewed_at"         TIMESTAMPTZ,
+        ADD COLUMN IF NOT EXISTS "resolution_action"    TEXT,
+        ADD COLUMN IF NOT EXISTS "reviewed_by_user_id"  UUID REFERENCES "users"("id") ON DELETE SET NULL;
+
+      CREATE INDEX IF NOT EXISTS "community_reports_reviewed_at_idx"
+        ON "community_reports" ("reviewed_at");
     `,
   },
 ];

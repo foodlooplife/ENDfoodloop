@@ -3046,17 +3046,17 @@ paths:
     get:
       operationId: getCommunityFeed
       tags: [community]
-      summary: Paginated community feed
-      description: Returns community posts for "For You" or "Following" tab, sorted by creation time. Hidden posts are excluded.
+      summary: Paginated, ranked Connect feed
+      description: Returns community posts for one of the Connect feed scopes (friends, for-you, creators, challenges), ranked deterministically (relationship, health relevance, quality, freshness, safety) within each scope. Hidden posts are excluded.
       security:
         - BearerAuth: []
       parameters:
-        - name: tab
+        - name: scope
           in: query
           schema:
             type: string
-            enum: [foryou, following]
-            default: foryou
+            enum: [friends, for-you, creators, challenges]
+            default: for-you
         - name: cursor
           in: query
           description: ISO-8601 timestamp cursor for pagination (exclusive, older than this)
@@ -3688,7 +3688,7 @@ paths:
           required: false
           schema:
             type: string
-            enum: [draft, pending_review, approved, rejected]
+            enum: [draft, submitted, under_review, approved, rejected, needs_more_info]
       responses:
         "200":
           description: Applications
@@ -3706,6 +3706,195 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "403":
           description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/connect/users/{userId}/verification:
+    post:
+      operationId: setConnectUserVerification
+      tags: [admin]
+      summary: Directly grant or revoke a user's Connect verification (admin only)
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                isVerified: { type: boolean }
+              required: [isVerified]
+      responses:
+        "200":
+          description: Updated verification flag
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  userId: { type: string, format: uuid }
+                  isVerified: { type: boolean }
+                required: [userId, isVerified]
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/connect/users/{userId}/public-posting:
+    post:
+      operationId: setConnectUserPublicPosting
+      tags: [admin]
+      summary: Admin toggle for a user's public-posting flag (admin only)
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                publicPostingEnabled: { type: boolean }
+              required: [publicPostingEnabled]
+      responses:
+        "200":
+          description: Updated public-posting flag
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  userId: { type: string, format: uuid }
+                  publicPostingEnabled: { type: boolean }
+                required: [userId, publicPostingEnabled]
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/connect/reports:
+    get:
+      operationId: listConnectReports
+      tags: [admin]
+      summary: List Connect content reports (admin only)
+      parameters:
+        - name: resolved
+          in: query
+          required: false
+          description: Filter by whether the report has already been resolved
+          schema: { type: boolean }
+      responses:
+        "200":
+          description: Reports
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ConnectReportItem"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/connect/reports/{id}/resolve:
+    post:
+      operationId: resolveConnectReport
+      tags: [admin]
+      summary: Resolve a Connect content report (admin only)
+      description: >-
+        The resolution action always applies to the reported post's AUTHOR —
+        never to the reporter or to any userId in the request body.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                action:
+                  type: string
+                  enum:
+                    [
+                      remove_content,
+                      suspend_account,
+                      restrict_public_posting,
+                      remove_verification,
+                      dismiss,
+                    ]
+                note: { type: string, nullable: true }
+              required: [action]
+      responses:
+        "200":
+          description: Resolved report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectReportItem"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Report not found
           content:
             application/json:
               schema:
@@ -6589,9 +6778,11 @@ components:
     ReviewConnectVerificationApplicationInput:
       type: object
       properties:
-        action: { type: string, enum: [approve, reject] }
+        decision:
+          type: string
+          enum: [under_review, approved, rejected, needs_more_info]
         note: { type: string, nullable: true }
-      required: [action]
+      required: [decision]
 
     ConnectVerificationApplicationItem:
       type: object
@@ -6603,12 +6794,27 @@ components:
         credentialUrl: { type: string, nullable: true }
         status:
           type: string
-          enum: [draft, pending_review, approved, rejected]
+          enum: [draft, submitted, under_review, approved, rejected, needs_more_info]
         reviewNote: { type: string, nullable: true }
         reviewedByUserId: { type: string, format: uuid, nullable: true }
         createdAt: { type: string, format: date-time }
         reviewedAt: { type: string, format: date-time, nullable: true }
       required: [id, userId, displayName, reason, status, createdAt]
+
+    ConnectReportItem:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        postId: { type: string, format: uuid }
+        reporterUserId: { type: string, format: uuid }
+        reason: { type: string }
+        createdAt: { type: string, format: date-time }
+        reviewedAt: { type: string, format: date-time, nullable: true }
+        resolutionAction: { type: string, nullable: true }
+        postAuthorId: { type: string, format: uuid, nullable: true }
+        postCaption: { type: string, nullable: true }
+        postHiddenAt: { type: string, format: date-time, nullable: true }
+      required: [id, postId, reporterUserId, reason, createdAt, reviewedAt, resolutionAction]
 
     # ----- Community (legacy demo schemas) -----
     Challenge:

@@ -5,9 +5,9 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { ReviewConnectVerificationApplicationInputAction } from './reviewConnectVerificationApplicationInputAction';
+import type { ReviewConnectVerificationApplicationInputDecision } from './reviewConnectVerificationApplicationInputDecision';
 
 export interface ReviewConnectVerificationApplicationInput {
-  action: ReviewConnectVerificationApplicationInputAction;
+  decision: ReviewConnectVerificationApplicationInputDecision;
   note?: string | null;
 }

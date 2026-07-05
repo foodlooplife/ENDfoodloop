@@ -1,78 +1,90 @@
 /**
- * Unit tests: Connect post visibility hard rule (task #1086).
+ * Unit tests: Connect post visibility hard rule.
  *
  * "public" / "followers" visibility may ONLY ever be persisted for an author
  * with isVerified===true AND publicPostingEnabled===true. Every other
- * combination must clamp down to "friends". This is the single most
- * important guarantee in the Connect backend — exercised exhaustively here
- * with no DB dependency.
+ * combination is a REJECTED request (the server signals 403 in the route —
+ * see connect-post-visibility.test.ts — it never silently downgrades an
+ * explicit unauthorized request). Omitted/invalid values still default to
+ * "friends". This is the single most important guarantee in the Connect
+ * backend — exercised exhaustively here with no DB dependency.
  */
 
 import { describe, it, expect } from "vitest";
 import {
-  resolveConnectPostVisibility,
+  evaluateConnectPostVisibilityRequest,
   canViewConnectPost,
+  isPublicGatedVisibility,
+  canAuthorUsePublicVisibility,
+  isExplicitConnectPostVisibility,
+  defaultConnectPostVisibility,
   CONNECT_POST_VISIBILITIES,
   type ConnectAuthorGate,
 } from "../connectVisibility";
 
-describe("resolveConnectPostVisibility", () => {
+describe("evaluateConnectPostVisibilityRequest", () => {
   const verifiedAndOptedIn: ConnectAuthorGate = {
     isVerified: true,
     publicPostingEnabled: true,
   };
 
   it("allows public for a verified + opted-in author", () => {
-    expect(resolveConnectPostVisibility("public", verifiedAndOptedIn)).toBe("public");
+    expect(evaluateConnectPostVisibilityRequest("public", verifiedAndOptedIn)).toEqual({
+      ok: true,
+      visibility: "public",
+    });
   });
 
   it("allows followers for a verified + opted-in author", () => {
-    expect(resolveConnectPostVisibility("followers", verifiedAndOptedIn)).toBe("followers");
+    expect(evaluateConnectPostVisibilityRequest("followers", verifiedAndOptedIn)).toEqual({
+      ok: true,
+      visibility: "followers",
+    });
   });
 
-  it("clamps public -> friends when unverified, even if publicPostingEnabled is true", () => {
+  it("rejects public when unverified, even if publicPostingEnabled is true", () => {
     expect(
-      resolveConnectPostVisibility("public", {
+      evaluateConnectPostVisibilityRequest("public", {
         isVerified: false,
         publicPostingEnabled: true,
       }),
-    ).toBe("friends");
+    ).toEqual({ ok: false });
   });
 
-  it("clamps followers -> friends when unverified", () => {
+  it("rejects followers when unverified", () => {
     expect(
-      resolveConnectPostVisibility("followers", {
+      evaluateConnectPostVisibilityRequest("followers", {
         isVerified: false,
         publicPostingEnabled: true,
       }),
-    ).toBe("friends");
+    ).toEqual({ ok: false });
   });
 
-  it("clamps public -> friends when verified but publicPostingEnabled is false", () => {
+  it("rejects public when verified but publicPostingEnabled is false", () => {
     expect(
-      resolveConnectPostVisibility("public", {
+      evaluateConnectPostVisibilityRequest("public", {
         isVerified: true,
         publicPostingEnabled: false,
       }),
-    ).toBe("friends");
+    ).toEqual({ ok: false });
   });
 
-  it("clamps followers -> friends when verified but publicPostingEnabled is false", () => {
+  it("rejects followers when verified but publicPostingEnabled is false", () => {
     expect(
-      resolveConnectPostVisibility("followers", {
+      evaluateConnectPostVisibilityRequest("followers", {
         isVerified: true,
         publicPostingEnabled: false,
       }),
-    ).toBe("friends");
+    ).toEqual({ ok: false });
   });
 
-  it("clamps public -> friends when neither flag is set", () => {
+  it("rejects public when neither flag is set", () => {
     expect(
-      resolveConnectPostVisibility("public", {
+      evaluateConnectPostVisibilityRequest("public", {
         isVerified: false,
         publicPostingEnabled: false,
       }),
-    ).toBe("friends");
+    ).toEqual({ ok: false });
   });
 
   it("never gates non-public visibilities on author flags", () => {
@@ -80,23 +92,38 @@ describe("resolveConnectPostVisibility", () => {
       isVerified: false,
       publicPostingEnabled: false,
     };
-    expect(resolveConnectPostVisibility("friends", unauthorizedAuthor)).toBe("friends");
-    expect(resolveConnectPostVisibility("selected_friends", unauthorizedAuthor)).toBe(
-      "selected_friends",
-    );
-    expect(resolveConnectPostVisibility("private", unauthorizedAuthor)).toBe("private");
+    expect(evaluateConnectPostVisibilityRequest("friends", unauthorizedAuthor)).toEqual({
+      ok: true,
+      visibility: "friends",
+    });
+    expect(
+      evaluateConnectPostVisibilityRequest("selected_friends", unauthorizedAuthor),
+    ).toEqual({ ok: true, visibility: "selected_friends" });
+    expect(evaluateConnectPostVisibilityRequest("private", unauthorizedAuthor)).toEqual({
+      ok: true,
+      visibility: "private",
+    });
   });
 
-  it("defaults to friends for missing/invalid/unknown values", () => {
-    expect(resolveConnectPostVisibility(undefined, verifiedAndOptedIn)).toBe("friends");
-    expect(resolveConnectPostVisibility(null, verifiedAndOptedIn)).toBe("friends");
-    expect(resolveConnectPostVisibility(42, verifiedAndOptedIn)).toBe("friends");
-    expect(resolveConnectPostVisibility("literally_anything_else", verifiedAndOptedIn)).toBe(
-      "friends",
-    );
+  it("defaults to friends for missing/invalid/unknown values (not a rejection)", () => {
+    expect(evaluateConnectPostVisibilityRequest(undefined, verifiedAndOptedIn)).toEqual({
+      ok: true,
+      visibility: "friends",
+    });
+    expect(evaluateConnectPostVisibilityRequest(null, verifiedAndOptedIn)).toEqual({
+      ok: true,
+      visibility: "friends",
+    });
+    expect(evaluateConnectPostVisibilityRequest(42, verifiedAndOptedIn)).toEqual({
+      ok: true,
+      visibility: "friends",
+    });
+    expect(
+      evaluateConnectPostVisibilityRequest("literally_anything_else", verifiedAndOptedIn),
+    ).toEqual({ ok: true, visibility: "friends" });
   });
 
-  it("exhaustively clamps every gated visibility for every non-authorized flag combination", () => {
+  it("exhaustively rejects every gated visibility for every non-authorized flag combination", () => {
     const flagCombos: ConnectAuthorGate[] = [
       { isVerified: false, publicPostingEnabled: false },
       { isVerified: false, publicPostingEnabled: true },
@@ -104,27 +131,48 @@ describe("resolveConnectPostVisibility", () => {
     ];
     for (const visibility of ["public", "followers"] as const) {
       for (const gate of flagCombos) {
-        expect(resolveConnectPostVisibility(visibility, gate)).toBe("friends");
+        expect(evaluateConnectPostVisibilityRequest(visibility, gate)).toEqual({ ok: false });
       }
     }
   });
+});
 
-  it("returns a value that is always one of the known enum values", () => {
-    for (const requested of [
-      "public",
-      "followers",
-      "friends",
-      "selected_friends",
-      "private",
-      "garbage",
-      undefined,
-      null,
-      123,
-      {},
-    ]) {
-      const result = resolveConnectPostVisibility(requested, verifiedAndOptedIn);
-      expect(CONNECT_POST_VISIBILITIES).toContain(result);
+describe("visibility gate helpers", () => {
+  it("isPublicGatedVisibility flags only public/followers", () => {
+    expect(isPublicGatedVisibility("public")).toBe(true);
+    expect(isPublicGatedVisibility("followers")).toBe(true);
+    expect(isPublicGatedVisibility("friends")).toBe(false);
+    expect(isPublicGatedVisibility("selected_friends")).toBe(false);
+    expect(isPublicGatedVisibility("private")).toBe(false);
+  });
+
+  it("canAuthorUsePublicVisibility requires both flags", () => {
+    expect(canAuthorUsePublicVisibility({ isVerified: true, publicPostingEnabled: true })).toBe(
+      true,
+    );
+    expect(canAuthorUsePublicVisibility({ isVerified: true, publicPostingEnabled: false })).toBe(
+      false,
+    );
+    expect(canAuthorUsePublicVisibility({ isVerified: false, publicPostingEnabled: true })).toBe(
+      false,
+    );
+    expect(canAuthorUsePublicVisibility({ isVerified: false, publicPostingEnabled: false })).toBe(
+      false,
+    );
+  });
+
+  it("isExplicitConnectPostVisibility only accepts known enum strings", () => {
+    for (const v of CONNECT_POST_VISIBILITIES) {
+      expect(isExplicitConnectPostVisibility(v)).toBe(true);
     }
+    expect(isExplicitConnectPostVisibility("garbage")).toBe(false);
+    expect(isExplicitConnectPostVisibility(undefined)).toBe(false);
+    expect(isExplicitConnectPostVisibility(null)).toBe(false);
+    expect(isExplicitConnectPostVisibility(42)).toBe(false);
+  });
+
+  it("defaultConnectPostVisibility is always friends", () => {
+    expect(defaultConnectPostVisibility()).toBe("friends");
   });
 });
 

@@ -163,6 +163,7 @@ function makeStoreUser(expiresAt: Date | null): User {
     username: null,
     isVerified: false,
     publicPostingEnabled: false,
+    isSuspended: false,
   };
 }
 

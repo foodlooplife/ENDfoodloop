@@ -147,11 +147,19 @@ export type ConnectStory = typeof connectStoriesTable.$inferSelect;
 export const CONNECT_ACCOUNT_TYPES = ["creator", "coach", "clinician", "brand", "other"] as const;
 export type ConnectAccountType = (typeof CONNECT_ACCOUNT_TYPES)[number];
 
+// "draft" — not yet submitted (default, never surfaced to admins).
+// "submitted" — user submitted, awaiting an admin to pick it up.
+// "under_review" — an admin has started reviewing it.
+// "approved" / "rejected" — terminal outcomes.
+// "needs_more_info" — admin asked for more info; user may resubmit (creates
+// a fresh row via /verification/apply, superseding this one for status reads).
 export const CONNECT_VERIFICATION_STATUSES = [
   "draft",
-  "pending_review",
+  "submitted",
+  "under_review",
   "approved",
   "rejected",
+  "needs_more_info",
 ] as const;
 export type ConnectVerificationStatus = (typeof CONNECT_VERIFICATION_STATUSES)[number];
 

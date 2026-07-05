@@ -18,7 +18,7 @@ export const communityPostsTable = pgTable("community_posts", {
     .defaultNow(),
   hiddenAt: timestamp("hidden_at", { withTimezone: true }),
   /**
-   * Connect (task #1086) audience level: "public" | "followers" | "friends" |
+   * Connect audience level: "public" | "followers" | "friends" |
    * "selected_friends" | "private". Independent from the legacy `privacy`
    * field above, which the original achievement-share feature still writes.
    * The hard rule enforced server-side (never trust the client): "public" and
@@ -111,6 +111,17 @@ export const communityReportsTable = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
+    /**
+     * Moderation review bookkeeping (Connect admin hardening). A report is
+     * "pending" while `reviewedAt` is null. `resolutionAction` records which
+     * of the admin moderation actions (remove_content / suspend_account /
+     * restrict_public_posting / remove_verification / dismiss) closed it out.
+     */
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    resolutionAction: text("resolution_action"),
+    reviewedByUserId: uuid("reviewed_by_user_id").references(() => usersTable.id, {
+      onDelete: "set null",
+    }),
   },
   (t) => [unique("community_reports_post_user_unique").on(t.postId, t.userId)],
 );

@@ -1,15 +1,16 @@
 /**
- * Connect (task #1086) hard-rule: post visibility clamp.
+ * Connect hard-rule: post visibility.
  *
  * "public" and "followers" visibility may ONLY ever be persisted for an
  * author whose `users.isVerified === true` AND `users.publicPostingEnabled
- * === true`. Every other combination — including any client-sent value for
- * an unverified author, or a verified author who hasn't opted in — is
- * silently clamped down to "friends" at write time. This must be enforced
- * here (server-side, pure, unit-testable) and never solely relied upon in
- * the client.
+ * === true`. Any attempt by an unauthorized author to explicitly request
+ * "public" or "followers" is a REJECTED request (HTTP 403) — the server
+ * never silently downgrades an explicit unauthorized request to a
+ * different visibility, since that would hide a permission failure from
+ * the caller. Omitting `visibility` (or sending an unrecognized value)
+ * still defaults to "friends", which is not gated.
  *
- * Kept as a small pure function (no DB access) so the rule can be exercised
+ * Kept as small pure functions (no DB access) so the rule can be exercised
  * exhaustively in tests without spinning up the database.
  */
 
@@ -30,29 +31,54 @@ export interface ConnectAuthorGate {
   publicPostingEnabled: boolean;
 }
 
-/**
- * Resolve the visibility value that is actually safe to persist for a post,
- * given the untrusted requested value and the author's server-known gate
- * flags. Never throws — always returns a valid ConnectPostVisibility.
- */
-export function resolveConnectPostVisibility(
-  requested: unknown,
-  author: ConnectAuthorGate,
-): ConnectPostVisibility {
-  const candidate =
+/** Was a recognized, explicit visibility value sent (vs. omitted/invalid)? */
+export function isExplicitConnectPostVisibility(requested: unknown): requested is ConnectPostVisibility {
+  return (
     typeof requested === "string" &&
     (CONNECT_POST_VISIBILITIES as readonly string[]).includes(requested)
-      ? (requested as ConnectPostVisibility)
-      : "friends";
+  );
+}
 
-  if (PUBLIC_GATED_VISIBILITIES.has(candidate)) {
-    const authorAllowed = author.isVerified === true && author.publicPostingEnabled === true;
-    if (!authorAllowed) {
-      return "friends";
-    }
+/**
+ * Resolve the visibility value to use for an omitted/unrecognized request.
+ * Always "friends" — the safe, non-gated default. Callers must check
+ * `isExplicitConnectPostVisibility` + `isPublicGatedVisibility` +
+ * `canAuthorUsePublicVisibility` themselves for explicit requests so an
+ * unauthorized explicit request can be rejected (403) instead of silently
+ * downgraded.
+ */
+export function defaultConnectPostVisibility(): ConnectPostVisibility {
+  return "friends";
+}
+
+export function isPublicGatedVisibility(visibility: ConnectPostVisibility): boolean {
+  return PUBLIC_GATED_VISIBILITIES.has(visibility);
+}
+
+/** The hard rule: both flags — verification alone is never sufficient. */
+export function canAuthorUsePublicVisibility(author: ConnectAuthorGate): boolean {
+  return author.isVerified === true && author.publicPostingEnabled === true;
+}
+
+/**
+ * Decide what to do with a post-creation request's requested visibility.
+ * Returns either `{ ok: true, visibility }` (safe to persist) or
+ * `{ ok: false }` when an explicit public/followers request must be
+ * rejected (403) because the author is not authorized.
+ */
+export function evaluateConnectPostVisibilityRequest(
+  requested: unknown,
+  author: ConnectAuthorGate,
+): { ok: true; visibility: ConnectPostVisibility } | { ok: false } {
+  if (!isExplicitConnectPostVisibility(requested)) {
+    return { ok: true, visibility: defaultConnectPostVisibility() };
   }
 
-  return candidate;
+  if (isPublicGatedVisibility(requested) && !canAuthorUsePublicVisibility(author)) {
+    return { ok: false };
+  }
+
+  return { ok: true, visibility: requested };
 }
 
 export type ConnectFriendshipViewerStatus =

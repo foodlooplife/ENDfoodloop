@@ -165,6 +165,7 @@ function makeUser(overrides: Partial<User> = {}): User {
     username: null,
     isVerified: false,
     publicPostingEnabled: false,
+    isSuspended: false,
     createdAt: new Date(),
     ...overrides,
   };

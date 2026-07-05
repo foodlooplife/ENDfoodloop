@@ -50,6 +50,7 @@ import type {
   ConnectBookingsResponse,
   ConnectFriendRequestsResponse,
   ConnectFriendship,
+  ConnectReportItem,
   ConnectSlotsResponse,
   ConnectStoryItem,
   ConnectVerificationApplicationItem,
@@ -94,6 +95,7 @@ import type {
   ListConnectChallenges200,
   ListConnectFriends200,
   ListConnectNotifications200,
+  ListConnectReportsParams,
   ListConnectStories200,
   ListConnectVerificationApplicationsParams,
   ListContentReportsParams,
@@ -133,6 +135,7 @@ import type {
   ReminderInput,
   ReportCommunityPostBody,
   RequestPartnerInfoInput,
+  ResolveConnectReportBody,
   ResolveContentReportRequest,
   ReviewConnectVerificationApplicationInput,
   RewardTrigger,
@@ -147,6 +150,10 @@ import type {
   SearchConnectUsersParams,
   SetConnectPublicPosting200,
   SetConnectPublicPostingBody,
+  SetConnectUserPublicPosting200,
+  SetConnectUserPublicPostingBody,
+  SetConnectUserVerification200,
+  SetConnectUserVerificationBody,
   SetFeatureFlagRequest,
   SetupIntentResponse,
   ShopOrderResponse,
@@ -7999,8 +8006,8 @@ export const getGetCommunityFeedUrl = (params?: GetCommunityFeedParams,) => {
 }
 
 /**
- * Returns community posts for "For You" or "Following" tab, sorted by creation time. Hidden posts are excluded.
- * @summary Paginated community feed
+ * Returns community posts for one of the Connect feed scopes (friends, for-you, creators, challenges), ranked deterministically (relationship, health relevance, quality, freshness, safety) within each scope. Hidden posts are excluded.
+ * @summary Paginated, ranked Connect feed
  */
 export const getCommunityFeed = async (params?: GetCommunityFeedParams, options?: RequestInit): Promise<CommunityFeedResponse> => {
 
@@ -8047,7 +8054,7 @@ export type GetCommunityFeedQueryError = ErrorType<void>
 
 
 /**
- * @summary Paginated community feed
+ * @summary Paginated, ranked Connect feed
  */
 
 export function useGetCommunityFeed<TData = Awaited<ReturnType<typeof getCommunityFeed>>, TError = ErrorType<void>>(
@@ -10109,6 +10116,304 @@ export function useListConnectVerificationApplications<TData = Awaited<ReturnTyp
 
 
 
+
+export const getSetConnectUserVerificationUrl = (userId: string,) => {
+
+
+
+
+  return `/api/admin/connect/users/${userId}/verification`
+}
+
+/**
+ * @summary Directly grant or revoke a user's Connect verification (admin only)
+ */
+export const setConnectUserVerification = async (userId: string,
+    setConnectUserVerificationBody: SetConnectUserVerificationBody, options?: RequestInit): Promise<SetConnectUserVerification200> => {
+
+  return customFetch<SetConnectUserVerification200>(getSetConnectUserVerificationUrl(userId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(setConnectUserVerificationBody)
+  }
+);}
+
+
+
+
+export const getSetConnectUserVerificationMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setConnectUserVerification>>, TError,{userId: string;data: BodyType<SetConnectUserVerificationBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setConnectUserVerification>>, TError,{userId: string;data: BodyType<SetConnectUserVerificationBody>}, TContext> => {
+
+const mutationKey = ['setConnectUserVerification'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setConnectUserVerification>>, {userId: string;data: BodyType<SetConnectUserVerificationBody>}> = (props) => {
+          const {userId,data} = props ?? {};
+
+          return  setConnectUserVerification(userId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetConnectUserVerificationMutationResult = NonNullable<Awaited<ReturnType<typeof setConnectUserVerification>>>
+    export type SetConnectUserVerificationMutationBody = BodyType<SetConnectUserVerificationBody>
+    export type SetConnectUserVerificationMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Directly grant or revoke a user's Connect verification (admin only)
+ */
+export const useSetConnectUserVerification = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setConnectUserVerification>>, TError,{userId: string;data: BodyType<SetConnectUserVerificationBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setConnectUserVerification>>,
+        TError,
+        {userId: string;data: BodyType<SetConnectUserVerificationBody>},
+        TContext
+      > => {
+      return useMutation(getSetConnectUserVerificationMutationOptions(options));
+    }
+
+export const getSetConnectUserPublicPostingUrl = (userId: string,) => {
+
+
+
+
+  return `/api/admin/connect/users/${userId}/public-posting`
+}
+
+/**
+ * @summary Admin toggle for a user's public-posting flag (admin only)
+ */
+export const setConnectUserPublicPosting = async (userId: string,
+    setConnectUserPublicPostingBody: SetConnectUserPublicPostingBody, options?: RequestInit): Promise<SetConnectUserPublicPosting200> => {
+
+  return customFetch<SetConnectUserPublicPosting200>(getSetConnectUserPublicPostingUrl(userId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(setConnectUserPublicPostingBody)
+  }
+);}
+
+
+
+
+export const getSetConnectUserPublicPostingMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setConnectUserPublicPosting>>, TError,{userId: string;data: BodyType<SetConnectUserPublicPostingBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setConnectUserPublicPosting>>, TError,{userId: string;data: BodyType<SetConnectUserPublicPostingBody>}, TContext> => {
+
+const mutationKey = ['setConnectUserPublicPosting'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setConnectUserPublicPosting>>, {userId: string;data: BodyType<SetConnectUserPublicPostingBody>}> = (props) => {
+          const {userId,data} = props ?? {};
+
+          return  setConnectUserPublicPosting(userId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetConnectUserPublicPostingMutationResult = NonNullable<Awaited<ReturnType<typeof setConnectUserPublicPosting>>>
+    export type SetConnectUserPublicPostingMutationBody = BodyType<SetConnectUserPublicPostingBody>
+    export type SetConnectUserPublicPostingMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Admin toggle for a user's public-posting flag (admin only)
+ */
+export const useSetConnectUserPublicPosting = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setConnectUserPublicPosting>>, TError,{userId: string;data: BodyType<SetConnectUserPublicPostingBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setConnectUserPublicPosting>>,
+        TError,
+        {userId: string;data: BodyType<SetConnectUserPublicPostingBody>},
+        TContext
+      > => {
+      return useMutation(getSetConnectUserPublicPostingMutationOptions(options));
+    }
+
+export const getListConnectReportsUrl = (params?: ListConnectReportsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/connect/reports?${stringifiedParams}` : `/api/admin/connect/reports`
+}
+
+/**
+ * @summary List Connect content reports (admin only)
+ */
+export const listConnectReports = async (params?: ListConnectReportsParams, options?: RequestInit): Promise<ConnectReportItem[]> => {
+
+  return customFetch<ConnectReportItem[]>(getListConnectReportsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListConnectReportsQueryKey = (params?: ListConnectReportsParams,) => {
+    return [
+    `/api/admin/connect/reports`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListConnectReportsQueryOptions = <TData = Awaited<ReturnType<typeof listConnectReports>>, TError = ErrorType<ErrorResponse>>(params?: ListConnectReportsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listConnectReports>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListConnectReportsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listConnectReports>>> = ({ signal }) => listConnectReports(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listConnectReports>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListConnectReportsQueryResult = NonNullable<Awaited<ReturnType<typeof listConnectReports>>>
+export type ListConnectReportsQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary List Connect content reports (admin only)
+ */
+
+export function useListConnectReports<TData = Awaited<ReturnType<typeof listConnectReports>>, TError = ErrorType<ErrorResponse>>(
+ params?: ListConnectReportsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listConnectReports>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListConnectReportsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getResolveConnectReportUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/connect/reports/${id}/resolve`
+}
+
+/**
+ * The resolution action always applies to the reported post's AUTHOR — never to the reporter or to any userId in the request body.
+ * @summary Resolve a Connect content report (admin only)
+ */
+export const resolveConnectReport = async (id: string,
+    resolveConnectReportBody: ResolveConnectReportBody, options?: RequestInit): Promise<ConnectReportItem> => {
+
+  return customFetch<ConnectReportItem>(getResolveConnectReportUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(resolveConnectReportBody)
+  }
+);}
+
+
+
+
+export const getResolveConnectReportMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resolveConnectReport>>, TError,{id: string;data: BodyType<ResolveConnectReportBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resolveConnectReport>>, TError,{id: string;data: BodyType<ResolveConnectReportBody>}, TContext> => {
+
+const mutationKey = ['resolveConnectReport'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resolveConnectReport>>, {id: string;data: BodyType<ResolveConnectReportBody>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  resolveConnectReport(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResolveConnectReportMutationResult = NonNullable<Awaited<ReturnType<typeof resolveConnectReport>>>
+    export type ResolveConnectReportMutationBody = BodyType<ResolveConnectReportBody>
+    export type ResolveConnectReportMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Resolve a Connect content report (admin only)
+ */
+export const useResolveConnectReport = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resolveConnectReport>>, TError,{id: string;data: BodyType<ResolveConnectReportBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof resolveConnectReport>>,
+        TError,
+        {id: string;data: BodyType<ResolveConnectReportBody>},
+        TContext
+      > => {
+      return useMutation(getResolveConnectReportMutationOptions(options));
+    }
 
 export const getReviewConnectVerificationApplicationUrl = (id: string,) => {
 

@@ -99,8 +99,7 @@ export const usersTable = pgTable("users", {
    * Server-controlled verification badge for Connect. Only an approved
    * `connect_verification_applications` row (reviewed by an admin) can set
    * this true — it is never client-settable. Gates public/followers post
-   * visibility together with `publicPostingEnabled` (see connectPosts skill
-   * notes / task #1086 hard rule).
+   * visibility together with `publicPostingEnabled` (Connect hard rule).
    */
   isVerified: boolean("is_verified").notNull().default(false),
   /**
@@ -109,6 +108,12 @@ export const usersTable = pgTable("users", {
    * not sufficient — both flags must be true server-side.
    */
   publicPostingEnabled: boolean("public_posting_enabled").notNull().default(false),
+  /**
+   * Admin-only moderation flag: a suspended account cannot create Connect
+   * posts (checked server-side on every write path). Never client-settable;
+   * only /admin/connect/reports/:id/resolve (action=suspend_account) sets it.
+   */
+  isSuspended: boolean("is_suspended").notNull().default(false),
 });
 
 export const insertUserSchema = createInsertSchema(usersTable).omit({

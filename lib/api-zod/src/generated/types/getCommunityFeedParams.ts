@@ -5,10 +5,10 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { GetCommunityFeedTab } from './getCommunityFeedTab';
+import type { GetCommunityFeedScope } from './getCommunityFeedScope';
 
 export type GetCommunityFeedParams = {
-tab?: GetCommunityFeedTab;
+scope?: GetCommunityFeedScope;
 /**
  * ISO-8601 timestamp cursor for pagination (exclusive, older than this)
  */

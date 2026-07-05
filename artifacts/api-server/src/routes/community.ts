@@ -2,7 +2,7 @@
  * Community routes — server-side social feed, reactions, comments, follows,
  * reports. All write endpoints require auth (wired in routes/index.ts).
  *
- * GET  /api/community/feed                  — paginated feed (foryou|following)
+ * GET  /api/community/feed                  — paginated, ranked feed (scope: friends|for-you|creators|challenges)
  * POST /api/community/posts                 — create a post
  * DELETE /api/community/posts/:id           — delete own post
  * POST /api/community/posts/:id/reactions   — toggle like/reaction
@@ -33,7 +33,14 @@ import {
   connectNotificationsTable,
 } from "@workspace/db";
 import { requireAuth } from "../lib/auth";
-import { resolveConnectPostVisibility, canViewConnectPost } from "../lib/connectVisibility";
+import { evaluateConnectPostVisibilityRequest, canViewConnectPost } from "../lib/connectVisibility";
+import {
+  rankConnectFeedItems,
+  type ConnectFeedRankable,
+  type ConnectFeedRankingContext,
+} from "../lib/connectFeedRanking";
+import { computeScoreResultForDate, latestSummaryDate } from "../lib/health/score";
+import type { PillarKey } from "@workspace/score-engine";
 
 const router: IRouter = Router();
 
@@ -137,54 +144,142 @@ function shapePost(
 
 // ── GET /feed ─────────────────────────────────────────────────────────────────
 
+const CONNECT_FEED_SCOPES = ["friends", "for-you", "creators", "challenges"] as const;
+type ConnectFeedScope = (typeof CONNECT_FEED_SCOPES)[number];
+
+function parseScope(raw: unknown): ConnectFeedScope {
+  return (CONNECT_FEED_SCOPES as readonly string[]).includes(raw as string)
+    ? (raw as ConnectFeedScope)
+    : "for-you";
+}
+
+/** Ranking is applied over a wider candidate pool than the page size so a
+ * merely-recent-but-low-relevance post doesn't automatically win the slot. */
+const RANKING_POOL_MULTIPLIER = 4;
+const RANKING_POOL_MAX = 200;
+
+/** Recover-pillar score below this is treated as "stressed" for relevance. */
+const RECOVERY_STRESSED_THRESHOLD = 50;
+
+async function buildFeedRankingContext(
+  userId: string,
+  now: Date,
+): Promise<Omit<ConnectFeedRankingContext, "friendIds" | "followingIds">> {
+  const latestDate = await latestSummaryDate(userId);
+  if (!latestDate) {
+    return {
+      viewerId: userId,
+      weakestPillar: null,
+      mainLimiterPillar: null,
+      mainOpportunityPillar: null,
+      recoveryStressed: false,
+      now,
+    };
+  }
+
+  const result = await computeScoreResultForDate(userId, latestDate);
+  if (!result) {
+    return {
+      viewerId: userId,
+      weakestPillar: null,
+      mainLimiterPillar: null,
+      mainOpportunityPillar: null,
+      recoveryStressed: false,
+      now,
+    };
+  }
+
+  const pillarKeys = Object.keys(result.pillars) as PillarKey[];
+  const weakestPillar = pillarKeys.reduce((weakest, key) =>
+    result.pillars[key].score < result.pillars[weakest].score ? key : weakest,
+  );
+
+  return {
+    viewerId: userId,
+    weakestPillar,
+    mainLimiterPillar: result.topBlocker?.pillar ?? null,
+    mainOpportunityPillar: result.topDriver?.pillar ?? null,
+    recoveryStressed: result.pillars.recover.score < RECOVERY_STRESSED_THRESHOLD,
+    now,
+  };
+}
+
 router.get("/feed", requireAuth, async (req: Request, res: Response) => {
   const userId = req.dbUser!.id;
-  const tab = req.query["tab"] === "following" ? "following" : "foryou";
+  const scope = parseScope(req.query["scope"]);
   const limit = parseLimit(req.query["limit"]);
   const cursor = req.query["cursor"] as string | undefined;
+  const poolSize = Math.min(RANKING_POOL_MAX, limit * RANKING_POOL_MULTIPLIER);
 
   try {
-    // For "following" tab: posts from users the viewer follows.
-    // For "foryou" tab: all non-hidden posts, then Connect visibility-filtered.
+    const [friendIdSet, followingIdSet, blockedIdSet] = await Promise.all([
+      getFriendIdSet(userId),
+      getFollowingIdSet(userId),
+      getBlockedIdSet(userId),
+    ]);
+
     let candidateRows: (typeof communityPostsTable.$inferSelect)[];
 
-    if (tab === "following") {
-      const followeeIds = [...(await getFollowingIdSet(userId))];
-      // Include own posts in following feed
-      const ids = [...new Set([userId, ...followeeIds])];
-
+    if (scope === "friends") {
+      const ids = [...new Set([userId, ...friendIdSet])];
       if (ids.length === 0) {
         res.json({ posts: [], nextCursor: null });
         return;
       }
-
       const conditions = [
         inArray(communityPostsTable.userId, ids),
         isNull(communityPostsTable.hiddenAt),
       ];
-      if (cursor) {
-        conditions.push(lt(communityPostsTable.createdAt, new Date(cursor)));
-      }
-
+      if (cursor) conditions.push(lt(communityPostsTable.createdAt, new Date(cursor)));
       candidateRows = await db
         .select()
         .from(communityPostsTable)
         .where(and(...conditions))
         .orderBy(desc(communityPostsTable.createdAt))
-        .limit(limit);
+        .limit(poolSize);
+    } else if (scope === "challenges") {
+      const conditions = [
+        isNull(communityPostsTable.hiddenAt),
+        ne(communityPostsTable.challengeId, ""),
+      ];
+      if (cursor) conditions.push(lt(communityPostsTable.createdAt, new Date(cursor)));
+      candidateRows = await db
+        .select()
+        .from(communityPostsTable)
+        .where(and(...conditions))
+        .orderBy(desc(communityPostsTable.createdAt))
+        .limit(poolSize);
+    } else if (scope === "creators") {
+      const verifiedAuthorRows = await db
+        .select({ id: usersTable.id })
+        .from(usersTable)
+        .where(eq(usersTable.isVerified, true));
+      const verifiedAuthorIds = verifiedAuthorRows.map((r) => r.id);
+      if (verifiedAuthorIds.length === 0) {
+        res.json({ posts: [], nextCursor: null });
+        return;
+      }
+      const conditions = [
+        inArray(communityPostsTable.userId, verifiedAuthorIds),
+        isNull(communityPostsTable.hiddenAt),
+      ];
+      if (cursor) conditions.push(lt(communityPostsTable.createdAt, new Date(cursor)));
+      candidateRows = await db
+        .select()
+        .from(communityPostsTable)
+        .where(and(...conditions))
+        .orderBy(desc(communityPostsTable.createdAt))
+        .limit(poolSize);
     } else {
-      // foryou: global feed candidates (visibility-narrowed below)
+      // for-you: global feed candidates (visibility-narrowed below)
       const conditions = [isNull(communityPostsTable.hiddenAt)];
-      if (cursor) {
-        conditions.push(lt(communityPostsTable.createdAt, new Date(cursor)));
-      }
-
+      if (cursor) conditions.push(lt(communityPostsTable.createdAt, new Date(cursor)));
       candidateRows = await db
         .select()
         .from(communityPostsTable)
         .where(and(...conditions))
         .orderBy(desc(communityPostsTable.createdAt))
-        .limit(limit);
+        .limit(poolSize);
     }
 
     if (candidateRows.length === 0) {
@@ -194,12 +289,6 @@ router.get("/feed", requireAuth, async (req: Request, res: Response) => {
 
     // Connect visibility filter — never trust that a candidate row is
     // actually visible to this viewer just because it was fetched.
-    const [blockedIdSet, friendIdSet, followingIdSet] = await Promise.all([
-      getBlockedIdSet(userId),
-      getFriendIdSet(userId),
-      getFollowingIdSet(userId),
-    ]);
-
     const selectedAudienceCandidatePostIds = candidateRows
       .filter((r) => r.visibility === "selected_friends")
       .map((r) => r.id);
@@ -217,7 +306,7 @@ router.get("/feed", requireAuth, async (req: Request, res: Response) => {
       for (const r of audienceRows) selectedAudiencePostIdSet.add(r.postId);
     }
 
-    const postRows = candidateRows.filter((row) =>
+    const visibleRows = candidateRows.filter((row) =>
       canViewConnectPost({
         visibility: (row.visibility ?? "friends") as never,
         authorId: row.userId,
@@ -229,75 +318,110 @@ router.get("/feed", requireAuth, async (req: Request, res: Response) => {
       }),
     );
 
-    if (postRows.length === 0) {
+    if (visibleRows.length === 0) {
       res.json({ posts: [], nextCursor: null });
       return;
     }
 
-    const postIds = postRows.map((p) => p.id);
+    const visiblePostIds = visibleRows.map((p) => p.id);
 
-    // Count reactions per post
-    const reactionCounts = await db
-      .select({
-        postId: communityReactionsTable.postId,
-        count: sql<number>`cast(count(*) as int)`,
-      })
-      .from(communityReactionsTable)
-      .where(
-        and(
-          inArray(communityReactionsTable.postId, postIds),
-          eq(communityReactionsTable.type, "like"),
-        ),
-      )
-      .groupBy(communityReactionsTable.postId);
+    // Ranking inputs: report counts (safety penalty), reaction/comment counts
+    // (quality + response payload), gathered once and reused for both.
+    const [reactionCounts, commentCounts, reportCounts, viewerLikes, authorRows, savedRows, rankingContextBase] =
+      await Promise.all([
+        db
+          .select({
+            postId: communityReactionsTable.postId,
+            count: sql<number>`cast(count(*) as int)`,
+          })
+          .from(communityReactionsTable)
+          .where(
+            and(
+              inArray(communityReactionsTable.postId, visiblePostIds),
+              eq(communityReactionsTable.type, "like"),
+            ),
+          )
+          .groupBy(communityReactionsTable.postId),
+        db
+          .select({
+            postId: communityCommentsTable.postId,
+            count: sql<number>`cast(count(*) as int)`,
+          })
+          .from(communityCommentsTable)
+          .where(inArray(communityCommentsTable.postId, visiblePostIds))
+          .groupBy(communityCommentsTable.postId),
+        db
+          .select({
+            postId: communityReportsTable.postId,
+            count: sql<number>`cast(count(*) as int)`,
+          })
+          .from(communityReportsTable)
+          .where(
+            and(
+              inArray(communityReportsTable.postId, visiblePostIds),
+              isNull(communityReportsTable.reviewedAt),
+            ),
+          )
+          .groupBy(communityReportsTable.postId),
+        db
+          .select({ postId: communityReactionsTable.postId })
+          .from(communityReactionsTable)
+          .where(
+            and(
+              inArray(communityReactionsTable.postId, visiblePostIds),
+              eq(communityReactionsTable.userId, userId),
+              eq(communityReactionsTable.type, "like"),
+            ),
+          ),
+        db
+          .select({ id: usersTable.id, isVerified: usersTable.isVerified })
+          .from(usersTable)
+          .where(inArray(usersTable.id, [...new Set(visibleRows.map((p) => p.userId))])),
+        db
+          .select({ postId: connectSavedPostsTable.postId })
+          .from(connectSavedPostsTable)
+          .where(
+            and(
+              inArray(connectSavedPostsTable.postId, visiblePostIds),
+              eq(connectSavedPostsTable.userId, userId),
+            ),
+          ),
+        buildFeedRankingContext(userId, new Date()),
+      ]);
 
     const likeCountMap = new Map(reactionCounts.map((r) => [r.postId, r.count]));
-
-    // Count comments per post
-    const commentCounts = await db
-      .select({
-        postId: communityCommentsTable.postId,
-        count: sql<number>`cast(count(*) as int)`,
-      })
-      .from(communityCommentsTable)
-      .where(inArray(communityCommentsTable.postId, postIds))
-      .groupBy(communityCommentsTable.postId);
-
     const commentCountMap = new Map(commentCounts.map((r) => [r.postId, r.count]));
-
-    // Check which posts the viewer has liked
-    const viewerLikes = await db
-      .select({ postId: communityReactionsTable.postId })
-      .from(communityReactionsTable)
-      .where(
-        and(
-          inArray(communityReactionsTable.postId, postIds),
-          eq(communityReactionsTable.userId, userId),
-          eq(communityReactionsTable.type, "like"),
-        ),
-      );
-
+    const reportCountMap = new Map(reportCounts.map((r) => [r.postId, r.count]));
     const viewerLikedSet = new Set(viewerLikes.map((r) => r.postId));
-
-    const authorIds = [...new Set(postRows.map((p) => p.userId))];
-    const authorRows = await db
-      .select({ id: usersTable.id, isVerified: usersTable.isVerified })
-      .from(usersTable)
-      .where(inArray(usersTable.id, authorIds));
     const authorVerifiedMap = new Map(authorRows.map((a) => [a.id, a.isVerified]));
-
-    const savedRows = await db
-      .select({ postId: connectSavedPostsTable.postId })
-      .from(connectSavedPostsTable)
-      .where(
-        and(
-          inArray(connectSavedPostsTable.postId, postIds),
-          eq(connectSavedPostsTable.userId, userId),
-        ),
-      );
     const savedPostIdSet = new Set(savedRows.map((r) => r.postId));
 
-    const posts = postRows.map((row) =>
+    const rankingContext: ConnectFeedRankingContext = {
+      ...rankingContextBase,
+      friendIds: friendIdSet,
+      followingIds: followingIdSet,
+    };
+
+    const rankable: ConnectFeedRankable[] = visibleRows.map((row) => ({
+      id: row.id,
+      userId: row.userId,
+      pillar: row.pillar,
+      createdAt: row.createdAt,
+      likeCount: likeCountMap.get(row.id) ?? 0,
+      commentCount: commentCountMap.get(row.id) ?? 0,
+      reportCount: reportCountMap.get(row.id) ?? 0,
+      hasMedia: Array.isArray(row.mediaUrls) && row.mediaUrls.length > 0,
+      captionLength: row.caption?.length ?? 0,
+    }));
+
+    const rankedIds = rankConnectFeedItems(rankable, rankingContext).map((r) => r.id);
+    const rowById = new Map(visibleRows.map((r) => [r.id, r]));
+    const pageRows = rankedIds
+      .slice(0, limit)
+      .map((id) => rowById.get(id)!)
+      .filter(Boolean);
+
+    const posts = pageRows.map((row) =>
       shapePost({
         ...row,
         likeCount: likeCountMap.get(row.id) ?? 0,
@@ -308,9 +432,12 @@ router.get("/feed", requireAuth, async (req: Request, res: Response) => {
       }),
     );
 
+    // Ranking reorders within the fetched pool, so the next cursor is the
+    // oldest createdAt among the fetched (pre-ranking) candidates — keeping
+    // pagination monotonic even though display order isn't purely recency.
     const nextCursor =
-      postRows.length === limit
-        ? postRows[postRows.length - 1]!.createdAt.toISOString()
+      candidateRows.length === poolSize
+        ? candidateRows[candidateRows.length - 1]!.createdAt.toISOString()
         : null;
 
     res.json({ posts, nextCursor });
@@ -344,7 +471,7 @@ router.post("/posts", requireAuth, async (req: Request, res: Response) => {
   }
 
   try {
-    // Hard rule (task #1086): re-read the author's server-known gate flags —
+    // Hard rule: re-read the author's server-known gate flags —
     // never trust req.dbUser's snapshot from JIT provisioning nor any
     // client-sent visibility value. Only isVerified && publicPostingEnabled
     // may ever unlock "public"/"followers".
@@ -352,15 +479,27 @@ router.post("/posts", requireAuth, async (req: Request, res: Response) => {
       .select({
         isVerified: usersTable.isVerified,
         publicPostingEnabled: usersTable.publicPostingEnabled,
+        isSuspended: usersTable.isSuspended,
       })
       .from(usersTable)
       .where(eq(usersTable.id, userId))
       .limit(1);
 
-    const resolvedVisibility = resolveConnectPostVisibility(visibility, {
+    if (authorGate?.isSuspended) {
+      res.status(403).json({ error: "account_suspended" });
+      return;
+    }
+
+    const visibilityDecision = evaluateConnectPostVisibilityRequest(visibility, {
       isVerified: authorGate?.isVerified ?? false,
       publicPostingEnabled: authorGate?.publicPostingEnabled ?? false,
     });
+
+    if (!visibilityDecision.ok) {
+      res.status(403).json({ error: "public_posting_not_allowed" });
+      return;
+    }
+    const resolvedVisibility = visibilityDecision.visibility;
 
     const safeMediaUrls = Array.isArray(mediaUrls)
       ? mediaUrls.filter((u): u is string => typeof u === "string").slice(0, 10)
@@ -1405,7 +1544,7 @@ router.post("/verification/apply", requireAuth, async (req: Request, res: Respon
         accountType: "creator",
         reason: reason.slice(0, 2000),
         links: typeof credentialUrl === "string" && credentialUrl ? [credentialUrl] : [],
-        status: "pending_review",
+        status: "submitted",
         submittedAt: new Date(),
       })
       .returning();

@@ -12,3 +12,6 @@ export { AddCommunityCommentBody } from "./generated/api";
 export { ReportCommunityPostBody } from "./generated/api";
 export { ToggleCommunityReactionBody } from "./generated/api";
 export { SetConnectPublicPostingBody } from "./generated/api";
+export { SetConnectUserVerificationBody } from "./generated/api";
+export { SetConnectUserPublicPostingBody } from "./generated/api";
+export { ResolveConnectReportBody } from "./generated/api";

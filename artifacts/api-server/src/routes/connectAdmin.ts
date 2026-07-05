@@ -1,21 +1,38 @@
 /**
- * Admin: Connect verification application review.
+ * Admin: Connect verification review + moderation.
  *
- * GET  /api/admin/connect/verification-applications        — list applications
- * POST /api/admin/connect/verification-applications/:id/review — approve/reject
+ * GET  /api/admin/connect/verification-applications             — list applications
+ * POST /api/admin/connect/verification-applications/:id/review  — under_review/approved/rejected/needs_more_info
+ * POST /api/admin/connect/users/:userId/verification             — direct grant/revoke (no application needed)
+ * POST /api/admin/connect/users/:userId/public-posting            — toggle publicPostingEnabled
+ * GET  /api/admin/connect/reports                                 — list content reports
+ * POST /api/admin/connect/reports/:id/resolve                     — act on a report
  *
  * Self-guarded (requireAuth + requireRole("admin")); mounted before the
  * general admin router so this more-specific path wins first.
  */
 
 import { Router, type IRouter, type Request, type Response } from "express";
-import { and, desc, eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import {
   db,
   usersTable,
+  communityPostsTable,
+  communityReportsTable,
   connectVerificationApplicationsTable,
+  type ConnectVerificationStatus,
 } from "@workspace/db";
 import { requireAuth, requireRole } from "../lib/auth";
+
+const REVIEW_DECISIONS = ["under_review", "approved", "rejected", "needs_more_info"] as const;
+const REPORT_RESOLUTIONS = [
+  "remove_content",
+  "suspend_account",
+  "restrict_public_posting",
+  "remove_verification",
+  "dismiss",
+] as const;
+type ReportResolutionAction = (typeof REPORT_RESOLUTIONS)[number];
 
 const router: IRouter = Router();
 router.use(requireAuth, requireRole("admin"));
@@ -36,7 +53,7 @@ function shape(row: typeof connectVerificationApplicationsTable.$inferSelect) {
   };
 }
 
-router.get("/", async (req: Request, res: Response) => {
+router.get("/verification-applications", async (req: Request, res: Response) => {
   const status = typeof req.query["status"] === "string" ? req.query["status"] : undefined;
 
   try {
@@ -50,19 +67,19 @@ router.get("/", async (req: Request, res: Response) => {
       )
       .orderBy(desc(connectVerificationApplicationsTable.createdAt));
 
-    res.json({ applications: rows.map(shape) });
+    res.json(rows.map(shape));
   } catch (err) {
     req.log.error({ err }, "listConnectVerificationApplications failed");
     res.status(500).json({ error: "internal_error" });
   }
 });
 
-router.post("/:id/review", async (req: Request, res: Response) => {
+router.post("/verification-applications/:id/review", async (req: Request, res: Response) => {
   const reviewerId = req.dbUser!.id;
   const { id } = req.params as { id: string };
   const { decision, note } = req.body as Record<string, unknown>;
 
-  if (decision !== "approved" && decision !== "rejected") {
+  if (typeof decision !== "string" || !REVIEW_DECISIONS.includes(decision as never)) {
     res.status(400).json({ error: "invalid_decision" });
     return;
   }
@@ -82,7 +99,7 @@ router.post("/:id/review", async (req: Request, res: Response) => {
     const [updated] = await db
       .update(connectVerificationApplicationsTable)
       .set({
-        status: decision,
+        status: decision as ConnectVerificationStatus,
         reviewNote: typeof note === "string" ? note.slice(0, 2000) : null,
         reviewedByUserId: reviewerId,
         reviewedAt: new Date(),
@@ -95,7 +112,7 @@ router.post("/:id/review", async (req: Request, res: Response) => {
       return;
     }
 
-    // Hard rule (task #1086): approval only ever sets isVerified. It never
+    // Hard rule: approval only ever sets isVerified. It never
     // touches publicPostingEnabled — the user must separately opt in via
     // PUT /community/settings/public-posting, so both gates must be true
     // for public/followers visibility.
@@ -109,6 +126,210 @@ router.post("/:id/review", async (req: Request, res: Response) => {
     res.json(shape(updated));
   } catch (err) {
     req.log.error({ err }, "reviewConnectVerificationApplication failed");
+    res.status(500).json({ error: "internal_error" });
+  }
+});
+
+// ── Direct grant/revoke (no application required) ───────────────────────────
+router.post("/users/:userId/verification", async (req: Request, res: Response) => {
+  const { userId } = req.params as { userId: string };
+  const { isVerified } = req.body as Record<string, unknown>;
+
+  if (typeof isVerified !== "boolean") {
+    res.status(400).json({ error: "is_verified_required" });
+    return;
+  }
+
+  try {
+    const [updated] = await db
+      .update(usersTable)
+      .set({ isVerified })
+      .where(eq(usersTable.id, userId))
+      .returning({ id: usersTable.id, isVerified: usersTable.isVerified });
+
+    if (!updated) {
+      res.status(404).json({ error: "not_found" });
+      return;
+    }
+
+    res.json({ userId: updated.id, isVerified: updated.isVerified });
+  } catch (err) {
+    req.log.error({ err }, "grantOrRevokeConnectVerification failed");
+    res.status(500).json({ error: "internal_error" });
+  }
+});
+
+// ── Toggle publicPostingEnabled on behalf of a user ─────────────────────────
+router.post("/users/:userId/public-posting", async (req: Request, res: Response) => {
+  const { userId } = req.params as { userId: string };
+  const { publicPostingEnabled } = req.body as Record<string, unknown>;
+
+  if (typeof publicPostingEnabled !== "boolean") {
+    res.status(400).json({ error: "public_posting_enabled_required" });
+    return;
+  }
+
+  try {
+    const [updated] = await db
+      .update(usersTable)
+      .set({ publicPostingEnabled })
+      .where(eq(usersTable.id, userId))
+      .returning({ id: usersTable.id, publicPostingEnabled: usersTable.publicPostingEnabled });
+
+    if (!updated) {
+      res.status(404).json({ error: "not_found" });
+      return;
+    }
+
+    res.json({ userId: updated.id, publicPostingEnabled: updated.publicPostingEnabled });
+  } catch (err) {
+    req.log.error({ err }, "setConnectPublicPostingAdmin failed");
+    res.status(500).json({ error: "internal_error" });
+  }
+});
+
+// ── Content reports: list + resolve ─────────────────────────────────────────
+router.get("/reports", async (req: Request, res: Response) => {
+  const resolvedParam = req.query["resolved"];
+  const onlyPending = resolvedParam === undefined ? true : resolvedParam !== "true";
+
+  try {
+    const rows = await db
+      .select({
+        id: communityReportsTable.id,
+        postId: communityReportsTable.postId,
+        userId: communityReportsTable.userId,
+        reason: communityReportsTable.reason,
+        createdAt: communityReportsTable.createdAt,
+        reviewedAt: communityReportsTable.reviewedAt,
+        resolutionAction: communityReportsTable.resolutionAction,
+        postAuthorId: communityPostsTable.userId,
+        postCaption: communityPostsTable.caption,
+        postHiddenAt: communityPostsTable.hiddenAt,
+      })
+      .from(communityReportsTable)
+      .leftJoin(communityPostsTable, eq(communityReportsTable.postId, communityPostsTable.id))
+      .orderBy(desc(communityReportsTable.createdAt));
+
+    const filtered = onlyPending ? rows.filter((r) => r.reviewedAt === null) : rows;
+
+    res.json(
+      filtered.map((r) => ({
+        id: r.id,
+        postId: r.postId,
+        reporterUserId: r.userId,
+        reason: r.reason,
+        createdAt: r.createdAt.toISOString(),
+        reviewedAt: r.reviewedAt ? r.reviewedAt.toISOString() : null,
+        resolutionAction: r.resolutionAction ?? null,
+        postAuthorId: r.postAuthorId ?? null,
+        postCaption: r.postCaption ?? null,
+        postHiddenAt: r.postHiddenAt ? r.postHiddenAt.toISOString() : null,
+      })),
+    );
+  } catch (err) {
+    req.log.error({ err }, "listConnectReports failed");
+    res.status(500).json({ error: "internal_error" });
+  }
+});
+
+router.post("/reports/:id/resolve", async (req: Request, res: Response) => {
+  const reviewerId = req.dbUser!.id;
+  const { id } = req.params as { id: string };
+  const { action } = req.body as Record<string, unknown>;
+
+  if (typeof action !== "string" || !REPORT_RESOLUTIONS.includes(action as never)) {
+    res.status(400).json({ error: "invalid_action" });
+    return;
+  }
+  const resolution = action as ReportResolutionAction;
+
+  try {
+    const [report] = await db
+      .select()
+      .from(communityReportsTable)
+      .where(eq(communityReportsTable.id, id))
+      .limit(1);
+
+    if (!report) {
+      res.status(404).json({ error: "not_found" });
+      return;
+    }
+
+    const [post] = await db
+      .select({ id: communityPostsTable.id, userId: communityPostsTable.userId })
+      .from(communityPostsTable)
+      .where(eq(communityPostsTable.id, report.postId))
+      .limit(1);
+
+    // Every non-dismiss action is scoped to the reported post's author —
+    // never to the reporter, and never to an arbitrary userId from the body.
+    if (post) {
+      switch (resolution) {
+        case "remove_content":
+          await db
+            .update(communityPostsTable)
+            .set({ hiddenAt: new Date() })
+            .where(eq(communityPostsTable.id, post.id));
+          break;
+        case "suspend_account":
+          await db.update(usersTable).set({ isSuspended: true }).where(eq(usersTable.id, post.userId));
+          break;
+        case "restrict_public_posting":
+          await db
+            .update(usersTable)
+            .set({ publicPostingEnabled: false })
+            .where(eq(usersTable.id, post.userId));
+          break;
+        case "remove_verification":
+          await db.update(usersTable).set({ isVerified: false }).where(eq(usersTable.id, post.userId));
+          break;
+        case "dismiss":
+          break;
+      }
+    }
+
+    const [updated] = await db
+      .update(communityReportsTable)
+      .set({
+        reviewedAt: new Date(),
+        resolutionAction: resolution,
+        reviewedByUserId: reviewerId,
+      })
+      .where(eq(communityReportsTable.id, id))
+      .returning();
+
+    if (!updated) {
+      res.status(500).json({ error: "internal_error" });
+      return;
+    }
+
+    const [refreshedPost] = post
+      ? await db
+          .select({
+            userId: communityPostsTable.userId,
+            caption: communityPostsTable.caption,
+            hiddenAt: communityPostsTable.hiddenAt,
+          })
+          .from(communityPostsTable)
+          .where(eq(communityPostsTable.id, post.id))
+          .limit(1)
+      : [];
+
+    res.json({
+      id: updated.id,
+      postId: updated.postId,
+      reporterUserId: updated.userId,
+      reason: updated.reason,
+      createdAt: updated.createdAt.toISOString(),
+      reviewedAt: updated.reviewedAt ? updated.reviewedAt.toISOString() : null,
+      resolutionAction: updated.resolutionAction ?? null,
+      postAuthorId: refreshedPost?.userId ?? null,
+      postCaption: refreshedPost?.caption ?? null,
+      postHiddenAt: refreshedPost?.hiddenAt ? refreshedPost.hiddenAt.toISOString() : null,
+    });
+  } catch (err) {
+    req.log.error({ err }, "resolveConnectReport failed");
     res.status(500).json({ error: "internal_error" });
   }
 });

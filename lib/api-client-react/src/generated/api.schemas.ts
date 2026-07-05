@@ -1421,16 +1421,18 @@ export interface SubmitConnectVerificationApplicationInput {
   credentialUrl?: string | null;
 }
 
-export type ReviewConnectVerificationApplicationInputAction = typeof ReviewConnectVerificationApplicationInputAction[keyof typeof ReviewConnectVerificationApplicationInputAction];
+export type ReviewConnectVerificationApplicationInputDecision = typeof ReviewConnectVerificationApplicationInputDecision[keyof typeof ReviewConnectVerificationApplicationInputDecision];
 
 
-export const ReviewConnectVerificationApplicationInputAction = {
-  approve: 'approve',
-  reject: 'reject',
+export const ReviewConnectVerificationApplicationInputDecision = {
+  under_review: 'under_review',
+  approved: 'approved',
+  rejected: 'rejected',
+  needs_more_info: 'needs_more_info',
 } as const;
 
 export interface ReviewConnectVerificationApplicationInput {
-  action: ReviewConnectVerificationApplicationInputAction;
+  decision: ReviewConnectVerificationApplicationInputDecision;
   note?: string | null;
 }
 
@@ -1439,9 +1441,11 @@ export type ConnectVerificationApplicationItemStatus = typeof ConnectVerificatio
 
 export const ConnectVerificationApplicationItemStatus = {
   draft: 'draft',
-  pending_review: 'pending_review',
+  submitted: 'submitted',
+  under_review: 'under_review',
   approved: 'approved',
   rejected: 'rejected',
+  needs_more_info: 'needs_more_info',
 } as const;
 
 export interface ConnectVerificationApplicationItem {
@@ -1455,6 +1459,19 @@ export interface ConnectVerificationApplicationItem {
   reviewedByUserId?: string | null;
   createdAt: string;
   reviewedAt?: string | null;
+}
+
+export interface ConnectReportItem {
+  id: string;
+  postId: string;
+  reporterUserId: string;
+  reason: string;
+  createdAt: string;
+  reviewedAt: string | null;
+  resolutionAction: string | null;
+  postAuthorId?: string | null;
+  postCaption?: string | null;
+  postHiddenAt?: string | null;
 }
 
 export interface Challenge {
@@ -2304,7 +2321,7 @@ export type AdminGenerateArticleBody = {
 };
 
 export type GetCommunityFeedParams = {
-tab?: GetCommunityFeedTab;
+scope?: GetCommunityFeedScope;
 /**
  * ISO-8601 timestamp cursor for pagination (exclusive, older than this)
  */
@@ -2312,12 +2329,14 @@ cursor?: string;
 limit?: number;
 };
 
-export type GetCommunityFeedTab = typeof GetCommunityFeedTab[keyof typeof GetCommunityFeedTab];
+export type GetCommunityFeedScope = typeof GetCommunityFeedScope[keyof typeof GetCommunityFeedScope];
 
 
-export const GetCommunityFeedTab = {
-  foryou: 'foryou',
-  following: 'following',
+export const GetCommunityFeedScope = {
+  friends: 'friends',
+  'for-you': 'for-you',
+  creators: 'creators',
+  challenges: 'challenges',
 } as const;
 
 export type ToggleCommunityReactionBody = {
@@ -2396,10 +2415,53 @@ export type ListConnectVerificationApplicationsStatus = typeof ListConnectVerifi
 
 export const ListConnectVerificationApplicationsStatus = {
   draft: 'draft',
-  pending_review: 'pending_review',
+  submitted: 'submitted',
+  under_review: 'under_review',
   approved: 'approved',
   rejected: 'rejected',
+  needs_more_info: 'needs_more_info',
 } as const;
+
+export type SetConnectUserVerificationBody = {
+  isVerified: boolean;
+};
+
+export type SetConnectUserVerification200 = {
+  userId: string;
+  isVerified: boolean;
+};
+
+export type SetConnectUserPublicPostingBody = {
+  publicPostingEnabled: boolean;
+};
+
+export type SetConnectUserPublicPosting200 = {
+  userId: string;
+  publicPostingEnabled: boolean;
+};
+
+export type ListConnectReportsParams = {
+/**
+ * Filter by whether the report has already been resolved
+ */
+resolved?: boolean;
+};
+
+export type ResolveConnectReportBodyAction = typeof ResolveConnectReportBodyAction[keyof typeof ResolveConnectReportBodyAction];
+
+
+export const ResolveConnectReportBodyAction = {
+  remove_content: 'remove_content',
+  suspend_account: 'suspend_account',
+  restrict_public_posting: 'restrict_public_posting',
+  remove_verification: 'remove_verification',
+  dismiss: 'dismiss',
+} as const;
+
+export type ResolveConnectReportBody = {
+  action: ResolveConnectReportBodyAction;
+  note?: string | null;
+};
 
 export type ListShopProductsParams = {
 /**

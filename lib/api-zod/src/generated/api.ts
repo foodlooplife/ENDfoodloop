@@ -2700,14 +2700,14 @@ export const UpdatePartnerBookingStatusResponse = zod.object({
 
 
 /**
- * Returns community posts for "For You" or "Following" tab, sorted by creation time. Hidden posts are excluded.
- * @summary Paginated community feed
+ * Returns community posts for one of the Connect feed scopes (friends, for-you, creators, challenges), ranked deterministically (relationship, health relevance, quality, freshness, safety) within each scope. Hidden posts are excluded.
+ * @summary Paginated, ranked Connect feed
  */
-export const getCommunityFeedQueryTabDefault = `foryou`;
+export const getCommunityFeedQueryScopeDefault = `for-you`;
 export const getCommunityFeedQueryLimitDefault = 20;
 
 export const GetCommunityFeedQueryParams = zod.object({
-  "tab": zod.enum(['foryou', 'following']).default(getCommunityFeedQueryTabDefault),
+  "scope": zod.enum(['friends', 'for-you', 'creators', 'challenges']).default(getCommunityFeedQueryScopeDefault),
   "cursor": zod.coerce.string().optional().describe('ISO-8601 timestamp cursor for pagination (exclusive, older than this)'),
   "limit": zod.coerce.number().default(getCommunityFeedQueryLimitDefault)
 })
@@ -3152,7 +3152,7 @@ export const SubmitConnectVerificationApplicationResponse = zod.object({
   "displayName": zod.string(),
   "reason": zod.string(),
   "credentialUrl": zod.string().nullish(),
-  "status": zod.enum(['draft', 'pending_review', 'approved', 'rejected']),
+  "status": zod.enum(['draft', 'submitted', 'under_review', 'approved', 'rejected', 'needs_more_info']),
   "reviewNote": zod.string().nullish(),
   "reviewedByUserId": zod.string().uuid().nullish(),
   "createdAt": zod.coerce.date(),
@@ -3170,7 +3170,7 @@ export const GetConnectVerificationStatusResponse = zod.object({
   "displayName": zod.string(),
   "reason": zod.string(),
   "credentialUrl": zod.string().nullish(),
-  "status": zod.enum(['draft', 'pending_review', 'approved', 'rejected']),
+  "status": zod.enum(['draft', 'submitted', 'under_review', 'approved', 'rejected', 'needs_more_info']),
   "reviewNote": zod.string().nullish(),
   "reviewedByUserId": zod.string().uuid().nullish(),
   "createdAt": zod.coerce.date(),
@@ -3199,7 +3199,7 @@ export const SetConnectPublicPostingResponse = zod.object({
  * @summary List Connect verification applications (admin only)
  */
 export const ListConnectVerificationApplicationsQueryParams = zod.object({
-  "status": zod.enum(['draft', 'pending_review', 'approved', 'rejected']).optional()
+  "status": zod.enum(['draft', 'submitted', 'under_review', 'approved', 'rejected', 'needs_more_info']).optional()
 })
 
 export const ListConnectVerificationApplicationsResponseItem = zod.object({
@@ -3208,13 +3208,96 @@ export const ListConnectVerificationApplicationsResponseItem = zod.object({
   "displayName": zod.string(),
   "reason": zod.string(),
   "credentialUrl": zod.string().nullish(),
-  "status": zod.enum(['draft', 'pending_review', 'approved', 'rejected']),
+  "status": zod.enum(['draft', 'submitted', 'under_review', 'approved', 'rejected', 'needs_more_info']),
   "reviewNote": zod.string().nullish(),
   "reviewedByUserId": zod.string().uuid().nullish(),
   "createdAt": zod.coerce.date(),
   "reviewedAt": zod.coerce.date().nullish()
 })
 export const ListConnectVerificationApplicationsResponse = zod.array(ListConnectVerificationApplicationsResponseItem)
+
+
+/**
+ * @summary Directly grant or revoke a user's Connect verification (admin only)
+ */
+export const SetConnectUserVerificationParams = zod.object({
+  "userId": zod.coerce.string().uuid()
+})
+
+export const SetConnectUserVerificationBody = zod.object({
+  "isVerified": zod.boolean()
+})
+
+export const SetConnectUserVerificationResponse = zod.object({
+  "userId": zod.string().uuid(),
+  "isVerified": zod.boolean()
+})
+
+
+/**
+ * @summary Admin toggle for a user's public-posting flag (admin only)
+ */
+export const SetConnectUserPublicPostingParams = zod.object({
+  "userId": zod.coerce.string().uuid()
+})
+
+export const SetConnectUserPublicPostingBody = zod.object({
+  "publicPostingEnabled": zod.boolean()
+})
+
+export const SetConnectUserPublicPostingResponse = zod.object({
+  "userId": zod.string().uuid(),
+  "publicPostingEnabled": zod.boolean()
+})
+
+
+/**
+ * @summary List Connect content reports (admin only)
+ */
+export const ListConnectReportsQueryParams = zod.object({
+  "resolved": zod.coerce.boolean().optional().describe('Filter by whether the report has already been resolved')
+})
+
+export const ListConnectReportsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "postId": zod.string().uuid(),
+  "reporterUserId": zod.string().uuid(),
+  "reason": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "reviewedAt": zod.coerce.date().nullable(),
+  "resolutionAction": zod.string().nullable(),
+  "postAuthorId": zod.string().uuid().nullish(),
+  "postCaption": zod.string().nullish(),
+  "postHiddenAt": zod.coerce.date().nullish()
+})
+export const ListConnectReportsResponse = zod.array(ListConnectReportsResponseItem)
+
+
+/**
+ * The resolution action always applies to the reported post's AUTHOR — never to the reporter or to any userId in the request body.
+ * @summary Resolve a Connect content report (admin only)
+ */
+export const ResolveConnectReportParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const ResolveConnectReportBody = zod.object({
+  "action": zod.enum(['remove_content', 'suspend_account', 'restrict_public_posting', 'remove_verification', 'dismiss']),
+  "note": zod.string().nullish()
+})
+
+export const ResolveConnectReportResponse = zod.object({
+  "id": zod.string().uuid(),
+  "postId": zod.string().uuid(),
+  "reporterUserId": zod.string().uuid(),
+  "reason": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "reviewedAt": zod.coerce.date().nullable(),
+  "resolutionAction": zod.string().nullable(),
+  "postAuthorId": zod.string().uuid().nullish(),
+  "postCaption": zod.string().nullish(),
+  "postHiddenAt": zod.coerce.date().nullish()
+})
 
 
 /**
@@ -3226,7 +3309,7 @@ export const ReviewConnectVerificationApplicationParams = zod.object({
 })
 
 export const ReviewConnectVerificationApplicationBody = zod.object({
-  "action": zod.enum(['approve', 'reject']),
+  "decision": zod.enum(['under_review', 'approved', 'rejected', 'needs_more_info']),
   "note": zod.string().nullish()
 })
 
@@ -3236,7 +3319,7 @@ export const ReviewConnectVerificationApplicationResponse = zod.object({
   "displayName": zod.string(),
   "reason": zod.string(),
   "credentialUrl": zod.string().nullish(),
-  "status": zod.enum(['draft', 'pending_review', 'approved', 'rejected']),
+  "status": zod.enum(['draft', 'submitted', 'under_review', 'approved', 'rejected', 'needs_more_info']),
   "reviewNote": zod.string().nullish(),
   "reviewedByUserId": zod.string().uuid().nullish(),
   "createdAt": zod.coerce.date(),

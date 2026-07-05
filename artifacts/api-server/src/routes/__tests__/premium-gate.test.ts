@@ -188,6 +188,7 @@ function makeFreeUser(): User {
     username: null,
     isVerified: false,
     publicPostingEnabled: false,
+    isSuspended: false,
   };
 }
 
@@ -218,6 +219,7 @@ function makePremiumUser(tier: "athlete" | "longevity"): User {
     username: null,
     isVerified: false,
     publicPostingEnabled: false,
+    isSuspended: false,
   };
 }
 

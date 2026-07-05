@@ -1,11 +1,13 @@
 /**
  * Integration test: Connect post-visibility hard rule enforced at the route
- * level (task #1086).
+ * level.
  *
  * "public" / "followers" visibility may ONLY ever be persisted when the
  * author's server-known users row has isVerified===true AND
  * publicPostingEnabled===true. The route must re-read this from the DB and
- * never trust req.dbUser's snapshot or any client-sent visibility value.
+ * never trust req.dbUser's snapshot or any client-sent visibility value. An
+ * unauthorized author explicitly requesting "public"/"followers" gets a 403
+ * — the server never silently downgrades that request to a different value.
  *
  * Pattern follows connect-bookings.test.ts: vi.hoisted store → vi.mock
  * @workspace/db + drizzle-orm → import router after mocks → supertest.
@@ -196,34 +198,34 @@ function buildApp(dbUser: Record<string, unknown>) {
 describe("POST /community/posts — Connect visibility hard rule", () => {
   beforeEach(resetStores);
 
-  it("unverified author requesting 'public' is clamped to 'friends'", async () => {
+  it("unverified author requesting 'public' is rejected with 403", async () => {
     const user = seedUser({ id: "user-1", isVerified: false, publicPostingEnabled: false });
     const res = await supertest(buildApp(user))
       .post("/community/posts")
       .send({ caption: "hello world", visibility: "public" });
 
-    expect(res.status).toBe(201);
-    expect(res.body.visibility).toBe("friends");
+    expect(res.status).toBe(403);
+    expect(res.body.error).toBe("public_posting_not_allowed");
   });
 
-  it("unverified author requesting 'followers' is clamped to 'friends'", async () => {
+  it("unverified author requesting 'followers' is rejected with 403", async () => {
     const user = seedUser({ id: "user-1", isVerified: false, publicPostingEnabled: true });
     const res = await supertest(buildApp(user))
       .post("/community/posts")
       .send({ caption: "hello world", visibility: "followers" });
 
-    expect(res.status).toBe(201);
-    expect(res.body.visibility).toBe("friends");
+    expect(res.status).toBe(403);
+    expect(res.body.error).toBe("public_posting_not_allowed");
   });
 
-  it("verified author who has NOT opted into public posting is clamped to 'friends'", async () => {
+  it("verified author who has NOT opted into public posting requesting 'public' is rejected with 403", async () => {
     const user = seedUser({ id: "user-1", isVerified: true, publicPostingEnabled: false });
     const res = await supertest(buildApp(user))
       .post("/community/posts")
       .send({ caption: "hello world", visibility: "public" });
 
-    expect(res.status).toBe(201);
-    expect(res.body.visibility).toBe("friends");
+    expect(res.status).toBe(403);
+    expect(res.body.error).toBe("public_posting_not_allowed");
   });
 
   it("verified + opted-in author CAN post 'public'", async () => {
@@ -257,8 +259,8 @@ describe("POST /community/posts — Connect visibility hard rule", () => {
       .post("/community/posts")
       .send({ caption: "hello world", visibility: "public" });
 
-    expect(res.status).toBe(201);
-    expect(res.body.visibility).toBe("friends");
+    expect(res.status).toBe(403);
+    expect(res.body.error).toBe("public_posting_not_allowed");
   });
 
   it("default visibility (no client value sent) is 'friends', never public", async () => {

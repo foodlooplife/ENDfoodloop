@@ -11,7 +11,9 @@ export type ConnectVerificationApplicationItemStatus = typeof ConnectVerificatio
 
 export const ConnectVerificationApplicationItemStatus = {
   draft: 'draft',
-  pending_review: 'pending_review',
+  submitted: 'submitted',
+  under_review: 'under_review',
   approved: 'approved',
   rejected: 'rejected',
+  needs_more_info: 'needs_more_info',
 } as const;
