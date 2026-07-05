@@ -209,6 +209,79 @@ export interface AdminCostsResponse {
   mau: number;
 }
 
+export type AdminKpiPillarCoveragePillar = typeof AdminKpiPillarCoveragePillar[keyof typeof AdminKpiPillarCoveragePillar];
+
+
+export const AdminKpiPillarCoveragePillar = {
+  recover: 'recover',
+  move: 'move',
+  fuel: 'fuel',
+  mind: 'mind',
+} as const;
+
+/**
+ * Data coverage for one pillar over the window — the fraction of days that carried at least one of the pillar's source signals in `daily_health_summary`.
+ */
+export interface AdminKpiPillarCoverage {
+  pillar: AdminKpiPillarCoveragePillar;
+  /** 0-100 */
+  coveragePct: number;
+  daysWithData: number;
+  totalDays: number;
+}
+
+export interface AdminKpiDataSection {
+  pillarCoverage: AdminKpiPillarCoverage[];
+  /** Average daily_health_summary.data_quality_score (0-100) over the window */
+  avgQualityScore: number | null;
+  daysWithQualityScore: number;
+}
+
+export interface AdminKpiScoreSection {
+  /** Share (0-1) of day-to-day score transitions classified as an unexpected jump (large score delta without a matching change in the underlying daily summary signals). Should stay near 0. */
+  unexpectedJumpRate: number | null;
+  totalTransitions: number;
+  /** Share (0-1) of scores in the window that carry a top driver or top blocker */
+  explainabilityRate: number | null;
+  totalScores: number;
+}
+
+export interface AdminKpiRecommendationSection {
+  /** Share (0-1) of feedback-rated recommendations marked done */
+  adherenceRate: number | null;
+  adherenceSampleSize: number;
+  /** Share (0-1) of subjective-effect feedback rated 'better' */
+  perceivedHelpfulnessRate: number | null;
+  helpfulnessSampleSize: number;
+  /** Average outcome_delta (recovery_protocol / plan_adjustment recommendations only) */
+  nextDayRecoveryDelta: number | null;
+  recoveryDeltaSampleSize: number;
+}
+
+export interface AdminKpiSafetySection {
+  /** Share (0-1) of recommendations with a red-flag safety outcome. Should stay at 0. */
+  unsafeRecommendationRate: number | null;
+  unsafeCount: number;
+  totalRecommendations: number;
+  /** % of resolved export/deletion privacy requests resolved within their due date */
+  exportDeleteSlaCompliancePct: number | null;
+  slaSampleSize: number;
+}
+
+export interface AdminKpisResponse {
+  generatedAt: string;
+  windowDays: number;
+  cohort: string;
+  /** Distinct users backing this cohort's numbers */
+  cohortSize: number;
+  /** True when cohortSize < 10 (k-anonymity) — all sections are zeroed/null */
+  suppressed: boolean;
+  data: AdminKpiDataSection;
+  score: AdminKpiScoreSection;
+  recommendation: AdminKpiRecommendationSection;
+  safety: AdminKpiSafetySection;
+}
+
 export interface FeatureFlag {
   key: string;
   label: string;
@@ -1894,6 +1967,36 @@ export const ListPartnerApplicationsStatus = {
   approved: 'approved',
   rejected: 'rejected',
   suspended: 'suspended',
+} as const;
+
+export type GetAdminKpisParams = {
+/**
+ * Aggregation window in days, ending today.
+ */
+windowDays?: GetAdminKpisWindowDays;
+/**
+ * Optional coarse cohort filter by subscription entitlement tier.
+ */
+cohort?: GetAdminKpisCohort;
+};
+
+export type GetAdminKpisWindowDays = typeof GetAdminKpisWindowDays[keyof typeof GetAdminKpisWindowDays];
+
+
+export const GetAdminKpisWindowDays = {
+  NUMBER_7: 7,
+  NUMBER_30: 30,
+  NUMBER_90: 90,
+} as const;
+
+export type GetAdminKpisCohort = typeof GetAdminKpisCohort[keyof typeof GetAdminKpisCohort];
+
+
+export const GetAdminKpisCohort = {
+  all: 'all',
+  free: 'free',
+  athlete: 'athlete',
+  longevity: 'longevity',
 } as const;
 
 export type ExportPrivacyDataParams = {

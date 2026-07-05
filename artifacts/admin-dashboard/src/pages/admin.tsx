@@ -18,6 +18,7 @@ import OrdersAdminPage from "@/pages/orders";
 import CostsPage from "@/pages/costs";
 import ArticlesPage from "@/pages/articles";
 import RunningPage from "@/pages/running";
+import KpisPage from "@/pages/kpis";
 import DatabasePage from "@/pages/database";
 import ContentLinksPage from "@/pages/content-links";
 
@@ -87,6 +88,7 @@ function AdminRouter() {
         <Route path="/costs" component={CostsPage} />
         <Route path="/articles" component={ArticlesPage} />
         <Route path="/running" component={RunningPage} />
+        <Route path="/kpis" component={KpisPage} />
         <Route path="/database" component={DatabasePage} />
         <Route path="/content-links" component={ContentLinksPage} />
       </Switch>

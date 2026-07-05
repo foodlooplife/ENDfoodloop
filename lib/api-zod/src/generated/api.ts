@@ -814,6 +814,58 @@ export const GetAdminRunningAnalyticsResponse = zod.object({
 
 
 /**
+ * Returns the consolidated Kap. 17 KPI set (Daten/Score/Recommendation/ Safety) aggregated over a selectable window, computed exclusively from existing scores/recommendations/outcome-feedback/privacy-request data — no new raw data collection. Personal cohorts (by entitlement tier) are suppressed below the k-anonymity threshold (n≥10), same rule as `/admin/overview`.
+ * @summary Core-Engine KPI dashboard (Kap. 17, admin only)
+ */
+export const getAdminKpisQueryWindowDaysDefault = 30;
+export const getAdminKpisQueryCohortDefault = `all`;
+
+export const GetAdminKpisQueryParams = zod.object({
+  "windowDays": zod.union([zod.literal(7),zod.literal(30),zod.literal(90)]).default(getAdminKpisQueryWindowDaysDefault).describe('Aggregation window in days, ending today.'),
+  "cohort": zod.enum(['all', 'free', 'athlete', 'longevity']).default(getAdminKpisQueryCohortDefault).describe('Optional coarse cohort filter by subscription entitlement tier.')
+})
+
+export const GetAdminKpisResponse = zod.object({
+  "generatedAt": zod.coerce.date(),
+  "windowDays": zod.number(),
+  "cohort": zod.string(),
+  "cohortSize": zod.number().describe('Distinct users backing this cohort\'s numbers'),
+  "suppressed": zod.boolean().describe('True when cohortSize < 10 (k-anonymity) — all sections are zeroed\/null'),
+  "data": zod.object({
+  "pillarCoverage": zod.array(zod.object({
+  "pillar": zod.enum(['recover', 'move', 'fuel', 'mind']),
+  "coveragePct": zod.number().describe('0-100'),
+  "daysWithData": zod.number(),
+  "totalDays": zod.number()
+}).describe('Data coverage for one pillar over the window — the fraction of days that carried at least one of the pillar\'s source signals in `daily_health_summary`.')),
+  "avgQualityScore": zod.number().nullable().describe('Average daily_health_summary.data_quality_score (0-100) over the window'),
+  "daysWithQualityScore": zod.number()
+}),
+  "score": zod.object({
+  "unexpectedJumpRate": zod.number().nullable().describe('Share (0-1) of day-to-day score transitions classified as an unexpected jump (large score delta without a matching change in the underlying daily summary signals). Should stay near 0.'),
+  "totalTransitions": zod.number(),
+  "explainabilityRate": zod.number().nullable().describe('Share (0-1) of scores in the window that carry a top driver or top blocker'),
+  "totalScores": zod.number()
+}),
+  "recommendation": zod.object({
+  "adherenceRate": zod.number().nullable().describe('Share (0-1) of feedback-rated recommendations marked done'),
+  "adherenceSampleSize": zod.number(),
+  "perceivedHelpfulnessRate": zod.number().nullable().describe('Share (0-1) of subjective-effect feedback rated \'better\''),
+  "helpfulnessSampleSize": zod.number(),
+  "nextDayRecoveryDelta": zod.number().nullable().describe('Average outcome_delta (recovery_protocol \/ plan_adjustment recommendations only)'),
+  "recoveryDeltaSampleSize": zod.number()
+}),
+  "safety": zod.object({
+  "unsafeRecommendationRate": zod.number().nullable().describe('Share (0-1) of recommendations with a red-flag safety outcome. Should stay at 0.'),
+  "unsafeCount": zod.number(),
+  "totalRecommendations": zod.number(),
+  "exportDeleteSlaCompliancePct": zod.number().nullable().describe('% of resolved export\/deletion privacy requests resolved within their due date'),
+  "slaSampleSize": zod.number()
+})
+})
+
+
+/**
  * (Re)sends the transactional welcome email to the authenticated user's own verified address. The welcome email is normally sent automatically on first sign-in; this endpoint is a manual re-send.
  * @summary Send the welcome email to the current user
  */

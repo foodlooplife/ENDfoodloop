@@ -28,6 +28,7 @@ import {
   GetAdminOverviewResponse,
   GetAdminCostsResponse,
   GetAdminRunningAnalyticsResponse,
+  GetAdminKpisResponse,
   ListFeatureFlagsResponse,
   SetFeatureFlagBody,
   SetFeatureFlagResponse,
@@ -46,6 +47,7 @@ import {
 } from "@workspace/api-zod";
 import { requireAuth, requireRole } from "../lib/auth";
 import { writeAudit } from "../lib/audit";
+import { computeAdminKpis, KPI_WINDOW_DAYS, type KpiCohort, type KpiWindowDays } from "../lib/health/kpis";
 
 const router: IRouter = Router();
 
@@ -1479,6 +1481,25 @@ router.get("/running-analytics", async (req, res) => {
   };
 
   res.json(GetAdminRunningAnalyticsResponse.parse(payload));
+});
+
+// Kap. 17 — Core-Engine KPI dashboard. Aggregates existing scores/
+// recommendations/outcome-feedback/privacy-request data over a selectable
+// window; no new raw data collection. See lib/health/kpis.ts.
+router.get("/kpis", async (req, res) => {
+  const windowDaysRaw = Number(req.query.windowDays ?? 30);
+  const windowDays = (KPI_WINDOW_DAYS as readonly number[]).includes(windowDaysRaw)
+    ? (windowDaysRaw as KpiWindowDays)
+    : 30;
+  const cohortRaw = String(req.query.cohort ?? "all");
+  const cohort: KpiCohort = (["all", "free", "athlete", "longevity"] as const).includes(
+    cohortRaw as KpiCohort,
+  )
+    ? (cohortRaw as KpiCohort)
+    : "all";
+
+  const kpis = await computeAdminKpis(windowDays, cohort);
+  res.json(GetAdminKpisResponse.parse(kpis));
 });
 
 // ---------------------------------------------------------------------------

@@ -24,6 +24,7 @@ import type {
   AddPartnerNoteInput,
   AdminCostsResponse,
   AdminGenerateArticleBody,
+  AdminKpisResponse,
   AdminListArticlesParams,
   AdminOverviewResponse,
   AdminPartnerNoteResponse,
@@ -61,6 +62,7 @@ import type {
   FeatureFlag,
   FhirBundle,
   GenerateArticleTodayBody,
+  GetAdminKpisParams,
   GetCommunityFeedParams,
   GetScoreExplanationParams,
   GetWearableOAuthUrlParams,
@@ -2423,6 +2425,91 @@ export function useGetAdminRunningAnalytics<TData = Awaited<ReturnType<typeof ge
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetAdminRunningAnalyticsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetAdminKpisUrl = (params?: GetAdminKpisParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/kpis?${stringifiedParams}` : `/api/admin/kpis`
+}
+
+/**
+ * Returns the consolidated Kap. 17 KPI set (Daten/Score/Recommendation/ Safety) aggregated over a selectable window, computed exclusively from existing scores/recommendations/outcome-feedback/privacy-request data — no new raw data collection. Personal cohorts (by entitlement tier) are suppressed below the k-anonymity threshold (n≥10), same rule as `/admin/overview`.
+ * @summary Core-Engine KPI dashboard (Kap. 17, admin only)
+ */
+export const getAdminKpis = async (params?: GetAdminKpisParams, options?: RequestInit): Promise<AdminKpisResponse> => {
+
+  return customFetch<AdminKpisResponse>(getGetAdminKpisUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminKpisQueryKey = (params?: GetAdminKpisParams,) => {
+    return [
+    `/api/admin/kpis`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetAdminKpisQueryOptions = <TData = Awaited<ReturnType<typeof getAdminKpis>>, TError = ErrorType<ErrorResponse>>(params?: GetAdminKpisParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminKpis>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminKpisQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminKpis>>> = ({ signal }) => getAdminKpis(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminKpis>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAdminKpisQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminKpis>>>
+export type GetAdminKpisQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Core-Engine KPI dashboard (Kap. 17, admin only)
+ */
+
+export function useGetAdminKpis<TData = Awaited<ReturnType<typeof getAdminKpis>>, TError = ErrorType<ErrorResponse>>(
+ params?: GetAdminKpisParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminKpis>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAdminKpisQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

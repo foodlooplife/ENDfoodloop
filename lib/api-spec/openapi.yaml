@@ -1053,6 +1053,55 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /admin/kpis:
+    get:
+      operationId: getAdminKpis
+      tags: [admin]
+      summary: Core-Engine KPI dashboard (Kap. 17, admin only)
+      description: >-
+        Returns the consolidated Kap. 17 KPI set (Daten/Score/Recommendation/
+        Safety) aggregated over a selectable window, computed exclusively from
+        existing scores/recommendations/outcome-feedback/privacy-request data
+        — no new raw data collection. Personal cohorts (by entitlement tier)
+        are suppressed below the k-anonymity threshold (n≥10), same rule as
+        `/admin/overview`.
+      parameters:
+        - name: windowDays
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum: [7, 30, 90]
+            default: 30
+          description: Aggregation window in days, ending today.
+        - name: cohort
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [all, free, athlete, longevity]
+            default: all
+          description: Optional coarse cohort filter by subscription entitlement tier.
+      responses:
+        "200":
+          description: KPI dashboard payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminKpisResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /mail/welcome:
     post:
       operationId: sendWelcomeMail
@@ -3844,6 +3893,142 @@ components:
         - topCategory
         - trendUp
         - mau
+    AdminKpiPillarCoverage:
+      type: object
+      description: >-
+        Data coverage for one pillar over the window — the fraction of days
+        that carried at least one of the pillar's source signals in
+        `daily_health_summary`.
+      properties:
+        pillar:
+          type: string
+          enum: [recover, move, fuel, mind]
+        coveragePct:
+          type: number
+          description: "0-100"
+        daysWithData:
+          type: integer
+        totalDays:
+          type: integer
+      required: [pillar, coveragePct, daysWithData, totalDays]
+    AdminKpiDataSection:
+      type: object
+      properties:
+        pillarCoverage:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminKpiPillarCoverage"
+        avgQualityScore:
+          type: number
+          nullable: true
+          description: "Average daily_health_summary.data_quality_score (0-100) over the window"
+        daysWithQualityScore:
+          type: integer
+      required: [pillarCoverage, avgQualityScore, daysWithQualityScore]
+    AdminKpiScoreSection:
+      type: object
+      properties:
+        unexpectedJumpRate:
+          type: number
+          nullable: true
+          description: >-
+            Share (0-1) of day-to-day score transitions classified as an
+            unexpected jump (large score delta without a matching change in
+            the underlying daily summary signals). Should stay near 0.
+        totalTransitions:
+          type: integer
+        explainabilityRate:
+          type: number
+          nullable: true
+          description: "Share (0-1) of scores in the window that carry a top driver or top blocker"
+        totalScores:
+          type: integer
+      required: [unexpectedJumpRate, totalTransitions, explainabilityRate, totalScores]
+    AdminKpiRecommendationSection:
+      type: object
+      properties:
+        adherenceRate:
+          type: number
+          nullable: true
+          description: "Share (0-1) of feedback-rated recommendations marked done"
+        adherenceSampleSize:
+          type: integer
+        perceivedHelpfulnessRate:
+          type: number
+          nullable: true
+          description: "Share (0-1) of subjective-effect feedback rated 'better'"
+        helpfulnessSampleSize:
+          type: integer
+        nextDayRecoveryDelta:
+          type: number
+          nullable: true
+          description: "Average outcome_delta (recovery_protocol / plan_adjustment recommendations only)"
+        recoveryDeltaSampleSize:
+          type: integer
+      required:
+        - adherenceRate
+        - adherenceSampleSize
+        - perceivedHelpfulnessRate
+        - helpfulnessSampleSize
+        - nextDayRecoveryDelta
+        - recoveryDeltaSampleSize
+    AdminKpiSafetySection:
+      type: object
+      properties:
+        unsafeRecommendationRate:
+          type: number
+          nullable: true
+          description: "Share (0-1) of recommendations with a red-flag safety outcome. Should stay at 0."
+        unsafeCount:
+          type: integer
+        totalRecommendations:
+          type: integer
+        exportDeleteSlaCompliancePct:
+          type: number
+          nullable: true
+          description: "% of resolved export/deletion privacy requests resolved within their due date"
+        slaSampleSize:
+          type: integer
+      required:
+        - unsafeRecommendationRate
+        - unsafeCount
+        - totalRecommendations
+        - exportDeleteSlaCompliancePct
+        - slaSampleSize
+    AdminKpisResponse:
+      type: object
+      properties:
+        generatedAt:
+          type: string
+          format: date-time
+        windowDays:
+          type: integer
+        cohort:
+          type: string
+        cohortSize:
+          type: integer
+          description: "Distinct users backing this cohort's numbers"
+        suppressed:
+          type: boolean
+          description: "True when cohortSize < 10 (k-anonymity) — all sections are zeroed/null"
+        data:
+          $ref: "#/components/schemas/AdminKpiDataSection"
+        score:
+          $ref: "#/components/schemas/AdminKpiScoreSection"
+        recommendation:
+          $ref: "#/components/schemas/AdminKpiRecommendationSection"
+        safety:
+          $ref: "#/components/schemas/AdminKpiSafetySection"
+      required:
+        - generatedAt
+        - windowDays
+        - cohort
+        - cohortSize
+        - suppressed
+        - data
+        - score
+        - recommendation
+        - safety
     FeatureFlag:
       type: object
       properties:

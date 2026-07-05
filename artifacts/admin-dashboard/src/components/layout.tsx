@@ -17,6 +17,7 @@ import {
   Activity,
   Database,
   Link2,
+  Gauge,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
@@ -36,6 +37,7 @@ const NAV_ITEMS = [
   { href: "/costs", label: "Betriebskosten", icon: DollarSign },
   { href: "/articles", label: "Artikel", icon: BookOpen },
   { href: "/running", label: "Lauf-Analytics", icon: Activity },
+  { href: "/kpis", label: "Core-Engine KPIs", icon: Gauge },
   { href: "/database", label: "Datenbank", icon: Database },
   { href: "/content-links", label: "Content-Links", icon: Link2 },
 ];
