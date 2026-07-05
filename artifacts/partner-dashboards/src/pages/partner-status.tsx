@@ -1,6 +1,7 @@
 import { useSearch, useLocation } from "wouter";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
+import { LogoMark, BrandLoading } from "@/components/brand";
 import { useUser } from "@clerk/react";
 import {
   useGetMyPartnerApplication,
@@ -99,7 +100,7 @@ export default function PartnerStatusPage() {
   if (!isLoaded) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-gray-400 text-sm animate-pulse">Wird geladen …</div>
+        <BrandLoading />
       </div>
     );
   }
@@ -108,7 +109,7 @@ export default function PartnerStatusPage() {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="max-w-sm mx-auto px-4 py-20 text-center">
-          <div className="w-16 h-16 rounded-full border-2 border-black flex items-center justify-center text-2xl mx-auto mb-6">
+          <div className="w-16 h-16 rounded-full border-2 border-black flex items-center justify-center text-2xl mx-auto mb-6 shadow-soft">
             🔒
           </div>
           <h1 className="text-xl font-bold tracking-tight mb-2">
@@ -136,7 +137,7 @@ export default function PartnerStatusPage() {
   if (isLoading) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-gray-400 text-sm animate-pulse">Wird geladen …</div>
+        <BrandLoading />
       </div>
     );
   }
@@ -144,8 +145,10 @@ export default function PartnerStatusPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-lg mx-auto px-4 py-20 text-center">
+        {/* Logo */}
+        <LogoMark className="mx-auto mb-6 h-8 w-8 text-black/70" />
         {/* Icon */}
-        <div className="w-16 h-16 rounded-full border-2 border-black flex items-center justify-center text-2xl mx-auto mb-6">
+        <div className="w-16 h-16 rounded-full border-2 border-black flex items-center justify-center text-2xl mx-auto mb-6 shadow-soft">
           {config.icon}
         </div>
 
@@ -183,7 +186,7 @@ export default function PartnerStatusPage() {
         )}
 
         {/* What happens next */}
-        <div className="bg-white rounded-2xl border border-gray-200 p-6 text-left space-y-4 mb-8 shadow-sm">
+        <div className="bg-white rounded-2xl border border-gray-200 p-6 text-left space-y-4 mb-8 shadow-soft">
           <h2 className="text-sm font-semibold text-gray-700">
             {isApproved ? "Nächste Schritte" : "Was passiert als Nächstes?"}
           </h2>

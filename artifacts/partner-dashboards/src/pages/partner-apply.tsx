@@ -243,7 +243,7 @@ function ServiceRow({
   service, onChange, onRemove,
 }: { service: ServiceItem; onChange: (s: ServiceItem) => void; onRemove: () => void }) {
   return (
-    <div className="rounded-xl border border-gray-100 bg-gray-50 p-3 space-y-2">
+    <div className="rounded-2xl border border-gray-100 bg-gray-50 p-3 space-y-2">
       <div className="flex items-start gap-2">
         <Input placeholder="Name des Angebots *" value={service.name}
           onChange={(e) => onChange({ ...service, name: e.target.value })} className="flex-1 h-8 text-sm" />
@@ -409,7 +409,7 @@ function ProfilePreview({ form }: { form: FormData }) {
   return (
     <div className="rounded-2xl border-2 border-gray-100 bg-gray-50 p-4 space-y-3">
       <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-1">App-Vorschau</p>
-      <div className="rounded-xl border border-gray-200 bg-white overflow-hidden shadow-sm">
+      <div className="rounded-2xl border border-gray-200 bg-white overflow-hidden shadow-soft">
         {form.heroImageUrl ? (
           <img src={form.heroImageUrl} alt="Hero" className="w-full h-28 object-cover" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
         ) : (
@@ -657,7 +657,7 @@ function Step6({ form, setForm }: { form: FormData; setForm: (f: FormData) => vo
 
       {/* Auth section */}
       {isLoaded && !isSignedIn && (
-        <div className="rounded-xl border border-gray-200 bg-gray-50 p-5 space-y-4">
+        <div className="rounded-2xl border border-gray-200 bg-gray-50 p-5 space-y-4">
           <div>
             <p className="text-sm font-semibold text-gray-800">Konto erforderlich</p>
             <p className="text-xs text-gray-500 mt-0.5">
@@ -803,7 +803,7 @@ export default function PartnerApplyPage() {
 
         <StepBar current={step} />
 
-        <div className="bg-white rounded-2xl border border-gray-200 p-6 sm:p-8 shadow-sm">
+        <div className="bg-white rounded-2xl border border-gray-200 p-6 sm:p-8 shadow-soft">
           {step === 1 && <Step1 form={form} setForm={setForm} />}
           {step === 2 && <Step2 form={form} setForm={setForm} />}
           {step === 3 && <Step3 form={form} setForm={setForm} />}

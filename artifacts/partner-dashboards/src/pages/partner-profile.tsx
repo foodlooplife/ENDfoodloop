@@ -16,6 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
+import { BrandLoading } from "@/components/brand";
 import {
   CheckCircle,
   Circle,
@@ -236,7 +237,7 @@ function CompletenessBar({ score, total, items }: { score: number; total: number
   const pct = Math.round((score / total) * 100);
   const isComplete = score === total;
   return (
-    <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+    <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-soft">
       <div className="flex items-center justify-between mb-3">
         <h3 className="text-sm font-semibold text-gray-700">Profil-Vollständigkeit</h3>
         <span className={`text-sm font-bold ${isComplete ? "text-black" : "text-gray-500"}`}>{score} / {total}</span>
@@ -264,7 +265,7 @@ function CompletenessBar({ score, total, items }: { score: number; total: number
 
 function SectionCard({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm space-y-4">
+    <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-soft space-y-4">
       <h3 className="text-sm font-semibold text-gray-700">{title}</h3>
       {children}
     </div>
@@ -275,7 +276,7 @@ function ServiceRow({ service, onChange, onRemove }: {
   service: PartnerService; onChange: (s: PartnerService) => void; onRemove: () => void;
 }) {
   return (
-    <div className="rounded-xl border border-gray-100 bg-gray-50 p-3 space-y-2">
+    <div className="rounded-2xl border border-gray-100 bg-gray-50 p-3 space-y-2">
       <div className="flex items-start gap-2">
         <Input placeholder="Name des Angebots" value={service.name} onChange={(e) => onChange({ ...service, name: e.target.value })} className="flex-1 h-8 text-sm" />
         <button type="button" onClick={onRemove} className="text-gray-400 hover:text-gray-700 mt-1 shrink-0"><Trash2 className="h-4 w-4" /></button>
@@ -422,7 +423,7 @@ export default function PartnerProfilePage() {
 
   // ── Guards ────────────────────────────────────────────────────────────────
 
-  if (!isLoaded) return <div className="flex min-h-[50vh] items-center justify-center"><div className="h-6 w-6 rounded-full border-2 border-black border-t-transparent animate-spin" /></div>;
+  if (!isLoaded) return <div className="flex min-h-[50vh] items-center justify-center"><BrandLoading /></div>;
 
   if (!isSignedIn) return (
     <div className="max-w-lg mx-auto py-20 text-center">
@@ -431,7 +432,7 @@ export default function PartnerProfilePage() {
     </div>
   );
 
-  if (isLoading) return <div className="flex min-h-[50vh] items-center justify-center"><div className="h-6 w-6 rounded-full border-2 border-black border-t-transparent animate-spin" /></div>;
+  if (isLoading) return <div className="flex min-h-[50vh] items-center justify-center"><BrandLoading /></div>;
 
   if (error) {
     const status = (error as { status?: number }).status;
@@ -514,7 +515,7 @@ export default function PartnerProfilePage() {
               <div className="flex items-center gap-3">
                 {logoUrl ? (
                   <div className="relative shrink-0 group">
-                    <img src={logoUrl} alt="Logo-Vorschau" className="h-16 w-16 rounded-xl object-cover border border-gray-100"
+                    <img src={logoUrl} alt="Logo-Vorschau" className="h-16 w-16 rounded-2xl object-cover border border-gray-100"
                       onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
                     <button type="button" onClick={() => setLogoUrl("")}
                       className="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full bg-black text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity" title="Logo entfernen">
@@ -522,7 +523,7 @@ export default function PartnerProfilePage() {
                     </button>
                   </div>
                 ) : (
-                  <div className="h-16 w-16 rounded-xl border-2 border-dashed border-gray-200 flex items-center justify-center shrink-0">
+                  <div className="h-16 w-16 rounded-2xl border-2 border-dashed border-gray-200 flex items-center justify-center shrink-0">
                     <ImageIcon className="h-6 w-6 text-gray-300" />
                   </div>
                 )}
@@ -550,7 +551,7 @@ export default function PartnerProfilePage() {
                 <div className="grid grid-cols-4 gap-2">
                   {photoUrls.map((url, idx) => (
                     <div key={idx} className="relative group">
-                      <img src={url} alt={`Foto ${idx + 1}`} className="h-20 w-full rounded-xl object-cover border border-gray-100"
+                      <img src={url} alt={`Foto ${idx + 1}`} className="h-20 w-full rounded-2xl object-cover border border-gray-100"
                         onError={(e) => { (e.target as HTMLImageElement).parentElement!.style.display = "none"; }} />
                       <button type="button" onClick={() => removePhoto(idx)}
                         className="absolute top-1 right-1 h-5 w-5 rounded-full bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
@@ -560,7 +561,7 @@ export default function PartnerProfilePage() {
                   ))}
                 </div>
               ) : (
-                <div className="flex flex-col items-center justify-center h-20 rounded-xl border border-dashed border-gray-200 text-gray-400">
+                <div className="flex flex-col items-center justify-center h-20 rounded-2xl border border-dashed border-gray-200 text-gray-400">
                   <ImageIcon className="h-5 w-5 mb-1" /><span className="text-xs">Noch keine Fotos</span>
                 </div>
               )}

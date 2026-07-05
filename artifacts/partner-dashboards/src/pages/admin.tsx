@@ -66,6 +66,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { BrandLoading } from "@/components/brand";
 import { Lock, ShieldAlert, Loader2 } from "lucide-react";
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -741,7 +742,7 @@ function PartnerApplicationsTab() {
             Keine Bewerbungen gefunden.
           </p>
         ) : (
-          <div className="rounded-lg border overflow-hidden">
+          <div className="rounded-2xl border overflow-hidden">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -1501,7 +1502,7 @@ export default function AdminPage() {
   if (!isLoaded || (isSignedIn && meLoading)) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        <BrandLoading />
       </div>
     );
   }

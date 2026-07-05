@@ -10,8 +10,7 @@ import {
   Users,
   Zap,
 } from "lucide-react";
-
-const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
+import { LogoMark } from "@/components/brand";
 
 const BENEFITS = [
   {
@@ -78,10 +77,10 @@ export default function Landing() {
     <div className="min-h-screen bg-white text-black font-sans">
 
       {/* ─── Sticky header ──────────────────────────────────────────────── */}
-      <header className="sticky top-0 z-50 border-b border-gray-100 bg-white/90 backdrop-blur-md">
-        <div className="max-w-6xl mx-auto px-4 sm:px-8 h-14 flex items-center justify-between gap-4">
+      <header className="sticky top-0 z-50 border-b border-gray-100 glass">
+        <div className="max-w-6xl mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-4">
           <Link href="/" className="flex items-center gap-2 hover:opacity-70 transition-opacity">
-            <img src={`${basePath}/logo.svg`} alt="FoodLoop" className="h-7 w-7" />
+            <LogoMark className="h-7 w-7" />
             <span className="font-semibold text-lg tracking-tight">
               FoodLoop <span className="font-normal text-gray-400">Partner</span>
             </span>
@@ -95,7 +94,7 @@ export default function Landing() {
             </Link>
             <Link
               href="/partner/apply"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-black text-white text-sm font-semibold hover:bg-gray-800 transition-colors"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-black text-white text-sm font-semibold shadow-soft hover:bg-gray-800 transition-colors"
             >
               Jetzt bewerben
               <ChevronRight className="h-3.5 w-3.5" />
@@ -105,14 +104,17 @@ export default function Landing() {
       </header>
 
       {/* ─── Hero ───────────────────────────────────────────────────────── */}
-      <section className="bg-black text-white">
-        <div className="max-w-6xl mx-auto px-4 sm:px-8 pt-20 pb-24 text-center">
+      <section className="relative overflow-hidden bg-black text-white">
+        <LogoMark className="pointer-events-none absolute -right-24 -top-24 h-[28rem] w-[28rem] text-white/[0.05] sm:-right-16 sm:-top-16" />
+        <div className="relative max-w-6xl mx-auto px-4 sm:px-8 pt-24 pb-28 text-center">
           <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-white/20 text-xs text-white/70 mb-8">
             <Zap className="h-3.5 w-3.5" />
             Deutschlands führendes Health-App-Netzwerk
           </div>
 
-          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-tight mb-6">
+          <LogoMark className="mx-auto mb-8 h-12 w-12 text-white/90" />
+
+          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-[1.05] mb-6">
             Partner werden
             <br />
             <span className="text-white/60">bei FoodLoop</span>
@@ -126,14 +128,14 @@ export default function Landing() {
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
             <Link
               href="/partner/apply"
-              className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl bg-white text-black font-semibold text-base hover:bg-gray-100 transition-colors"
+              className="inline-flex items-center gap-2 px-7 py-3.5 rounded-2xl bg-white text-black font-semibold text-base shadow-floating hover:bg-gray-100 transition-colors"
             >
               Jetzt Partner werden
               <ChevronRight className="h-4 w-4" />
             </Link>
             <a
               href="#wie-es-funktioniert"
-              className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl border border-white/20 text-white font-medium text-base hover:bg-white/10 transition-colors"
+              className="inline-flex items-center gap-2 px-7 py-3.5 rounded-2xl border border-white/20 text-white font-medium text-base hover:bg-white/10 transition-colors"
             >
               Mehr erfahren
             </a>
@@ -165,8 +167,8 @@ export default function Landing() {
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             {BENEFITS.map(({ icon: Icon, title, body }) => (
-              <div key={title} className="rounded-2xl border border-gray-100 bg-white p-7 shadow-sm hover:shadow-md transition-shadow">
-                <div className="w-11 h-11 rounded-xl bg-black flex items-center justify-center mb-5">
+              <div key={title} className="rounded-2xl border border-gray-100 bg-white p-7 shadow-soft hover:shadow-elevated hover:-translate-y-0.5 transition-all duration-300">
+                <div className="w-11 h-11 rounded-2xl bg-black flex items-center justify-center mb-5">
                   <Icon className="h-5 w-5 text-white" />
                 </div>
                 <h3 className="text-lg font-semibold mb-2">{title}</h3>
@@ -216,7 +218,7 @@ export default function Landing() {
             {CATEGORIES.map(({ label, emoji }) => (
               <div
                 key={label}
-                className="flex items-center gap-3 px-4 py-3 rounded-xl border border-gray-100 bg-white hover:border-gray-300 transition-colors cursor-default"
+                className="flex items-center gap-3 px-4 py-3 rounded-2xl border border-gray-100 bg-white hover:border-gray-300 hover:shadow-soft transition-all cursor-default"
               >
                 <span className="text-xl">{emoji}</span>
                 <span className="text-sm font-medium text-gray-800">{label}</span>
@@ -235,7 +237,7 @@ export default function Landing() {
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             {TESTIMONIALS.map(({ name, role, quote }) => (
-              <div key={name} className="rounded-2xl border border-gray-200 bg-white p-7 shadow-sm">
+              <div key={name} className="rounded-2xl border border-gray-200 bg-white p-7 shadow-soft">
                 <div className="flex gap-0.5 mb-4">
                   {Array.from({ length: 5 }).map((_, i) => (
                     <span key={i} className="text-black text-sm">★</span>
@@ -282,8 +284,8 @@ export default function Landing() {
                 { icon: Users, label: "Nutzer-Analytics" },
                 { icon: Handshake, label: "Direktbuchungen" },
               ].map(({ icon: Icon, label }) => (
-                <div key={label} className="rounded-2xl border border-gray-100 bg-white p-6 flex flex-col items-center gap-3 shadow-sm text-center">
-                  <div className="w-10 h-10 rounded-xl bg-gray-50 border border-gray-100 flex items-center justify-center">
+                <div key={label} className="rounded-2xl border border-gray-100 bg-white p-6 flex flex-col items-center gap-3 shadow-soft hover:shadow-elevated transition-shadow text-center">
+                  <div className="w-10 h-10 rounded-2xl bg-gray-50 border border-gray-100 flex items-center justify-center">
                     <Icon className="h-5 w-5 text-black" />
                   </div>
                   <span className="text-sm font-medium">{label}</span>
@@ -295,8 +297,10 @@ export default function Landing() {
       </section>
 
       {/* ─── CTA Banner ──────────────────────────────────────────────────── */}
-      <section className="py-20 bg-black text-white">
-        <div className="max-w-2xl mx-auto px-4 sm:px-8 text-center">
+      <section className="relative overflow-hidden py-20 bg-black text-white">
+        <LogoMark className="pointer-events-none absolute -left-16 -bottom-16 h-72 w-72 text-white/[0.06]" />
+        <div className="relative max-w-2xl mx-auto px-4 sm:px-8 text-center">
+          <LogoMark className="mx-auto mb-6 h-9 w-9 text-white/80" />
           <h2 className="text-3xl sm:text-4xl font-bold tracking-tight mb-4">
             Bereit, Partner zu werden?
           </h2>
@@ -306,14 +310,14 @@ export default function Landing() {
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
             <Link
               href="/partner/apply"
-              className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl bg-white text-black font-semibold text-base hover:bg-gray-100 transition-colors"
+              className="inline-flex items-center gap-2 px-7 py-3.5 rounded-2xl bg-white text-black font-semibold text-base shadow-floating hover:bg-gray-100 transition-colors"
             >
               Jetzt bewerben
               <ChevronRight className="h-4 w-4" />
             </Link>
             <a
               href="mailto:partner@foodloop.life"
-              className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl border border-white/20 text-white font-medium text-base hover:bg-white/10 transition-colors"
+              className="inline-flex items-center gap-2 px-7 py-3.5 rounded-2xl border border-white/20 text-white font-medium text-base hover:bg-white/10 transition-colors"
             >
               Fragen? Schreib uns
             </a>
@@ -325,7 +329,7 @@ export default function Landing() {
       <footer className="py-10 border-t border-gray-100">
         <div className="max-w-6xl mx-auto px-4 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-gray-400">
           <div className="flex items-center gap-2">
-            <img src={`${basePath}/logo.svg`} alt="" className="h-5 w-5 opacity-50" />
+            <LogoMark className="h-5 w-5" opacity={0.5} />
             <span>© 2026 FoodLoop GmbH</span>
           </div>
           <div className="flex items-center gap-5">

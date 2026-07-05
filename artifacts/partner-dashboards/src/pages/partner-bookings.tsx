@@ -159,7 +159,7 @@ export default function PartnerBookingsPage() {
 
       {/* Pending alert */}
       {pendingCount > 0 && (
-        <div className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+        <div className="flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3">
           <div className="h-2 w-2 rounded-full bg-amber-500 shrink-0" />
           <p className="text-sm text-amber-800">
             <span className="font-semibold">{pendingCount}</span>{" "}
@@ -203,7 +203,7 @@ export default function PartnerBookingsPage() {
 
       {/* Error */}
       {error && !isLoading && (
-        <div className="rounded-xl border border-neutral-200 bg-neutral-50 px-6 py-10 text-center">
+        <div className="rounded-2xl border border-neutral-200 bg-neutral-50 px-6 py-10 text-center">
           <p className="text-sm text-neutral-500">
             Buchungen konnten nicht geladen werden.
           </p>
@@ -220,7 +220,7 @@ export default function PartnerBookingsPage() {
 
       {/* Empty state */}
       {!isLoading && !error && filtered.length === 0 && (
-        <div className="rounded-xl border border-neutral-200 bg-neutral-50 px-6 py-12 text-center">
+        <div className="rounded-2xl border border-neutral-200 bg-neutral-50 px-6 py-12 text-center">
           <Calendar className="h-8 w-8 text-neutral-300 mx-auto" />
           <p className="mt-3 text-sm font-medium text-neutral-600">
             {filter === "all"
@@ -268,9 +268,9 @@ function BookingCard({
   return (
     <div
       className={[
-        "rounded-xl border bg-white transition-shadow",
+        "rounded-2xl border bg-white transition-shadow duration-300",
         booking.status === "pending"
-          ? "border-amber-200 shadow-sm"
+          ? "border-amber-200 shadow-soft"
           : "border-neutral-200",
       ].join(" ")}
     >
