@@ -27,3 +27,10 @@ filtering `priority > 0` before the top-3 slice in `buildRecommendations`.
 gates a guardrail) and add a scenario in `recommendationQuality.test.ts` that
 is expected to exercise it, so a future dead-guardrail regression fails loudly
 instead of shipping silently.
+
+**Real-data companion:** `scripts/src/check-recommendation-quality.ts`
+(`pnpm --filter @workspace/scripts run check:recommendation-quality`) runs the
+same `auditRecommendationQuality` against real logged `daily_health_summary`
+rows instead of synthetic fixtures — read-only, ad hoc, exit 1 on anomalies.
+It duplicates the api-server's `summaryToDayMetrics` mapping (scripts can't
+import from an artifact); keep the two in sync when the server mapping changes.

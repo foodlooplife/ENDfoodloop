@@ -9,10 +9,14 @@
     "seed-shop-products": "tsx ./src/seed-shop-products.ts",
     "seed-revenuecat": "tsx ./src/seedRevenueCat.ts",
     "smoke:billing-webhook": "tsx ./src/billing-webhook-smoke.ts",
+    "check:recommendation-quality": "tsx ./src/check-recommendation-quality.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "@replit/revenuecat-sdk": "^4.2.0",
+    "@workspace/db": "workspace:*",
+    "@workspace/score-engine": "workspace:*",
+    "drizzle-orm": "catalog:",
     "pg": "^8.22.0",
     "puppeteer": "^25.3.0"
   },
