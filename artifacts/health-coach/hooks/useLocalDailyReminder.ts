@@ -10,6 +10,10 @@ const DAILY_REMINDER_ID = "foodloop_daily_morning";
  *  - consent block "I" (Push-Erinnerungen)
  *  - reminderTime ("HH:MM", default "08:00")
  *  - topPlanAction — the day's top recommended action (used as notification body)
+ *  - supplementHint — optional one-line "N Supplemente noch offen" addendum,
+ *    derived the same way as `supplementReminderHint` in `lib/coach.ts`,
+ *    evaluated as-of the reminder hour itself (nothing persisted, score
+ *    untouched — this only decorates the text)
  *
  * The notification payload carries `route: "/"` so the deep-link handler in
  * `_layout.tsx` routes the user to the Today tab on tap.
@@ -20,6 +24,7 @@ export function useLocalDailyReminder(
   consentGranted: boolean,
   reminderTime: string,
   topPlanAction: PlanAction | null,
+  supplementHint: string | null = null,
 ) {
   const lastScheduledRef = useRef<string | null>(null);
 
@@ -35,9 +40,10 @@ export function useLocalDailyReminder(
       const hour = parseInt(hourStr ?? "8", 10);
       const minute = parseInt(minuteStr ?? "0", 10);
 
-      const body = topPlanAction
+      const baseBody = topPlanAction
         ? topPlanAction.title
         : "Dein Tagesplan wartet — check in und bleib auf Kurs.";
+      const body = supplementHint ? `${baseBody} · ${supplementHint}` : baseBody;
 
       await Notifications.scheduleNotificationAsync({
         identifier: DAILY_REMINDER_ID,
@@ -55,12 +61,12 @@ export function useLocalDailyReminder(
         },
       }).catch(() => {});
 
-      lastScheduledRef.current = `${consentGranted}|${reminderTime}|${topPlanAction?.id ?? "none"}`;
+      lastScheduledRef.current = `${consentGranted}|${reminderTime}|${topPlanAction?.id ?? "none"}|${supplementHint ?? "none"}`;
     }
 
-    const key = `${consentGranted}|${reminderTime}|${topPlanAction?.id ?? "none"}`;
+    const key = `${consentGranted}|${reminderTime}|${topPlanAction?.id ?? "none"}|${supplementHint ?? "none"}`;
     if (lastScheduledRef.current !== key) {
       void reschedule();
     }
-  }, [consentGranted, reminderTime, topPlanAction]);
+  }, [consentGranted, reminderTime, topPlanAction, supplementHint]);
 }
