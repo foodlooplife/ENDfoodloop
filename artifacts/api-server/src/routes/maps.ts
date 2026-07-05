@@ -1,4 +1,6 @@
 import { Router, type IRouter } from "express";
+import { createIpRateLimit } from "../lib/ipRateLimit";
+import { BoundedTtlCache } from "../lib/boundedCache";
 
 // Server-side Google Maps proxy. The API key never leaves the server: the
 // client only ever talks to these endpoints, which inject the key and forward
@@ -8,11 +10,34 @@ import { Router, type IRouter } from "express";
 // Both are intentionally public (no requireAuth): the static map is consumed by
 // an <Image> tag which cannot attach a bearer token, and neither endpoint
 // touches user data — they only relay map tiles / place coordinates.
+//
+// Because every request here is billed against the server's Google Maps
+// quota, both routes are protected by a shared per-IP rate limit and geocode
+// results are cached (bounded, TTL'd) so repeated lookups of the same place
+// don't burn quota on Google's side.
 
 const router: IRouter = Router();
 
+// Shared across /static and /geocode so an attacker can't double their
+// effective budget by splitting requests across the two endpoints.
+const mapsRateLimit = createIpRateLimit({
+  windowMs: 60_000,
+  max: 30,
+  errorCode: "rate_limit_exceeded",
+});
+router.use(mapsRateLimit);
+
 const STATIC_MAP_URL = "https://maps.googleapis.com/maps/api/staticmap";
 const GEOCODE_URL = "https://maps.googleapis.com/maps/api/geocode/json";
+
+interface GeocodeResult {
+  lat: number;
+  lng: number;
+  label: string;
+}
+// Addresses don't move — cache resolved geocodes for a day, bounded so an
+// attacker iterating through many distinct queries can't grow this forever.
+const geocodeCache = new BoundedTtlCache<GeocodeResult>(1_000, 24 * 60 * 60 * 1_000);
 
 // Calm, Apple-quality monochrome basemap: fully desaturated, decluttered POIs
 // and transit, simplified road labels. Status/markers are drawn client-side as
@@ -97,6 +122,19 @@ router.get("/geocode", async (req, res) => {
     res.status(400).json({ error: "missing_query" });
     return;
   }
+  // Cap query length — Google rejects absurdly long addresses anyway, but this
+  // avoids building oversized upstream URLs and cache keys from abuse input.
+  if (q.length > 200) {
+    res.status(400).json({ error: "query_too_long" });
+    return;
+  }
+
+  const cacheKey = q.toLowerCase();
+  const cached = geocodeCache.get(cacheKey);
+  if (cached) {
+    res.json(cached);
+    return;
+  }
 
   const url = new URL(GEOCODE_URL);
   url.searchParams.set("address", q);
@@ -119,11 +157,13 @@ router.get("/geocode", async (req, res) => {
       res.status(404).json({ error: "not_found" });
       return;
     }
-    res.json({
+    const result: GeocodeResult = {
       lat: loc.lat,
       lng: loc.lng,
       label: top.formatted_address ?? q,
-    });
+    };
+    geocodeCache.set(cacheKey, result);
+    res.json(result);
   } catch (err) {
     req.log.error({ err }, "Geocode proxy failed");
     res.status(502).json({ error: "geocode_upstream_error" });

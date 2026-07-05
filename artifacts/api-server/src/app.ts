@@ -18,6 +18,7 @@ import router from "./routes";
 import { logger } from "./lib/logger";
 import { WebhookHandlers } from "./lib/webhookHandlers";
 import { handleRevenueCatWebhook } from "./lib/billing";
+import { photoAnalyzeAuthGate } from "./lib/photoAnalyzeAuthGate";
 
 const app: Express = express();
 
@@ -75,11 +76,31 @@ app.post(
 );
 
 app.use(cors({ credentials: true, origin: true }));
-// Photo-analyze ships up to 5 base64 JPEGs (~2 MB encoded), which blows past the
-// default 100 KB JSON limit. Parse the nutrition sub-tree with a generous 25 MB
-// limit BEFORE the global parser — express.json skips re-parsing once req.body is
-// set, so every other route keeps the default 100 KB limit.
-app.use("/api/nutrition", express.json({ limit: "25mb" }));
+
+// Resolve the publishable key from the incoming request host so the same
+// server can serve multiple Clerk custom domains. getClerkProxyHost is shared
+// with clerkProxyMiddleware so both halves agree on the canonical hostname.
+// Mounted BEFORE body parsers: clerkMiddleware only reads headers/cookies, so
+// running it early lets us gate the oversized photo-analyze body parser on
+// authentication before any large request body is buffered.
+app.use(
+  clerkMiddleware((req) => ({
+    publishableKey: publishableKeyFromHost(
+      getClerkProxyHost(req) ?? "",
+      process.env.CLERK_PUBLISHABLE_KEY,
+    ),
+  })),
+);
+
+// Photo-analyze ships up to 5 base64 JPEGs (~2 MB encoded), which blows past
+// the default 100 KB JSON limit. That route requires auth, so unauthenticated
+// callers are rejected here — from headers alone, no body parsing yet — before
+// the oversized 25 MB parser ever runs. This prevents an unauthenticated
+// caller from repeatedly forcing the server to buffer/parse large bodies on
+// `/api/nutrition/photo-analyze` (or any other path under the subtree, which
+// never gets more than the default 100 KB limit below).
+app.use("/api/nutrition/photo-analyze", photoAnalyzeAuthGate);
+app.use("/api/nutrition/photo-analyze", express.json({ limit: "25mb" }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
@@ -119,18 +140,6 @@ app.post("/api/revenuecat/webhook", async (req, res) => {
     res.status(500).send("Webhook Error");
   }
 });
-
-// Resolve the publishable key from the incoming request host so the same
-// server can serve multiple Clerk custom domains. getClerkProxyHost is shared
-// with clerkProxyMiddleware so both halves agree on the canonical hostname.
-app.use(
-  clerkMiddleware((req) => ({
-    publishableKey: publishableKeyFromHost(
-      getClerkProxyHost(req) ?? "",
-      process.env.CLERK_PUBLISHABLE_KEY,
-    ),
-  })),
-);
 
 app.use("/api", router);
 

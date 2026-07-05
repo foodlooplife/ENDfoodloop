@@ -1,4 +1,6 @@
 import { Router, type IRouter } from "express";
+import { BoundedTtlCache } from "../lib/boundedCache";
+import { createIpRateLimit } from "../lib/ipRateLimit";
 
 // Server-side Open-Meteo proxy. No API key required — Open-Meteo is free and
 // keyless. This endpoint is intentionally public (no requireAuth): it relays
@@ -50,8 +52,16 @@ export interface WeatherDTO {
 // Helpers
 // ---------------------------------------------------------------------------
 
-interface CacheEntry { data: WeatherDTO; exp: number }
-const cache = new Map<string, CacheEntry>();
+// Bounded so an unauthenticated caller iterating through many distinct
+// rounded coordinate pairs cannot grow this map without limit — entries are
+// evicted LRU-style once the cap is hit, on top of the existing TTL expiry.
+const MAX_CACHE_ENTRIES = 5_000;
+const cache = new BoundedTtlCache<WeatherDTO>(MAX_CACHE_ENTRIES, CACHE_TTL_MS);
+
+// This endpoint is public and unauthenticated, so also rate-limit per IP to
+// bound both upstream Open-Meteo calls and cache-growth attempts.
+const weatherRateLimit = createIpRateLimit({ windowMs: 60_000, max: 60 });
+router.use(weatherRateLimit);
 
 /** Round to nearest 0.05° → cells ~5 km wide, fine for weather. */
 function roundCoord(v: number): number {
@@ -145,8 +155,8 @@ router.get("/", async (req, res) => {
 
   const key = cacheKey(lat, lng);
   const hit = cache.get(key);
-  if (hit && hit.exp > Date.now()) {
-    res.json(hit.data);
+  if (hit) {
+    res.json(hit);
     return;
   }
 
@@ -237,7 +247,7 @@ router.get("/", async (req, res) => {
     fetchedAt: new Date().toISOString(),
   };
 
-  cache.set(key, { data: dto, exp: Date.now() + CACHE_TTL_MS });
+  cache.set(key, dto);
   res.json(dto);
 });
 
