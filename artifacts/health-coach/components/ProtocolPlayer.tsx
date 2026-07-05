@@ -9,6 +9,7 @@
 // completion shows up in the pillar History. Strictly monochrome, no hues.
 
 import { Feather } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Modal,
@@ -30,6 +31,7 @@ import Animated, {
 
 import { tapFeedback } from "@/components/ui";
 import { useColors } from "@/hooks/useColors";
+import { MIND_ACCENT } from "@/constants/mindAccent";
 import { Protocol } from "@/lib/types";
 
 const INHALE = 1.0;
@@ -186,6 +188,17 @@ export function ProtocolPlayer({
   if (!protocol) return null;
 
   const breathing = !!phases;
+  // Sanctioned color exception: Mind sessions render on the pastel palette
+  // ("Currently Playing" cover + progress bar) instead of the monochrome orb
+  // every other pillar uses.
+  const m = protocol.pillar === "mind";
+  const ink = m ? MIND_ACCENT.ink : c.ink;
+  const secondary = m ? MIND_ACCENT.secondary : c.secondary;
+  const tertiary = m ? MIND_ACCENT.tertiary : c.tertiary;
+  const surface = m ? MIND_ACCENT.surface : c.surface;
+  const border = m ? MIND_ACCENT.border : c.border;
+  const borderStrong = m ? MIND_ACCENT.borderStrong : c.borderStrong;
+  const pct = total > 0 ? Math.max(0, Math.min(1, elapsed / total)) : 0;
 
   return (
     <Modal
@@ -194,7 +207,7 @@ export function ProtocolPlayer({
       onRequestClose={onClose}
       presentationStyle="fullScreen"
     >
-      <View style={[styles.root, { backgroundColor: c.background }]}>
+      <View style={[styles.root, { backgroundColor: m ? MIND_ACCENT.surface : c.background }]}>
         <View style={styles.topBar}>
           <Pressable
             onPress={() => {
@@ -206,7 +219,7 @@ export function ProtocolPlayer({
             accessibilityRole="button"
             accessibilityLabel="Protokoll schließen"
           >
-            <Feather name="x" size={22} color={c.ink} />
+            <Feather name="x" size={22} color={ink} />
           </Pressable>
         </View>
 
@@ -214,89 +227,145 @@ export function ProtocolPlayer({
           contentContainerStyle={{ padding: 24, paddingBottom: 40, alignItems: "center" }}
           showsVerticalScrollIndicator={false}
         >
-          <Text style={[styles.eyebrow, { color: c.tertiary }]}>
-            {breathing ? "ATEM-SITZUNG" : "GEFÜHRTE SITZUNG"}
+          <Text style={[styles.eyebrow, { color: tertiary }]}>
+            {m ? "CURRENTLY PLAYING" : breathing ? "ATEM-SITZUNG" : "GEFÜHRTE SITZUNG"}
           </Text>
-          <Text style={[styles.title, { color: c.ink }]}>{protocol.title}</Text>
-          <Text style={[styles.summary, { color: c.secondary }]}>{protocol.summary}</Text>
+          <Text style={[styles.title, { color: ink }]}>{protocol.title}</Text>
+          <Text style={[styles.summary, { color: secondary }]}>{protocol.summary}</Text>
 
-          <View style={styles.orbWrap}>
-            <Animated.View
-              style={[
-                styles.orb,
-                orbStyle,
-                { backgroundColor: c.ink, borderColor: c.borderStrong },
-              ]}
-            />
-            <View style={styles.orbCenter} pointerEvents="none">
-              <Text style={[styles.clock, { color: c.ink }]}>{fmtClock(remaining)}</Text>
-              {breathing && cyc ? (
-                <>
-                  <Text style={[styles.phase, { color: c.secondary }]}>{cyc.label}</Text>
-                  <Text style={[styles.phaseCount, { color: c.tertiary }]}>{cyc.left}</Text>
-                </>
-              ) : (
-                <Text style={[styles.phase, { color: c.secondary }]}>
-                  {running ? "Läuft" : "Pausiert"}
-                </Text>
-              )}
+          {m ? (
+            <View style={styles.mindCoverWrap}>
+              <LinearGradient colors={MIND_ACCENT.coverGradient} style={styles.mindCover}>
+                <View pointerEvents="none" style={{ alignItems: "center" }}>
+                  {breathing && cyc ? (
+                    <>
+                      <Text style={styles.mindPhase}>{cyc.label}</Text>
+                      <Text style={styles.mindPhaseCount}>{cyc.left}</Text>
+                    </>
+                  ) : (
+                    <Feather name={running ? "activity" : "moon"} size={40} color="#fff" />
+                  )}
+                </View>
+              </LinearGradient>
+
+              <View style={styles.mindProgressRow}>
+                <Text style={[styles.mindClock, { color: tertiary }]}>{fmtClock(elapsed)}</Text>
+                <View style={[styles.mindTrack, { backgroundColor: MIND_ACCENT.progressTrack }]}>
+                  <LinearGradient
+                    colors={MIND_ACCENT.buttonGradient}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={[styles.mindFill, { width: `${pct * 100}%` }]}
+                  />
+                </View>
+                <Text style={[styles.mindClock, { color: tertiary }]}>{fmtClock(total)}</Text>
+              </View>
+
+              <Pressable
+                onPress={() => {
+                  tapFeedback();
+                  setRunning((r) => !r);
+                }}
+                style={({ pressed }) => [styles.mindPlayWrap, { opacity: pressed ? 0.85 : 1 }]}
+              >
+                <LinearGradient colors={MIND_ACCENT.buttonGradient} style={styles.mindPlayBtn}>
+                  <Feather name={running ? "pause" : "play"} size={22} color="#fff" />
+                </LinearGradient>
+              </Pressable>
             </View>
-          </View>
+          ) : (
+            <View style={styles.orbWrap}>
+              <Animated.View
+                style={[
+                  styles.orb,
+                  orbStyle,
+                  { backgroundColor: c.ink, borderColor: c.borderStrong },
+                ]}
+              />
+              <View style={styles.orbCenter} pointerEvents="none">
+                <Text style={[styles.clock, { color: c.ink }]}>{fmtClock(remaining)}</Text>
+                {breathing && cyc ? (
+                  <>
+                    <Text style={[styles.phase, { color: c.secondary }]}>{cyc.label}</Text>
+                    <Text style={[styles.phaseCount, { color: c.tertiary }]}>{cyc.left}</Text>
+                  </>
+                ) : (
+                  <Text style={[styles.phase, { color: c.secondary }]}>
+                    {running ? "Läuft" : "Pausiert"}
+                  </Text>
+                )}
+              </View>
+            </View>
+          )}
 
           <View style={styles.controls}>
-            <Pressable
-              onPress={() => {
-                tapFeedback();
-                setRunning((r) => !r);
-              }}
-              style={({ pressed }) => [
-                styles.ctrlBtn,
-                { borderColor: c.borderStrong, opacity: pressed ? 0.7 : 1 },
-              ]}
-            >
-              <Feather name={running ? "pause" : "play"} size={16} color={c.ink} />
-              <Text style={[styles.ctrlText, { color: c.ink }]}>
-                {running ? "Pause" : "Weiter"}
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={complete}
-              style={({ pressed }) => [
-                styles.ctrlBtn,
-                styles.ctrlPrimary,
-                { backgroundColor: c.ink, borderColor: c.ink, opacity: pressed ? 0.85 : 1 },
-              ]}
-            >
-              <Feather name="check" size={16} color="#fff" />
-              <Text style={[styles.ctrlText, { color: "#fff" }]}>Abschließen</Text>
-            </Pressable>
+            {!m && (
+              <Pressable
+                onPress={() => {
+                  tapFeedback();
+                  setRunning((r) => !r);
+                }}
+                style={({ pressed }) => [
+                  styles.ctrlBtn,
+                  { borderColor: c.borderStrong, opacity: pressed ? 0.7 : 1 },
+                ]}
+              >
+                <Feather name={running ? "pause" : "play"} size={16} color={c.ink} />
+                <Text style={[styles.ctrlText, { color: c.ink }]}>
+                  {running ? "Pause" : "Weiter"}
+                </Text>
+              </Pressable>
+            )}
+            {m ? (
+              <Pressable
+                onPress={complete}
+                style={({ pressed }) => [{ opacity: pressed ? 0.85 : 1 }]}
+              >
+                <LinearGradient colors={MIND_ACCENT.buttonGradient} style={[styles.ctrlBtn, styles.ctrlPrimary]}>
+                  <Feather name="check" size={16} color="#fff" />
+                  <Text style={[styles.ctrlText, { color: "#fff" }]}>Abschließen</Text>
+                </LinearGradient>
+              </Pressable>
+            ) : (
+              <Pressable
+                onPress={complete}
+                style={({ pressed }) => [
+                  styles.ctrlBtn,
+                  styles.ctrlPrimary,
+                  { backgroundColor: c.ink, borderColor: c.ink, opacity: pressed ? 0.85 : 1 },
+                ]}
+              >
+                <Feather name="check" size={16} color="#fff" />
+                <Text style={[styles.ctrlText, { color: "#fff" }]}>Abschließen</Text>
+              </Pressable>
+            )}
           </View>
 
-          <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
-            <Text style={[styles.cardLabel, { color: c.tertiary }]}>ABLAUF</Text>
+          <View style={[styles.card, { backgroundColor: surface, borderColor: border, borderRadius: c.radiusLg }]}>
+            <Text style={[styles.cardLabel, { color: tertiary }]}>ABLAUF</Text>
             {protocol.steps.map((s, i) => (
               <View key={i} style={styles.stepRow}>
-                <View style={[styles.stepNum, { borderColor: c.borderStrong }]}>
-                  <Text style={[styles.stepNumText, { color: c.ink }]}>{i + 1}</Text>
+                <View style={[styles.stepNum, { borderColor: borderStrong }]}>
+                  <Text style={[styles.stepNumText, { color: ink }]}>{i + 1}</Text>
                 </View>
-                <Text style={[styles.stepText, { color: c.secondary }]}>{s}</Text>
+                <Text style={[styles.stepText, { color: secondary }]}>{s}</Text>
               </View>
             ))}
           </View>
 
           {protocol.safetyNotes.length ? (
-            <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
-              <Text style={[styles.cardLabel, { color: c.tertiary }]}>HINWEISE</Text>
+            <View style={[styles.card, { backgroundColor: surface, borderColor: border, borderRadius: c.radiusLg }]}>
+              <Text style={[styles.cardLabel, { color: tertiary }]}>HINWEISE</Text>
               {protocol.safetyNotes.map((s, i) => (
                 <View key={i} style={styles.stepRow}>
-                  <Feather name="alert-circle" size={14} color={c.tertiary} style={{ marginTop: 2 }} />
-                  <Text style={[styles.stepText, { color: c.secondary }]}>{s}</Text>
+                  <Feather name="alert-circle" size={14} color={tertiary} style={{ marginTop: 2 }} />
+                  <Text style={[styles.stepText, { color: secondary }]}>{s}</Text>
                 </View>
               ))}
             </View>
           ) : null}
 
-          <Text style={[styles.footer, { color: c.tertiary }]}>
+          <Text style={[styles.footer, { color: tertiary }]}>
             Der Effekt dieses Protokolls fließt nach dem Abschließen in den heutigen Score.
           </Text>
         </ScrollView>
@@ -312,6 +381,63 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
     paddingHorizontal: 16,
     paddingTop: 14,
+  },
+  mindCoverWrap: {
+    width: "100%",
+    alignItems: "center",
+    marginTop: 28,
+  },
+  mindCover: {
+    width: 220,
+    height: 220,
+    borderRadius: 32,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  mindPhase: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 20,
+    color: "#fff",
+  },
+  mindPhaseCount: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 15,
+    color: "rgba(255,255,255,0.85)",
+    marginTop: 4,
+  },
+  mindProgressRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    width: "100%",
+    maxWidth: 320,
+    marginTop: 20,
+  },
+  mindClock: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 12,
+    fontVariant: ["tabular-nums"],
+  },
+  mindTrack: {
+    flex: 1,
+    height: 5,
+    borderRadius: 3,
+    overflow: "hidden",
+  },
+  mindFill: {
+    height: 5,
+    borderRadius: 3,
+  },
+  mindPlayWrap: {
+    borderRadius: 999,
+    marginTop: 22,
+  },
+  mindPlayBtn: {
+    width: 62,
+    height: 62,
+    borderRadius: 31,
+    alignItems: "center",
+    justifyContent: "center",
   },
   iconBtn: { padding: 6 },
   eyebrow: {

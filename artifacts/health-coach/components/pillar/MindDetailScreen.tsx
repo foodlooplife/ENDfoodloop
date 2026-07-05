@@ -22,10 +22,10 @@ import { RoutineQuickRun } from "@/components/RoutineQuickRun";
 import { PillarCoachSlot } from "./PillarCoachSlot";
 import { PillarScoreExplainer } from "./ScoreExplainer";
 import { MindFeatures } from "./MindFeatures";
+import { MindHeroCard } from "./MindHeroCard";
 import {
   PILLAR_EASE,
   PillarDriverCard,
-  PillarHeroCard,
   PillarScreenHeader,
   PillarTrendChart,
   PillarUnderlineTabBar,
@@ -42,6 +42,7 @@ import {
 } from "./PillarSharedParts";
 import { LoopSuggestionCards, HistoryTab } from "./HistoryComponents";
 import { MetricCorridor } from "@/components/viz";
+import { MIND_ACCENT } from "@/constants/mindAccent";
 
 const MIND_TABS = [
   { key: "track", label: "Track" },
@@ -154,8 +155,7 @@ export function MindDetailScreen({ tabParam }: { tabParam?: string }) {
           contentContainerStyle={{ padding: 20, paddingTop: 12, paddingBottom: 60 }}
           showsVerticalScrollIndicator={false}
         >
-          <PillarHeroCard
-            icon={meta.icon as any}
+          <MindHeroCard
             title="Mind"
             tagline={meta.tagline}
             score={score0}
@@ -205,7 +205,7 @@ export function MindDetailScreen({ tabParam }: { tabParam?: string }) {
                   {[...pillar.metrics]
                     .sort((a, b) => a.score - b.score)
                     .map((m) => (
-                      <MetricRow key={m.key} metric={m} color={c.mind} />
+                      <MetricRow key={m.key} metric={m} color={MIND_ACCENT.ink} />
                     ))}
                 </View>
                 <CollapsibleLibrarySection pk="mind" />

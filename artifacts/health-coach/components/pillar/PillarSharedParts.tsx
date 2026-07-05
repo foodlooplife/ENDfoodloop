@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import React, { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
@@ -7,10 +8,12 @@ import { ProtocolPlayer } from "@/components/ProtocolPlayer";
 import { ProgressBar, tapFeedback, withAlpha } from "@/components/ui";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
+import { MIND_ACCENT } from "@/constants/mindAccent";
 import { clamp, suggestTodayProtocol } from "@/lib/pillarEngines";
 import { pillarProtocol } from "@/lib/protocols";
 import { exerciseProvider, foodProvider, protocolProvider } from "@/lib/providers";
 import { DayMetrics, MetricBreakdown, PillarKey, Protocol, ScoreResult } from "@/lib/types";
+import { MindPlayerCard } from "./MindPlayerCard";
 import { styles } from "./pillarStyles";
 
 // ============================================================
@@ -49,33 +52,41 @@ export function SectionTitle({ text }: { text: string }) {
 export function ProtocolCard({ pk, score, today }: { pk: PillarKey; score: ScoreResult; today: DayMetrics }) {
   const c = useColors();
   const p = pillarProtocol(pk, score, today);
+  // Sanctioned color exception: Mind renders on the pastel palette instead of
+  // the strict monochrome surfaces every other pillar uses.
+  const m = pk === "mind";
+  const surface = m ? MIND_ACCENT.surface : c.surface;
+  const border = m ? MIND_ACCENT.border : c.border;
+  const ink = m ? MIND_ACCENT.ink : c.ink;
+  const secondary = m ? MIND_ACCENT.secondary : c.secondary;
+  const borderStrong = m ? MIND_ACCENT.borderStrong : c.borderStrong;
 
   const header = (
-    <View style={[styles.protocol, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
+    <View style={[styles.protocol, { backgroundColor: surface, borderColor: border, borderRadius: c.radiusLg }]}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 4 }}>
-        <Feather name="check-circle" size={16} color={c.ink} />
-        <Text style={{ fontFamily: "Inter_700Bold", fontSize: 16, color: c.ink, letterSpacing: -0.2 }}>
+        <Feather name="check-circle" size={16} color={ink} />
+        <Text style={{ fontFamily: "Inter_700Bold", fontSize: 16, color: ink, letterSpacing: -0.2 }}>
           Protokoll heute
         </Text>
       </View>
-      <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: c.ink, marginTop: 8 }}>
+      <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: ink, marginTop: 8 }}>
         {p.headline}
       </Text>
-      <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary, lineHeight: 19, marginTop: 4 }}>
+      <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: secondary, lineHeight: 19, marginTop: 4 }}>
         {p.rationale}
       </Text>
     </View>
   );
 
   const steps = (
-    <View style={[styles.protocol, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
+    <View style={[styles.protocol, { backgroundColor: surface, borderColor: border, borderRadius: c.radiusLg }]}>
       <View style={{ gap: 12 }}>
         {p.steps.map((step, i) => (
           <View key={i} style={{ flexDirection: "row", gap: 12, alignItems: "flex-start" }}>
-            <View style={[styles.stepNum, { borderColor: c.borderStrong }]}>
-              <Text style={{ fontFamily: "Inter_700Bold", fontSize: 12, color: c.ink }}>{i + 1}</Text>
+            <View style={[styles.stepNum, { borderColor: borderStrong }]}>
+              <Text style={{ fontFamily: "Inter_700Bold", fontSize: 12, color: ink }}>{i + 1}</Text>
             </View>
-            <Text style={{ flex: 1, fontFamily: "Inter_400Regular", fontSize: 14, color: c.ink, lineHeight: 20 }}>
+            <Text style={{ flex: 1, fontFamily: "Inter_400Regular", fontSize: 14, color: ink, lineHeight: 20 }}>
               {step}
             </Text>
           </View>
@@ -83,29 +94,51 @@ export function ProtocolCard({ pk, score, today }: { pk: PillarKey; score: Score
       </View>
 
       {p.avoid ? (
-        <View style={[styles.avoid, { backgroundColor: withAlpha(c.ink, 0.05) }]}>
-          <Feather name="slash" size={14} color={c.ink} style={{ marginTop: 1 }} />
-          <Text style={{ flex: 1, fontFamily: "Inter_500Medium", fontSize: 13, color: c.secondary, lineHeight: 18 }}>
+        <View style={[styles.avoid, { backgroundColor: withAlpha(ink, 0.05) }]}>
+          <Feather name="slash" size={14} color={ink} style={{ marginTop: 1 }} />
+          <Text style={{ flex: 1, fontFamily: "Inter_500Medium", fontSize: 13, color: secondary, lineHeight: 18 }}>
             {p.avoid}
           </Text>
         </View>
       ) : null}
 
-      <Pressable
-        onPress={() => {
-          tapFeedback();
-          router.push(p.cta.href as any);
-        }}
-        style={({ pressed }) => [
-          styles.protocolCta,
-          { backgroundColor: c.ink, opacity: pressed ? 0.85 : 1 },
-        ]}
-      >
-        <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: "#fff" }}>
-          {p.cta.label}
-        </Text>
-        <Feather name="arrow-right" size={16} color="#fff" />
-      </Pressable>
+      {m ? (
+        <Pressable
+          onPress={() => {
+            tapFeedback();
+            router.push(p.cta.href as any);
+          }}
+          style={({ pressed }) => [{ opacity: pressed ? 0.85 : 1 }]}
+        >
+          <LinearGradient
+            colors={MIND_ACCENT.buttonGradient}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={styles.protocolCta}
+          >
+            <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: "#fff" }}>
+              {p.cta.label}
+            </Text>
+            <Feather name="arrow-right" size={16} color="#fff" />
+          </LinearGradient>
+        </Pressable>
+      ) : (
+        <Pressable
+          onPress={() => {
+            tapFeedback();
+            router.push(p.cta.href as any);
+          }}
+          style={({ pressed }) => [
+            styles.protocolCta,
+            { backgroundColor: c.ink, opacity: pressed ? 0.85 : 1 },
+          ]}
+        >
+          <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: "#fff" }}>
+            {p.cta.label}
+          </Text>
+          <Feather name="arrow-right" size={16} color="#fff" />
+        </Pressable>
+      )}
     </View>
   );
 
@@ -152,6 +185,9 @@ export function GuidedProtocols({ pk }: { pk: PillarKey }) {
   const c = useColors();
   const { today, history, score, completeProtocol, protocolCompletions } = useFoodLoop();
   const [active, setActive] = useState<Protocol | null>(null);
+  // Sanctioned color exception: Mind renders on the pastel palette instead of
+  // the strict monochrome surfaces every other pillar uses.
+  const m = pk === "mind";
 
   const protocols = protocolProvider.list({ pillar: pk });
   const doneToday = (id: string) =>
@@ -180,6 +216,18 @@ export function GuidedProtocols({ pk }: { pk: PillarKey }) {
 
       {/* ── Smart Suggestion — pinned top card ── */}
       {suggestion && (
+        m ? (
+          <View style={{ marginTop: 8 }}>
+            <MindPlayerCard
+              title={suggestion.protocol.title}
+              subtitle={`${suggestion.protocol.durationMin} Min · ${suggestion.reason}`}
+              elapsedSec={0}
+              totalSec={suggestion.protocol.durationMin * 60}
+              playing={false}
+              onPressPlay={() => startProtocol(suggestion.protocol)}
+            />
+          </View>
+        ) : (
         <Pressable
           onPress={() => startProtocol(suggestion.protocol)}
           style={({ pressed }) => [
@@ -230,6 +278,7 @@ export function GuidedProtocols({ pk }: { pk: PillarKey }) {
             </View>
           </View>
         </Pressable>
+        )
       )}
 
       {/* ── All protocols list ── */}
@@ -237,14 +286,19 @@ export function GuidedProtocols({ pk }: { pk: PillarKey }) {
         {protocols.map((p) => {
           const done = doneToday(p.id);
           const isSuggested = suggestion?.protocol.id === p.id;
+          const rowSurface = m ? MIND_ACCENT.surface : c.surface;
+          const rowBorder = m ? (isSuggested ? MIND_ACCENT.ink : MIND_ACCENT.border) : (isSuggested ? c.ink : c.border);
+          const rowInk = m ? MIND_ACCENT.ink : c.ink;
+          const rowSecondary = m ? MIND_ACCENT.secondary : c.secondary;
+          const rowTertiary = m ? MIND_ACCENT.tertiary : c.tertiary;
           return (
             <View
               key={p.id}
               style={[
                 styles.libRow,
                 {
-                  backgroundColor: c.surface,
-                  borderColor: isSuggested ? c.ink : c.border,
+                  backgroundColor: rowSurface,
+                  borderColor: rowBorder,
                   borderRadius: c.radius,
                   borderWidth: isSuggested ? 1.5 : StyleSheet.hairlineWidth,
                 },
@@ -252,35 +306,49 @@ export function GuidedProtocols({ pk }: { pk: PillarKey }) {
             >
               <View style={{ flex: 1 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                  <Text style={[styles.libTitle, { color: c.ink }]}>{p.title}</Text>
+                  <Text style={[styles.libTitle, { color: rowInk }]}>{p.title}</Text>
                   {done && (
-                    <View style={{ backgroundColor: c.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: c.borderStrong, borderRadius: 4, paddingHorizontal: 5, paddingVertical: 1 }}>
-                      <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 9, color: c.tertiary, letterSpacing: 0.5 }}>
+                    <View style={{ backgroundColor: rowSurface, borderWidth: StyleSheet.hairlineWidth, borderColor: m ? MIND_ACCENT.borderStrong : c.borderStrong, borderRadius: 4, paddingHorizontal: 5, paddingVertical: 1 }}>
+                      <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 9, color: rowTertiary, letterSpacing: 0.5 }}>
                         Heute
                       </Text>
                     </View>
                   )}
                 </View>
-                <Text style={[styles.libDetail, { color: c.secondary }]} numberOfLines={2}>
+                <Text style={[styles.libDetail, { color: rowSecondary }]} numberOfLines={2}>
                   {p.summary}
                 </Text>
-                <Text style={[styles.libMeta, { color: c.tertiary }]}>
+                <Text style={[styles.libMeta, { color: rowTertiary }]}>
                   {p.durationMin} Min · {p.goalTags.join(", ")}
                   {isBreath(p) ? " · Atem-Sitzung" : ""}
                 </Text>
               </View>
-              <Pressable
-                onPress={() => startProtocol(p)}
-                style={({ pressed }) => [
-                  styles.libBtn,
-                  { backgroundColor: c.ink, borderColor: c.ink, opacity: pressed ? 0.8 : 1 },
-                ]}
-              >
-                <Feather name={done ? "rotate-ccw" : "play"} size={13} color="#fff" />
-                <Text style={[styles.libBtnText, { color: "#fff" }]}>
-                  {done ? "Erneut" : "Starten"}
-                </Text>
-              </Pressable>
+              {m ? (
+                <Pressable
+                  onPress={() => startProtocol(p)}
+                  style={({ pressed }) => [{ opacity: pressed ? 0.8 : 1 }]}
+                >
+                  <LinearGradient colors={MIND_ACCENT.buttonGradient} style={styles.libBtn}>
+                    <Feather name={done ? "rotate-ccw" : "play"} size={13} color="#fff" />
+                    <Text style={[styles.libBtnText, { color: "#fff" }]}>
+                      {done ? "Erneut" : "Starten"}
+                    </Text>
+                  </LinearGradient>
+                </Pressable>
+              ) : (
+                <Pressable
+                  onPress={() => startProtocol(p)}
+                  style={({ pressed }) => [
+                    styles.libBtn,
+                    { backgroundColor: c.ink, borderColor: c.ink, opacity: pressed ? 0.8 : 1 },
+                  ]}
+                >
+                  <Feather name={done ? "rotate-ccw" : "play"} size={13} color="#fff" />
+                  <Text style={[styles.libBtnText, { color: "#fff" }]}>
+                    {done ? "Erneut" : "Starten"}
+                  </Text>
+                </Pressable>
+              )}
             </View>
           );
         })}

@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { donateSiriActivity } from "@/lib/siriIntents";
@@ -11,11 +12,12 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
-import { tapFeedback, withAlpha } from "@/components/ui";
+import { tapFeedback } from "@/components/ui";
 import { PostProtocolUpgradeSheet } from "@/components/PostProtocolUpgradeSheet";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { usePaywallTriggers } from "@/hooks/usePaywallTriggers";
+import { MIND_ACCENT } from "@/constants/mindAccent";
 import { BREATHWORK_PATTERNS, breathDurationPresets } from "@/lib/pillarEngines";
 import {
   CLOSE_DIALOG_BUTTONS,
@@ -206,7 +208,7 @@ export default function BreathworkScreen() {
         onClose={() => router.back()}
         onDismiss={() => markPaywallDismissed("protocol_complete")}
       />
-      <View style={[styles.root, { backgroundColor: c.background }]}>
+      <View style={[styles.root, { backgroundColor: MIND_ACCENT.surface }]}>
         {stage === "setup" && (
           <View style={{ flex: 1 }}>
             <View style={styles.segRow}>
@@ -220,39 +222,44 @@ export default function BreathworkScreen() {
                       setPatternId(id);
                       setPresetIdx(1);
                     }}
-                    style={[
-                      styles.seg,
-                      {
-                        backgroundColor: active ? c.ink : c.surface,
-                        borderColor: active ? c.ink : c.border,
-                      },
-                    ]}
+                    style={{ flex: 1 }}
                   >
-                    <Text
-                      style={[
-                        styles.segText,
-                        { color: active ? c.primaryForeground : c.secondary },
-                      ]}
-                    >
-                      {BREATHWORK_PATTERNS[id].name}
-                    </Text>
+                    {active ? (
+                      <LinearGradient
+                        colors={MIND_ACCENT.buttonGradient}
+                        style={[styles.seg, { borderColor: "transparent" }]}
+                      >
+                        <Text style={[styles.segText, { color: "#fff" }]}>
+                          {BREATHWORK_PATTERNS[id].name}
+                        </Text>
+                      </LinearGradient>
+                    ) : (
+                      <View
+                        style={[
+                          styles.seg,
+                          { backgroundColor: MIND_ACCENT.surface, borderColor: MIND_ACCENT.border },
+                        ]}
+                      >
+                        <Text style={[styles.segText, { color: MIND_ACCENT.secondary }]}>
+                          {BREATHWORK_PATTERNS[id].name}
+                        </Text>
+                      </View>
+                    )}
                   </Pressable>
                 );
               })}
             </View>
 
-            <View
-              style={[
-                styles.infoCard,
-                { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg },
-              ]}
+            <LinearGradient
+              colors={MIND_ACCENT.heroGradient}
+              style={[styles.infoCard, { borderRadius: c.radiusLg }]}
             >
-              <Text style={[styles.bigTitle, { color: c.ink }]}>{pattern.name}</Text>
-              <Text style={[styles.subtitle, { color: c.tertiary }]}>{pattern.subtitle}</Text>
-              <Text style={[styles.body, { color: c.secondary }]}>{pattern.description}</Text>
-            </View>
+              <Text style={[styles.bigTitle, { color: MIND_ACCENT.ink }]}>{pattern.name}</Text>
+              <Text style={[styles.subtitle, { color: MIND_ACCENT.secondary }]}>{pattern.subtitle}</Text>
+              <Text style={[styles.body, { color: MIND_ACCENT.secondary }]}>{pattern.description}</Text>
+            </LinearGradient>
 
-            <Text style={[styles.label, { color: c.tertiary }]}>Dauer</Text>
+            <Text style={[styles.label, { color: MIND_ACCENT.tertiary }]}>Dauer</Text>
             <View style={styles.segRow}>
               {presets.map((p, i) => {
                 const active = i === presetIdx;
@@ -263,65 +270,62 @@ export default function BreathworkScreen() {
                       tapFeedback();
                       setPresetIdx(i);
                     }}
-                    style={[
-                      styles.seg,
-                      {
-                        backgroundColor: active ? c.ink : c.surface,
-                        borderColor: active ? c.ink : c.border,
-                      },
-                    ]}
+                    style={{ flex: 1 }}
                   >
-                    <Text
-                      style={[
-                        styles.segText,
-                        { color: active ? c.primaryForeground : c.secondary },
-                      ]}
-                    >
-                      {p.label}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.segSub,
-                        { color: active ? withAlpha("#ffffff", 0.6) : c.tertiary },
-                      ]}
-                    >
-                      {p.cycles} Runden
-                    </Text>
+                    {active ? (
+                      <LinearGradient
+                        colors={MIND_ACCENT.buttonGradient}
+                        style={[styles.seg, { borderColor: "transparent" }]}
+                      >
+                        <Text style={[styles.segText, { color: "#fff" }]}>{p.label}</Text>
+                        <Text style={[styles.segSub, { color: "rgba(255,255,255,0.75)" }]}>
+                          {p.cycles} Runden
+                        </Text>
+                      </LinearGradient>
+                    ) : (
+                      <View
+                        style={[
+                          styles.seg,
+                          { backgroundColor: MIND_ACCENT.surface, borderColor: MIND_ACCENT.border },
+                        ]}
+                      >
+                        <Text style={[styles.segText, { color: MIND_ACCENT.secondary }]}>
+                          {p.label}
+                        </Text>
+                        <Text style={[styles.segSub, { color: MIND_ACCENT.tertiary }]}>
+                          {p.cycles} Runden
+                        </Text>
+                      </View>
+                    )}
                   </Pressable>
                 );
               })}
             </View>
 
             <View style={{ flex: 1 }} />
-            <Pressable onPress={start} style={[styles.primaryBtn, { backgroundColor: c.ink }]}>
-              <Feather name="play" size={18} color={c.primaryForeground} />
-              <Text style={[styles.primaryBtnText, { color: c.primaryForeground }]}>Starten</Text>
+            <Pressable onPress={start}>
+              <LinearGradient colors={MIND_ACCENT.buttonGradient} style={styles.primaryBtn}>
+                <Feather name="play" size={18} color="#fff" />
+                <Text style={[styles.primaryBtnText, { color: "#fff" }]}>Starten</Text>
+              </LinearGradient>
             </Pressable>
           </View>
         )}
 
         {stage === "running" && (
           <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-            <Text style={[styles.cycleLabel, { color: c.tertiary }]}>
+            <Text style={[styles.cycleLabel, { color: MIND_ACCENT.tertiary }]}>
               Runde {Math.min(prog.cycle + 1, targetCycles)} / {targetCycles}
             </Text>
             <View style={styles.orbWrap}>
               <Animated.View
-                style={[
-                  styles.glow,
-                  glowStyle,
-                  { backgroundColor: withAlpha(c.ink, 0.08) },
-                ]}
+                style={[styles.glow, glowStyle, { backgroundColor: MIND_ACCENT.glow }]}
               />
-              <Animated.View
-                style={[
-                  styles.orb,
-                  circleStyle,
-                  { borderColor: c.ink, backgroundColor: c.surface },
-                ]}
-              >
-                <Text style={[styles.phaseLabel, { color: c.ink }]}>{phase.label}</Text>
-                <Text style={[styles.phaseCount, { color: c.tertiary }]}>{prog.secLeft}</Text>
+              <Animated.View style={[styles.orb, circleStyle]}>
+                <LinearGradient colors={MIND_ACCENT.coverGradient} style={styles.orbFill}>
+                  <Text style={styles.phaseLabel}>{phase.label}</Text>
+                  <Text style={styles.phaseCount}>{prog.secLeft}</Text>
+                </LinearGradient>
               </Animated.View>
             </View>
 
@@ -331,19 +335,25 @@ export default function BreathworkScreen() {
                   tapFeedback();
                   setRunning((r) => !r);
                 }}
-                style={[styles.ctrlBtn, { borderColor: c.border, backgroundColor: c.surface }]}
+                style={[
+                  styles.ctrlBtn,
+                  { borderColor: MIND_ACCENT.border, backgroundColor: MIND_ACCENT.surface },
+                ]}
               >
-                <Feather name={running ? "pause" : "play"} size={18} color={c.ink} />
-                <Text style={[styles.ctrlText, { color: c.ink }]}>
+                <Feather name={running ? "pause" : "play"} size={18} color={MIND_ACCENT.ink} />
+                <Text style={[styles.ctrlText, { color: MIND_ACCENT.ink }]}>
                   {running ? "Pause" : "Fortsetzen"}
                 </Text>
               </Pressable>
               <Pressable
                 onPress={finishEarly}
-                style={[styles.ctrlBtn, { borderColor: c.border, backgroundColor: c.surface }]}
+                style={[
+                  styles.ctrlBtn,
+                  { borderColor: MIND_ACCENT.border, backgroundColor: MIND_ACCENT.surface },
+                ]}
               >
-                <Feather name="check" size={18} color={c.ink} />
-                <Text style={[styles.ctrlText, { color: c.ink }]}>Beenden</Text>
+                <Feather name="check" size={18} color={MIND_ACCENT.ink} />
+                <Text style={[styles.ctrlText, { color: MIND_ACCENT.ink }]}>Beenden</Text>
               </Pressable>
             </View>
           </View>
@@ -351,20 +361,20 @@ export default function BreathworkScreen() {
 
         {stage === "done" && (
           <View style={{ flex: 1 }}>
-            <View
-              style={[
-                styles.infoCard,
-                { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg },
-              ]}
+            <LinearGradient
+              colors={MIND_ACCENT.heroGradient}
+              style={[styles.infoCard, { borderRadius: c.radiusLg }]}
             >
-              <Feather name="check-circle" size={28} color={c.ink} />
-              <Text style={[styles.bigTitle, { color: c.ink, marginTop: 10 }]}>Geschafft</Text>
-              <Text style={[styles.body, { color: c.secondary }]}>
+              <Feather name="check-circle" size={28} color={MIND_ACCENT.ink} />
+              <Text style={[styles.bigTitle, { color: MIND_ACCENT.ink, marginTop: 10 }]}>
+                Geschafft
+              </Text>
+              <Text style={[styles.body, { color: MIND_ACCENT.secondary }]}>
                 {doneSummary(prog.cycle, pattern)}
               </Text>
-            </View>
+            </LinearGradient>
 
-            <Text style={[styles.label, { color: c.tertiary }]}>Wie fühlst du dich?</Text>
+            <Text style={[styles.label, { color: MIND_ACCENT.tertiary }]}>Wie fühlst du dich?</Text>
             <View style={{ gap: 8 }}>
               {FEEDBACK.map((f) => {
                 const active = feedback === f.v;
@@ -375,43 +385,45 @@ export default function BreathworkScreen() {
                       tapFeedback();
                       setFeedback(f.v);
                     }}
-                    style={[
-                      styles.fbRow,
-                      {
-                        backgroundColor: active ? c.ink : c.surface,
-                        borderColor: active ? c.ink : c.border,
-                      },
-                    ]}
                   >
-                    <Text
-                      style={[
-                        styles.fbText,
-                        { color: active ? c.primaryForeground : c.ink },
-                      ]}
-                    >
-                      {f.label}
-                    </Text>
                     {active ? (
-                      <Feather name="check" size={16} color={c.primaryForeground} />
-                    ) : null}
+                      <LinearGradient
+                        colors={MIND_ACCENT.buttonGradient}
+                        style={[styles.fbRow, { borderColor: "transparent" }]}
+                      >
+                        <Text style={[styles.fbText, { color: "#fff" }]}>{f.label}</Text>
+                        <Feather name="check" size={16} color="#fff" />
+                      </LinearGradient>
+                    ) : (
+                      <View
+                        style={[
+                          styles.fbRow,
+                          { backgroundColor: MIND_ACCENT.surface, borderColor: MIND_ACCENT.border },
+                        ]}
+                      >
+                        <Text style={[styles.fbText, { color: MIND_ACCENT.ink }]}>{f.label}</Text>
+                      </View>
+                    )}
                   </Pressable>
                 );
               })}
             </View>
 
             {feedback === -1 ? (
-              <Text style={[styles.fbHint, { color: c.secondary }]}>
+              <Text style={[styles.fbHint, { color: MIND_ACCENT.secondary }]}>
                 Danke für dein ehrliches Feedback. Vielleicht passt morgen ein anderes
                 Protokoll besser zu dir — dein Coach berücksichtigt das.
               </Text>
             ) : null}
 
             <View style={{ flex: 1 }} />
-            <Pressable onPress={save} style={[styles.primaryBtn, { backgroundColor: c.ink }]}>
-              <Feather name="save" size={18} color={c.primaryForeground} />
-              <Text style={[styles.primaryBtnText, { color: c.primaryForeground }]}>
-                Speichern & Schließen
-              </Text>
+            <Pressable onPress={save}>
+              <LinearGradient colors={MIND_ACCENT.buttonGradient} style={styles.primaryBtn}>
+                <Feather name="save" size={18} color="#fff" />
+                <Text style={[styles.primaryBtnText, { color: "#fff" }]}>
+                  Speichern & Schließen
+                </Text>
+              </LinearGradient>
             </Pressable>
           </View>
         )}
@@ -464,12 +476,21 @@ const styles = StyleSheet.create({
     width: 220,
     height: 220,
     borderRadius: 110,
-    borderWidth: 2,
-    alignItems: "center",
-    justifyContent: "center",
+    overflow: "hidden",
   },
-  phaseLabel: { fontFamily: "Inter_700Bold", fontSize: 22, letterSpacing: -0.5 },
-  phaseCount: { fontFamily: "Inter_500Medium", fontSize: 16, marginTop: 4 },
+  orbFill: { flex: 1, alignItems: "center", justifyContent: "center" },
+  phaseLabel: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 22,
+    letterSpacing: -0.5,
+    color: "#fff",
+  },
+  phaseCount: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 16,
+    marginTop: 4,
+    color: "rgba(255,255,255,0.85)",
+  },
   runControls: { flexDirection: "row", gap: 12, marginTop: 48 },
   ctrlBtn: {
     flexDirection: "row",
