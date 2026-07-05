@@ -20,7 +20,6 @@ import { BatteryGauge } from "@/components/BatteryGauge";
 import { buildScoreSharePayload } from "@/lib/shareStats";
 
 import { LogoMark } from "@/components/Logo";
-import { FuelCalorieCard } from "@/components/FuelCalorieCard";
 import { CrossPillarSignalsCard } from "@/components/CrossPillarSignalsCard";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { tapFeedback } from "@/components/ui";
@@ -704,9 +703,6 @@ export default function HomeScreen() {
             </View>
           ) : null}
         </Pressable>
-
-        {/* ── Fuel Calorie Card (scoped color exception, see fuelAccent.ts) ── */}
-        <FuelCalorieCard />
 
         {/* ── Biologisches Alter Teaser ── */}
         {bioAge.chronologicalAge != null && (
