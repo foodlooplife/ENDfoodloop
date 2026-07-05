@@ -1,10 +1,13 @@
 import { Feather } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { tapFeedback } from "@/components/ui";
+import { CONNECT_ACCENT } from "@/constants/connectAccent";
 import { useColors } from "@/hooks/useColors";
+import { partnerImage } from "@/lib/partnerImages";
 import type { LoopFactor, PartnerLocation, ScoreResult } from "@/lib/types";
 import {
   loopReasonShort,
@@ -111,7 +114,6 @@ export function PartnerCard({
   score: ScoreResult;
   onPress?: () => void;
 }) {
-  const c = useColors();
   const matches = partnerMatches(partner, score);
   const next = partner.sessions[0];
   return (
@@ -120,37 +122,48 @@ export function PartnerCard({
         tapFeedback();
         if (onPress) { onPress(); } else { router.push(`/partner/${partner.id}` as never); }
       }}
-      style={({ pressed }) => [
-        styles.partnerCard,
-        {
-          backgroundColor: c.surface,
-          borderColor: c.border,
-          borderRadius: c.radiusLg,
-          opacity: pressed ? 0.96 : 1,
-        },
-      ]}
+      style={({ pressed }) => [styles.partnerCard, { opacity: pressed ? 0.97 : 1 }]}
     >
-      <View style={[styles.partnerIcon, { backgroundColor: c.surfaceSunken }]}>
-        <Feather name={partner.icon as any} size={20} color={c.ink} />
+      <Image source={partnerImage(partner)} style={styles.partnerImg} />
+      <LinearGradient
+        colors={["rgba(0,0,0,0.05)", "rgba(0,0,0,0.66)"]}
+        style={StyleSheet.absoluteFill}
+      />
+
+      <View style={styles.partnerCatPill}>
+        <Text style={styles.partnerCatTxt}>{partner.category}</Text>
       </View>
-      <View style={{ flex: 1 }}>
-        <Text style={[styles.partnerName, { color: c.ink }]} numberOfLines={1}>
+      {matches ? (
+        <View style={styles.partnerMatchPill}>
+          <Feather name="zap" size={11} color="#fff" />
+          <Text style={styles.partnerMatchTxt}>Match</Text>
+        </View>
+      ) : null}
+
+      <View style={styles.partnerBottom}>
+        <View style={styles.partnerLocRow}>
+          <Feather name="map-pin" size={11} color="rgba(255,255,255,0.85)" />
+          <Text style={styles.partnerLocTxt} numberOfLines={1}>
+            {partner.city} · {partner.distanceKm.toFixed(1)} km
+          </Text>
+        </View>
+        <Text style={styles.partnerName} numberOfLines={1}>
           {partner.name}
         </Text>
-        <Text style={[styles.partnerMeta, { color: c.tertiary }]} numberOfLines={1}>
-          {partner.category} · {partner.distanceKm.toFixed(1)} km
-        </Text>
-        {next ? (
-          <Text style={[styles.partnerSlot, { color: c.secondary }]} numberOfLines={1}>
-            Nächster Slot: {sessionDateLabel(next.dayOffset)} {next.time}
+        <View style={styles.partnerCtaRow}>
+          <Text style={styles.partnerPrice}>
+            {partner.priceEuro === 0 ? "Gratis" : `€${partner.priceEuro}`}
           </Text>
-        ) : null}
-      </View>
-      <View style={{ alignItems: "flex-end", justifyContent: "space-between", alignSelf: "stretch" }}>
-        {matches ? <View style={[styles.matchDot, { backgroundColor: c.ink }]} /> : <View style={{ width: 8, height: 8 }} />}
-        <Text style={[styles.partnerPrice, { color: c.ink }]}>
-          {partner.priceEuro === 0 ? "Gratis" : `€${partner.priceEuro}`}
-        </Text>
+          {next ? (
+            <Text style={styles.partnerSlot} numberOfLines={1}>
+              {sessionDateLabel(next.dayOffset)} {next.time}
+            </Text>
+          ) : null}
+          <View style={{ flex: 1 }} />
+          <View style={styles.partnerMoreBtn}>
+            <Feather name="arrow-right" size={15} color={CONNECT_ACCENT.sageDeep} />
+          </View>
+        </View>
       </View>
     </Pressable>
   );
@@ -252,24 +265,56 @@ const styles = StyleSheet.create({
   },
 
   partnerCard: {
-    flexDirection: "row",
-    gap: 14,
-    padding: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: "center",
+    height: 200,
+    borderRadius: 22,
+    overflow: "hidden",
+    backgroundColor: "#ECECEE",
   },
-  partnerIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
+  partnerImg: { ...StyleSheet.absoluteFillObject, width: "100%", height: "100%" },
+  partnerCatPill: {
+    position: "absolute",
+    top: 12,
+    left: 12,
+    backgroundColor: "rgba(255,255,255,0.92)",
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  partnerCatTxt: { fontFamily: "Inter_600SemiBold", fontSize: 11, color: "#1D1D1F" },
+  partnerMatchPill: {
+    position: "absolute",
+    top: 12,
+    right: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: CONNECT_ACCENT.sage,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  partnerMatchTxt: { fontFamily: "Inter_600SemiBold", fontSize: 11, color: "#fff" },
+  partnerBottom: { position: "absolute", left: 16, right: 16, bottom: 14 },
+  partnerLocRow: { flexDirection: "row", alignItems: "center", gap: 4 },
+  partnerLocTxt: { fontFamily: "Inter_500Medium", fontSize: 11.5, color: "rgba(255,255,255,0.85)" },
+  partnerName: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 18,
+    color: "#fff",
+    letterSpacing: -0.3,
+    marginTop: 4,
+  },
+  partnerCtaRow: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 8 },
+  partnerSlot: { fontFamily: "Inter_500Medium", fontSize: 12, color: "rgba(255,255,255,0.8)" },
+  partnerPrice: { fontFamily: "Inter_700Bold", fontSize: 15, color: "#fff" },
+  partnerMoreBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: "#fff",
     alignItems: "center",
     justifyContent: "center",
   },
-  partnerName: { fontFamily: "Inter_600SemiBold", fontSize: 16 },
-  partnerMeta: { fontFamily: "Inter_400Regular", fontSize: 12, marginTop: 2 },
-  partnerSlot: { fontFamily: "Inter_500Medium", fontSize: 12, marginTop: 6 },
-  partnerPrice: { fontFamily: "Inter_700Bold", fontSize: 15 },
-  matchDot: { width: 8, height: 8, borderRadius: 4 },
 
   hero: { padding: 20 },
   heroEyebrowRow: { flexDirection: "row", alignItems: "center", gap: 6 },

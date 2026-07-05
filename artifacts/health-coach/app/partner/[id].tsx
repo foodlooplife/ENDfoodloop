@@ -1,8 +1,10 @@
 import { Feather } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Linking,
   Modal,
@@ -21,6 +23,7 @@ import { LoopFactorList, StatusChip } from "@/components/connect/parts";
 import { tapFeedback } from "@/components/ui";
 import { ScoreConnectionBadge } from "@/components/ScoreConnectionBadge";
 import { CoreNavBar } from "@/components/CoreNavBar";
+import { CONNECT_ACCENT } from "@/constants/connectAccent";
 import {
   demoPartners,
   useFoodLoop,
@@ -32,6 +35,7 @@ import {
   partnerMatches,
   sessionDateLabel,
 } from "@/lib/loopMatch";
+import { partnerImage } from "@/lib/partnerImages";
 import type { PartnerLocation, PartnerSession } from "@/lib/types";
 
 function connectApiBase(): string {
@@ -84,7 +88,6 @@ export default function PartnerScreen() {
   const [selReasons, setSelReasons] = useState<string[]>([]);
   const [freeText, setFreeText] = useState("");
 
-  const topPad = Platform.OS === "web" ? 20 : insets.top;
   const bottomPad = Platform.OS === "web" ? 34 : 0;
 
   if (liveLoading && !partner) {
@@ -108,6 +111,8 @@ export default function PartnerScreen() {
     );
   }
 
+  const nextSession = partner.sessions[0];
+
   const toggleReason = (r: string) =>
     setSelReasons((prev) => (prev.includes(r) ? prev.filter((x) => x !== r) : [...prev, r]));
 
@@ -126,6 +131,11 @@ export default function PartnerScreen() {
     setFeedbackSent(true);
   };
 
+  const bookSession = (sessionId: string) => {
+    tapFeedback();
+    router.push(`/book?partnerId=${partner.id}&sessionId=${sessionId}` as never);
+  };
+
   const openMaps = () => {
     const query = encodeURIComponent(`${partner.name} ${partner.address}`);
     const url =
@@ -139,220 +149,270 @@ export default function PartnerScreen() {
     Share.share({ message: `${partner.name} – ${partner.address}` }).catch(() => {});
   };
 
+  const heroTopInset = Platform.OS === "web" ? 20 : insets.top;
+
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
       <ScrollView
-        contentContainerStyle={{
-          paddingTop: topPad + 8,
-          paddingBottom: bottomPad + 60,
-          paddingHorizontal: 20,
-        }}
+        contentContainerStyle={{ paddingBottom: bottomPad + 60 }}
         showsVerticalScrollIndicator={false}
       >
-        {/* Nav bar: back (left) + name (center) + share (right) */}
-        <View style={styles.nav}>
-          <Pressable
-            onPress={() => router.back()}
-            hitSlop={10}
-            style={styles.navBtn}
-            accessibilityRole="button"
-            accessibilityLabel="Zurück"
-          >
-            <Feather name="chevron-left" size={22} color={c.ink} />
-          </Pressable>
-          <Text style={[styles.navTitle, { color: c.ink }]} numberOfLines={1}>
-            {partner.name}
-          </Text>
-          <Pressable
-            onPress={onShare}
-            hitSlop={10}
-            style={styles.navBtn}
-            accessibilityRole="button"
-            accessibilityLabel="Partner teilen"
-          >
-            <Feather name="share" size={19} color={c.ink} />
-          </Pressable>
-        </View>
+        {/* ── Hero image with overlaid nav + title ─────────────────── */}
+        <View style={styles.hero}>
+          <Image source={partnerImage(partner)} style={styles.heroImg} />
+          <LinearGradient
+            colors={["rgba(0,0,0,0.28)", "rgba(0,0,0,0)", "rgba(0,0,0,0.66)"]}
+            locations={[0, 0.4, 1]}
+            style={StyleSheet.absoluteFill}
+          />
 
-        {/* Partner header block */}
-        <View style={styles.headerBlock}>
-          <View style={[styles.bigIcon, { backgroundColor: c.surfaceSunken }]}>
-            <Feather name={partner.icon as any} size={28} color={c.ink} />
-          </View>
-          <View style={{ flex: 1, gap: 6 }}>
-            <Text style={[styles.partnerName, { color: c.ink }]}>{partner.name}</Text>
-            <View style={[styles.catBadge, { backgroundColor: c.ink }]}>
-              <Text style={styles.catBadgeTxt}>{partner.category}</Text>
-            </View>
-            <Pressable onPress={openMaps} style={styles.addrRow}>
-              <Feather name="map-pin" size={13} color={c.secondary} />
-              <Text style={[styles.addrTxt, { color: c.secondary }]} numberOfLines={1}>
-                {partner.address}
-              </Text>
-              <Feather name="arrow-up-right" size={12} color={c.tertiary} />
+          {/* Nav overlay */}
+          <View style={[styles.heroNav, { top: heroTopInset + 8 }]}>
+            <Pressable
+              onPress={() => router.back()}
+              hitSlop={10}
+              style={styles.heroNavBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Zurück"
+            >
+              <Feather name="chevron-left" size={22} color="#1D1D1F" />
+            </Pressable>
+            <Pressable
+              onPress={onShare}
+              hitSlop={10}
+              style={styles.heroNavBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Partner teilen"
+            >
+              <Feather name="share" size={18} color="#1D1D1F" />
             </Pressable>
           </View>
+
+          {/* Category pill */}
+          <View style={[styles.heroCatPill, { top: heroTopInset + 8 }]}>
+            <Text style={styles.heroCatTxt}>{partner.category}</Text>
+          </View>
+
+          {/* Title overlay */}
+          <View style={styles.heroBottom}>
+            <Pressable onPress={openMaps} style={styles.heroLocRow}>
+              <Feather name="map-pin" size={13} color="rgba(255,255,255,0.9)" />
+              <Text style={styles.heroLocTxt} numberOfLines={1}>
+                {partner.city}
+              </Text>
+            </Pressable>
+            <View style={styles.heroTitleRow}>
+              <Text style={styles.heroTitle} numberOfLines={2}>
+                {partner.name}
+              </Text>
+              <View style={styles.heroPricePill}>
+                <Text style={styles.heroPriceTxt}>
+                  {partner.priceEuro === 0 ? "Gratis" : `€${partner.priceEuro}`}
+                </Text>
+              </View>
+            </View>
+          </View>
         </View>
 
-        <View style={{ marginTop: 12 }}>
-          <ScoreConnectionBadge pillar={partner.pillar} text="Sessions bei diesem Partner wirken auf diese Säule" />
-        </View>
+        <View style={styles.body}>
+          {/* ── Description heading + price ────────────────────────── */}
+          <View style={styles.descHead}>
+            <Text style={[styles.descTitle, { color: c.ink }]}>Beschreibung</Text>
+            <Text style={[styles.descPrice, { color: c.ink }]}>
+              {partner.priceEuro === 0 ? "Gratis" : `€${partner.priceEuro}`}
+            </Text>
+          </View>
 
-        {/* Price row */}
-        <View style={[styles.priceRow, { borderColor: c.border }]}>
-          <Text style={[styles.priceLabel, { color: c.tertiary }]}>Ab</Text>
-          <Text style={[styles.price, { color: c.ink }]}>
-            {partner.priceEuro === 0 ? "Gratis" : `€${partner.priceEuro}`}
-          </Text>
-          <Text style={[styles.priceLabel, { color: c.tertiary }]}>pro Session</Text>
-          <View style={{ flex: 1 }} />
-          <Feather name="star" size={13} color={c.tertiary} />
-          <Text style={[styles.priceLabel, { color: c.tertiary }]}>
-            {partner.quality.toFixed(1)}
-          </Text>
-          <Text style={[styles.priceLabel, { color: c.tertiary }]}>
-            · {partner.distanceKm.toFixed(1)} km
-          </Text>
-        </View>
+          {/* ── Info chips ─────────────────────────────────────────── */}
+          <View style={styles.infoChips}>
+            <View style={[styles.infoChip, { backgroundColor: CONNECT_ACCENT.chipBg }]}>
+              <Feather name="map-pin" size={12} color={CONNECT_ACCENT.chipInk} />
+              <Text style={[styles.infoChipTxt, { color: CONNECT_ACCENT.chipInk }]}>
+                Distanz
+              </Text>
+              <Text style={[styles.infoChipVal, { color: CONNECT_ACCENT.sageDeep }]}>
+                {partner.distanceKm.toFixed(1)} km
+              </Text>
+            </View>
+            {nextSession ? (
+              <View style={[styles.infoChip, { backgroundColor: CONNECT_ACCENT.chipBg }]}>
+                <Feather name="clock" size={12} color={CONNECT_ACCENT.chipInk} />
+                <Text style={[styles.infoChipTxt, { color: CONNECT_ACCENT.chipInk }]}>
+                  Dauer
+                </Text>
+                <Text style={[styles.infoChipVal, { color: CONNECT_ACCENT.sageDeep }]}>
+                  {nextSession.durationMin} Min
+                </Text>
+              </View>
+            ) : null}
+            <View style={[styles.infoChip, { backgroundColor: CONNECT_ACCENT.chipBg }]}>
+              <Feather name="star" size={12} color={CONNECT_ACCENT.chipInk} />
+              <Text style={[styles.infoChipTxt, { color: CONNECT_ACCENT.chipInk }]}>
+                Rating
+              </Text>
+              <Text style={[styles.infoChipVal, { color: CONNECT_ACCENT.sageDeep }]}>
+                {partner.quality.toFixed(1)}
+              </Text>
+            </View>
+          </View>
 
-        {/* Italic bio */}
-        <Text style={[styles.bio, { color: c.secondary }]}>{partner.bio}</Text>
+          {/* ── Description text ───────────────────────────────────── */}
+          <Text style={[styles.bio, { color: c.secondary }]}>{partner.bio}</Text>
 
-        {/* Loop-Match block (collapsible, dark) */}
-        <View style={[styles.loopBlock, { backgroundColor: c.ink, borderRadius: c.radiusLg }]}>
-          <View style={styles.loopHead}>
-            <Feather name="zap" size={14} color="#fff" />
-            <Text style={styles.loopHeadTxt}>LOOP-MATCH</Text>
-            <View style={{ flex: 1 }} />
-            <StatusChip
-              label={matches ? "Passt zu heute" : "Allgemein"}
-              status={matches ? "positive" : "neutral"}
-              dark
+          {/* ── Primary CTA ────────────────────────────────────────── */}
+          {nextSession ? (
+            <Pressable
+              onPress={() => bookSession(nextSession.id)}
+              style={styles.bookNow}
+              accessibilityRole="button"
+              accessibilityLabel="Jetzt buchen"
+            >
+              <Text style={styles.bookNowTxt}>
+                Jetzt buchen · {sessionDateLabel(nextSession.dayOffset)} {nextSession.time}
+              </Text>
+              <Feather name="arrow-right" size={18} color="#fff" />
+            </Pressable>
+          ) : null}
+
+          <View style={{ marginTop: 18 }}>
+            <ScoreConnectionBadge
+              pillar={partner.pillar}
+              text="Sessions bei diesem Partner wirken auf diese Säule"
             />
           </View>
 
-          {/* "Coach fragen" — deep-links to Chat with tailored explanation */}
-          <Pressable
-            onPress={() => {
-              tapFeedback();
-              router.push(`/(tabs)/coach?partnerId=${partner.id}` as never);
-            }}
-            style={styles.coachAskBtn}
-            accessibilityRole="button"
-            accessibilityLabel="Coach nach dieser Empfehlung fragen"
-          >
-            <Feather name="message-circle" size={14} color="rgba(255,255,255,0.8)" />
-            <Text style={styles.coachAskTxt}>Coach fragen</Text>
-            <Feather name="arrow-right" size={13} color="rgba(255,255,255,0.5)" />
-          </Pressable>
-          <Text style={styles.loopReason}>{loopReasonShort(partner, score)}</Text>
-
-          <Pressable
-            onPress={() => { tapFeedback(); setWarumOpen((v) => !v); }}
-            style={styles.warumRow}
-            hitSlop={6}
-          >
-            <Text style={styles.warumTxt}>Warum diese Empfehlung?</Text>
-            <Feather
-              name={warumOpen ? "chevron-up" : "chevron-down"}
-              size={16}
-              color="rgba(255,255,255,0.8)"
-            />
-          </Pressable>
-
-          {warumOpen ? (
-            <View style={styles.loopExpanded}>
-              <LoopFactorList factors={factors} dark />
-              <View style={styles.mismatchDivider} />
-              {feedbackSent ? (
-                <Text style={styles.feedbackThanks}>
-                  Danke – wir berücksichtigen dein Feedback.
-                </Text>
-              ) : (
-                <Pressable onPress={openSheet} style={styles.mismatchToggle}>
-                  <Text style={styles.mismatchToggleTxt}>Diese Empfehlung passt nicht</Text>
-                  <Feather name="chevron-right" size={14} color="rgba(255,255,255,0.6)" />
-                </Pressable>
-              )}
+          {/* ── Loop-Match block (collapsible, dark) ───────────────── */}
+          <View style={[styles.loopBlock, { backgroundColor: c.ink, borderRadius: c.radiusLg }]}>
+            <View style={styles.loopHead}>
+              <Feather name="zap" size={14} color="#fff" />
+              <Text style={styles.loopHeadTxt}>LOOP-MATCH</Text>
+              <View style={{ flex: 1 }} />
+              <StatusChip
+                label={matches ? "Passt zu heute" : "Allgemein"}
+                status={matches ? "positive" : "neutral"}
+                dark
+              />
             </View>
-          ) : null}
-        </View>
 
-        {/* Sessions */}
-        <View style={styles.sessionsHead}>
-          <Text style={[styles.sectionLabel, { color: c.tertiary }]}>VERFÜGBARE SESSIONS</Text>
-          <Pressable
-            onPress={() => setOpenSession(partner.sessions[0]?.id ?? null)}
-            hitSlop={8}
-          >
-            <Text style={[styles.sessionsFindTxt, { color: c.ink }]}>Termin finden →</Text>
-          </Pressable>
-        </View>
+            <Pressable
+              onPress={() => {
+                tapFeedback();
+                router.push(`/(tabs)/coach?partnerId=${partner.id}` as never);
+              }}
+              style={styles.coachAskBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Coach nach dieser Empfehlung fragen"
+            >
+              <Feather name="message-circle" size={14} color="rgba(255,255,255,0.8)" />
+              <Text style={styles.coachAskTxt}>Coach fragen</Text>
+              <Feather name="arrow-right" size={13} color="rgba(255,255,255,0.5)" />
+            </Pressable>
+            <Text style={styles.loopReason}>{loopReasonShort(partner, score)}</Text>
 
-        <View style={{ gap: 12 }}>
-          {partner.sessions.map((s: PartnerSession) => {
-            const open = openSession === s.id;
-            return (
-              <View
-                key={s.id}
-                style={[
-                  styles.sessionCard,
-                  {
-                    backgroundColor: c.surface,
-                    borderColor: c.border,
-                    borderRadius: c.radiusLg,
-                  },
-                ]}
-              >
-                <Pressable
-                  onPress={() => { tapFeedback(); setOpenSession(open ? null : s.id); }}
-                  style={styles.sessionTop}
-                >
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.sessionDate, { color: c.tertiary }]}>
-                      {sessionDateLabel(s.dayOffset)} · {s.time} · {s.durationMin} Min
-                    </Text>
-                    <Text style={[styles.sessionTitle, { color: c.ink }]}>{s.title}</Text>
-                    <Text style={[styles.sessionSub, { color: c.secondary }]}>
-                      {s.intensity} · {s.spotsLeft} Plätze frei
-                    </Text>
-                  </View>
-                  <Feather
-                    name={open ? "chevron-up" : "chevron-down"}
-                    size={18}
-                    color={c.tertiary}
-                  />
-                </Pressable>
+            <Pressable
+              onPress={() => { tapFeedback(); setWarumOpen((v) => !v); }}
+              style={styles.warumRow}
+              hitSlop={6}
+            >
+              <Text style={styles.warumTxt}>Warum diese Empfehlung?</Text>
+              <Feather
+                name={warumOpen ? "chevron-up" : "chevron-down"}
+                size={16}
+                color="rgba(255,255,255,0.8)"
+              />
+            </Pressable>
 
-                {open ? (
-                  <View style={[styles.sessionBody, { borderTopColor: c.border }]}>
-                    <Text style={[styles.sessionDesc, { color: c.secondary }]}>
-                      {s.description}
-                    </Text>
-                    <Pressable
-                      onPress={() => {
-                        tapFeedback();
-                        router.push(
-                          `/book?partnerId=${partner.id}&sessionId=${s.id}` as never,
-                        );
-                      }}
-                      style={[styles.bookBtn, { backgroundColor: c.ink }]}
-                    >
-                      <Text style={styles.bookBtnTxt}>
-                        Jetzt buchen ·{" "}
-                        {partner.priceEuro === 0 ? "Gratis" : `€${partner.priceEuro}`}
-                      </Text>
-                      <Feather name="arrow-right" size={16} color="#fff" />
-                    </Pressable>
-                  </View>
-                ) : null}
+            {warumOpen ? (
+              <View style={styles.loopExpanded}>
+                <LoopFactorList factors={factors} dark />
+                <View style={styles.mismatchDivider} />
+                {feedbackSent ? (
+                  <Text style={styles.feedbackThanks}>
+                    Danke – wir berücksichtigen dein Feedback.
+                  </Text>
+                ) : (
+                  <Pressable onPress={openSheet} style={styles.mismatchToggle}>
+                    <Text style={styles.mismatchToggleTxt}>Diese Empfehlung passt nicht</Text>
+                    <Feather name="chevron-right" size={14} color="rgba(255,255,255,0.6)" />
+                  </Pressable>
+                )}
               </View>
-            );
-          })}
-        </View>
+            ) : null}
+          </View>
 
-        <View style={{ marginTop: 22 }}>
-          <CoreNavBar />
+          {/* ── Sessions ───────────────────────────────────────────── */}
+          <View style={styles.sessionsHead}>
+            <Text style={[styles.sectionLabel, { color: c.tertiary }]}>VERFÜGBARE SESSIONS</Text>
+            <Pressable
+              onPress={() => setOpenSession(partner.sessions[0]?.id ?? null)}
+              hitSlop={8}
+            >
+              <Text style={[styles.sessionsFindTxt, { color: CONNECT_ACCENT.sageDeep }]}>
+                Termin finden →
+              </Text>
+            </Pressable>
+          </View>
+
+          <View style={{ gap: 12 }}>
+            {partner.sessions.map((s: PartnerSession) => {
+              const open = openSession === s.id;
+              return (
+                <View
+                  key={s.id}
+                  style={[
+                    styles.sessionCard,
+                    {
+                      backgroundColor: c.surface,
+                      borderColor: c.border,
+                      borderRadius: c.radiusLg,
+                    },
+                  ]}
+                >
+                  <Pressable
+                    onPress={() => { tapFeedback(); setOpenSession(open ? null : s.id); }}
+                    style={styles.sessionTop}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.sessionDate, { color: c.tertiary }]}>
+                        {sessionDateLabel(s.dayOffset)} · {s.time} · {s.durationMin} Min
+                      </Text>
+                      <Text style={[styles.sessionTitle, { color: c.ink }]}>{s.title}</Text>
+                      <Text style={[styles.sessionSub, { color: c.secondary }]}>
+                        {s.intensity} · {s.spotsLeft} Plätze frei
+                      </Text>
+                    </View>
+                    <Feather
+                      name={open ? "chevron-up" : "chevron-down"}
+                      size={18}
+                      color={c.tertiary}
+                    />
+                  </Pressable>
+
+                  {open ? (
+                    <View style={[styles.sessionBody, { borderTopColor: c.border }]}>
+                      <Text style={[styles.sessionDesc, { color: c.secondary }]}>
+                        {s.description}
+                      </Text>
+                      <Pressable
+                        onPress={() => bookSession(s.id)}
+                        style={styles.bookBtn}
+                      >
+                        <Text style={styles.bookBtnTxt}>
+                          Jetzt buchen ·{" "}
+                          {partner.priceEuro === 0 ? "Gratis" : `€${partner.priceEuro}`}
+                        </Text>
+                        <Feather name="arrow-right" size={16} color="#fff" />
+                      </Pressable>
+                    </View>
+                  ) : null}
+                </View>
+              );
+            })}
+          </View>
+
+          <View style={{ marginTop: 22 }}>
+            <CoreNavBar />
+          </View>
         </View>
       </ScrollView>
 
@@ -454,63 +514,106 @@ export default function PartnerScreen() {
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
 
-  nav: {
+  hero: {
+    height: 380,
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
+    overflow: "hidden",
+    backgroundColor: "#ECECEE",
+  },
+  heroImg: { ...StyleSheet.absoluteFillObject, width: "100%", height: "100%" },
+  heroNav: {
+    position: "absolute",
+    left: 16,
+    right: 16,
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    marginBottom: 20,
+    justifyContent: "space-between",
   },
-  navBtn: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
-  navTitle: {
-    flex: 1,
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 17,
-    textAlign: "center",
-    letterSpacing: -0.2,
-  },
-
-  headerBlock: { flexDirection: "row", gap: 16, alignItems: "flex-start" },
-  bigIcon: {
-    width: 72,
-    height: 72,
+  heroNavBtn: {
+    width: 40,
+    height: 40,
     borderRadius: 20,
+    backgroundColor: "rgba(255,255,255,0.92)",
     alignItems: "center",
     justifyContent: "center",
   },
-  partnerName: { fontFamily: "Inter_700Bold", fontSize: 20, letterSpacing: -0.3 },
-  catBadge: {
-    alignSelf: "flex-start",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+  heroCatPill: {
+    position: "absolute",
+    alignSelf: "center",
+    backgroundColor: "rgba(255,255,255,0.92)",
+    paddingHorizontal: 14,
+    paddingVertical: 7,
     borderRadius: 999,
   },
-  catBadgeTxt: { fontFamily: "Inter_600SemiBold", fontSize: 11.5, color: "#fff" },
-  addrRow: { flexDirection: "row", alignItems: "center", gap: 4 },
-  addrTxt: {
-    fontFamily: "Inter_400Regular",
-    fontSize: 12.5,
-    flex: 1,
-    textDecorationLine: "underline",
-  },
-
-  priceRow: {
+  heroCatTxt: { fontFamily: "Inter_600SemiBold", fontSize: 12, color: "#1D1D1F" },
+  heroBottom: { position: "absolute", left: 20, right: 20, bottom: 22 },
+  heroLocRow: { flexDirection: "row", alignItems: "center", gap: 5 },
+  heroLocTxt: { fontFamily: "Inter_500Medium", fontSize: 13, color: "rgba(255,255,255,0.9)" },
+  heroTitleRow: {
     flexDirection: "row",
-    alignItems: "baseline",
-    gap: 6,
-    marginTop: 16,
-    paddingTop: 14,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    alignItems: "flex-end",
+    justifyContent: "space-between",
+    gap: 12,
+    marginTop: 6,
   },
-  priceLabel: { fontFamily: "Inter_400Regular", fontSize: 13 },
-  price: { fontFamily: "Inter_700Bold", fontSize: 20 },
+  heroTitle: {
+    flex: 1,
+    fontFamily: "Inter_700Bold",
+    fontSize: 28,
+    color: "#fff",
+    letterSpacing: -0.6,
+  },
+  heroPricePill: {
+    backgroundColor: "rgba(255,255,255,0.16)",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(255,255,255,0.45)",
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+  },
+  heroPriceTxt: { fontFamily: "Inter_700Bold", fontSize: 15, color: "#fff" },
+
+  body: { paddingHorizontal: 20, paddingTop: 22 },
+
+  descHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  descTitle: { fontFamily: "Inter_700Bold", fontSize: 20, letterSpacing: -0.3 },
+  descPrice: { fontFamily: "Inter_700Bold", fontSize: 20, letterSpacing: -0.3 },
+
+  infoChips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 16 },
+  infoChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 999,
+  },
+  infoChipTxt: { fontFamily: "Inter_500Medium", fontSize: 12.5 },
+  infoChipVal: { fontFamily: "Inter_700Bold", fontSize: 12.5 },
 
   bio: {
     fontFamily: "Inter_400Regular",
-    fontStyle: "italic",
     fontSize: 14.5,
     lineHeight: 22,
-    marginTop: 16,
+    marginTop: 18,
   },
+
+  bookNow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: CONNECT_ACCENT.sage,
+    paddingVertical: 17,
+    borderRadius: 18,
+    marginTop: 22,
+  },
+  bookNowTxt: { fontFamily: "Inter_600SemiBold", fontSize: 15.5, color: "#fff" },
 
   loopBlock: { padding: 18, marginTop: 22 },
   loopHead: { flexDirection: "row", alignItems: "center", gap: 7 },
@@ -606,6 +709,7 @@ const styles = StyleSheet.create({
     paddingVertical: 13,
     borderRadius: 14,
     marginTop: 14,
+    backgroundColor: CONNECT_ACCENT.sage,
   },
   bookBtnTxt: { fontFamily: "Inter_600SemiBold", fontSize: 14.5, color: "#fff" },
 

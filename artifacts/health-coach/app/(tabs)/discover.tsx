@@ -329,7 +329,7 @@ export default function ConnectScreen() {
             <Feather name="play-circle" size={18} color={c.ink} />
           </Pressable>
           <Pressable
-            onPress={() => { tapFeedback(); setShowPartnerPanel(true); setPartnerSubTab("entdecken"); }}
+            onPress={() => { tapFeedback(); router.push("/studios" as any); }}
             style={[styles.topBarIconBtn, { backgroundColor: c.surfaceSunken }]}
           >
             <Feather name="map-pin" size={18} color={c.ink} />

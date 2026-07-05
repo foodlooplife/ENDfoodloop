@@ -83,3 +83,51 @@ id = "DV4_-WX8-OC8OmEWhm3m8"
 uri = "file://docs/FoodLoop_Technical_Appendix_Investor.pdf"
 type = "pdf"
 title = "FoodLoop — Technischer Anhang für Investoren (PDF)"
+
+[[outputs]]
+id = "VHYLFVSz-8RMdmyfoCebP"
+uri = "file://attached_assets/stock_images/partner_yoga.jpg"
+type = "image"
+title = "calm minimalist yoga studio interior, person doing yoga, soft natural light"
+
+[[outputs]]
+id = "ofGcTsCBgTQi0dsZPfWAS"
+uri = "file://attached_assets/stock_images/partner_recovery.jpg"
+type = "image"
+title = "mobility and stretching recovery studio, foam rolling, calm wellness space"
+
+[[outputs]]
+id = "PmYrOYLNpWKk4mvKVs_mQ"
+uri = "file://attached_assets/stock_images/partner_spa.jpg"
+type = "image"
+title = "sauna and cold plunge recovery spa, wellness, steam"
+
+[[outputs]]
+id = "-awyYHIFpTgSxE_8ZyPG9"
+uri = "file://attached_assets/stock_images/partner_running.jpg"
+type = "image"
+title = "group of runners jogging outdoors in a park at sunrise"
+
+[[outputs]]
+id = "p48Zz3s7BvIn57ozM70QU"
+uri = "file://attached_assets/stock_images/partner_fitness.jpg"
+type = "image"
+title = "modern functional fitness gym, strength training, dumbbells"
+
+[[outputs]]
+id = "vyN82oto5mKoYIQ5ch3On"
+uri = "file://attached_assets/stock_images/partner_pilates.jpg"
+type = "image"
+title = "pilates reformer studio, bright clean interior, pilates class"
+
+[[outputs]]
+id = "q-S3pxnaLWOPA0aTJu5zp"
+uri = "file://attached_assets/stock_images/partner_calisthenics.jpg"
+type = "image"
+title = "outdoor calisthenics park workout, pull up bars, athlete"
+
+[[outputs]]
+id = "wLhH8jh5H-yJVExR9AfSl"
+uri = "file://attached_assets/stock_images/partner_breathwork.jpg"
+type = "image"
+title = "breathwork meditation session, calm dim room, mindfulness"
