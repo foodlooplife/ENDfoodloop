@@ -679,6 +679,12 @@ export interface Score {
   mindScore?: number | null;
   consistencyScore?: number | null;
   lifestyleScore?: number | null;
+  connectorVersion?: string | null;
+  qualityModelVersion?: string | null;
+  featureVersion?: string | null;
+  scoreModelVersion?: string | null;
+  recommendationPolicyVersion?: string | null;
+  coachPromptVersion?: string | null;
   createdAt: string;
 }
 
@@ -831,6 +837,7 @@ export interface RecommendationDetails {
   pillar?: Pillar;
   action?: string;
   engineId?: string;
+  metricKey?: string | null;
   confidence?: number;
   whyNow?: string;
   whatExactly?: string;
@@ -852,7 +859,68 @@ export interface Recommendation {
   reason?: string | null;
   inputMetricsJson?: RecommendationDetails | null;
   completed: boolean;
+  connectorVersion?: string | null;
+  qualityModelVersion?: string | null;
+  featureVersion?: string | null;
+  scoreModelVersion?: string | null;
+  recommendationPolicyVersion?: string | null;
+  coachPromptVersion?: string | null;
   createdAt: string;
+}
+
+export type AdherenceStatus = typeof AdherenceStatus[keyof typeof AdherenceStatus];
+
+
+export const AdherenceStatus = {
+  done: 'done',
+  not_done: 'not_done',
+  skipped: 'skipped',
+} as const;
+
+export type SubjectiveEffect = typeof SubjectiveEffect[keyof typeof SubjectiveEffect];
+
+
+export const SubjectiveEffect = {
+  better: 'better',
+  same: 'same',
+  worse: 'worse',
+} as const;
+
+export type SafetyStatus = typeof SafetyStatus[keyof typeof SafetyStatus];
+
+
+export const SafetyStatus = {
+  aborted: 'aborted',
+  red_flag: 'red_flag',
+} as const;
+
+/**
+ * Structured outcome-feedback signal for one recommendation (adherence, subjective effect, outcome_delta, safety).
+ */
+export interface OutcomeFeedback {
+  id: string;
+  userId: string;
+  recommendationId: string;
+  date: string;
+  adherenceStatus?: AdherenceStatus | null;
+  subjectiveEffect?: SubjectiveEffect | null;
+  biometricMetricKey?: string | null;
+  biometricDelta?: number | null;
+  outcomeDelta?: number | null;
+  safetyStatus?: SafetyStatus | null;
+  safetyNote?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * Any subset of fields may be submitted; each submission upserts onto the recommendation's single feedback row.
+ */
+export interface SubmitOutcomeFeedbackInput {
+  adherenceStatus?: AdherenceStatus;
+  subjectiveEffect?: SubjectiveEffect;
+  safetyStatus?: SafetyStatus;
+  safetyNote?: string;
 }
 
 export type ConsentStatus = typeof ConsentStatus[keyof typeof ConsentStatus];

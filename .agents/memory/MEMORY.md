@@ -74,3 +74,4 @@
 - [Daily check-in history archiving](checkin-history-archiving.md) — date-scoped "today's X" context state needs a parallel append-only *History list archived at every date-mismatch check site (live effect + both hydrate paths), not just one.
 - [Recommendation quality harness](recommendation-quality-harness.md) — score-engine checks buildRecommendations across a scenario matrix (not one fixture); catches dead guardrails + zero-utility recs eating no-spam slots.
 - [Per-item adherence breakdown](per-item-adherence-breakdown.md) — breaking a stack corridor down per item (e.g. per supplement): addedAt-gated, alias-safe, sorted worst-first, rendered via ZoneScale.
+- [Model/policy versioning & outcome-feedback loop](model-versioning-outcome-feedback.md) — Score/Recommendation version stamps from one CURRENT_MODEL_VERSIONS constant; outcome_delta scoped to recovery_protocol/plan_adjustment only.

@@ -7,6 +7,7 @@ import {
   jsonb,
   boolean,
   timestamp,
+  doublePrecision,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
@@ -24,6 +25,13 @@ export const recommendationsTable = pgTable("recommendations", {
   reason: text("reason"),
   inputMetricsJson: jsonb("input_metrics_json"),
   completed: boolean("completed").notNull().default(false),
+  // Kap. 12.1 — Modell-/Policy-Versionierung (same six fields as scores).
+  connectorVersion: text("connector_version"),
+  qualityModelVersion: text("quality_model_version"),
+  featureVersion: text("feature_version"),
+  scoreModelVersion: text("score_model_version"),
+  recommendationPolicyVersion: text("recommendation_policy_version"),
+  coachPromptVersion: text("coach_prompt_version"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

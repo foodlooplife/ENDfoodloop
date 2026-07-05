@@ -2207,6 +2207,61 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /recommendations/{id}/feedback:
+    get:
+      operationId: getOutcomeFeedback
+      tags: [recommendations]
+      summary: Structured outcome-feedback for one recommendation (Kap. 12)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Feedback (null fields if nothing submitted yet)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OutcomeFeedback"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    post:
+      operationId: submitOutcomeFeedback
+      tags: [recommendations]
+      summary: Submit adherence / subjective-effect / safety feedback for a recommendation (Kap. 12)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmitOutcomeFeedbackInput"
+      responses:
+        "200":
+          description: The upserted feedback row
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OutcomeFeedback"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 
   # ===== Premium Coach (Athlete / Longevity gate) =====
   /coach/summary:
@@ -4739,6 +4794,24 @@ components:
         lifestyleScore:
           type: number
           nullable: true
+        connectorVersion:
+          type: string
+          nullable: true
+        qualityModelVersion:
+          type: string
+          nullable: true
+        featureVersion:
+          type: string
+          nullable: true
+        scoreModelVersion:
+          type: string
+          nullable: true
+        recommendationPolicyVersion:
+          type: string
+          nullable: true
+        coachPromptVersion:
+          type: string
+          nullable: true
         createdAt:
           type: string
           format: date-time
@@ -4995,6 +5068,9 @@ components:
           type: string
         engineId:
           type: string
+        metricKey:
+          type: string
+          nullable: true
         confidence:
           type: number
         whyNow:
@@ -5045,6 +5121,24 @@ components:
           nullable: true
         completed:
           type: boolean
+        connectorVersion:
+          type: string
+          nullable: true
+        qualityModelVersion:
+          type: string
+          nullable: true
+        featureVersion:
+          type: string
+          nullable: true
+        scoreModelVersion:
+          type: string
+          nullable: true
+        recommendationPolicyVersion:
+          type: string
+          nullable: true
+        coachPromptVersion:
+          type: string
+          nullable: true
         createdAt:
           type: string
           format: date-time
@@ -5055,6 +5149,82 @@ components:
         - recommendationText
         - completed
         - createdAt
+
+    # ----- Outcome Feedback (Kap. 12) -----
+    AdherenceStatus:
+      type: string
+      enum: [done, not_done, skipped]
+    SubjectiveEffect:
+      type: string
+      enum: [better, same, worse]
+    SafetyStatus:
+      type: string
+      enum: [aborted, red_flag]
+    OutcomeFeedback:
+      type: object
+      description: Structured outcome-feedback signal for one recommendation (adherence, subjective effect, outcome_delta, safety).
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        recommendationId:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+        adherenceStatus:
+          allOf:
+            - $ref: "#/components/schemas/AdherenceStatus"
+          nullable: true
+        subjectiveEffect:
+          allOf:
+            - $ref: "#/components/schemas/SubjectiveEffect"
+          nullable: true
+        biometricMetricKey:
+          type: string
+          nullable: true
+        biometricDelta:
+          type: number
+          nullable: true
+        outcomeDelta:
+          type: number
+          nullable: true
+        safetyStatus:
+          allOf:
+            - $ref: "#/components/schemas/SafetyStatus"
+          nullable: true
+        safetyNote:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - userId
+        - recommendationId
+        - date
+        - createdAt
+        - updatedAt
+    SubmitOutcomeFeedbackInput:
+      type: object
+      description: Any subset of fields may be submitted; each submission upserts onto the recommendation's single feedback row.
+      properties:
+        adherenceStatus:
+          $ref: "#/components/schemas/AdherenceStatus"
+        subjectiveEffect:
+          $ref: "#/components/schemas/SubjectiveEffect"
+        safetyStatus:
+          $ref: "#/components/schemas/SafetyStatus"
+        safetyNote:
+          type: string
 
     # ----- Consent -----
     Consent:

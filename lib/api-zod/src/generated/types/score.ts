@@ -18,5 +18,11 @@ export interface Score {
   mindScore?: number | null;
   consistencyScore?: number | null;
   lifestyleScore?: number | null;
+  connectorVersion?: string | null;
+  qualityModelVersion?: string | null;
+  featureVersion?: string | null;
+  scoreModelVersion?: string | null;
+  recommendationPolicyVersion?: string | null;
+  coachPromptVersion?: string | null;
   createdAt: Date;
 }

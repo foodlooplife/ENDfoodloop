@@ -6,3 +6,5 @@ export * from "./types";
 export * from "./scoreEngine";
 export * from "./recommendations";
 export * from "./recommendationQuality";
+export * from "./versions";
+export * from "./outcomeDelta";

@@ -73,6 +73,12 @@ const baseScore: Score = {
   consistencyScore: 60,
   lifestyleScore: 65,
   explanationJson: null,
+  connectorVersion: "connector@1.0.0",
+  qualityModelVersion: "quality@1.0.0",
+  featureVersion: "features@1.0.0",
+  scoreModelVersion: "score-engine@2.0.0",
+  recommendationPolicyVersion: "recommendation-policy@1.0.0",
+  coachPromptVersion: "coach-prompt@1.0.0",
   createdAt: new Date("2026-07-01T06:00:00Z"),
 };
 
@@ -86,6 +92,12 @@ const baseRecommendation: Recommendation = {
   reason: "Deine HRV liegt unter deiner 7-Tage-Baseline.",
   inputMetricsJson: null,
   completed: false,
+  connectorVersion: "connector@1.0.0",
+  qualityModelVersion: "quality@1.0.0",
+  featureVersion: "features@1.0.0",
+  scoreModelVersion: "score-engine@2.0.0",
+  recommendationPolicyVersion: "recommendation-policy@1.0.0",
+  coachPromptVersion: "coach-prompt@1.0.0",
   createdAt: new Date("2026-07-01T06:00:00Z"),
 };
 

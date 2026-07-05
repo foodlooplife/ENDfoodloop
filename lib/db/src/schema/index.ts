@@ -5,6 +5,7 @@ export * from "./healthMetrics";
 export * from "./dailyHealthSummary";
 export * from "./scores";
 export * from "./recommendations";
+export * from "./outcomeFeedback";
 export * from "./consents";
 export * from "./partnerEvents";
 export * from "./purchases";

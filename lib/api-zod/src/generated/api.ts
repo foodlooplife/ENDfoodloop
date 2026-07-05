@@ -1239,6 +1239,12 @@ export const ExportPrivacyDataResponse = zod.union([zod.object({
   "mindScore": zod.number().nullish(),
   "consistencyScore": zod.number().nullish(),
   "lifestyleScore": zod.number().nullish(),
+  "connectorVersion": zod.string().nullish(),
+  "qualityModelVersion": zod.string().nullish(),
+  "featureVersion": zod.string().nullish(),
+  "scoreModelVersion": zod.string().nullish(),
+  "recommendationPolicyVersion": zod.string().nullish(),
+  "coachPromptVersion": zod.string().nullish(),
   "createdAt": zod.coerce.date()
 })).optional(),
   "recommendations": zod.array(zod.object({
@@ -1255,6 +1261,7 @@ export const ExportPrivacyDataResponse = zod.union([zod.object({
   "pillar": zod.enum(['recover', 'move', 'fuel', 'mind']).optional(),
   "action": zod.string().optional(),
   "engineId": zod.string().optional(),
+  "metricKey": zod.string().nullish(),
   "confidence": zod.number().optional(),
   "whyNow": zod.string().optional(),
   "whatExactly": zod.string().optional(),
@@ -1275,6 +1282,12 @@ export const ExportPrivacyDataResponse = zod.union([zod.object({
   "supplementDisclaimer": zod.string().nullish()
 }).describe('Kap. 11.1 full action-card fields, persisted as the recommendation\'s input_metrics_json blob.').nullish(),
   "completed": zod.boolean(),
+  "connectorVersion": zod.string().nullish(),
+  "qualityModelVersion": zod.string().nullish(),
+  "featureVersion": zod.string().nullish(),
+  "scoreModelVersion": zod.string().nullish(),
+  "recommendationPolicyVersion": zod.string().nullish(),
+  "coachPromptVersion": zod.string().nullish(),
   "createdAt": zod.coerce.date()
 })).optional(),
   "partnerEvents": zod.array(zod.object({
@@ -1599,6 +1612,12 @@ export const GetScoreTodayResponse = zod.object({
   "mindScore": zod.number().nullish(),
   "consistencyScore": zod.number().nullish(),
   "lifestyleScore": zod.number().nullish(),
+  "connectorVersion": zod.string().nullish(),
+  "qualityModelVersion": zod.string().nullish(),
+  "featureVersion": zod.string().nullish(),
+  "scoreModelVersion": zod.string().nullish(),
+  "recommendationPolicyVersion": zod.string().nullish(),
+  "coachPromptVersion": zod.string().nullish(),
   "createdAt": zod.coerce.date()
 })
 
@@ -1698,6 +1717,12 @@ export const RecomputeScoresResponseItem = zod.object({
   "mindScore": zod.number().nullish(),
   "consistencyScore": zod.number().nullish(),
   "lifestyleScore": zod.number().nullish(),
+  "connectorVersion": zod.string().nullish(),
+  "qualityModelVersion": zod.string().nullish(),
+  "featureVersion": zod.string().nullish(),
+  "scoreModelVersion": zod.string().nullish(),
+  "recommendationPolicyVersion": zod.string().nullish(),
+  "coachPromptVersion": zod.string().nullish(),
   "createdAt": zod.coerce.date()
 })
 export const RecomputeScoresResponse = zod.array(RecomputeScoresResponseItem)
@@ -1799,6 +1824,7 @@ export const ListRecommendationsTodayResponseItem = zod.object({
   "pillar": zod.enum(['recover', 'move', 'fuel', 'mind']).optional(),
   "action": zod.string().optional(),
   "engineId": zod.string().optional(),
+  "metricKey": zod.string().nullish(),
   "confidence": zod.number().optional(),
   "whyNow": zod.string().optional(),
   "whatExactly": zod.string().optional(),
@@ -1819,6 +1845,12 @@ export const ListRecommendationsTodayResponseItem = zod.object({
   "supplementDisclaimer": zod.string().nullish()
 }).describe('Kap. 11.1 full action-card fields, persisted as the recommendation\'s input_metrics_json blob.').nullish(),
   "completed": zod.boolean(),
+  "connectorVersion": zod.string().nullish(),
+  "qualityModelVersion": zod.string().nullish(),
+  "featureVersion": zod.string().nullish(),
+  "scoreModelVersion": zod.string().nullish(),
+  "recommendationPolicyVersion": zod.string().nullish(),
+  "coachPromptVersion": zod.string().nullish(),
   "createdAt": zod.coerce.date()
 })
 export const ListRecommendationsTodayResponse = zod.array(ListRecommendationsTodayResponseItem)
@@ -1845,6 +1877,7 @@ export const GenerateRecommendationsResponseItem = zod.object({
   "pillar": zod.enum(['recover', 'move', 'fuel', 'mind']).optional(),
   "action": zod.string().optional(),
   "engineId": zod.string().optional(),
+  "metricKey": zod.string().nullish(),
   "confidence": zod.number().optional(),
   "whyNow": zod.string().optional(),
   "whatExactly": zod.string().optional(),
@@ -1865,6 +1898,12 @@ export const GenerateRecommendationsResponseItem = zod.object({
   "supplementDisclaimer": zod.string().nullish()
 }).describe('Kap. 11.1 full action-card fields, persisted as the recommendation\'s input_metrics_json blob.').nullish(),
   "completed": zod.boolean(),
+  "connectorVersion": zod.string().nullish(),
+  "qualityModelVersion": zod.string().nullish(),
+  "featureVersion": zod.string().nullish(),
+  "scoreModelVersion": zod.string().nullish(),
+  "recommendationPolicyVersion": zod.string().nullish(),
+  "coachPromptVersion": zod.string().nullish(),
   "createdAt": zod.coerce.date()
 })
 export const GenerateRecommendationsResponse = zod.array(GenerateRecommendationsResponseItem)
@@ -1891,6 +1930,7 @@ export const CompleteRecommendationResponse = zod.object({
   "pillar": zod.enum(['recover', 'move', 'fuel', 'mind']).optional(),
   "action": zod.string().optional(),
   "engineId": zod.string().optional(),
+  "metricKey": zod.string().nullish(),
   "confidence": zod.number().optional(),
   "whyNow": zod.string().optional(),
   "whatExactly": zod.string().optional(),
@@ -1911,8 +1951,69 @@ export const CompleteRecommendationResponse = zod.object({
   "supplementDisclaimer": zod.string().nullish()
 }).describe('Kap. 11.1 full action-card fields, persisted as the recommendation\'s input_metrics_json blob.').nullish(),
   "completed": zod.boolean(),
+  "connectorVersion": zod.string().nullish(),
+  "qualityModelVersion": zod.string().nullish(),
+  "featureVersion": zod.string().nullish(),
+  "scoreModelVersion": zod.string().nullish(),
+  "recommendationPolicyVersion": zod.string().nullish(),
+  "coachPromptVersion": zod.string().nullish(),
   "createdAt": zod.coerce.date()
 })
+
+
+/**
+ * @summary Structured outcome-feedback for one recommendation (Kap. 12)
+ */
+export const GetOutcomeFeedbackParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const GetOutcomeFeedbackResponse = zod.object({
+  "id": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "recommendationId": zod.string().uuid(),
+  "date": zod.coerce.date(),
+  "adherenceStatus": zod.enum(['done', 'not_done', 'skipped']).nullish(),
+  "subjectiveEffect": zod.enum(['better', 'same', 'worse']).nullish(),
+  "biometricMetricKey": zod.string().nullish(),
+  "biometricDelta": zod.number().nullish(),
+  "outcomeDelta": zod.number().nullish(),
+  "safetyStatus": zod.enum(['aborted', 'red_flag']).nullish(),
+  "safetyNote": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('Structured outcome-feedback signal for one recommendation (adherence, subjective effect, outcome_delta, safety).')
+
+
+/**
+ * @summary Submit adherence / subjective-effect / safety feedback for a recommendation (Kap. 12)
+ */
+export const SubmitOutcomeFeedbackParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const SubmitOutcomeFeedbackBody = zod.object({
+  "adherenceStatus": zod.enum(['done', 'not_done', 'skipped']).optional(),
+  "subjectiveEffect": zod.enum(['better', 'same', 'worse']).optional(),
+  "safetyStatus": zod.enum(['aborted', 'red_flag']).optional(),
+  "safetyNote": zod.string().optional()
+}).describe('Any subset of fields may be submitted; each submission upserts onto the recommendation\'s single feedback row.')
+
+export const SubmitOutcomeFeedbackResponse = zod.object({
+  "id": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "recommendationId": zod.string().uuid(),
+  "date": zod.coerce.date(),
+  "adherenceStatus": zod.enum(['done', 'not_done', 'skipped']).nullish(),
+  "subjectiveEffect": zod.enum(['better', 'same', 'worse']).nullish(),
+  "biometricMetricKey": zod.string().nullish(),
+  "biometricDelta": zod.number().nullish(),
+  "outcomeDelta": zod.number().nullish(),
+  "safetyStatus": zod.enum(['aborted', 'red_flag']).nullish(),
+  "safetyNote": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('Structured outcome-feedback signal for one recommendation (adherence, subjective effect, outcome_delta, safety).')
 
 
 /**

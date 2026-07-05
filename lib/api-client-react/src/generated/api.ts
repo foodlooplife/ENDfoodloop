@@ -95,6 +95,7 @@ import type {
   MarkArticleRead200,
   MarkArticleReadBody,
   NotificationSendResult,
+  OutcomeFeedback,
   PartnerApplicationActionResponse,
   PartnerApplicationDetail,
   PartnerApplicationSummary,
@@ -132,6 +133,7 @@ import type {
   ShopProductItem,
   StorageUploadRequestInput,
   StorageUploadUrlResult,
+  SubmitOutcomeFeedbackInput,
   SubmitPartnerInput,
   SyncStateResponse,
   ToggleCommunityReaction200,
@@ -5718,6 +5720,154 @@ export const useCompleteRecommendation = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getCompleteRecommendationMutationOptions(options));
+    }
+
+export const getGetOutcomeFeedbackUrl = (id: string,) => {
+
+
+
+
+  return `/api/recommendations/${id}/feedback`
+}
+
+/**
+ * @summary Structured outcome-feedback for one recommendation (Kap. 12)
+ */
+export const getOutcomeFeedback = async (id: string, options?: RequestInit): Promise<OutcomeFeedback> => {
+
+  return customFetch<OutcomeFeedback>(getGetOutcomeFeedbackUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetOutcomeFeedbackQueryKey = (id: string,) => {
+    return [
+    `/api/recommendations/${id}/feedback`
+    ] as const;
+    }
+
+
+export const getGetOutcomeFeedbackQueryOptions = <TData = Awaited<ReturnType<typeof getOutcomeFeedback>>, TError = ErrorType<ErrorResponse>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getOutcomeFeedback>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetOutcomeFeedbackQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getOutcomeFeedback>>> = ({ signal }) => getOutcomeFeedback(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOutcomeFeedback>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetOutcomeFeedbackQueryResult = NonNullable<Awaited<ReturnType<typeof getOutcomeFeedback>>>
+export type GetOutcomeFeedbackQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Structured outcome-feedback for one recommendation (Kap. 12)
+ */
+
+export function useGetOutcomeFeedback<TData = Awaited<ReturnType<typeof getOutcomeFeedback>>, TError = ErrorType<ErrorResponse>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getOutcomeFeedback>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetOutcomeFeedbackQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSubmitOutcomeFeedbackUrl = (id: string,) => {
+
+
+
+
+  return `/api/recommendations/${id}/feedback`
+}
+
+/**
+ * @summary Submit adherence / subjective-effect / safety feedback for a recommendation (Kap. 12)
+ */
+export const submitOutcomeFeedback = async (id: string,
+    submitOutcomeFeedbackInput: SubmitOutcomeFeedbackInput, options?: RequestInit): Promise<OutcomeFeedback> => {
+
+  return customFetch<OutcomeFeedback>(getSubmitOutcomeFeedbackUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(submitOutcomeFeedbackInput)
+  }
+);}
+
+
+
+
+export const getSubmitOutcomeFeedbackMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitOutcomeFeedback>>, TError,{id: string;data: BodyType<SubmitOutcomeFeedbackInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof submitOutcomeFeedback>>, TError,{id: string;data: BodyType<SubmitOutcomeFeedbackInput>}, TContext> => {
+
+const mutationKey = ['submitOutcomeFeedback'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof submitOutcomeFeedback>>, {id: string;data: BodyType<SubmitOutcomeFeedbackInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  submitOutcomeFeedback(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SubmitOutcomeFeedbackMutationResult = NonNullable<Awaited<ReturnType<typeof submitOutcomeFeedback>>>
+    export type SubmitOutcomeFeedbackMutationBody = BodyType<SubmitOutcomeFeedbackInput>
+    export type SubmitOutcomeFeedbackMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Submit adherence / subjective-effect / safety feedback for a recommendation (Kap. 12)
+ */
+export const useSubmitOutcomeFeedback = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitOutcomeFeedback>>, TError,{id: string;data: BodyType<SubmitOutcomeFeedbackInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof submitOutcomeFeedback>>,
+        TError,
+        {id: string;data: BodyType<SubmitOutcomeFeedbackInput>},
+        TContext
+      > => {
+      return useMutation(getSubmitOutcomeFeedbackMutationOptions(options));
     }
 
 export const getGetCoachSummaryUrl = () => {

@@ -17,5 +17,11 @@ export interface Recommendation {
   reason?: string | null;
   inputMetricsJson?: RecommendationDetails | null;
   completed: boolean;
+  connectorVersion?: string | null;
+  qualityModelVersion?: string | null;
+  featureVersion?: string | null;
+  scoreModelVersion?: string | null;
+  recommendationPolicyVersion?: string | null;
+  coachPromptVersion?: string | null;
   createdAt: Date;
 }

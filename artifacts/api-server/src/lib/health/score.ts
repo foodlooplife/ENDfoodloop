@@ -12,6 +12,7 @@ import {
   categoryLabelDE,
   categoryInterpretation,
   PILLAR_META,
+  CURRENT_MODEL_VERSIONS,
   type DayMetrics,
   type PillarKey,
   type ScoreResult,
@@ -138,6 +139,7 @@ function toInsertScore(userId: string, result: ScoreResult): InsertScore {
     consistencyScore: null,
     lifestyleScore: null,
     explanationJson: explanationFor(result),
+    ...CURRENT_MODEL_VERSIONS,
   };
 }
 
@@ -183,6 +185,12 @@ export async function recomputeScoresForUser(
           fuelScore: row.fuelScore,
           mindScore: row.mindScore,
           explanationJson: row.explanationJson,
+          connectorVersion: row.connectorVersion,
+          qualityModelVersion: row.qualityModelVersion,
+          featureVersion: row.featureVersion,
+          scoreModelVersion: row.scoreModelVersion,
+          recommendationPolicyVersion: row.recommendationPolicyVersion,
+          coachPromptVersion: row.coachPromptVersion,
         },
       })
       .returning();

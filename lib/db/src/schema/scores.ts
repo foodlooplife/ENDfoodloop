@@ -4,6 +4,7 @@ import {
   date,
   doublePrecision,
   jsonb,
+  text,
   timestamp,
   unique,
 } from "drizzle-orm/pg-core";
@@ -28,6 +29,14 @@ export const scoresTable = pgTable(
     consistencyScore: doublePrecision("consistency_score"),
     lifestyleScore: doublePrecision("lifestyle_score"),
     explanationJson: jsonb("explanation_json"),
+    // Kap. 12.1 — Modell-/Policy-Versionierung. Nullable: rows written before
+    // this migration have no version info and stay interpretable as "unknown".
+    connectorVersion: text("connector_version"),
+    qualityModelVersion: text("quality_model_version"),
+    featureVersion: text("feature_version"),
+    scoreModelVersion: text("score_model_version"),
+    recommendationPolicyVersion: text("recommendation_policy_version"),
+    coachPromptVersion: text("coach_prompt_version"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [unique("scores_user_date_unique").on(table.userId, table.date)],

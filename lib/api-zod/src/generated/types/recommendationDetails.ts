@@ -19,6 +19,7 @@ export interface RecommendationDetails {
   pillar?: Pillar;
   action?: string;
   engineId?: string;
+  metricKey?: string | null;
   confidence?: number;
   whyNow?: string;
   whatExactly?: string;

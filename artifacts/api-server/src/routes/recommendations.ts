@@ -8,6 +8,7 @@ import {
 } from "@workspace/db";
 import {
   buildRecommendations,
+  CURRENT_MODEL_VERSIONS,
   type Recommendation as EngineRecommendation,
 } from "@workspace/score-engine";
 import {
@@ -15,10 +16,14 @@ import {
   GenerateRecommendationsBody,
   GenerateRecommendationsResponse,
   CompleteRecommendationResponse,
+  GetOutcomeFeedbackResponse,
+  SubmitOutcomeFeedbackBody,
+  SubmitOutcomeFeedbackResponse,
 } from "@workspace/api-zod";
 import { requireConsent } from "../lib/consent";
 import { writeAudit } from "../lib/audit";
 import { computeScoreResultForDate } from "../lib/health/score";
+import { getOrCreateOutcomeFeedback, submitOutcomeFeedback } from "../lib/health/outcomeFeedback";
 
 const router: IRouter = Router();
 
@@ -47,8 +52,13 @@ function toInsert(
       action: r.action,
       confidence: r.confidence,
       engineId: r.id,
+      // r.id is always "rec_<metricKey>" (see recommendations.ts engine) —
+      // kept as an explicit field so outcome-feedback lookups don't need to
+      // re-parse the engineId string.
+      metricKey: r.id.startsWith("rec_") ? r.id.slice(4) : null,
     },
     completed: false,
+    ...CURRENT_MODEL_VERSIONS,
   };
 }
 
@@ -126,6 +136,34 @@ router.post("/:id/complete", async (req, res) => {
     return;
   }
   res.json(CompleteRecommendationResponse.parse(row));
+});
+
+/** Structured outcome-feedback for one recommendation (Kap. 12). */
+router.get("/:id/feedback", async (req, res) => {
+  const userId = req.dbUser!.id;
+  const feedback = await getOrCreateOutcomeFeedback(userId, req.params.id);
+  if (!feedback) {
+    res.status(404).json({ error: "not_found", message: "No such recommendation" });
+    return;
+  }
+  res.json(GetOutcomeFeedbackResponse.parse(feedback));
+});
+
+/** Submit adherence / subjective-effect / safety feedback for a recommendation (Kap. 12). */
+router.post("/:id/feedback", async (req, res) => {
+  const userId = req.dbUser!.id;
+  const body = SubmitOutcomeFeedbackBody.parse(req.body ?? {});
+  const feedback = await submitOutcomeFeedback(userId, req.params.id, body);
+  if (!feedback) {
+    res.status(404).json({ error: "not_found", message: "No such recommendation" });
+    return;
+  }
+  if (body.safetyStatus) {
+    await writeAudit(userId, "outcome_feedback_safety", req.params.id, {
+      safetyStatus: body.safetyStatus,
+    });
+  }
+  res.json(SubmitOutcomeFeedbackResponse.parse(feedback));
 });
 
 export default router;

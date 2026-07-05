@@ -441,6 +441,48 @@ export const MIGRATIONS: Array<{ id: string; sql: string }> = [
         ADD COLUMN IF NOT EXISTS "profile_reminder_sent_at" TIMESTAMPTZ;
     `,
   },
+  {
+    id: "0027_model_versions_and_outcome_feedback",
+    sql: `
+      -- Kap. 12.1 — Modell-/Policy-Versionierung: six version fields stamped
+      -- onto every persisted Score and Recommendation snapshot.
+      ALTER TABLE "scores"
+        ADD COLUMN IF NOT EXISTS "connector_version"             TEXT,
+        ADD COLUMN IF NOT EXISTS "quality_model_version"         TEXT,
+        ADD COLUMN IF NOT EXISTS "feature_version"                TEXT,
+        ADD COLUMN IF NOT EXISTS "score_model_version"            TEXT,
+        ADD COLUMN IF NOT EXISTS "recommendation_policy_version" TEXT,
+        ADD COLUMN IF NOT EXISTS "coach_prompt_version"           TEXT;
+
+      ALTER TABLE "recommendations"
+        ADD COLUMN IF NOT EXISTS "connector_version"             TEXT,
+        ADD COLUMN IF NOT EXISTS "quality_model_version"         TEXT,
+        ADD COLUMN IF NOT EXISTS "feature_version"                TEXT,
+        ADD COLUMN IF NOT EXISTS "score_model_version"            TEXT,
+        ADD COLUMN IF NOT EXISTS "recommendation_policy_version" TEXT,
+        ADD COLUMN IF NOT EXISTS "coach_prompt_version"           TEXT;
+
+      -- Kap. 12 — structured outcome-feedback per recommendation (adherence,
+      -- subjective effect, outcome_delta, safety signal). One row per
+      -- recommendation, filled in incrementally.
+      CREATE TABLE IF NOT EXISTS "outcome_feedback" (
+        "id"                    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        "user_id"               UUID NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "recommendation_id"     UUID NOT NULL REFERENCES "recommendations"("id") ON DELETE CASCADE,
+        "date"                  DATE NOT NULL,
+        "adherence_status"      TEXT,
+        "subjective_effect"     TEXT,
+        "biometric_metric_key"  TEXT,
+        "biometric_delta"       DOUBLE PRECISION,
+        "outcome_delta"         DOUBLE PRECISION,
+        "safety_status"         TEXT,
+        "safety_note"           TEXT,
+        "created_at"            TIMESTAMPTZ NOT NULL DEFAULT now(),
+        "updated_at"            TIMESTAMPTZ NOT NULL DEFAULT now(),
+        CONSTRAINT "outcome_feedback_recommendation_unique" UNIQUE ("recommendation_id")
+      );
+    `,
+  },
 ];
 
 const BOOTSTRAP_SQL = `
