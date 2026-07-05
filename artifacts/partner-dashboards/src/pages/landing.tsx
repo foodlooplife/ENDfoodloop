@@ -1,4 +1,5 @@
 import { Link } from "wouter";
+import { Show, useClerk } from "@clerk/react";
 import {
   BarChart3,
   CalendarCheck,
@@ -83,6 +84,20 @@ const TESTIMONIALS = [
   },
 ];
 
+function SignedInLandingLink() {
+  const { signOut } = useClerk();
+  const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
+  return (
+    <button
+      type="button"
+      onClick={() => signOut({ redirectUrl: basePath || "/" })}
+      className="hidden sm:inline-flex items-center text-sm text-gray-500 hover:text-black transition-colors"
+    >
+      Abmelden
+    </button>
+  );
+}
+
 export default function Landing() {
   return (
     <div className="min-h-screen bg-white text-black font-sans">
@@ -97,12 +112,17 @@ export default function Landing() {
             </span>
           </Link>
           <div className="flex items-center gap-3">
-            <Link
-              href="/sign-in"
-              className="hidden sm:inline-flex items-center text-sm text-gray-500 hover:text-black transition-colors"
-            >
-              Anmelden
-            </Link>
+            <Show when="signed-out">
+              <Link
+                href="/sign-in"
+                className="hidden sm:inline-flex items-center text-sm text-gray-500 hover:text-black transition-colors"
+              >
+                Anmelden
+              </Link>
+            </Show>
+            <Show when="signed-in">
+              <SignedInLandingLink />
+            </Show>
             <Link
               href="/partner/apply"
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-black text-white text-sm font-semibold shadow-soft hover:bg-gray-800 transition-colors"
@@ -335,9 +355,11 @@ export default function Landing() {
             <Link href="/partner/status" className="hover:text-black transition-colors">
               Bewerbungsstatus
             </Link>
-            <Link href="/sign-in" className="hover:text-black transition-colors">
-              Anmelden
-            </Link>
+            <Show when="signed-out">
+              <Link href="/sign-in" className="hover:text-black transition-colors">
+                Anmelden
+              </Link>
+            </Show>
             <Link href="/gym" className="hover:text-black transition-colors">
               Demo-Dashboards
             </Link>
