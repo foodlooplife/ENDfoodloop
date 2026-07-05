@@ -23,6 +23,7 @@ import {
   doneSummary,
   feelingFromFeedback,
   minutesFromCycles,
+  protocolEffectText,
   shouldConfirmClose,
   type BreathCloseAction,
   type BreathStage,
@@ -242,4 +243,43 @@ test("minutesFromCycles: mindestens 1 Minute, sonst gerundet", () => {
   assert.equal(minutesFromCycles(1, 16), 1);
   assert.equal(minutesFromCycles(8, 16), 2);
   assert.equal(minutesFromCycles(4, 19), 1);
+});
+
+test("protocolEffectText: benennt den konkreten Effekt statt nur generisch die Säule", () => {
+  assert.equal(
+    protocolEffectText({ pillar: "mind", effect: { breathworkDone: true } }),
+    "Stärkt deine Atem-Routine und deinen Mind-Score heute.",
+  );
+  assert.equal(
+    protocolEffectText({ pillar: "move", effect: { trainingLoad: 18, activeMinutes: 20 } }),
+    "Erhöht deine Trainingslast und stärkt deinen Move-Score heute.",
+    "mehrere Effekte: der spezifischste gewinnt",
+  );
+  assert.equal(
+    protocolEffectText({ pillar: "fuel", effect: { protein: 25 } }),
+    "Deckt deinen Proteinbedarf und stärkt deinen Fuel-Score heute.",
+  );
+  assert.equal(
+    protocolEffectText({ pillar: "recover", effect: {} }),
+    "Zählt zu deinem Recover-Score heute.",
+    "kein bekannter Effekt-Key → generischer Säulen-Fallback",
+  );
+  assert.equal(
+    protocolEffectText({ pillar: "recover", effect: { breathworkDone: false } }),
+    "Zählt zu deinem Recover-Score heute.",
+    "breathworkDone: false ist kein aktiver Effekt → generischer Fallback, nicht die Atem-Aussage",
+  );
+  assert.equal(
+    protocolEffectText({ pillar: "move", effect: { steps: 0, activeMinutes: 10 } }),
+    "Zählt zu deinen aktiven Minuten und stärkt deinen Move-Score heute.",
+    "numerische 0 zählt nicht als aktiver Effekt, ein anderer positiver Effekt wird gewählt",
+  );
+});
+
+test("doneSummary nennt den Effekt konsistent zu protocolEffectText (nicht nur generisch 'Mind-Score')", () => {
+  const summary = doneSummary(4, BREATHWORK_PATTERNS.box);
+  assert.ok(
+    summary.endsWith(protocolEffectText({ pillar: "mind", effect: { breathworkDone: true } })),
+    summary,
+  );
 });

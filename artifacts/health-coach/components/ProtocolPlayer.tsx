@@ -32,6 +32,7 @@ import Animated, {
 import { tapFeedback } from "@/components/ui";
 import { useColors } from "@/hooks/useColors";
 import { MIND_ACCENT } from "@/constants/mindAccent";
+import { protocolEffectText } from "@/lib/breathworkSession";
 import { Protocol } from "@/lib/types";
 
 const INHALE = 1.0;
@@ -114,6 +115,8 @@ export function ProtocolPlayer({
 
   const [remaining, setRemaining] = useState(0);
   const [running, setRunning] = useState(false);
+  const [done, setDone] = useState(false);
+  const [doneElapsedSec, setDoneElapsedSec] = useState(0);
   const scale = useSharedValue(EXHALE);
   const lastIdx = useRef(-1);
   const completedRef = useRef(false);
@@ -125,6 +128,8 @@ export function ProtocolPlayer({
     lastIdx.current = -1;
     setRemaining(protocol.durationMin * 60);
     setRunning(true);
+    setDone(false);
+    setDoneElapsedSec(0);
     scale.value = phases ? EXHALE : 0.82;
   }, [protocol, phases, scale]);
 
@@ -173,10 +178,11 @@ export function ProtocolPlayer({
     completedRef.current = true;
     cancelAnimation(scale);
     setRunning(false);
+    setDoneElapsedSec(total - remaining);
+    setDone(true);
     tapFeedback();
     onComplete(protocol);
-    onClose();
-  }, [protocol, scale, onComplete, onClose]);
+  }, [protocol, scale, onComplete, total, remaining]);
 
   // Auto-complete when the timer runs out.
   useEffect(() => {
@@ -199,6 +205,62 @@ export function ProtocolPlayer({
   const border = m ? MIND_ACCENT.border : c.border;
   const borderStrong = m ? MIND_ACCENT.borderStrong : c.borderStrong;
   const pct = total > 0 ? Math.max(0, Math.min(1, elapsed / total)) : 0;
+
+  if (done) {
+    const doneMin = Math.max(1, Math.round(doneElapsedSec / 60));
+    const effectText = protocolEffectText(protocol);
+    return (
+      <Modal
+        visible={!!protocol}
+        animationType="slide"
+        onRequestClose={onClose}
+        presentationStyle="fullScreen"
+      >
+        <View style={[styles.root, { backgroundColor: m ? MIND_ACCENT.surface : c.background }]}>
+          <View style={styles.doneWrap}>
+            <View
+              style={[
+                styles.doneIconCircle,
+                { borderColor: borderStrong, backgroundColor: surface },
+              ]}
+            >
+              <Feather name="check-circle" size={32} color={ink} />
+            </View>
+            <Text style={[styles.eyebrow, { color: tertiary, marginTop: 18 }]}>GESCHAFFT</Text>
+            <Text style={[styles.title, { color: ink }]}>{protocol.title}</Text>
+            <Text style={[styles.summary, { color: secondary }]}>
+              {doneMin} {doneMin === 1 ? "Minute" : "Minuten"} absolviert
+            </Text>
+            <View
+              style={[
+                styles.doneEffectCard,
+                { backgroundColor: surface, borderColor: border, borderRadius: c.radiusLg },
+              ]}
+            >
+              <Text style={[styles.doneEffectText, { color: ink }]}>{effectText}</Text>
+            </View>
+            <Pressable
+              onPress={() => {
+                tapFeedback();
+                onClose();
+              }}
+              style={({ pressed }) => [{ opacity: pressed ? 0.85 : 1 }]}
+            >
+              <View
+                style={[
+                  styles.ctrlBtn,
+                  styles.ctrlPrimary,
+                  { backgroundColor: c.ink, borderColor: c.ink },
+                ]}
+              >
+                <Text style={[styles.ctrlText, { color: "#fff" }]}>Fertig</Text>
+              </View>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+    );
+  }
 
   return (
     <Modal
@@ -376,6 +438,33 @@ export function ProtocolPlayer({
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  doneWrap: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 28,
+  },
+  doneIconCircle: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  doneEffectCard: {
+    width: "100%",
+    maxWidth: 340,
+    padding: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginTop: 24,
+  },
+  doneEffectText: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 15,
+    lineHeight: 21,
+    textAlign: "center",
+  },
   topBar: {
     flexDirection: "row",
     justifyContent: "flex-end",

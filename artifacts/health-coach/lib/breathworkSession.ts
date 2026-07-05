@@ -1,5 +1,5 @@
 import type { BreathPattern } from "./pillarEngines";
-import type { PillarProtocolCompletion } from "./types";
+import type { ActionMetricEffect, PillarKey, PillarProtocolCompletion, Protocol } from "./types";
 
 /**
  * Pure close/finish logic for the breathwork player (app/breathwork.tsx).
@@ -68,13 +68,74 @@ export function minutesFromCycles(cycles: number, cycleSeconds: number): number 
   return Math.max(1, Math.round((cycles * cycleSeconds) / 60));
 }
 
+const PILLAR_LABELS: Record<PillarKey, string> = {
+  recover: "Recover",
+  move: "Move",
+  fuel: "Fuel",
+  mind: "Mind",
+};
+
+/**
+ * Human-readable German sentence for what a `Protocol.effect` does, keyed by
+ * the most specific effect field present. Falls back to a generic
+ * pillar-based sentence for protocols with no metric effect (e.g. cues that
+ * only teach a habit) or ones this map hasn't named explicitly yet. Pure and
+ * order-stable — used by both ProtocolPlayer's completion screen and the
+ * standalone breathwork "Geschafft" screen, so both flows describe the same
+ * effect consistently.
+ */
+const EFFECT_PHRASES: Partial<Record<keyof ActionMetricEffect, string>> = {
+  breathworkDone: "Stärkt deine Atem-Routine und deinen Mind-Score heute.",
+  trainingLoad: "Erhöht deine Trainingslast und stärkt deinen Move-Score heute.",
+  activeMinutes: "Zählt zu deinen aktiven Minuten und stärkt deinen Move-Score heute.",
+  steps: "Bringt zusätzliche Schritte und stärkt deinen Move-Score heute.",
+  mobilityMinutes: "Verbessert deine Beweglichkeit und stärkt deinen Move-Score heute.",
+  protein: "Deckt deinen Proteinbedarf und stärkt deinen Fuel-Score heute.",
+  fiber: "Deckt deinen Ballaststoffbedarf und stärkt deinen Fuel-Score heute.",
+  hydration: "Verbessert deine Flüssigkeitsbilanz und stärkt deinen Fuel-Score heute.",
+  supplementAdherence: "Verbessert deine Supplement-Treue und stärkt deinen Fuel-Score heute.",
+  calories: "Zählt zu deiner Kalorienbilanz und stärkt deinen Fuel-Score heute.",
+};
+
+/** Fixed check order: most metric-specific effects win over generic ones. */
+const EFFECT_PRIORITY: (keyof ActionMetricEffect)[] = [
+  "breathworkDone",
+  "trainingLoad",
+  "mobilityMinutes",
+  "activeMinutes",
+  "steps",
+  "protein",
+  "fiber",
+  "hydration",
+  "supplementAdherence",
+  "calories",
+];
+
+/**
+ * Deterministic German effect sentence for a protocol, derived only from its
+ * `pillar` + `effect` — never from free text. Reused by ProtocolPlayer's
+ * completion screen and `doneSummary` below.
+ */
+function isActiveEffect(value: number | boolean | undefined): boolean {
+  if (value === undefined) return false;
+  if (typeof value === "boolean") return value;
+  return value > 0;
+}
+
+export function protocolEffectText(protocol: Pick<Protocol, "pillar" | "effect">): string {
+  const key = EFFECT_PRIORITY.find((k) => isActiveEffect(protocol.effect[k]));
+  if (key) return EFFECT_PHRASES[key]!;
+  return `Zählt zu deinem ${PILLAR_LABELS[protocol.pillar]}-Score heute.`;
+}
+
 /** Done-stage summary — reflects the actually completed (possibly partial) rounds. */
 export function doneSummary(
   cycles: number,
   pattern: Pick<BreathPattern, "name" | "cycleSeconds">,
 ): string {
   const minutes = minutesFromCycles(cycles, pattern.cycleSeconds);
-  return `${cycles} ${cycles === 1 ? "Runde" : "Runden"} ${pattern.name} · ca. ${minutes} Min. Das stärkt deine Atem-Routine und fließt heute in deinen Mind-Score.`;
+  const effect = protocolEffectText({ pillar: "mind", effect: { breathworkDone: true } });
+  return `${cycles} ${cycles === 1 ? "Runde" : "Runden"} ${pattern.name} · ca. ${minutes} Min. ${effect}`;
 }
 
 /**
