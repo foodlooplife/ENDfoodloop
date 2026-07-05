@@ -324,6 +324,13 @@ function RootLayoutNav() {
         <Stack.Screen name="book" options={{ headerShown: false, presentation: "card" }} />
         <Stack.Screen name="rate" options={{ headerShown: false, presentation: "modal" }} />
         <Stack.Screen name="create-post" options={{ headerShown: false, presentation: "modal" }} />
+        <Stack.Screen name="connect" options={{ headerShown: false, presentation: "card" }} />
+        <Stack.Screen name="connect-compose" options={{ headerShown: false, presentation: "modal" }} />
+        <Stack.Screen name="connect-friends" options={{ headerShown: false, presentation: "card" }} />
+        <Stack.Screen name="connect-requests" options={{ headerShown: false, presentation: "card" }} />
+        <Stack.Screen name="connect-verification" options={{ headerShown: false, presentation: "card" }} />
+        <Stack.Screen name="connect-settings" options={{ headerShown: false, presentation: "card" }} />
+        <Stack.Screen name="connect-profile/[id]" options={{ headerShown: false, presentation: "card" }} />
         <Stack.Screen name="run/active" options={{ headerShown: false, presentation: "modal" }} />
         <Stack.Screen name="move/run" options={{ title: "Lauf", presentation: "card" }} />
         <Stack.Screen name="move/builder" options={{ title: "Workout bauen", presentation: "card" }} />

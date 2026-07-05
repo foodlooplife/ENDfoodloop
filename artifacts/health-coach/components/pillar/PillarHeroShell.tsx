@@ -334,20 +334,36 @@ export function PillarScreenHeader({
         <Feather name="chevron-left" size={16} color={c.ink} />
         <Text style={[heroStyles.backText, { color: c.ink }]}>Zurück</Text>
       </Pressable>
-      <Pressable
-        onPress={() => {
-          tapFeedback();
-          onShare();
-        }}
-        accessibilityRole="button"
-        accessibilityLabel={`${title}-Score teilen`}
-        style={({ pressed }) => [
-          heroStyles.shareBtn,
-          { backgroundColor: c.surface, borderColor: c.border, opacity: pressed ? 0.7 : 1 },
-        ]}
-      >
-        <Feather name="share-2" size={15} color={c.ink} />
-      </Pressable>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <Pressable
+          onPress={() => {
+            tapFeedback();
+            router.push("/connect" as never);
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Connect öffnen"
+          style={({ pressed }) => [
+            heroStyles.shareBtn,
+            { backgroundColor: c.surface, borderColor: c.border, opacity: pressed ? 0.7 : 1 },
+          ]}
+        >
+          <Feather name="users" size={15} color={c.ink} />
+        </Pressable>
+        <Pressable
+          onPress={() => {
+            tapFeedback();
+            onShare();
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={`${title}-Score teilen`}
+          style={({ pressed }) => [
+            heroStyles.shareBtn,
+            { backgroundColor: c.surface, borderColor: c.border, opacity: pressed ? 0.7 : 1 },
+          ]}
+        >
+          <Feather name="share-2" size={15} color={c.ink} />
+        </Pressable>
+      </View>
     </View>
   );
 }

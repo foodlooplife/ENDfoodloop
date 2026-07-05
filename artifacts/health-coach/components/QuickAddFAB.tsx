@@ -141,6 +141,13 @@ function QuickAddSheet({
       route: "/coach?intent=ask",
     },
     {
+      id: "connect",
+      icon: "users",
+      label: "Connect öffnen",
+      sublabel: "Community & Freunde",
+      route: "/connect",
+    },
+    {
       id: "water",
       icon: "droplet",
       label: "Wasser trinken",

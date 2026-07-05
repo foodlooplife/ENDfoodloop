@@ -1238,9 +1238,9 @@ export default function ProfileScreen() {
           />
           <ControlRow
             icon="users"
-            label="Community öffnen"
+            label="Connect öffnen"
             color={c.ink}
-            onPress={() => router.push("/community")}
+            onPress={() => router.push("/connect" as never)}
           />
           <ControlRow
             icon="gift"

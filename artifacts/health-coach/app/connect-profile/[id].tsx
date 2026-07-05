@@ -2,6 +2,7 @@ import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useState } from "react";
 import {
+  Alert,
   Platform,
   Pressable,
   ScrollView,
@@ -10,68 +11,149 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  getListConnectFriendRequestsQueryKey,
+  getListConnectFriendsQueryKey,
+  useBlockConnectUser,
+  useGetMe,
+  useListConnectFriendRequests,
+  useListConnectFriends,
+  useRemoveConnectFriendship,
+  useSendConnectFriendRequest,
+} from "@workspace/api-client-react";
 
-import { tapFeedback } from "@/components/ui";
+import { showToast } from "@/components/StatusToast";
+import { VerificationBadge } from "@/components/connect/VerificationBadge";
+import { EmptyState, shadow, tapFeedback } from "@/components/ui";
 import { useColors } from "@/hooks/useColors";
-import { demoConnectProfiles, demoConnectPosts } from "@/lib/demoData";
-import type { ConnectProfile } from "@/lib/types";
-
-const PILLAR_LABEL: Record<string, string> = {
-  recover: "Recover",
-  move: "Move",
-  fuel: "Fuel",
-  mind: "Mind",
-};
-
-const PILLAR_ICON: Record<string, string> = {
-  recover: "moon",
-  move: "zap",
-  fuel: "coffee",
-  mind: "cloud",
-};
+import { useConnectInvalidate } from "@/hooks/useConnectData";
 
 export default function ConnectProfileScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const params = useLocalSearchParams<{ id: string; name?: string; username?: string }>();
+  const id = params.id;
   const topPad = Platform.OS === "web" ? 67 : insets.top;
 
-  const profile = demoConnectProfiles.find((p) => p.id === id) ?? null;
-  const [following, setFollowing] = useState(
-    // default: Anna follows lena, tobias, mira
-    id === "cp-lena" || id === "cp-tobias" || id === "cp-mira",
-  );
+  const me = useGetMe().data;
+  const isOwn = !!me && me.id === id;
 
-  const userPosts = demoConnectPosts.filter((p) => p.authorId === id);
+  const { invalidateFriends } = useConnectInvalidate();
+
+  const friendsQuery = useListConnectFriends({
+    query: { enabled: !isOwn, queryKey: getListConnectFriendsQueryKey() },
+  });
+  const requestsQuery = useListConnectFriendRequests({
+    query: { enabled: !isOwn, queryKey: getListConnectFriendRequestsQueryKey() },
+  });
+
+  const sendRequest = useSendConnectFriendRequest();
+  const removeFriendship = useRemoveConnectFriendship();
+  const blockUser = useBlockConnectUser();
+
+  const [menuOpen, setMenuOpen] = useState(false);
 
   if (id === "foodloop-coach") {
     return <CoachProfileCard topPad={topPad} />;
   }
 
-  if (!profile) {
-    return (
-      <View style={[styles.container, { backgroundColor: c.background, paddingTop: topPad }]}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn} hitSlop={8}>
-          <Feather name="chevron-left" size={22} color={c.ink} />
-        </Pressable>
-        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 12 }}>
-          <Feather name="user-x" size={28} color={c.tertiary} />
-          <Text style={{ fontFamily: "Inter_500Medium", fontSize: 14, color: c.tertiary }}>
-            Profil nicht gefunden.
-          </Text>
-        </View>
-      </View>
-    );
-  }
+  const friends = friendsQuery.data?.friends ?? [];
+  const outgoing = requestsQuery.data?.outgoing ?? [];
+  const incoming = requestsQuery.data?.incoming ?? [];
 
-  const handleFollow = () => {
+  const friendSummary = friends.find((u) => u.id === id);
+  const outgoingSummary = outgoing.find((u) => u.id === id);
+  const incomingSummary = incoming.find((u) => u.id === id);
+  const summary = friendSummary ?? outgoingSummary ?? incomingSummary ?? null;
+
+  const isFriend = !!friendSummary;
+  const isPendingOutgoing = !!outgoingSummary;
+
+  // Honest, non-fabricated display data: prefer server (me / friend summary),
+  // then router params, then a graceful minimal fallback derived from the id.
+  const displayName = isOwn
+    ? (me?.name ?? me?.username ?? "Dein Profil")
+    : (summary?.name ?? params.name ?? summary?.username ?? params.username ?? "Nutzer:in");
+  const username = isOwn
+    ? me?.username
+    : (summary?.username ?? params.username);
+  const isVerified = isOwn ? !!me?.isVerified : !!summary?.isVerified;
+  const initial = (displayName || "?").trim().charAt(0).toUpperCase() || "?";
+
+  const handleSendRequest = () => {
     tapFeedback();
-    setFollowing((f) => !f);
+    sendRequest.mutate(
+      { userId: id },
+      {
+        onSuccess: () => {
+          invalidateFriends();
+          showToast({ message: "Anfrage gesendet", icon: "user-plus" });
+        },
+        onError: () => {
+          showToast({ message: "Anfrage fehlgeschlagen", icon: "alert-circle" });
+        },
+      },
+    );
   };
 
-  const handleMessage = () => {
+  const handleRemoveFriendship = () => {
     tapFeedback();
-    router.push("/coach?intent=ask" as never);
+    Alert.alert(
+      "Freundschaft entfernen?",
+      `Möchtest du ${displayName} als Freund:in entfernen?`,
+      [
+        { text: "Abbrechen", style: "cancel" },
+        {
+          text: "Entfernen",
+          style: "destructive",
+          onPress: () => {
+            removeFriendship.mutate(
+              { userId: id },
+              {
+                onSuccess: () => {
+                  invalidateFriends();
+                  showToast({ message: "Freundschaft entfernt", icon: "user-minus" });
+                },
+                onError: () => {
+                  showToast({ message: "Konnte nicht entfernen", icon: "alert-circle" });
+                },
+              },
+            );
+          },
+        },
+      ],
+    );
+  };
+
+  const handleBlock = () => {
+    tapFeedback();
+    setMenuOpen(false);
+    Alert.alert(
+      "Blockieren & melden",
+      `${displayName} blockieren? Ihr seht euch dann nicht mehr im Connect-Feed.`,
+      [
+        { text: "Abbrechen", style: "cancel" },
+        {
+          text: "Blockieren",
+          style: "destructive",
+          onPress: () => {
+            blockUser.mutate(
+              { userId: id },
+              {
+                onSuccess: () => {
+                  invalidateFriends();
+                  showToast({ message: "Blockiert", icon: "slash" });
+                  router.back();
+                },
+                onError: () => {
+                  showToast({ message: "Konnte nicht blockieren", icon: "alert-circle" });
+                },
+              },
+            );
+          },
+        },
+      ],
+    );
   };
 
   return (
@@ -83,16 +165,35 @@ export default function ConnectProfileScreen() {
           { paddingTop: topPad + 8, backgroundColor: c.surface, borderBottomColor: c.border },
         ]}
       >
-        <Pressable onPress={() => router.back()} hitSlop={8}>
+        <Pressable onPress={() => { tapFeedback(); router.back(); }} hitSlop={8}>
           <Feather name="chevron-left" size={22} color={c.ink} />
         </Pressable>
         <Text style={[styles.navTitle, { color: c.ink }]} numberOfLines={1}>
-          @{profile.username}
+          {username ? `@${username}` : displayName}
         </Text>
-        <Pressable hitSlop={8}>
-          <Feather name="more-horizontal" size={22} color={c.ink} />
-        </Pressable>
+        {isOwn ? (
+          <View style={{ width: 22 }} />
+        ) : (
+          <Pressable onPress={() => { tapFeedback(); setMenuOpen((o) => !o); }} hitSlop={8}>
+            <Feather name="more-horizontal" size={22} color={c.ink} />
+          </Pressable>
+        )}
       </View>
+
+      {/* Overflow menu */}
+      {menuOpen && !isOwn ? (
+        <View
+          style={[
+            styles.menu,
+            { top: topPad + 44, backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radius },
+          ]}
+        >
+          <Pressable onPress={handleBlock} style={styles.menuItem} hitSlop={4}>
+            <Feather name="slash" size={15} color={c.ink} />
+            <Text style={[styles.menuItemTxt, { color: c.ink }]}>Melden & blockieren</Text>
+          </Pressable>
+        </View>
+      ) : null}
 
       <ScrollView
         contentContainerStyle={[
@@ -100,118 +201,73 @@ export default function ConnectProfileScreen() {
           { paddingBottom: insets.bottom + 40 },
         ]}
         showsVerticalScrollIndicator={false}
+        onScrollBeginDrag={() => menuOpen && setMenuOpen(false)}
       >
         {/* Profile hero */}
         <View style={[styles.hero, { backgroundColor: c.ink }]}>
           <View style={styles.avatarLarge}>
-            <Text style={styles.avatarLargeTxt}>{profile.initial}</Text>
+            <Text style={styles.avatarLargeTxt}>{initial}</Text>
           </View>
-          <Text style={styles.heroName}>{profile.displayName}</Text>
-          <Text style={styles.heroUsername}>@{profile.username}</Text>
-          <Text style={styles.heroBio}>{profile.bio}</Text>
-
-          {/* Pillar badge */}
-          <View style={styles.pillarBadge}>
-            <Feather name={(PILLAR_ICON[profile.pillar] ?? "activity") as never} size={12} color="rgba(255,255,255,0.9)" />
-            <Text style={styles.pillarBadgeTxt}>{PILLAR_LABEL[profile.pillar] ?? profile.pillar}</Text>
+          <View style={styles.heroNameRow}>
+            <Text style={styles.heroName} numberOfLines={1}>{displayName}</Text>
+            {isVerified ? <VerificationBadge size={16} /> : null}
           </View>
-
-          {/* Stats */}
-          <View style={styles.statsRow}>
-            <StatItem value={profile.postsCount.toString()} label="Beiträge" />
-            <View style={styles.statDivider} />
-            <StatItem value={profile.followersCount.toLocaleString("de-DE")} label="Follower" />
-            <View style={styles.statDivider} />
-            <StatItem value={profile.followingCount.toLocaleString("de-DE")} label="Folge ich" />
-          </View>
+          {username ? <Text style={styles.heroUsername}>@{username}</Text> : null}
 
           {/* Actions */}
-          <View style={styles.heroActions}>
-            <Pressable
-              onPress={handleFollow}
-              style={[
-                styles.followBtn,
-                { backgroundColor: following ? "rgba(255,255,255,0.15)" : "#fff" },
-              ]}
-            >
-              <Text style={[styles.followBtnTxt, { color: following ? "#fff" : "#000" }]}>
-                {following ? "Gefolgt" : "Folgen"}
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={handleMessage}
-              style={[styles.messageBtn, { backgroundColor: "rgba(255,255,255,0.15)" }]}
-            >
-              <Feather name="message-circle" size={16} color="#fff" />
-              <Text style={styles.messageBtnTxt}>Nachricht</Text>
-            </Pressable>
-          </View>
-        </View>
-
-        {/* Health badges */}
-        <View style={{ padding: 20, gap: 14 }}>
-          <Text style={[styles.sectionLabel, { color: c.tertiary }]}>GESUNDHEITS-BADGES</Text>
-          <View style={styles.badgesRow}>
-            {profile.badges.map((badge) => (
-              <View
-                key={badge}
-                style={[styles.badge, { backgroundColor: c.surfaceSunken, borderColor: c.border }]}
+          {isOwn ? (
+            <View style={styles.heroActions}>
+              <Pressable
+                onPress={() => { tapFeedback(); router.push("/connect-settings" as never); }}
+                style={[styles.followBtn, { backgroundColor: "#fff" }]}
               >
-                <Feather name="award" size={12} color={c.ink} />
-                <Text style={[styles.badgeTxt, { color: c.ink }]}>{badge}</Text>
-              </View>
-            ))}
-          </View>
-
-          {/* Streak + goal */}
-          <View style={styles.metaRow}>
-            <View style={[styles.metaCard, { backgroundColor: c.surface, borderColor: c.border }]}>
-              <Feather name="zap" size={16} color={c.ink} />
-              <Text style={[styles.metaValue, { color: c.ink }]}>{profile.streakDays}</Text>
-              <Text style={[styles.metaLabel, { color: c.tertiary }]}>Tage-Serie</Text>
-            </View>
-            <View style={[styles.metaCard, { backgroundColor: c.surface, borderColor: c.border }]}>
-              <Feather name="target" size={16} color={c.ink} />
-              <Text style={[styles.metaGoal, { color: c.ink }]} numberOfLines={1}>{profile.primaryGoal}</Text>
-              <Text style={[styles.metaLabel, { color: c.tertiary }]}>Hauptziel</Text>
-            </View>
-          </View>
-
-          {/* Posts */}
-          <Text style={[styles.sectionLabel, { color: c.tertiary, marginTop: 6 }]}>BEITRÄGE</Text>
-          {userPosts.length === 0 ? (
-            <View
-              style={[
-                styles.emptyPosts,
-                { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg },
-              ]}
-            >
-              <Feather name="grid" size={22} color={c.tertiary} />
-              <Text style={[styles.emptyPostsTxt, { color: c.tertiary }]}>
-                Noch keine Beiträge.
-              </Text>
+                <Text style={[styles.followBtnTxt, { color: "#000" }]}>Einstellungen</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => { tapFeedback(); router.push("/connect-verification" as never); }}
+                style={[styles.messageBtn, { backgroundColor: "rgba(255,255,255,0.15)" }]}
+              >
+                <Feather name="award" size={16} color="#fff" />
+                <Text style={styles.messageBtnTxt}>Verifizierung</Text>
+              </Pressable>
             </View>
           ) : (
-            <View style={styles.postsGrid}>
-              {userPosts.map((p) => (
-                <View
-                  key={p.id}
-                  style={[
-                    styles.postGridTile,
-                    { backgroundColor: c.surfaceSunken, borderRadius: c.radiusSm },
-                  ]}
+            <View style={styles.heroActions}>
+              {isFriend ? (
+                <Pressable
+                  onPress={handleRemoveFriendship}
+                  style={[styles.followBtn, { backgroundColor: "rgba(255,255,255,0.15)" }]}
                 >
-                  <Feather name="activity" size={18} color={c.secondary} />
-                  <Text style={[styles.postGridType, { color: c.secondary }]} numberOfLines={1}>
-                    {p.type}
-                  </Text>
-                  <Text style={[styles.postGridTime, { color: c.tertiary }]} numberOfLines={1}>
-                    {p.timeAgo}
-                  </Text>
-                </View>
-              ))}
+                  <Feather name="check" size={16} color="#fff" />
+                  <Text style={[styles.followBtnTxt, { color: "#fff", marginLeft: 6 }]}>Freunde</Text>
+                </Pressable>
+              ) : isPendingOutgoing ? (
+                <Pressable
+                  disabled
+                  style={[styles.followBtn, { backgroundColor: "rgba(255,255,255,0.1)" }]}
+                >
+                  <Text style={[styles.followBtnTxt, { color: "rgba(255,255,255,0.7)" }]}>Angefragt</Text>
+                </Pressable>
+              ) : (
+                <Pressable
+                  onPress={handleSendRequest}
+                  style={[styles.followBtn, { backgroundColor: "#fff" }]}
+                >
+                  <Text style={[styles.followBtnTxt, { color: "#000" }]}>Als Freund:in anfragen</Text>
+                </Pressable>
+              )}
             </View>
           )}
+        </View>
+
+        {/* Body */}
+        <View style={{ padding: 20, gap: 14 }}>
+          <EmptyState
+            icon="grid"
+            title="Beiträge erscheinen im Connect-Feed"
+            message="Geteilte Momente und Fortschritte sind im Feed sichtbar — hier zeigen wir keine öffentlichen Zahlen."
+            compact
+          />
 
           {/* Privacy note */}
           <View style={[styles.privacyNote, { backgroundColor: c.surfaceSunken, borderRadius: c.radiusSm }]}>
@@ -369,7 +425,25 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   avatarLargeTxt: { fontFamily: "Inter_700Bold", fontSize: 32, color: "#fff" },
+  heroNameRow: { flexDirection: "row", alignItems: "center", gap: 6, maxWidth: "100%" },
   heroName: { fontFamily: "Inter_700Bold", fontSize: 22, color: "#fff", letterSpacing: -0.3 },
+  menu: {
+    position: "absolute",
+    right: 12,
+    zIndex: 50,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 4,
+    minWidth: 190,
+    ...shadow.lg,
+  },
+  menuItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 11,
+    paddingHorizontal: 14,
+  },
+  menuItemTxt: { fontFamily: "Inter_500Medium", fontSize: 14 },
   heroUsername: { fontFamily: "Inter_400Regular", fontSize: 14, color: "rgba(255,255,255,0.65)" },
   heroBio: { fontFamily: "Inter_400Regular", fontSize: 13.5, color: "rgba(255,255,255,0.8)", textAlign: "center", lineHeight: 20, marginTop: 4 },
   pillarBadge: { flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: "rgba(255,255,255,0.12)", paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999, marginTop: 6 },

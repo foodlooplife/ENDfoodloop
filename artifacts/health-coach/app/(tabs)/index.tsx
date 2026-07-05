@@ -103,7 +103,7 @@ const QUICK_LOOP_ACTIONS: QuickAction[] = [
   { id: "water", icon: "droplet", label: "Wasser", route: "/pillar/fuel?tab=track" },
   { id: "weight", icon: "bar-chart-2", label: "Gewicht", route: "/pillar/fuel?tab=track" },
   { id: "supps", icon: "plus-circle", label: "Supplement", route: "/pillar/fuel?tab=library" },
-  { id: "community", icon: "users", label: "Community", route: "/(tabs)/discover" },
+  { id: "community", icon: "users", label: "Connect", route: "/connect" },
   { id: "goals", icon: "target", label: "Ziele", route: "/profile" },
 ];
 
@@ -1082,6 +1082,28 @@ export default function HomeScreen() {
             </Pressable>
           );
         })()}
+
+        {/* ── Connect Card — pushed community layer (not a bottom tab) ── */}
+        <Pressable
+          onPress={() => navigate("/connect" as any)}
+          onPressIn={tapFeedback}
+          accessibilityRole="button"
+          accessibilityLabel="Connect öffnen"
+          style={({ pressed }) => [s.card, { backgroundColor: c.surface, borderColor: c.border }, pressed && { opacity: 0.8 }]}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 10 }}>
+            <Feather name="users" size={14} color={c.secondary} />
+            <Text style={[s.cardEyebrow, { color: c.tertiary }]}>CONNECT</Text>
+            <View style={{ flex: 1 }} />
+            <Feather name="chevron-right" size={13} color={c.tertiary} />
+          </View>
+          <Text style={{ fontFamily: "Inter_700Bold", fontSize: 15.5, color: c.ink, letterSpacing: -0.2 }}>
+            Deine Gesundheits-Community
+          </Text>
+          <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary, marginTop: 5, lineHeight: 19 }} numberOfLines={2}>
+            Teile Fortschritte mit Freunden, folge verifizierten Creatorn — privat und ohne öffentliche Zahlen.
+          </Text>
+        </Pressable>
 
         {/* ── Coach Card (with reward points mini-line) ── */}
         <Pressable
