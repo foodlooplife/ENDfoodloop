@@ -46,6 +46,7 @@ import { RunMapView } from "@/components/RunMapView";
 
 import { useColors } from "@/hooks/useColors";
 import { useFoodLoop } from "@/context/FoodLoopContext";
+import { useConnectStoreContext } from "@/context/ConnectStoreContext";
 import {
   fmtClock,
   fmtPace,
@@ -65,6 +66,7 @@ import type {
   RunHRZoneDistribution,
   RunKind,
   RunSplit,
+  UserConnectPost,
 } from "@/lib/types";
 
 // ── helpers ──────────────────────────────────────────────────────────────────
@@ -97,7 +99,8 @@ export default function ActiveRunScreen() {
   const { type } = useLocalSearchParams<{ type?: string }>();
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const { today, history, score, addRunActivity, logRunSession, profile, createPost } = useFoodLoop();
+  const { today, history, score, addRunActivity, logRunSession, profile } = useFoodLoop();
+  const store = useConnectStoreContext();
 
   const [phase, setPhase] = useState<Phase>("start");
   const [selectedKind, setSelectedKind] = useState<RunKind>(
@@ -137,13 +140,31 @@ export default function ActiveRunScreen() {
     [addRunActivity, logRunSession],
   );
 
+  // Note: CreatePostSheet already closes itself (onClose → setShowShare(false)
+  // + router.back()) right after invoking this callback, so this handler only
+  // owns the store write — it must not duplicate navigation/closing.
   const handleSharePost = useCallback(
-    (_post: ConnectPost) => {
-      setShowShare(false);
+    async (post: ConnectPost) => {
+      if (post.type === "partner_post" || post.type === "event") {
+        store.addUserPost(post);
+      } else {
+        const p = post as UserConnectPost;
+        await store.createPost(
+          {
+            type: p.type,
+            caption: p.caption,
+            stats: p.stats,
+            privacy: p.privacy,
+            pillar: p.pillar,
+            authorName: p.authorName,
+            authorUsername: p.authorUsername,
+          },
+          p,
+        );
+      }
       showToast({ message: "Im Connect geteilt ✓", icon: "check-circle" });
-      router.back();
     },
-    [],
+    [store],
   );
 
   const displayName = profile?.displayName ?? "Anna";
