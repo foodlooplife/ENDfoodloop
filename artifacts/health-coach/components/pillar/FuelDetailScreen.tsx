@@ -1681,6 +1681,7 @@ function FuelVerlaufTab({
   fuelIntakes: FuelIntake[];
 }) {
   const c = useColors();
+  const { removeUserSupplement, restoreUserSupplement } = useFoodLoop();
   const rows = [...series].reverse();
 
   // Per-supplement intake ratio over the last 28 days — which individual
@@ -1690,6 +1691,33 @@ function FuelVerlaufTab({
     () => perSupplementAdherence(userSupplements, fuelIntakes, history),
     [userSupplements, fuelIntakes, history],
   );
+
+  // Chronically-skipped stack item: rows are sorted worst-first, so the first
+  // one is the least-adhered supplement. Only surface the retire affordance
+  // when adherence is genuinely low (≤ 50 %) AND the item still exists in the
+  // editable stack (so we can reuse the exact remove/tombstone + undo flow).
+  const retireTarget = useMemo(() => {
+    const worst = supplementRows[0];
+    if (!worst || worst.pct > 50) return null;
+    const index = userSupplements.findIndex((s) => s.id === worst.id);
+    if (index === -1) return null;
+    return { row: worst, supplement: userSupplements[index], index };
+  }, [supplementRows, userSupplements]);
+
+  const retireSkipped = useCallback(() => {
+    if (!retireTarget) return;
+    tapFeedback();
+    const { supplement, index } = retireTarget;
+    removeUserSupplement(supplement.id);
+    // Undo restores the EXACT same entry (same id) at its original position;
+    // restore is idempotent, so a double-tap on "Rückgängig" can't duplicate
+    // it. Mirrors the Supplement-Protokoll remove flow in SupplementTracker.
+    showToast({
+      message: `${supplement.name} entfernt`,
+      icon: "trash-2",
+      action: { label: "Rückgängig", onPress: () => restoreUserSupplement(supplement, index) },
+    });
+  }, [retireTarget, removeUserSupplement, restoreUserSupplement]);
 
   // Supplement adherence over the last 28 days. `history` ends WITH today
   // (history contract) — no re-append, purely existing DayMetrics data.
@@ -1783,6 +1811,33 @@ function FuelVerlaufTab({
                 valueText: `${s.pct} %`,
               }))}
             />
+            {retireTarget ? (
+              <View
+                style={{
+                  marginTop: 16,
+                  paddingTop: 14,
+                  borderTopWidth: StyleSheet.hairlineWidth,
+                  borderTopColor: c.border,
+                }}
+              >
+                <Text style={[fuelStyles.paneSub, { color: c.secondary, marginTop: 0 }]}>
+                  <Text style={{ fontFamily: "Inter_600SemiBold", color: c.ink }}>
+                    {retireTarget.supplement.name}
+                  </Text>{" "}
+                  wird oft übersprungen (nur {retireTarget.row.pct} %). Aus dem Stack entfernen?
+                </Text>
+                <Pressable
+                  onPress={retireSkipped}
+                  style={({ pressed }) => [
+                    fuelStyles.ghostBtn,
+                    { borderColor: c.border, opacity: pressed ? 0.7 : 1 },
+                  ]}
+                >
+                  <Feather name="trash-2" size={15} color={c.ink} />
+                  <Text style={[fuelStyles.ghostBtnText, { color: c.ink }]}>Entfernen</Text>
+                </Pressable>
+              </View>
+            ) : null}
           </View>
         </StaggerIn>
       )}
