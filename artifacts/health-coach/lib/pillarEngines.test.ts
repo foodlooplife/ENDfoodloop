@@ -560,6 +560,9 @@ function mkScore(recoverScore: number): ScoreResult {
     key,
     score,
     metrics: [],
+    confidence: 0.9,
+    dataIncomplete: false,
+    weight: 0.25,
   });
   return {
     date: "2026-06-28",
@@ -573,6 +576,19 @@ function mkScore(recoverScore: number): ScoreResult {
       mind: pillar("mind", 70),
     },
     drivers: [],
+    topDriver: null,
+    topBlocker: null,
+    bestNextAction: "Heute stabil halten, keine Anpassung nötig.",
+    safety: {
+      biologicalScoreCapped: false,
+      cappedAt: null,
+      recoverMovePenaltyApplied: 0,
+      moveIntenseBlocked: false,
+      moveCapZone: null,
+      recoverPriorityBoost: false,
+      notes: [],
+    },
+    crossPillarSignals: [],
   };
 }
 

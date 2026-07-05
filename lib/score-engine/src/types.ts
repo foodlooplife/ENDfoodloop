@@ -75,9 +75,61 @@ export interface PillarResult {
   key: PillarKey;
   score: number; // 0-100
   metrics: MetricBreakdown[];
+  /**
+   * Data-quality confidence for this pillar alone (0-1): completeness of the
+   * required raw signals × source reliability × baseline stability (history
+   * length). Below 0.4 the pillar is flagged `dataIncomplete` and its weight
+   * in the total is halved (see `dynamicPillarWeights`).
+   */
+  confidence: number;
+  /** True when `confidence < 0.4` — surface "Datenlage unvollständig" in UI. */
+  dataIncomplete: boolean;
+  /** Effective share (0-1) this pillar actually contributed to `total`, after
+   * confidence-based dynamic reweighting. Sums to 1 across all four pillars. */
+  weight: number;
 }
 
 export type ScoreCategory = "Low" | "Caution" | "Balanced" | "Strong" | "Peak";
+
+/**
+ * Result of the Kap. 9 safety layer: hard caps/penalties applied on top of
+ * the weighted pillar sum, plus flags consumed by the recommendation
+ * guardrails (Kap. 11.3) so unsafe intensity/diet suggestions never surface.
+ */
+export interface ScoreSafetyInfo {
+  /** Recover < 35 caps the total Biological Score at 70. */
+  biologicalScoreCapped: boolean;
+  cappedAt: number | null;
+  /** Recover < 45 + high Move load (ACWR > 1.3): 5-15pt penalty applied. */
+  recoverMovePenaltyApplied: number;
+  /** Blocks/downgrades high-intensity Move recommendations. */
+  moveIntenseBlocked: boolean;
+  /** When set, Move recommendations must stay within Zone 1/2. */
+  moveCapZone: "zone1_2" | null;
+  /** 7-day sleep debt > 5h: raises Recover's urgency in the recommendation ranking. */
+  recoverPriorityBoost: boolean;
+  /** Human-readable audit trail of which safety rules fired. */
+  notes: string[];
+}
+
+/**
+ * One entry of the cross-pillar rulebook (Kap. 10): a named
+ * Beobachtung -> Hypothese -> Effekt -> Empfehlung chain linking signals
+ * across pillars that no single-pillar engine would otherwise surface.
+ */
+export interface CrossPillarSignal {
+  id: string;
+  /** Beobachtung: the factual, data-grounded observation. */
+  observation: string;
+  /** Hypothese: the plausible (non-diagnostic) explanation. */
+  hypothesis: string;
+  /** Pillars this signal's effect/recommendation is scoped to. */
+  pillarsAffected: PillarKey[];
+  /** Effekt: what this implies for planning/scoring. */
+  effect: string;
+  /** Empfehlung: the concrete next step. */
+  recommendation: string;
+}
 
 export interface ScoreResult {
   date: string;
@@ -86,6 +138,15 @@ export interface ScoreResult {
   confidence: number; // 0-1
   pillars: Record<PillarKey, PillarResult>;
   drivers: ScoreDriver[];
+  /** Single strongest positive driver, or null if none qualify. */
+  topDriver: ScoreDriver | null;
+  /** Single strongest negative driver, or null if none qualify. */
+  topBlocker: ScoreDriver | null;
+  /** One concrete, concise next action derived from topBlocker (or a
+   * maintenance nudge when nothing is blocking). Always non-empty. */
+  bestNextAction: string;
+  safety: ScoreSafetyInfo;
+  crossPillarSignals: CrossPillarSignal[];
 }
 
 export interface PlanAction {
@@ -106,13 +167,61 @@ export type RecommendationType =
   | "connect"
   | "rehab";
 
+/**
+ * Kap. 11.2 recommendation kinds — the "shape" of the intervention, distinct
+ * from `type` (which pillar/surface it belongs to).
+ */
+export type RecommendationKind =
+  | "daily_action"
+  | "plan_adjustment"
+  | "recovery_protocol"
+  | "fuel_protocol"
+  | "mind_protocol"
+  | "education_bite"
+  | "community_accountability"
+  | "medical_referral";
+
+export type RecommendationEffort = "gering" | "mittel" | "hoch";
+
+/** Kap. 11 recommendation-utility factors, kept for transparency/debugging. */
+export interface RecommendationUtility {
+  impact: number; // 0-1, magnitude of the underlying driver
+  urgency: number; // 0-1, how time-sensitive acting on it is
+  feasibility: number; // 0-1, how realistic it is to do today
+  safety: number; // 0-1, 0 = guardrail-blocked
+  confidence: number; // 0-1, data confidence backing the suggestion
+  preferenceFit: number; // 0-1, fit with known user preferences/goals
+  friction: number; // 0-1, subtracted — cost/effort of following through
+  /** impact*urgency*feasibility*safety*confidence*preferenceFit - friction */
+  score: number;
+}
+
 export interface Recommendation {
   id: string;
   type: RecommendationType;
+  /** Kap. 11.2 category of intervention. */
+  kind: RecommendationKind;
   title: string;
   reason: string;
   action: string;
   pillar: PillarKey;
   confidence: number;
+  /** Kept for backward compatibility with DB persistence; equals `utility.score`. */
   priority: number;
+  // ---- Kap 11.1 full action-card fields ----
+  /** "Warum jetzt" — why this matters today specifically. */
+  whyNow: string;
+  /** "Was genau" — the concrete instruction. */
+  whatExactly: string;
+  /** "Aufwand" — effort tier. */
+  effort: RecommendationEffort;
+  /** "Erwarteter Effekt" — what changes if followed. */
+  expectedEffect: string;
+  /** "Feedback-Optionen" — quick-reply options the user can give back. */
+  feedbackOptions: string[];
+  /** "Datenkonfidenz" — data confidence backing this specific suggestion (0-1). */
+  dataConfidence: number;
+  utility: RecommendationUtility;
+  /** Required disclaimer text whenever the suggestion touches supplements. */
+  supplementDisclaimer?: string;
 }

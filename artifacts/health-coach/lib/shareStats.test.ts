@@ -184,7 +184,14 @@ function makeScoreResult(
     mind: 58.6,
     ...pillarScores,
   };
-  const pillar = (key: PillarKey) => ({ key, score: scores[key], metrics: [] });
+  const pillar = (key: PillarKey) => ({
+    key,
+    score: scores[key],
+    metrics: [],
+    confidence: 0.9,
+    dataIncomplete: false,
+    weight: 0.25,
+  });
   return {
     date: "2026-07-02",
     total,
@@ -197,6 +204,19 @@ function makeScoreResult(
       mind: pillar("mind"),
     },
     drivers: [],
+    topDriver: null,
+    topBlocker: null,
+    bestNextAction: "Heute stabil halten, keine Anpassung nötig.",
+    safety: {
+      biologicalScoreCapped: false,
+      cappedAt: null,
+      recoverMovePenaltyApplied: 0,
+      moveIntenseBlocked: false,
+      moveCapZone: null,
+      recoverPriorityBoost: false,
+      notes: [],
+    },
+    crossPillarSignals: [],
   };
 }
 

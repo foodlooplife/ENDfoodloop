@@ -63,7 +63,7 @@ const PRODUCT_QUESTION = "Welches Produkt empfiehlst du mir?";
 // ---------- fixtures ----------
 
 function mkPillar(key: PillarKey, score: number): PillarResult {
-  return { key, score, metrics: [] };
+  return { key, score, metrics: [], confidence: 0.9, dataIncomplete: false, weight: 0.25 };
 }
 
 /** A score where every pillar is weak (so products are eligible) unless overridden. */
@@ -84,6 +84,19 @@ function mkScore(over: {
       mind: mkPillar("mind", p.mind),
     },
     drivers: [],
+    topDriver: null,
+    topBlocker: null,
+    bestNextAction: "Heute stabil halten, keine Anpassung nötig.",
+    safety: {
+      biologicalScoreCapped: false,
+      cappedAt: null,
+      recoverMovePenaltyApplied: 0,
+      moveIntenseBlocked: false,
+      moveCapZone: null,
+      recoverPriorityBoost: false,
+      notes: [],
+    },
+    crossPillarSignals: [],
   };
 }
 
@@ -1252,7 +1265,7 @@ function mkScoreWithPillarMetrics(
   metrics: import("./types").MetricBreakdown[],
 ): ScoreResult {
   const s = mkScore({ pillars: { recover: 70, move: 70, fuel: 70, mind: 70 } });
-  s.pillars[pillar] = { key: pillar, score: 45, metrics };
+  s.pillars[pillar] = { key: pillar, score: 45, metrics, confidence: 0.9, dataIncomplete: false, weight: 0.25 };
   return s;
 }
 

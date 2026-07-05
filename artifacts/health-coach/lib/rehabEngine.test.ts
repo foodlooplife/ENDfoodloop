@@ -14,7 +14,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import type { RehabCase, RehabEntry } from "./types";
+import type { RehabCase, RehabEntry, Recommendation, PillarKey } from "./types";
 import {
   weeksSince,
   currentPhase,
@@ -28,6 +28,40 @@ import {
 } from "./rehabEngine";
 
 // ---------- fixtures ----------
+
+function mkRec(over: {
+  id: string;
+  type: "move" | "fuel" | "recover" | "mind" | "rehab";
+  pillar: PillarKey;
+}): Recommendation {
+  return {
+    id: over.id,
+    type: over.type,
+    kind: "daily_action",
+    title: "",
+    reason: "",
+    action: "",
+    pillar: over.pillar,
+    confidence: 1,
+    priority: 1,
+    whyNow: "",
+    whatExactly: "",
+    effort: "gering",
+    expectedEffect: "",
+    feedbackOptions: [],
+    dataConfidence: 1,
+    utility: {
+      impact: 0.5,
+      urgency: 0.5,
+      feasibility: 0.5,
+      safety: 1,
+      confidence: 1,
+      preferenceFit: 0.5,
+      friction: 0,
+      score: 1,
+    },
+  };
+}
 
 function mkCase(over: Partial<RehabCase> = {}): RehabCase {
   return {
@@ -211,8 +245,8 @@ test("a pain jump versus prior days triggers an overload warning", () => {
 
 test("cautious rehab state removes high-intensity move recs and pins rehab on top", () => {
   const recs = [
-    { id: "m", type: "move" as const, title: "", reason: "", action: "", pillar: "move" as const, confidence: 1, priority: 1 },
-    { id: "f", type: "fuel" as const, title: "", reason: "", action: "", pillar: "fuel" as const, confidence: 1, priority: 1 },
+    mkRec({ id: "m", type: "move", pillar: "move" }),
+    mkRec({ id: "f", type: "fuel", pillar: "fuel" }),
   ];
   const rec = rehabDailyRecommendation({ caseType: "acl", entry: mkEntry({ pain: 5 }), recoverScore: 80 });
   const out = applyRehabToRecommendations(recs, mkCase(), rec);
@@ -223,7 +257,7 @@ test("cautious rehab state removes high-intensity move recs and pins rehab on to
 
 test("inactive case leaves recommendations untouched", () => {
   const recs = [
-    { id: "m", type: "move" as const, title: "", reason: "", action: "", pillar: "move" as const, confidence: 1, priority: 1 },
+    mkRec({ id: "m", type: "move", pillar: "move" }),
   ];
   const rec = rehabDailyRecommendation({ caseType: "acl", entry: mkEntry(), recoverScore: 80 });
   const out = applyRehabToRecommendations(recs, mkCase({ active: false }), rec);

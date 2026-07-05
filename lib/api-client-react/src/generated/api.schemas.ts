@@ -782,6 +782,66 @@ export interface CoachTextResponse {
   fallback?: boolean;
 }
 
+/**
+ * Kap. 11.2 category of intervention (the "shape" of the action, distinct from its pillar).
+ */
+export type RecommendationKind = typeof RecommendationKind[keyof typeof RecommendationKind];
+
+
+export const RecommendationKind = {
+  daily_action: 'daily_action',
+  plan_adjustment: 'plan_adjustment',
+  recovery_protocol: 'recovery_protocol',
+  fuel_protocol: 'fuel_protocol',
+  mind_protocol: 'mind_protocol',
+  education_bite: 'education_bite',
+  community_accountability: 'community_accountability',
+  medical_referral: 'medical_referral',
+} as const;
+
+export type RecommendationEffort = typeof RecommendationEffort[keyof typeof RecommendationEffort];
+
+
+export const RecommendationEffort = {
+  gering: 'gering',
+  mittel: 'mittel',
+  hoch: 'hoch',
+} as const;
+
+/**
+ * Kap. 11 recommendation-utility factors, kept for transparency/debugging.
+ */
+export interface RecommendationUtility {
+  impact: number;
+  urgency: number;
+  feasibility: number;
+  safety: number;
+  confidence: number;
+  preferenceFit: number;
+  friction: number;
+  score: number;
+}
+
+/**
+ * Kap. 11.1 full action-card fields, persisted as the recommendation's input_metrics_json blob.
+ */
+export interface RecommendationDetails {
+  type?: string;
+  kind?: RecommendationKind;
+  pillar?: Pillar;
+  action?: string;
+  engineId?: string;
+  confidence?: number;
+  whyNow?: string;
+  whatExactly?: string;
+  effort?: RecommendationEffort;
+  expectedEffect?: string;
+  feedbackOptions?: string[];
+  dataConfidence?: number;
+  utility?: RecommendationUtility;
+  supplementDisclaimer?: string | null;
+}
+
 export interface Recommendation {
   id: string;
   userId: string;
@@ -790,6 +850,7 @@ export interface Recommendation {
   priority?: number | null;
   recommendationText: string;
   reason?: string | null;
+  inputMetricsJson?: RecommendationDetails | null;
   completed: boolean;
   createdAt: string;
 }
@@ -1173,6 +1234,8 @@ export interface ScorePillarBreakdown {
   label: string;
   score: number;
   weight: number;
+  confidence: number;
+  dataIncomplete: boolean;
 }
 
 export type ScoreDriverDtoDirection = typeof ScoreDriverDtoDirection[keyof typeof ScoreDriverDtoDirection];
@@ -1193,6 +1256,26 @@ export interface ScoreDriverDto {
   recommendedAction?: string | null;
 }
 
+export type ScoreSafetyInfoMoveCapZone = typeof ScoreSafetyInfoMoveCapZone[keyof typeof ScoreSafetyInfoMoveCapZone] | null;
+
+
+export const ScoreSafetyInfoMoveCapZone = {
+  zone1_2: 'zone1_2',
+} as const;
+
+/**
+ * Kap. 9 safety layer audit info — hard caps/penalties applied on top of the weighted pillar sum.
+ */
+export interface ScoreSafetyInfo {
+  biologicalScoreCapped: boolean;
+  cappedAt: number | null;
+  recoverMovePenaltyApplied: number;
+  moveIntenseBlocked: boolean;
+  moveCapZone: ScoreSafetyInfoMoveCapZone;
+  recoverPriorityBoost: boolean;
+  notes: string[];
+}
+
 export interface ScoreExplanation {
   date: string;
   total: number;
@@ -1202,6 +1285,10 @@ export interface ScoreExplanation {
   confidence: number;
   pillars: ScorePillarBreakdown[];
   drivers: ScoreDriverDto[];
+  topDriver?: ScoreDriverDto | null;
+  topBlocker?: ScoreDriverDto | null;
+  bestNextAction: string;
+  safety: ScoreSafetyInfo;
 }
 
 /**

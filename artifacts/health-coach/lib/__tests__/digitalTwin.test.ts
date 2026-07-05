@@ -20,7 +20,7 @@ import type { PillarKey } from "../types";
 // ─────────────────────────────────────────────────────────────────────────────
 
 function makePillar(key: PillarKey, score: number): PillarResult {
-  return { key, score, metrics: [] };
+  return { key, score, metrics: [], confidence: 0.9, dataIncomplete: false, weight: 0.25 };
 }
 
 /**
@@ -51,6 +51,19 @@ function makeScore(opts: {
       mind: makePillar("mind", mi),
     },
     drivers: [],
+    topDriver: null,
+    topBlocker: null,
+    bestNextAction: "Heute stabil halten, keine Anpassung nötig.",
+    safety: {
+      biologicalScoreCapped: false,
+      cappedAt: null,
+      recoverMovePenaltyApplied: 0,
+      moveIntenseBlocked: false,
+      moveCapZone: null,
+      recoverPriorityBoost: false,
+      notes: [],
+    },
+    crossPillarSignals: [],
   };
 }
 

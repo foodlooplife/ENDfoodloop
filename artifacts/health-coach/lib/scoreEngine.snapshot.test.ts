@@ -101,16 +101,16 @@ test("computeScore snapshot: canonical day + uniform 28-day history", () => {
   assert.equal(result.pillars.mind.score, 74, "mind pillar score");
 
   // ---- total ----
-  //   66×0.35 + 79×0.25 + 93×0.25 + 74×0.15
-  //   = 23.1 + 19.75 + 23.25 + 11.1 = 77.2 → Math.round → 77
-  assert.equal(result.total, 77, "total Biological Score");
+  //   66×0.30 + 79×0.25 + 93×0.25 + 74×0.20
+  //   = 19.8 + 19.75 + 23.25 + 14.8 = 77.6 → Math.round → 78
+  assert.equal(result.total, 78, "total Biological Score");
 
   // ---- category ----
-  assert.equal(result.category, "Strong", "category for score 77");
+  assert.equal(result.category, "Strong", "category for score 78");
 
   // ---- top driver ----
-  // sleep_duration impact = round((92.8-50)*0.20*0.35*4, 1) = round(11.984, 1) = 12.0
-  // (all other positive impacts are ≤ 10.0)
+  // sleep_duration impact = round((92.8-50)*0.20*0.30*4, 1) = round(10.272, 1) = 10.3
+  // (all other positive impacts are lower)
   assert.ok(result.drivers.length > 0, "must have at least one driver");
   assert.equal(result.drivers[0].metricKey, "sleep_duration", "top driver is sleep_duration");
   assert.equal(result.drivers[0].direction, "positive", "top driver is positive");
@@ -151,14 +151,14 @@ test("no metric weight is negative", () => {
   }
 });
 
-test("pillar weights (recover 35, move 25, fuel 25, mind 15) sum to 1.0", () => {
+test("pillar weights (recover 30, move 25, fuel 25, mind 20) sum to 1.0", () => {
   // Verify via the total: if we fix all pillar scores and back-calculate the
   // implied weights they must sum to 1.0 and match the documented values.
   const EXPECTED: Record<string, number> = {
-    recover: 0.35,
+    recover: 0.3,
     move: 0.25,
     fuel: 0.25,
-    mind: 0.15,
+    mind: 0.2,
   };
   const sum = Object.values(EXPECTED).reduce((s, w) => s + w, 0);
   assert.ok(Math.abs(sum - 1.0) < 0.001, `pillar weights sum to ${sum}`);

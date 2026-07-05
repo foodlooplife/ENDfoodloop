@@ -25,8 +25,18 @@ import type { WidgetSnapshot } from "./widgetSnapshot";
 import type { ScoreResult, PillarResult, ScoreDriver, PillarKey } from "./types";
 
 function pillar(key: PillarKey, score: number): PillarResult {
-  return { key, score, metrics: [] };
+  return { key, score, metrics: [], confidence: 0.9, dataIncomplete: false, weight: 0.25 };
 }
+
+const DEFAULT_SAFETY = {
+  biologicalScoreCapped: false,
+  cappedAt: null,
+  recoverMovePenaltyApplied: 0,
+  moveIntenseBlocked: false,
+  moveCapZone: null,
+  recoverPriorityBoost: false,
+  notes: [],
+};
 
 function driver(
   pillarKey: PillarKey,
@@ -62,6 +72,11 @@ function makeScore(
       mind: pillar("mind", ps.mind ?? 74),
     },
     drivers: overrides.drivers ?? [],
+    topDriver: null,
+    topBlocker: null,
+    bestNextAction: "Heute stabil halten, keine Anpassung nötig.",
+    safety: DEFAULT_SAFETY,
+    crossPillarSignals: [],
     ...Object.fromEntries(
       Object.entries(overrides).filter(
         ([k]) => !["pillarScores", "pillars", "drivers"].includes(k),

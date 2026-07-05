@@ -630,12 +630,29 @@ export function rehabRecommendation(
   return {
     id: "rec_rehab",
     type: "rehab",
+    kind: "recovery_protocol",
     title: `Reha-Modus: ${rec.headline}`,
     reason: rec.rationale,
     action: "Reha öffnen",
     pillar: cautious ? "recover" : "move",
     confidence: 0.9,
     priority: 1.5,
+    whyNow: rec.rationale,
+    whatExactly: rec.headline,
+    effort: cautious ? "gering" : "mittel",
+    expectedEffect: "Passt dein Training an den aktuellen Reha-Status an, ohne die Heilung zu gefährden.",
+    feedbackOptions: ["Hilfreich", "Nicht jetzt", "Nicht hilfreich"],
+    dataConfidence: 0.9,
+    utility: {
+      impact: 0.9,
+      urgency: 0.9,
+      feasibility: 0.9,
+      safety: 1,
+      confidence: 0.9,
+      preferenceFit: 1,
+      friction: 0.1,
+      score: 1.5,
+    },
   };
 }
 

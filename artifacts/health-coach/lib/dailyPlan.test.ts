@@ -169,6 +169,9 @@ function mkServerScore(over: Partial<ServerScore> = {}): ServerScore {
     ],
     trend: [{ date: "2026-06-28", total: 71 }],
     recommendations: [],
+    topDriver: null,
+    topBlocker: null,
+    bestNextAction: "Heute stabil halten, keine Anpassung nötig.",
     ...over,
   };
 }

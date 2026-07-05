@@ -1249,6 +1249,31 @@ export const ExportPrivacyDataResponse = zod.union([zod.object({
   "priority": zod.number().nullish(),
   "recommendationText": zod.string(),
   "reason": zod.string().nullish(),
+  "inputMetricsJson": zod.object({
+  "type": zod.string().optional(),
+  "kind": zod.enum(['daily_action', 'plan_adjustment', 'recovery_protocol', 'fuel_protocol', 'mind_protocol', 'education_bite', 'community_accountability', 'medical_referral']).optional().describe('Kap. 11.2 category of intervention (the \"shape\" of the action, distinct from its pillar).'),
+  "pillar": zod.enum(['recover', 'move', 'fuel', 'mind']).optional(),
+  "action": zod.string().optional(),
+  "engineId": zod.string().optional(),
+  "confidence": zod.number().optional(),
+  "whyNow": zod.string().optional(),
+  "whatExactly": zod.string().optional(),
+  "effort": zod.enum(['gering', 'mittel', 'hoch']).optional(),
+  "expectedEffect": zod.string().optional(),
+  "feedbackOptions": zod.array(zod.string()).optional(),
+  "dataConfidence": zod.number().optional(),
+  "utility": zod.object({
+  "impact": zod.number(),
+  "urgency": zod.number(),
+  "feasibility": zod.number(),
+  "safety": zod.number(),
+  "confidence": zod.number(),
+  "preferenceFit": zod.number(),
+  "friction": zod.number(),
+  "score": zod.number()
+}).optional().describe('Kap. 11 recommendation-utility factors, kept for transparency\/debugging.'),
+  "supplementDisclaimer": zod.string().nullish()
+}).describe('Kap. 11.1 full action-card fields, persisted as the recommendation\'s input_metrics_json blob.').nullish(),
   "completed": zod.boolean(),
   "createdAt": zod.coerce.date()
 })).optional(),
@@ -1610,7 +1635,9 @@ export const GetScoreExplanationResponse = zod.object({
   "key": zod.enum(['recover', 'move', 'fuel', 'mind']),
   "label": zod.string(),
   "score": zod.number(),
-  "weight": zod.number()
+  "weight": zod.number(),
+  "confidence": zod.number(),
+  "dataIncomplete": zod.boolean()
 })),
   "drivers": zod.array(zod.object({
   "direction": zod.enum(['positive', 'negative']),
@@ -1620,7 +1647,35 @@ export const GetScoreExplanationResponse = zod.object({
   "title": zod.string(),
   "explanation": zod.string(),
   "recommendedAction": zod.string().nullish()
-}))
+})),
+  "topDriver": zod.object({
+  "direction": zod.enum(['positive', 'negative']),
+  "pillar": zod.enum(['recover', 'move', 'fuel', 'mind']),
+  "metricKey": zod.string(),
+  "impact": zod.number(),
+  "title": zod.string(),
+  "explanation": zod.string(),
+  "recommendedAction": zod.string().nullish()
+}).nullish(),
+  "topBlocker": zod.object({
+  "direction": zod.enum(['positive', 'negative']),
+  "pillar": zod.enum(['recover', 'move', 'fuel', 'mind']),
+  "metricKey": zod.string(),
+  "impact": zod.number(),
+  "title": zod.string(),
+  "explanation": zod.string(),
+  "recommendedAction": zod.string().nullish()
+}).nullish(),
+  "bestNextAction": zod.string(),
+  "safety": zod.object({
+  "biologicalScoreCapped": zod.boolean(),
+  "cappedAt": zod.number().nullable(),
+  "recoverMovePenaltyApplied": zod.number(),
+  "moveIntenseBlocked": zod.boolean(),
+  "moveCapZone": zod.enum(['zone1_2']).nullable(),
+  "recoverPriorityBoost": zod.boolean(),
+  "notes": zod.array(zod.string())
+}).describe('Kap. 9 safety layer audit info — hard caps\/penalties applied on top of the weighted pillar sum.')
 })
 
 
@@ -1738,6 +1793,31 @@ export const ListRecommendationsTodayResponseItem = zod.object({
   "priority": zod.number().nullish(),
   "recommendationText": zod.string(),
   "reason": zod.string().nullish(),
+  "inputMetricsJson": zod.object({
+  "type": zod.string().optional(),
+  "kind": zod.enum(['daily_action', 'plan_adjustment', 'recovery_protocol', 'fuel_protocol', 'mind_protocol', 'education_bite', 'community_accountability', 'medical_referral']).optional().describe('Kap. 11.2 category of intervention (the \"shape\" of the action, distinct from its pillar).'),
+  "pillar": zod.enum(['recover', 'move', 'fuel', 'mind']).optional(),
+  "action": zod.string().optional(),
+  "engineId": zod.string().optional(),
+  "confidence": zod.number().optional(),
+  "whyNow": zod.string().optional(),
+  "whatExactly": zod.string().optional(),
+  "effort": zod.enum(['gering', 'mittel', 'hoch']).optional(),
+  "expectedEffect": zod.string().optional(),
+  "feedbackOptions": zod.array(zod.string()).optional(),
+  "dataConfidence": zod.number().optional(),
+  "utility": zod.object({
+  "impact": zod.number(),
+  "urgency": zod.number(),
+  "feasibility": zod.number(),
+  "safety": zod.number(),
+  "confidence": zod.number(),
+  "preferenceFit": zod.number(),
+  "friction": zod.number(),
+  "score": zod.number()
+}).optional().describe('Kap. 11 recommendation-utility factors, kept for transparency\/debugging.'),
+  "supplementDisclaimer": zod.string().nullish()
+}).describe('Kap. 11.1 full action-card fields, persisted as the recommendation\'s input_metrics_json blob.').nullish(),
   "completed": zod.boolean(),
   "createdAt": zod.coerce.date()
 })
@@ -1759,6 +1839,31 @@ export const GenerateRecommendationsResponseItem = zod.object({
   "priority": zod.number().nullish(),
   "recommendationText": zod.string(),
   "reason": zod.string().nullish(),
+  "inputMetricsJson": zod.object({
+  "type": zod.string().optional(),
+  "kind": zod.enum(['daily_action', 'plan_adjustment', 'recovery_protocol', 'fuel_protocol', 'mind_protocol', 'education_bite', 'community_accountability', 'medical_referral']).optional().describe('Kap. 11.2 category of intervention (the \"shape\" of the action, distinct from its pillar).'),
+  "pillar": zod.enum(['recover', 'move', 'fuel', 'mind']).optional(),
+  "action": zod.string().optional(),
+  "engineId": zod.string().optional(),
+  "confidence": zod.number().optional(),
+  "whyNow": zod.string().optional(),
+  "whatExactly": zod.string().optional(),
+  "effort": zod.enum(['gering', 'mittel', 'hoch']).optional(),
+  "expectedEffect": zod.string().optional(),
+  "feedbackOptions": zod.array(zod.string()).optional(),
+  "dataConfidence": zod.number().optional(),
+  "utility": zod.object({
+  "impact": zod.number(),
+  "urgency": zod.number(),
+  "feasibility": zod.number(),
+  "safety": zod.number(),
+  "confidence": zod.number(),
+  "preferenceFit": zod.number(),
+  "friction": zod.number(),
+  "score": zod.number()
+}).optional().describe('Kap. 11 recommendation-utility factors, kept for transparency\/debugging.'),
+  "supplementDisclaimer": zod.string().nullish()
+}).describe('Kap. 11.1 full action-card fields, persisted as the recommendation\'s input_metrics_json blob.').nullish(),
   "completed": zod.boolean(),
   "createdAt": zod.coerce.date()
 })
@@ -1780,6 +1885,31 @@ export const CompleteRecommendationResponse = zod.object({
   "priority": zod.number().nullish(),
   "recommendationText": zod.string(),
   "reason": zod.string().nullish(),
+  "inputMetricsJson": zod.object({
+  "type": zod.string().optional(),
+  "kind": zod.enum(['daily_action', 'plan_adjustment', 'recovery_protocol', 'fuel_protocol', 'mind_protocol', 'education_bite', 'community_accountability', 'medical_referral']).optional().describe('Kap. 11.2 category of intervention (the \"shape\" of the action, distinct from its pillar).'),
+  "pillar": zod.enum(['recover', 'move', 'fuel', 'mind']).optional(),
+  "action": zod.string().optional(),
+  "engineId": zod.string().optional(),
+  "confidence": zod.number().optional(),
+  "whyNow": zod.string().optional(),
+  "whatExactly": zod.string().optional(),
+  "effort": zod.enum(['gering', 'mittel', 'hoch']).optional(),
+  "expectedEffect": zod.string().optional(),
+  "feedbackOptions": zod.array(zod.string()).optional(),
+  "dataConfidence": zod.number().optional(),
+  "utility": zod.object({
+  "impact": zod.number(),
+  "urgency": zod.number(),
+  "feasibility": zod.number(),
+  "safety": zod.number(),
+  "confidence": zod.number(),
+  "preferenceFit": zod.number(),
+  "friction": zod.number(),
+  "score": zod.number()
+}).optional().describe('Kap. 11 recommendation-utility factors, kept for transparency\/debugging.'),
+  "supplementDisclaimer": zod.string().nullish()
+}).describe('Kap. 11.1 full action-card fields, persisted as the recommendation\'s input_metrics_json blob.').nullish(),
   "completed": zod.boolean(),
   "createdAt": zod.coerce.date()
 })

@@ -48,7 +48,24 @@ function makeDay(overrides: Partial<DayMetrics> = {}): DayMetrics {
 }
 
 function makeScore(overrides: Partial<ScoreResult> = {}): ScoreResult {
-  const pillar = (key: PillarKey, score: number) => ({ key, score, metrics: [] });
+  const pillar = (key: PillarKey, score: number) => ({
+    key,
+    score,
+    metrics: [],
+    confidence: 0.9,
+    dataIncomplete: false,
+    weight: key === "recover" ? 0.3 : key === "move" || key === "fuel" ? 0.25 : 0.2,
+  });
+  const drivers = [
+    {
+      direction: "negative" as const,
+      pillar: "recover" as const,
+      metricKey: "hrv",
+      impact: -5,
+      title: "HRV unter Baseline",
+      explanation: "Deine HRV liegt unter deinem Normalwert.",
+    },
+  ];
   return {
     date: "2026-06-28",
     total: 62,
@@ -60,16 +77,20 @@ function makeScore(overrides: Partial<ScoreResult> = {}): ScoreResult {
       fuel: pillar("fuel", 66),
       mind: pillar("mind", 72),
     },
-    drivers: [
-      {
-        direction: "negative",
-        pillar: "recover",
-        metricKey: "hrv",
-        impact: -5,
-        title: "HRV unter Baseline",
-        explanation: "Deine HRV liegt unter deinem Normalwert.",
-      },
-    ],
+    drivers,
+    topDriver: null,
+    topBlocker: drivers[0],
+    bestNextAction: "Heute Mobility statt HIIT und früher essen.",
+    safety: {
+      biologicalScoreCapped: false,
+      cappedAt: null,
+      recoverMovePenaltyApplied: 0,
+      moveIntenseBlocked: false,
+      moveCapZone: null,
+      recoverPriorityBoost: false,
+      notes: [],
+    },
+    crossPillarSignals: [],
     ...overrides,
   };
 }
@@ -130,10 +151,10 @@ test("one action fuel reports protein gap and done state", () => {
   const day = makeDay({ protein: 130, proteinTarget: 130 });
   const score = makeScore({
     pillars: {
-      recover: { key: "recover", score: 80, metrics: [] },
-      move: { key: "move", score: 80, metrics: [] },
-      fuel: { key: "fuel", score: 40, metrics: [] },
-      mind: { key: "mind", score: 80, metrics: [] },
+      recover: { key: "recover", score: 80, metrics: [], confidence: 0.9, dataIncomplete: false, weight: 0.3 },
+      move: { key: "move", score: 80, metrics: [], confidence: 0.9, dataIncomplete: false, weight: 0.25 },
+      fuel: { key: "fuel", score: 40, metrics: [], confidence: 0.9, dataIncomplete: false, weight: 0.25 },
+      mind: { key: "mind", score: 80, metrics: [], confidence: 0.9, dataIncomplete: false, weight: 0.2 },
     },
     drivers: [
       { direction: "negative", pillar: "fuel", metricKey: "protein", impact: -4, title: "Protein offen", explanation: "x" },

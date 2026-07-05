@@ -10,7 +10,9 @@ import {
   ScoreCategory,
   ScoreDriver,
   ScoreResult,
+  ScoreSafetyInfo,
 } from "./types";
+import { evaluateCrossPillarRules } from "./crossPillarRules";
 
 // ---------- math helpers ----------
 export function clamp(v: number, min = 0, max = 100) {
@@ -183,7 +185,19 @@ function buildRecover(
     },
   ];
   const adj = checkinAdjust(day.sleepQuality, "higher_is_better");
-  return { key: "recover", score: round(clamp(weightedScore(metrics) + adj)), metrics };
+  const confidence = pillarConfidence(
+    day,
+    hist,
+    ["hrv", "restingHR", "sleepDuration", "sleepEfficiency", "sleepConsistency", "subjectiveRecovery"],
+  );
+  return {
+    key: "recover",
+    score: round(clamp(weightedScore(metrics) + adj)),
+    metrics,
+    confidence,
+    dataIncomplete: confidence < 0.4,
+    weight: 0, // filled in by computeScore after dynamic reweighting
+  };
 }
 
 function buildMove(day: DayMetrics, hist: DayMetrics[]): PillarResult {
@@ -263,10 +277,18 @@ function buildMove(day: DayMetrics, hist: DayMetrics[]): PillarResult {
     },
   ];
   const adj = checkinAdjust(day.energy, "higher_is_better");
-  return { key: "move", score: round(clamp(weightedScore(metrics) + adj)), metrics };
+  const confidence = pillarConfidence(day, hist, ["steps", "trainingLoad", "goalAdherence", "mobilityMinutes"]);
+  return {
+    key: "move",
+    score: round(clamp(weightedScore(metrics) + adj)),
+    metrics,
+    confidence,
+    dataIncomplete: confidence < 0.4,
+    weight: 0,
+  };
 }
 
-function buildFuel(day: DayMetrics, _hist: DayMetrics[]): PillarResult {
+function buildFuel(day: DayMetrics, hist: DayMetrics[]): PillarResult {
   const calDev = Math.abs(day.calories - day.calorieTarget) / day.calorieTarget;
   const metrics: MetricBreakdown[] = [
     {
@@ -337,7 +359,15 @@ function buildFuel(day: DayMetrics, _hist: DayMetrics[]): PillarResult {
     },
   ];
   const adj = checkinAdjust(day.energy, "higher_is_better");
-  return { key: "fuel", score: round(clamp(weightedScore(metrics) + adj)), metrics };
+  const confidence = pillarConfidence(day, hist, ["protein", "fiber", "hydration", "calories"]);
+  return {
+    key: "fuel",
+    score: round(clamp(weightedScore(metrics) + adj)),
+    metrics,
+    confidence,
+    dataIncomplete: confidence < 0.4,
+    weight: 0,
+  };
 }
 
 function buildMind(day: DayMetrics, hist: DayMetrics[]): PillarResult {
@@ -413,7 +443,15 @@ function buildMind(day: DayMetrics, hist: DayMetrics[]): PillarResult {
     },
   ];
   const adj = checkinAdjust(day.anxiety, "lower_is_better");
-  return { key: "mind", score: round(clamp(weightedScore(metrics) + adj)), metrics };
+  const confidence = pillarConfidence(day, hist, ["stress", "mood", "focus"]);
+  return {
+    key: "mind",
+    score: round(clamp(weightedScore(metrics) + adj)),
+    metrics,
+    confidence,
+    dataIncomplete: confidence < 0.4,
+    weight: 0,
+  };
 }
 
 function weightedScore(metrics: MetricBreakdown[]) {
@@ -492,6 +530,43 @@ export function categoryInterpretation(cat: ScoreCategory): string {
   }
 }
 
+// ---------- per-pillar confidence & dynamic weighting ----------
+/**
+ * Confidence (0-1) that a single pillar's score is trustworthy: how many of
+ * its required raw signals carry a meaningful (non-zero) value, times a
+ * fixed source-reliability factor, times how much baseline history backs the
+ * normalization (28 days = full stability). Below 0.4 the pillar is
+ * downweighted in `dynamicPillarWeights` and flagged `dataIncomplete`.
+ */
+function pillarConfidence(day: DayMetrics, hist: DayMetrics[], requiredKeys: (keyof DayMetrics)[]): number {
+  const present = requiredKeys.filter((k) => Number(day[k]) > 0).length;
+  const completeness = present / requiredKeys.length;
+  const sourceReliability = 0.86;
+  const baselineStability = clamp(hist.length / 28, 0, 1);
+  return round(completeness * sourceReliability * baselineStability, 2);
+}
+
+/**
+ * Kap. 8: dynamic pillar-weight reweighting. Starts from the documented base
+ * weights (Recover 30 / Move 25 / Fuel 25 / Mind 20) and halves the weight of
+ * any pillar whose confidence is below 0.4, redistributing the freed share
+ * proportionally across the remaining pillars so weights always sum to 1.
+ */
+function dynamicPillarWeights(pillars: Record<PillarKey, PillarResult>): Record<PillarKey, number> {
+  const keys = Object.keys(BASE_PILLAR_WEIGHTS) as PillarKey[];
+  const raw: Record<PillarKey, number> = {} as Record<PillarKey, number>;
+  keys.forEach((k) => {
+    const factor = pillars[k].confidence < 0.4 ? 0.5 : 1;
+    raw[k] = BASE_PILLAR_WEIGHTS[k] * factor;
+  });
+  const sum = keys.reduce((s, k) => s + raw[k], 0) || 1;
+  const adjusted: Record<PillarKey, number> = {} as Record<PillarKey, number>;
+  keys.forEach((k) => {
+    adjusted[k] = raw[k] / sum;
+  });
+  return adjusted;
+}
+
 // ---------- confidence ----------
 function computeConfidence(day: DayMetrics, hist: DayMetrics[]) {
   const requiredKeys: (keyof DayMetrics)[] = [
@@ -510,13 +585,10 @@ function computeConfidence(day: DayMetrics, hist: DayMetrics[]) {
 }
 
 // ---------- drivers ----------
-function extractDrivers(pillars: Record<PillarKey, PillarResult>): ScoreDriver[] {
-  const pillarWeight: Record<PillarKey, number> = {
-    recover: 0.35,
-    move: 0.25,
-    fuel: 0.25,
-    mind: 0.15,
-  };
+function extractDrivers(
+  pillars: Record<PillarKey, PillarResult>,
+  pillarWeight: Record<PillarKey, number>,
+): ScoreDriver[] {
   const actions: Record<string, string> = {
     sleep_duration: "Heute Mobility statt HIIT und früher essen.",
     hrv: "Atemprotokoll am Abend, Intensität reduzieren.",
@@ -528,6 +600,7 @@ function extractDrivers(pillars: Record<PillarKey, PillarResult>): ScoreDriver[]
     load_balance: "Deload-Tag oder leichtes Training wählen.",
     acwr: "Trainingsvolumen diese Woche nicht steigern.",
     meal_timing: "Abendessen 2–3 h vor dem Schlafen.",
+    calorie_consistency: "Kalorienziel heute stabil halten, keine weitere Reduktion.",
   };
 
   const drivers: ScoreDriver[] = [];
@@ -582,12 +655,81 @@ function driverTitle(key: string, positive: boolean): string {
 }
 
 // ---------- main ----------
-const PILLAR_WEIGHTS: Record<PillarKey, number> = {
-  recover: 0.35,
+/** Kap. 8 base pillar weights: Recover 30% / Move 25% / Fuel 25% / Mind 20%. */
+const BASE_PILLAR_WEIGHTS: Record<PillarKey, number> = {
+  recover: 0.3,
   move: 0.25,
   fuel: 0.25,
-  mind: 0.15,
+  mind: 0.2,
 };
+
+/** 7-day sleep debt in minutes (target 480 min/night), today included. */
+function sleepDebt7(day: DayMetrics, hist: DayMetrics[]): number {
+  const last7 = [...hist.slice(-6), day];
+  return last7.reduce((sum, d) => sum + Math.max(0, 480 - d.sleepDuration), 0);
+}
+
+/**
+ * Kap. 9.2 safety caps & penalties, applied on top of the confidence-weighted
+ * pillar sum. Returns the (possibly adjusted) total plus the audit info the
+ * recommendation guardrails consume.
+ */
+function applySafetyCaps(
+  day: DayMetrics,
+  hist: DayMetrics[],
+  pillars: Record<PillarKey, PillarResult>,
+  rawTotal: number,
+): { total: number; safety: ScoreSafetyInfo } {
+  const notes: string[] = [];
+  let total = rawTotal;
+  let biologicalScoreCapped = false;
+  let cappedAt: number | null = null;
+  let moveIntenseBlocked = false;
+  let moveCapZone: "zone1_2" | null = null;
+  let recoverMovePenaltyApplied = 0;
+
+  const acwr = Number(pillars.move.metrics.find((m) => m.key === "acwr")?.rawValue ?? 1);
+
+  if (pillars.recover.score < 35) {
+    moveIntenseBlocked = true;
+    notes.push("Recover < 35: intensive Move-Empfehlungen sind blockiert.");
+    if (total > 70) {
+      total = 70;
+      biologicalScoreCapped = true;
+      cappedAt = 70;
+      notes.push("Biological Score auf 70 gedeckelt (Recover < 35).");
+    }
+  }
+
+  if (pillars.recover.score < 45 && acwr > 1.3) {
+    const severity = clamp((45 - pillars.recover.score) / 45, 0, 1);
+    recoverMovePenaltyApplied = round(5 + severity * 10);
+    total = clamp(total - recoverMovePenaltyApplied);
+    moveCapZone = "zone1_2";
+    notes.push(
+      `Recover < 45 bei hoher Move-Last (ACWR ${acwr.toFixed(2)}): ${recoverMovePenaltyApplied}pt Abzug, Move auf Zone 1/2 begrenzt.`,
+    );
+  }
+
+  const debt = sleepDebt7(day, hist);
+  const recoverPriorityBoost = debt > 300;
+  if (recoverPriorityBoost) {
+    notes.push(`7-Tage-Schlafdefizit ${Math.round(debt)} min > 300 min: Recover-Priorität erhöht.`);
+  }
+
+  return {
+    total: Math.round(clamp(total)),
+    safety: {
+      biologicalScoreCapped,
+      cappedAt,
+      recoverMovePenaltyApplied,
+      moveIntenseBlocked,
+      moveCapZone,
+      recoverPriorityBoost,
+      notes,
+    },
+  };
+}
 
 export function computeScore(
   day: DayMetrics,
@@ -614,17 +756,39 @@ export function computeScore(
     });
   }
 
-  let total = 0;
+  const weights = dynamicPillarWeights(pillars);
+  let rawTotal = 0;
   (Object.keys(pillars) as PillarKey[]).forEach((k) => {
-    total += pillars[k].score * PILLAR_WEIGHTS[k];
+    pillars[k].weight = weights[k];
+    rawTotal += pillars[k].score * weights[k];
   });
-  total = Math.round(clamp(total));
+
+  const { total, safety } = applySafetyCaps(day, hist, pillars, rawTotal);
 
   const category = categoryOf(total);
   const confidence = computeConfidence(day, hist);
-  const drivers = extractDrivers(pillars);
+  const drivers = extractDrivers(pillars, weights);
+  const crossPillarSignals = evaluateCrossPillarRules(day, pillars);
 
-  return { date: day.date, total, category, confidence, pillars, drivers };
+  const topDriver = drivers.find((d) => d.direction === "positive") ?? null;
+  const topBlocker = drivers.find((d) => d.direction === "negative") ?? null;
+  const bestNextAction =
+    topBlocker?.recommendedAction ??
+    (topDriver ? `Weiter so: ${topDriver.title.toLowerCase()}.` : "Heute stabil halten, keine Anpassung nötig.");
+
+  return {
+    date: day.date,
+    total,
+    category,
+    confidence,
+    pillars,
+    drivers,
+    topDriver,
+    topBlocker,
+    bestNextAction,
+    safety,
+    crossPillarSignals,
+  };
 }
 
 /**

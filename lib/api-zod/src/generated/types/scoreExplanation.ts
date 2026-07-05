@@ -7,6 +7,7 @@
  */
 import type { ScoreDriverDto } from './scoreDriverDto';
 import type { ScorePillarBreakdown } from './scorePillarBreakdown';
+import type { ScoreSafetyInfo } from './scoreSafetyInfo';
 
 export interface ScoreExplanation {
   date: Date;
@@ -17,4 +18,8 @@ export interface ScoreExplanation {
   confidence: number;
   pillars: ScorePillarBreakdown[];
   drivers: ScoreDriverDto[];
+  topDriver?: ScoreDriverDto | null;
+  topBlocker?: ScoreDriverDto | null;
+  bestNextAction: string;
+  safety: ScoreSafetyInfo;
 }

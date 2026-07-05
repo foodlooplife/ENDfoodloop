@@ -35,7 +35,7 @@ const TODAY = "2026-06-28";
 // ---------- fixtures ----------
 
 function mkPillar(key: PillarKey, score: number): PillarResult {
-  return { key, score, metrics: [] };
+  return { key, score, metrics: [], confidence: 0.9, dataIncomplete: false, weight: 0.25 };
 }
 
 /** A score where every pillar is weak (so products are eligible) unless overridden. */
@@ -56,6 +56,19 @@ function mkScore(over: {
       mind: mkPillar("mind", p.mind),
     },
     drivers: [],
+    topDriver: null,
+    topBlocker: null,
+    bestNextAction: "Heute stabil halten, keine Anpassung nötig.",
+    safety: {
+      biologicalScoreCapped: false,
+      cappedAt: null,
+      recoverMovePenaltyApplied: 0,
+      moveIntenseBlocked: false,
+      moveCapZone: null,
+      recoverPriorityBoost: false,
+      notes: [],
+    },
+    crossPillarSignals: [],
   };
 }
 

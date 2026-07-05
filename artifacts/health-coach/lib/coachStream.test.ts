@@ -32,7 +32,7 @@ import { buildImproveNowContext, generateCoachResponse } from "./coach.js";
 // ── Minimal fixture helpers ───────────────────────────────────────────────────
 
 function pillar(key: "recover" | "move" | "fuel" | "mind", score = 70): PillarResult {
-  return { key, score, metrics: [] };
+  return { key, score, metrics: [], confidence: 0.9, dataIncomplete: false, weight: 0.25 };
 }
 
 function mkScore(total = 72): ScoreResult {
@@ -58,6 +58,19 @@ function mkScore(total = 72): ScoreResult {
         recommendedAction: "Halte die Schlafkonsistenz bei.",
       } satisfies ScoreDriver,
     ],
+    topDriver: null,
+    topBlocker: null,
+    bestNextAction: "Heute stabil halten, keine Anpassung nötig.",
+    safety: {
+      biologicalScoreCapped: false,
+      cappedAt: null,
+      recoverMovePenaltyApplied: 0,
+      moveIntenseBlocked: false,
+      moveCapZone: null,
+      recoverPriorityBoost: false,
+      notes: [],
+    },
+    crossPillarSignals: [],
   };
 }
 
@@ -621,6 +634,9 @@ describe("improveNow context — LLM and offline Coach name the same lever", () 
           explanation: "Hydration bei 22.",
         },
       ],
+      confidence: 0.9,
+      dataIncomplete: false,
+      weight: 0.25,
     };
     return score;
   }

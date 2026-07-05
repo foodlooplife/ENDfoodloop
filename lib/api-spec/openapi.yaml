@@ -4937,6 +4937,85 @@ components:
         - text
 
     # ----- Recommendations -----
+    RecommendationKind:
+      type: string
+      description: Kap. 11.2 category of intervention (the "shape" of the action, distinct from its pillar).
+      enum:
+        - daily_action
+        - plan_adjustment
+        - recovery_protocol
+        - fuel_protocol
+        - mind_protocol
+        - education_bite
+        - community_accountability
+        - medical_referral
+    RecommendationEffort:
+      type: string
+      enum: [gering, mittel, hoch]
+    RecommendationUtility:
+      type: object
+      description: Kap. 11 recommendation-utility factors, kept for transparency/debugging.
+      properties:
+        impact:
+          type: number
+        urgency:
+          type: number
+        feasibility:
+          type: number
+        safety:
+          type: number
+        confidence:
+          type: number
+        preferenceFit:
+          type: number
+        friction:
+          type: number
+        score:
+          type: number
+      required:
+        - impact
+        - urgency
+        - feasibility
+        - safety
+        - confidence
+        - preferenceFit
+        - friction
+        - score
+    RecommendationDetails:
+      type: object
+      description: Kap. 11.1 full action-card fields, persisted as the recommendation's input_metrics_json blob.
+      properties:
+        type:
+          type: string
+        kind:
+          $ref: "#/components/schemas/RecommendationKind"
+        pillar:
+          $ref: "#/components/schemas/Pillar"
+        action:
+          type: string
+        engineId:
+          type: string
+        confidence:
+          type: number
+        whyNow:
+          type: string
+        whatExactly:
+          type: string
+        effort:
+          $ref: "#/components/schemas/RecommendationEffort"
+        expectedEffect:
+          type: string
+        feedbackOptions:
+          type: array
+          items:
+            type: string
+        dataConfidence:
+          type: number
+        utility:
+          $ref: "#/components/schemas/RecommendationUtility"
+        supplementDisclaimer:
+          type: string
+          nullable: true
     Recommendation:
       type: object
       properties:
@@ -4959,6 +5038,10 @@ components:
           type: string
         reason:
           type: string
+          nullable: true
+        inputMetricsJson:
+          allOf:
+            - $ref: "#/components/schemas/RecommendationDetails"
           nullable: true
         completed:
           type: boolean
@@ -5691,11 +5774,17 @@ components:
           type: number
         weight:
           type: number
+        confidence:
+          type: number
+        dataIncomplete:
+          type: boolean
       required:
         - key
         - label
         - score
         - weight
+        - confidence
+        - dataIncomplete
     ScoreDriverDto:
       type: object
       properties:
@@ -5722,6 +5811,37 @@ components:
         - impact
         - title
         - explanation
+    ScoreSafetyInfo:
+      type: object
+      description: Kap. 9 safety layer audit info — hard caps/penalties applied on top of the weighted pillar sum.
+      properties:
+        biologicalScoreCapped:
+          type: boolean
+        cappedAt:
+          type: number
+          nullable: true
+        recoverMovePenaltyApplied:
+          type: number
+        moveIntenseBlocked:
+          type: boolean
+        moveCapZone:
+          type: string
+          enum: [zone1_2]
+          nullable: true
+        recoverPriorityBoost:
+          type: boolean
+        notes:
+          type: array
+          items:
+            type: string
+      required:
+        - biologicalScoreCapped
+        - cappedAt
+        - recoverMovePenaltyApplied
+        - moveIntenseBlocked
+        - moveCapZone
+        - recoverPriorityBoost
+        - notes
     ScoreExplanation:
       type: object
       properties:
@@ -5746,6 +5866,18 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ScoreDriverDto"
+        topDriver:
+          allOf:
+            - $ref: "#/components/schemas/ScoreDriverDto"
+          nullable: true
+        topBlocker:
+          allOf:
+            - $ref: "#/components/schemas/ScoreDriverDto"
+          nullable: true
+        bestNextAction:
+          type: string
+        safety:
+          $ref: "#/components/schemas/ScoreSafetyInfo"
       required:
         - date
         - total
@@ -5755,6 +5887,8 @@ components:
         - confidence
         - pillars
         - drivers
+        - bestNextAction
+        - safety
 
     # ----- Wearable OAuth -----
     WearableProvider:

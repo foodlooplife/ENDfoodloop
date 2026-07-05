@@ -22,6 +22,8 @@ export interface ServerScorePillar {
   label: string;
   score: number;
   weight: number;
+  confidence?: number;
+  dataIncomplete?: boolean;
 }
 
 export interface ServerScoreDriver {
@@ -64,14 +66,10 @@ export interface ServerScore {
     priority: number;
     completed: boolean;
   }[];
+  topDriver: ServerScoreDriver | null;
+  topBlocker: ServerScoreDriver | null;
+  bestNextAction: string;
 }
-
-const PILLAR_WEIGHTS: Record<PillarKey, number> = {
-  recover: 0.35,
-  move: 0.25,
-  fuel: 0.25,
-  mind: 0.15,
-};
 
 const REQUIRED_PILLAR_KEYS: PillarKey[] = ["recover", "move", "fuel", "mind"];
 
@@ -79,6 +77,17 @@ const REQUIRED_PILLAR_KEYS: PillarKey[] = ["recover", "move", "fuel", "mind"];
 function hasAllPillars(pillars: ServerScorePillar[]): boolean {
   const present = new Set(pillars.map((p) => p.key));
   return REQUIRED_PILLAR_KEYS.every((k) => present.has(k));
+}
+
+function toServerDriver(d: ScoreExplanation["drivers"][number]): ServerScoreDriver {
+  return {
+    direction: d.direction,
+    pillar: d.pillar as PillarKey,
+    metricKey: d.metricKey,
+    title: d.title,
+    explanation: d.explanation,
+    recommendedAction: d.recommendedAction ?? undefined,
+  };
 }
 
 function fromExplanation(exp: ScoreExplanation): {
@@ -91,15 +100,10 @@ function fromExplanation(exp: ScoreExplanation): {
       label: p.label,
       score: p.score,
       weight: p.weight,
+      confidence: p.confidence,
+      dataIncomplete: p.dataIncomplete,
     })),
-    drivers: exp.drivers.map((d) => ({
-      direction: d.direction,
-      pillar: d.pillar as PillarKey,
-      metricKey: d.metricKey,
-      title: d.title,
-      explanation: d.explanation,
-      recommendedAction: d.recommendedAction ?? undefined,
-    })),
+    drivers: exp.drivers.map(toServerDriver),
   };
 }
 
@@ -124,7 +128,9 @@ function demoShape(
       key: k,
       label: PILLAR_META[k].label,
       score: score.pillars[k].score,
-      weight: PILLAR_WEIGHTS[k],
+      weight: score.pillars[k].weight,
+      confidence: score.pillars[k].confidence,
+      dataIncomplete: score.pillars[k].dataIncomplete,
     })),
     drivers: score.drivers.map((d) => ({
       direction: d.direction,
@@ -143,6 +149,27 @@ function demoShape(
       priority: r.priority,
       completed: false,
     })),
+    topDriver: score.topDriver
+      ? {
+          direction: score.topDriver.direction,
+          pillar: score.topDriver.pillar,
+          metricKey: score.topDriver.metricKey,
+          title: score.topDriver.title,
+          explanation: score.topDriver.explanation,
+          recommendedAction: score.topDriver.recommendedAction,
+        }
+      : null,
+    topBlocker: score.topBlocker
+      ? {
+          direction: score.topBlocker.direction,
+          pillar: score.topBlocker.pillar,
+          metricKey: score.topBlocker.metricKey,
+          title: score.topBlocker.title,
+          explanation: score.topBlocker.explanation,
+          recommendedAction: score.topBlocker.recommendedAction,
+        }
+      : null,
+    bestNextAction: score.bestNextAction,
   };
 }
 
@@ -223,6 +250,9 @@ export function useServerScore(): ServerScore {
           priority: r.priority ?? 0,
           completed: r.completed,
         })),
+        topDriver: exp.topDriver ? toServerDriver(exp.topDriver) : null,
+        topBlocker: exp.topBlocker ? toServerDriver(exp.topBlocker) : null,
+        bestNextAction: exp.bestNextAction,
       };
     }
 

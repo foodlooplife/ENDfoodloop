@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { RecommendationDetails } from './recommendationDetails';
 
 export interface Recommendation {
   id: string;
@@ -14,6 +15,7 @@ export interface Recommendation {
   priority?: number | null;
   recommendationText: string;
   reason?: string | null;
+  inputMetricsJson?: RecommendationDetails | null;
   completed: boolean;
   createdAt: Date;
 }

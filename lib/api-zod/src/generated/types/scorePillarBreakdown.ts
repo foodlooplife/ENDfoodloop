@@ -12,4 +12,6 @@ export interface ScorePillarBreakdown {
   label: string;
   score: number;
   weight: number;
+  confidence: number;
+  dataIncomplete: boolean;
 }

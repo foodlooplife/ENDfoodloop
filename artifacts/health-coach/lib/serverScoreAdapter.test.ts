@@ -45,6 +45,9 @@ interface FakeServerScore {
   }[];
   trend: { date: string; total: number }[];
   recommendations: { id: string; title: string; reason: string; category: string; priority: number; completed: boolean }[];
+  topDriver: FakeServerScore["drivers"][number] | null;
+  topBlocker: FakeServerScore["drivers"][number] | null;
+  bestNextAction: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -88,6 +91,9 @@ function makeServerScore(overrides: Partial<FakeServerScore> = {}): FakeServerSc
     ],
     trend: [],
     recommendations: [],
+    topDriver: null,
+    topBlocker: null,
+    bestNextAction: "Heute stabil halten, keine Anpassung nötig.",
     ...overrides,
   };
 }

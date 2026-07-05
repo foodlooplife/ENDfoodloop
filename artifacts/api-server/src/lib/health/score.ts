@@ -15,14 +15,8 @@ import {
   type DayMetrics,
   type PillarKey,
   type ScoreResult,
+  type ScoreSafetyInfo,
 } from "@workspace/score-engine";
-
-const PILLAR_WEIGHTS: Record<PillarKey, number> = {
-  recover: 0.35,
-  move: 0.25,
-  fuel: 0.25,
-  mind: 0.15,
-};
 
 /**
  * Map a normalized daily summary onto the full DayMetrics the score engine
@@ -93,8 +87,19 @@ export interface ScoreExplanationPayload {
   categoryLabel: string;
   interpretation: string;
   confidence: number;
-  pillars: { key: PillarKey; label: string; score: number; weight: number }[];
+  pillars: {
+    key: PillarKey;
+    label: string;
+    score: number;
+    weight: number;
+    confidence: number;
+    dataIncomplete: boolean;
+  }[];
   drivers: ScoreResult["drivers"];
+  topDriver: ScoreResult["topDriver"];
+  topBlocker: ScoreResult["topBlocker"];
+  bestNextAction: string;
+  safety: ScoreSafetyInfo;
 }
 
 function explanationFor(result: ScoreResult): ScoreExplanationPayload {
@@ -108,9 +113,15 @@ function explanationFor(result: ScoreResult): ScoreExplanationPayload {
       key: k,
       label: PILLAR_META[k].label,
       score: result.pillars[k].score,
-      weight: PILLAR_WEIGHTS[k],
+      weight: result.pillars[k].weight,
+      confidence: result.pillars[k].confidence,
+      dataIncomplete: result.pillars[k].dataIncomplete,
     })),
     drivers: result.drivers,
+    topDriver: result.topDriver,
+    topBlocker: result.topBlocker,
+    bestNextAction: result.bestNextAction,
+    safety: result.safety,
   };
 }
 

@@ -371,12 +371,29 @@ export function shopRecToRecommendation(
   return {
     id: `shop_${rec.product.id}`,
     type: "shop",
+    kind: "daily_action",
     title: rec.product.name,
     reason: rec.reason,
     action: "Ansehen",
     pillar: rec.pillar,
     confidence: rec.confidence,
     priority: rec.strength,
+    whyNow: rec.reason,
+    whatExactly: `${rec.product.name} ansehen und bei Bedarf in deine Routine aufnehmen.`,
+    effort: "gering",
+    expectedEffect: `Unterstützt ${rec.pillar} passend zu deinem aktuellen Stand.`,
+    feedbackOptions: ["Hilfreich", "Nicht jetzt", "Nicht hilfreich"],
+    dataConfidence: rec.confidence,
+    utility: {
+      impact: rec.strength,
+      urgency: 0.5,
+      feasibility: 0.9,
+      safety: 1,
+      confidence: rec.confidence,
+      preferenceFit: 0.9,
+      friction: 0.1,
+      score: rec.strength,
+    },
   };
 }
 
