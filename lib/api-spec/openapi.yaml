@@ -6814,16 +6814,41 @@ components:
         id: { type: string, format: uuid }
         userId: { type: string, format: uuid }
         displayName: { type: string }
+        username: { type: string, nullable: true }
+        accountType:
+          type: string
+          enum: [creator, coach, clinician, brand, other]
         reason: { type: string }
+        links:
+          type: array
+          items: { type: string }
         credentialUrl: { type: string, nullable: true }
+        topics:
+          type: array
+          items: { type: string }
+        healthDisclosureConsent: { type: boolean }
         status:
           type: string
           enum: [draft, submitted, under_review, approved, rejected, needs_more_info]
         reviewNote: { type: string, nullable: true }
         reviewedByUserId: { type: string, format: uuid, nullable: true }
+        reviewerName: { type: string, nullable: true }
+        submittedAt: { type: string, format: date-time, nullable: true }
         createdAt: { type: string, format: date-time }
         reviewedAt: { type: string, format: date-time, nullable: true }
-      required: [id, userId, displayName, reason, status, createdAt]
+      required:
+        [
+          id,
+          userId,
+          displayName,
+          accountType,
+          reason,
+          links,
+          topics,
+          healthDisclosureConsent,
+          status,
+          createdAt,
+        ]
 
     ConnectReportItem:
       type: object

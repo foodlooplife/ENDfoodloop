@@ -1438,6 +1438,17 @@ export interface ReviewConnectVerificationApplicationInput {
   note?: string | null;
 }
 
+export type ConnectVerificationApplicationItemAccountType = typeof ConnectVerificationApplicationItemAccountType[keyof typeof ConnectVerificationApplicationItemAccountType];
+
+
+export const ConnectVerificationApplicationItemAccountType = {
+  creator: 'creator',
+  coach: 'coach',
+  clinician: 'clinician',
+  brand: 'brand',
+  other: 'other',
+} as const;
+
 export type ConnectVerificationApplicationItemStatus = typeof ConnectVerificationApplicationItemStatus[keyof typeof ConnectVerificationApplicationItemStatus];
 
 
@@ -1454,11 +1465,18 @@ export interface ConnectVerificationApplicationItem {
   id: string;
   userId: string;
   displayName: string;
+  username?: string | null;
+  accountType: ConnectVerificationApplicationItemAccountType;
   reason: string;
+  links: string[];
   credentialUrl?: string | null;
+  topics: string[];
+  healthDisclosureConsent: boolean;
   status: ConnectVerificationApplicationItemStatus;
   reviewNote?: string | null;
   reviewedByUserId?: string | null;
+  reviewerName?: string | null;
+  submittedAt?: string | null;
   createdAt: string;
   reviewedAt?: string | null;
 }

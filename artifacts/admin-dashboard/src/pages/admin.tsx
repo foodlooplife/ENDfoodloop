@@ -9,6 +9,7 @@ import OverviewPage from "@/pages/overview";
 import UsersPage from "@/pages/users";
 import ApplicationsPage from "@/pages/applications";
 import ModerationPage from "@/pages/moderation";
+import ConnectPage from "@/pages/connect";
 import PrivacyPage from "@/pages/privacy";
 import FlagsPage from "@/pages/flags";
 import RewardsPage from "@/pages/rewards";
@@ -79,6 +80,7 @@ function AdminRouter() {
         <Route path="/users" component={UsersPage} />
         <Route path="/applications" component={ApplicationsPage} />
         <Route path="/moderation" component={ModerationPage} />
+        <Route path="/connect" component={ConnectPage} />
         <Route path="/privacy" component={PrivacyPage} />
         <Route path="/flags" component={FlagsPage} />
         <Route path="/rewards" component={RewardsPage} />

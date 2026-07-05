@@ -5,17 +5,25 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ConnectVerificationApplicationItemAccountType } from './connectVerificationApplicationItemAccountType';
 import type { ConnectVerificationApplicationItemStatus } from './connectVerificationApplicationItemStatus';
 
 export interface ConnectVerificationApplicationItem {
   id: string;
   userId: string;
   displayName: string;
+  username?: string | null;
+  accountType: ConnectVerificationApplicationItemAccountType;
   reason: string;
+  links: string[];
   credentialUrl?: string | null;
+  topics: string[];
+  healthDisclosureConsent: boolean;
   status: ConnectVerificationApplicationItemStatus;
   reviewNote?: string | null;
   reviewedByUserId?: string | null;
+  reviewerName?: string | null;
+  submittedAt?: Date | null;
   createdAt: Date;
   reviewedAt?: Date | null;
 }

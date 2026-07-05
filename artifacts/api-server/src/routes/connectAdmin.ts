@@ -13,7 +13,7 @@
  */
 
 import { Router, type IRouter, type Request, type Response } from "express";
-import { desc, eq } from "drizzle-orm";
+import { aliasedTable, desc, eq } from "drizzle-orm";
 import {
   db,
   usersTable,
@@ -37,19 +37,64 @@ type ReportResolutionAction = (typeof REPORT_RESOLUTIONS)[number];
 const router: IRouter = Router();
 router.use(requireAuth, requireRole("admin"));
 
-function shape(row: typeof connectVerificationApplicationsTable.$inferSelect) {
-  const links = Array.isArray(row.links) ? (row.links as string[]) : [];
+type ApplicantMeta = {
+  applicantName: string | null;
+  applicantUsername: string | null;
+  reviewerName: string | null;
+};
+
+function shape(
+  row: typeof connectVerificationApplicationsTable.$inferSelect,
+  meta: ApplicantMeta = { applicantName: null, applicantUsername: null, reviewerName: null },
+) {
+  const links = Array.isArray(row.links) ? (row.links as string[]).filter((l) => typeof l === "string") : [];
+  const topics = Array.isArray(row.topics)
+    ? (row.topics as string[]).filter((t) => typeof t === "string")
+    : [];
   return {
     id: row.id,
     userId: row.userId,
-    displayName: "",
+    displayName: meta.applicantName ?? "",
+    username: meta.applicantUsername,
+    accountType: row.accountType,
     reason: row.reason,
+    links,
     credentialUrl: links[0] ?? null,
+    topics,
+    healthDisclosureConsent: row.healthDisclosureConsent,
     status: row.status,
     reviewNote: row.reviewNote ?? null,
     reviewedByUserId: row.reviewedByUserId ?? null,
+    reviewerName: meta.reviewerName,
+    submittedAt: row.submittedAt ? row.submittedAt.toISOString() : null,
     createdAt: row.createdAt.toISOString(),
     reviewedAt: row.reviewedAt ? row.reviewedAt.toISOString() : null,
+  };
+}
+
+const reviewerUsers = aliasedTable(usersTable, "reviewer_users");
+
+async function loadApplicantMeta(
+  row: typeof connectVerificationApplicationsTable.$inferSelect,
+): Promise<ApplicantMeta> {
+  const [applicant] = await db
+    .select({ name: usersTable.name, username: usersTable.username })
+    .from(usersTable)
+    .where(eq(usersTable.id, row.userId))
+    .limit(1);
+  let reviewerName: string | null = null;
+  if (row.reviewedByUserId) {
+    const [reviewer] = await db
+      .select({ name: usersTable.name })
+      .from(usersTable)
+      .where(eq(usersTable.id, row.reviewedByUserId))
+      .limit(1);
+    reviewerName = reviewer?.name ?? null;
+  }
+  return {
+    applicantName: applicant?.name ?? null,
+    applicantUsername: applicant?.username ?? null,
+    reviewerName,
   };
 }
 
@@ -58,8 +103,18 @@ router.get("/verification-applications", async (req: Request, res: Response) => 
 
   try {
     const rows = await db
-      .select()
+      .select({
+        app: connectVerificationApplicationsTable,
+        applicantName: usersTable.name,
+        applicantUsername: usersTable.username,
+        reviewerName: reviewerUsers.name,
+      })
       .from(connectVerificationApplicationsTable)
+      .leftJoin(usersTable, eq(connectVerificationApplicationsTable.userId, usersTable.id))
+      .leftJoin(
+        reviewerUsers,
+        eq(connectVerificationApplicationsTable.reviewedByUserId, reviewerUsers.id),
+      )
       .where(
         status
           ? eq(connectVerificationApplicationsTable.status, status as never)
@@ -67,7 +122,15 @@ router.get("/verification-applications", async (req: Request, res: Response) => 
       )
       .orderBy(desc(connectVerificationApplicationsTable.createdAt));
 
-    res.json(rows.map(shape));
+    res.json(
+      rows.map((r) =>
+        shape(r.app, {
+          applicantName: r.applicantName ?? null,
+          applicantUsername: r.applicantUsername ?? null,
+          reviewerName: r.reviewerName ?? null,
+        }),
+      ),
+    );
   } catch (err) {
     req.log.error({ err }, "listConnectVerificationApplications failed");
     res.status(500).json({ error: "internal_error" });
@@ -123,7 +186,8 @@ router.post("/verification-applications/:id/review", async (req: Request, res: R
         .where(eq(usersTable.id, application.userId));
     }
 
-    res.json(shape(updated));
+    const meta = await loadApplicantMeta(updated);
+    res.json(shape(updated, meta));
   } catch (err) {
     req.log.error({ err }, "reviewConnectVerificationApplication failed");
     res.status(500).json({ error: "internal_error" });

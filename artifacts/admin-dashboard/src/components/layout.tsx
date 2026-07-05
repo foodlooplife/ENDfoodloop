@@ -18,6 +18,7 @@ import {
   Database,
   Link2,
   Gauge,
+  BadgeCheck,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
@@ -28,6 +29,7 @@ const NAV_ITEMS = [
   { href: "/users", label: "Nutzer", icon: Users },
   { href: "/applications", label: "Bewerbungen", icon: FileText },
   { href: "/moderation", label: "Moderation", icon: Shield },
+  { href: "/connect", label: "Connect", icon: BadgeCheck },
   { href: "/privacy", label: "Datenschutz", icon: AlertTriangle },
   { href: "/flags", label: "Feature-Flags", icon: Flag },
   { href: "/rewards", label: "Rewards", icon: Gift },

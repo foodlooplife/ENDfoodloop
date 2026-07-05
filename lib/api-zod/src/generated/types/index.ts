@@ -84,6 +84,7 @@ export * from './connectStoryItem';
 export * from './connectUserSummary';
 export * from './connectUserSummaryFriendshipStatus';
 export * from './connectVerificationApplicationItem';
+export * from './connectVerificationApplicationItemAccountType';
 export * from './connectVerificationApplicationItemStatus';
 export * from './consent';
 export * from './consentBlock';
