@@ -14,6 +14,7 @@ import {
 import { router } from "expo-router";
 import Svg, { Polyline } from "react-native-svg";
 
+import { ActionFeedbackCard } from "@/components/ActionFeedbackCard";
 import { DriverCard } from "@/components/DriverCard";
 import { HealthGraphConstellation } from "@/components/HealthGraphConstellation";
 import { InfoIcon } from "@/components/GlossarySheet";
@@ -626,6 +627,35 @@ export default function ScoreDetailScreen() {
           <DriverCard key={`${d.pillar}_${d.metricKey}`} driver={d} />
         ))}
       </View>
+
+      {server.recommendations.length > 0 ? (
+        <>
+          <Text style={styles.section(c)}>Empfohlene Maßnahmen</Text>
+          <Text
+            style={{
+              fontFamily: "Inter_400Regular",
+              fontSize: 12.5,
+              color: c.tertiary,
+              lineHeight: 18,
+              marginTop: -6,
+              marginBottom: 12,
+            }}
+          >
+            Gib Rückmeldung, damit der Coach lernt, was bei dir wirkt.
+          </Text>
+          <View style={{ gap: 12 }}>
+            {server.recommendations.map((r) => (
+              <ActionFeedbackCard
+                key={r.id}
+                id={r.id}
+                title={r.title}
+                reason={r.reason}
+                enabled={server.source === "server"}
+              />
+            ))}
+          </View>
+        </>
+      ) : null}
 
       <Text style={styles.section(c)}>Datenqualität & Konfidenz</Text>
       <View
