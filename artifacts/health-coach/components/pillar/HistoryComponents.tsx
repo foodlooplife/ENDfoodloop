@@ -174,8 +174,14 @@ type HistoryEntry = {
   foodLog?: FoodLog;
   /** True hides the delete button (e.g. today's check-in — not removable). */
   hideRemove?: boolean;
+  /** Post-session feeling ("ruhiger" | "gleich" | "unruhiger") — shown as its own dezent line. */
+  feeling?: "ruhiger" | "gleich" | "unruhiger";
   onRemove: () => void;
 };
+
+function feelingLabel(f: "ruhiger" | "gleich" | "unruhiger"): string {
+  return f.charAt(0).toUpperCase() + f.slice(1);
+}
 
 // ── Day label helper (Heute / Gestern / "12. Juli") ──────────────────────────
 function histDayLabel(date: string, todayDate: string): string {
@@ -268,6 +274,11 @@ function DaySection({
                   </View>
                   <Text style={[styles.libMeta, { color: c.tertiary }]}>{e.meta}</Text>
                   <Text style={[styles.libMeta, { color: c.tertiary }]}>{e.time ? `${e.time} Uhr` : e.date}</Text>
+                  {e.feeling ? (
+                    <Text style={[styles.libMeta, { color: c.tertiary, marginTop: 2 }]}>
+                      Feedback danach: {feelingLabel(e.feeling)}
+                    </Text>
+                  ) : null}
                 </View>
                 {e.hideRemove ? null : (
                   <Pressable
@@ -421,13 +432,13 @@ export function HistoryTab({ pk }: { pk: PillarKey }) {
     const libProto = PROTOCOL_LIBRARY.find((x) => x.id === p.protocolId);
     const metaParts = ["Protokoll abgeschlossen"];
     if (libProto) metaParts.push(`${libProto.durationMin} Min`);
-    if (p.feeling) metaParts.push(`danach: ${p.feeling}`);
     entries.push({
       id: p.id,
       at: p.at,
       date: p.date,
       title: p.title,
       meta: metaParts.join(" · "),
+      feeling: p.feeling,
       time: clockHM(p.at),
       onRemove: () => removeProtocolCompletion(p.id),
     });
