@@ -26,6 +26,7 @@ import React, {
 } from "react";
 import {
   Alert,
+  Dimensions,
   KeyboardAvoidingView,
   Modal,
   PanResponder,
@@ -43,6 +44,8 @@ import { router, useLocalSearchParams } from "expo-router";
 import * as Location from "expo-location";
 import { useKeepAwake } from "expo-keep-awake";
 import { RunMapView } from "@/components/RunMapView";
+import { RouteMapPreview } from "@/components/RouteMapPreview";
+import { useListConnectFriends, type ConnectUserSummary } from "@workspace/api-client-react";
 
 import { useColors } from "@/hooks/useColors";
 import { useFoodLoop } from "@/context/FoodLoopContext";
@@ -60,6 +63,13 @@ import { analyzeRun } from "@/lib/runningEngine";
 import { buildPillarSharePayload, buildRunShareCardPayload } from "@/lib/shareStats";
 import { CreatePostSheet } from "@/components/connect/CreatePostSheet";
 import { showToast } from "@/components/StatusToast";
+import { RUNNING_ROUTES, type RunRoute } from "@/lib/data/runningRoutes";
+import {
+  routeRunnerCount,
+  friendRouteHistory,
+  nextWaypointCue,
+  routePointAtKm,
+} from "@/lib/runningRoutes";
 import type {
   ConnectPost,
   RunActivity,
@@ -90,8 +100,11 @@ function buildZoneDist(
 
 // ── types ─────────────────────────────────────────────────────────────────────
 
-type Phase = "start" | "live" | "post";
+type Phase = "select" | "start" | "live" | "post";
 const RUN_KINDS: RunKind[] = ["easy", "zone2", "tempo", "intervall", "long", "recovery"];
+const SCREEN_W = Dimensions.get("window").width;
+const TRACK_PREVIEW_W = SCREEN_W - 40; // ss.startContent horizontal padding (20 + 20)
+const TRACK_LIVE_MAP_W = SCREEN_W - 40; // ss.mapToggleArea horizontal margin (20 + 20)
 
 // ── Root component ────────────────────────────────────────────────────────────
 
@@ -101,8 +114,11 @@ export default function ActiveRunScreen() {
   const insets = useSafeAreaInsets();
   const { today, history, score, addRunActivity, logRunSession, profile } = useFoodLoop();
   const store = useConnectStoreContext();
+  const friendsQuery = useListConnectFriends();
+  const friends: ConnectUserSummary[] = friendsQuery.data?.friends ?? [];
 
-  const [phase, setPhase] = useState<Phase>("start");
+  const [phase, setPhase] = useState<Phase>("select");
+  const [selectedRoute, setSelectedRoute] = useState<RunRoute | null>(null);
   const [selectedKind, setSelectedKind] = useState<RunKind>(
     (RUN_KINDS.includes(type as RunKind) ? type : "easy") as RunKind,
   );
@@ -118,9 +134,9 @@ export default function ActiveRunScreen() {
   const [activity, setActivity] = useState<RunActivity | null>(null);
 
   const handleRunComplete = useCallback((a: RunActivity) => {
-    setActivity(a);
+    setActivity(selectedRoute ? { ...a, routeId: selectedRoute.id } : a);
     setPhase("post");
-  }, []);
+  }, [selectedRoute]);
 
   const handleSave = useCallback(
     (a: RunActivity) => {
@@ -191,6 +207,24 @@ export default function ActiveRunScreen() {
     };
   }, [savedActivity, score, today]);
 
+  if (phase === "select") {
+    return (
+      <TrackSelectScreen
+        onSelectRoute={(route) => {
+          setSelectedRoute(route);
+          setPhase("start");
+        }}
+        onFreeRun={() => {
+          setSelectedRoute(null);
+          setPhase("start");
+        }}
+        onClose={() => router.back()}
+        c={c}
+        insets={insets}
+      />
+    );
+  }
+
   if (phase === "start") {
     return (
       <StartScreen
@@ -202,6 +236,8 @@ export default function ActiveRunScreen() {
         onGoalDuration={setGoalDurationMin}
         gpsGranted={gpsGranted}
         onSetGpsGranted={setGpsGranted}
+        selectedRoute={selectedRoute}
+        onChangeRoute={() => setPhase("select")}
         onStart={() => setPhase("live")}
         onClose={() => router.back()}
         c={c}
@@ -216,9 +252,11 @@ export default function ActiveRunScreen() {
         kind={selectedKind}
         paces={paces}
         restingHR={restingHR}
-        goalDistanceKm={goalDistanceKm}
+        goalDistanceKm={selectedRoute?.distanceKm ?? goalDistanceKm}
         goalDurationMin={goalDurationMin}
         gpsGranted={gpsGranted ?? false}
+        route={selectedRoute}
+        friends={friends}
         onComplete={handleRunComplete}
         onAbort={() => router.back()}
         c={c}
@@ -233,6 +271,7 @@ export default function ActiveRunScreen() {
         activity={activity!}
         history={history}
         score={score}
+        route={selectedRoute}
         onSave={handleSave}
         onShare={() => setShowShare(true)}
         savedActivity={savedActivity}
@@ -266,6 +305,89 @@ export default function ActiveRunScreen() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// 0. TRACK SELECT SCREEN — "Choose one of the tracks"
+// ─────────────────────────────────────────────────────────────────────────────
+
+interface TrackSelectScreenProps {
+  onSelectRoute: (route: RunRoute) => void;
+  onFreeRun: () => void;
+  onClose: () => void;
+  c: ReturnType<typeof useColors>;
+  insets: ReturnType<typeof useSafeAreaInsets>;
+}
+
+const DIFFICULTY_LABEL: Record<RunRoute["difficulty"], string> = {
+  Einsteiger: "Einsteiger",
+  Fortgeschritten: "Fortgeschritten",
+  Athlet: "Athlet",
+};
+
+function TrackSelectScreen({ onSelectRoute, onFreeRun, onClose, c, insets }: TrackSelectScreenProps) {
+  return (
+    <View style={[ss.screen, { backgroundColor: c.background, paddingTop: insets.top + 8 }]}>
+      <View style={ss.startHeader}>
+        <Pressable onPress={onClose} hitSlop={12} style={ss.iconBtn}>
+          <Feather name="x" size={22} color={c.ink} />
+        </Pressable>
+        <Text style={[ss.startTitle, { color: c.ink }]}>Strecke wählen</Text>
+        <View style={{ width: 36 }} />
+      </View>
+
+      <ScrollView
+        contentContainerStyle={[ss.startContent, { paddingBottom: insets.bottom + 24 }]}
+        showsVerticalScrollIndicator={false}
+      >
+        <Text style={[ss.label, { color: c.secondary }]}>Kuratierte Strecken</Text>
+
+        {RUNNING_ROUTES.map((route) => {
+          const runners = routeRunnerCount(route);
+          return (
+            <Pressable
+              key={route.id}
+              onPress={() => onSelectRoute(route)}
+              style={[ss.trackCard, { borderColor: c.border, backgroundColor: c.surface }]}
+            >
+              <RouteMapPreview route={route} width={TRACK_PREVIEW_W} height={120} c={c} />
+              <View style={ss.trackCardBody}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[ss.trackName, { color: c.ink }]}>{route.name}</Text>
+                  <Text style={[ss.trackMeta, { color: c.secondary }]}>
+                    {route.location} · {route.distanceKm.toFixed(1)} km · {DIFFICULTY_LABEL[route.difficulty]}
+                  </Text>
+                  <View style={ss.trackRunnersRow}>
+                    <Feather name="users" size={12} color={c.tertiary} />
+                    <Text style={[ss.trackRunnersText, { color: c.tertiary }]}>
+                      {runners} Läufer haben diese Strecke absolviert
+                    </Text>
+                  </View>
+                </View>
+                <Feather name="chevron-right" size={18} color={c.tertiary} />
+              </View>
+            </Pressable>
+          );
+        })}
+
+        <Pressable
+          onPress={onFreeRun}
+          style={[ss.freeRunCard, { borderColor: c.border, backgroundColor: c.surfaceSunken }]}
+        >
+          <View style={[ss.freeRunIcon, { borderColor: c.border }]}>
+            <Feather name="compass" size={18} color={c.ink} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[ss.trackName, { color: c.ink }]}>Frei laufen</Text>
+            <Text style={[ss.trackMeta, { color: c.secondary }]}>
+              Ohne feste Strecke — Distanz und Ziel frei wählen
+            </Text>
+          </View>
+          <Feather name="chevron-right" size={18} color={c.tertiary} />
+        </Pressable>
+      </ScrollView>
+    </View>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // 1. START SCREEN
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -278,6 +400,8 @@ interface StartScreenProps {
   onGoalDuration: (v: number | null) => void;
   gpsGranted: boolean | null;
   onSetGpsGranted: (v: boolean | null) => void;
+  selectedRoute: RunRoute | null;
+  onChangeRoute: () => void;
   onStart: () => void;
   onClose: () => void;
   c: ReturnType<typeof useColors>;
@@ -289,6 +413,7 @@ function StartScreen({
   goalDistanceKm, goalDurationMin,
   onGoalDistance, onGoalDuration,
   gpsGranted, onSetGpsGranted,
+  selectedRoute, onChangeRoute,
   onStart, onClose, c, insets,
 }: StartScreenProps) {
   const meta = RUN_KIND_META[selectedKind];
@@ -316,6 +441,25 @@ function StartScreen({
         contentContainerStyle={[ss.startContent, { paddingBottom: insets.bottom + 24 }]}
         showsVerticalScrollIndicator={false}
       >
+        {/* Selected route summary / change */}
+        <Pressable
+          onPress={onChangeRoute}
+          style={[ss.routeSummaryCard, { borderColor: c.border, backgroundColor: c.surface }]}
+        >
+          <Feather name={selectedRoute ? "map" : "compass"} size={16} color={c.ink} />
+          <View style={{ flex: 1 }}>
+            <Text style={[ss.trackName, { color: c.ink }]}>
+              {selectedRoute ? selectedRoute.name : "Frei laufen"}
+            </Text>
+            <Text style={[ss.trackMeta, { color: c.secondary }]}>
+              {selectedRoute
+                ? `${selectedRoute.location} · ${selectedRoute.distanceKm.toFixed(1)} km`
+                : "Ohne feste Strecke"}
+            </Text>
+          </View>
+          <Text style={[ss.routeChangeText, { color: c.secondary }]}>Ändern</Text>
+        </Pressable>
+
         {/* Run-type selector */}
         <Text style={[ss.label, { color: c.secondary }]}>Lauftyp</Text>
         <View style={ss.kindGrid}>
@@ -429,6 +573,8 @@ interface LiveScreenProps {
   goalDistanceKm: number | null;
   goalDurationMin: number | null;
   gpsGranted: boolean;
+  route: RunRoute | null;
+  friends: ConnectUserSummary[];
   onComplete: (a: RunActivity) => void;
   onAbort: () => void;
   c: ReturnType<typeof useColors>;
@@ -456,6 +602,7 @@ interface GpsCrumb {
 
 function LiveScreen({
   kind, paces, restingHR, goalDistanceKm, goalDurationMin, gpsGranted,
+  route, friends,
   onComplete, onAbort, c, insets,
 }: LiveScreenProps) {
   // Keep screen awake while active
@@ -519,6 +666,20 @@ function LiveScreen({
   const polylineCoords = useMemo(
     () => gpsCrumbs.map((c) => ({ latitude: c.lat, longitude: c.lon })),
     [gpsCrumbs],
+  );
+
+  // ── Route (curated track) derived state ──────────────────────────────────
+  const routeCue = useMemo(
+    () => (route ? nextWaypointCue(route, distanceKm) : null),
+    [route, distanceKm],
+  );
+  const routeProgressPoint = useMemo(
+    () => (route ? routePointAtKm(route, Math.min(distanceKm, route.distanceKm)) : null),
+    [route, distanceKm],
+  );
+  const routeFriends = useMemo(
+    () => (route ? friendRouteHistory(route, friends) : []),
+    [route, friends],
   );
 
   // ── GPS subscription ────────────────────────────────────────────────────
@@ -687,8 +848,26 @@ function LiveScreen({
         </Pressable>
       </View>
 
-      {/* Map section: shown when GPS granted; tap to toggle */}
-      {gpsGranted ? (
+      {/* Map section: route track (if selected) takes priority, else live GPS crumbs */}
+      {route ? (
+        <Pressable onPress={() => setShowMap((v) => !v)} style={ss.mapToggleArea}>
+          {showMap ? (
+            <RouteMapPreview
+              route={route}
+              progressPoint={routeProgressPoint}
+              width={TRACK_LIVE_MAP_W}
+              height={180}
+              c={c}
+              dark
+            />
+          ) : (
+            <View style={[ss.mapCollapsed, { backgroundColor: "rgba(255,255,255,0.06)" }]}>
+              <Feather name="map" size={14} color="rgba(255,255,255,0.4)" />
+              <Text style={ss.mapCollapsedText}>Karte einblenden</Text>
+            </View>
+          )}
+        </Pressable>
+      ) : gpsGranted ? (
         mapRegion ? (
           <Pressable onPress={() => setShowMap((v) => !v)} style={ss.mapToggleArea}>
             {showMap ? (
@@ -714,6 +893,33 @@ function LiveScreen({
         <View style={[ss.mapFallback, { backgroundColor: "rgba(255,255,255,0.04)" }]}>
           <Feather name="map-pin" size={13} color="rgba(255,255,255,0.3)" />
           <Text style={ss.mapFallbackText}>GPS nicht verfügbar — Distanz wird simuliert</Text>
+        </View>
+      )}
+
+      {/* Turn/direction cue derived from the selected route's own waypoints */}
+      {route && routeCue && (
+        <View style={ss.turnCueBanner}>
+          <Feather name={routeCue.isFinal ? "flag" : "corner-up-right"} size={15} color="#fff" />
+          <View style={{ flex: 1 }}>
+            <Text style={ss.turnCueLabel}>{routeCue.label}</Text>
+            <Text style={ss.turnCueSub}>noch {routeCue.toGoM} m</Text>
+          </View>
+        </View>
+      )}
+
+      {/* Friends who ran this route — historical bests only, never live/concurrent */}
+      {route && routeFriends.length > 0 && (
+        <View style={ss.friendRow}>
+          {routeFriends.map((f) => (
+            <View key={f.id} style={ss.friendChip}>
+              <View style={ss.friendAvatar}>
+                <Text style={ss.friendAvatarText}>{f.initial}</Text>
+              </View>
+              <Text style={ss.friendChipText} numberOfLines={1}>
+                {f.name} · {fmtClock(f.bestTimeSec)}
+              </Text>
+            </View>
+          ))}
         </View>
       )}
 
@@ -811,6 +1017,7 @@ interface PostRunScreenProps {
   activity: RunActivity;
   history: ReturnType<typeof useFoodLoop>["history"];
   score: ReturnType<typeof useFoodLoop>["score"];
+  route: RunRoute | null;
   onSave: (a: RunActivity) => void;
   onShare: () => void;
   savedActivity: RunActivity | null;
@@ -824,7 +1031,7 @@ const FEELING_LABELS = ["😞", "😐", "🙂", "😊", "🤩"];
 const FEELING_CAPTIONS = ["Schlecht", "Mäßig", "Ok", "Gut", "Großartig"];
 
 function PostRunScreen({
-  activity, history, score, onSave, onShare, savedActivity,
+  activity, history, score, route, onSave, onShare, savedActivity,
   onDiscard, onDone, c, insets,
 }: PostRunScreenProps) {
   const [feeling, setFeeling] = useState<number | null>(null);
@@ -959,6 +1166,14 @@ function PostRunScreen({
           </View>
         )}
 
+        {/* Per-km waypoint visualization for the selected route */}
+        {route && (activity.splits ?? []).length > 0 && (
+          <View style={[ss.card, { backgroundColor: c.surface, borderColor: c.border }]}>
+            <Text style={[ss.cardTitle, { color: c.ink }]}>Streckenverlauf</Text>
+            <RouteWaypointStrip route={route} splits={activity.splits!} c={c} />
+          </View>
+        )}
+
         {/* Feeling */}
         <View style={[ss.card, { backgroundColor: c.surface, borderColor: c.border }]}>
           <Text style={[ss.cardTitle, { color: c.ink }]}>Wie hast du dich gefühlt?</Text>
@@ -1066,6 +1281,82 @@ function HRZoneBar({ zones, c }: HRZoneBarProps) {
           );
         })}
       </View>
+    </View>
+  );
+}
+
+interface RouteWaypointStripProps {
+  route: RunRoute;
+  splits: RunSplit[];
+  c: ReturnType<typeof useColors>;
+}
+
+/**
+ * Horizontally scrollable per-km waypoint viz: one card per completed split,
+ * pairing the route's own waypoint cue for that km with the recorded
+ * pace/HR for the split. Purely a readout of `splits` — never recomputes.
+ */
+function RouteWaypointStrip({ route, splits, c }: RouteWaypointStripProps) {
+  const [activeIdx, setActiveIdx] = useState(0);
+  const cardW = 148;
+
+  const cues = useMemo(
+    () =>
+      splits.map((sp) => {
+        const cue = route.waypoints.find((w) => Math.ceil(w.atKm) === sp.km) ?? route.waypoints.find((w) => w.atKm >= sp.km);
+        return cue?.label ?? `${sp.km}. Kilometer`;
+      }),
+    [route, splits],
+  );
+
+  return (
+    <View>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        snapToInterval={cardW + 10}
+        decelerationRate="fast"
+        onMomentumScrollEnd={(e) => {
+          const idx = Math.round(e.nativeEvent.contentOffset.x / (cardW + 10));
+          setActiveIdx(Math.max(0, Math.min(splits.length - 1, idx)));
+        }}
+        contentContainerStyle={ss.waypointStripContent}
+      >
+        {splits.map((sp, i) => (
+          <View
+            key={sp.km}
+            style={[ss.waypointCard, { width: cardW, borderColor: c.border, backgroundColor: c.surfaceSunken }]}
+          >
+            <Text style={[ss.waypointKm, { color: c.ink }]}>KM {sp.km}</Text>
+            <Text style={[ss.waypointCue, { color: c.secondary }]} numberOfLines={2}>
+              {cues[i]}
+            </Text>
+            <View style={ss.waypointStatsRow}>
+              <Text style={[ss.waypointStatVal, { color: c.ink }]}>{fmtPace(sp.paceSecPerKm)}</Text>
+              <Text style={[ss.waypointStatUnit, { color: c.tertiary }]}>/km</Text>
+            </View>
+            {sp.heartRateBpm != null && (
+              <View style={ss.waypointStatsRow}>
+                <Feather name="heart" size={11} color={c.tertiary} />
+                <Text style={[ss.waypointStatVal, { color: c.secondary }]}> {sp.heartRateBpm} bpm</Text>
+              </View>
+            )}
+          </View>
+        ))}
+      </ScrollView>
+      {splits.length > 1 && (
+        <View style={ss.waypointDots}>
+          {splits.map((sp, i) => (
+            <View
+              key={sp.km}
+              style={[
+                ss.waypointDot,
+                { backgroundColor: i === activeIdx ? c.ink : c.border },
+              ]}
+            />
+          ))}
+        </View>
+      )}
     </View>
   );
 }
@@ -1338,4 +1629,60 @@ const ss = StyleSheet.create({
     gap: 10, borderRadius: 14, paddingVertical: 15, marginTop: 4,
   },
   bigSaveBtnText: { fontSize: 16, fontWeight: "700" },
+
+  // ── track select ──
+  trackCard: { borderWidth: 1, borderRadius: 16, overflow: "hidden", marginBottom: 12 },
+  trackCardBody: { flexDirection: "row", alignItems: "center", gap: 8, padding: 14 },
+  trackName: { fontSize: 15, fontWeight: "700", letterSpacing: -0.2 },
+  trackMeta: { fontSize: 12, marginTop: 2 },
+  trackRunnersRow: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: 6 },
+  trackRunnersText: { fontSize: 11, fontWeight: "500" },
+  freeRunCard: {
+    flexDirection: "row", alignItems: "center", gap: 12,
+    borderWidth: 1, borderRadius: 16, padding: 14, marginBottom: 12,
+  },
+  freeRunIcon: {
+    width: 40, height: 40, borderRadius: 20, borderWidth: 1,
+    alignItems: "center", justifyContent: "center",
+  },
+  routeSummaryCard: {
+    flexDirection: "row", alignItems: "center", gap: 10,
+    borderWidth: 1, borderRadius: 14, padding: 14, marginBottom: 18,
+  },
+  routeChangeText: { fontSize: 12, fontWeight: "600" },
+
+  // ── live: turn cue + friends ──
+  turnCueBanner: {
+    flexDirection: "row", alignItems: "center", gap: 10,
+    marginHorizontal: 20, marginBottom: 8, padding: 12,
+    borderRadius: 12, backgroundColor: "rgba(255,255,255,0.10)",
+  },
+  turnCueLabel: { fontSize: 13, fontWeight: "700", color: "#fff" },
+  turnCueSub: { fontSize: 11, color: "rgba(255,255,255,0.55)", marginTop: 1 },
+  friendRow: {
+    flexDirection: "row", flexWrap: "wrap", gap: 6,
+    marginHorizontal: 20, marginBottom: 8,
+  },
+  friendChip: {
+    flexDirection: "row", alignItems: "center", gap: 6,
+    backgroundColor: "rgba(255,255,255,0.08)", borderRadius: 20,
+    paddingVertical: 5, paddingHorizontal: 10, maxWidth: 190,
+  },
+  friendAvatar: {
+    width: 18, height: 18, borderRadius: 9, backgroundColor: "rgba(255,255,255,0.9)",
+    alignItems: "center", justifyContent: "center",
+  },
+  friendAvatarText: { fontSize: 9, fontWeight: "700", color: "#000" },
+  friendChipText: { fontSize: 11, fontWeight: "500", color: "rgba(255,255,255,0.85)" },
+
+  // ── post-run waypoint strip ──
+  waypointStripContent: { gap: 10, paddingRight: 4 },
+  waypointCard: { borderWidth: 1, borderRadius: 12, padding: 12, gap: 4 },
+  waypointKm: { fontSize: 11, fontWeight: "700", letterSpacing: 0.4 },
+  waypointCue: { fontSize: 12, lineHeight: 16, minHeight: 32 },
+  waypointStatsRow: { flexDirection: "row", alignItems: "center", gap: 3, marginTop: 2 },
+  waypointStatVal: { fontSize: 13, fontWeight: "700" },
+  waypointStatUnit: { fontSize: 10 },
+  waypointDots: { flexDirection: "row", justifyContent: "center", gap: 5, marginTop: 10 },
+  waypointDot: { width: 5, height: 5, borderRadius: 2.5 },
 });

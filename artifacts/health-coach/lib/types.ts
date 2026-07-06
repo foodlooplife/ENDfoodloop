@@ -2090,6 +2090,8 @@ export interface RunActivity {
   note?: string;
   planId?: string;
   workoutId?: string;
+  /** Curated route (lib/data/runningRoutes.ts) selected before starting, if any. */
+  routeId?: string;
   at: number;
 }
 
