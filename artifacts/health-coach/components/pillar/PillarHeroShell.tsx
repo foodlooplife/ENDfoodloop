@@ -338,7 +338,7 @@ export function PillarScreenHeader({
         <Pressable
           onPress={() => {
             tapFeedback();
-            router.push("/connect" as never);
+            router.push("/discover?sub=friends" as never);
           }}
           accessibilityRole="button"
           accessibilityLabel="Connect öffnen"

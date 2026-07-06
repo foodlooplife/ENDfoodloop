@@ -1240,7 +1240,7 @@ export default function ProfileScreen() {
             icon="users"
             label="Connect öffnen"
             color={c.ink}
-            onPress={() => router.push("/connect" as never)}
+            onPress={() => router.push("/discover?sub=friends" as never)}
           />
           <ControlRow
             icon="gift"

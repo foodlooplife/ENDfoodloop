@@ -150,8 +150,8 @@ export const GLOSSARY: Record<string, GlossaryEntry> = {
   },
   "tour:discover": {
     id: "tour:discover",
-    title: "Connect & Partner",
-    body: "Entdecke Partner-Studios, Events und die FoodLoop Community. Loop Match schlägt dir Studios vor, die heute zu deiner schwächsten Säule passen — Erholung, Kraft oder Mobilität.",
+    title: "Community & Partner",
+    body: "Entdecke Partner-Studios, Events, deine Freunde und die FoodLoop Community an einem Ort. Loop Match schlägt dir Studios vor, die heute zu deiner schwächsten Säule passen — Erholung, Kraft oder Mobilität.",
     icon: "users",
   },
   "tour:loop": {

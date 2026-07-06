@@ -145,7 +145,7 @@ function QuickAddSheet({
       icon: "users",
       label: "Connect öffnen",
       sublabel: "Community & Freunde",
-      route: "/connect",
+      route: "/discover?sub=friends",
     },
     {
       id: "water",

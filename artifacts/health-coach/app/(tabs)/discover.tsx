@@ -13,6 +13,7 @@ import {
   Modal,
   Platform,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -34,11 +35,22 @@ import { EventCard } from "@/components/connect/EventCard";
 import { ExploreGrid } from "@/components/connect/ExploreGrid";
 import { PostCard } from "@/components/connect/PostCard";
 import { StoriesRow } from "@/components/connect/StoriesRow";
-import { EmptyState, tapFeedback } from "@/components/ui";
+import { ConnectFeedCard } from "@/components/connect/home/ConnectFeedCard";
+import { ConnectStories } from "@/components/connect/home/ConnectStories";
+import { EmptyState, ErrorState, tapFeedback } from "@/components/ui";
 import { CoreNavBar } from "@/components/CoreNavBar";
 import { PartnerProfileSheet } from "@/components/connect/PartnerProfileSheet";
 import { demoPartners, useFoodLoop } from "@/context/FoodLoopContext";
-import { getListPartnerRecommendationsQueryKey, useListPartnerRecommendations } from "@workspace/api-client-react";
+import {
+  getListPartnerRecommendationsQueryKey,
+  useGetCommunityFeed,
+  useGetMe,
+  useListConnectFriendRequests,
+  useListPartnerRecommendations,
+  type CommunityFeedResponse,
+  type CommunityPostItem,
+} from "@workspace/api-client-react";
+import { useConnectInvalidate } from "@/hooks/useConnectData";
 import { useWearableConnect } from "@/hooks/useWearableConnect";
 import {
   demoClubs,
@@ -65,7 +77,7 @@ import {
 } from "@/lib/types";
 
 // ─── Types ─────────────────────────────────────────────────────────────────
-type MainTab = "foryou" | "following" | "clubs" | "events" | "explore";
+type MainTab = "foryou" | "following" | "friends" | "clubs" | "events" | "explore";
 type PartnerSubTab = "entdecken" | "gebucht" | "empfehlen";
 
 // ─── Partner recommendation → PartnerLocation mapping ──────────────────────
@@ -113,6 +125,7 @@ type SortMode = "match" | "distance" | "price";
 const MAIN_TABS: { id: MainTab; label: string }[] = [
   { id: "foryou",    label: "Für dich"  },
   { id: "following", label: "Following" },
+  { id: "friends",   label: "Freunde"   },
   { id: "clubs",     label: "Clubs"     },
   { id: "events",    label: "Events"    },
   { id: "explore",   label: "Erkunden"  },
@@ -121,7 +134,15 @@ const MAIN_TABS: { id: MainTab; label: string }[] = [
 const CATEGORIES = ["Alle", ...PARTNER_CATEGORIES] as const;
 
 function normalizeSub(raw?: string): MainTab {
-  if (raw === "foryou" || raw === "following" || raw === "clubs" || raw === "events" || raw === "explore") return raw;
+  if (
+    raw === "foryou" ||
+    raw === "following" ||
+    raw === "friends" ||
+    raw === "clubs" ||
+    raw === "events" ||
+    raw === "explore"
+  )
+    return raw;
   return "foryou";
 }
 
@@ -154,6 +175,14 @@ export default function ConnectScreen() {
   // Server-backed feed (authenticated non-demo users)
   const forYouFeed = useServerFeed("foryou");
   const followingFeed = useServerFeed("following");
+
+  // Friends scope (merged from the former standalone Connect screen) — always
+  // uses the orval-generated community feed API, scoped server-side.
+  const connectInval = useConnectInvalidate();
+  const me = useGetMe();
+  const friendRequests = useListConnectFriendRequests();
+  const friendsFeed = useGetCommunityFeed({ scope: "friends", limit: 40 });
+  const hasFriendRequests = (friendRequests.data?.incoming?.length ?? 0) > 0;
 
   const [mainTab, setMainTab] = useState<MainTab>(normalizeSub(params.sub));
   const [partnerSubTab, setPartnerSubTab] = useState<PartnerSubTab>(
@@ -334,6 +363,25 @@ export default function ConnectScreen() {
           >
             <Feather name="map-pin" size={18} color={c.ink} />
           </Pressable>
+          {mainTab === "friends" ? (
+            <>
+              <Pressable
+                onPress={() => { tapFeedback(); router.push("/connect-friends" as never); }}
+                style={[styles.topBarIconBtn, { backgroundColor: c.surfaceSunken }]}
+              >
+                <Feather name="user-plus" size={18} color={c.ink} />
+                {hasFriendRequests ? (
+                  <View style={[styles.notifBadge, { backgroundColor: c.ink }]} />
+                ) : null}
+              </Pressable>
+              <Pressable
+                onPress={() => { tapFeedback(); router.push("/connect-settings" as never); }}
+                style={[styles.topBarIconBtn, { backgroundColor: c.surfaceSunken }]}
+              >
+                <Feather name="settings" size={18} color={c.ink} />
+              </Pressable>
+            </>
+          ) : null}
         </View>
       </View>
 
@@ -367,6 +415,14 @@ export default function ConnectScreen() {
           bottomPad={bottomPad}
           onOpenPartners={() => { setShowPartnerPanel(true); setPartnerSubTab("entdecken"); }}
           onPartnerPress={setFeedSheetPartnerId}
+        />
+      ) : mainTab === "friends" ? (
+        <FriendsTab
+          feed={friendsFeed}
+          myUserId={me.data?.id}
+          myName={me.data?.name || me.data?.username || displayName}
+          bottomPad={bottomPad}
+          onInvalidate={() => { connectInval.invalidateFeed(); connectInval.invalidateStories(); }}
         />
       ) : mainTab === "clubs" ? (
         <ClubsTab clubs={clubs} store={store} displayName={displayName} allPosts={allPosts} showToast={toast.show} bottomPad={bottomPad} />
@@ -422,6 +478,14 @@ export default function ConnectScreen() {
           style={[styles.fab, { backgroundColor: c.ink }]}
         >
           <Feather name="edit-3" size={20} color="#fff" />
+        </Pressable>
+      )}
+      {mainTab === "friends" && (
+        <Pressable
+          onPress={() => { tapFeedback(); router.push("/connect-compose" as never); }}
+          style={[styles.fab, { backgroundColor: c.ink }]}
+        >
+          <Feather name="edit-2" size={20} color="#fff" />
         </Pressable>
       )}
 
@@ -501,6 +565,82 @@ export default function ConnectScreen() {
         extraPartners={livePartners}
       />
     </View>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// Friends Tab — merged from the former standalone Connect (`/connect`) screen.
+// Friend-scoped feed via the orval-generated community feed API (server is
+// the source of truth for the `friends` scope); friend requests / search /
+// settings remain reachable as dedicated subpages.
+// ══════════════════════════════════════════════════════════════════════════
+interface FriendsTabProps {
+  feed: ReturnType<typeof useGetCommunityFeed<CommunityFeedResponse>>;
+  myUserId: string | undefined;
+  myName: string;
+  bottomPad: number;
+  onInvalidate: () => void;
+}
+
+function FriendsTab({ feed, myUserId, myName, bottomPad, onInvalidate }: FriendsTabProps) {
+  const c = useColors();
+  const insets = useSafeAreaInsets();
+  const posts = feed.data?.posts ?? [];
+
+  const renderHeader = () => (
+    <View style={{ paddingTop: 10, paddingBottom: 4 }}>
+      <ConnectStories />
+    </View>
+  );
+
+  const renderEmpty = () => {
+    if (feed.isError) {
+      return (
+        <View style={styles.friendsStateWrap}>
+          <ErrorState message="Feed konnte nicht geladen werden." onRetry={() => feed.refetch()} />
+        </View>
+      );
+    }
+    if (!feed.isLoading && posts.length === 0) {
+      return (
+        <View style={styles.friendsStateWrap}>
+          <EmptyState
+            icon="users"
+            title="Noch ruhig hier"
+            message="Füge Freunde hinzu oder teile deinen ersten Beitrag."
+          />
+          <Pressable
+            onPress={() => { tapFeedback(); router.push("/connect-friends" as never); }}
+            style={[styles.friendsEmptyCta, { backgroundColor: c.ink }]}
+          >
+            <Feather name="user-plus" size={15} color="#fff" />
+            <Text style={styles.friendsEmptyCtaTxt}>Freunde finden</Text>
+          </Pressable>
+        </View>
+      );
+    }
+    return null;
+  };
+
+  return (
+    <FlatList
+      data={posts}
+      keyExtractor={(item: CommunityPostItem) => item.id}
+      renderItem={({ item }) => (
+        <ConnectFeedCard post={item} myUserId={myUserId} myName={myName} />
+      )}
+      ListHeaderComponent={renderHeader}
+      ListEmptyComponent={renderEmpty}
+      contentContainerStyle={{ paddingBottom: bottomPad + insets.bottom + 96 }}
+      showsVerticalScrollIndicator={false}
+      refreshControl={
+        <RefreshControl
+          refreshing={feed.isFetching && !feed.isLoading}
+          onRefresh={onInvalidate}
+          tintColor={c.ink}
+        />
+      }
+    />
   );
 }
 
@@ -1179,6 +1319,9 @@ const styles = StyleSheet.create({
   tabIndicator: { position: "absolute", bottom: 0, left: 14, right: 14, height: 2, borderRadius: 1 },
   tabContent: { padding: 20, gap: 14 },
   fab: { position: "absolute", right: 20, bottom: 100, width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center", shadowColor: "#000", shadowOpacity: 0.18, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 8 },
+  friendsStateWrap: { paddingTop: 60, paddingHorizontal: 24, alignItems: "center", gap: 18 },
+  friendsEmptyCta: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 18, paddingVertical: 11, borderRadius: 999 },
+  friendsEmptyCtaTxt: { fontFamily: "Inter_600SemiBold", fontSize: 14, color: "#fff" },
   toast: { position: "absolute", left: 24, right: 24, paddingVertical: 12, paddingHorizontal: 18, borderRadius: 14, alignItems: "center" },
   toastTxt: { fontFamily: "Inter_500Medium", fontSize: 13.5, color: "#fff" },
   modalContainer: { flex: 1 },

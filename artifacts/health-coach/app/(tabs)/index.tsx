@@ -134,7 +134,7 @@ const QUICK_LOOP_ACTIONS: QuickAction[] = [
   { id: "water", icon: "droplet", label: "Wasser", route: "/pillar/fuel?tab=track" },
   { id: "weight", icon: "bar-chart-2", label: "Gewicht", route: "/pillar/fuel?tab=track" },
   { id: "supps", icon: "plus-circle", label: "Supplement", route: "/pillar/fuel?tab=library" },
-  { id: "community", icon: "users", label: "Connect", route: "/connect" },
+  { id: "community", icon: "users", label: "Connect", route: "/discover?sub=friends" },
   { id: "goals", icon: "target", label: "Ziele", route: "/profile" },
 ];
 
@@ -1200,7 +1200,7 @@ export default function HomeScreen() {
                 eyebrow="CONNECT"
                 title="Deine Gesundheits-Community"
                 sub="Teile Fortschritte, folge verifizierten Creatorn — privat"
-                onPress={() => navigate("/connect" as any)}
+                onPress={() => navigate("/discover?sub=friends" as any)}
                 c={c}
                 delay={(delay += 60) - 60}
                 reduceMotion={reduceMotion}

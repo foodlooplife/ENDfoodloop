@@ -152,7 +152,7 @@ export default function ConnectSettingsScreen() {
               <NavRow
                 icon="bookmark"
                 title="Gespeicherte Beiträge"
-                onPress={() => { tapFeedback(); router.push("/connect" as never); }}
+                onPress={() => { tapFeedback(); router.push("/discover?sub=friends" as never); }}
               />
             </View>
 
