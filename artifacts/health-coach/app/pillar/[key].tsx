@@ -13,12 +13,17 @@ const VALID: PillarKey[] = ["recover", "move", "fuel", "mind"];
 // pattern). This screen only resolves `key` and hands off — no shared
 // UI lives here anymore.
 export default function PillarDetailScreen() {
-  const { key, tab: tabParam, gut: gutParam } = useLocalSearchParams<{ key: string; tab?: string; gut?: string }>();
+  const { key, tab: tabParam, gut: gutParam, focus: focusParam } = useLocalSearchParams<{
+    key: string;
+    tab?: string;
+    gut?: string;
+    focus?: string;
+  }>();
   const pk = (VALID.includes(key as PillarKey) ? key : "recover") as PillarKey;
 
   switch (pk) {
     case "fuel":
-      return <FuelDetailScreen tabParam={tabParam} gutParam={gutParam} />;
+      return <FuelDetailScreen tabParam={tabParam} gutParam={gutParam} focusParam={focusParam} />;
     case "recover":
       return <RecoverDetailScreen tabParam={tabParam} />;
     case "move":

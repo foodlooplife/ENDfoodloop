@@ -1,8 +1,8 @@
 import { Feather } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
-import React, { useMemo, useState, useEffect } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import React, { useMemo, useRef, useState, useEffect } from "react";
 import { donateSiriActivity } from "@/lib/siriIntents";
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { findNodeHandle, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Card, PrimaryButton, withAlpha } from "@/components/ui";
@@ -33,10 +33,33 @@ export default function CheckinScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { focus: focusParam } = useLocalSearchParams<{ focus?: string }>();
   const { checkin, today, history, score, submitCheckin } = useFoodLoop();
 
   // Donate to Siri so it can proactively suggest this shortcut.
   useEffect(() => { void donateSiriActivity("StartCheckin"); }, []);
+
+  // Deep-link focus (`focus=sleepQuality` from the Today quick actions): scroll
+  // straight to that question and briefly highlight it, without touching order.
+  const scrollRef = useRef<ScrollView>(null);
+  const fieldRefs = useRef<Partial<Record<ScaleKey, View | null>>>({});
+  const [highlighted, setHighlighted] = useState<ScaleKey | null>(null);
+  useEffect(() => {
+    const key = focusParam as ScaleKey | undefined;
+    if (!key) return;
+    const timer = setTimeout(() => {
+      const node = fieldRefs.current[key];
+      const scrollNode = scrollRef.current;
+      if (!node || !scrollNode) return;
+      node.measureLayout(
+        findNodeHandle(scrollNode) as number,
+        (_x, y) => scrollNode.scrollTo({ y: Math.max(0, y - 24), animated: true }),
+        () => {},
+      );
+      setHighlighted(key);
+    }, 260);
+    return () => clearTimeout(timer);
+  }, [focusParam]);
 
   // An "update" is in progress when a check-in already exists for today. The
   // previously-saved values are surfaced as a subtle "Vorher: N" diff per chip.
@@ -109,6 +132,7 @@ export default function CheckinScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={{ paddingTop: topPad + 8, paddingBottom: bottomPad + 120, paddingHorizontal: 20 }}
         showsVerticalScrollIndicator={false}
       >
@@ -160,8 +184,20 @@ export default function CheckinScreen() {
 
         {fields.map((f) => {
           const prevVal = prev ? prev[f.key] : undefined;
+          const isHighlighted = highlighted === f.key;
           return (
-            <View key={f.key} style={{ marginTop: 22 }}>
+            <View
+              key={f.key}
+              ref={(node) => { fieldRefs.current[f.key] = node; }}
+              collapsable={false}
+              style={[
+                { marginTop: 22, borderRadius: 16 },
+                isHighlighted
+                  ? { backgroundColor: withAlpha(c.ink, 0.05), padding: 10, margin: -10, marginTop: 12 }
+                  : null,
+              ]}
+              onTouchStart={() => isHighlighted && setHighlighted(null)}
+            >
               <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 16, color: c.ink }}>{f.label}</Text>
               <View style={styles.scaleRow}>
                 {[1, 2, 3, 4, 5].map((n) => {

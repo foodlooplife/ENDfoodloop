@@ -2,6 +2,7 @@ import { Feather } from "@expo/vector-icons";
 import { router, Stack } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  findNodeHandle,
   Image,
   KeyboardAvoidingView,
   Modal,
@@ -175,7 +176,15 @@ function StaggerIn({ index, children }: { index: number; children: React.ReactNo
   return <Animated.View style={st}>{children}</Animated.View>;
 }
 
-export function FuelDetailScreen({ tabParam, gutParam }: { tabParam?: string; gutParam?: string }) {
+export function FuelDetailScreen({
+  tabParam,
+  gutParam,
+  focusParam,
+}: {
+  tabParam?: string;
+  gutParam?: string;
+  focusParam?: string;
+}) {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
@@ -183,6 +192,7 @@ export function FuelDetailScreen({ tabParam, gutParam }: { tabParam?: string; gu
   const store = useConnectStoreContext();
   const pillar = score.pillars.fuel;
   const displayName = profile.displayName ?? "Anna";
+  const scrollRef = useRef<ScrollView>(null);
 
   const [tab, setTab] = useState<FuelTabKey>(mapLegacyFuelTab(tabParam));
   const [displayedTab, setDisplayedTab] = useState<FuelTabKey>(mapLegacyFuelTab(tabParam));
@@ -293,6 +303,7 @@ export function FuelDetailScreen({ tabParam, gutParam }: { tabParam?: string; gu
         </View>
 
         <ScrollView
+          ref={scrollRef}
           contentContainerStyle={{ padding: 20, paddingTop: 12, paddingBottom: 60 }}
           showsVerticalScrollIndicator={false}
         >
@@ -318,7 +329,15 @@ export function FuelDetailScreen({ tabParam, gutParam }: { tabParam?: string; gu
           </View>
 
           <Animated.View key={displayedTab} style={[paneStyle, { marginTop: 16 }]}>
-            {displayedTab === "track" && <FuelTrackTab today={today} score={score} openGut={gutParam === "1"} />}
+            {displayedTab === "track" && (
+              <FuelTrackTab
+                today={today}
+                score={score}
+                openGut={gutParam === "1"}
+                focusHydration={focusParam === "hydration"}
+                scrollRef={scrollRef}
+              />
+            )}
             {displayedTab === "plan" && (
               <FuelPlanTab today={today} history={history} score={score} />
             )}
@@ -1228,7 +1247,19 @@ const FUEL_QUICK_ADD_DEFAULTS = [
   { name: "Kaffee", protein: 0, carbs: 0, fat: 0, fiber: 0, calories: 5 },
 ];
 
-function FuelTrackTab({ today, score, openGut = false }: { today: DayMetrics; score: ScoreResult; openGut?: boolean }) {
+function FuelTrackTab({
+  today,
+  score,
+  openGut = false,
+  focusHydration = false,
+  scrollRef,
+}: {
+  today: DayMetrics;
+  score: ScoreResult;
+  openGut?: boolean;
+  focusHydration?: boolean;
+  scrollRef?: React.RefObject<ScrollView | null>;
+}) {
   const c = useColors();
   const { addFoodLog, foodLogs } = useFoodLoop();
   const [searchVisible, setSearchVisible] = useState(false);
@@ -1395,7 +1426,7 @@ function FuelTrackTab({ today, score, openGut = false }: { today: DayMetrics; sc
 
       <StandardMealsSection />
 
-      <HydrationTracker today={today} />
+      <HydrationTracker today={today} autoOpen={focusHydration} scrollRef={scrollRef} />
       <CaffeineTracker today={today} recoverScore={score.pillars.recover.score} />
       <SupplementTracker today={today} supps={supps} />
       <GutHealthTracker today={today} autoOpen={openGut} />
@@ -2303,18 +2334,46 @@ function WeightTracker({ today }: { today: DayMetrics }) {
   );
 }
 
-function HydrationTracker({ today }: { today: DayMetrics }) {
+function HydrationTracker({
+  today,
+  autoOpen = false,
+  scrollRef,
+}: {
+  today: DayMetrics;
+  autoOpen?: boolean;
+  scrollRef?: React.RefObject<ScrollView | null>;
+}) {
   const c = useColors();
   const { fuelIntakes, addFuelIntake, removeFuelIntake, healthProfile } = useFoodLoop();
   const todays = fuelIntakes.filter((i) => i.date === today.date && i.kind === "hydration");
   const waterGoalL = healthProfile.nutrition.waterGoalL > 0 ? healthProfile.nutrition.waterGoalL : 2.5;
   const pct = Math.min(100, Math.round((today.hydration / waterGoalL) * 100));
 
+  // Deep-link focus (`focus=hydration` from the Today quick actions): scroll the
+  // section into view once, right after the first layout pass settles.
+  const sectionRef = useRef<View>(null);
+  useEffect(() => {
+    if (!autoOpen) return;
+    const timer = setTimeout(() => {
+      const node = sectionRef.current;
+      const scrollNode = scrollRef?.current;
+      if (!node || !scrollNode) return;
+      node.measureLayout(
+        findNodeHandle(scrollNode) as number,
+        (_x, y) => scrollNode.scrollTo({ y: Math.max(0, y - 16), animated: true }),
+        () => {},
+      );
+    }, 260);
+    return () => clearTimeout(timer);
+  }, [autoOpen, scrollRef]);
+
   return (
+    <View ref={sectionRef} collapsable={false}>
     <FeatureSection
       icon="droplet"
       title="Hydration"
       tag="LIVE"
+      defaultOpen={autoOpen}
       summary={`${today.hydration.toFixed(1)} / ${waterGoalL.toFixed(1).replace(".", ",")} L · ${pct}%`}
     >
       <View style={{ marginBottom: 12 }}>
@@ -2345,6 +2404,7 @@ function HydrationTracker({ today }: { today: DayMetrics }) {
         </View>
       ) : null}
     </FeatureSection>
+    </View>
   );
 }
 
