@@ -153,7 +153,7 @@ channel = "stable-25_05"
 [userenv.shared]
 EXPO_PUBLIC_PRIVACY_URL = "https://bd1f07ff-f421-4aa3-a40e-18f084d548ba-00-qtxcjzm2ifm5-mjd4sh6y.riker.replit.dev/api/legal/privacy"
 EXPO_PUBLIC_TERMS_URL = "https://bd1f07ff-f421-4aa3-a40e-18f084d548ba-00-qtxcjzm2ifm5-mjd4sh6y.riker.replit.dev/api/legal/terms"
-ADMIN_EMAILS = "general@foodloop.life"
+ADMIN_EMAILS = "general@foodloop.life,benedict.braun@foodloop.life"
 EXPO_PUBLIC_SUPPORT_URL = "https://bd1f07ff-f421-4aa3-a40e-18f084d548ba-00-qtxcjzm2ifm5-mjd4sh6y.riker.replit.dev/api/legal/support"
 
 [[ports]]
