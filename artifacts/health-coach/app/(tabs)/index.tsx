@@ -13,7 +13,11 @@ import {
   Text,
   View,
 } from "react-native";
-import ReAnimated, { FadeInUp, useReducedMotion } from "react-native-reanimated";
+import ReAnimated, {
+  Easing as ReanimatedEasing,
+  FadeInUp,
+  useReducedMotion,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ShareSheetModal } from "@/components/ShareSheetModal";
@@ -324,7 +328,7 @@ function MiniInsightCard({
   delay?: number;
   reduceMotion: boolean;
 }) {
-  const entering = reduceMotion ? undefined : FadeInUp.duration(360).delay(delay).easing(Easing.out(Easing.cubic));
+  const entering = reduceMotion ? undefined : FadeInUp.duration(360).delay(delay).easing(ReanimatedEasing.out(ReanimatedEasing.cubic));
   return (
     <ReAnimated.View entering={entering} style={s.miniCard}>
       <Pressable
@@ -375,7 +379,7 @@ function DiscoveryCard({
   delay?: number;
   reduceMotion: boolean;
 }) {
-  const entering = reduceMotion ? undefined : FadeInUp.duration(360).delay(delay).easing(Easing.out(Easing.cubic));
+  const entering = reduceMotion ? undefined : FadeInUp.duration(360).delay(delay).easing(ReanimatedEasing.out(ReanimatedEasing.cubic));
   return (
     <ReAnimated.View entering={entering} style={s.miniCard}>
       <Pressable
