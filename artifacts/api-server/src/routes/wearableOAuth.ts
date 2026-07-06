@@ -25,7 +25,7 @@ import { logger } from "../lib/logger";
 import { normalizeSamples, aggregateDay as aggregateDayFn } from "../lib/health/normalize";
 import { recomputeScoresForUser } from "../lib/health/score";
 import { sweepPendingOutcomeDeltas } from "../lib/health/outcomeFeedback";
-import { generateDemoSamples, isWearableProvider, wearableDisplayName } from "../lib/health/wearable/demo";
+import { isWearableProvider, wearableDisplayName } from "../lib/health/wearable/providers";
 import { encryptToken, decryptToken } from "../lib/health/wearable/tokenEncryption";
 import {
   buildOuraAuthUrl,
@@ -67,7 +67,6 @@ import {
   fetchDexcomSamples,
   isDexcomConfigured,
   DEXCOM_GRANTED_PERMISSIONS,
-  generateCgmDemoSamples,
 } from "../lib/health/wearable/cgm";
 import { WearableAuthError, ConnectionExpiredError } from "../lib/health/wearable/errors";
 import type { HealthConnection } from "@workspace/db";
@@ -106,7 +105,6 @@ interface StatePayload {
   userId: string;
   provider: string;
   ts: number;
-  demo?: boolean;
   /** PKCE code_verifier (Garmin OAuth 2.0 PKCE). Signed, short-lived. */
   cv?: string;
 }
@@ -544,23 +542,20 @@ router.get("/oauth/url", requireAuth, requireConsent("wearable_sync"), async (re
   const state = signState({ userId, provider, ts: Date.now() });
 
   let authUrl: string;
-  let demoMode = false;
 
   if (provider === "oura") {
     if (isOuraConfigured()) {
       authUrl = buildOuraAuthUrl(callbackUrl, state);
     } else {
-      demoMode = true;
-      const demoState = signState({ userId, provider, ts: Date.now(), demo: true });
-      authUrl = `${origin}/api/health/oauth/demo-connect?state=${encodeURIComponent(demoState)}`;
+      res.status(503).json({ error: "provider_not_configured", message: "Oura ist nicht konfiguriert." });
+      return;
     }
   } else if (provider === "whoop") {
     if (isWhoopConfigured()) {
       authUrl = buildWhoopAuthUrl(callbackUrl, state);
     } else {
-      demoMode = true;
-      const demoState = signState({ userId, provider, ts: Date.now(), demo: true });
-      authUrl = `${origin}/api/health/oauth/demo-connect?state=${encodeURIComponent(demoState)}`;
+      res.status(503).json({ error: "provider_not_configured", message: "WHOOP ist nicht konfiguriert." });
+      return;
     }
   } else if (provider === "garmin") {
     if (isGarminConfigured()) {
@@ -569,40 +564,29 @@ router.get("/oauth/url", requireAuth, requireConsent("wearable_sync"), async (re
       const pkceState = signState({ userId, provider, ts: Date.now(), cv: verifier });
       authUrl = buildGarminAuthUrl(callbackUrl, pkceState, challenge);
     } else {
-      demoMode = true;
-      const demoState = signState({ userId, provider, ts: Date.now(), demo: true });
-      authUrl = `${origin}/api/health/oauth/demo-connect?state=${encodeURIComponent(demoState)}`;
+      res.status(503).json({ error: "provider_not_configured", message: "Garmin ist nicht konfiguriert." });
+      return;
     }
   } else if (provider === "fitbit") {
     if (isFitbitConfigured()) {
       authUrl = buildFitbitAuthUrl(callbackUrl, state);
     } else {
-      demoMode = true;
-      const demoState = signState({ userId, provider, ts: Date.now(), demo: true });
-      authUrl = `${origin}/api/health/oauth/demo-connect?state=${encodeURIComponent(demoState)}`;
+      res.status(503).json({ error: "provider_not_configured", message: "Fitbit ist nicht konfiguriert." });
+      return;
     }
   } else if (provider === "dexcom") {
     if (isDexcomConfigured()) {
       authUrl = buildDexcomAuthUrl(callbackUrl, state);
     } else {
-      demoMode = true;
-      const demoState = signState({ userId, provider, ts: Date.now(), demo: true });
-      authUrl = `${origin}/api/health/oauth/demo-connect?state=${encodeURIComponent(demoState)}`;
+      res.status(503).json({ error: "provider_not_configured", message: "Dexcom ist nicht konfiguriert." });
+      return;
     }
-  } else if (provider === "abbott") {
-    // Abbott LibreLink does not use standard OAuth 2.0; their LibreLinkUp partner
-    // integration requires credential approval. Until approved, always demo mode.
-    demoMode = true;
-    const demoState = signState({ userId, provider, ts: Date.now(), demo: true });
-    authUrl = `${origin}/api/health/oauth/demo-connect?state=${encodeURIComponent(demoState)}`;
   } else {
-    // strava — demo mode only (fitness-tracking platform, not a health API)
-    demoMode = true;
-    const demoState = signState({ userId, provider, ts: Date.now(), demo: true });
-    authUrl = `${origin}/api/health/oauth/demo-connect?state=${encodeURIComponent(demoState)}`;
+    res.status(400).json({ error: "unsupported_provider", message: `Unsupported provider: ${provider}` });
+    return;
   }
 
-  const result = GetWearableOAuthUrlResponse.parse({ provider, authUrl, demoMode });
+  const result = GetWearableOAuthUrlResponse.parse({ provider, authUrl });
   res.json(result);
 });
 
@@ -712,105 +696,6 @@ router.get("/oauth/callback", async (req, res) => {
  * GET /health/oauth/demo-connect?state=...
  * Public endpoint — demo-mode shortcut that imports synthetic data.
  */
-router.get("/oauth/demo-connect", async (req, res) => {
-  const stateStr = typeof req.query.state === "string" ? req.query.state : "";
-  const stateResult = verifyState(stateStr);
-  if (!stateResult.ok) {
-    (req.log ?? logger).warn(
-      {
-        provider: stateResult.peek?.provider ?? "unknown",
-        reason: stateResult.reason,
-        userId: redactUserId(stateResult.peek?.userId),
-      },
-      "wearable oauth demo-connect rejected: state verification failed",
-    );
-    const message =
-      stateResult.reason === "expired_state"
-        ? "Der Demo-Link ist abgelaufen. Bitte starte die Verbindung erneut."
-        : "Ungültiger Demo-Link. Bitte starte die Verbindung erneut.";
-    res.status(400).send(errorPage(message, stateResult.reason));
-    return;
-  }
-  if (!stateResult.payload.demo) {
-    (req.log ?? logger).warn(
-      {
-        provider: stateResult.payload.provider,
-        reason: "not_demo_state",
-        userId: redactUserId(stateResult.payload.userId),
-      },
-      "wearable oauth demo-connect rejected: non-demo state",
-    );
-    res.status(400).send(errorPage("Ungültiger Demo-Link. Bitte starte die Verbindung erneut."));
-    return;
-  }
-
-  const { userId, provider } = stateResult.payload;
-
-  // Re-check consent at import time — the user may have revoked it after the
-  // demo URL was issued.
-  const syncOk = await hasConsent(userId, "wearable_sync");
-  if (!syncOk) {
-    (req.log ?? logger).warn(
-      { provider, userId: redactUserId(userId) },
-      "wearable oauth demo-connect blocked: wearable_sync consent revoked",
-    );
-    res.status(403).send(errorPage("Wearable-Sync-Einwilligung wurde widerrufen. Bitte erneut in den Datenschutzeinstellungen aktivieren."));
-    return;
-  }
-  // CGM providers additionally require clinical_data consent — the demo
-  // fallback must not be able to seed synthetic glucose samples without it.
-  if (provider === "dexcom" || provider === "abbott") {
-    const clinicalOk = await hasConsent(userId, "clinical_data");
-    if (!clinicalOk) {
-      (req.log ?? logger).warn(
-        { provider, userId: redactUserId(userId) },
-        "wearable oauth demo-connect blocked: clinical_data consent missing",
-      );
-      res.status(403).send(errorPage("Klinische Daten-Einwilligung (Block M) erforderlich, um CGM-Demo-Daten zu verbinden."));
-      return;
-    }
-  }
-
-  try {
-    const grantedPermissions = demoPermissionsFor(provider);
-    await upsertDemoConnection(userId, provider, grantedPermissions);
-    const samples = generateDemoSamplesForProvider(userId, provider);
-    await runImportPipeline(userId, provider, samples);
-    await writeAudit(userId, "health_source_connected", `${provider}:demo`);
-    res.send(successPage(provider));
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : "Unbekannter Fehler";
-    res.status(500).send(errorPage(`Demo-Verbindung fehlgeschlagen: ${msg}`));
-  }
-});
-
-function demoPermissionsFor(provider: string): string[] {
-  switch (provider) {
-    case "oura":
-      return OURA_GRANTED_PERMISSIONS;
-    case "whoop":
-      return WHOOP_GRANTED_PERMISSIONS;
-    case "garmin":
-      return GARMIN_GRANTED_PERMISSIONS;
-    case "fitbit":
-      return FITBIT_GRANTED_PERMISSIONS;
-    case "strava":
-      return ["exercise_minutes", "active_energy", "workouts_count", "training_load", "vo2max"];
-    case "dexcom":
-    case "abbott":
-      return DEXCOM_GRANTED_PERMISSIONS;
-    default:
-      return [];
-  }
-}
-
-function generateDemoSamplesForProvider(userId: string, provider: string): RawSample[] {
-  if (provider === "dexcom" || provider === "abbott") {
-    return generateCgmDemoSamples(userId);
-  }
-  return generateDemoSamples(userId, provider);
-}
-
 /**
  * POST /health/wearable-sync
  * Auth required — uses stored token to pull fresh data.
@@ -854,16 +739,17 @@ router.post("/wearable-sync", requireAuth, requireConsent("wearable_sync"), asyn
     let samples: RawSample[] = [];
 
     if (!conn.accessTokenEncrypted) {
-      // Demo connection (no real token) — use provider-aware generator so CGM
-      // providers (dexcom/abbott) get glucose time-series, not empty results.
-      samples = generateDemoSamplesForProvider(userId + Date.now(), provider);
+      // Demo connections are no longer supported for new syncs.
+      res.status(404).json({ error: "not_connected", message: "Demo mode is disabled" });
+      return;
     } else if (isLiveProvider(provider)) {
       // Live connection (oura/whoop/garmin/fitbit) — fetch with transparent
       // token refresh (proactive + reactive 401 retry) and expired handling.
       samples = await fetchLiveProviderSamples(conn, provider, since);
     } else {
-      // strava: demo data only (no live health API integration)
-      samples = generateDemoSamples(userId, provider);
+      // Unknown provider or unsupported live integration
+      res.status(400).json({ error: "unsupported_provider", message: `Unsupported provider: ${provider}` });
+      return;
     }
 
     const { metricsNormalized, daysAffected, scoresRecomputed } = await runImportPipeline(userId, provider, samples);

@@ -51,7 +51,6 @@ export interface WearableConnectionState {
 
 export interface WearableConnectOutcome {
   ok: boolean;
-  demoMode?: boolean;
   reason?: "signed_out" | "fetch_error" | "browser_cancelled" | "sync_error" | "not_connected" | "expired";
 }
 
@@ -251,7 +250,7 @@ export function useWearableConnect(): UseWearableConnect {
         }
 
         setSyncPhase(provider, { phase: "success", justSyncedAt: Date.now(), errorReason: null });
-        return { ok: true, demoMode: oauthData.demoMode };
+        return { ok: true };
       } catch {
         setSyncPhase(provider, { phase: "error", justSyncedAt: null, errorReason: "fetch_error" });
         return { ok: false, reason: "fetch_error" };

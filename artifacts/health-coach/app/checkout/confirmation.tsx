@@ -28,7 +28,7 @@ import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import { getProduct } from "@/lib/shopServices";
 import { getActiveRefillReminders } from "@/lib/refillEngine";
-import { demoProducts } from "@/context/FoodLoopContext";
+import { demoProducts } from "@/lib/demoData";
 import { enqueueOrder, flushPendingOrders } from "@/lib/orderSyncQueue";
 import { buildLoopSuggestionsFromOrder, pillarLabel } from "@/lib/loopEngine";
 import type { PillarKey } from "@/lib/types";

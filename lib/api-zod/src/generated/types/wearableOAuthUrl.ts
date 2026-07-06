@@ -10,5 +10,4 @@ import type { WearableProvider } from './wearableProvider';
 export interface WearableOAuthUrl {
   provider: WearableProvider;
   authUrl: string;
-  demoMode: boolean;
 }

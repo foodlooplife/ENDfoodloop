@@ -4,9 +4,6 @@
  * Single source of truth for which subscription tier unlocks which features.
  * All feature-gating in the app MUST go through `canAccessFeature(tier, key)` —
  * no code should compare tier strings directly.
- *
- * The "demo" tier always returns true for every feature (demo account bypasses
- * all gates without triggering real payments).
  */
 
 export type FeatureKey =
@@ -49,7 +46,7 @@ export type FeatureKey =
   | "digital_twin"
   | "community_challenges";
 
-export type EntitlementTier = "free" | "athlete" | "longevity" | "demo";
+export type EntitlementTier = "free" | "athlete" | "longevity";
 
 export interface FeatureDefinition {
   label: string;
@@ -65,243 +62,241 @@ export const FEATURE_MATRIX: Record<FeatureKey, FeatureDefinition> = {
     label: "Biological Score",
     description: "Dein täglicher Gesundheitsscore aus vier Säulen.",
     requiredTier: null,
-    tiers: ["free", "athlete", "longevity", "demo"],
+    tiers: ["free", "athlete", "longevity"],
   },
   pillar_overview: {
     label: "Säulen-Übersicht",
     description: "Recover, Move, Fuel & Mind auf einen Blick.",
     requiredTier: null,
-    tiers: ["free", "athlete", "longevity", "demo"],
+    tiers: ["free", "athlete", "longevity"],
   },
   daily_checkin: {
     label: "Täglicher Check-in",
     description: "Subjektiver 5-Punkte Check-in, der deinen Score bewegt.",
     requiredTier: null,
-    tiers: ["free", "athlete", "longevity", "demo"],
+    tiers: ["free", "athlete", "longevity"],
   },
   score_detail: {
     label: "Score-Details",
     description: "Treiber, Konfidenz und vollständige Auflösung des Scores.",
     requiredTier: null,
-    tiers: ["free", "athlete", "longevity", "demo"],
+    tiers: ["free", "athlete", "longevity"],
   },
   score_trend_7d: {
     label: "7-Tage Score-Verlauf",
     description: "Trendkurve deines Biological Score der letzten Woche.",
     requiredTier: null,
-    tiers: ["free", "athlete", "longevity", "demo"],
+    tiers: ["free", "athlete", "longevity"],
   },
   score_trend_30d: {
     label: "30-Tage Score-Verlauf",
     description: "Trendkurve über 30 Tage mit Min/Ø/Max-Auswertung.",
     requiredTier: "athlete",
-    tiers: ["athlete", "longevity", "demo"],
+    tiers: ["athlete", "longevity"],
   },
   score_trend_90d: {
     label: "90-Tage Score-Verlauf",
     description: "Langzeit-Trendanalyse über drei Monate.",
     requiredTier: "athlete",
-    tiers: ["athlete", "longevity", "demo"],
+    tiers: ["athlete", "longevity"],
   },
   ai_coach_chat: {
     label: "AI-Coach Chat",
     description: "Stelle dem Coach persönliche Gesundheitsfragen in Echtzeit.",
     requiredTier: "athlete",
-    tiers: ["athlete", "longevity", "demo"],
+    tiers: ["athlete", "longevity"],
   },
   ai_coach_daily_plan: {
     label: "AI-Coach Tagesplan",
     description: "Dein personalisierter AI-Coach Tageseinstieg & Zusammenfassung.",
     requiredTier: "athlete",
-    tiers: ["athlete", "longevity", "demo"],
+    tiers: ["athlete", "longevity"],
   },
   ai_coach_weekly_review: {
     label: "AI-Coach Wochenreview",
     description: "Wöchentliche Auswertung und Anpassung deiner Ziele.",
     requiredTier: "athlete",
-    tiers: ["athlete", "longevity", "demo"],
+    tiers: ["athlete", "longevity"],
   },
   ai_coach_roles: {
     label: "Coach-Rollen",
     description: "Wähle zwischen Performance-, Longevity- und Rehab-Coach.",
     requiredTier: "longevity",
-    tiers: ["longevity", "demo"],
+    tiers: ["longevity"],
   },
   pillar_protocol_steps: {
     label: "Vollständige Protokoll-Schritte",
     description: "Alle Schritte, Hinweise und Maßnahmen deines täglichen Pillar-Protokolls.",
     requiredTier: "athlete",
-    tiers: ["athlete", "longevity", "demo"],
+    tiers: ["athlete", "longevity"],
   },
   pillar_plan_full: {
     label: "Vollständiger Pillar-Plan",
     description: "Detaillierter Plan für alle vier Säulen inkl. Wochenziele.",
     requiredTier: "athlete",
-    tiers: ["athlete", "longevity", "demo"],
+    tiers: ["athlete", "longevity"],
   },
   recover_hrv_fingerprint: {
     label: "HRV-Fingerabdruck",
     description: "14-Tage HRV-Trend, Baseline-Vergleich und Erholungsband.",
     requiredTier: "athlete",
-    tiers: ["athlete", "longevity", "demo"],
+    tiers: ["athlete", "longevity"],
   },
   recover_sleep_root_cause: {
     label: "Schlaf-Ursachenanalyse",
     description: "Deterministische Faktoren-Analyse deiner Schlafqualität.",
     requiredTier: "athlete",
-    tiers: ["athlete", "longevity", "demo"],
+    tiers: ["athlete", "longevity"],
   },
   recover_wind_down: {
     label: "Wind-Down & Smart-Alarm",
     description: "Personalisierte Abendroutine und optimales Weckfenster.",
     requiredTier: "athlete",
-    tiers: ["athlete", "longevity", "demo"],
+    tiers: ["athlete", "longevity"],
   },
   recover_smart_alarm: {
     label: "Smart-Alarm",
     description: "Modelliertes Weckfenster im Leichtschlaf.",
     requiredTier: "longevity",
-    tiers: ["longevity", "demo"],
+    tiers: ["longevity"],
     comingSoon: true,
   },
   move_training_calibration: {
     label: "Trainings-Kalibrierung & ACWR",
     description: "Belastungssteuerung, ACWR-Score und Trainingsempfehlung.",
     requiredTier: "athlete",
-    tiers: ["athlete", "longevity", "demo"],
+    tiers: ["athlete", "longevity"],
   },
   move_injury_risk: {
     label: "Verletzungsrisiko",
     description: "Deterministisches Verletzungsrisiko basierend auf Belastung & Schlaf.",
     requiredTier: "athlete",
-    tiers: ["athlete", "longevity", "demo"],
+    tiers: ["athlete", "longevity"],
   },
   move_vo2max: {
     label: "VO₂max-Schätzung",
     description: "Aerobe Kapazitätsschätzung aus Herzfrequenz und Laufstrecke.",
     requiredTier: "athlete",
-    tiers: ["athlete", "longevity", "demo"],
+    tiers: ["athlete", "longevity"],
   },
   move_run_plans: {
     label: "Laufpläne",
     description: "Strukturierte 5K/10K/Halbmarathon Trainingspläne.",
     requiredTier: "longevity",
-    tiers: ["longevity", "demo"],
+    tiers: ["longevity"],
   },
   fuel_macro_tracker: {
     label: "Makro-Tracker",
     description: "Live-Tracking deiner Protein-, Kohlenhydrat- und Fettziele.",
     requiredTier: null,
-    tiers: ["free", "athlete", "longevity", "demo"],
+    tiers: ["free", "athlete", "longevity"],
   },
   fuel_meal_planner: {
     label: "Mahlzeiten-Planer",
     description: "Tag-, Wochen- und Einkaufslisten-Planung aus der Mahlzeit-Bibliothek.",
     requiredTier: "athlete",
-    tiers: ["athlete", "longevity", "demo"],
+    tiers: ["athlete", "longevity"],
   },
   fuel_metabolism_fingerprint: {
     label: "Stoffwechsel-Fingerprint",
     description: "Gemessener TDEE aus Energiebilanz und Gewichtstrend — keine Schätzung.",
     requiredTier: "longevity",
-    tiers: ["longevity", "demo"],
+    tiers: ["longevity"],
   },
   fuel_barcode_scan: {
     label: "Barcode-Scanner",
     description: "Lebensmittel per Kamera-Scan aus Open Food Facts hinzufügen.",
     requiredTier: "athlete",
-    tiers: ["athlete", "longevity", "demo"],
+    tiers: ["athlete", "longevity"],
   },
   fuel_photo_analysis: {
     label: "Foto-Ernährungsanalyse",
     description: "GPT-4o Vision analysiert dein Mahlzeit-Foto und loggt Makros.",
     requiredTier: "longevity",
-    tiers: ["longevity", "demo"],
+    tiers: ["longevity"],
   },
   fuel_chrono_nutrition: {
     label: "Chrono-Ernährung",
     description: "Mahlzeiten-Timing abgestimmt auf deinen zirkadianen Rhythmus.",
     requiredTier: "athlete",
-    tiers: ["athlete", "longevity", "demo"],
+    tiers: ["athlete", "longevity"],
   },
   mind_burnout_risk: {
     label: "Burnout-Risiko",
     description: "Deterministisches Burnout-Risiko aus Score und Verhaltensmustern.",
     requiredTier: "athlete",
-    tiers: ["athlete", "longevity", "demo"],
+    tiers: ["athlete", "longevity"],
   },
   mind_cognitive_forecast: {
     label: "Kognitive Tagesprognose",
     description: "Prognose deiner Fokus- und Entscheidungsqualität für heute.",
     requiredTier: "athlete",
-    tiers: ["athlete", "longevity", "demo"],
+    tiers: ["athlete", "longevity"],
   },
   mind_dopamine_state: {
     label: "Dopamin-Status",
     description: "Aktueller Dopamin-Level und Empfehlung für mentale Energie.",
     requiredTier: "longevity",
-    tiers: ["longevity", "demo"],
+    tiers: ["longevity"],
   },
   connect_loop_match: {
     label: "Loop-Match",
     description: "Deterministisches Partner-Matching nach deiner schwächsten Säule.",
     requiredTier: null,
-    tiers: ["free", "athlete", "longevity", "demo"],
+    tiers: ["free", "athlete", "longevity"],
   },
   shop_supplements: {
     label: "Shop & Supplement-Empfehlungen",
     description: "Evidenz-basierte Supplement-Empfehlungen mit Score-to-Cart.",
     requiredTier: null,
-    tiers: ["free", "athlete", "longevity", "demo"],
+    tiers: ["free", "athlete", "longevity"],
   },
   rewards_program: {
     label: "Rewards-Programm",
     description: "Punkte sammeln & gegen Vorteile einlösen.",
     requiredTier: null,
-    tiers: ["free", "athlete", "longevity", "demo"],
+    tiers: ["free", "athlete", "longevity"],
   },
   mind_mood_correlation: {
     label: "Stimmungs-Biomarker-Korrelation",
     description: "Pearson-Korrelation zwischen Stimmung und deinen Gesundheitsmetriken.",
     requiredTier: "athlete",
-    tiers: ["athlete", "longevity", "demo"],
+    tiers: ["athlete", "longevity"],
   },
   mind_resilience_program: {
     label: "Resilienz-Aufbauprogramm",
     description: "12-Wochen progressives Hormese-Programm mit HRV-Tracking.",
     requiredTier: "athlete",
-    tiers: ["athlete", "longevity", "demo"],
+    tiers: ["athlete", "longevity"],
   },
   lab_timeline_clinical: {
     label: "Lab Timeline",
     description:
       "CGM-Verläufe, Laborwerte und EKG-Daten synchronisieren. Erfordert Longevity-Tarif + DSGVO-Einwilligung für klinische Daten (Block M).",
     requiredTier: "longevity",
-    tiers: ["longevity", "demo"],
+    tiers: ["longevity"],
   },
   digital_twin: {
     label: "Digitaler Zwilling",
     description: "3D-Hologramm deines Körpers mit Score-Visualisierung und rotierbarem Anatomie-Modell.",
     requiredTier: "athlete",
-    tiers: ["athlete", "longevity", "demo"],
+    tiers: ["athlete", "longevity"],
   },
   community_challenges: {
     label: "Community-Challenges",
     description: "Wöchentliche Gruppen-Challenges mit Leaderboard und Check-in-Tracking.",
     requiredTier: "athlete",
-    tiers: ["athlete", "longevity", "demo"],
+    tiers: ["athlete", "longevity"],
   },
 };
 
 /**
  * Returns true when the given tier has access to the given feature key.
  *
- * - "demo" always returns true (demo account bypasses all gates).
- * - "comingSoon" features return false for all non-demo tiers.
+ * - "comingSoon" features return false for every tier.
  * - Otherwise checks the feature's allowed `tiers` array.
  */
 export function canAccessFeature(tier: EntitlementTier, key: FeatureKey): boolean {
-  if (tier === "demo") return true;
   const feature = FEATURE_MATRIX[key];
   if (!feature) return false;
   if (feature.comingSoon) return false;

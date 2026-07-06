@@ -192,7 +192,6 @@ export default function CoachScreen() {
     coachDailyUsage,
     updateCoachMemory,
     incrementCoachUsage,
-    demoMode,
     healthProfile,
     toggleConsent,
     loopSuggestions,
@@ -254,10 +253,10 @@ export default function CoachScreen() {
     })();
   }, [weakestPillarKey]);
 
-  /** Free-tier weekly limit (bypassed in demo mode). */
+  /** Free-tier weekly limit. */
   const thisWeek = isoWeekKey(today.date);
   const weekMsgCount = coachDailyUsage.date === thisWeek ? coachDailyUsage.count : 0;
-  const isAtLimit = !demoMode && weekMsgCount >= FREE_COACH_LIMIT;
+  const isAtLimit = weekMsgCount >= FREE_COACH_LIMIT;
 
   // ── Trigger 2: Coach-Limit Upgrade Card ──────────────────────────────────
   const { shouldShowPaywallTrigger, markPaywallShown, markPaywallDismissed } = usePaywallTriggers();
@@ -998,7 +997,7 @@ export default function CoachScreen() {
           ))}
         </ScrollView>
 
-        {!isAtLimit && !demoMode ? (
+        {!isAtLimit ? (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 8, paddingHorizontal: 2 }}>
             <Feather name="message-circle" size={12} color={c.tertiary} />
             <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.tertiary, flex: 1 }}>

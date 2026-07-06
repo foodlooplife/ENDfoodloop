@@ -18,15 +18,13 @@ import { shouldEvictOnDowngrade } from "@/lib/entitlementUtils";
 
 /**
  * @param requiredTier  Minimum tier the screen requires ("athlete" | "longevity").
- *                      "demo" screens should not use this guard.
  */
 export function useEvictOnDowngrade(requiredTier: string): void {
   const { status } = useEntitlement();
 
   useEffect(() => {
-    // Skip while still loading or on demo (unauthenticated) — those paths
-    // are handled by the auth gate, not the tier eviction guard.
-    if (status === "loading" || status === "demo") return;
+    // Skip while still loading — handled by the auth gate, not this guard.
+    if (status === "loading") return;
     if (shouldEvictOnDowngrade(requiredTier, status)) {
       router.replace("/membership");
     }

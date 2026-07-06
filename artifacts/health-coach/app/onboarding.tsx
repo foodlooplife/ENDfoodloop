@@ -112,8 +112,6 @@ export default function OnboardingScreen() {
     hydrated,
     onboarded,
     setSelectedTier,
-    setDemoMode,
-    setDemoExpiresAt,
   } = useFoodLoop();
 
   const [phase, setPhase] = useState<Phase>("hero");
@@ -174,32 +172,6 @@ export default function OnboardingScreen() {
     router.replace("/(tabs)");
   };
 
-  const handleStartDemo = React.useCallback(() => {
-    const topGoal = goalOptions[0];
-    const defaultProfile: HealthProfile = {
-      ...draft,
-      completedAt: new Date().toISOString().slice(0, 10),
-      goalPriorities: [{ goalId: topGoal.id, rank: 1 }],
-    };
-    // Local estimate — useDemoSync (mounted app-wide) refreshes this against
-    // the server-authoritative value for signed-in users right after mount.
-    const localExpiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
-    setDemoMode(true);
-    setDemoExpiresAt(localExpiresAt);
-    setSelectedTier("free");
-    track("demo_mode_started");
-    completeOnboarding(
-      {
-        displayName: "Demo",
-        primaryGoal: topGoal.label,
-        trainingLevel: "beginner",
-        dietaryStyle: "balanced",
-      },
-      defaultProfile,
-    );
-    router.replace("/(tabs)");
-  }, [draft, setDemoMode, setDemoExpiresAt, setSelectedTier, completeOnboarding, router]);
-
   if (hydrated && onboarded) {
     return <Redirect href="/(tabs)" />;
   }
@@ -211,7 +183,6 @@ export default function OnboardingScreen() {
           setPhase("steps");
           setStep(0);
         }}
-        onStartDemo={handleStartDemo}
       />
     );
   }
@@ -548,10 +519,8 @@ export default function OnboardingScreen() {
 
 function Hero({
   onStart,
-  onStartDemo,
 }: {
   onStart: () => void;
-  onStartDemo: () => void;
 }) {
   const c = useColors();
   const insets = useSafeAreaInsets();
@@ -602,38 +571,8 @@ function Hero({
           </View>
         </EntryView>
       </ScrollView>
-      <View style={{ paddingHorizontal: 20, paddingBottom: bottomPad, gap: 10 }}>
+      <View style={{ paddingHorizontal: 20, paddingBottom: bottomPad }}>
         <PrimaryButton label="Los geht's" icon="arrow-right" onPress={onStart} />
-        <Pressable
-          onPress={onStartDemo}
-          accessibilityRole="button"
-          accessibilityLabel="FoodLoop 30 Tage kostenlos als Demo testen"
-          style={({ pressed }) => ({
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 8,
-            paddingVertical: 14,
-            paddingHorizontal: 20,
-            borderRadius: c.radius,
-            borderWidth: 1.5,
-            borderColor: c.border,
-            backgroundColor: c.surface,
-            opacity: pressed ? 0.7 : 1,
-          })}
-        >
-          <Feather name="play" size={15} color={c.ink} />
-          <Text
-            style={{
-              fontFamily: "Inter_600SemiBold",
-              fontSize: 15,
-              color: c.ink,
-              letterSpacing: -0.2,
-            }}
-          >
-            30 Tage kostenlos testen
-          </Text>
-        </Pressable>
       </View>
     </View>
   );

@@ -1422,28 +1422,6 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
-  /billing/demo:
-    post:
-      operationId: createBillingDemo
-      tags: [billing]
-      summary: Activate 30-day demo mode
-      description: >-
-        Sets demo_expires_at to 30 days from now and entitlement to "demo".
-        Idempotent — re-calling extends the window. Requires authentication.
-      responses:
-        "200":
-          description: Demo mode activated
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/DemoResponse"
-        "401":
-          description: Unauthorized
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-
   /billing/setup-intent:
     post:
       operationId: createBillingSetupIntent
@@ -1948,8 +1926,8 @@ paths:
       summary: Get the OAuth authorization URL for a third-party wearable provider
       description: >-
         Returns the authorization URL the app should open in a browser so the
-        user can grant access. In demo mode (provider credentials not configured)
-        returns a demo-connect URL that immediately creates a seeded connection.
+        user can grant access. Returns 503 provider_not_configured when the
+        provider's OAuth credentials are not configured on the server.
       parameters:
         - name: provider
           in: query
@@ -5175,7 +5153,6 @@ components:
         - free
         - athlete
         - longevity
-        - demo
     BillingPrice:
       type: object
       properties:
@@ -5337,24 +5314,6 @@ components:
           type: string
       required:
         - url
-
-    DemoResponse:
-      type: object
-      properties:
-        ok:
-          type: boolean
-        tier:
-          type: string
-        demoExpiresAt:
-          type: string
-          format: date-time
-        daysLeft:
-          type: integer
-      required:
-        - ok
-        - tier
-        - demoExpiresAt
-        - daysLeft
 
     SetupIntentResponse:
       type: object
@@ -7241,12 +7200,9 @@ components:
           $ref: "#/components/schemas/WearableProvider"
         authUrl:
           type: string
-        demoMode:
-          type: boolean
       required:
         - provider
         - authUrl
-        - demoMode
     WearableSyncInput:
       type: object
       properties:

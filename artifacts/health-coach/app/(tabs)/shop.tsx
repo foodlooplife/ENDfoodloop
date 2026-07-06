@@ -45,7 +45,6 @@ import {
 } from "@/context/FoodLoopContext";
 import { useShopProducts } from "@/hooks/useShopProducts";
 import { useEntitlement } from "@/hooks/useEntitlement";
-import { demoProducts } from "@/lib/demoData";
 import { useColors } from "@/hooks/useColors";
 import { usePartners } from "@/hooks/usePartners";
 import { shopPersonalizationConsentGranted } from "@/lib/consentGates";
@@ -297,7 +296,7 @@ export default function ShopScreen() {
   } = useFoodLoop();
   const shopProductsResult = useShopProducts();
   const catalogProducts =
-    shopProductsResult.status === "loading" ? demoProducts : shopProductsResult.products;
+    shopProductsResult.status === "loading" ? [] : shopProductsResult.products;
 
   const { status: entitlementStatus } = useEntitlement();
   const [cartOpen, setCartOpen] = useState(false);

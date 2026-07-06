@@ -24,9 +24,9 @@ export interface Persisted {
   userPosts: ConnectPost[];
 }
 
-export const DEFAULT_FOLLOWING = ["cp-lena", "cp-tobias", "cp-mira"];
-export const DEFAULT_CLUBS = ["club-runclub-munich", "club-mindful"];
-export const DEFAULT_EVENTS = ["ev-yoga-workshop"];
+export const DEFAULT_FOLLOWING: string[] = [];
+export const DEFAULT_CLUBS: string[] = [];
+export const DEFAULT_EVENTS: string[] = [];
 
 export function makeDefaultState(): ConnectStoreState {
   return {

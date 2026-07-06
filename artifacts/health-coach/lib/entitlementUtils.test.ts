@@ -3,12 +3,13 @@
 // `resolveEntitlement` is the decision function extracted from
 // `hooks/useEntitlement.ts`.  These tests cover every branch of that function
 // with the TEST_PHASE_FREE_PLANS flag as it exists in the codebase (currently
-// true), plus the signed-in server-driven paths.
+// false), plus the signed-in server-driven paths.
 //
 // Also covers:
 //   - resolveOfflineEntitlement (#251): offline fallback with cached tier
 //   - shouldEvictOnDowngrade (#250): downgrade eviction logic
 //   - Free user blocked during outage (#248)
+//   - Unauthenticated users never get a premium bypass (real login required)
 //
 // Run with: pnpm --filter @workspace/health-coach run test
 
@@ -42,23 +43,21 @@ function success(tier: string): ServerQueryState {
 
 // ── Not signed in, no test plan ───────────────────────────────────────────────
 
-test("not signed in, no test plan → demo (full access)", () => {
+test("not signed in, no test plan → free (no premium bypass, real login required)", () => {
   const r = resolveEntitlement(false, "free", false, idle());
-  assert.equal(r.status, "demo");
-  assert.equal(r.isPremium, true);
-  assert.equal(r.isDemo, true);
+  assert.equal(r.status, "free");
+  assert.equal(r.isPremium, false);
 });
 
 // ── Test-phase active (isTestPlan=true, TEST_PHASE_FREE_PLANS=true) ───────────
-// These branches are active right now (TEST_PHASE_FREE_PLANS is true in the
-// current codebase).  We verify all three tier selections behave correctly.
+// These branches only run when TEST_PHASE_FREE_PLANS is flipped on; they are
+// skipped in the current codebase state (flag is false).
 
 test(`TEST_PHASE_FREE_PLANS=${TEST_PHASE_FREE_PLANS}: not signed in + isTestPlan + selectedTier='free' → free`, () => {
   if (!TEST_PHASE_FREE_PLANS) return; // skip when flag is off
   const r = resolveEntitlement(false, "free", true, idle());
   assert.equal(r.status, "free");
   assert.equal(r.isPremium, false);
-  assert.equal(r.isDemo, false);
 });
 
 test("test phase: not signed in + isTestPlan + selectedTier='athlete' → athlete", () => {
@@ -66,7 +65,6 @@ test("test phase: not signed in + isTestPlan + selectedTier='athlete' → athlet
   const r = resolveEntitlement(false, "athlete", true, idle());
   assert.equal(r.status, "athlete");
   assert.equal(r.isPremium, true);
-  assert.equal(r.isDemo, false);
 });
 
 test("test phase: not signed in + isTestPlan + selectedTier='longevity' → longevity", () => {
@@ -74,15 +72,13 @@ test("test phase: not signed in + isTestPlan + selectedTier='longevity' → long
   const r = resolveEntitlement(false, "longevity", true, idle());
   assert.equal(r.status, "longevity");
   assert.equal(r.isPremium, true);
-  assert.equal(r.isDemo, false);
 });
 
-test("test phase: not signed in + isTestPlan=false → demo (flag ignored when isTestPlan is off)", () => {
+test("not signed in + isTestPlan=false → free (flag ignored when isTestPlan is off)", () => {
   // isTestPlan=false means the user did NOT opt in to the test plan in onboarding
   const r = resolveEntitlement(false, "athlete", false, idle());
-  assert.equal(r.status, "demo");
-  assert.equal(r.isPremium, true);
-  assert.equal(r.isDemo, true);
+  assert.equal(r.status, "free");
+  assert.equal(r.isPremium, false);
 });
 
 // ── isPremium derivation for free-tier ───────────────────────────────────────
@@ -99,7 +95,6 @@ test("signed in + server loading → status=loading, isPremium=false", () => {
   const r = resolveEntitlement(true, "athlete", true, loading());
   assert.equal(r.status, "loading");
   assert.equal(r.isPremium, false);
-  assert.equal(r.isDemo, false);
 });
 
 test("signed in + server pending (isPending=true) → status=loading", () => {
@@ -110,21 +105,15 @@ test("signed in + server pending (isPending=true) → status=loading", () => {
 // ── Signed in, server error paths ────────────────────────────────────────────
 
 test("signed in + server 402 (non-test-phase) → status=free", () => {
-  // Simulate the post-launch path where TEST_PHASE_FREE_PLANS is false;
-  // we can't flip the flag at runtime, but we CAN verify the error-status=402
-  // branch by observing the signed-in path when isTestPlan=false.
-  // In non-test-phase the isTestPlan branch is ignored.
   const r = resolveEntitlement(true, "athlete", false, error(402));
   assert.equal(r.status, "free");
   assert.equal(r.isPremium, false);
-  assert.equal(r.isDemo, false);
 });
 
-test("signed in + server 500 (non-test-phase) → demo fallback (offline safe)", () => {
+test("signed in + server 500 (non-test-phase) → status=free (no bypass on failure)", () => {
   const r = resolveEntitlement(true, "athlete", false, error(500));
-  assert.equal(r.status, "demo");
-  assert.equal(r.isPremium, true);
-  assert.equal(r.isDemo, false);
+  assert.equal(r.status, "free");
+  assert.equal(r.isPremium, false);
 });
 
 test("signed in + server error + isTestPlan=true → use selectedTier (test-phase fallback)", () => {
@@ -148,7 +137,6 @@ test("signed in + server success tier='athlete' → athlete, isPremium=true", ()
   const r = resolveEntitlement(true, "free", false, success("athlete"));
   assert.equal(r.status, "athlete");
   assert.equal(r.isPremium, true);
-  assert.equal(r.isDemo, false);
 });
 
 test("signed in + server success tier='longevity' → longevity, isPremium=true", () => {
@@ -157,13 +145,13 @@ test("signed in + server success tier='longevity' → longevity, isPremium=true"
   assert.equal(r.isPremium, true);
 });
 
-test("signed in + server success with no tier field → defaults to 'athlete'", () => {
+test("signed in + server success with no tier field → defaults to 'free'", () => {
   const r = resolveEntitlement(true, "free", false, idle());
   // idle() has no tier; this simulates a successful response with undefined tier
-  // The hook uses `q.data?.tier ?? "athlete"` — idle() has isError=false so
-  // it falls through to the success branch, tier=undefined → default "athlete"
-  assert.equal(r.status, "athlete");
-  assert.equal(r.isPremium, true);
+  // The hook uses `q.data?.tier ?? "free"` — idle() has isError=false so
+  // it falls through to the success branch, tier=undefined → default "free"
+  assert.equal(r.status, "free");
+  assert.equal(r.isPremium, false);
 });
 
 // ── resolveOfflineEntitlement (#251, #248) ────────────────────────────────────
@@ -224,19 +212,12 @@ test("no eviction: longevity can access athlete screen", () => {
   assert.equal(shouldEvictOnDowngrade("athlete", "longevity"), false);
 });
 
-test("no eviction: demo tier passes any screen requirement (full access)", () => {
-  assert.equal(shouldEvictOnDowngrade("athlete", "demo"), false);
-  assert.equal(shouldEvictOnDowngrade("longevity", "demo"), false);
-});
-
 // ── Integration: resolveEntitlement + canAccessFeature ───────────────────────
 // A mini end-to-end: simulates the UpgradeGate decision for a free user.
 
-test("E2E: free test-phase user is blocked from athlete-only features", () => {
-  if (!TEST_PHASE_FREE_PLANS) return;
-
+test("E2E: unauthenticated user is blocked from athlete-only features (no demo bypass)", () => {
   const { canAccessFeature } = require("./featureAccess");
-  const { status, isPremium } = resolveEntitlement(false, "free", true, idle());
+  const { status, isPremium } = resolveEntitlement(false, "free", false, idle());
 
   // UpgradeGate checks `canAccessFeature(tier, featureKey) || isPremium`
   const tier = status; // "free"
@@ -255,7 +236,7 @@ test("E2E: free test-phase user is blocked from athlete-only features", () => {
     assert.equal(
       hasAccess,
       false,
-      `Free user must NOT see ${key} content (canAccessFeature=${canAccessFeature(tier, key)}, isPremium=${isPremium})`,
+      `Unauthenticated user must NOT see ${key} content (canAccessFeature=${canAccessFeature(tier, key)}, isPremium=${isPremium})`,
     );
   }
 });

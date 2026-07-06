@@ -18,7 +18,7 @@
  *                      Handles postReactions, productDismissals, coachMemory, etc.
  *
  *   scalar fields    → value from the snapshot with the higher clientUpdatedAt.
- *                      Handles onboarded, demoMode, coachRole, selectedTier, etc.
+ *                      Handles onboarded, coachRole, selectedTier, etc.
  *
  * After merge the caller sets `_localUpdatedAt = Date.now()` and re-uploads so
  * the merged result becomes the new canonical version on the server.
@@ -163,7 +163,7 @@ export function mergeSnapshots(
   remoteTs: number,
 ): Snapshot {
   // Scalar base: start from the snapshot with the newer overall timestamp.
-  // This makes scalar fields (onboarded, demoMode, coachRole, selectedTier, …)
+  // This makes scalar fields (onboarded, coachRole, selectedTier, …)
   // follow the winning device for values that can't be independently merged.
   // Strip internal bookkeeping fields (prefix _) from the base spread so the
   // merge output is clean — the caller stamps _localUpdatedAt freshly.

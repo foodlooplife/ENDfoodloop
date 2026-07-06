@@ -46,7 +46,7 @@ export default function RehabScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { rehabCase, rehabEntries, today, score, startRehabCase, endRehabCase, seedRehabDemo } =
+  const { rehabCase, rehabEntries, today, score, startRehabCase, endRehabCase } =
     useFoodLoop();
 
   const topPad = Platform.OS === "web" ? 12 : insets.top;
@@ -59,7 +59,6 @@ export default function RehabScreen() {
         bottomPad={bottomPad}
         todayISO={today.date}
         onStart={startRehabCase}
-        onSeedDemo={seedRehabDemo}
       />
     );
   }
@@ -334,13 +333,11 @@ function RehabSetup({
   bottomPad,
   todayISO,
   onStart,
-  onSeedDemo,
 }: {
   topPad: number;
   bottomPad: number;
   todayISO: string;
   onStart: ReturnType<typeof useFoodLoop>["startRehabCase"];
-  onSeedDemo: () => void;
 }) {
   const c = useColors();
   const router = useRouter();
@@ -438,30 +435,6 @@ function RehabSetup({
           onPress={start}
           color={canStart ? c.ink : c.tertiary}
         />
-
-        {/* Demo seed button — starts a pre-filled ACL demo case instantly */}
-        <Pressable
-          onPress={onSeedDemo}
-          accessibilityRole="button"
-          accessibilityLabel="Demo-Reha starten"
-          style={({ pressed }) => ({
-            marginTop: 10,
-            borderRadius: 14,
-            borderWidth: 1,
-            borderColor: c.border,
-            paddingVertical: 14,
-            alignItems: "center",
-            opacity: pressed ? 0.7 : 1,
-            backgroundColor: c.surface,
-          })}
-        >
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <Feather name="zap" size={14} color={c.secondary} />
-            <Text style={{ fontFamily: "Inter_500Medium", fontSize: 14, color: c.secondary }}>
-              Demo-Reha starten (ACL, 8 Wochen post-OP)
-            </Text>
-          </View>
-        </Pressable>
 
         <Pressable onPress={() => router.back()} style={{ marginTop: 14, alignItems: "center" }}>
           <Text style={{ fontFamily: "Inter_500Medium", fontSize: 14, color: c.secondary }}>Abbrechen</Text>

@@ -250,28 +250,16 @@ async function seedPartnerRecommendations(adminId: string): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
-// Deterministic demo baseline for KPIs. Real DB rows are folded on top so the
-// numbers move with actual activity while always reading as a populated demo.
+// KPI overview. Real DB activity is summarized for the admin dashboard.
 // ---------------------------------------------------------------------------
-const DEMO_BASELINE = {
-  users: 1284,
-  usersActive30d: 912,
-  usersNewThisWeek: 47,
-  usersByRole: {
-    user: 1180,
-    coach: 32,
-    partner: 48,
-    admin: 3,
-    physio: 3,
-    lab_partner: 2,
-  } as Record<UserRole, number>,
-  partners: 64,
-  sessions: 3120,
-  sessionsLast30d: 412,
-  sessionsCompleted: 2740,
-  revenueTotalCents: 4_215_000,
-  revenueLast30dCents: 286_500,
-};
+const ZERO_BASELINE = {
+  user: 0,
+  coach: 0,
+  partner: 0,
+  admin: 0,
+  physio: 0,
+  lab_partner: 0,
+} as Record<UserRole, number>;
 
 router.get("/users", async (_req, res) => {
   const rows = await db.select().from(usersTable);
@@ -298,26 +286,24 @@ router.get("/overview", async (_req, res) => {
   for (const u of users) {
     realByRole.set(u.role, (realByRole.get(u.role) ?? 0) + 1);
   }
-  const roles = Object.keys(DEMO_BASELINE.usersByRole) as UserRole[];
+  const roles = Object.keys(ZERO_BASELINE) as UserRole[];
   const usersByRole = roles.map((role) => ({
     role,
-    count: DEMO_BASELINE.usersByRole[role] + (realByRole.get(role) ?? 0),
+    count: realByRole.get(role) ?? 0,
   }));
   const usersNewThisWeek =
-    DEMO_BASELINE.usersNewThisWeek +
     users.filter((u) => u.createdAt && u.createdAt >= since7).length;
 
-  // Partners — demo baseline + distinct real partner ids across events + recos.
+  // Partners — distinct real partner ids across events + recos.
   const partnerIds = new Set<string>();
   for (const e of partnerEvents) partnerIds.add(e.partnerId);
-  const partnersTotal = DEMO_BASELINE.partners + partnerIds.size;
+  const partnersTotal = partnerIds.size;
 
   // Sessions
   const completedReal = partnerEvents.filter(
     (e) => e.status === "completed" || e.eventType === "session_completed",
   ).length;
   const sessionsLast30d =
-    DEMO_BASELINE.sessionsLast30d +
     partnerEvents.filter((e) => e.createdAt && e.createdAt >= since30).length;
 
   // Revenue — purchases.amount is numeric (string). Only count settled rows.
@@ -333,11 +319,11 @@ router.get("/overview", async (_req, res) => {
   );
   const currency =
     purchases.find((p) => p.currency)?.currency?.toUpperCase() ?? "EUR";
-  const revenueTotalCents = DEMO_BASELINE.revenueTotalCents + realRevenueCents;
+  const revenueTotalCents = realRevenueCents;
   const revenueByTier = [
-    { tier: "athlete", amountCents: 1_980_000 },
-    { tier: "longevity", amountCents: 1_740_000 },
-    { tier: "partner", amountCents: 495_000 + realRevenueCents },
+    { tier: "athlete", amountCents: sumCents(purchases.filter(p => p.productId?.includes("athlete"))) },
+    { tier: "longevity", amountCents: sumCents(purchases.filter(p => p.productId?.includes("longevity"))) },
+    { tier: "partner", amountCents: realRevenueCents },
   ];
 
   // Open queues (real)
@@ -362,12 +348,7 @@ router.get("/overview", async (_req, res) => {
   ]);
 
   // Personal cohorts — deterministic, demonstrating the n≥10 suppression rule.
-  const rawCohorts: { label: string; members: number; avgScore: number }[] = [
-    { label: "Recover-Fokus", members: 142, avgScore: 64 },
-    { label: "Move-Fokus", members: 98, avgScore: 71 },
-    { label: "Fuel-Fokus", members: 60, avgScore: 58 },
-    { label: "Mind-Fokus", members: 8, avgScore: 55 },
-  ];
+  const rawCohorts: { label: string; members: number; avgScore: number }[] = [];
   const cohorts = rawCohorts.map((c) => {
     const suppressed = c.members < MIN_COHORT_N;
     return {
@@ -380,17 +361,17 @@ router.get("/overview", async (_req, res) => {
 
   const overview = {
     generatedAt: new Date(),
-    usersTotal: DEMO_BASELINE.users + users.length,
-    usersActive30d: DEMO_BASELINE.usersActive30d,
+    usersTotal: users.length,
+    usersActive30d: users.filter(u => u.createdAt && u.createdAt >= since30).length,
     usersNewThisWeek,
     usersByRole,
     partnersTotal,
     partnerActiveRecommendations: activeRecos.length,
-    sessionsTotal: DEMO_BASELINE.sessions + partnerEvents.length,
+    sessionsTotal: partnerEvents.length,
     sessionsLast30d,
-    sessionsCompleted: DEMO_BASELINE.sessionsCompleted + completedReal,
+    sessionsCompleted: completedReal,
     revenueTotalCents,
-    revenueLast30dCents: DEMO_BASELINE.revenueLast30dCents + realRevenue30Cents,
+    revenueLast30dCents: realRevenue30Cents,
     currency,
     revenueByTier,
     moderationOpen: openReports.length,
@@ -655,7 +636,7 @@ router.post("/set-tier", async (req, res) => {
     return;
   }
 
-  const VALID_TIERS = ["free", "athlete", "longevity", "demo"];
+  const VALID_TIERS = ["free", "athlete", "longevity"];
   if (!tier || !VALID_TIERS.includes(tier)) {
     res.status(400).json({
       error: "invalid_tier",
@@ -676,7 +657,7 @@ router.post("/set-tier", async (req, res) => {
   }
 
   const user = rows[0];
-  const isDemo = typeof isDemoAccount === "boolean" ? isDemoAccount : tier === "demo";
+  const isDemo = typeof isDemoAccount === "boolean" ? isDemoAccount : false;
 
   await db
     .update(usersTable)

@@ -49,7 +49,7 @@ import {
 } from "@/lib/digitalTwin";
 import { PILLAR_META } from "@/lib/scoreEngine";
 import { serverScoreToScoreResult } from "@/lib/serverScoreAdapter";
-import { demoChallenges } from "@/lib/demoData";
+import { useListConnectChallenges } from "@workspace/api-client-react";
 import { ActionMetricEffect, PillarKey } from "@/lib/types";
 import { toWeatherContext } from "@/lib/weatherUtils";
 
@@ -515,6 +515,8 @@ export default function HomeScreen() {
   }, [openRoutine, pillarRoutines, router]);
 
   const checkinToday = !!checkin && checkin.date === today.date;
+
+  const challengesQuery = useListConnectChallenges();
 
   const serverScoreRaw = useServerScore();
   const score = useMemo(
@@ -1165,8 +1167,19 @@ export default function HomeScreen() {
         {/* ── Entdecken — Reha / Challenge / Connect als gleich große Grid-Karten ── */}
         {(() => {
           const showRehab = shouldShowRehabCard(rehabCase, rehabSnap);
-          const activeChallenge = joinedChallenges.length > 0
-            ? demoChallenges.find((ch) => ch.id === joinedChallenges[joinedChallenges.length - 1])
+          const activeChallengeRaw = joinedChallenges.length > 0
+            ? challengesQuery.data?.challenges.find((ch) => ch.id === joinedChallenges[joinedChallenges.length - 1])
+            : undefined;
+          const activeChallenge = activeChallengeRaw
+            ? {
+                id: activeChallengeRaw.id,
+                title: activeChallengeRaw.title,
+                pillar: (["recover", "move", "fuel", "mind"] as const).includes(
+                  activeChallengeRaw.pillar as any,
+                )
+                  ? (activeChallengeRaw.pillar as PillarKey)
+                  : "recover",
+              }
             : undefined;
           let delay = 0;
           return (

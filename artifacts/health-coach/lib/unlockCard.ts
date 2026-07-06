@@ -84,8 +84,7 @@ export function unlockFeaturesFor(tier: EntitlementTier): string[] {
  * upgrades to a higher plan. A same-tier renewal (e.g. monthly auto-renew) or
  * a downgrade must never re-show the celebration.
  *
- * Tier ordering: free < athlete < longevity. The "demo" tier is excluded from
- * the upgrade path because demo users are not paying subscribers.
+ * Tier ordering: free < athlete < longevity.
  *
  * @param previousTier  The tier before the sync/change event.
  * @param newTier       The server-confirmed tier after the sync.
@@ -94,12 +93,10 @@ export function shouldShowUnlockOnTierChange(
   previousTier: EntitlementTier,
   newTier: EntitlementTier,
 ): boolean {
-  if (previousTier === "demo" || newTier === "demo") return false;
   const order: Record<EntitlementTier, number> = {
     free: 0,
     athlete: 1,
     longevity: 2,
-    demo: -1,
   };
   const prev = order[previousTier] ?? 0;
   const next = order[newTier] ?? 0;

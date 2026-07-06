@@ -155,7 +155,3 @@ test("downgrade athlete→free does NOT show the card", () => {
   assert.equal(shouldShowUnlockOnTierChange("athlete", "free"), false);
 });
 
-test("demo tier change does NOT show the unlock card", () => {
-  assert.equal(shouldShowUnlockOnTierChange("demo", "athlete"), false);
-  assert.equal(shouldShowUnlockOnTierChange("free", "demo"), false);
-});

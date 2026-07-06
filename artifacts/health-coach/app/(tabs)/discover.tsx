@@ -34,7 +34,6 @@ import { useConnectStoreContext } from "@/context/ConnectStoreContext";
 import { EventCard } from "@/components/connect/EventCard";
 import { ExploreGrid } from "@/components/connect/ExploreGrid";
 import { PostCard } from "@/components/connect/PostCard";
-import { StoriesRow } from "@/components/connect/StoriesRow";
 import { ConnectFeedCard } from "@/components/connect/home/ConnectFeedCard";
 import { ConnectStories } from "@/components/connect/home/ConnectStories";
 import { EmptyState, ErrorState, tapFeedback } from "@/components/ui";
@@ -52,12 +51,6 @@ import {
 } from "@workspace/api-client-react";
 import { useConnectInvalidate } from "@/hooks/useConnectData";
 import { useWearableConnect } from "@/hooks/useWearableConnect";
-import {
-  demoClubs,
-  demoConnectEvents,
-  demoConnectPosts,
-  demoConnectStories,
-} from "@/lib/demoData";
 import { useColors } from "@/hooks/useColors";
 import { useConnectStore } from "@/hooks/useConnectStore";
 import { usePartners } from "@/hooks/usePartners";
@@ -283,8 +276,8 @@ export default function ConnectScreen() {
       const localOnly = localUserPosts.filter((p) => !serverIds.has(p.id));
       return [...localOnly, ...serverForYouPosts].filter((p) => !store.isHidden(p.id));
     }
-    // Offline / demo fallback
-    return [...localUserPosts, ...demoConnectPosts].filter((p) => !store.isHidden(p.id));
+    // Offline / not-yet-loaded: only locally created posts
+    return localUserPosts.filter((p) => !store.isHidden(p.id));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [localUserPosts, serverForYouPosts, store.hiddenPosts, forYouFeed.serverPosts]);
 
@@ -301,18 +294,9 @@ export default function ConnectScreen() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [localUserPosts, serverFollowingPosts, followingFeed.serverPosts, allPosts, store.hiddenPosts]);
 
-  // Typed club + event arrays
-  const clubs = useMemo<Club[]>(
-    () => demoClubs.map((cl) => ({ ...cl, joined: store.isClubJoined(cl.id) })),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [store.joinedClubs],
-  );
-
-  const events = useMemo<ConnectEvent[]>(
-    () => demoConnectEvents.map((ev) => ({ ...ev, joined: store.isEventJoined(ev.id) })),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [store.joinedEvents],
-  );
+  // No real clubs/events backend exists yet — show genuine empty states.
+  const clubs = useMemo<Club[]>(() => [], []);
+  const events = useMemo<ConnectEvent[]>(() => [], []);
 
   const handleTabPress = (tab: MainTab) => { tapFeedback(); setMainTab(tab); };
 
@@ -435,9 +419,9 @@ export default function ConnectScreen() {
           keyboardShouldPersistTaps="handled"
         >
           <ExploreGrid
-            posts={demoConnectPosts}
-            clubs={demoClubs}
-            events={demoConnectEvents}
+            posts={allPosts}
+            clubs={clubs}
+            events={events}
             onSelectCategory={(catId) => {
               switch (catId) {
                 case "run-clubs":
@@ -876,11 +860,6 @@ function FeedTab({ posts, tab, store, displayName, showToast, bottomPad, onPartn
               </View>
             );
           })()}
-
-          {/* Stories */}
-          <View style={{ paddingVertical: 16 }}>
-            <StoriesRow stories={demoConnectStories} />
-          </View>
 
           {/* Partner tiles — only in foryou tab */}
           {tab === "foryou" && displayPartners.length > 0 && (

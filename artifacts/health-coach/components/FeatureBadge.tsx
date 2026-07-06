@@ -15,7 +15,6 @@ export type BadgeVariant =
   | "included"
   | "requires_athlete"
   | "requires_longevity"
-  | "demo_enabled"
   | "coming_soon"
   | "add_on";
 
@@ -36,7 +35,6 @@ function resolveVariant(
   featureKey: FeatureKey | undefined,
   explicitVariant: BadgeVariant | undefined,
   currentTier: EntitlementTier,
-  isDemo: boolean,
 ): BadgeVariant | null {
   if (explicitVariant) return explicitVariant;
   if (!featureKey) return null;
@@ -46,7 +44,6 @@ function resolveVariant(
 
   if (feature.comingSoon) return "coming_soon";
   if (feature.addOn) return "add_on";
-  if (isDemo) return "demo_enabled";
 
   if (canAccessFeature(currentTier, featureKey)) return "included";
 
@@ -63,7 +60,6 @@ const BADGE_CONFIG: Record<
   included: { label: "Enthalten", icon: "check" },
   requires_athlete: { label: "Athlete", icon: "zap" },
   requires_longevity: { label: "Longevity", icon: "award" },
-  demo_enabled: { label: "Demo", icon: "play" },
   coming_soon: { label: "Bald", icon: "clock" },
   add_on: { label: "Add-on", icon: "plus-circle" },
 };
@@ -74,21 +70,19 @@ const BADGE_CONFIG: Record<
  *
  * - `included` → dark background (feature is available)
  * - `requires_*` → outlined (upgrade required)
- * - `demo_enabled` → outlined italic (demo mode)
  * - `coming_soon` → light outlined (not yet available)
  * - `add_on` → outlined (optional add-on)
  */
 export function FeatureBadge({ featureKey, variant }: FeatureBadgeProps) {
   const c = useColors();
-  const { status, isDemo } = useEntitlement();
+  const { status } = useEntitlement();
   const currentTier = (status === "loading" ? "free" : status) as EntitlementTier;
 
-  const resolved = resolveVariant(featureKey, variant, currentTier, isDemo);
+  const resolved = resolveVariant(featureKey, variant, currentTier);
   if (!resolved) return null;
 
   const config = BADGE_CONFIG[resolved];
   const isIncluded = resolved === "included";
-  const isDemoVariant = resolved === "demo_enabled";
 
   return (
     <View
@@ -109,7 +103,6 @@ export function FeatureBadge({ featureKey, variant }: FeatureBadgeProps) {
           styles.label,
           {
             color: isIncluded ? "#fff" : c.secondary,
-            fontStyle: isDemoVariant ? "italic" : "normal",
           },
         ]}
       >

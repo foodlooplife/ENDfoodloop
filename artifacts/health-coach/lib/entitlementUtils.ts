@@ -20,7 +20,6 @@ export interface ServerQueryState {
 export interface EntitlementResult {
   status: EntitlementStatus;
   isPremium: boolean;
-  isDemo: boolean;
 }
 
 /**
@@ -28,12 +27,11 @@ export interface EntitlementResult {
  *
  * Rules (in priority order):
  * 1. Not signed in + test phase active → locally-stored selectedTier
- * 2. Not signed in                     → "demo" (full content)
+ * 2. Not signed in                     → "free" (real login required for premium)
  * 3. Server loading                    → "loading"
  * 4. Server error + test phase active  → locally-stored selectedTier
- * 5. Server error, status 402          → "free"
- * 6. Server error (other)              → "demo" (offline fallback)
- * 7. Server success                    → tier from server (default "athlete")
+ * 5. Server error                      → "free" (no bypass on failure)
+ * 6. Server success                    → tier from server (default "free")
  */
 export function resolveEntitlement(
   isSignedIn: boolean,
@@ -46,14 +44,13 @@ export function resolveEntitlement(
       return {
         status: selectedTier as EntitlementStatus,
         isPremium: selectedTier !== "free",
-        isDemo: false,
       };
     }
-    return { status: "demo", isPremium: true, isDemo: true };
+    return { status: "free", isPremium: false };
   }
 
   if (server.isLoading || server.isPending) {
-    return { status: "loading", isPremium: false, isDemo: false };
+    return { status: "loading", isPremium: false };
   }
 
   if (server.isError) {
@@ -61,20 +58,15 @@ export function resolveEntitlement(
       return {
         status: selectedTier as EntitlementStatus,
         isPremium: selectedTier !== "free",
-        isDemo: false,
       };
     }
-    if (server.errorStatus === 402) {
-      return { status: "free", isPremium: false, isDemo: false };
-    }
-    return { status: "demo", isPremium: true, isDemo: false };
+    return { status: "free", isPremium: false };
   }
 
-  const tier = server.tier ?? "athlete";
+  const tier = server.tier ?? "free";
   return {
     status: tier as EntitlementStatus,
-    isPremium: true,
-    isDemo: false,
+    isPremium: tier !== "free",
   };
 }
 
@@ -131,7 +123,6 @@ export function shouldEvictOnDowngrade(
     free: 0,
     athlete: 1,
     longevity: 2,
-    demo: 99,
   };
   const required = order[requiredTier] ?? 0;
   const resolved = order[resolvedTier] ?? 0;

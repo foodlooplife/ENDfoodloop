@@ -104,15 +104,6 @@ const TIER_META: Record<
       "Coach-Rollen & Laufpläne",
     ],
   },
-  demo: {
-    icon: "star",
-    tagline: "Vollständiger Zugriff — Demo-Konto",
-    features: [
-      "Alle Features freigeschaltet",
-      "Kein echtes Abonnement nötig",
-      "Nur für Testzwecke",
-    ],
-  },
 };
 
 /**

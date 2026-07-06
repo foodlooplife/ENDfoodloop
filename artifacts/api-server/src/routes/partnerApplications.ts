@@ -54,102 +54,6 @@ async function assertReferencedUploadsAreValid(urls: (string | null | undefined)
   return null;
 }
 
-// ─── Demo seed data ────────────────────────────────────────────────────────
-// Shown in the admin panel when the DB has no real partner applications yet.
-const DEMO_APPLICATIONS = [
-  {
-    id: "demo-001",
-    partnerType: "gym",
-    status: "pending_review",
-    companyName: "Prime Fitness Munich",
-    contactPerson: "Maximilian Berger",
-    email: "m.berger@primefitness.de",
-    city: "München",
-    country: "Deutschland",
-    submittedAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
-    reviewedAt: null,
-    createdAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
-  },
-  {
-    id: "demo-002",
-    partnerType: "run_club",
-    status: "approved",
-    companyName: "FoodLoop Run Club Berlin",
-    contactPerson: "Laura Schneider",
-    email: "laura@flrunclub.de",
-    city: "Berlin",
-    country: "Deutschland",
-    submittedAt: new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString(),
-    reviewedAt: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString(),
-    createdAt: new Date(Date.now() - 15 * 24 * 60 * 60 * 1000).toISOString(),
-  },
-  {
-    id: "demo-003",
-    partnerType: "supplement_brand",
-    status: "needs_more_info",
-    companyName: "More Nutrition GmbH",
-    contactPerson: "Felix Wagner",
-    email: "felix@morenutrition.de",
-    city: "Hamburg",
-    country: "Deutschland",
-    submittedAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(),
-    reviewedAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
-    createdAt: new Date(Date.now() - 6 * 24 * 60 * 60 * 1000).toISOString(),
-  },
-  {
-    id: "demo-004",
-    partnerType: "lab",
-    status: "pending_review",
-    companyName: "Longevity Lab Hamburg",
-    contactPerson: "Dr. Anna Kaufmann",
-    email: "a.kaufmann@longevitylab.de",
-    city: "Hamburg",
-    country: "Deutschland",
-    submittedAt: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(),
-    reviewedAt: null,
-    createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
-  },
-  {
-    id: "demo-005",
-    partnerType: "recovery_studio",
-    status: "approved",
-    companyName: "Recovery Studio Munich",
-    contactPerson: "Nina Hoffmann",
-    email: "nina@recoverymuc.de",
-    city: "München",
-    country: "Deutschland",
-    submittedAt: new Date(Date.now() - 20 * 24 * 60 * 60 * 1000).toISOString(),
-    reviewedAt: new Date(Date.now() - 18 * 24 * 60 * 60 * 1000).toISOString(),
-    createdAt: new Date(Date.now() - 21 * 24 * 60 * 60 * 1000).toISOString(),
-  },
-  {
-    id: "demo-006",
-    partnerType: "physiotherapist",
-    status: "pending_review",
-    companyName: "ACL Rehab Center Passau",
-    contactPerson: "Thomas Müller",
-    email: "t.mueller@aclrehab.de",
-    city: "Passau",
-    country: "Deutschland",
-    submittedAt: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString(),
-    reviewedAt: null,
-    createdAt: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString(),
-  },
-  {
-    id: "demo-007",
-    partnerType: "coach",
-    status: "rejected",
-    companyName: "QuickFit Online Coaching",
-    contactPerson: "Mike Braun",
-    email: "mike@quickfit.de",
-    city: "Frankfurt",
-    country: "Deutschland",
-    submittedAt: new Date(Date.now() - 25 * 24 * 60 * 60 * 1000).toISOString(),
-    reviewedAt: new Date(Date.now() - 22 * 24 * 60 * 60 * 1000).toISOString(),
-    createdAt: new Date(Date.now() - 26 * 24 * 60 * 60 * 1000).toISOString(),
-  },
-];
-
 // ─── Email helpers ─────────────────────────────────────────────────────────
 
 async function sendApplicationReceivedEmail(
@@ -460,21 +364,7 @@ adminRouter.get("/", async (req, res) => {
 
   // Merge demo data for investory demo mode
   if (realCount === 0) {
-    let demo = [...DEMO_APPLICATIONS];
-    if (params.status) {
-      demo = demo.filter((d) => d.status === params.status);
-    }
-    if (params.q) {
-      const q2 = params.q.toLowerCase();
-      demo = demo.filter(
-        (d) =>
-          d.companyName.toLowerCase().includes(q2) ||
-          d.contactPerson.toLowerCase().includes(q2) ||
-          d.email.toLowerCase().includes(q2) ||
-          d.city.toLowerCase().includes(q2),
-      );
-    }
-    res.json(demo);
+    res.json([]);
     return;
   }
 
@@ -514,36 +404,6 @@ adminRouter.get("/", async (req, res) => {
 adminRouter.get("/:id", async (req, res) => {
   const { id } = req.params;
 
-  // Serve demo record for demo partner IDs
-  if (id.startsWith("demo-")) {
-    const demo = DEMO_APPLICATIONS.find((d) => d.id === id);
-    if (!demo) {
-      res.status(404).json({ error: "Not found" });
-      return;
-    }
-    res.json({
-      ...demo,
-      legalEntityName: null,
-      phone: null,
-      website: null,
-      instagram: null,
-      address: null,
-      offerDescription: "Demo partner application — für Investor-Präsentation.",
-      targetAudience: null,
-      supportedPillars: ["move", "recover"],
-      documents: [],
-      complianceAccepted: true,
-      termsAccepted: true,
-      approvedAt: demo.status === "approved" ? demo.reviewedAt : null,
-      rejectionReason: demo.status === "rejected" ? "does_not_fit_positioning" : null,
-      rejectionNote: null,
-      needsInfoReasons: demo.status === "needs_more_info" ? ["missing_certification"] : [],
-      needsInfoNote: null,
-      notes: [],
-    });
-    return;
-  }
-
   const apps = await db
     .select()
     .from(partnerApplicationsTable)
@@ -570,11 +430,6 @@ adminRouter.post("/:id/approve", async (req, res) => {
   const { id } = req.params;
   const admin = req.dbUser!;
   const body = ApprovePartnerApplicationBody.safeParse(req.body ?? {});
-
-  if (id.startsWith("demo-")) {
-    res.json({ id, status: "approved", updatedAt: new Date().toISOString() });
-    return;
-  }
 
   const apps = await db
     .select()
@@ -625,11 +480,6 @@ adminRouter.post("/:id/reject", async (req, res) => {
 
   if (!parsed.success) {
     res.status(400).json({ error: "Reason required" });
-    return;
-  }
-
-  if (id.startsWith("demo-")) {
-    res.json({ id, status: "rejected", updatedAt: new Date().toISOString() });
     return;
   }
 
@@ -690,15 +540,6 @@ adminRouter.post("/:id/request-info", async (req, res) => {
 
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
-    return;
-  }
-
-  if (id.startsWith("demo-")) {
-    res.json({
-      id,
-      status: "needs_more_info",
-      updatedAt: new Date().toISOString(),
-    });
     return;
   }
 
@@ -763,17 +604,6 @@ adminRouter.post("/:id/notes", async (req, res) => {
 
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
-    return;
-  }
-
-  if (id.startsWith("demo-")) {
-    res.status(201).json({
-      id: crypto.randomUUID(),
-      applicationId: id,
-      authorId: admin.id,
-      body: parsed.data.body,
-      createdAt: new Date().toISOString(),
-    });
     return;
   }
 

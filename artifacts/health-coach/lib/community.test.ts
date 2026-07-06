@@ -16,7 +16,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import type { Buddy, Challenge, DayMetrics, ScoreResult } from "./types";
+import type { Challenge, DayMetrics, RealBuddy, ScoreResult } from "./types";
 import { computeScore } from "./scoreEngine";
 import { generateHistory } from "./demoData";
 import {
@@ -25,7 +25,7 @@ import {
   challengeStatus,
   challengeTargetDays,
   computeRpi,
-  sharedFlame,
+  realBuddyFlame,
 } from "./community";
 
 // ---------- fixtures ----------
@@ -142,22 +142,19 @@ test("leaderboard inserts you, ranks by RPI and is deterministic", () => {
   }
 });
 
-// ---------- shared flame ----------
+// ---------- shared flame (real tandem buddy) ----------
 
-test("shared flame is deterministic and never exceeds the lower streak", () => {
-  const buddy: Buddy = {
+test("real buddy shared flame is deterministic and never exceeds the lower streak", () => {
+  const buddy: RealBuddy = {
     id: "b1",
     name: "Lena W.",
     initial: "L",
-    goal: "Recovery",
-    level: "Fortgeschritten",
-    city: "München",
-    distanceKm: 1.4,
-    sharedActivity: "Yoga",
-    matchReason: "x",
+    inviteCode: "ABC12345",
+    connectedAt: "2026-01-01",
+    checkinDates: ["2026-01-08", "2026-01-09", "2026-01-10"],
   };
-  const f1 = sharedFlame(buddy, 6);
-  const f2 = sharedFlame(buddy, 6);
+  const f1 = realBuddyFlame(buddy, 6, "2026-01-10");
+  const f2 = realBuddyFlame(buddy, 6, "2026-01-10");
   assert.deepEqual(f1, f2);
   assert.ok(f1.sharedStreak <= 6, "shared flame capped by your streak");
   assert.ok(f1.sharedStreak <= f1.buddyStreak, "shared flame capped by buddy streak");
@@ -172,8 +169,6 @@ test("challenge target days parses the title and defaults sanely", () => {
     detail: "",
     pillar: "recover",
     participants: 1,
-    daysLeft: 1,
-    progress: 0,
   });
   assert.equal(challengeTargetDays(mk("7 Nächte Schlaf-Fenster")), 7);
   assert.equal(challengeTargetDays(mk("Mindful 10")), 10);
@@ -187,8 +182,6 @@ test("challenge check-ins visibly move personal progress", () => {
     detail: "",
     pillar: "mind",
     participants: 10,
-    daysLeft: 6,
-    progress: 30,
   };
   const none = challengeStatus(ch, [], true, "2026-01-10");
   assert.equal(none.progress, 0);

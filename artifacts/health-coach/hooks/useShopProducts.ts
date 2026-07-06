@@ -1,6 +1,7 @@
 /**
  * useShopProducts — loads the product catalogue from /api/shop/products.
- * Falls back to demoProducts on error or when the API is unreachable.
+ * Returns an empty catalogue (status "error") when the API is unreachable —
+ * never a fabricated/synthetic product list.
  */
 
 import { useEffect, useState } from "react";
@@ -12,7 +13,6 @@ import type {
   ProductCategory,
   ProductTierAccess,
 } from "@/lib/types";
-import { demoProducts } from "@/lib/demoData";
 import { setCatalogCache } from "@/lib/shopServices";
 
 const API_BASE = (process.env["EXPO_PUBLIC_API_BASE_URL"] ?? "").replace(/\/$/, "");
@@ -108,7 +108,7 @@ export function useShopProducts(pillar?: string): UseShopProductsResult {
           setResult({ status: "ok", products });
         }
       } catch {
-        if (!cancelled) setResult({ status: "error", products: demoProducts });
+        if (!cancelled) setResult({ status: "error", products: [] });
       }
     }
 

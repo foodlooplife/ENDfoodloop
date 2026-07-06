@@ -501,49 +501,6 @@ router.get("/trial", requireAuth, async (req, res) => {
 });
 
 /**
- * GET /api/billing/demo
- *
- * Returns the server-authoritative demo status for the authenticated user so
- * the app can sync demoExpiresAt on resume instead of relying solely on the
- * locally-stored value.
- */
-router.get("/demo", requireAuth, async (req, res) => {
-  const user = req.dbUser!;
-  const now = Date.now();
-  const expiresAt = user.demoExpiresAt;
-  if (!expiresAt || expiresAt.getTime() <= now) {
-    res.json({ active: false, demoExpiresAt: null, daysLeft: 0 });
-    return;
-  }
-  const daysLeft = Math.max(0, Math.ceil((expiresAt.getTime() - now) / (1000 * 60 * 60 * 24)));
-  res.json({ active: true, demoExpiresAt: expiresAt.toISOString(), daysLeft });
-});
-
-/**
- * POST /api/billing/demo
- *
- * Activates a 30-day demo mode for the authenticated user. Sets demo_expires_at
- * on the users row; reconcileEntitlement returns "demo" while the date is in
- * the future. Idempotent: re-calling extends the window to 30 days from now.
- */
-router.post("/demo", requireAuth, async (req, res) => {
-  const user = req.dbUser!;
-
-  const demoExpiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-  await db
-    .update(usersTable)
-    .set({ demoExpiresAt, entitlement: "demo" })
-    .where(eq(usersTable.id, user.id));
-
-  res.json({
-    ok: true,
-    tier: "demo",
-    demoExpiresAt: demoExpiresAt.toISOString(),
-    daysLeft: 30,
-  });
-});
-
-/**
  * POST /api/billing/setup-intent
  *
  * Creates a Stripe SetupIntent for the user's Stripe customer and returns the

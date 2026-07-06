@@ -35,14 +35,12 @@ const RETRY_DELAYS_MS = [15_000, 60_000, 5 * 60_000, 15 * 60_000];
  * 3. Network failures: exponential back-off retry (15s → 60s → 5min → 15min,
  *    up to 4 attempts). Next user action resets the sequence.
  * 4. Sign-out / unmount: all pending timers are cancelled immediately.
- * 5. Demo-mode accounts: isSignedIn + !demoMode guard — demo data is never uploaded
- *    to the server, keeping demo and real accounts strictly isolated.
- * 6. Score is never stored or applied — it is always recomputed deterministically
+ * 5. Score is never stored or applied — it is always recomputed deterministically
  *    from the restored inputs inside FoodLoopContext.
  */
 export function AppStateSyncManager() {
   const { isSignedIn, getToken } = useAuth();
-  const { lastPersistAt, applyServerSnapshot, demoMode } = useFoodLoop();
+  const { lastPersistAt, applyServerSnapshot } = useFoodLoop();
 
   const uploadTimer  = useRef<ReturnType<typeof setTimeout> | null>(null);
   const retryTimers  = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -138,9 +136,8 @@ export function AppStateSyncManager() {
   };
 
   // On sign-in / cold start: compare local vs server and sync in the right direction.
-  // Also guards against demo mode — demo data is never uploaded to the server.
   useEffect(() => {
-    if (!isSignedIn || demoMode) {
+    if (!isSignedIn) {
       clearAllTimers();
       return;
     }
@@ -187,12 +184,12 @@ export function AppStateSyncManager() {
 
     return () => { cancelled = true; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSignedIn, demoMode]);
+  }, [isSignedIn]);
 
   // On every state change: debounce and upload.
-  // Guard: skip for demo-mode or unsigned-in users.
+  // Guard: skip for unsigned-in users.
   useEffect(() => {
-    if (!isSignedIn || demoMode || lastPersistAt === 0) return;
+    if (!isSignedIn || lastPersistAt === 0) return;
 
     // A new user-triggered change resets backoff and cancels pending timers.
     clearAllTimers();
@@ -210,7 +207,7 @@ export function AppStateSyncManager() {
       if (uploadTimer.current) { clearTimeout(uploadTimer.current); uploadTimer.current = null; }
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSignedIn, demoMode, lastPersistAt]);
+  }, [isSignedIn, lastPersistAt]);
 
   // Cleanup on unmount.
   useEffect(() => {

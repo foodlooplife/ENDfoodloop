@@ -363,7 +363,7 @@ export default function ScoreDetailScreen() {
           <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.secondary }}>
             {server.source === "server"
               ? "Quelle: Live-Gesundheitsdaten (serverberechnet)"
-              : "Quelle: Demo-Daten (offline)"}
+              : "Quelle: Lokal berechnet (offline)"}
           </Text>
         </View>
       </View>

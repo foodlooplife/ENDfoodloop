@@ -491,7 +491,6 @@ export const EntitlementTier = {
   free: 'free',
   athlete: 'athlete',
   longevity: 'longevity',
-  demo: 'demo',
 } as const;
 
 export interface CoachSummaryResponse {
@@ -580,13 +579,6 @@ export interface PortalRequest {
 
 export interface PortalResponse {
   url: string;
-}
-
-export interface DemoResponse {
-  ok: boolean;
-  tier: string;
-  demoExpiresAt: string;
-  daysLeft: number;
 }
 
 export interface SetupIntentResponse {
@@ -1686,7 +1678,6 @@ export const WearableProvider = {
 export interface WearableOAuthUrl {
   provider: WearableProvider;
   authUrl: string;
-  demoMode: boolean;
 }
 
 export interface WearableSyncInput {

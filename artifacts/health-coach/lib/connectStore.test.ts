@@ -77,8 +77,6 @@ test("full round-trip preserves followedUsers", () => {
   s.followedUsers.add("user-new");
   const r = roundTrip(s);
   assert.ok(r.followedUsers.has("user-new"));
-  // defaults still present
-  for (const id of DEFAULT_FOLLOWING) assert.ok(r.followedUsers.has(id));
 });
 
 test("full round-trip preserves hiddenPosts", () => {
@@ -93,7 +91,6 @@ test("full round-trip preserves joinedClubs", () => {
   s.joinedClubs.add("club-new-one");
   const r = roundTrip(s);
   assert.ok(r.joinedClubs.has("club-new-one"));
-  for (const id of DEFAULT_CLUBS) assert.ok(r.joinedClubs.has(id));
 });
 
 test("full round-trip preserves joinedEvents (RSVP survives restart)", () => {
@@ -101,7 +98,6 @@ test("full round-trip preserves joinedEvents (RSVP survives restart)", () => {
   s.joinedEvents.add("ev-extra");
   const r = roundTrip(s);
   assert.ok(r.joinedEvents.has("ev-extra"));
-  for (const id of DEFAULT_EVENTS) assert.ok(r.joinedEvents.has(id));
 });
 
 test("full round-trip preserves comments", () => {
@@ -142,17 +138,18 @@ test("full round-trip preserves userPosts", () => {
 
 test("toggleClub off: removed club does not survive round-trip", () => {
   const s = makeDefaultState();
-  // simulate un-joining the first default club
-  s.joinedClubs.delete(DEFAULT_CLUBS[0]!);
+  s.joinedClubs.add("club-a");
+  s.joinedClubs.delete("club-a");
   const r = roundTrip(s);
-  assert.ok(!r.joinedClubs.has(DEFAULT_CLUBS[0]!), "un-joined club must not re-appear");
+  assert.ok(!r.joinedClubs.has("club-a"), "un-joined club must not re-appear");
 });
 
 test("toggleEvent off: un-RSVPd event does not survive round-trip", () => {
   const s = makeDefaultState();
-  s.joinedEvents.delete(DEFAULT_EVENTS[0]!);
+  s.joinedEvents.add("ev-a");
+  s.joinedEvents.delete("ev-a");
   const r = roundTrip(s);
-  assert.ok(!r.joinedEvents.has(DEFAULT_EVENTS[0]!), "un-RSVPd event must not re-appear");
+  assert.ok(!r.joinedEvents.has("ev-a"), "un-RSVPd event must not re-appear");
 });
 
 // ---------- partial blob — missing fields fall back to defaults ----------
@@ -164,25 +161,25 @@ test("partial blob: missing likedPosts falls back to empty set", () => {
   assert.equal(r.likedPosts.size, 0);
 });
 
-test("partial blob: missing joinedClubs falls back to defaults", () => {
+test("partial blob: missing joinedClubs falls back to empty defaults", () => {
   const blob = JSON.stringify({ likedPosts: ["post-1"] });
   const r = deserializeInto(blob, makeDefaultState());
   assert.ok(r.joinedClubs instanceof Set);
-  for (const id of DEFAULT_CLUBS) assert.ok(r.joinedClubs.has(id));
+  assert.equal(r.joinedClubs.size, 0);
 });
 
-test("partial blob: missing joinedEvents falls back to defaults", () => {
+test("partial blob: missing joinedEvents falls back to empty defaults", () => {
   const blob = JSON.stringify({ likedPosts: [] });
   const r = deserializeInto(blob, makeDefaultState());
   assert.ok(r.joinedEvents instanceof Set);
-  for (const id of DEFAULT_EVENTS) assert.ok(r.joinedEvents.has(id));
+  assert.equal(r.joinedEvents.size, 0);
 });
 
-test("partial blob: missing followedUsers falls back to defaults", () => {
+test("partial blob: missing followedUsers falls back to empty defaults", () => {
   const blob = JSON.stringify({});
   const r = deserializeInto(blob, makeDefaultState());
   assert.ok(r.followedUsers instanceof Set);
-  for (const id of DEFAULT_FOLLOWING) assert.ok(r.followedUsers.has(id));
+  assert.equal(r.followedUsers.size, 0);
 });
 
 test("partial blob: missing comments falls back to empty object", () => {
@@ -202,8 +199,8 @@ test("partial blob: missing userPosts falls back to empty array", () => {
 test("corrupt JSON: completely invalid string does not throw, returns defaults", () => {
   assert.doesNotThrow(() => {
     const r = deserializeInto("not json at all {{{", makeDefaultState());
-    for (const id of DEFAULT_CLUBS) assert.ok(r.joinedClubs.has(id));
-    for (const id of DEFAULT_EVENTS) assert.ok(r.joinedEvents.has(id));
+    assert.equal(r.joinedClubs.size, 0);
+    assert.equal(r.joinedEvents.size, 0);
   });
 });
 
@@ -215,17 +212,17 @@ test("corrupt JSON: truncated string does not throw", () => {
 
 test("non-object JSON: null falls back to defaults", () => {
   const r = deserializeInto("null", makeDefaultState());
-  for (const id of DEFAULT_CLUBS) assert.ok(r.joinedClubs.has(id));
+  assert.equal(r.joinedClubs.size, 0);
 });
 
 test("non-object JSON: array falls back to defaults", () => {
   const r = deserializeInto('["a","b"]', makeDefaultState());
-  for (const id of DEFAULT_CLUBS) assert.ok(r.joinedClubs.has(id));
+  assert.equal(r.joinedClubs.size, 0);
 });
 
 test("non-object JSON: number falls back to defaults", () => {
   const r = deserializeInto("42", makeDefaultState());
-  for (const id of DEFAULT_CLUBS) assert.ok(r.joinedClubs.has(id));
+  assert.equal(r.joinedClubs.size, 0);
 });
 
 // ---------- type safety: non-string array entries are filtered ----------

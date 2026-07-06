@@ -13,9 +13,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { tapFeedback, withAlpha } from "@/components/ui";
 import { formatEuro } from "@/components/shop/parts";
-import { useFoodLoop } from "@/context/FoodLoopContext";
+import { useFoodLoop, shopBundles } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
-import { demoProducts, shopBundles } from "@/context/FoodLoopContext";
+import { demoProducts } from "@/lib/demoData";
+import type { Product } from "@/lib/types";
 
 const PILLAR_LABEL: Record<string, string> = {
   recover: "Recover",
@@ -45,7 +46,7 @@ export default function BundleDetailScreen() {
     () =>
       bundle
         ? bundle.productIds
-            .map((pid) => demoProducts.find((p) => p.id === pid))
+            .map((pid: string) => demoProducts.find((p: Product) => p.id === pid))
             .filter(Boolean)
         : [],
     [bundle],

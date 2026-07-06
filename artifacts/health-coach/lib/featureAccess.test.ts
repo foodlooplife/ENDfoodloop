@@ -21,7 +21,7 @@ import {
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
 const ALL_KEYS = Object.keys(FEATURE_MATRIX) as FeatureKey[];
-const ALL_TIERS: EntitlementTier[] = ["free", "athlete", "longevity", "demo"];
+const ALL_TIERS: EntitlementTier[] = ["free", "athlete", "longevity"];
 
 /** Features that are free-tier only (requiredTier null, includes "free" in tiers). */
 const FREE_FEATURES = ALL_KEYS.filter((k) => FEATURE_MATRIX[k].tiers.includes("free"));
@@ -35,18 +35,6 @@ const ATHLETE_ONLY_FEATURES = ALL_KEYS.filter(
 const LONGEVITY_ONLY_FEATURES = ALL_KEYS.filter(
   (k) => FEATURE_MATRIX[k].requiredTier === "longevity",
 );
-
-// ── demo tier: unrestricted pass-through ─────────────────────────────────────
-
-test("demo tier: can access every feature without exception", () => {
-  for (const key of ALL_KEYS) {
-    assert.equal(
-      canAccessFeature("demo", key),
-      true,
-      `demo should have access to ${key}`,
-    );
-  }
-});
 
 // ── free tier: only free-tier features are accessible ────────────────────────
 
@@ -189,15 +177,6 @@ test("FEATURE_MATRIX: every feature has label, description, and a tiers array", 
   }
 });
 
-test("FEATURE_MATRIX: demo is always in the tiers array (no feature excluded from demo)", () => {
-  for (const [key, def] of Object.entries(FEATURE_MATRIX)) {
-    assert.ok(
-      def.tiers.includes("demo"),
-      `${key} must include 'demo' in its tiers array`,
-    );
-  }
-});
-
 test("FEATURE_MATRIX: athlete-tier features also include longevity (longevity is a superset)", () => {
   for (const [key, def] of Object.entries(FEATURE_MATRIX)) {
     if (def.tiers.includes("athlete")) {
@@ -236,11 +215,6 @@ test("canAccessFeature: returns false for an unknown feature key", () => {
   assert.equal(
     canAccessFeature("athlete", "non_existent_feature" as FeatureKey),
     false,
-  );
-  assert.equal(
-    canAccessFeature("demo", "non_existent_feature" as FeatureKey),
-    true,
-    "demo bypasses the missing-key check (returns true before the lookup)",
   );
 });
 

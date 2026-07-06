@@ -111,8 +111,7 @@ const TIER_ORDER: Record<ProductTierAccess, number> = {
 function tierAllowed(productTier: ProductTierAccess | undefined, userTier: EntitlementTier | undefined): boolean {
   if (!productTier || productTier === "free") return true;
   if (!userTier) return false;
-  const ut = userTier === "demo" ? "longevity" : userTier;
-  return TIER_ORDER[ut as ProductTierAccess] >= TIER_ORDER[productTier];
+  return TIER_ORDER[userTier as ProductTierAccess] >= TIER_ORDER[productTier];
 }
 
 interface Scored {

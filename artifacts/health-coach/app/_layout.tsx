@@ -25,10 +25,8 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { LaunchSequence } from "@/components/LaunchSequence";
 import { ToastHost } from "@/components/StatusToast";
 import { TrialBanner } from "@/components/TrialBanner";
-import { DemoBanner } from "@/components/DemoBanner";
 import { AccountSync } from "@/components/auth/AccountSync";
 import { AppStateSyncManager } from "@/components/auth/AppStateSyncManager";
-import { useDemoSync } from "@/hooks/useDemoSync";
 import { HealthAutoSync } from "@/components/auth/HealthAutoSync";
 import { PushRegistration } from "@/components/auth/PushRegistration";
 import { LocalDailyReminderScheduler } from "@/components/auth/LocalDailyReminderScheduler";
@@ -70,10 +68,9 @@ const proxyUrl = process.env.EXPO_PUBLIC_CLERK_PROXY_URL || undefined;
 
 function RootLayoutNav() {
   const { isLoaded, isSignedIn } = useAuth();
-  const { demoMode } = useFoodLoop();
   const getToken = useStableGetToken();
   const router = useRouter();
-  const authed = !!isSignedIn || demoMode;
+  const authed = !!isSignedIn;
 
   // Keep a ref so deep-link effects can read the current auth state without
   // being re-registered every time isSignedIn changes.
@@ -86,10 +83,6 @@ function RootLayoutNav() {
   useEffect(() => {
     setAuthTokenGetter(() => getToken());
   }, [getToken]);
-
-  // Sync server-authoritative demoExpiresAt on mount and foreground resume
-  // (app-wide so it runs regardless of which tab is active).
-  useDemoSync();
 
   // Flush any orders that failed to POST while offline.
   // Only starts after Clerk has loaded so getToken() can return a valid token.
@@ -234,14 +227,6 @@ function RootLayoutNav() {
         <Stack.Screen
           name="pillar/[key]"
           options={{ title: "Pillar", presentation: "card" }}
-        />
-        <Stack.Screen
-          name="investor"
-          options={{ title: "Investor-Demo", presentation: "card" }}
-        />
-        <Stack.Screen
-          name="demo-settings"
-          options={{ headerShown: false, presentation: "card" }}
         />
         <Stack.Screen
           name="checkin"
@@ -389,7 +374,6 @@ export default function RootLayout() {
                       <HealthAutoSync />
                       <PushRegistration />
                       <LocalDailyReminderScheduler />
-                      <DemoBanner />
                       <TrialBanner />
                       <RootLayoutNav />
                       <ToastHost />

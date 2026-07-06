@@ -11,16 +11,25 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import {
+  useJoinConnectChallenge,
+  useListConnectChallenges,
+} from "@workspace/api-client-react";
+
 import { Badge, Card, SectionHeader, tapFeedback, withAlpha } from "@/components/ui";
 import { ShareSheetModal } from "@/components/ShareSheetModal";
 import { ScoreConnectionBadge } from "@/components/ScoreConnectionBadge";
 import { CoreNavBar } from "@/components/CoreNavBar";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
-import { challengeFeed, challengeStatus, challengeTargetDays } from "@/lib/community";
-import { demoChallenges } from "@/lib/demoData";
+import { challengeStatus, challengeTargetDays } from "@/lib/community";
 import { buildChallengeShareCardPayload } from "@/lib/shareStats";
-import type { PillarKey } from "@/lib/types";
+import type { Challenge, PillarKey } from "@/lib/types";
+
+const PILLAR_KEYS: PillarKey[] = ["recover", "move", "fuel", "mind"];
+function normalizePillar(pillar?: string | null): PillarKey {
+  return PILLAR_KEYS.includes(pillar as PillarKey) ? (pillar as PillarKey) : "recover";
+}
 
 const PILLAR_ICON: Record<PillarKey, React.ComponentProps<typeof Feather>["name"]> = {
   recover: "moon",
@@ -48,12 +57,61 @@ export default function ChallengeDetailScreen() {
     today,
   } = useFoodLoop();
 
-  const challenge = useMemo(() => demoChallenges.find((x) => x.id === id), [id]);
+  const challengesQuery = useListConnectChallenges();
+  const joinChallengeMutation = useJoinConnectChallenge();
+
+  const challenge: Challenge | undefined = useMemo(() => {
+    const item = challengesQuery.data?.challenges.find((x) => x.id === id);
+    if (!item) return undefined;
+    return {
+      id: item.id,
+      title: item.title,
+      detail: item.description ?? "",
+      pillar: normalizePillar(item.pillar),
+      participants: item.memberCount,
+    };
+  }, [challengesQuery.data, id]);
 
   const topPad = Platform.OS === "web" ? 12 : insets.top;
   const bottomPad = Platform.OS === "web" ? 34 : insets.bottom;
 
-  if (!challenge) {
+  const joined = !!challenge && joinedChallenges.includes(challenge.id);
+  const dates = challenge
+    ? challengeCheckins.filter((x) => x.challengeId === challenge.id).map((x) => x.date)
+    : [];
+  const st = challenge ? challengeStatus(challenge, dates, joined, today.date) : null;
+  const targetDays = challenge ? challengeTargetDays(challenge) : 0;
+
+  const [showShareModal, setShowShareModal] = useState(false);
+
+  const shareCard = useMemo(() => {
+    if (!challenge || !st) return null;
+    return buildChallengeShareCardPayload({
+      title: challenge.title,
+      pillar: challenge.pillar,
+      progress: joined ? Math.round((st.daysLogged / Math.max(1, st.targetDays)) * 100) : 0,
+      daysLogged: st.daysLogged,
+      targetDays: targetDays,
+      remainingDays: st.remainingDays,
+    });
+  }, [challenge, joined, st, targetDays]);
+
+  const handleShare = useCallback(() => {
+    tapFeedback();
+    setShowShareModal(true);
+  }, []);
+
+  if (challengesQuery.isLoading) {
+    return (
+      <View style={{ flex: 1, backgroundColor: c.background, alignItems: "center", justifyContent: "center", padding: 24 }}>
+        <Text style={{ fontFamily: "Inter_500Medium", fontSize: 15, color: c.secondary }}>
+          Lade Challenge …
+        </Text>
+      </View>
+    );
+  }
+
+  if (!challenge || !st || !shareCard) {
     return (
       <View style={{ flex: 1, backgroundColor: c.background, alignItems: "center", justifyContent: "center", padding: 24 }}>
         <Text style={{ fontFamily: "Inter_500Medium", fontSize: 15, color: c.secondary }}>
@@ -62,28 +120,6 @@ export default function ChallengeDetailScreen() {
       </View>
     );
   }
-
-  const joined = joinedChallenges.includes(challenge.id);
-  const dates = challengeCheckins.filter((x) => x.challengeId === challenge.id).map((x) => x.date);
-  const st = challengeStatus(challenge, dates, joined, today.date);
-  const feed = challengeFeed(challenge, 5);
-  const targetDays = challengeTargetDays(challenge);
-
-  const [showShareModal, setShowShareModal] = useState(false);
-
-  const shareCard = useMemo(() => buildChallengeShareCardPayload({
-    title: challenge.title,
-    pillar: challenge.pillar,
-    progress: joined ? Math.round((st.daysLogged / Math.max(1, st.targetDays)) * 100) : 0,
-    daysLogged: st.daysLogged,
-    targetDays: targetDays,
-    remainingDays: st.remainingDays,
-  }), [challenge, joined, st, targetDays]);
-
-  const handleShare = useCallback(() => {
-    tapFeedback();
-    setShowShareModal(true);
-  }, []);
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
@@ -134,35 +170,39 @@ export default function ChallengeDetailScreen() {
         </View>
 
         {/* Progress hero */}
-        <Card style={{ marginTop: 18, backgroundColor: c.ink }}>
-          <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: withAlpha("#FFFFFF", 0.7) }}>
-            {joined ? "Dein Fortschritt" : "Community-Fortschritt"}
-          </Text>
-          <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8, marginTop: 4 }}>
-            <Text style={{ fontFamily: "Inter_700Bold", fontSize: 40, color: "#fff", letterSpacing: -1, fontVariant: ["tabular-nums"] }}>
-              {joined ? st.progress : challenge.progress}%
+        {joined ? (
+          <Card style={{ marginTop: 18, backgroundColor: c.ink }}>
+            <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: withAlpha("#FFFFFF", 0.7) }}>
+              Dein Fortschritt
             </Text>
-            {joined ? (
+            <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8, marginTop: 4 }}>
+              <Text style={{ fontFamily: "Inter_700Bold", fontSize: 40, color: "#fff", letterSpacing: -1, fontVariant: ["tabular-nums"] }}>
+                {st.progress}%
+              </Text>
               <Text style={{ fontFamily: "Inter_500Medium", fontSize: 14, color: withAlpha("#FFFFFF", 0.7), marginBottom: 9 }}>
                 {st.daysLogged}/{st.targetDays} Tage
               </Text>
-            ) : null}
-          </View>
-          <View style={{ marginTop: 12, height: 8, borderRadius: 4, backgroundColor: withAlpha("#FFFFFF", 0.18), overflow: "hidden" }}>
-            <View style={{ width: `${joined ? st.progress : challenge.progress}%`, height: "100%", backgroundColor: "#fff" }} />
-          </View>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 12 }}>
-            <Feather name="award" size={14} color={withAlpha("#FFFFFF", 0.8)} />
-            <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: withAlpha("#FFFFFF", 0.8) }}>
-              {st.rewardPoints} Punkte bei Abschluss
-            </Text>
-          </View>
-        </Card>
+            </View>
+            <View style={{ marginTop: 12, height: 8, borderRadius: 4, backgroundColor: withAlpha("#FFFFFF", 0.18), overflow: "hidden" }}>
+              <View style={{ width: `${st.progress}%`, height: "100%", backgroundColor: "#fff" }} />
+            </View>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 12 }}>
+              <Feather name="award" size={14} color={withAlpha("#FFFFFF", 0.8)} />
+              <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: withAlpha("#FFFFFF", 0.8) }}>
+                {st.rewardPoints} Punkte bei Abschluss
+              </Text>
+            </View>
+          </Card>
+        ) : null}
 
         {/* Check-in / join CTA */}
         {!joined ? (
           <Pressable
-            onPress={() => { tapFeedback(); toggleChallenge(challenge.id); }}
+            onPress={() => {
+              tapFeedback();
+              toggleChallenge(challenge.id);
+              joinChallengeMutation.mutate({ id: challenge.id });
+            }}
             style={{ marginTop: 16, backgroundColor: c.ink, paddingVertical: 15, borderRadius: 999, alignItems: "center" }}
           >
             <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: "#fff" }}>
@@ -241,33 +281,6 @@ export default function ChallengeDetailScreen() {
           </>
         ) : null}
 
-        {/* Participant feed */}
-        <View style={{ height: 26 }} />
-        <SectionHeader title="Teilnehmer-Feed" />
-        <Card style={{ paddingVertical: 4 }}>
-          {feed.map((f, i) => (
-            <View
-              key={f.id}
-              style={[
-                styles.feedRow,
-                i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border },
-              ]}
-            >
-              <View style={[styles.avatar, { backgroundColor: withAlpha(c.ink, 0.08) }]}>
-                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.ink }}>
-                  {f.initial}
-                </Text>
-              </View>
-              <Text style={{ flex: 1, fontFamily: "Inter_400Regular", fontSize: 13, color: c.ink, lineHeight: 18 }}>
-                {f.text}
-              </Text>
-              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary }}>
-                {f.timeAgo}
-              </Text>
-            </View>
-          ))}
-        </Card>
-
         <Pressable onPress={() => { tapFeedback(); router.back(); }} style={{ marginTop: 22, alignSelf: "center" }}>
           <Text style={{ fontFamily: "Inter_500Medium", fontSize: 13, color: c.tertiary }}>
             Zurück zur Community
@@ -292,6 +305,4 @@ export default function ChallengeDetailScreen() {
 
 const styles = StyleSheet.create({
   icon: { width: 48, height: 48, borderRadius: 15, alignItems: "center", justifyContent: "center" },
-  avatar: { width: 36, height: 36, borderRadius: 12, alignItems: "center", justifyContent: "center" },
-  feedRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 13, paddingHorizontal: 12 },
 });

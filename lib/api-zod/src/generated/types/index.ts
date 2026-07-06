@@ -101,7 +101,6 @@ export * from './createConnectStoryInput';
 export * from './createShopOrderInput';
 export * from './createShopOrderInputItemsItem';
 export * from './dailyHealthSummary';
-export * from './demoResponse';
 export * from './entitlementTier';
 export * from './errorResponse';
 export * from './exportPrivacyDataFormat';

@@ -7,30 +7,26 @@ import {
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { TEST_PHASE_FREE_PLANS } from "@/lib/featureAccess";
 
-export type EntitlementStatus =
-  | "loading"
-  | "demo"
-  | "free"
-  | "athlete"
-  | "longevity";
+export type EntitlementStatus = "loading" | "free" | "athlete" | "longevity";
 
 /**
  * Determines the user's entitlement status by probing the premium
  * `GET /api/coach/summary` endpoint.
  *
- * - "demo"     — not signed in, full content shown (offline demo)
- * - "free"     — signed in, server returned 402 → show upgrade gate
+ * - "free"     — not signed in, or signed in with no premium tier
  * - "athlete"  — signed in, premium Athlete tier
  * - "longevity"— signed in, premium Longevity tier
  * - "loading"  — request in flight
  *
+ * Real login is required for any premium access — there is no offline or
+ * unauthenticated bypass.
+ *
  * During the Testphase (TEST_PHASE_FREE_PLANS=true), unauthenticated users
- * see the tier they chose in onboarding instead of the generic "demo" tier.
+ * see the tier they chose in onboarding instead of the generic "free" tier.
  */
 export function useEntitlement(): {
   status: EntitlementStatus;
   isPremium: boolean;
-  isDemo: boolean;
 } {
   const { isSignedIn } = useAuth();
   const { selectedTier, isTestPlan } = useFoodLoop();
@@ -50,18 +46,16 @@ export function useEntitlement(): {
       return {
         status: selectedTier as EntitlementStatus,
         isPremium: selectedTier !== "free",
-        isDemo: false,
       };
     }
-    return { status: "demo", isPremium: true, isDemo: true };
+    return { status: "free", isPremium: false };
   }
 
   if (q.isLoading || q.isPending) {
-    return { status: "loading", isPremium: false, isDemo: false };
+    return { status: "loading", isPremium: false };
   }
 
   if (q.isError) {
-    const err = q.error as { status?: number } | null;
     // During test phase the server has no real entitlements yet, so any
     // server-side failure (including 402) should resolve to the locally-stored
     // selectedTier rather than hard-gating the user at "free".
@@ -69,21 +63,15 @@ export function useEntitlement(): {
       return {
         status: selectedTier as EntitlementStatus,
         isPremium: selectedTier !== "free",
-        isDemo: false,
       };
     }
-    if (err?.status === 402) {
-      return { status: "free", isPremium: false, isDemo: false };
-    }
-    // Non-402, non-test-phase error: grant demo-level access so offline users
-    // are not hard-blocked.
-    return { status: "demo", isPremium: true, isDemo: false };
+    // Any server-side failure (including 402) hard-gates to free — no bypass.
+    return { status: "free", isPremium: false };
   }
 
-  const tier = q.data?.tier ?? "athlete";
+  const tier = q.data?.tier ?? "free";
   return {
     status: tier as EntitlementStatus,
-    isPremium: true,
-    isDemo: false,
+    isPremium: tier !== "free",
   };
 }

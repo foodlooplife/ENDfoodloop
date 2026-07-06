@@ -133,7 +133,7 @@ function PaymentFailureBanner() {
 }
 
 // ─── Membership tier card ────────────────────────────────────────────────────
-type MemberTier = "free" | "athlete" | "longevity" | "demo" | "loading";
+type MemberTier = "free" | "athlete" | "longevity" | "loading";
 
 const MEMBERSHIP_META: Record<
   Exclude<MemberTier, "loading">,
@@ -169,15 +169,6 @@ const MEMBERSHIP_META: Record<
       "Metabolismus-Fingerprint & Foto-Analyse",
     ],
   },
-  demo: {
-    icon: "star",
-    label: "Demo",
-    tagline: "Vollst\u00e4ndiger Zugriff \u2014 Demo-Konto",
-    benefits: [
-      "Alle Premium-Features freigeschaltet",
-      "Kein echtes Abo erforderlich",
-    ],
-  },
 };
 
 function MembershipCard({ tier }: { tier: MemberTier }) {
@@ -186,8 +177,8 @@ function MembershipCard({ tier }: { tier: MemberTier }) {
 
   if (tier === "loading") return null;
 
-  const meta = MEMBERSHIP_META[tier];
-  const inverted = tier === "athlete" || tier === "longevity" || tier === "demo";
+  const meta = MEMBERSHIP_META[tier as Exclude<MemberTier, "loading">];
+  const inverted = tier === "athlete" || tier === "longevity";
   const bg = inverted ? c.ink : c.surface;
   const fg = inverted ? "#FFFFFF" : c.ink;
   const fgSub = inverted ? withAlpha("#FFFFFF", 0.55) : c.tertiary;
@@ -281,8 +272,6 @@ export default function ProfileScreen() {
     pillarRoutines,
     routineReminders,
     setRoutineReminder,
-    demoMode,
-    demoExpiresAt,
   } = useFoodLoop();
   const wrappedList = useWrappedList();
   const {
@@ -316,27 +305,6 @@ export default function ProfileScreen() {
   // route. `effectiveRole` (fallback to localRole) is used for display/CTAs.
   const { serverRole, role: effectiveRole } = useServerRole();
   const { status: entitlementStatus } = useEntitlement();
-
-  // One-time expired-demo upgrade prompt (per session).
-  // useDemoSync is mounted app-wide in _layout.tsx; profile only handles the prompt.
-  // Fires when demoExpiresAt is null (server cleared it) OR when the local
-  // date is in the past — both indicate the 30-day trial has ended.
-  const expiredPromptShown = React.useRef(false);
-  React.useEffect(() => {
-    if (!demoMode || expiredPromptShown.current) return;
-    const isExpired = !demoExpiresAt ||
-      Math.ceil((new Date(demoExpiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24)) <= 0;
-    if (!isExpired) return;
-    expiredPromptShown.current = true;
-    Alert.alert(
-      "Demo abgelaufen",
-      "Dein 30-tägiger Demo-Zeitraum ist beendet. Upgrade jetzt, um weiterhin vollen Zugriff zu behalten.",
-      [
-        { text: "Später", style: "cancel" },
-        { text: "Upgrade", onPress: () => router.push("/membership") },
-      ],
-    );
-  }, [demoMode, demoExpiresAt, router]);
 
   // Consent-gate visibility states — shown in-place when the user navigates
   // to a sensitive section without having opted in.
@@ -591,40 +559,6 @@ export default function ProfileScreen() {
               ) : null}
             </>
           ) : null}
-          {demoMode ? (
-            <Pressable
-              onPress={() => {
-                tapFeedback();
-                router.push("/membership");
-              }}
-              style={({ pressed }) => ({
-                marginTop: 10,
-                flexDirection: "row" as const,
-                alignItems: "center" as const,
-                gap: 6,
-                borderWidth: StyleSheet.hairlineWidth,
-                borderColor: c.borderStrong,
-                borderRadius: 999,
-                paddingHorizontal: 12,
-                paddingVertical: 5,
-                alignSelf: "flex-start" as const,
-                opacity: pressed ? 0.75 : 1,
-              })}
-              accessibilityRole="button"
-              accessibilityLabel="Demo-Modus: Mitgliedschaft upgraden"
-            >
-              <Feather name="eye" size={12} color={c.ink} />
-              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: c.ink }}>
-                {demoExpiresAt
-                  ? (() => {
-                      const d = Math.ceil((new Date(demoExpiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
-                      return d > 0 ? `Demo – noch ${d} Tage` : "Demo – abgelaufen";
-                    })()
-                  : "Demo-Modus"
-                }
-              </Text>
-            </Pressable>
-          ) : null}
         </View>
 
         {/* Role-specific actions — shown BEFORE goal chips for non-user roles so
@@ -734,25 +668,31 @@ export default function ProfileScreen() {
         {/* Audit log */}
         <SectionLabel icon="file-text" title="Audit-Log" subtitle="Transparenz: was berechnet & synchronisiert wurde" />
         <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border, borderRadius: c.radiusLg }]}>
-          {audit.map((a, i) => (
-            <View
-              key={a.id}
-              style={[
-                styles.auditRow,
-                i < audit.length - 1 && { borderBottomColor: c.border, borderBottomWidth: StyleSheet.hairlineWidth },
-              ]}
-            >
-              <View style={[styles.auditDot, { backgroundColor: c.ink }]} />
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontFamily: "Inter_500Medium", fontSize: 14, color: c.ink }}>
-                  {a.event}
-                </Text>
-                <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary }}>
-                  {a.date}
-                </Text>
+          {audit.length === 0 ? (
+            <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.tertiary, padding: 16 }}>
+              Noch keine Einträge. Sobald dein Score berechnet oder eine Quelle synchronisiert wird, erscheint das hier.
+            </Text>
+          ) : (
+            audit.map((a, i) => (
+              <View
+                key={a.id}
+                style={[
+                  styles.auditRow,
+                  i < audit.length - 1 && { borderBottomColor: c.border, borderBottomWidth: StyleSheet.hairlineWidth },
+                ]}
+              >
+                <View style={[styles.auditDot, { backgroundColor: c.ink }]} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontFamily: "Inter_500Medium", fontSize: 14, color: c.ink }}>
+                    {a.event}
+                  </Text>
+                  <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary }}>
+                    {a.date}
+                  </Text>
+                </View>
               </View>
-            </View>
-          ))}
+            ))
+          )}
         </View>
 
         {/* Einstellungen */}
@@ -1257,7 +1197,7 @@ export default function ProfileScreen() {
         </View>
 
         {/* Account & Abo */}
-        <SectionLabel icon="briefcase" title="Account & Abo" subtitle="Mitgliedschaft & Investor" />
+        <SectionLabel icon="briefcase" title="Account & Abo" subtitle="Mitgliedschaft" />
         <View style={{ gap: 10 }}>
           <ControlRow
             icon="award"
@@ -1265,16 +1205,10 @@ export default function ProfileScreen() {
             color={c.ink}
             onPress={() => router.push("/membership")}
           />
-          <ControlRow
-            icon="trending-up"
-            label="Investor-Demo öffnen"
-            color={c.ink}
-            onPress={() => router.push("/investor")}
-          />
         </View>
 
         {/* Einstellungen */}
-        <SectionLabel icon="settings" title="App-Einstellungen" subtitle="Benachrichtigungen, Siri & Demo" />
+        <SectionLabel icon="settings" title="App-Einstellungen" subtitle="Benachrichtigungen & Siri" />
         <View style={{ gap: 10 }}>
           <ControlRow
             icon="bell"
@@ -1287,12 +1221,6 @@ export default function ProfileScreen() {
             label="Siri & Sprachbefehle"
             color={c.ink}
             onPress={() => router.push("/siri-shortcuts" as any)}
-          />
-          <ControlRow
-            icon="settings"
-            label="Demo-Einstellungen"
-            color={c.ink}
-            onPress={() => router.push("/demo-settings")}
           />
           <ControlRow
             icon="play-circle"

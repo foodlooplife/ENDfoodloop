@@ -894,12 +894,8 @@ export interface Challenge {
   title: string;
   detail: string;
   pillar: PillarKey;
+  /** Real member count from the server (`ConnectChallengeItem.memberCount`). */
   participants: number;
-  daysLeft: number;
-  progress: number; // 0-100
-  category?: PartnerCategory; // links the challenge to bookable activity
-  partnerId?: string; // optional partner sponsoring / hosting the challenge
-  groupId?: string; // optional group the challenge runs with
 }
 
 /** A single day-stamped personal challenge check-in (drives live progress). */
@@ -907,20 +903,6 @@ export interface ChallengeCheckin {
   id: string;
   challengeId: string;
   date: string; // YYYY-MM-DD
-}
-
-export interface InvestorMetric {
-  label: string;
-  value: string;
-  delta: string;
-  positive: boolean;
-  icon: string;
-}
-
-export interface PipelineStage {
-  label: string;
-  count: number;
-  color: string;
 }
 
 /** A logged meal (Foto-AI demo) — adds to today's fuel and recomputes the score. */

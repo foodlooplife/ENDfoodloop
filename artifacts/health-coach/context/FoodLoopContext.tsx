@@ -73,31 +73,16 @@ import { useWeather, type WeatherState } from "@/hooks/useWeather";
 import { useUserLocation, type UserLocationState } from "@/hooks/useUserLocation";
 import { useShopProducts } from "@/hooks/useShopProducts";
 import {
-  annaProfile,
   defaultAudit,
   defaultConsents,
   defaultSources,
-  demoBuddies,
-  demoChallenges,
-  demoEvents,
-  demoFeed,
-  demoFeedPosts,
-  demoGroups,
   demoPartners,
-  demoProducts,
-  demoRunActivities,
-  demoRunningGoal,
-  demoRunningPlan,
-  demoStandardMeals,
-  demoWallet,
-  generateHistory,
   goalPillar,
-  seedDemoRehabCase,
   shopBundles,
 } from "@/lib/demoData";
 import { lifeSituationPillars, problemPillars } from "@/lib/initialFocus";
 import {
-  demoHealthProfile,
+  makeDefaultHealthProfile,
   mergeHealthProfile,
 } from "@/lib/onboardingData";
 import { DEFAULT_RECOVERY_CONFIG } from "@/lib/recoveryMode";
@@ -557,14 +542,6 @@ interface FoodLoopState {
   /** Call when the Coach has shown the user their current rehab phase. */
   markRehabPhaseSeen: (caseId: string, phaseLabel: string) => void;
   reseed: () => void;
-  /** Seed the demo ACL rehab case (8 weeks post-OP, 14 entries). Callable from
-   *  dev/demo menus and automatically wired into `reseed()`. */
-  seedRehabDemo: () => void;
-  demoMode: boolean;
-  setDemoMode: (on: boolean) => void;
-  /** ISO string of when the 30-day demo mode expires. Null when not in demo. */
-  demoExpiresAt: string | null;
-  setDemoExpiresAt: (v: string | null) => void;
   enableAllConsents: () => void;
   resilienzStartDate: string | null;
   startResilienzProgram: () => void;
@@ -726,7 +703,6 @@ interface Persisted {
   autopilotEnabled: boolean;
   autopilotDecisions: AutopilotDecision[];
   autopilotNotifications?: Record<string, string>;
-  demoMode: boolean;
   selectedTier: EntitlementTier;
   subscriptionStatus: SubscriptionStatus;
   isTestPlan: boolean;
@@ -740,7 +716,6 @@ interface Persisted {
   fuelRoutineReminderTime?: string | null;
   routineReminders?: Partial<Record<PillarKey, RoutineReminderSetting>>;
   loopSuggestions?: PillarLoopSuggestion[];
-  demoExpiresAt: string | null;
 }
 
 // München city centre — fallback used for the Connect map, partner data, and
@@ -749,7 +724,38 @@ const DEMO_WEATHER_COORDS = { lat: 48.137, lng: 11.576 };
 
 export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const getToken = useStableGetToken();
-  const baseHistory = useMemo(() => generateHistory(), []);
+  const baseHistory = useMemo(() => {
+    const todayISO = new Date().toISOString().split("T")[0];
+    const neutralDay: DayMetrics = {
+      date: todayISO,
+      hrv: 45,
+      restingHR: 60,
+      sleepDuration: 420,
+      sleepEfficiency: 85,
+      sleepConsistency: 70,
+      subjectiveRecovery: 3,
+      steps: 4000,
+      activeMinutes: 20,
+      trainingLoad: 30,
+      mobilityMinutes: 5,
+      soreness: 2,
+      goalAdherence: 50,
+      protein: 60,
+      proteinTarget: 120,
+      fiber: 15,
+      hydration: 1.5,
+      calories: 1600,
+      calorieTarget: 2000,
+      weightKg: undefined,
+      mealTimingScore: 60,
+      supplementAdherence: 0,
+      stress: 3,
+      mood: 3,
+      focus: 3,
+      breathworkDone: false,
+    };
+    return [neutralDay];
+  }, []);
 
   // Location is requested on-demand only (not on cold start). When granted the
   // real device coords are forwarded to useWeather; otherwise the München demo
@@ -771,9 +777,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const [foodLogs, setFoodLogs] = useState<FoodLog[]>([]);
   const [mealPlanLogs, setMealPlanLogs] = useState<MealPlanLog[]>([]);
   const [mealFavorites, setMealFavorites] = useState<MealFavorite[]>([]);
-  // Standardmahlzeiten start with the three demo seeds; a persisted value
-  // (including an explicitly emptied list) always wins after hydration.
-  const [standardMeals, setStandardMeals] = useState<StandardMeal[]>(demoStandardMeals);
+  // Standardmahlzeiten start empty; a persisted value always wins after hydration.
+  const [standardMeals, setStandardMeals] = useState<StandardMeal[]>([]);
   const [fuelIntakes, setFuelIntakes] = useState<FuelIntake[]>([]);
   const [userSupplements, setUserSupplements] = useState<CustomSupplement[]>([]);
   const [pillarRoutines, setPillarRoutines] = useState<Partial<Record<PillarKey, PillarRoutine>>>({});
@@ -799,9 +804,9 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const [runSessions, setRunSessions] = useState<RunSession[]>([]);
   const [savedWorkoutTemplates, setSavedWorkoutTemplates] = useState<WorkoutTemplate[]>([]);
   const [labEntries, setLabEntries] = useState<LabEntry[]>([]);
-  const [runActivities, setRunActivitiesState] = useState<RunActivity[]>(demoRunActivities);
-  const [runningPlan, setRunningPlanState] = useState<RunningPlan | null>(demoRunningPlan);
-  const [runningGoal, setRunningGoalState] = useState<RunningGoal | null>(demoRunningGoal);
+  const [runActivities, setRunActivitiesState] = useState<RunActivity[]>([]);
+  const [runningPlan, setRunningPlanState] = useState<RunningPlan | null>(null);
+  const [runningGoal, setRunningGoalState] = useState<RunningGoal | null>(null);
   const [moveGoal, setMoveGoalState] = useState<MoveGoal | null>(null);
   const [periodizedPlan, setPeriodizedPlanState] = useState<PeriodizedPlan | null>(null);
   const [protocolCompletions, setProtocolCompletions] = useState<
@@ -816,8 +821,6 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     DEFAULT_RECOVERY_CONFIG,
   );
   const [recoveryLogs, setRecoveryLogs] = useState<RecoveryWindowLog[]>([]);
-  const [demoMode, setDemoModeState] = useState(false);
-  const [demoExpiresAt, setDemoExpiresAtState] = useState<string | null>(null);
   const [coachMemory, setCoachMemory] = useState<CoachMemory>({});
   const [coachDailyUsage, setCoachDailyUsage] = useState<CoachDailyUsage>({
     date: "",
@@ -861,7 +864,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   // Declared here (before the `today` memo) so profile targets are readable
   // within the same render cycle.
   const [healthProfile, setHealthProfile] =
-    useState<HealthProfile>(demoHealthProfile);
+    useState<HealthProfile>(makeDefaultHealthProfile());
 
   // Today's metrics = generated baseline, overridden by the subjective check-in
   // and augmented by meals logged today (Foto-Logging). The score is genuinely
@@ -955,7 +958,14 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     [today, baseHistory],
   );
 
-  const [profile, setProfile] = useState<UserProfile>(annaProfile);
+  const [profile, setProfile] = useState<UserProfile>({
+    displayName: "",
+    primaryGoal: "",
+    trainingLevel: "",
+    dietaryStyle: "",
+    city: "",
+    activities: [],
+  });
   const [account, setAccountState] = useState<Account | null>(null);
   const [consents, setConsents] = useState<ConsentBlock[]>(defaultConsents);
   const [sources, setSources] = useState<DataSource[]>(defaultSources);
@@ -971,7 +981,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
   const [productDismissals, setProductDismissals] = useState<
     Record<string, number>
   >({});
-  const [walletEntries, setWalletEntries] = useState<WalletEntry[]>(demoWallet);
+  const [walletEntries, setWalletEntries] = useState<WalletEntry[]>([]);
   const [rewardRedemptions, setRewardRedemptions] = useState<
     RewardRedemption[]
   >([]);
@@ -1091,26 +1101,6 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     return () => controller.cancel();
   }, [hydrated, score.total]);
 
-  // ---- Demo rehab auto-seed ---------------------------------------------------
-  // When the app loads for the first time in demo mode and no rehab case was
-  // persisted (e.g. fresh install or after clearing storage), seed the ACL demo
-  // case automatically so the Rehab Coach card is visible on the first launch.
-  // The ref prevents re-seeding if the user later clears their own case.
-  const rehabAutoSeeded = useRef(false);
-  useEffect(() => {
-    if (!hydrated) return;
-    if (!demoMode) return;
-    if (rehabCase !== null) return;
-    if (rehabAutoSeeded.current) return;
-    rehabAutoSeeded.current = true;
-    const todayISO = baseHistory[baseHistory.length - 1].date;
-    const { rehabCase: demoCase, rehabEntries: demoEntries } = seedDemoRehabCase(todayISO);
-    setRehabCase(demoCase);
-    setRehabEntries(demoEntries);
-    persist({ rehabCase: demoCase, rehabEntries: demoEntries });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hydrated]);
-
   // ---- Loopy New-Pattern Badge -----------------------------------------------
   // After hydration, compare current High-confidence patterns against the set
   // the user has already seen. Any new ones → bump the badge count and fire a
@@ -1169,7 +1159,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       eventRSVPs: eventRSVPs.length,
       likedPosts: likedPosts.length,
       bookings: bookings.length,
-      communityReach: communityReachOf(demoGroups),
+      communityReach: communityReachOf([]),
       checkinToday: !!checkin && checkin.date === todayDate,
       loggedActionsToday,
     };
@@ -1243,7 +1233,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       protocolCompletions,
       bookings,
       joinedChallenges,
-      challenges: demoChallenges,
+      challenges: [],
       challengeCheckins: challengeCheckins.map((ci) => ({
         challengeId: ci.challengeId,
         date: ci.date,
@@ -1274,10 +1264,11 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     [rewardEarnEntries, rewardRedemptions],
   );
 
-  // Load product catalog from API; fall back to demoProducts while loading or on error.
+  // Load product catalog from API; empty while loading or on error (real users
+  // never see a fake demo catalog).
   const shopProductsResult = useShopProducts();
   const catalogProducts =
-    shopProductsResult.status === "ok" ? shopProductsResult.products : demoProducts;
+    shopProductsResult.status === "ok" ? shopProductsResult.products : [];
 
   const shopRecommendations = useMemo<ProductRecommendation[]>(() => {
     const ctx: ShopContext = {
@@ -1450,10 +1441,10 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           if (p.mealPlanLogs?.length) setMealPlanLogs(p.mealPlanLogs);
           if (p.mealFavorites?.length) setMealFavorites(p.mealFavorites);
           // Key-presence guard so a user-emptied list survives a reload; blobs
-          // written before this feature existed keep the demo seeds.
+          // written before this feature existed start empty (no demo seeds).
           // (Pure logic in lib/standardMealMigration.ts, tested standalone.)
           {
-            const resolvedStandardMeals = resolveStandardMeals(p, demoStandardMeals);
+            const resolvedStandardMeals = resolveStandardMeals(p, []);
             if (resolvedStandardMeals !== undefined) setStandardMeals(resolvedStandardMeals);
           }
           if (p.fuelIntakes?.length) setFuelIntakes(p.fuelIntakes);
@@ -1501,7 +1492,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           if (p.labEntries?.length) setLabEntries(p.labEntries);
           // Key-presence guards: restores null/empty values explicitly set by
           // the user (e.g. setRunningPlan(null) must survive a reload).
-          if ("runActivities" in p) setRunActivitiesState(p.runActivities ?? demoRunActivities);
+          if ("runActivities" in p) setRunActivitiesState(p.runActivities ?? []);
           if ("runningPlan"   in p) setRunningPlanState(p.runningPlan ?? null);
           if ("runningGoal"   in p) setRunningGoalState(p.runningGoal ?? null);
           if ("moveGoal"      in p) setMoveGoalState(p.moveGoal ?? null);
@@ -1525,9 +1516,6 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
           if (p.coachRole) setCoachRoleState(p.coachRole);
           if (p.coachMemory) setCoachMemory(p.coachMemory);
           if (p.coachDailyUsage) setCoachDailyUsage(p.coachDailyUsage);
-          if (typeof p.demoMode === "boolean") setDemoModeState(p.demoMode);
-          if (typeof p.demoExpiresAt === "string" || p.demoExpiresAt === null)
-            setDemoExpiresAtState(p.demoExpiresAt ?? null);
           if (typeof p.autopilotEnabled === "boolean")
             setAutopilotEnabledState(p.autopilotEnabled);
           if (p.autopilotDecisions?.length)
@@ -1699,8 +1687,6 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         coachRole,
         coachMemory,
         coachDailyUsage,
-        demoMode,
-        demoExpiresAt,
         autopilotEnabled,
         autopilotDecisions,
         autopilotNotifications,
@@ -1729,7 +1715,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ ...data, _localUpdatedAt: now })).catch(() => {});
       setLastPersistAt(now);
     },
-    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, breathworkHapticsEnabled, breathworkAudioEnabled, checkin, checkinHistory, loggedMeals, foodLogs, mealPlanLogs, mealFavorites, standardMeals, fuelIntakes, userSupplements, pillarRoutines, pillarRoutineProgress, gutHealthQuickSources, gutSourceTombstones, supplementTombstones, fuelIntakeTombstones, mealFavoriteTombstones, standardMealTombstones, workoutTemplateTombstones, weightLogs, sleepLogs, workoutSessions, runSessions, savedWorkoutTemplates, labEntries, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, demoMode, autopilotEnabled, autopilotDecisions, autopilotNotifications, selectedTier, subscriptionStatus, isTestPlan, resilienzStartDate, seenGuidance, reminderTime, routineReminders, loopSuggestions],
+    [profile, healthProfile, consents, sources, plan, cart, purchases, productUsage, productDismissals, walletEntries, rewardRedemptions, bookings, sessionRatings, partnerSuggestions, matchFeedback, onboarded, joinedChallenges, likedPosts, feedPosts, postReactions, joinedGroups, eventRSVPs, buddyConnections, eventFeedback, challengeCheckins, reportedPosts, leaderboardOptIn, breathworkHapticsEnabled, breathworkAudioEnabled, checkin, checkinHistory, loggedMeals, foodLogs, mealPlanLogs, mealFavorites, standardMeals, fuelIntakes, userSupplements, pillarRoutines, pillarRoutineProgress, gutHealthQuickSources, gutSourceTombstones, supplementTombstones, fuelIntakeTombstones, mealFavoriteTombstones, standardMealTombstones, workoutTemplateTombstones, weightLogs, sleepLogs, workoutSessions, runSessions, savedWorkoutTemplates, labEntries, runActivities, runningPlan, runningGoal, protocolCompletions, trip, travelActive, rehabCase, rehabEntries, recoveryConfig, recoveryLogs, coachRole, coachMemory, coachDailyUsage, autopilotEnabled, autopilotDecisions, autopilotNotifications, selectedTier, subscriptionStatus, isTestPlan, resilienzStartDate, seenGuidance, reminderTime, routineReminders, loopSuggestions],
   );
 
   const submitCheckin = useCallback(
@@ -3558,33 +3544,9 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     });
   }, [persist, baseHistory]);
 
-  const seedRehabDemo = useCallback(() => {
-    const todayISO = baseHistory[baseHistory.length - 1].date;
-    const { rehabCase: demoCase, rehabEntries: demoEntries } = seedDemoRehabCase(todayISO);
-    setRehabCase(demoCase);
-    setRehabEntries(demoEntries);
-    persist({ rehabCase: demoCase, rehabEntries: demoEntries });
-  }, [persist, baseHistory]);
-
-  const setDemoMode = useCallback(
-    (on: boolean) => {
-      setDemoModeState(on);
-      persist({ demoMode: on });
-    },
-    [persist],
-  );
-
-  const setDemoExpiresAt = useCallback(
-    (v: string | null) => {
-      setDemoExpiresAtState(v);
-      persist({ demoExpiresAt: v });
-    },
-    [persist],
-  );
-
   const setSelectedTier = useCallback(
     (tier: EntitlementTier) => {
-      const status: SubscriptionStatus = tier === "free" || tier === "demo" ? "none" : "active";
+      const status: SubscriptionStatus = tier === "free" ? "none" : "active";
       setSelectedTierState(tier);
       setSubscriptionStatusState(status);
       setIsTestPlanState(false);
@@ -3609,7 +3571,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     setPurchases([]);
     setProductUsage([]);
     setProductDismissals({});
-    setWalletEntries(demoWallet);
+    setWalletEntries([]);
     setRewardRedemptions([]);
     setBookings([]);
     setSessionRatings([]);
@@ -3632,7 +3594,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     setFoodLogs([]);
     setMealPlanLogs([]);
     setMealFavorites([]);
-    setStandardMeals(demoStandardMeals);
+    setStandardMeals([]);
     setFuelIntakes([]);
     setUserSupplements([]);
     setPillarRoutines({});
@@ -3644,12 +3606,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     setProtocolCompletions([]);
     setTripState(null);
     setTravelActive(false);
-    // Seed the demo ACL rehab case so it's immediately visible after a demo
-    // reset. The seeder is deterministic so repeated reseeds yield the same case.
-    const todayISO = baseHistory[baseHistory.length - 1].date;
-    const { rehabCase: demoCase, rehabEntries: demoEntries } = seedDemoRehabCase(todayISO);
-    setRehabCase(demoCase);
-    setRehabEntries(demoEntries);
+    setRehabCase(null);
+    setRehabEntries([]);
     setRecoveryConfig(DEFAULT_RECOVERY_CONFIG);
     setRecoveryLogs([]);
     setAutopilotEnabledState(false);
@@ -3660,7 +3618,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       purchases: [],
       productUsage: [],
       productDismissals: {},
-      walletEntries: demoWallet,
+      walletEntries: [],
       rewardRedemptions: [],
       bookings: [],
       sessionRatings: [],
@@ -3682,7 +3640,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       foodLogs: [],
       mealPlanLogs: [],
       mealFavorites: [],
-      standardMeals: demoStandardMeals,
+      standardMeals: [],
       fuelIntakes: [],
       userSupplements: [],
       pillarRoutines: {},
@@ -3694,8 +3652,8 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       protocolCompletions: [],
       trip: null,
       travelActive: false,
-      rehabCase: demoCase,
-      rehabEntries: demoEntries,
+      rehabCase: null,
+      rehabEntries: [],
       recoveryConfig: DEFAULT_RECOVERY_CONFIG,
       recoveryLogs: [],
       coachRole: "balanced",
@@ -3787,8 +3745,6 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       autopilotEnabled: boolean;
       autopilotDecisions: typeof autopilotDecisions;
       autopilotNotifications: Record<string, string>;
-      demoMode: boolean;
-      demoExpiresAt: string | null;
       selectedTier: EntitlementTier;
       subscriptionStatus: SubscriptionStatus;
       isTestPlan: boolean;
@@ -3884,7 +3840,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       // with the hydrate path); defensive tombstone filter on top, like the
       // other tombstoned arrays above.
       {
-        const resolvedStandardMeals = resolveStandardMeals(parsed, demoStandardMeals);
+        const resolvedStandardMeals = resolveStandardMeals(parsed, []);
         if (resolvedStandardMeals !== undefined)
           setStandardMeals(
             resolvedStandardMeals.filter(
@@ -3949,7 +3905,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
         );
       if (has("labEntries")) setLabEntries(parsed.labEntries ?? []);
       if (has("runActivities"))
-        setRunActivitiesState(parsed.runActivities ?? demoRunActivities);
+        setRunActivitiesState(parsed.runActivities ?? []);
       if (has("runningPlan"))
         setRunningPlanState(parsed.runningPlan ?? null);
       if (has("runningGoal"))
@@ -3969,8 +3925,6 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       if (has("coachRole") && parsed.coachRole) setCoachRoleState(parsed.coachRole);
       if (has("coachMemory")) setCoachMemory((parsed.coachMemory ?? {}) as typeof coachMemory);
       if (has("coachDailyUsage")) setCoachDailyUsage((parsed.coachDailyUsage ?? {}) as CoachDailyUsage);
-      if (has("demoMode")) setDemoModeState(Boolean(parsed.demoMode));
-      if (has("demoExpiresAt")) setDemoExpiresAtState((parsed.demoExpiresAt as string | null) ?? null);
       if (has("autopilotEnabled")) setAutopilotEnabledState(Boolean(parsed.autopilotEnabled));
       if (has("autopilotDecisions")) setAutopilotDecisions(parsed.autopilotDecisions ?? []);
       if (has("autopilotNotifications")) setAutopilotNotifications(parsed.autopilotNotifications ?? {});
@@ -3994,7 +3948,7 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
       // Corrupt remote payload — ignore, keep local state.
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [baseHistory, defaultConsents, demoRunActivities, mergeHealthProfile]);
+  }, [baseHistory, defaultConsents, mergeHealthProfile]);
 
   // ---- Autopilot ------------------------------------------------------------
   // Proposals + week are DERIVED purely from existing engines and state — never
@@ -4498,11 +4452,6 @@ export function FoodLoopProvider({ children }: { children: React.ReactNode }) {
     rehabLastSeenPhase,
     markRehabPhaseSeen,
     reseed,
-    seedRehabDemo,
-    demoMode,
-    setDemoMode,
-    demoExpiresAt,
-    setDemoExpiresAt,
     enableAllConsents,
     resilienzStartDate,
     startResilienzProgram,
@@ -4542,14 +4491,4 @@ export function useFoodLoop() {
   return ctx;
 }
 
-export {
-  demoBuddies,
-  demoChallenges,
-  demoEvents,
-  demoFeed,
-  demoFeedPosts,
-  demoGroups,
-  demoPartners,
-  demoProducts,
-  shopBundles,
-};
+export { demoPartners, shopBundles };

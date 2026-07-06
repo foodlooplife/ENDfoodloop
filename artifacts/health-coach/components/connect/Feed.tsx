@@ -4,13 +4,8 @@ import { router } from "expo-router";
 import React, { useMemo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { tapFeedback } from "@/components/ui";
-import {
-  demoBuddies,
-  demoFeedPosts,
-  demoGroups,
-  useFoodLoop,
-} from "@/context/FoodLoopContext";
+import { EmptyState, tapFeedback } from "@/components/ui";
+import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
 import {
   activityMatchSummary,
@@ -44,12 +39,12 @@ export function Feed({ score }: { score: ScoreResult }) {
   const { feedPosts, postReactions, toggleReaction, profile } = useFoodLoop();
 
   const posts = useMemo(
-    () => orderedFeed(feedPosts, demoFeedPosts),
+    () => orderedFeed(feedPosts, []),
     [feedPosts],
   );
 
   const matches = useMemo(
-    () => buildActivityMatches(score, demoGroups, demoBuddies, profile, 3),
+    () => buildActivityMatches(score, [], [], profile, 3),
     [score, profile],
   );
   const matchSummary = useMemo(() => activityMatchSummary(score), [score]);
@@ -74,6 +69,14 @@ export function Feed({ score }: { score: ScoreResult }) {
       <View style={{ marginTop: 26 }}>
         <SectionLabel label="AKTIVITÄTS-MATCHING" />
         <Text style={[styles.matchSummary, { color: c.secondary }]}>{matchSummary}</Text>
+        {matches.length === 0 ? (
+          <EmptyState
+            icon="users"
+            title="Noch keine Matches"
+            message="Sobald andere Nutzer in deiner Nähe aktiv sind, erscheinen hier passende Aktivitäten."
+            compact
+          />
+        ) : null}
         <View style={{ gap: 10, marginTop: 14 }}>
           {matches.map((m) => (
             <Pressable
@@ -120,16 +123,25 @@ export function Feed({ score }: { score: ScoreResult }) {
       {/* Feed */}
       <View style={{ marginTop: 28 }}>
         <SectionLabel label="HEALTH-FEED" />
-        <View style={{ gap: 14, marginTop: 4 }}>
-          {posts.map((post) => (
-            <FeedCard
-              key={post.id}
-              post={post}
-              reactions={postReactions[post.id] ?? []}
-              onReact={(r) => toggleReaction(post.id, r)}
-            />
-          ))}
-        </View>
+        {posts.length === 0 ? (
+          <EmptyState
+            icon="message-circle"
+            title="Noch keine Beiträge"
+            message="Teile deinen ersten Fortschritt oder folge Freunden, um hier Beiträge zu sehen."
+            compact
+          />
+        ) : (
+          <View style={{ gap: 14, marginTop: 4 }}>
+            {posts.map((post) => (
+              <FeedCard
+                key={post.id}
+                post={post}
+                reactions={postReactions[post.id] ?? []}
+                onReact={(r) => toggleReaction(post.id, r)}
+              />
+            ))}
+          </View>
+        )}
         <Text style={[styles.privacyFooter, { color: c.tertiary }]}>
           Privatsphäre zuerst — keine öffentlichen Follower- oder Like-Zahlen.
           Beiträge zeigen relativen Fortschritt, nie konkrete Gesundheitswerte.

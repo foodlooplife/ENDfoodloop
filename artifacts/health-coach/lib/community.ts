@@ -15,29 +15,7 @@
 import { computeConsistency } from "./lifeScore";
 import { buildScoreSeries, clamp } from "./scoreEngine";
 import { buddyCheckinStreak } from "./buddyInvite";
-import type { Buddy, Challenge, DayMetrics, PillarKey, RealBuddy, ScoreResult } from "./types";
-
-// ---------- deterministic RNG (seeded, stable across reloads) ----------
-
-function hashStr(s: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
-}
-
-function mulberry32(seed: number) {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+import type { Challenge, DayMetrics, PillarKey, RealBuddy, ScoreResult } from "./types";
 
 function mean(xs: number[]): number {
   if (xs.length === 0) return 0;
@@ -170,54 +148,32 @@ export interface LeaderboardEntry {
   rank: number;
 }
 
-const PEER_ROSTER = [
-  "Lena W.",
-  "Tobias R.",
-  "Mira S.",
-  "Jonas K.",
-  "Lea M.",
-  "Sven R.",
-  "Mara T.",
-  "Nora B.",
-  "Felix D.",
-  "Hanna P.",
-  "Paul S.",
-  "Ida K.",
-] as const;
-
-function slugify(s: string): string {
-  return s
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "");
-}
-
-export function buildLeaderboard(you: RpiBreakdown, youName?: string): LeaderboardEntry[] {
-  const peers: LeaderboardEntry[] = PEER_ROSTER.map((name) => {
-    const rng = mulberry32(hashStr(`rpi::${name}`));
-    const rpi = Math.round(38 + rng() * 56); // 38–94
-    const streak = 1 + Math.floor(rng() * 24);
-    const t = rng();
-    const trend: LeaderboardEntry["trend"] = t > 0.66 ? "up" : t > 0.33 ? "flat" : "down";
-    return {
-      id: `lb-${slugify(name)}`,
-      name,
-      initial: name.charAt(0),
-      rpi,
-      streak,
-      trend,
-      isYou: false,
-      rank: 0,
-    };
-  });
-
+/**
+ * Real leaderboard entries — one row per connected real buddy (their genuine
+ * RPI, if the caller can compute one) plus the viewer. There is no synthetic
+ * peer roster: until a buddy connects, the "leaderboard" simply shows you.
+ */
+export function buildLeaderboard(
+  you: RpiBreakdown,
+  youName?: string,
+  buddies: { id: string; name: string; rpi: number; streak: number; trend: LeaderboardEntry["trend"] }[] = [],
+): LeaderboardEntry[] {
   const trimmed = (youName ?? "Du").trim();
   const meName = trimmed.length ? trimmed : "Du";
   const youTrend: LeaderboardEntry["trend"] =
     you.improvementPct > 1 ? "up" : you.improvementPct < -1 ? "down" : "flat";
 
-  const all = [
-    ...peers,
+  const all: LeaderboardEntry[] = [
+    ...buddies.map((b) => ({
+      id: `lb-${b.id}`,
+      name: b.name,
+      initial: b.name.charAt(0).toUpperCase(),
+      rpi: b.rpi,
+      streak: b.streak,
+      trend: b.trend,
+      isYou: false,
+      rank: 0,
+    })),
     {
       id: "lb-you",
       name: meName,
@@ -248,21 +204,6 @@ export interface SharedFlame {
   sharedStreak: number; // min(your streak, buddy streak) — the shared flame
   level: "spark" | "steady" | "blazing";
   label: string;
-}
-
-export function sharedFlame(buddy: Buddy, yourStreak: number): SharedFlame {
-  const rng = mulberry32(hashStr(`flame::${buddy.id}`));
-  const buddyStreak = 2 + Math.floor(rng() * 18); // 2–19
-  const sharedStreak = Math.max(0, Math.min(yourStreak, buddyStreak));
-  const level: SharedFlame["level"] =
-    sharedStreak >= 10 ? "blazing" : sharedStreak >= 4 ? "steady" : "spark";
-  const label =
-    level === "blazing"
-      ? "Lodernde Flamme"
-      : level === "steady"
-        ? "Stabile Flamme"
-        : "Frischer Funke";
-  return { buddyStreak, sharedStreak, level, label };
 }
 
 /**
@@ -341,44 +282,6 @@ export function challengeStatus(
     rewardPoints: CHALLENGE_REWARD_POINTS,
     remainingDays: Math.max(0, targetDays - daysLogged),
   };
-}
-
-export interface ChallengeFeedItem {
-  id: string;
-  name: string;
-  initial: string;
-  text: string;
-  timeAgo: string;
-}
-
-const FEED_VERBS = [
-  "hat heute eingecheckt",
-  "bleibt dran",
-  "hat die Tagesaufgabe geschafft",
-  "ist seit Tag 1 dabei",
-  "hält die Serie am Leben",
-];
-
-const TIME_AGO = ["vor 8 Min", "vor 35 Min", "vor 1 Std", "vor 2 Std", "vor 4 Std", "vor 6 Std"];
-
-/** Deterministic, privacy-safe participant feed for a challenge. */
-export function challengeFeed(ch: Challenge, limit = 5): ChallengeFeedItem[] {
-  const rng = mulberry32(hashStr(`feed::${ch.id}`));
-  const roster = [...PEER_ROSTER];
-  const items: ChallengeFeedItem[] = [];
-  for (let i = 0; i < limit; i++) {
-    const name = roster[Math.floor(rng() * roster.length)];
-    const verb = FEED_VERBS[Math.floor(rng() * FEED_VERBS.length)];
-    const when = TIME_AGO[Math.min(TIME_AGO.length - 1, i)];
-    items.push({
-      id: `${ch.id}-feed-${i}`,
-      name,
-      initial: name.charAt(0),
-      text: `${name} ${verb}.`,
-      timeAgo: when,
-    });
-  }
-  return items;
 }
 
 // ============================================================

@@ -17,13 +17,11 @@ export const userRoleEnum = pgEnum("user_role", USER_ROLES);
 
 // Subscription tiers / entitlement levels. "free" is the implicit default and is
 // NOT a paid Stripe product; Athlete and Longevity are Stripe subscriptions whose
-// product metadata carries `tier`. The "demo" tier is a super-tier for the demo
-// account (demo@foodloop.life) that grants access to all features without a real
-// payment. The entitlement column is a denormalized cache of the user's currently
-// active Stripe subscription tier — Stripe (via the synced `stripe` schema, kept
-// fresh by webhooks) remains the source of truth. For demo accounts, the
-// isDemoAccount flag is the source of truth.
-export const ENTITLEMENT_TIERS = ["free", "athlete", "longevity", "demo"] as const;
+// product metadata carries `tier`. The entitlement column is a denormalized
+// cache of the user's currently active Stripe subscription tier — Stripe
+// (via the synced `stripe` schema, kept fresh by webhooks) remains the source
+// of truth.
+export const ENTITLEMENT_TIERS = ["free", "athlete", "longevity"] as const;
 export type EntitlementTier = (typeof ENTITLEMENT_TIERS)[number];
 
 export const usersTable = pgTable("users", {

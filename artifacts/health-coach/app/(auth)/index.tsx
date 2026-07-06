@@ -42,10 +42,7 @@ import { consumePendingRoute } from "@/lib/pendingRoute";
 WebBrowser.maybeCompleteAuthSession();
 
 type AuthPanel = "welcome" | "signIn" | "signUp" | "forgot" | "resetCode";
-type LoadingState = null | "apple" | "google" | "email" | "demo" | "biometric";
-
-const DEMO_EMAIL = process.env.EXPO_PUBLIC_DEMO_EMAIL ?? "";
-const DEMO_PASSWORD = process.env.EXPO_PUBLIC_DEMO_PASSWORD ?? "";
+type LoadingState = null | "apple" | "google" | "email" | "biometric";
 
 const PILLAR_LABELS = ["Fuel", "Move", "Recover", "Mind"];
 
@@ -61,7 +58,6 @@ function mapClerkError(err: unknown): string {
 }
 
 function loadingLabel(state: LoadingState): string {
-  if (state === "demo") return "Demo wird geladen…";
   if (state === "apple" || state === "google") return "Anmeldung läuft…";
   return "Wird geladen…";
 }
@@ -71,7 +67,6 @@ export default function LoginWelcome() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const reduced = useReducedMotion();
-  const { setDemoMode } = useFoodLoop();
 
   const [panel, setPanel] = useState<AuthPanel>("welcome");
   const [loading, setLoading] = useState<LoadingState>(null);
@@ -174,8 +169,7 @@ export default function LoginWelcome() {
   const [showWelcomeText, setShowWelcomeText] = useState(false);
 
   const handleSuccess = useCallback(
-    (isDemoMode = false) => {
-      if (isDemoMode) setDemoMode(true);
+    () => {
       void setBiometricEligible();
       // Navigate to a pending deep-link if the user arrived via one while
       // unauthenticated, otherwise fall back to the home screen.
@@ -200,7 +194,7 @@ export default function LoginWelcome() {
       bgOpacity.value = withDelay(300, withTiming(0, { duration: 320, easing: Easing.out(Easing.quad) }));
       setTimeout(() => router.replace(target), 660);
     },
-    [reduced, router, setDemoMode, logoScale, logoOpacity, bgOpacity, welcomeTextOpacity],
+    [reduced, router, logoScale, logoOpacity, bgOpacity, welcomeTextOpacity],
   );
 
   const bgStyle = useAnimatedStyle(() => ({ opacity: bgOpacity.value }));
@@ -282,7 +276,7 @@ export default function LoginWelcome() {
     } finally {
       setLoading(null);
     }
-  }, [email, password, signIn, router, handleSuccess]);
+  }, [email, password, signIn, handleSuccess]);
 
   // ── Email sign-up ──────────────────────────────────────────────────────────
   const handleSignUp = useCallback(async () => {
@@ -325,40 +319,7 @@ export default function LoginWelcome() {
     } finally {
       setLoading(null);
     }
-  }, [code, signUp, router, handleSuccess]);
-
-  // ── Demo sign-in ───────────────────────────────────────────────────────────
-  const handleDemo = useCallback(async () => {
-    if (!DEMO_EMAIL || !DEMO_PASSWORD) {
-      setDemoMode(true);
-      handleSuccess(true);
-      return;
-    }
-    setFormError(null);
-    setLoading("demo");
-    try {
-      const { error } = await signIn.password({
-        emailAddress: DEMO_EMAIL,
-        password: DEMO_PASSWORD,
-      });
-      if (error) {
-        setDemoMode(true);
-        handleSuccess(true);
-        return;
-      }
-      await signIn.finalize({
-        navigate: async ({ session }) => {
-          if (session?.currentTask) return;
-          handleSuccess(true);
-        },
-      });
-    } catch {
-      setDemoMode(true);
-      handleSuccess(true);
-    } finally {
-      setLoading(null);
-    }
-  }, [signIn, router, setDemoMode, handleSuccess]);
+  }, [code, signUp, handleSuccess]);
 
   // ── Forgot password ────────────────────────────────────────────────────────
   const handleForgot = useCallback(async () => {
@@ -411,13 +372,12 @@ export default function LoginWelcome() {
     } finally {
       setLoading(null);
     }
-  }, [resetCode, newPassword, signIn, handleSuccess, router]);
+  }, [resetCode, newPassword, signIn, handleSuccess]);
 
   const busy = loading !== null;
   const isLoadingApple = (loading as string) === "apple";
   const isLoadingGoogle = (loading as string) === "google";
   const isLoadingEmail = (loading as string) === "email";
-  const isLoadingDemo = (loading as string) === "demo";
   const isLoadingBiometric = (loading as string) === "biometric";
   const isWelcome = panel === "welcome";
   const isSignIn = panel === "signIn";
@@ -547,18 +507,6 @@ export default function LoginWelcome() {
           {formError ? (
             <Text style={styles.welcomeError}>{formError}</Text>
           ) : null}
-
-          <Pressable
-            onPress={handleDemo}
-            hitSlop={8}
-            disabled={busy}
-            accessibilityLabel="Demo-Konto öffnen"
-            accessibilityRole="button"
-          >
-            <Text style={styles.demoLink}>
-              {isLoadingDemo ? "Lade Demo-Erlebnis…" : "Demo-Konto ansehen"}
-            </Text>
-          </Pressable>
 
           {/* Trust line */}
           <View style={styles.trustRow} accessibilityRole="text">

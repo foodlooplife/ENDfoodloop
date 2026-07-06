@@ -198,13 +198,6 @@ export default function ConnectedAppsScreen() {
     if (!o.ok && o.reason === "signed_out") {
       Alert.alert("Anmeldung nötig", "Melde dich an, um Wearables zu verbinden.");
     }
-    // Demo-mode success: user might not see server success page, confirm inline.
-    if (o.ok && o.demoMode) {
-      Alert.alert(
-        `${conn.name} verbunden (Demo)`,
-        `Die Verbindung wurde mit synthetischen Demo-Daten simuliert. In der Live-App öffnet sich der echte ${conn.name}-Login.`,
-      );
-    }
   };
 
   const onWearableSync = async (conn: WearableConnectionState) => {

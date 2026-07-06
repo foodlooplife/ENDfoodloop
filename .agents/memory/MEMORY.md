@@ -93,3 +93,4 @@
 - [Generic ReturnType<typeof orvalHook> loses default TData](orval-hook-returntype-default.md) — must instantiate explicitly (`typeof useX<ResponseType>`) or props typed from it silently collapse to `{}`.
 - [Dead-button audit playbook](dead-button-audit.md) — most `onPress={() => {}}` in this repo are intentional modal-backdrop traps, not bugs; verify callers before "fixing".
 - [Running route library & live-tracking redesign](running-route-library-design.md) — curated routes/friend-route-history/turn-cues are all pure client-side seeded derivations, never real nav/multiplayer/backend.
+- [Demo mode removal — where fake content hides](demo-mode-removal-fake-content.md) — fake screens, hardcoded FAQ prose, always-true "connected" flags, and OAuth demoMode booleans hide outside the obvious demoData.ts blocks.

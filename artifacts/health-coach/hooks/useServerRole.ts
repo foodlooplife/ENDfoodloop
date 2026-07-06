@@ -9,7 +9,7 @@ import { useStableGetToken } from "@/hooks/useStableGetToken";
  * Follows the same Clerk-authenticated fetch pattern as useServerFeed and
  * useServerScore: `getToken()` is called before every request so the server
  * can verify the identity via its auth middleware (not just cookie-based
- * session state). Falls back to the locally-stored context role in demo mode,
+ * session state). Falls back to the locally-stored context role when
  * offline, or when not authenticated.
  *
  * The hook provides a stable immediate value (local role) and the server role
@@ -20,18 +20,16 @@ export function useServerRole(): {
   serverRole: string | null;
   isLoading: boolean;
 } {
-  const { account, demoMode } = useFoodLoop();
+  const { account } = useFoodLoop();
   const { isSignedIn } = useAuth();
   const getToken = useStableGetToken();
   const localRole = account?.role ?? "user";
 
   const [serverRole, setServerRole] = React.useState<string | null>(null);
-  const [isLoading, setIsLoading] = React.useState(
-    !demoMode && !!account && !!isSignedIn,
-  );
+  const [isLoading, setIsLoading] = React.useState(!!account && !!isSignedIn);
 
   React.useEffect(() => {
-    if (demoMode || !account || !isSignedIn) {
+    if (!account || !isSignedIn) {
       setIsLoading(false);
       return;
     }
@@ -65,7 +63,7 @@ export function useServerRole(): {
     return () => {
       cancelled = true;
     };
-  }, [account, demoMode, isSignedIn, getToken]);
+  }, [account, isSignedIn, getToken]);
 
   return {
     role: serverRole ?? localRole,

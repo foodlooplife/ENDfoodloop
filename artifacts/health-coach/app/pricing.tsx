@@ -97,8 +97,8 @@ const FAQS = [
     a: "Ja. Neue Nutzer können Athlete 7 Tage lang kostenlos testen. Danach 9,99 € / Monat.",
   },
   {
-    q: "Was ist der Demo-Account?",
-    a: "demo@foodloop.life schaltet alle Features ohne echte Zahlung frei — für interne Tests und Investoren-Demos.",
+    q: "Was passiert nach der Testphase?",
+    a: "Nach den 7 Tagen wird dein gewähltes Abo automatisch aktiv, sofern du nicht vorher kündigst.",
   },
 ];
 

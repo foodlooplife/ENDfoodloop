@@ -105,7 +105,7 @@ export default function WrappedScreen() {
   const captureArea = useRef<View>(null);
 
   const wrapped: ServerWrapped = useServerWrapped(kind, explicitPeriod);
-  const cards = wrapped.data.cards;
+  const cards = wrapped.data?.cards ?? [];
   const safeIdx = Math.min(idx, Math.max(0, cards.length - 1));
   const card = cards[safeIdx];
 
@@ -130,7 +130,7 @@ export default function WrappedScreen() {
     try {
       const outcome = await captureAndShare(captureArea, {
         title: "FoodLoop Wrapped teilen",
-        fallbackText: wrapped.data.shareText,
+        fallbackText: wrapped.data?.shareText ?? "",
       });
       if (outcome === "copied") {
         setToast("In Zwischenablage kopiert");
@@ -157,9 +157,13 @@ export default function WrappedScreen() {
             fontFamily: "Inter_500Medium",
             fontSize: 14,
             color: c.secondary,
+            paddingHorizontal: 32,
+            textAlign: "center",
           }}
         >
-          Wrapped wird vorbereitet …
+          {wrapped.loading
+            ? "Wrapped wird vorbereitet …"
+            : "Noch kein Wrapped verfügbar. Sammle ein paar Tage Daten, dann erscheint dein Rückblick hier."}
         </Text>
       </View>
     );
@@ -171,7 +175,7 @@ export default function WrappedScreen() {
       <View ref={captureArea} collapsable={false} style={{ flex: 1 }}>
         <StoryCard
           card={card}
-          name={wrapped.data.name}
+          name={wrapped.data?.name ?? ""}
           index={safeIdx}
           total={cards.length}
           topPad={topPad}
@@ -248,7 +252,7 @@ export default function WrappedScreen() {
             })}
           </View>
         ) : (
-          <Text style={styles.periodPill}>{wrapped.data.periodLabel}</Text>
+          <Text style={styles.periodPill}>{wrapped.data?.periodLabel ?? ""}</Text>
         )}
       </View>
 

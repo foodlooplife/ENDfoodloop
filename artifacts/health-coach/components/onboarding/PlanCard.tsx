@@ -86,7 +86,6 @@ function priceLabel(tier: "free" | "athlete" | "longevity"): string {
 
 export function PlanCard({ tier, selected, recommended, onPress }: PlanCardProps) {
   const c = useColors();
-  if (tier === "demo") return null;
   const meta = PLAN_META[tier];
   const isAthlete = tier === "athlete";
 

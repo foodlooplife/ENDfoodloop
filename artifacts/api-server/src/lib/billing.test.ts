@@ -644,56 +644,6 @@ function makeExpiredTrialUser() {
 }
 
 // ---------------------------------------------------------------------------
-// Tests: demo account — reconcileEntitlement
-// ---------------------------------------------------------------------------
-
-describe("reconcileEntitlement — demo account", () => {
-  it("returns 'demo' for a demo user regardless of Stripe", async () => {
-    const user = makeDemoUser();
-
-    const tier = await reconcileEntitlement(user);
-
-    expect(tier).toBe("demo");
-  });
-
-  it("writes 'demo' to the DB row when it was stale", async () => {
-    const user = makeDemoUser();
-
-    await reconcileEntitlement(user);
-
-    const { db } = await import("@workspace/db");
-    expect(db.update).toHaveBeenCalled();
-    expect(updateSet).toHaveBeenCalledWith(
-      expect.objectContaining({ entitlement: "demo" }),
-    );
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Tests: demo account — reconcileEntitlementFromStripe (sync path)
-// ---------------------------------------------------------------------------
-
-describe("reconcileEntitlementFromStripe — demo account", () => {
-  it("short-circuits before calling Stripe and returns 'demo'", async () => {
-    const user = makeDemoUser();
-
-    const tier = await reconcileEntitlementFromStripe(user);
-
-    expect(tier).toBe("demo");
-  });
-
-  it("does not attempt live Stripe API calls for demo users", async () => {
-    const user = makeDemoUser();
-
-    await reconcileEntitlementFromStripe(user);
-
-    // stripeSchemaReady / activeSubscriptionForCustomer would use dbExecuteMock
-    // — it must NOT have been called for the demo short-circuit path.
-    expect(dbExecuteMock).not.toHaveBeenCalled();
-  });
-});
-
-// ---------------------------------------------------------------------------
 // Tests: active trial — reconcileEntitlement
 // ---------------------------------------------------------------------------
 

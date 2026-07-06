@@ -233,14 +233,11 @@ vi.mock("../../lib/health/score", () => ({
   recomputeScoresForUser: vi.fn(async () => []),
 }));
 
-// Mock demo generator (not needed for live path, but prevents import errors).
-vi.mock("../../lib/health/wearable/demo", () => ({
-  generateDemoSamples: vi.fn(() => []),
+vi.mock("../../lib/health/wearable/providers", () => ({
   isWearableProvider: () => true,
   wearableDisplayName: (p: string) => p,
 }));
 vi.mock("../../lib/health/wearable/cgm", () => ({
-  generateCgmDemoSamples: vi.fn(() => []),
   buildDexcomAuthUrl: vi.fn(),
   exchangeDexcomCode: vi.fn(),
   refreshDexcomToken: vi.fn(),

@@ -14,9 +14,13 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Badge, Card, SectionHeader, tapFeedback, withAlpha } from "@/components/ui";
+import {
+  useJoinConnectChallenge,
+  useListConnectChallenges,
+} from "@workspace/api-client-react";
+
+import { Badge, Card, EmptyState, SectionHeader, tapFeedback, withAlpha } from "@/components/ui";
 import { ShareSheetModal } from "@/components/ShareSheetModal";
-import { ScoreConnectionBadge } from "@/components/ScoreConnectionBadge";
 import { CoreNavBar } from "@/components/CoreNavBar";
 import { useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
@@ -32,14 +36,15 @@ import {
   challengeTargetDays,
   COMMUNITY_GUIDELINES,
   realBuddyFlame,
-  REPORT_REASONS,
-  sharedFlame,
   type RpiBand,
 } from "@/lib/community";
 import { formatCode } from "@/lib/buddyInvite";
-import { demoBuddies, demoChallenges, demoFeed } from "@/lib/demoData";
-import { rankBuddies } from "@/lib/loopMatch";
-import type { PillarKey } from "@/lib/types";
+import type { Challenge, PillarKey } from "@/lib/types";
+
+const PILLAR_KEYS: PillarKey[] = ["recover", "move", "fuel", "mind"];
+function normalizePillar(pillar?: string | null): PillarKey {
+  return PILLAR_KEYS.includes(pillar as PillarKey) ? (pillar as PillarKey) : "recover";
+}
 
 const PILLAR_ICON: Record<PillarKey, React.ComponentProps<typeof Feather>["name"]> = {
   recover: "moon",
@@ -80,8 +85,6 @@ export default function CommunityScreen() {
     joinedChallenges,
     toggleChallenge,
     challengeCheckins,
-    reportedPosts,
-    reportPost,
     today,
     myInviteCode,
     realBuddies,
@@ -90,8 +93,21 @@ export default function CommunityScreen() {
     confirmBuddyCheckin,
   } = useFoodLoop();
 
-  const [reportFor, setReportFor] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+
+  const challengesQuery = useListConnectChallenges();
+  const joinChallengeMutation = useJoinConnectChallenge();
+  const challenges: Challenge[] = useMemo(
+    () =>
+      (challengesQuery.data?.challenges ?? []).map((ch) => ({
+        id: ch.id,
+        title: ch.title,
+        detail: ch.description ?? "",
+        pillar: normalizePillar(ch.pillar),
+        participants: ch.memberCount,
+      })),
+    [challengesQuery.data],
+  );
 
   // Whether streak is exactly at a milestone boundary (show once per milestone)
   const STREAK_MILESTONES = [7, 14, 30] as const;
@@ -118,19 +134,9 @@ export default function CommunityScreen() {
     () => buildLeaderboard(rpi, profile.displayName),
     [rpi, profile.displayName],
   );
-  const demoBuddiesSorted = useMemo(() => rankBuddies(demoBuddies, profile).slice(0, 3), [profile]);
-
-  const visibleFeed = demoFeed.filter((p) => !reportedPosts.includes(p.id));
 
   const topPad = Platform.OS === "web" ? 12 : insets.top;
   const bottomPad = Platform.OS === "web" ? 34 : insets.bottom;
-
-  const handleReport = (postId: string, reason: string) => {
-    tapFeedback();
-    reportPost(postId);
-    setReportFor(null);
-    setToast(`Danke — Beitrag gemeldet (${reason}). Er wird ausgeblendet und geprüft.`);
-  };
 
   const handleShareCode = async () => {
     tapFeedback();
@@ -433,71 +439,89 @@ export default function CommunityScreen() {
         {/* Challenges */}
         <View style={{ height: 26 }} />
         <SectionHeader title="Challenges" />
-        <View style={{ gap: 12 }}>
-          {demoChallenges.map((ch) => {
-            const joined = joinedChallenges.includes(ch.id);
-            const dates = challengeCheckins.filter((x) => x.challengeId === ch.id).map((x) => x.date);
-            const st = challengeStatus(ch, dates, joined, today.date);
-            const pct = joined ? st.progress : ch.progress;
-            return (
-              <Pressable
-                key={ch.id}
-                onPress={() => { tapFeedback(); router.push(`/challenge/${ch.id}`); }}
-                style={({ pressed }) => [{ opacity: pressed ? 0.9 : 1 }]}
-              >
-                <Card>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-                    <View style={[styles.icon, { backgroundColor: withAlpha(c.ink, 0.06) }]}>
-                      <Feather name={PILLAR_ICON[ch.pillar]} size={18} color={c.ink} />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: c.ink }}>
-                        {ch.title}
-                      </Text>
-                      <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary, marginTop: 2 }}>
-                        {ch.participants.toLocaleString("de-DE")} dabei · {challengeTargetDays(ch)} Tage
-                      </Text>
+        {challengesQuery.isLoading ? (
+          <Card>
+            <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.tertiary }}>
+              Lade Challenges …
+            </Text>
+          </Card>
+        ) : challenges.length === 0 ? (
+          <EmptyState
+            icon="flag"
+            title="Noch keine Challenges"
+            message="Sobald eine Challenge startet, erscheint sie hier."
+            compact
+          />
+        ) : (
+          <View style={{ gap: 12 }}>
+            {challenges.map((ch) => {
+              const joined = joinedChallenges.includes(ch.id);
+              const dates = challengeCheckins.filter((x) => x.challengeId === ch.id).map((x) => x.date);
+              const st = challengeStatus(ch, dates, joined, today.date);
+              return (
+                <Pressable
+                  key={ch.id}
+                  onPress={() => { tapFeedback(); router.push(`/challenge/${ch.id}`); }}
+                  style={({ pressed }) => [{ opacity: pressed ? 0.9 : 1 }]}
+                >
+                  <Card>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                      <View style={[styles.icon, { backgroundColor: withAlpha(c.ink, 0.06) }]}>
+                        <Feather name={PILLAR_ICON[ch.pillar]} size={18} color={c.ink} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: c.ink }}>
+                          {ch.title}
+                        </Text>
+                        <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary, marginTop: 2 }}>
+                          {ch.participants.toLocaleString("de-DE")} dabei · {challengeTargetDays(ch)} Tage
+                        </Text>
+                      </View>
+                      {joined ? (
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                          <Badge label="Dabei" color={c.ink} />
+                          <Pressable
+                            onPress={(e) => {
+                              e.stopPropagation();
+                              tapFeedback();
+                              const cDates = challengeCheckins.filter((x) => x.challengeId === ch.id).map((x) => x.date);
+                              const cSt = challengeStatus(ch, cDates, true, today.date);
+                              const tDays = challengeTargetDays(ch);
+                              setChallengeShareCard(buildChallengeShareCardPayload({
+                                title: ch.title,
+                                pillar: ch.pillar,
+                                progress: Math.round((cSt.daysLogged / Math.max(1, cSt.targetDays)) * 100),
+                                daysLogged: cSt.daysLogged,
+                                targetDays: tDays,
+                                remainingDays: cSt.remainingDays,
+                              }));
+                              setShowChallengeShare(true);
+                            }}
+                            hitSlop={8}
+                          >
+                            <Feather name="share-2" size={16} color={c.tertiary} />
+                          </Pressable>
+                        </View>
+                      ) : (
+                        <Feather name="chevron-right" size={20} color={c.tertiary} />
+                      )}
                     </View>
                     {joined ? (
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                        <Badge label="Dabei" color={c.ink} />
-                        <Pressable
-                          onPress={(e) => {
-                            e.stopPropagation();
-                            tapFeedback();
-                            const cDates = challengeCheckins.filter((x) => x.challengeId === ch.id).map((x) => x.date);
-                            const cSt = challengeStatus(ch, cDates, true, today.date);
-                            const tDays = challengeTargetDays(ch);
-                            setChallengeShareCard(buildChallengeShareCardPayload({
-                              title: ch.title,
-                              pillar: ch.pillar,
-                              progress: Math.round((cSt.daysLogged / Math.max(1, cSt.targetDays)) * 100),
-                              daysLogged: cSt.daysLogged,
-                              targetDays: tDays,
-                              remainingDays: cSt.remainingDays,
-                            }));
-                            setShowChallengeShare(true);
-                          }}
-                          hitSlop={8}
-                        >
-                          <Feather name="share-2" size={16} color={c.tertiary} />
-                        </Pressable>
-                      </View>
-                    ) : (
-                      <Feather name="chevron-right" size={20} color={c.tertiary} />
-                    )}
-                  </View>
-                  <View style={{ marginTop: 12, height: 6, borderRadius: 3, backgroundColor: withAlpha(c.ink, 0.08), overflow: "hidden" }}>
-                    <View style={{ width: `${pct}%`, height: "100%", backgroundColor: c.ink }} />
-                  </View>
-                  <Text style={{ fontFamily: "Inter_500Medium", fontSize: 11, color: c.tertiary, marginTop: 6 }}>
-                    {joined ? `Dein Fortschritt: ${st.daysLogged}/${st.targetDays} Tage` : `Community: ${ch.progress} %`}
-                  </Text>
-                </Card>
-              </Pressable>
-            );
-          })}
-        </View>
+                      <>
+                        <View style={{ marginTop: 12, height: 6, borderRadius: 3, backgroundColor: withAlpha(c.ink, 0.08), overflow: "hidden" }}>
+                          <View style={{ width: `${st.progress}%`, height: "100%", backgroundColor: c.ink }} />
+                        </View>
+                        <Text style={{ fontFamily: "Inter_500Medium", fontSize: 11, color: c.tertiary, marginTop: 6 }}>
+                          Dein Fortschritt: {st.daysLogged}/{st.targetDays} Tage
+                        </Text>
+                      </>
+                    ) : null}
+                  </Card>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
 
         {/* Tandem / Shared flame */}
         <View style={{ height: 26 }} />
@@ -725,108 +749,14 @@ export default function CommunityScreen() {
           </View>
         ) : null}
 
-        {/* Demo buddies */}
-        <View style={{ gap: 12 }}>
-          {realBuddies.length === 0 ? (
-            <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary, marginBottom: 6, lineHeight: 18 }}>
-              Noch keine echten Buddys — lade einen Freund ein oder gib seinen Code ein. Hier sind Vorschläge basierend auf deinem Profil:
-            </Text>
-          ) : (
-            <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.tertiary, marginBottom: 6 }}>
-              Weitere Vorschläge
-            </Text>
-          )}
-          {demoBuddiesSorted.map((b) => {
-            const flame = sharedFlame(b, rpi.streak);
-            return (
-              <Card key={b.id} style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-                <View style={[styles.avatar, { width: 44, height: 44, borderRadius: 14, backgroundColor: withAlpha(c.ink, 0.08) }]}>
-                  <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 16, color: c.ink }}>
-                    {b.initial}
-                  </Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: c.ink }}>
-                    {b.name}
-                  </Text>
-                  <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.secondary, marginTop: 2 }} numberOfLines={1}>
-                    {b.sharedActivity} · {b.goal}
-                  </Text>
-                </View>
-                <View style={{ alignItems: "center", minWidth: 56 }}>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
-                    <Feather name="zap" size={15} color={c.ink} />
-                    <Text style={{ fontFamily: "Inter_700Bold", fontSize: 18, color: c.ink, fontVariant: ["tabular-nums"] }}>
-                      {flame.sharedStreak}
-                    </Text>
-                  </View>
-                  <Text style={{ fontFamily: "Inter_400Regular", fontSize: 10, color: c.tertiary, marginTop: 1 }}>
-                    {flame.label}
-                  </Text>
-                </View>
-              </Card>
-            );
-          })}
-        </View>
-
-        {/* Community feed with moderation */}
-        <View style={{ height: 26 }} />
-        <SectionHeader title="Aus der Community" />
-        <View style={{ gap: 12 }}>
-          {visibleFeed.map((p) => (
-            <Card key={p.id}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                <View style={[styles.avatar, { backgroundColor: withAlpha(c.ink, 0.08) }]}>
-                  <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: c.ink }}>
-                    {p.initial}
-                  </Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 14, color: c.ink }}>
-                    {p.author}
-                  </Text>
-                  <Text style={{ fontFamily: "Inter_400Regular", fontSize: 11, color: c.tertiary }}>
-                    {p.timeAgo}
-                  </Text>
-                </View>
-                <Pressable
-                  onPress={() => { tapFeedback(); setReportFor(reportFor === p.id ? null : p.id); }}
-                  hitSlop={8}
-                  accessibilityRole="button"
-                  accessibilityLabel="Beitrag melden"
-                >
-                  <Feather name="flag" size={16} color={c.tertiary} />
-                </Pressable>
-              </View>
-              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 14, color: c.ink, lineHeight: 20, marginTop: 10 }}>
-                {p.text}
-              </Text>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 8 }}>
-                <Badge label={p.metric} color={c.ink} />
-              </View>
-              {reportFor === p.id ? (
-                <View style={{ marginTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border, paddingTop: 12 }}>
-                  <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.secondary, marginBottom: 8 }}>
-                    Warum meldest du diesen Beitrag?
-                  </Text>
-                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-                    {REPORT_REASONS.map((r) => (
-                      <Pressable
-                        key={r.id}
-                        onPress={() => handleReport(p.id, r.label)}
-                        style={{ borderWidth: StyleSheet.hairlineWidth, borderColor: c.border, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}
-                      >
-                        <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: c.ink }}>
-                          {r.label}
-                        </Text>
-                      </Pressable>
-                    ))}
-                  </View>
-                </View>
-              ) : null}
-            </Card>
-          ))}
-        </View>
+        {realBuddies.length === 0 ? (
+          <EmptyState
+            icon="users"
+            title="Noch keine Buddys"
+            message="Lade einen Freund ein oder gib seinen Code ein, um gemeinsam Serien zu bestätigen."
+            compact
+          />
+        ) : null}
 
         {/* Guidelines */}
         <View style={{ height: 26 }} />
