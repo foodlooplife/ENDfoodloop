@@ -1070,6 +1070,8 @@ function EventsTab({ events, store, showToast, bottomPad }: EventsTabProps) {
                 store.toggleEvent(ev.id);
                 showToast(wasJoined ? "Abgemeldet." : "Angemeldet! Event gespeichert.");
               }}
+              saved={store.isEventSaved(ev.id)}
+              onToggleSave={() => store.toggleSaveEvent(ev.id)}
               showToast={showToast}
             />
           ))}
@@ -1084,6 +1086,8 @@ function EventsTab({ events, store, showToast, bottomPad }: EventsTabProps) {
               event={ev}
               joined={store.isEventJoined(ev.id)}
               onToggleJoin={() => store.toggleEvent(ev.id)}
+              saved={store.isEventSaved(ev.id)}
+              onToggleSave={() => store.toggleSaveEvent(ev.id)}
               showToast={showToast}
             />
           ))}

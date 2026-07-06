@@ -91,3 +91,4 @@
 - [Admin overview response/field-name drift](admin-overview-field-drift.md) — admin-dashboard pages hand-typed nested response shapes that no longer matched the flat orval-generated AdminOverviewResponse; silently rendered 0s everywhere.
 - [Reduced Motion is a load-time snapshot](reduced-motion-reanimated-web.md) — useReducedMotion() caches the OS/browser preference once at JS module load (not reactive); verify via fresh-load e2e or code review, not mid-session toggling.
 - [Generic ReturnType<typeof orvalHook> loses default TData](orval-hook-returntype-default.md) — must instantiate explicitly (`typeof useX<ResponseType>`) or props typed from it silently collapse to `{}`.
+- [Dead-button audit playbook](dead-button-audit.md) — most `onPress={() => {}}` in this repo are intentional modal-backdrop traps, not bugs; verify callers before "fixing".

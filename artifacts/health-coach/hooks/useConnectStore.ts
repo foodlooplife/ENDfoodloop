@@ -27,6 +27,7 @@ export interface ConnectStoreActions {
   addComment: (postId: string, text: string, authorName: string) => void;
   toggleClub: (clubId: string) => void;
   toggleEvent: (eventId: string) => void;
+  toggleSaveEvent: (eventId: string) => void;
   addUserPost: (post: ConnectPost) => void;
   /** Create a post on the server (optimistic + server sync). Returns the created post or null. */
   createPost: (
@@ -47,6 +48,7 @@ export interface ConnectStoreActions {
   isHidden: (postId: string) => boolean;
   isClubJoined: (clubId: string) => boolean;
   isEventJoined: (eventId: string) => boolean;
+  isEventSaved: (eventId: string) => boolean;
   getComments: (postId: string) => ConnectComment[];
 }
 
@@ -64,6 +66,7 @@ export function useConnectStore(): ConnectStore {
   const [comments, setComments] = useState<Record<string, ConnectComment[]>>(defaults.comments);
   const [joinedClubs, setJoinedClubs] = useState<Set<string>>(defaults.joinedClubs);
   const [joinedEvents, setJoinedEvents] = useState<Set<string>>(defaults.joinedEvents);
+  const [savedEvents, setSavedEvents] = useState<Set<string>>(defaults.savedEvents);
   const [userPosts, setUserPosts] = useState<ConnectPost[]>(defaults.userPosts);
 
   const hydrated = useRef(false);
@@ -80,6 +83,7 @@ export function useConnectStore(): ConnectStore {
         setComments(state.comments);
         setJoinedClubs(state.joinedClubs);
         setJoinedEvents(state.joinedEvents);
+        setSavedEvents(state.savedEvents);
         setUserPosts(state.userPosts);
       })
       .finally(() => {
@@ -97,10 +101,11 @@ export function useConnectStore(): ConnectStore {
       comments,
       joinedClubs,
       joinedEvents,
+      savedEvents,
       userPosts,
     });
     AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(() => {});
-  }, [likedPosts, savedPosts, followedUsers, hiddenPosts, comments, joinedClubs, joinedEvents, userPosts]);
+  }, [likedPosts, savedPosts, followedUsers, hiddenPosts, comments, joinedClubs, joinedEvents, savedEvents, userPosts]);
 
   // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -226,6 +231,15 @@ export function useConnectStore(): ConnectStore {
     });
   }, []);
 
+  const toggleSaveEvent = useCallback((eventId: string) => {
+    setSavedEvents((prev) => {
+      const next = new Set(prev);
+      if (next.has(eventId)) next.delete(eventId);
+      else next.add(eventId);
+      return next;
+    });
+  }, []);
+
   /** Legacy: add a locally-created post directly (demo/offline mode). */
   const addUserPost = useCallback((post: ConnectPost) => {
     setUserPosts((prev) => [post, ...prev]);
@@ -284,6 +298,7 @@ export function useConnectStore(): ConnectStore {
     comments,
     joinedClubs,
     joinedEvents,
+    savedEvents,
     userPosts,
     toggleLike,
     toggleSave,
@@ -292,6 +307,7 @@ export function useConnectStore(): ConnectStore {
     addComment,
     toggleClub,
     toggleEvent,
+    toggleSaveEvent,
     addUserPost,
     createPost,
     isLiked: (id) => likedPosts.has(id),
@@ -300,6 +316,7 @@ export function useConnectStore(): ConnectStore {
     isHidden: (id) => hiddenPosts.has(id),
     isClubJoined: (id) => joinedClubs.has(id),
     isEventJoined: (id) => joinedEvents.has(id),
+    isEventSaved: (id) => savedEvents.has(id),
     getComments: (id) => comments[id] ?? [],
   };
 }

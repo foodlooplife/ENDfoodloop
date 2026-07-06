@@ -8,6 +8,7 @@ export interface ConnectStoreState {
   comments: Record<string, ConnectComment[]>;
   joinedClubs: Set<string>;
   joinedEvents: Set<string>;
+  savedEvents: Set<string>;
   userPosts: ConnectPost[];
 }
 
@@ -19,6 +20,7 @@ export interface Persisted {
   comments: Record<string, ConnectComment[]>;
   joinedClubs: string[];
   joinedEvents: string[];
+  savedEvents: string[];
   userPosts: ConnectPost[];
 }
 
@@ -35,6 +37,7 @@ export function makeDefaultState(): ConnectStoreState {
     comments: {},
     joinedClubs: new Set<string>(DEFAULT_CLUBS),
     joinedEvents: new Set<string>(DEFAULT_EVENTS),
+    savedEvents: new Set<string>(),
     userPosts: [],
   };
 }
@@ -48,6 +51,7 @@ export function serializeState(state: ConnectStoreState): Persisted {
     comments: state.comments,
     joinedClubs: Array.from(state.joinedClubs),
     joinedEvents: Array.from(state.joinedEvents),
+    savedEvents: Array.from(state.savedEvents),
     userPosts: state.userPosts,
   };
 }
@@ -92,6 +96,9 @@ export function deserializeInto(
     joinedEvents: Array.isArray(p.joinedEvents)
       ? new Set(p.joinedEvents.filter((x) => typeof x === "string"))
       : new Set(defaults.joinedEvents),
+    savedEvents: Array.isArray(p.savedEvents)
+      ? new Set(p.savedEvents.filter((x) => typeof x === "string"))
+      : new Set(defaults.savedEvents),
     userPosts: Array.isArray(p.userPosts) ? p.userPosts : defaults.userPosts,
   };
 }

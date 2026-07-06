@@ -133,15 +133,15 @@ export default function ConnectRequestsScreen() {
                     <View style={styles.actions}>
                       <Pressable
                         onPress={() => handleAccept(u)}
-                        style={[styles.actionBtn, { backgroundColor: c.ink }]}
+                        style={({ pressed }) => [styles.actionBtn, { backgroundColor: c.ink, opacity: pressed ? 0.85 : 1 }]}
                       >
                         <Text style={[styles.actionBtnTxt, { color: "#fff" }]}>Annehmen</Text>
                       </Pressable>
                       <Pressable
                         onPress={() => handleDecline(u)}
-                        style={[
+                        style={({ pressed }) => [
                           styles.actionBtn,
-                          { borderWidth: StyleSheet.hairlineWidth, borderColor: c.border },
+                          { borderWidth: StyleSheet.hairlineWidth, borderColor: c.border, opacity: pressed ? 0.6 : 1 },
                         ]}
                       >
                         <Text style={[styles.actionBtnTxt, { color: c.ink }]}>Ablehnen</Text>
@@ -181,9 +181,9 @@ export default function ConnectRequestsScreen() {
                       </View>
                       <Pressable
                         onPress={() => handleWithdraw(u)}
-                        style={[
+                        style={({ pressed }) => [
                           styles.actionBtn,
-                          { borderWidth: StyleSheet.hairlineWidth, borderColor: c.border },
+                          { borderWidth: StyleSheet.hairlineWidth, borderColor: c.border, opacity: pressed ? 0.6 : 1 },
                         ]}
                       >
                         <Text style={[styles.actionBtnTxt, { color: c.ink }]}>Zurückziehen</Text>

@@ -11,10 +11,12 @@ interface EventCardProps {
   event: ConnectEvent;
   joined: boolean;
   onToggleJoin: () => void;
+  saved: boolean;
+  onToggleSave: () => void;
   showToast: (msg: string) => void;
 }
 
-export function EventCard({ event, joined, onToggleJoin, showToast }: EventCardProps) {
+export function EventCard({ event, joined, onToggleJoin, saved, onToggleSave, showToast }: EventCardProps) {
   const c = useColors();
   const spotsLeft = event.maxParticipants ? event.maxParticipants - event.participantCount : null;
   const nearFull = spotsLeft !== null && spotsLeft <= 5;
@@ -84,10 +86,19 @@ export function EventCard({ event, joined, onToggleJoin, showToast }: EventCardP
           </Pressable>
 
           <Pressable
-            onPress={() => { tapFeedback(); showToast("Event gespeichert."); }}
-            style={[styles.iconBtn, { backgroundColor: c.surfaceSunken }]}
+            onPress={() => {
+              tapFeedback();
+              onToggleSave();
+              showToast(saved ? "Event nicht mehr gemerkt." : "Event gemerkt.");
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={saved ? "Event nicht mehr merken" : "Event merken"}
+            style={[
+              styles.iconBtn,
+              { backgroundColor: saved ? c.ink : c.surfaceSunken },
+            ]}
           >
-            <Feather name="bookmark" size={16} color={c.secondary} />
+            <Feather name="bookmark" size={16} color={saved ? "#fff" : c.secondary} />
           </Pressable>
 
           {event.partnerId && (

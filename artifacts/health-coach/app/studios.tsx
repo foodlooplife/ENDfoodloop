@@ -14,7 +14,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { tapFeedback } from "@/components/ui";
+import { EmptyState, tapFeedback } from "@/components/ui";
 import { CONNECT_ACCENT } from "@/constants/connectAccent";
 import { demoPartners, useFoodLoop } from "@/context/FoodLoopContext";
 import { useColors } from "@/hooks/useColors";
@@ -242,7 +242,7 @@ export default function StudiosScreen() {
                   <Pressable
                     onPress={() => toggleFav(p.id)}
                     hitSlop={8}
-                    style={styles.favBtn}
+                    style={({ pressed }) => [styles.favBtn, { opacity: pressed ? 0.7 : 1 }]}
                     accessibilityRole="button"
                     accessibilityLabel={fav ? "Aus Favoriten entfernen" : "Zu Favoriten"}
                   >
@@ -287,12 +287,12 @@ export default function StudiosScreen() {
           })}
 
           {partners.length === 0 ? (
-            <View style={styles.empty}>
-              <Feather name="search" size={26} color={c.tertiary} />
-              <Text style={[styles.emptyTxt, { color: c.secondary }]}>
-                Keine Studios gefunden.
-              </Text>
-            </View>
+            <EmptyState
+              icon="search"
+              title="Keine Studios gefunden"
+              message="Versuche einen anderen Filter oder Suchbegriff."
+              compact
+            />
           ) : null}
         </View>
       </ScrollView>
@@ -470,7 +470,4 @@ const styles = StyleSheet.create({
     color: "rgba(255,255,255,0.8)",
     marginTop: 10,
   },
-
-  empty: { alignItems: "center", gap: 10, paddingVertical: 60 },
-  emptyTxt: { fontFamily: "Inter_500Medium", fontSize: 14 },
 });

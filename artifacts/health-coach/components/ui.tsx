@@ -152,7 +152,7 @@ export function SectionHeader({
         {title}
       </Text>
       {action ? (
-        <Pressable onPress={onAction} hitSlop={8}>
+        <Pressable onPress={onAction} hitSlop={8} style={({ pressed }) => [pressed && { opacity: 0.6 }]}>
           <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 15, color: c.indigo }}>
             {action}
           </Text>

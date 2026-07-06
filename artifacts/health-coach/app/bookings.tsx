@@ -21,7 +21,7 @@ import {
   fetchBookings,
   type ServerBooking,
 } from "@/lib/connectClient";
-import { tapFeedback } from "@/components/ui";
+import { EmptyState, tapFeedback } from "@/components/ui";
 import { ScoreConnectionBadge } from "@/components/ScoreConnectionBadge";
 import { CoreNavBar } from "@/components/CoreNavBar";
 
@@ -195,19 +195,19 @@ export default function BookingsScreen() {
           </View>
         ) : shown.length === 0 ? (
           <View style={styles.emptyWrap}>
-            <Feather name="calendar" size={32} color={c.tertiary} />
-            <Text style={[styles.emptyTitle, { color: c.ink }]}>
-              {activeSection === "upcoming" ? "Keine anstehenden Buchungen" : "Keine vergangenen Buchungen"}
-            </Text>
-            <Text style={[styles.emptySub, { color: c.secondary }]}>
-              {activeSection === "upcoming"
-                ? "Finde passende Partner im Connect-Tab."
-                : "Deine abgeschlossenen Sessions erscheinen hier."}
-            </Text>
+            <EmptyState
+              icon="calendar"
+              title={activeSection === "upcoming" ? "Keine anstehenden Buchungen" : "Keine vergangenen Buchungen"}
+              message={
+                activeSection === "upcoming"
+                  ? "Finde passende Partner im Connect-Tab."
+                  : "Deine abgeschlossenen Sessions erscheinen hier."
+              }
+            />
             {activeSection === "upcoming" && (
               <Pressable
                 onPress={() => { tapFeedback(); router.dismissTo("/(tabs)/discover" as never); }}
-                style={[styles.ctaBtn, { backgroundColor: c.ink }]}
+                style={({ pressed }) => [styles.ctaBtn, { backgroundColor: c.ink, opacity: pressed ? 0.85 : 1 }]}
               >
                 <Text style={styles.ctaBtnTxt}>Zu Connect</Text>
               </Pressable>
@@ -383,19 +383,6 @@ const styles = StyleSheet.create({
   toggleTxt: { fontFamily: "Inter_600SemiBold", fontSize: 13 },
   center: { paddingVertical: 60, alignItems: "center" },
   emptyWrap: { alignItems: "center", paddingTop: 48, paddingHorizontal: 10 },
-  emptyTitle: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 16,
-    marginTop: 16,
-    textAlign: "center",
-  },
-  emptySub: {
-    fontFamily: "Inter_400Regular",
-    fontSize: 13.5,
-    lineHeight: 19,
-    textAlign: "center",
-    marginTop: 8,
-  },
   ctaBtn: { marginTop: 20, paddingHorizontal: 22, paddingVertical: 13, borderRadius: 14 },
   ctaBtnTxt: { fontFamily: "Inter_600SemiBold", fontSize: 14.5, color: "#fff" },
   card: {

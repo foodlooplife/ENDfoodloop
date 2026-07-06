@@ -5,6 +5,7 @@ import {
   ActivityIndicator,
   FlatList,
   Pressable,
+  Share,
   StyleSheet,
   Text,
   View,
@@ -12,7 +13,9 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { CommentsSheet } from "@/components/connect/CommentsSheet";
 import { tapFeedback } from "@/components/ui";
+import type { ConnectComment } from "@/lib/types";
 import { useGetArticleToday, type ArticleFull } from "@workspace/api-client-react";
 
 interface Reel {
@@ -148,6 +151,8 @@ export default function ReelsScreen() {
   const { height } = useWindowDimensions();
   const [likedReels, setLikedReels] = useState<Set<string>>(new Set());
   const [savedReels, setSavedReels] = useState<Set<string>>(new Set());
+  const [comments, setComments] = useState<Record<string, ConnectComment[]>>({});
+  const [openCommentsId, setOpenCommentsId] = useState<string | null>(null);
 
   const { data: todayArticle, isLoading } = useGetArticleToday();
 
@@ -175,6 +180,32 @@ export default function ReelsScreen() {
       else next.add(id);
       return next;
     });
+  };
+
+  const openComments = (id: string) => {
+    tapFeedback();
+    setOpenCommentsId(id);
+  };
+
+  const addComment = (reelId: string, text: string) => {
+    setComments((prev) => ({
+      ...prev,
+      [reelId]: [
+        ...(prev[reelId] ?? []),
+        {
+          id: `${reelId}-${Date.now()}`,
+          authorName: "Du",
+          initial: "D",
+          text,
+          timeAgo: "gerade eben",
+        },
+      ],
+    }));
+  };
+
+  const shareReel = (reel: Reel) => {
+    tapFeedback();
+    Share.share({ message: `${reel.title} — ${reel.description}` }).catch(() => {});
   };
 
   if (isLoading && reels.length === 0) {
@@ -228,9 +259,9 @@ export default function ReelsScreen() {
                   <Text style={styles.actionCount}>{totalLikes.toLocaleString("de-DE")}</Text>
                 </Pressable>
 
-                <Pressable style={styles.actionItem}>
+                <Pressable onPress={() => openComments(item.id)} style={styles.actionItem}>
                   <Feather name="message-circle" size={26} color="rgba(255,255,255,0.85)" />
-                  <Text style={styles.actionCount}>{item.commentCount}</Text>
+                  <Text style={styles.actionCount}>{item.commentCount + (comments[item.id]?.length ?? 0)}</Text>
                 </Pressable>
 
                 <Pressable onPress={() => toggleSave(item.id)} style={styles.actionItem}>
@@ -238,10 +269,19 @@ export default function ReelsScreen() {
                   <Text style={styles.actionCount}>{(item.saveCount + (saved ? 1 : 0)).toLocaleString("de-DE")}</Text>
                 </Pressable>
 
-                <Pressable style={styles.actionItem}>
+                <Pressable onPress={() => shareReel(item)} style={styles.actionItem}>
                   <Feather name="share-2" size={26} color="rgba(255,255,255,0.85)" />
                 </Pressable>
               </View>
+
+              <CommentsSheet
+                visible={openCommentsId === item.id}
+                onClose={() => setOpenCommentsId(null)}
+                postId={item.id}
+                extraComments={comments[item.id] ?? []}
+                onAddComment={(text) => addComment(item.id, text)}
+                authorName={item.author}
+              />
 
               <View style={[styles.bottomInfo, { paddingBottom: insets.bottom + 90 }]}>
                 <Text style={styles.reelAuthor}>@{item.author}</Text>

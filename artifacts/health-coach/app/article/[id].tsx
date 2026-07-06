@@ -32,6 +32,7 @@ import { Stack, router, useLocalSearchParams } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useAuth } from "@clerk/expo";
 import { useColors } from "@/hooks/useColors";
+import { showToast } from "@/components/StatusToast";
 import { tapFeedback, withAlpha } from "@/components/ui";
 import { ScoreConnectionBadge } from "@/components/ScoreConnectionBadge";
 import { CoreNavBar } from "@/components/CoreNavBar";
@@ -189,11 +190,15 @@ export default function ArticleScreen() {
     setIsSaved(newVal);
     try {
       const token = await getToken();
-      await fetch(`${BASE_URL}/api/articles/${article.id}/save`, {
+      const res = await fetch(`${BASE_URL}/api/articles/${article.id}/save`, {
         method: newVal ? "POST" : "DELETE",
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       });
-    } catch {}
+      if (!res.ok) throw new Error("save failed");
+    } catch {
+      setIsSaved(!newVal);
+      showToast({ message: "Speichern fehlgeschlagen. Bitte erneut versuchen.", icon: "alert-circle" });
+    }
   }
 
   async function handleQuizAnswer(idx: number) {
