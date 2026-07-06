@@ -25,6 +25,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { LaunchSequence } from "@/components/LaunchSequence";
 import { ToastHost } from "@/components/StatusToast";
 import { TrialBanner } from "@/components/TrialBanner";
+import { AccountIdentityGate } from "@/components/auth/AccountIdentityGate";
 import { AccountSync } from "@/components/auth/AccountSync";
 import { AppStateSyncManager } from "@/components/auth/AppStateSyncManager";
 import { HealthAutoSync } from "@/components/auth/HealthAutoSync";
@@ -367,19 +368,21 @@ export default function RootLayout() {
               <SubscriptionProvider>
                 <GestureHandlerRootView style={{ flex: 1 }}>
                   <KeyboardProvider>
-                    <FoodLoopProvider>
-                      <ConnectStoreProvider>
-                      <AccountSync />
-                      <AppStateSyncManager />
-                      <HealthAutoSync />
-                      <PushRegistration />
-                      <LocalDailyReminderScheduler />
-                      <TrialBanner />
-                      <RootLayoutNav />
-                      <ToastHost />
-                      <LaunchSequence />
-                      </ConnectStoreProvider>
-                    </FoodLoopProvider>
+                    <AccountIdentityGate>
+                      <FoodLoopProvider>
+                        <ConnectStoreProvider>
+                        <AccountSync />
+                        <AppStateSyncManager />
+                        <HealthAutoSync />
+                        <PushRegistration />
+                        <LocalDailyReminderScheduler />
+                        <TrialBanner />
+                        <RootLayoutNav />
+                        <ToastHost />
+                        <LaunchSequence />
+                        </ConnectStoreProvider>
+                      </FoodLoopProvider>
+                    </AccountIdentityGate>
                   </KeyboardProvider>
                 </GestureHandlerRootView>
               </SubscriptionProvider>

@@ -84,8 +84,36 @@ export const requireAuth: RequestHandler = async (
         return;
       }
 
-      // Link to a pre-existing record with the same email if one exists,
-      // otherwise create a fresh user. Either way we end up with exactly one
+      // Guard against silent account takeover: only link to a pre-existing
+      // record with the same email when that record has never been claimed
+      // by another Clerk identity yet (clerkUserId is still null — e.g. a
+      // pre-provisioned row created via an admin/partner invite). If the
+      // email already belongs to a DIFFERENT, already-linked Clerk identity,
+      // blindly reassigning its clerkUserId here would hand a brand-new
+      // sign-in all of that other account's data (health, billing, partner
+      // records) — the exact "I landed in someone else's account" failure
+      // mode. Reject instead of silently merging.
+      const byEmail = await db
+        .select()
+        .from(usersTable)
+        .where(eq(usersTable.email, email))
+        .limit(1);
+      const existingByEmail = byEmail[0];
+
+      if (
+        existingByEmail?.clerkUserId &&
+        existingByEmail.clerkUserId !== clerkUserId
+      ) {
+        logger.error(
+          { clerkUserId, email, existingOwner: existingByEmail.clerkUserId },
+          "requireAuth: refusing to relink email already owned by another Clerk identity",
+        );
+        res.status(409).json({ error: "email_already_linked" });
+        return;
+      }
+
+      // Either creates a fresh row, or claims a pre-existing not-yet-linked
+      // record with the same email. Either way we end up with exactly one
       // row carrying this Clerk identity.
       const inserted = await db
         .insert(usersTable)

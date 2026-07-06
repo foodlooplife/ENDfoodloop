@@ -381,6 +381,29 @@ describe("requireAuth — JIT provisioning", () => {
     // No second row created
     expect(users).toHaveLength(1);
   });
+
+  it("refuses to relink an email already claimed by a different Clerk identity (409, not a silent takeover)", async () => {
+    // A row already exists, fully linked to a DIFFERENT Clerk identity.
+    const original = seedUser({
+      clerkUserId: "clerk_original_owner",
+      email: USER_EMAIL,
+      name: "Original Owner",
+    });
+    // A brand-new Clerk identity signs in claiming the same email.
+    mockGetAuth.mockReturnValue({ userId: CLERK_USER_ID });
+    mockClerkGetUser.mockResolvedValue(fakeClerkUser());
+
+    const res = await buildMeApp().get("/me");
+
+    expect(res.status).toBe(409);
+    expect(res.body).toMatchObject({ error: "email_already_linked" });
+
+    // The original owner's row must be completely untouched.
+    const users = getStore("users");
+    expect(users).toHaveLength(1);
+    expect(users[0].id).toBe(original.id);
+    expect(users[0].clerkUserId).toBe("clerk_original_owner");
+  });
 });
 
 describe("GET /me — user data returned", () => {
