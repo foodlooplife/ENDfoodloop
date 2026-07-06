@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
+  Easing,
   Linking,
   Modal,
   Platform,
@@ -12,7 +13,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { useReducedMotion } from "react-native-reanimated";
+import ReAnimated, { FadeInUp, useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ShareSheetModal } from "@/components/ShareSheetModal";
@@ -82,6 +83,33 @@ function eyebrowLabel() {
   return new Date()
     .toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })
     .toUpperCase();
+}
+
+// Count-up animation for the hero score number. Snaps instantly when the
+// user has reduced motion enabled; otherwise eases from the previous value.
+function useCountUp(target: number, reduceMotion: boolean, duration = 900) {
+  const [display, setDisplay] = useState(target);
+  const anim = useRef(new Animated.Value(target)).current;
+  const prevTarget = useRef(target);
+  useEffect(() => {
+    if (reduceMotion) {
+      prevTarget.current = target;
+      anim.setValue(target);
+      setDisplay(target);
+      return;
+    }
+    anim.setValue(prevTarget.current);
+    const id = anim.addListener(({ value }) => setDisplay(Math.round(value)));
+    Animated.timing(anim, {
+      toValue: target,
+      duration,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    }).start();
+    prevTarget.current = target;
+    return () => anim.removeListener(id);
+  }, [target, reduceMotion, duration, anim]);
+  return display;
 }
 
 interface QuickAction {
@@ -188,7 +216,7 @@ function PlanItemRow({
           style={[
             s.planItemTitle,
             { color: item.done ? c.tertiary : c.ink },
-            item.done && { textDecorationLine: "line-through" },
+            item.done && { opacity: 0.55 },
           ]}
           numberOfLines={1}
         >
@@ -204,6 +232,176 @@ function PlanItemRow({
         />
       </View>
     </Pressable>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ThinProgressBar — replaces text-only "3/5" badges with a quiet fill bar.
+// ─────────────────────────────────────────────────────────────────────────────
+function ThinProgressBar({ done, total, c }: { done: number; total: number; c: ReturnType<typeof useColors> }) {
+  const pct = total > 0 ? Math.max(0, Math.min(100, (done / total) * 100)) : 0;
+  return (
+    <View style={s.progressRow}>
+      <View style={[s.progressTrack, { backgroundColor: c.surfaceSunken }]}>
+        <View style={[s.progressFill, { backgroundColor: c.ink, width: `${pct}%` }]} />
+      </View>
+      <Text style={[s.progressCount, { color: c.tertiary }]}>{done}/{total}</Text>
+    </View>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// FocusActionCard — the ONE prominent action for the limiting pillar today.
+// ─────────────────────────────────────────────────────────────────────────────
+function FocusActionCard({
+  pillar,
+  label,
+  reason,
+  onPress,
+  c,
+}: {
+  pillar: PillarKey;
+  label: string;
+  reason: string;
+  onPress: () => void;
+  c: ReturnType<typeof useColors>;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      onPressIn={tapFeedback}
+      accessibilityRole="button"
+      accessibilityLabel={`Fokus heute: ${label}`}
+      style={({ pressed }) => [
+        s.focusCard,
+        { backgroundColor: c.surface, borderColor: c.border },
+        pressed && { opacity: 0.9 },
+      ]}
+    >
+      <Feather
+        name={PILLAR_META[pillar].icon as keyof typeof Feather.glyphMap}
+        size={104}
+        color={c.surfaceSunken}
+        style={s.focusWatermark}
+      />
+      <Text style={[s.cardEyebrow, { color: c.tertiary }]}>
+        FOKUS HEUTE · {PILLAR_META[pillar].label.toUpperCase()}
+      </Text>
+      <Text style={[s.focusTitle, { color: c.ink }]} numberOfLines={2}>
+        {label}
+      </Text>
+      <Text style={[s.focusReason, { color: c.secondary }]} numberOfLines={2}>
+        {reason}
+      </Text>
+      <View style={[s.focusBtn, { backgroundColor: c.ink }]}>
+        <Text style={s.focusBtnTxt}>Jetzt starten</Text>
+        <Feather name="arrow-right" size={14} color="#fff" />
+      </View>
+    </Pressable>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// MiniInsightCard — equal-size 2-column grid cell for secondary insights
+// (Twin-Status, Bio-Alter, Säulen-Verbindungen).
+// ─────────────────────────────────────────────────────────────────────────────
+function MiniInsightCard({
+  icon,
+  eyebrow,
+  headline,
+  sub,
+  onPress,
+  c,
+  delay = 0,
+  reduceMotion,
+}: {
+  icon: keyof typeof Feather.glyphMap;
+  eyebrow: string;
+  headline: string;
+  sub?: string;
+  onPress: () => void;
+  c: ReturnType<typeof useColors>;
+  delay?: number;
+  reduceMotion: boolean;
+}) {
+  const entering = reduceMotion ? undefined : FadeInUp.duration(360).delay(delay).easing(Easing.out(Easing.cubic));
+  return (
+    <ReAnimated.View entering={entering} style={s.miniCard}>
+      <Pressable
+        onPress={onPress}
+        onPressIn={tapFeedback}
+        style={({ pressed }) => [
+          s.miniCardInner,
+          { backgroundColor: c.surface, borderColor: c.border },
+          pressed && { opacity: 0.85 },
+        ]}
+      >
+        <View style={[s.miniCardIcon, { backgroundColor: c.surfaceSunken }]}>
+          <Feather name={icon} size={14} color={c.ink} />
+        </View>
+        <Text style={[s.miniCardEyebrow, { color: c.tertiary }]}>{eyebrow}</Text>
+        <Text style={[s.miniCardHeadline, { color: c.ink }]} numberOfLines={2}>
+          {headline}
+        </Text>
+        {sub ? (
+          <Text style={[s.miniCardSub, { color: c.secondary }]} numberOfLines={2}>
+            {sub}
+          </Text>
+        ) : null}
+      </Pressable>
+    </ReAnimated.View>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// DiscoveryCard — equal-size grid cell for Rehab / Challenge / Connect promos.
+// ─────────────────────────────────────────────────────────────────────────────
+function DiscoveryCard({
+  icon,
+  eyebrow,
+  title,
+  sub,
+  onPress,
+  c,
+  delay = 0,
+  reduceMotion,
+}: {
+  icon: keyof typeof Feather.glyphMap;
+  eyebrow: string;
+  title: string;
+  sub: string;
+  onPress: () => void;
+  c: ReturnType<typeof useColors>;
+  delay?: number;
+  reduceMotion: boolean;
+}) {
+  const entering = reduceMotion ? undefined : FadeInUp.duration(360).delay(delay).easing(Easing.out(Easing.cubic));
+  return (
+    <ReAnimated.View entering={entering} style={s.miniCard}>
+      <Pressable
+        onPress={onPress}
+        onPressIn={tapFeedback}
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        style={({ pressed }) => [
+          s.miniCardInner,
+          { backgroundColor: c.surface, borderColor: c.border },
+          pressed && { opacity: 0.85 },
+        ]}
+      >
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+          <Feather name={icon} size={14} color={c.secondary} />
+          <Feather name="chevron-right" size={13} color={c.tertiary} />
+        </View>
+        <Text style={[s.miniCardEyebrow, { color: c.tertiary, marginTop: 10 }]}>{eyebrow}</Text>
+        <Text style={[s.miniCardHeadline, { color: c.ink }]} numberOfLines={2}>
+          {title}
+        </Text>
+        <Text style={[s.miniCardSub, { color: c.secondary }]} numberOfLines={2}>
+          {sub}
+        </Text>
+      </Pressable>
+    </ReAnimated.View>
   );
 }
 
@@ -414,6 +612,9 @@ export default function HomeScreen() {
   const [quickLoopOpen, setQuickLoopOpen] = useState(false);
   const [expandedPillar, setExpandedPillar] = useState<PillarKey | null>(null);
   const [showScoreShare, setShowScoreShare] = useState(false);
+  const [crossPillarExpanded, setCrossPillarExpanded] = useState(false);
+
+  const animatedScore = useCountUp(Math.round(lifeScore.total), reduceMotion);
 
   // Toggle plan item: marks done in plan state AND applies the deterministic
   // metric effect via completeProtocol so the Biological Score responds.
@@ -553,7 +754,7 @@ export default function HomeScreen() {
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                 <Text style={[s.cardEyebrow, { color: c.tertiary }]}>FOODLOOP SCORE</Text>
                 <InfoIcon glossaryId="score" size={11} />
-                {/* ── Score data-source badge ── */}
+                {/* ── Score data-source badge — only surfaced when degraded ── */}
                 {serverScoreRaw.loading ? (
                   <View style={[s.scoreBadge, { backgroundColor: c.surfaceSunken }]}>
                     <Text style={[s.scoreBadgeTxt, { color: c.tertiary }]}>WIRD GELADEN</Text>
@@ -561,10 +762,6 @@ export default function HomeScreen() {
                 ) : serverScoreRaw.pendingProviderSwitch ? (
                   <View style={[s.scoreBadge, { backgroundColor: c.surfaceSunken }]}>
                     <Text style={[s.scoreBadgeTxt, { color: c.tertiary }]}>SYNC LÄUFT</Text>
-                  </View>
-                ) : serverScoreRaw.source === "server" ? (
-                  <View style={[s.scoreBadge, { backgroundColor: c.ink }]}>
-                    <Text style={[s.scoreBadgeTxt, { color: c.background }]}>ECHTE DATEN</Text>
                   </View>
                 ) : null}
               </View>
@@ -582,9 +779,7 @@ export default function HomeScreen() {
                 <Animated.View style={[s.scoreNumRow, { opacity: shimmerAnim }]}>
                   <BatteryGauge value={Math.round(lifeScore.total)} />
                   <Animated.View style={[s.scoreBatteryLabel, { transform: [{ scale: scoreAnim }] }]}>
-                    <Text style={[s.scoreNum, { color: c.ink }]}>
-                      {Math.round(lifeScore.total)}
-                    </Text>
+                    <Text style={[s.scoreNum, { color: c.ink }]}>{animatedScore}</Text>
                     <Text style={[s.scoreMax, { color: c.tertiary }]}>/100</Text>
                   </Animated.View>
                 </Animated.View>
@@ -704,46 +899,6 @@ export default function HomeScreen() {
           ) : null}
         </Pressable>
 
-        {/* ── Biologisches Alter Teaser ── */}
-        {bioAge.chronologicalAge != null && (
-          <Pressable
-            onPress={() => navigate("/(tabs)/twin")}
-            onPressIn={tapFeedback}
-            accessibilityRole="button"
-            accessibilityLabel={`Biologisches Alter: ${bioAge.biologicalAge} Jahre. Zum Digitalen Zwilling.`}
-            style={({ pressed }) => [
-              s.card,
-              { backgroundColor: c.surface, borderColor: c.border },
-              pressed && { opacity: 0.85 },
-            ]}
-          >
-            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-              <View style={{ flex: 1 }}>
-                <Text style={[s.cardEyebrow, { color: c.tertiary }]}>BIOLOGISCHES ALTER</Text>
-                <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8, marginTop: 4 }}>
-                  <Text style={{ fontFamily: "Inter_700Bold", fontSize: 28, color: c.ink, letterSpacing: -0.8 }}>
-                    {bioAge.biologicalAge}
-                  </Text>
-                  <Text style={{ fontFamily: "Inter_400Regular", fontSize: 15, color: c.secondary }}>
-                    Jahre
-                  </Text>
-                  {bioAge.delta < 0 && (
-                    <View style={{ marginLeft: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 20, backgroundColor: c.surfaceSunken }}>
-                      <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 12, color: c.ink }}>
-                        {bioAge.delta.toFixed(1)} Jahre
-                      </Text>
-                    </View>
-                  )}
-                </View>
-                <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: c.tertiary, marginTop: 3 }} numberOfLines={1}>
-                  {bioAge.dominantFactor.statement}
-                </Text>
-              </View>
-              <Feather name="chevron-right" size={18} color={c.tertiary} />
-            </View>
-          </Pressable>
-        )}
-
         {/* ── Apple-Watch-Check-in-Bestätigung ── */}
         <WatchCheckinBanner />
 
@@ -779,77 +934,67 @@ export default function HomeScreen() {
           </Pressable>
         ) : null}
 
-        {/* ── Beste Aktion heute ── */}
+        {/* ── Fokus-Karte — die EINE prominente Aktion für die limitierende Säule ── */}
         {bestAction ? (
-          <Pressable
+          <FocusActionCard
+            pillar={(bestAction.pillar ?? limitingPillar ?? "recover") as PillarKey}
+            label={bestAction.label}
+            reason={bestAction.reason}
             onPress={() => navigate(bestAction.route)}
-            onPressIn={tapFeedback}
-            style={({ pressed }) => [
-              s.card,
-              { backgroundColor: c.surface, borderColor: c.border },
-              pressed && { opacity: 0.85 },
-            ]}
-          >
-            <Text style={[s.cardEyebrow, { color: c.tertiary }]}>BESTE AKTION HEUTE</Text>
-            <View style={s.actionRow}>
-              <View style={[s.actionIconWrap, { backgroundColor: c.surfaceSunken }]}>
-                <Feather
-                  name={PILLAR_META[(bestAction.pillar ?? "recover") as PillarKey].icon as any}
-                  size={18}
-                  color={c.ink}
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[s.actionLabel, { color: c.ink }]}>{bestAction.label}</Text>
-                <Text style={[s.actionReason, { color: c.tertiary }]} numberOfLines={2}>
-                  {bestAction.reason}
-                </Text>
-              </View>
-              <Feather name="arrow-right" size={18} color={c.tertiary} />
-            </View>
-          </Pressable>
+            c={c}
+          />
         ) : null}
 
-        {/* ── Was hat sich geändert ── */}
-        <Pressable
-          onPress={() => navigate("/twin")}
-          onPressIn={tapFeedback}
-          style={({ pressed }) => [
-            s.card,
-            { backgroundColor: c.surface, borderColor: c.border },
-            pressed && { opacity: 0.85 },
-          ]}
-        >
-          <View style={s.cardHeader}>
-            <Text style={[s.cardEyebrow, { color: c.tertiary }]}>WAS HAT SICH GEÄNDERT</Text>
-            {whatChanged ? (
-              <View style={[s.confChip, { backgroundColor: c.surfaceSunken }]}>
-                <Text style={[s.confChipText, { color: c.secondary }]}>
-                  Konfidenz {whatChanged.confidence}
-                </Text>
-              </View>
-            ) : null}
-          </View>
-          <Text style={[s.cardBody, { color: c.ink }]}>
-            {whatChanged
-              ? whatChanged.headline
-              : "Heute keine auffälligen Veränderungen — schöne Konstanz. Bleib bei deiner Routine."}
-          </Text>
-        </Pressable>
+        {/* ── Sekundäre Insights — Zwilling, Bio-Alter, Säulen-Verbindungen
+            als gleich hohe 2-Spalten-Mini-Cards gebündelt. ── */}
+        <View style={s.miniGrid}>
+          <MiniInsightCard
+            icon="activity"
+            eyebrow="ZWILLING"
+            headline={whatChanged ? whatChanged.headline : "Keine auffälligen Änderungen"}
+            sub={whatChanged ? `Konfidenz ${whatChanged.confidence}` : "Schöne Konstanz heute"}
+            onPress={() => navigate("/twin")}
+            c={c}
+            delay={0}
+            reduceMotion={reduceMotion}
+          />
+          {bioAge.chronologicalAge != null ? (
+            <MiniInsightCard
+              icon="calendar"
+              eyebrow="BIO-ALTER"
+              headline={`${bioAge.biologicalAge} Jahre${bioAge.delta < 0 ? ` (${bioAge.delta.toFixed(1)})` : ""}`}
+              sub={bioAge.dominantFactor.statement}
+              onPress={() => navigate("/(tabs)/twin")}
+              c={c}
+              delay={60}
+              reduceMotion={reduceMotion}
+            />
+          ) : null}
+          {localScore.crossPillarSignals.length > 0 ? (
+            <MiniInsightCard
+              icon="shuffle"
+              eyebrow="VERBINDUNGEN"
+              headline={`${localScore.crossPillarSignals.length} Säulen-Verbindung${localScore.crossPillarSignals.length === 1 ? "" : "en"}`}
+              sub={localScore.crossPillarSignals[0]?.observation}
+              onPress={() => { tapFeedback(); setCrossPillarExpanded((v) => !v); }}
+              c={c}
+              delay={120}
+              reduceMotion={reduceMotion}
+            />
+          ) : null}
+        </View>
 
-        {/* ── Säulen-Verbindungen — cross-pillar signals made visible ──
-            Rendered from localScore (the server score adapter does not carry
-            crossPillarSignals), so these deterministic links always show. */}
-        <CrossPillarSignalsCard signals={localScore.crossPillarSignals} />
+        {/* ── Säulen-Verbindungen — Detailkarte, per Tap auf die Mini-Card ── */}
+        {crossPillarExpanded ? (
+          <CrossPillarSignalsCard signals={localScore.crossPillarSignals} />
+        ) : null}
 
         {/* ── Tagesplan — checkable plan items ── */}
         {planActions.length > 0 ? (
           <View style={[s.card, { backgroundColor: c.surface, borderColor: c.border }]}>
             <View style={s.cardHeader}>
               <Text style={[s.cardEyebrow, { color: c.tertiary }]}>TAGESPLAN</Text>
-              <Text style={[s.planProgress, { color: c.secondary }]}>
-                {donePlan}/{totalPlan}
-              </Text>
+              <ThinProgressBar done={donePlan} total={totalPlan} c={c} />
             </View>
             {planActions.map((item, idx) => (
               <View key={item.id}>
@@ -1013,93 +1158,52 @@ export default function HomeScreen() {
           </Pressable>
         </ScrollView>
 
-        {/* ── Rehab Coach card — only when a case is active and persisted ── */}
-        {shouldShowRehabCard(rehabCase, rehabSnap) ? (
-          <View style={[s.card, { backgroundColor: c.surface, borderColor: c.border }]}>
-            {/* Tap to navigate to full rehab screen */}
-            <Pressable
-              onPress={() => navigate("/rehab" as any)}
-              onPressIn={tapFeedback}
-              accessibilityRole="button"
-              accessibilityLabel="Reha-Übersicht öffnen"
-              style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
-            >
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 10 }}>
-                <Feather name="shield" size={14} color={c.secondary} />
-                <Text style={[s.cardEyebrow, { color: c.tertiary }]}>REHA-COACH</Text>
-                <View style={{ flex: 1 }} />
-                <Feather name="chevron-right" size={13} color={c.tertiary} />
-              </View>
-              <Text style={{ fontFamily: "Inter_700Bold", fontSize: 15.5, color: c.ink, letterSpacing: -0.2 }}>
-                {rehabSnap!.headline}
-              </Text>
-              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary, marginTop: 5, lineHeight: 19 }} numberOfLines={2}>
-                {rehabSnap!.rationale}
-              </Text>
-            </Pressable>
-
-            {/* Inline quick-log row */}
-            <RehabQuickLogRow
-              todayISO={today.date}
-              rehabEntries={rehabEntries}
-              onLog={addRehabEntry}
-              c={c}
-              onNavigateDetail={() => navigate("/rehab-entry" as any)}
-            />
-          </View>
-        ) : null}
-
-        {/* ── Aktive Challenge card — pointer to community challenge tracking ── */}
+        {/* ── Entdecken — Reha / Challenge / Connect als gleich große Grid-Karten ── */}
         {(() => {
+          const showRehab = shouldShowRehabCard(rehabCase, rehabSnap);
           const activeChallenge = joinedChallenges.length > 0
             ? demoChallenges.find((ch) => ch.id === joinedChallenges[joinedChallenges.length - 1])
             : undefined;
-          if (!activeChallenge) return null;
+          let delay = 0;
           return (
-            <Pressable
-              onPress={() => navigate(`/challenge/${activeChallenge.id}` as any)}
-              onPressIn={tapFeedback}
-              accessibilityRole="button"
-              accessibilityLabel="Aktive Challenge öffnen"
-              style={({ pressed }) => [s.card, { backgroundColor: c.surface, borderColor: c.border }, pressed && { opacity: 0.8 }]}
-            >
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 10 }}>
-                <Feather name="award" size={14} color={c.secondary} />
-                <Text style={[s.cardEyebrow, { color: c.tertiary }]}>DEINE CHALLENGE</Text>
-                <View style={{ flex: 1 }} />
-                <Feather name="chevron-right" size={13} color={c.tertiary} />
-              </View>
-              <Text style={{ fontFamily: "Inter_700Bold", fontSize: 15.5, color: c.ink, letterSpacing: -0.2 }}>
-                {activeChallenge.title}
-              </Text>
-              <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary, marginTop: 5, lineHeight: 19 }} numberOfLines={2}>
-                Wirkt auf {PILLAR_META[activeChallenge.pillar].label} · weiter im Community-Tab verfolgen
-              </Text>
-            </Pressable>
+            <View style={s.miniGrid}>
+              {showRehab ? (
+                <DiscoveryCard
+                  icon="shield"
+                  eyebrow="REHA-COACH"
+                  title={rehabSnap!.headline}
+                  sub={rehabSnap!.rationale}
+                  onPress={() => navigate("/rehab" as any)}
+                  c={c}
+                  delay={(delay += 60) - 60}
+                  reduceMotion={reduceMotion}
+                />
+              ) : null}
+              {activeChallenge ? (
+                <DiscoveryCard
+                  icon="award"
+                  eyebrow="DEINE CHALLENGE"
+                  title={activeChallenge.title}
+                  sub={`Wirkt auf ${PILLAR_META[activeChallenge.pillar].label}`}
+                  onPress={() => navigate(`/challenge/${activeChallenge.id}` as any)}
+                  c={c}
+                  delay={(delay += 60) - 60}
+                  reduceMotion={reduceMotion}
+                />
+              ) : null}
+              <DiscoveryCard
+                icon="users"
+                eyebrow="CONNECT"
+                title="Deine Gesundheits-Community"
+                sub="Teile Fortschritte, folge verifizierten Creatorn — privat"
+                onPress={() => navigate("/connect" as any)}
+                c={c}
+                delay={(delay += 60) - 60}
+                reduceMotion={reduceMotion}
+              />
+            </View>
           );
         })()}
-
-        {/* ── Connect Card — pushed community layer (not a bottom tab) ── */}
-        <Pressable
-          onPress={() => navigate("/connect" as any)}
-          onPressIn={tapFeedback}
-          accessibilityRole="button"
-          accessibilityLabel="Connect öffnen"
-          style={({ pressed }) => [s.card, { backgroundColor: c.surface, borderColor: c.border }, pressed && { opacity: 0.8 }]}
-        >
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 10 }}>
-            <Feather name="users" size={14} color={c.secondary} />
-            <Text style={[s.cardEyebrow, { color: c.tertiary }]}>CONNECT</Text>
-            <View style={{ flex: 1 }} />
-            <Feather name="chevron-right" size={13} color={c.tertiary} />
-          </View>
-          <Text style={{ fontFamily: "Inter_700Bold", fontSize: 15.5, color: c.ink, letterSpacing: -0.2 }}>
-            Deine Gesundheits-Community
-          </Text>
-          <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: c.secondary, marginTop: 5, lineHeight: 19 }} numberOfLines={2}>
-            Teile Fortschritte mit Freunden, folge verifizierten Creatorn — privat und ohne öffentliche Zahlen.
-          </Text>
-        </Pressable>
 
         {/* ── Coach Card (with reward points mini-line) ── */}
         <Pressable
@@ -1112,7 +1216,7 @@ export default function HomeScreen() {
           ]}
         >
           <View style={s.coachAvatar}>
-            <Feather name="message-circle" size={18} color={c.ink} />
+            <Feather name="message-circle" size={16} color={c.ink} />
           </View>
           <View style={{ flex: 1 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 2, flexWrap: "wrap" }}>
@@ -1128,7 +1232,7 @@ export default function HomeScreen() {
                 <Feather name="chevron-down" size={9} color="rgba(255,255,255,0.5)" />
               </Pressable>
             </View>
-            <Text style={s.coachSub} numberOfLines={2}>
+            <Text style={s.coachSub} numberOfLines={1}>
               {limitingPillar
                 ? `Warum limitiert ${PILLAR_META[limitingPillar].label} meinen Score heute?`
                 : "Was soll ich heute als Erstes tun?"}
@@ -1267,136 +1371,6 @@ export default function HomeScreen() {
   );
 }
 
-// ─── Rehab quick-log components (inline in Today card) ────────────────────────
-
-type RehabLogEntry = { pain: number; swelling: number; mobility: number; symmetry: number; reps: number };
-
-function StepperCell({
-  label,
-  value,
-  min,
-  max,
-  step,
-  onChange,
-  c,
-}: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  step: number;
-  onChange: (v: number) => void;
-  c: ReturnType<typeof useColors>;
-}) {
-  return (
-    <View style={{ flex: 1, backgroundColor: c.surfaceSunken, borderRadius: 10, padding: 8, alignItems: "center" }}>
-      <Text style={{ fontFamily: "Inter_500Medium", fontSize: 10, color: c.tertiary, letterSpacing: 0.3, textTransform: "uppercase" }}>
-        {label}
-      </Text>
-      <Text style={{ fontFamily: "Inter_700Bold", fontSize: 18, color: c.ink, marginVertical: 4, fontVariant: ["tabular-nums"] as any }}>
-        {value}
-      </Text>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
-        <Pressable
-          onPress={() => onChange(Math.max(min, value - step))}
-          accessibilityRole="button"
-          accessibilityLabel={`${label} verringern`}
-          hitSlop={8}
-          style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
-        >
-          <Feather name="minus" size={16} color={c.secondary} />
-        </Pressable>
-        <Pressable
-          onPress={() => onChange(Math.min(max, value + step))}
-          accessibilityRole="button"
-          accessibilityLabel={`${label} erhöhen`}
-          hitSlop={8}
-          style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
-        >
-          <Feather name="plus" size={16} color={c.secondary} />
-        </Pressable>
-      </View>
-    </View>
-  );
-}
-
-function RehabQuickLogRow({
-  todayISO,
-  rehabEntries,
-  onLog,
-  c,
-  onNavigateDetail,
-}: {
-  todayISO: string;
-  rehabEntries: Array<{ id: string; date: string; pain: number; mobility: number; symmetry: number; reps?: number }>;
-  onLog: (e: RehabLogEntry) => void;
-  c: ReturnType<typeof useColors>;
-  onNavigateDetail: () => void;
-}) {
-  const todayEntry = rehabEntries.find((e) => e.date === todayISO) ?? null;
-  const [pain, setPain] = useState(() => todayEntry?.pain ?? 3);
-  const [mobility, setMobility] = useState(() => todayEntry?.mobility ?? 70);
-  const [reps, setReps] = useState(() => todayEntry?.reps ?? 10);
-  const [submitted, setSubmitted] = useState(false);
-
-  const alreadyLogged = !!todayEntry;
-  const showSummary = alreadyLogged || submitted;
-
-  const handleSubmit = () => {
-    onLog({ pain, swelling: pain >= 3 ? 1 : 0, mobility, symmetry: todayEntry?.symmetry ?? 65, reps });
-    setSubmitted(true);
-  };
-
-  if (showSummary) {
-    const displayEntry = submitted ? { pain, mobility, reps } : { pain: todayEntry!.pain, mobility: todayEntry!.mobility, reps: todayEntry!.reps ?? 0 };
-    return (
-      <View style={{ marginTop: 12, flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-        <Feather name="check-circle" size={13} color={c.secondary} />
-        <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12.5, color: c.secondary, flex: 1 }}>
-          Schmerz {displayEntry.pain} · ROM {displayEntry.mobility}% · {displayEntry.reps} Wdh.
-        </Text>
-        <Pressable
-          onPress={onNavigateDetail}
-          accessibilityRole="button"
-          accessibilityLabel="Werte aktualisieren"
-          style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
-        >
-          <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12.5, color: c.tertiary }}>Aktualisieren →</Text>
-        </Pressable>
-      </View>
-    );
-  }
-
-  return (
-    <View style={{ marginTop: 12 }}>
-      <View style={{ flexDirection: "row", gap: 8 }}>
-        <StepperCell label="Schmerz" value={pain} min={0} max={10} step={1} onChange={setPain} c={c} />
-        <StepperCell label="ROM %" value={mobility} min={0} max={100} step={5} onChange={setMobility} c={c} />
-        <StepperCell label="Wdh." value={reps} min={0} max={50} step={5} onChange={setReps} c={c} />
-      </View>
-      <Pressable
-        onPress={handleSubmit}
-        accessibilityRole="button"
-        accessibilityLabel="Reha-Werte speichern"
-        style={({ pressed }) => ({
-          marginTop: 10,
-          backgroundColor: c.ink,
-          borderRadius: 10,
-          paddingVertical: 10,
-          alignItems: "center",
-          opacity: pressed ? 0.8 : 1,
-        })}
-      >
-        <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13.5, color: "#fff" }}>
-          Werte speichern
-        </Text>
-      </Pressable>
-    </View>
-  );
-}
-
-// ─── End rehab quick-log components ───────────────────────────────────────────
-
 const s = StyleSheet.create({
   header: {
     flexDirection: "row",
@@ -1422,8 +1396,8 @@ const s = StyleSheet.create({
     fontFamily: "Inter_700Bold",
     fontSize: 24,
     letterSpacing: -0.5,
-    marginTop: 16,
-    marginBottom: 12,
+    marginTop: 12,
+    marginBottom: 10,
   },
 
   scoreTopRow: {
@@ -1607,6 +1581,117 @@ const s = StyleSheet.create({
     fontFamily: "Inter_600SemiBold",
     fontSize: 12,
   },
+  progressRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    minWidth: 84,
+  },
+  progressTrack: {
+    flex: 1,
+    height: 4,
+    borderRadius: 2,
+    overflow: "hidden",
+  },
+  progressFill: {
+    height: 4,
+    borderRadius: 2,
+  },
+  progressCount: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 11.5,
+    fontVariant: ["tabular-nums"] as any,
+  },
+
+  focusCard: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 22,
+    padding: 20,
+    marginTop: 14,
+    overflow: "hidden",
+    shadowColor: "#000",
+    shadowOpacity: 0.05,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 2,
+  },
+  focusWatermark: {
+    position: "absolute",
+    right: -22,
+    top: -22,
+    opacity: 0.9,
+  },
+  focusTitle: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 19,
+    letterSpacing: -0.4,
+    marginTop: 8,
+    maxWidth: "88%",
+  },
+  focusReason: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 13.5,
+    lineHeight: 20,
+    marginTop: 6,
+    maxWidth: "90%",
+  },
+  focusBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: 8,
+    marginTop: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 11,
+    borderRadius: 14,
+  },
+  focusBtnTxt: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 13.5,
+    color: "#fff",
+  },
+
+  miniGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 12,
+    marginTop: 14,
+  },
+  miniCard: {
+    width: "47%",
+    flexGrow: 1,
+  },
+  miniCardInner: {
+    minHeight: 128,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 18,
+    padding: 14,
+  },
+  miniCardIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 10,
+  },
+  miniCardEyebrow: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 10,
+    letterSpacing: 1,
+  },
+  miniCardHeadline: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 14.5,
+    letterSpacing: -0.2,
+    marginTop: 4,
+  },
+  miniCardSub: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 12,
+    lineHeight: 16.5,
+    marginTop: 4,
+  },
   planItemRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -1704,15 +1789,16 @@ const s = StyleSheet.create({
   coachCard: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 14,
-    borderRadius: 20,
-    padding: 16,
-    marginTop: 16,
+    gap: 12,
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginTop: 14,
   },
   coachAvatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     backgroundColor: "#fff",
     alignItems: "center",
     justifyContent: "center",
