@@ -55,7 +55,7 @@
 - [pendingProviderSwitch lifecycle](provider-switch-flag.md) — migration-gap flag must always have an exit path; lazy TTL expiry in GET /connections (keyed on updatedAt = disconnect time) prevents eternal »SYNC LÄUFT«.
 - [Expo web e2e login path](expo-web-e2e-login.md) — demo button is a dead end without EXPO_PUBLIC_DEMO_* (guard is isSignedIn only); e2e must use testClerkAuth programmatic login + click through onboarding.
 - [Authed API-level E2E via Clerk backend API](clerk-api-e2e-verification.md) — mint real Clerk session tokens for curl E2E when the browser tester is flaky; consent rows seed only on first GET /api/consents.
-- [E2E runTest sizing & budget](e2e-runtest-sizing.md) — never parallel runTest; ≤7-step plans (600s notebook cap); ~10-iteration budget; "blank page" fails are usually load timeouts, verify via screenshot first.
+- [E2E runTest sizing & budget](e2e-runtest-sizing.md) — never parallel runTest; ≤7-step plans (600s notebook cap); ~10-iteration budget; "blank page" fails are usually load timeouts; how to detect+handle a full runTest infra outage.
 - [Stale composite-lib typecheck](stale-composite-lib-typecheck.md) — leaf artifacts type-check referenced composite libs against dist/*.d.ts, not source; run `pnpm run typecheck:libs` before "fixing" a field that's already in source.
 - [Persist blob key omission](persist-blob-key-omission.md) — persisted state needs data-literal + deps + hydrate rule; a key missing from the persist literal silently drops user data on any unrelated persist.
 - [Roter Faden navigation layer](roter-faden-navigation.md) — ScoreConnectionBadge + CoreNavBar placement convention for the cross-app connective navigation layer; keeps linking decoupled from score/pillar engines.

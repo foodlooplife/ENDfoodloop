@@ -28,7 +28,7 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 
-const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
+const API = import.meta.env.VITE_API_BASE_URL ?? "";
 
 const TOPIC_CLUSTERS = [
   { id: "sleep_quality", label: "Schlafqualität" },
@@ -90,7 +90,7 @@ export default function ArticlesPage() {
   const loadArticles = useCallback(async () => {
     try {
       const token = await getToken();
-      const res = await fetch(`${basePath}/api/admin/articles`, {
+      const res = await fetch(`${API}/api/admin/articles`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -106,7 +106,7 @@ export default function ArticlesPage() {
   const loadSettings = useCallback(async () => {
     try {
       const token = await getToken();
-      const res = await fetch(`${basePath}/api/admin/article-settings`, {
+      const res = await fetch(`${API}/api/admin/article-settings`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
@@ -130,7 +130,7 @@ export default function ArticlesPage() {
     setError(null);
     try {
       const token = await getToken();
-      const res = await fetch(`${basePath}/api/admin/generate-article`, {
+      const res = await fetch(`${API}/api/admin/generate-article`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -151,7 +151,7 @@ export default function ArticlesPage() {
   async function handleReject(id: string) {
     try {
       const token = await getToken();
-      await fetch(`${basePath}/api/admin/articles/${id}`, {
+      await fetch(`${API}/api/admin/articles/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ status: "rejected" }),
@@ -165,7 +165,7 @@ export default function ArticlesPage() {
   async function handlePublish(id: string) {
     try {
       const token = await getToken();
-      await fetch(`${basePath}/api/admin/articles/${id}`, {
+      await fetch(`${API}/api/admin/articles/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ status: "published" }),
@@ -189,7 +189,7 @@ export default function ArticlesPage() {
       const body: Record<string, string> = {};
       if (editTitle) body.title = editTitle;
       if (editBody) body.body = editBody;
-      await fetch(`${basePath}/api/admin/articles/${id}`, {
+      await fetch(`${API}/api/admin/articles/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify(body),
@@ -207,7 +207,7 @@ export default function ArticlesPage() {
     setSavingSettings(true);
     try {
       const token = await getToken();
-      await fetch(`${basePath}/api/admin/article-settings`, {
+      await fetch(`${API}/api/admin/article-settings`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify(settings),

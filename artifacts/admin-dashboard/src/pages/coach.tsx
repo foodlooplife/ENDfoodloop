@@ -12,7 +12,7 @@ interface CoachConfig {
   isDefault: boolean;
 }
 
-const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
+const API = import.meta.env.VITE_API_BASE_URL ?? "";
 
 export default function CoachPage() {
   const { getToken } = useAuth();
@@ -29,7 +29,7 @@ export default function CoachPage() {
     async function load() {
       try {
         const token = await getToken();
-        const res = await fetch(`${basePath}/api/admin/coach-config`, {
+        const res = await fetch(`${API}/api/admin/coach-config`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -55,7 +55,7 @@ export default function CoachPage() {
     setSaved(false);
     try {
       const token = await getToken();
-      const res = await fetch(`${basePath}/api/admin/coach-config`, {
+      const res = await fetch(`${API}/api/admin/coach-config`, {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",

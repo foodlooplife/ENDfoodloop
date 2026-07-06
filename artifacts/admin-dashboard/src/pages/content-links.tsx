@@ -14,7 +14,7 @@ import { Link2, Trash2, PlusCircle, RefreshCw, AlertTriangle, CheckCircle } from
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
-const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
+const API = import.meta.env.VITE_API_BASE_URL ?? "";
 
 interface ContentLink {
   id: string;
@@ -68,9 +68,9 @@ export default function ContentLinksPage() {
     const token = await getToken();
     const headers = { Authorization: `Bearer ${token ?? ""}` };
     const [linksRes, articlesRes, productsRes] = await Promise.all([
-      fetch(`${basePath}/api/admin/content-links`, { headers }),
-      fetch(`${basePath}/api/admin/articles?limit=200`, { headers }),
-      fetch(`${basePath}/api/admin/shop/products?limit=200`, { headers }),
+      fetch(`${API}/api/admin/content-links`, { headers }),
+      fetch(`${API}/api/admin/articles?limit=200`, { headers }),
+      fetch(`${API}/api/admin/shop/products?limit=200`, { headers }),
     ]);
     if (linksRes.ok) setLinks(await linksRes.json());
     if (articlesRes.ok) {
@@ -92,7 +92,7 @@ export default function ContentLinksPage() {
     setMsg(null);
     try {
       const token = await getToken();
-      const res = await fetch(`${basePath}/api/admin/content-links`, {
+      const res = await fetch(`${API}/api/admin/content-links`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token ?? ""}` },
         body: JSON.stringify({ articleId: newArticleId, productId: newProductId, relationType: newRelationType }),
@@ -115,7 +115,7 @@ export default function ContentLinksPage() {
 
   const deleteLink = async (id: string) => {
     const token = await getToken();
-    const res = await fetch(`${basePath}/api/admin/content-links/${id}`, {
+    const res = await fetch(`${API}/api/admin/content-links/${id}`, {
       method: "DELETE",
       headers: { Authorization: `Bearer ${token ?? ""}` },
     });
@@ -127,7 +127,7 @@ export default function ContentLinksPage() {
     setMsg(null);
     try {
       const token = await getToken();
-      const res = await fetch(`${basePath}/api/admin/content-links/backfill`, {
+      const res = await fetch(`${API}/api/admin/content-links/backfill`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token ?? ""}` },
       });

@@ -618,6 +618,40 @@ export const MIGRATIONS: Array<{ id: string; sql: string }> = [
         ON "community_reports" ("reviewed_at");
     `,
   },
+  {
+    id: "0030_partner_applications_profile_display_columns",
+    sql: `
+      -- Public partner-profile display fields (logo, photos, bio, services,
+      -- availability) were present in the Drizzle schema and incorrectly
+      -- grandfathered into the migrations-sync baseline instead of getting
+      -- a real migration, which crashed GET /api/admin/overview with
+      -- "column ... does not exist" once it started selecting the full
+      -- partner_applications row.
+      ALTER TABLE "partner_applications"
+        ADD COLUMN IF NOT EXISTS "profile_logo_url"    TEXT,
+        ADD COLUMN IF NOT EXISTS "profile_photo_urls"  TEXT NOT NULL DEFAULT '[]',
+        ADD COLUMN IF NOT EXISTS "profile_public_bio"  TEXT,
+        ADD COLUMN IF NOT EXISTS "profile_services"     TEXT NOT NULL DEFAULT '[]',
+        ADD COLUMN IF NOT EXISTS "profile_availability" TEXT NOT NULL DEFAULT '[]';
+    `,
+  },
+  {
+    id: "0031_coach_config",
+    sql: `
+      -- Admin-editable Coach configuration (system prompt + safety keywords).
+      -- Was present in the Drizzle schema and incorrectly grandfathered into
+      -- the migrations-sync baseline instead of getting a real migration,
+      -- which crashed GET /api/admin/coach-config with
+      -- "relation coach_config does not exist" (42P01).
+      CREATE TABLE IF NOT EXISTS "coach_config" (
+        "key"            TEXT PRIMARY KEY DEFAULT 'default',
+        "system_prompt"  TEXT,
+        "safety_keywords" TEXT,
+        "updated_by"     UUID REFERENCES "users"("id") ON DELETE SET NULL,
+        "updated_at"     TIMESTAMPTZ NOT NULL DEFAULT now()
+      );
+    `,
+  },
 ];
 
 const BOOTSTRAP_SQL = `

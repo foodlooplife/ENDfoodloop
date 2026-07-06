@@ -1,9 +1,14 @@
-import { useAuth, useUser } from "@clerk/react";
+import { useAuth } from "@clerk/react";
 import { Switch, Route } from "wouter";
 import { AdminLayout } from "@/components/layout";
 import { Lock, Loader2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { useGetAdminOverview, getGetAdminOverviewQueryKey } from "@workspace/api-client-react";
+import {
+  useGetAdminOverview,
+  getGetAdminOverviewQueryKey,
+  useGetMe,
+  getGetMeQueryKey,
+} from "@workspace/api-client-react";
 
 import OverviewPage from "@/pages/overview";
 import UsersPage from "@/pages/users";
@@ -94,9 +99,11 @@ function AdminRouter() {
 
 export default function AdminPage() {
   const { isLoaded, isSignedIn } = useAuth();
-  const { user } = useUser();
+  const { data: me, isLoading: meLoading } = useGetMe({
+    query: { queryKey: getGetMeQueryKey(), enabled: !!isSignedIn },
+  });
 
-  if (!isLoaded) {
+  if (!isLoaded || (isSignedIn && meLoading)) {
     return (
       <div className="flex min-h-[100dvh] items-center justify-center">
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -108,8 +115,7 @@ export default function AdminPage() {
     return <AccessDenied reason="signed-out" />;
   }
 
-  const isAdmin = (user?.publicMetadata as { role?: string })?.role === "admin";
-  if (!isAdmin) {
+  if (me?.role !== "admin") {
     return <AccessDenied reason="not-admin" />;
   }
 
