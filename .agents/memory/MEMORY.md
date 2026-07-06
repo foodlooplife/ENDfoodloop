@@ -89,3 +89,4 @@
 - [Generated API client staleness](openapi-codegen-staleness.md) — route/schema/component can already be correct while lib/api-client-react's generated types lag; check the generated file before assuming a feature is unimplemented.
 - [Breathwork phase haptics/audio cues](breathwork-phase-cues.md) — sensory cues (haptic/spoken) must live in a separate effect from the reduced-motion-gated animation effect, never inside it.
 - [Admin overview response/field-name drift](admin-overview-field-drift.md) — admin-dashboard pages hand-typed nested response shapes that no longer matched the flat orval-generated AdminOverviewResponse; silently rendered 0s everywhere.
+- [Reduced Motion is a load-time snapshot](reduced-motion-reanimated-web.md) — useReducedMotion() caches the OS/browser preference once at JS module load (not reactive); verify via fresh-load e2e or code review, not mid-session toggling.
