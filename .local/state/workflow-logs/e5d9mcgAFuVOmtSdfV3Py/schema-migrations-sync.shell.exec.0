@@ -1,0 +1,9 @@
+[32m✔ every Drizzle schema column has a corresponding migration (or is a documented pre-existing exception) [90m(24.495922ms)[39m[39m
+[34mℹ tests 1[39m
+[34mℹ suites 0[39m
+[34mℹ pass 1[39m
+[34mℹ fail 0[39m
+[34mℹ cancelled 0[39m
+[34mℹ skipped 0[39m
+[34mℹ todo 0[39m
+[34mℹ duration_ms 8079.589062[39m

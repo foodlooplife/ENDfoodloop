@@ -1,0 +1,8 @@
+
+> @workspace/health-coach@0.0.0 pretypecheck /home/runner/workspace/artifacts/health-coach
+> tsc --build --force ../../lib/api-client-react
+
+
+> @workspace/health-coach@0.0.0 typecheck /home/runner/workspace/artifacts/health-coach
+> tsc -p tsconfig.json --noEmit
+

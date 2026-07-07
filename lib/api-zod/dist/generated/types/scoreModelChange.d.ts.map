@@ -1,0 +1,1 @@
+{"version":3,"file":"scoreModelChange.d.ts","sourceRoot":"","sources":["../../../src/generated/types/scoreModelChange.ts"],"names":[],"mappings":"AAAA;;;;;;GAMG;AACH,OAAO,KAAK,EAAE,iCAAiC,EAAE,MAAM,qCAAqC,CAAC;AAE7F,MAAM,WAAW,gBAAgB;IAC/B,OAAO,EAAE,OAAO,CAAC;IACjB,aAAa,CAAC,EAAE,IAAI,GAAG,IAAI,CAAC;IAC5B,aAAa,EAAE,iCAAiC,EAAE,CAAC;CACpD"}

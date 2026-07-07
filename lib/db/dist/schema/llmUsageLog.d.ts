@@ -1,0 +1,145 @@
+import { z } from "zod/v4";
+export declare const LLM_CALL_TYPES: readonly ["coach_message", "daily_plan", "photo_analyze", "check_in", "weekly_review"];
+export type LlmCallType = (typeof LLM_CALL_TYPES)[number];
+export declare const LLM_COST_EUR: Record<LlmCallType, number>;
+export declare const llmUsageLogTable: import("drizzle-orm/pg-core").PgTableWithColumns<{
+    name: "llm_usage_log";
+    schema: undefined;
+    columns: {
+        id: import("drizzle-orm/pg-core").PgColumn<{
+            name: "id";
+            tableName: "llm_usage_log";
+            dataType: "string";
+            columnType: "PgUUID";
+            data: string;
+            driverParam: string;
+            notNull: true;
+            hasDefault: true;
+            isPrimaryKey: true;
+            isAutoincrement: false;
+            hasRuntimeDefault: false;
+            enumValues: undefined;
+            baseColumn: never;
+            identity: undefined;
+            generated: undefined;
+        }, {}, {}>;
+        userId: import("drizzle-orm/pg-core").PgColumn<{
+            name: "user_id";
+            tableName: "llm_usage_log";
+            dataType: "string";
+            columnType: "PgUUID";
+            data: string;
+            driverParam: string;
+            notNull: false;
+            hasDefault: false;
+            isPrimaryKey: false;
+            isAutoincrement: false;
+            hasRuntimeDefault: false;
+            enumValues: undefined;
+            baseColumn: never;
+            identity: undefined;
+            generated: undefined;
+        }, {}, {}>;
+        callType: import("drizzle-orm/pg-core").PgColumn<{
+            name: "call_type";
+            tableName: "llm_usage_log";
+            dataType: "string";
+            columnType: "PgText";
+            data: "coach_message" | "daily_plan" | "photo_analyze" | "check_in" | "weekly_review";
+            driverParam: string;
+            notNull: true;
+            hasDefault: false;
+            isPrimaryKey: false;
+            isAutoincrement: false;
+            hasRuntimeDefault: false;
+            enumValues: [string, ...string[]];
+            baseColumn: never;
+            identity: undefined;
+            generated: undefined;
+        }, {}, {
+            $type: "coach_message" | "daily_plan" | "photo_analyze" | "check_in" | "weekly_review";
+        }>;
+        tokensIn: import("drizzle-orm/pg-core").PgColumn<{
+            name: "tokens_in";
+            tableName: "llm_usage_log";
+            dataType: "number";
+            columnType: "PgInteger";
+            data: number;
+            driverParam: string | number;
+            notNull: true;
+            hasDefault: true;
+            isPrimaryKey: false;
+            isAutoincrement: false;
+            hasRuntimeDefault: false;
+            enumValues: undefined;
+            baseColumn: never;
+            identity: undefined;
+            generated: undefined;
+        }, {}, {}>;
+        tokensOut: import("drizzle-orm/pg-core").PgColumn<{
+            name: "tokens_out";
+            tableName: "llm_usage_log";
+            dataType: "number";
+            columnType: "PgInteger";
+            data: number;
+            driverParam: string | number;
+            notNull: true;
+            hasDefault: true;
+            isPrimaryKey: false;
+            isAutoincrement: false;
+            hasRuntimeDefault: false;
+            enumValues: undefined;
+            baseColumn: never;
+            identity: undefined;
+            generated: undefined;
+        }, {}, {}>;
+        costEur: import("drizzle-orm/pg-core").PgColumn<{
+            name: "cost_eur";
+            tableName: "llm_usage_log";
+            dataType: "number";
+            columnType: "PgReal";
+            data: number;
+            driverParam: string | number;
+            notNull: true;
+            hasDefault: true;
+            isPrimaryKey: false;
+            isAutoincrement: false;
+            hasRuntimeDefault: false;
+            enumValues: undefined;
+            baseColumn: never;
+            identity: undefined;
+            generated: undefined;
+        }, {}, {}>;
+        createdAt: import("drizzle-orm/pg-core").PgColumn<{
+            name: "created_at";
+            tableName: "llm_usage_log";
+            dataType: "date";
+            columnType: "PgTimestamp";
+            data: Date;
+            driverParam: string;
+            notNull: true;
+            hasDefault: true;
+            isPrimaryKey: false;
+            isAutoincrement: false;
+            hasRuntimeDefault: false;
+            enumValues: undefined;
+            baseColumn: never;
+            identity: undefined;
+            generated: undefined;
+        }, {}, {}>;
+    };
+    dialect: "pg";
+}>;
+export declare const insertLlmUsageLogSchema: z.ZodObject<{
+    userId: z.ZodOptional<z.ZodNullable<z.ZodUUID>>;
+    callType: z.ZodString;
+    tokensIn: z.ZodOptional<z.ZodInt>;
+    tokensOut: z.ZodOptional<z.ZodInt>;
+    costEur: z.ZodOptional<z.ZodNumber>;
+}, {
+    out: {};
+    in: {};
+}>;
+export type InsertLlmUsageLog = z.infer<typeof insertLlmUsageLogSchema>;
+export type LlmUsageLog = typeof llmUsageLogTable.$inferSelect;
+//# sourceMappingURL=llmUsageLog.d.ts.map

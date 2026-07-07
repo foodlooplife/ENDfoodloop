@@ -1,0 +1,10 @@
+[?25l
+ RUN  v4.1.9 /home/runner/workspace/artifacts/api-server
+
+
+ Test Files  1 passed (1)
+      Tests  36 passed (36)
+   Start at  15:51:59
+   Duration  9.58s (transform 419ms, setup 0ms, import 3.11s, tests 5.53s, environment 0ms)
+
+[?25h

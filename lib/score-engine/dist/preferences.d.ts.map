@@ -1,0 +1,1 @@
+{"version":3,"file":"preferences.d.ts","sourceRoot":"","sources":["../src/preferences.ts"],"names":[],"mappings":"AAMA,OAAO,EACL,SAAS,EACT,wBAAwB,EACxB,iBAAiB,EAElB,MAAM,SAAS,CAAC;AAOjB;;;;;;;GAOG;AACH,wBAAgB,sBAAsB,CAAC,KAAK,EAAE;IAC5C,WAAW,CAAC,EAAE,SAAS,EAAE,CAAC;IAC1B,QAAQ,CAAC,EAAE,wBAAwB,CAAC;CACrC,GAAG,iBAAiB,CA0BpB"}

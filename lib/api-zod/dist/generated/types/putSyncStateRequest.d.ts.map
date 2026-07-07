@@ -1,0 +1,1 @@
+{"version":3,"file":"putSyncStateRequest.d.ts","sourceRoot":"","sources":["../../../src/generated/types/putSyncStateRequest.ts"],"names":[],"mappings":"AAAA;;;;;;GAMG;AACH,OAAO,KAAK,EAAE,0BAA0B,EAAE,MAAM,8BAA8B,CAAC;AAE/E;;GAEG;AACH,MAAM,WAAW,mBAAmB;IAClC,oDAAoD;IACpD,OAAO,EAAE,0BAA0B,CAAC;IACpC,iDAAiD;IACjD,eAAe,EAAE,IAAI,CAAC;CACvB"}

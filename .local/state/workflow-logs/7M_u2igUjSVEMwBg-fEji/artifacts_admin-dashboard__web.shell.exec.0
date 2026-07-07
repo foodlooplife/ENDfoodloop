@@ -1,0 +1,11 @@
+
+> @workspace/admin-dashboard@0.0.0 dev /home/runner/workspace/artifacts/admin-dashboard
+> vite --config vite.config.ts --host 0.0.0.0
+
+[replit-cartographer] Loaded @theme tokens from /home/runner/workspace/artifacts/admin-dashboard/src/index.css
+
+  [32m[1mVITE[22m v7.3.5[39m  [2mready in [0m[1m5837[22m[2m[0m ms[22m
+
+  [32m➜[39m  [1mLocal[22m:   [36mhttp://localhost:[1m22133[22m/admin-dashboard/[39m
+  [32m➜[39m  [1mNetwork[22m: [36mhttp://172.24.0.2:[1m22133[22m/admin-dashboard/[39m
+[2m[32m  ➜[39m[22m[2m  press [22m[1mh + enter[22m[2m to show help[22m

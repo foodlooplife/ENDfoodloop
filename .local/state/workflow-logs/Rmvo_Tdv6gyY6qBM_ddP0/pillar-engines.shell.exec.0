@@ -1,0 +1,108 @@
+[32m✔ seeded engines are deterministic for the same day [90m(5.410558ms)[39m[39m
+[32m✔ the per-day seed changes the seeded output across different dates [90m(0.401464ms)[39m[39m
+[32m✔ loadStatus counts today exactly once in acute/chronic windows [90m(0.140597ms)[39m[39m
+[32m✔ loadStatus acute/chronic match the documented today-inclusive windows [90m(0.312845ms)[39m[39m
+[32m✔ sleepRootCause reads the real prior day (hist[len-2]), not today [90m(0.289486ms)[39m[39m
+[32m✔ sleepRootCause falls back to today when there is no prior day [90m(0.137725ms)[39m[39m
+[32m✔ hrvFingerprint baseline excludes today [90m(0.250022ms)[39m[39m
+[32m✔ engines stay finite on an empty history [90m(0.410697ms)[39m[39m
+[32m✔ engines stay finite on a single-day history [90m(0.476787ms)[39m[39m
+[32m✔ macroSplit handles zero calories without dividing by zero [90m(0.39923ms)[39m[39m
+[32m✔ day-only engines stay finite across extreme inputs [90m(2.312488ms)[39m[39m
+[32m✔ biohackingLibrary recommends exactly one protocol [90m(0.23174ms)[39m[39m
+[32m✔ mentalTracking + energyLevel are deterministic and bounded [90m(0.421815ms)[39m[39m
+[32m✔ mentalTracking is robust on a minimal history [90m(0.081914ms)[39m[39m
+[32m✔ mentalNextAction prioritizes high stress, then low recovery [90m(0.201135ms)[39m[39m
+[32m✔ breathDurationPresets map minutes to whole cycles [90m(0.124928ms)[39m[39m
+[32m✔ recover coach engines are deterministic for the same input [90m(0.580102ms)[39m[39m
+[32m✔ recoveryReadiness sleep-debt counts the last 7 nights inclusive [90m(0.132719ms)[39m[39m
+[32m✔ recoveryReadiness resting-HR baseline excludes today [90m(0.086979ms)[39m[39m
+[32m✔ recover coach engines stay finite on empty and single-day history [90m(0.149776ms)[39m[39m
+[32m✔ protocolEffectEstimate is deterministic and finite [90m(0.13843ms)[39m[39m
+[32m✔ buildTravelPlan is deterministic for the same input [90m(19.21224ms)[39m[39m
+[32m✔ east travel is phase-advance (earlier bedtime) and adapts ~1 day per tz [90m(2.516001ms)[39m[39m
+[32m✔ west travel is phase-delay (later bedtime) and adapts faster than east [90m(0.294138ms)[39m[39m
+[32m✔ offset 0 means no jetlag and no shift [90m(0.220536ms)[39m[39m
+[32m✔ buildTravelPlan stays finite on a minimal history [90m(0.281182ms)[39m[39m
+[32m✔ metabolismFingerprint needs at least 14 weight-logged days [90m(0.902511ms)[39m[39m
+[32m✔ metabolismFingerprint is deterministic and finite [90m(1.05275ms)[39m[39m
+[32m✔ a steady deficit yields TDEE above intake (energy balance) [90m(0.349258ms)[39m[39m
+[32m✔ weight stable → TDEE equals intake and trend is stable [90m(0.955964ms)[39m[39m
+[32m✔ goal drives the recommended intake direction [90m(0.49584ms)[39m[39m
+[32m✔ window is capped at 56 days even with a longer history [90m(0.783245ms)[39m[39m
+[32m✔ sparse/gapped weight logs use calendar-day deltas, not unit steps [90m(0.365106ms)[39m[39m
+[32m✔ training+recoverLow bookChip resolves to a real partner and session when a matched recover partner has sessions [90m(5.269869ms)[39m[39m
+[32m✔ feeling-worse bookChip resolves to a real partner and session when a matched recover partner has sessions [90m(0.313939ms)[39m[39m
+[32m✔ gutHealthDeepDive — no intakes, low fiber [90m(0.196555ms)[39m[39m
+[32m✔ gutHealthDeepDive — good fiber + fermented servings [90m(0.148479ms)[39m[39m
+[32m✔ gutHealthDeepDive — fiber capped at 120 % (≤ 36 g overflow) [90m(0.052394ms)[39m[39m
+[32m✔ gutHealthDeepDive — deterministic (same input → same output) [90m(0.061912ms)[39m[39m
+[32m✔ gutHealthDeepDive — filters intakes to fermented/prebiotic only [90m(0.074681ms)[39m[39m
+[32m✔ gutBrainInsight — insufficient data (< 14 days) [90m(0.288092ms)[39m[39m
+[32m✔ gutBrainInsight — sufficient data returns ok status [90m(0.378357ms)[39m[39m
+[32m✔ gutBrainInsight — deterministic (same history → same output) [90m(0.194435ms)[39m[39m
+[32m✔ gutBrainInsight — no NaN on constant fiber (zero variance) [90m(0.108825ms)[39m[39m
+[32m✔ gutBrainInsight — caps window at 56 days [90m(0.220783ms)[39m[39m
+[32m✔ GUT_RELEVANT_TAGS, FERMENTED_SOURCES, PREBIOTIC_SOURCES exports are well-formed [90m(0.101269ms)[39m[39m
+[32m✔ interventionsMatcher: deterministic — same input yields same output [90m(0.79264ms)[39m[39m
+[32m✔ interventionsMatcher: returns topN results ranked 1..N [90m(0.284752ms)[39m[39m
+[32m✔ interventionsMatcher: results are sorted by matchScore desc [90m(5.754858ms)[39m[39m
+[32m✔ interventionsMatcher: high-stress state favours breathwork protocols [90m(4.828321ms)[39m[39m
+[32m✔ interventionsMatcher: all reason strings are non-empty [90m(0.20924ms)[39m[39m
+[32m✔ interventionsMatcher: scores are 0-100 with no NaN [90m(0.237445ms)[39m[39m
+[32m✔ interventionsMatcher: empty history does not throw [90m(0.336479ms)[39m[39m
+[32m✔ moodCorrelation: insufficient when < 14 days [90m(0.288397ms)[39m[39m
+[32m✔ moodCorrelation: ok status with >= 14 days [90m(1.62537ms)[39m[39m
+[32m✔ moodCorrelation: deterministic for same history [90m(0.252556ms)[39m[39m
+[32m✔ moodCorrelation: factors sorted by strength desc [90m(0.112723ms)[39m[39m
+[32m✔ moodCorrelation: all factors have strength in 0-1 [90m(0.132781ms)[39m[39m
+[32m✔ moodCorrelation: topFactor matches first factor when factors exist [90m(0.337045ms)[39m[39m
+[32m✔ moodCorrelation: no NaN on minimal valid history [90m(0.103708ms)[39m[39m
+[32m✔ buildResilienzProgram: deterministic — same inputs yield same output [90m(0.777772ms)[39m[39m
+[32m✔ buildResilienzProgram: week 1, day 1 when start = today [90m(0.21352ms)[39m[39m
+[32m✔ buildResilienzProgram: correct phase mapping for all weeks [90m(1.947897ms)[39m[39m
+[32m✔ buildResilienzProgram: programComplete after 84 days [90m(0.751063ms)[39m[39m
+[32m✔ buildResilienzProgram: progressPct is 0-100 [90m(0.164469ms)[39m[39m
+[32m✔ buildResilienzProgram: no NaN in any field [90m(0.090067ms)[39m[39m
+[32m✔ buildResilienzProgram: streak counts consecutive breathworkDone days [90m(0.534489ms)[39m[39m
+[32m✔ buildResilienzProgram: HRV adaptation delta is numeric [90m(0.553919ms)[39m[39m
+[32m✔ buildResilienzProgram: score is unaffected (does not call computeScore) [90m(0.703437ms)[39m[39m
+[32m✔ customSupplementAdherence: empty stack returns null (fallback path) [90m(0.153774ms)[39m[39m
+[32m✔ customSupplementAdherence: adherence = taken/total from own stack [90m(0.161539ms)[39m[39m
+[32m✔ customSupplementAdherence: daily reset — yesterday's intakes never count [90m(0.054254ms)[39m[39m
+[32m✔ customSupplementAdherence: unknown labels and non-supplement kinds are ignored [90m(0.055815ms)[39m[39m
+[32m✔ customSupplementAdherence: result is always clamped to 0..1 [90m(0.043529ms)[39m[39m
+[32m✔ perSupplementAdherence: empty stack or empty history returns [] [90m(0.120558ms)[39m[39m
+[32m✔ perSupplementAdherence: per-item ratio over the window, sorted worst-first [90m(0.34577ms)[39m[39m
+[32m✔ perSupplementAdherence: addedAt excludes days before the supplement existed [90m(0.105683ms)[39m[39m
+[32m✔ perSupplementAdherence: renamed supplement counts old-label intakes via aliases [90m(0.104065ms)[39m[39m
+[32m✔ renameSupplementIntakes: today's matching intake follows the new name (checkmark survives) [90m(0.205808ms)[39m[39m
+[32m✔ renameSupplementIntakes: past days, other kinds and other labels stay untouched [90m(0.055587ms)[39m[39m
+[32m✔ renameSupplementIntakes: no match / no-op rename returns the same array reference [90m(0.040005ms)[39m[39m
+[32m✔ renameSupplementIntakes: idempotent — applying the rename twice changes nothing more [90m(0.032946ms)[39m[39m
+[32m✔ recordSupplementAlias: rename appends the old name [90m(0.068603ms)[39m[39m
+[32m✔ recordSupplementAlias: chained renames accumulate oldest-first, deduped [90m(0.046107ms)[39m[39m
+[32m✔ recordSupplementAlias: renaming back to a former name drops it from the aliases [90m(0.027879ms)[39m[39m
+[32m✔ recordSupplementAlias: no-op inputs leave the aliases unchanged [90m(0.039057ms)[39m[39m
+[32m✔ migrateSupplementStrings: deterministic ids, default 1 Kapsel [90m(0.187448ms)[39m[39m
+[32m✔ migrateSupplementStrings: trims, drops empties, handles undefined [90m(0.044982ms)[39m[39m
+[32m✔ microFoodSuggestions: every MICRO_DEFS nutrient yields 3-5 plausible suggestions [90m(0.970054ms)[39m[39m
+[32m✔ microFoodSuggestions: deterministic and sorted by coverage descending [90m(0.814882ms)[39m[39m
+[32m✔ microFoodSuggestions: unknown nutrient returns empty list, never throws [90m(0.072607ms)[39m[39m
+[32m✔ gutContributions: share percentages of all entries sum to ~100 % [90m(0.231544ms)[39m[39m
+[32m✔ gutContributions: fermented folds in 2 g, prebiotic 5 g per serving [90m(0.080675ms)[39m[39m
+[32m✔ gutContributions: sorted largest first, non-gut kinds filtered out [90m(0.607838ms)[39m[39m
+[32m✔ gutContributions: empty intake list yields empty contribution list [90m(0.055475ms)[39m[39m
+[32m✔ gutContributions: deterministic (same input → byte-identical output) [90m(0.05815ms)[39m[39m
+[32m✔ gutRecommendation: missing fermented source → ferment recommendation [90m(0.090344ms)[39m[39m
+[32m✔ gutRecommendation: fermented covered, prebiotic missing → prebiotic recommendation [90m(0.04784ms)[39m[39m
+[32m✔ gutRecommendation: both sources covered but fiber under 90 % → fiber recommendation [90m(0.046217ms)[39m[39m
+[32m✔ gutRecommendation: all three areas covered → positive default line [90m(0.051431ms)[39m[39m
+[34mℹ tests 100[39m
+[34mℹ suites 0[39m
+[34mℹ pass 100[39m
+[34mℹ fail 0[39m
+[34mℹ cancelled 0[39m
+[34mℹ skipped 0[39m
+[34mℹ todo 0[39m
+[34mℹ duration_ms 4556.11486[39m

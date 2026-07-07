@@ -1,0 +1,106 @@
+require File.join(File.dirname(`node --print "require.resolve('expo/package.json')"`), "scripts/autolinking")
+require File.join(File.dirname(`node --print "require.resolve('react-native/package.json')"`), "scripts/react_native_pods")
+
+require 'json'
+podfile_properties = JSON.parse(File.read(File.join(__dir__, 'Podfile.properties.json'))) rescue {}
+
+def ccache_enabled?(podfile_properties)
+  # Environment variable takes precedence
+  return ENV['USE_CCACHE'] == '1' if ENV['USE_CCACHE']
+  
+  # Fall back to Podfile properties
+  podfile_properties['apple.ccacheEnabled'] == 'true'
+end
+
+ENV['RCT_NEW_ARCH_ENABLED'] ||= '0' if podfile_properties['newArchEnabled'] == 'false'
+ENV['EX_DEV_CLIENT_NETWORK_INSPECTOR'] ||= podfile_properties['EX_DEV_CLIENT_NETWORK_INSPECTOR']
+ENV['RCT_USE_RN_DEP'] ||= '1' if podfile_properties['ios.buildReactNativeFromSource'] != 'true' && podfile_properties['newArchEnabled'] != 'false'
+ENV['RCT_USE_PREBUILT_RNCORE'] ||= '1' if podfile_properties['ios.buildReactNativeFromSource'] != 'true' && podfile_properties['newArchEnabled'] != 'false'
+platform :ios, podfile_properties['ios.deploymentTarget'] || '15.1'
+
+prepare_react_native_project!
+
+target 'FoodLoop' do
+  use_expo_modules!
+
+  if ENV['EXPO_USE_COMMUNITY_AUTOLINKING'] == '1'
+    config_command = ['node', '-e', "process.argv=['', '', 'config'];require('@react-native-community/cli').run()"];
+  else
+    config_command = [
+      'node',
+      '--no-warnings',
+      '--eval',
+      'require(\'expo/bin/autolinking\')',
+      'expo-modules-autolinking',
+      'react-native-config',
+      '--json',
+      '--platform',
+      'ios'
+    ]
+  end
+
+  config = use_native_modules!(config_command)
+
+  use_frameworks! :linkage => podfile_properties['ios.useFrameworks'].to_sym if podfile_properties['ios.useFrameworks']
+  use_frameworks! :linkage => ENV['USE_FRAMEWORKS'].to_sym if ENV['USE_FRAMEWORKS']
+
+  use_react_native!(
+    :path => config[:reactNativePath],
+    :hermes_enabled => podfile_properties['expo.jsEngine'] == nil || podfile_properties['expo.jsEngine'] == 'hermes',
+    # An absolute path to your application root.
+    :app_path => "#{Pod::Config.instance.installation_root}/..",
+    :privacy_file_aggregation_enabled => podfile_properties['apple.privacyManifestAggregationEnabled'] != 'false',
+  )
+
+  post_install do |installer|
+    react_native_post_install(
+      installer,
+      config[:reactNativePath],
+      :mac_catalyst_enabled => false,
+      :ccache_enabled => ccache_enabled?(podfile_properties),
+    )
+    # [withSpmNilFix-C] Direct SPM fix for ClerkExpo (RN 0.81 + Clerk iOS SDK)
+    begin
+      pkg_class = Xcodeproj::Project::Object::XCRemoteSwiftPackageReference
+      ref_class = Xcodeproj::Project::Object::XCSwiftPackageProductDependency
+      clerk_target = installer.pods_project.targets.find { |t| t.name == 'ClerkExpo' }
+      puts "[SpmFix] ClerkExpo target: #{clerk_target ? clerk_target.name : 'NOT FOUND'}"
+      if clerk_target
+        proj = installer.pods_project
+        clerk_url = 'https://github.com/clerk/clerk-ios.git'
+        # Remove ALL stale ClerkKit/ClerkKitUI product deps (dangling + duplicates)
+        clerk_target.package_product_dependencies.delete_if { |r|
+          r.class == ref_class && ['ClerkKit', 'ClerkKitUI'].include?(r.product_name)
+        }
+        # Ensure the package reference exists with string-keyed requirement
+        pkg = proj.root_object.package_references.find { |r| r.class == pkg_class && r.repositoryURL == clerk_url }
+        if pkg.nil?
+          pkg = proj.new(pkg_class)
+          pkg.repositoryURL = clerk_url
+          pkg.requirement = { 'kind' => 'exactVersion', 'version' => '1.2.6' }
+          proj.root_object.package_references << pkg
+          puts "[SpmFix] Added clerk-ios package reference"
+        else
+          # Rewrite requirement with string keys to fix symbol-key serialisation
+          pkg.requirement = { 'kind' => 'exactVersion', 'version' => '1.2.6' }
+          puts "[SpmFix] Updated clerk-ios requirement keys"
+        end
+        # Add fresh product deps
+        ['ClerkKit', 'ClerkKitUI'].each do |prod|
+          ref = proj.new(ref_class)
+          ref.package = pkg
+          ref.product_name = prod
+          clerk_target.package_product_dependencies << ref
+          puts "[SpmFix] Linked #{prod} to ClerkExpo"
+        end
+        # SWIFT_INCLUDE_PATHS so the compiler finds ClerkKit.swiftmodule
+        clerk_target.build_configurations.each do |c|
+          c.build_settings['SWIFT_INCLUDE_PATHS'] = '$(inherited) ${SYMROOT}/${CONFIGURATION}${EFFECTIVE_PLATFORM_NAME}/ $(BUILT_PRODUCTS_DIR)'
+        end
+        puts "[SpmFix] ClerkExpo fix applied"
+      end
+    rescue => e
+      puts "[SpmFix] ERROR: #{e.message}"
+    end
+  end
+end

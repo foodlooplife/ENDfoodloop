@@ -1,0 +1,42 @@
+Object.defineProperty(exports, Symbol.toStringTag, { value: 'Module' });
+let react = require("react");
+let src_utils_native_module = require("../utils/native-module");
+
+//#region src/hooks/useNativeClientEvents.ts
+const nativeClientChangedEvent = "clerkNativeClientChanged";
+function getNativeClientEventEmitter() {
+	if (src_utils_native_module.ClerkExpoModule && typeof src_utils_native_module.ClerkExpoModule.addListener === "function") return src_utils_native_module.ClerkExpoModule;
+	return null;
+}
+function isNativeClientSnapshot(snapshot) {
+	return typeof snapshot?.changed?.client === "boolean" && typeof snapshot.changed.deviceToken === "boolean" && (typeof snapshot.deviceToken === "string" || snapshot.deviceToken === null);
+}
+/**
+* Listens for native client events that should sync JS client state.
+*/
+function useNativeClientEvents() {
+	const [nativeClientEvent, setNativeClientEvent] = (0, react.useState)(null);
+	(0, react.useEffect)(() => {
+		if (!src_utils_native_module.isNativeSupported || !src_utils_native_module.ClerkExpoModule) return;
+		let subscription = null;
+		try {
+			const eventEmitter = getNativeClientEventEmitter();
+			if (!eventEmitter) return;
+			subscription = eventEmitter.addListener(nativeClientChangedEvent, (snapshot) => {
+				if (!isNativeClientSnapshot(snapshot)) return;
+				setNativeClientEvent({
+					issuedAt: Date.now(),
+					...snapshot
+				});
+			});
+		} catch (error) {}
+		return () => {
+			subscription?.remove();
+		};
+	}, []);
+	return { nativeClientEvent };
+}
+
+//#endregion
+exports.useNativeClientEvents = useNativeClientEvents;
+//# sourceMappingURL=useNativeClientEvents.js.map

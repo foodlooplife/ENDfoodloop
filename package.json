@@ -4,6 +4,8 @@
   "license": "MIT",
   "scripts": {
     "preinstall": "sh -c 'rm -f package-lock.json yarn.lock; case \"$npm_config_user_agent\" in pnpm/*) ;; *) echo \"Use pnpm instead\" >&2; exit 1 ;; esac'",
+    "mobile": "sh -c 'cd artifacts/health-coach && set -a && [ -f .env ] && . ./.env; set +a && npx expo start --port 8083 --host lan'",
+    "mobile:clear": "sh -c 'cd artifacts/health-coach && set -a && [ -f .env ] && . ./.env; set +a && npx expo start --port 8083 --host lan --clear'",
     "build": "pnpm run typecheck && pnpm -r --if-present run build",
     "typecheck:libs": "tsc --build",
     "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck",
@@ -11,11 +13,13 @@
   },
   "private": true,
   "devDependencies": {
+    "@types/react": "~19.0.14",
     "prettier": "^3.8.4",
     "tsx": "catalog:",
     "typescript": "~5.9.3"
   },
   "dependencies": {
+    "@babel/runtime": "^7.29.7",
     "@replit/revenuecat-sdk": "^4.2.0",
     "stripe": "^22.3.0",
     "stripe-replit-sync": "^1.0.0",

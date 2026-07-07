@@ -1,0 +1,1 @@
+{"version":3,"file":"billingAddressResponse.d.ts","sourceRoot":"","sources":["../../../src/generated/types/billingAddressResponse.ts"],"names":[],"mappings":"AAAA;;;;;;GAMG;AACH,OAAO,KAAK,EAAE,cAAc,EAAE,MAAM,kBAAkB,CAAC;AAEvD,MAAM,WAAW,sBAAsB;IACrC,EAAE,EAAE,OAAO,CAAC;IACZ,cAAc,EAAE,cAAc,CAAC;CAChC"}

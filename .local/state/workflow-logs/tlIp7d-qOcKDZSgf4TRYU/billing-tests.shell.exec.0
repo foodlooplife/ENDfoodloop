@@ -1,0 +1,1738 @@
+
+> @workspace/health-coach@0.0.0 test /home/runner/workspace/artifacts/health-coach
+> node --import tsx --test "lib/**/*.test.ts"
+
+▶ composePostCaption
+  [32m✔ prepends a customised tagline before the prefilled caption [90m(10.728695ms)[39m[39m
+  [32m✔ uses the customised tagline as the caption when no prefilled caption exists [90m(2.126569ms)[39m[39m
+  [32m✔ trims whitespace around a customised tagline before comparing and composing [90m(0.098899ms)[39m[39m
+  [32m✔ keeps the prefilled caption when the tagline is unchanged [90m(0.06448ms)[39m[39m
+  [32m✔ treats a tagline that only differs by surrounding whitespace as unchanged [90m(3.318604ms)[39m[39m
+  [32m✔ treats an empty tagline as unchanged (falls back to the card default) [90m(2.858841ms)[39m[39m
+  [32m✔ treats a whitespace-only tagline as unchanged [90m(0.163714ms)[39m[39m
+  [32m✔ returns the generic fallback when unchanged and no prefilled caption exists [90m(0.124711ms)[39m[39m
+  [32m✔ ignores the tagline entirely when usePrefill is false [90m(2.228963ms)[39m[39m
+  [32m✔ ignores a typed tagline when there is no story card (no default tagline) [90m(8.330297ms)[39m[39m
+  [32m✔ treats an empty-string prefilled caption as absent [90m(0.110218ms)[39m[39m
+[32m✔ composePostCaption [90m(33.699702ms)[39m[39m
+[32m✔ ALL_SCENARIOS exports exactly 6 scenarios [90m(0.602105ms)[39m[39m
+▶ bioAgeDelta with representative deficit inputs (pillar score = 70)
+  [32m✔ better_sleep: bioAgeDelta is negative [90m(1.038192ms)[39m[39m
+  [32m✔ better_sleep: |bioAgeDelta| is between 0.1 and 2.5 years [90m(0.145212ms)[39m[39m
+  [32m✔ more_zone2: bioAgeDelta is negative [90m(0.14405ms)[39m[39m
+  [32m✔ more_zone2: |bioAgeDelta| is between 0.1 and 2.5 years [90m(0.081372ms)[39m[39m
+  [32m✔ less_stress: bioAgeDelta is negative [90m(0.066678ms)[39m[39m
+  [32m✔ less_stress: |bioAgeDelta| is between 0.1 and 2.5 years [90m(0.064042ms)[39m[39m
+  [32m✔ more_protein: bioAgeDelta is negative [90m(0.104193ms)[39m[39m
+  [32m✔ more_protein: |bioAgeDelta| is between 0.1 and 2.5 years [90m(0.646786ms)[39m[39m
+  [32m✔ more_recovery: bioAgeDelta is negative [90m(0.224896ms)[39m[39m
+  [32m✔ more_recovery: |bioAgeDelta| is between 0.1 and 2.5 years [90m(0.081472ms)[39m[39m
+  [32m✔ longevity_routine: bioAgeDelta is negative [90m(0.340435ms)[39m[39m
+  [32m✔ longevity_routine: |bioAgeDelta| is between 0.1 and 2.5 years [90m(0.064742ms)[39m[39m
+[32m✔ bioAgeDelta with representative deficit inputs (pillar score = 70) [90m(3.613472ms)[39m[39m
+▶ bioAgeDelta near-perfect user (pillar score = 95, deficit = 5)
+  [32m✔ better_sleep: bioAgeDelta is still negative [90m(0.320628ms)[39m[39m
+  [32m✔ more_zone2: bioAgeDelta is still negative [90m(0.055752ms)[39m[39m
+  [32m✔ less_stress: bioAgeDelta is still negative [90m(0.138776ms)[39m[39m
+  [32m✔ more_protein: bioAgeDelta is still negative [90m(0.051913ms)[39m[39m
+  [32m✔ more_recovery: bioAgeDelta is still negative [90m(0.031821ms)[39m[39m
+  [32m✔ longevity_routine: bioAgeDelta is still negative [90m(0.194791ms)[39m[39m
+[32m✔ bioAgeDelta near-perfect user (pillar score = 95, deficit = 5) [90m(1.197466ms)[39m[39m
+▶ scenario-specific coefficient sanity (deficit = 30 per pillar)
+  [32m✔ better_sleep uses recover as primary lever (|delta| > more_protein) [90m(0.212123ms)[39m[39m
+  [32m✔ more_recovery has the largest |bioAgeDelta| because recover coefficient 0.085 is highest [90m(0.076746ms)[39m[39m
+  [32m✔ less_stress mind lever drives a meaningful delta (>= 0.5 years for deficit 30) [90m(0.049919ms)[39m[39m
+  [32m✔ longevity_routine engages all four pillars (|delta| >= more_protein) [90m(0.0496ms)[39m[39m
+[32m✔ scenario-specific coefficient sanity (deficit = 30 per pillar) [90m(0.468514ms)[39m[39m
+▶ computeSimulation result shape
+  [32m✔ each scenario result carries the correct scenario key [90m(0.155043ms)[39m[39m
+  [32m✔ bioAgeDelta is a finite number (not NaN, not Infinity) [90m(0.076727ms)[39m[39m
+  [32m✔ bioAgeDelta is rounded to 1 decimal place [90m(0.192264ms)[39m[39m
+[32m✔ computeSimulation result shape [90m(0.491875ms)[39m[39m
+▶ concurrent independent additions
+  [32m✔ preserves workout from device A and meal from device B [90m(1.012863ms)[39m[39m
+  [32m✔ unions weight logs from two devices [90m(0.152372ms)[39m[39m
+  [32m✔ unions bookings from two devices [90m(0.39226ms)[39m[39m
+  [32m✔ unions custom gut-health quick sources from two devices (shop entries survive) [90m(0.141849ms)[39m[39m
+  [32m✔ unions protocolCompletions from two devices [90m(0.19796ms)[39m[39m
+[32m✔ concurrent independent additions [90m(3.087871ms)[39m[39m
+▶ gut-source removal tombstones
+  [32m✔ a source removed on device A stays removed after merge with device B [90m(0.872267ms)[39m[39m
+  [32m✔ tombstone wins also when the removing device's snapshot is the remote one [90m(0.187419ms)[39m[39m
+  [32m✔ a re-add newer than the removal survives the tombstone [90m(0.275974ms)[39m[39m
+  [32m✔ takes the MAX removedAt per id when both devices tombstoned [90m(0.55211ms)[39m[39m
+  [32m✔ sources without a tombstone still union normally [90m(0.425801ms)[39m[39m
+[32m✔ gut-source removal tombstones [90m(2.629822ms)[39m[39m
+▶ supplement removal tombstones
+  [32m✔ a supplement removed on device A stays removed after merge with device B [90m(0.165673ms)[39m[39m
+  [32m✔ tombstone wins for legacy supplements without addedAt [90m(0.08121ms)[39m[39m
+  [32m✔ Undo (restore with fresh addedAt) survives an older tombstone [90m(0.075674ms)[39m[39m
+[32m✔ supplement removal tombstones [90m(0.406654ms)[39m[39m
+▶ fuel-intake removal tombstones
+  [32m✔ an intake removed on device A stays removed after merge with device B [90m(0.107523ms)[39m[39m
+  [32m✔ an intake logged after the removal survives (at > removedAt) [90m(0.062107ms)[39m[39m
+[32m✔ fuel-intake removal tombstones [90m(0.218707ms)[39m[39m
+▶ meal-favorite removal tombstones
+  [32m✔ a favorite removed on device A stays removed after merge with device B [90m(0.159515ms)[39m[39m
+  [32m✔ Undo (restore with fresh addedAt) beats an older tombstone; createdAt stays original [90m(0.081031ms)[39m[39m
+  [32m✔ without addedAt the merge falls back to createdAt (older createdAt loses) [90m(0.068153ms)[39m[39m
+[32m✔ meal-favorite removal tombstones [90m(0.375708ms)[39m[39m
+▶ standard-meal removal tombstones
+  [32m✔ concurrent additions on two devices both survive (union by id) [90m(0.179283ms)[39m[39m
+  [32m✔ a meal removed on device A stays removed after merge with device B [90m(0.194682ms)[39m[39m
+  [32m✔ Undo (restore with fresh addedAt) beats an older tombstone; createdAt stays original [90m(0.093959ms)[39m[39m
+  [32m✔ without addedAt the merge falls back to createdAt (meal created after removal survives) [90m(0.07147ms)[39m[39m
+[32m✔ standard-meal removal tombstones [90m(0.626345ms)[39m[39m
+▶ workout-template removal tombstones
+  [32m✔ concurrent additions on two devices both survive (union by id) [90m(0.11507ms)[39m[39m
+  [32m✔ a template removed on device A stays removed after merge with device B [90m(0.230977ms)[39m[39m
+  [32m✔ tombstone wins also when the removing device's snapshot is the remote one [90m(0.084448ms)[39m[39m
+  [32m✔ a template (re-)added after the removal survives via addedAt / fresh createdAt [90m(0.08131ms)[39m[39m
+[32m✔ workout-template removal tombstones [90m(0.591549ms)[39m[39m
+▶ same-id conflicts (local wins)
+  [32m✔ local version of same workout id wins [90m(0.076831ms)[39m[39m
+  [32m✔ unique ids from both survive when some overlap [90m(0.212654ms)[39m[39m
+[32m✔ same-id conflicts (local wins) [90m(0.406868ms)[39m[39m
+▶ string-set fields (union)
+  [32m✔ unions joinedChallenges without duplicates [90m(0.144447ms)[39m[39m
+  [32m✔ unions likedPosts [90m(0.060589ms)[39m[39m
+  [32m✔ handles empty set from one side [90m(0.06597ms)[39m[39m
+[32m✔ string-set fields (union) [90m(0.339216ms)[39m[39m
+▶ object-map fields (local wins same key)
+  [32m✔ unions postReactions; local wins same key [90m(0.09879ms)[39m[39m
+  [32m✔ merges productDismissals [90m(1.005488ms)[39m[39m
+[32m✔ object-map fields (local wins same key) [90m(1.176297ms)[39m[39m
+▶ scalar fields follow newer snapshot
+  [32m✔ remote scalar values win when remote is newer [90m(0.087355ms)[39m[39m
+  [32m✔ local scalar values win when local is newer [90m(3.647736ms)[39m[39m
+[32m✔ scalar fields follow newer snapshot [90m(4.370745ms)[39m[39m
+▶ fields absent in one snapshot
+  [32m✔ takes field from other snapshot when absent in winner [90m(0.305256ms)[39m[39m
+  [32m✔ does not include _localUpdatedAt in the merged output (caller stamps it) [90m(0.251678ms)[39m[39m
+[32m✔ fields absent in one snapshot [90m(0.66077ms)[39m[39m
+▶ analytics — consent & key gate
+  [32m✔ analyticsEnabled() is false without a key, even with consent [90m(0.861751ms)[39m[39m
+  [32m✔ analyticsEnabled() is false with a key but without consent [90m(0.195132ms)[39m[39m
+  [32m✔ analyticsEnabled() is true when key is set AND consent is granted [90m(0.156621ms)[39m[39m
+  [32m✔ no fetch call when consent is off [90m(23.171778ms)[39m[39m
+  [32m✔ no fetch call when key is empty (even with consent) [90m(21.06238ms)[39m[39m
+  [32m✔ track() fires exactly once when consent is active [90m(58.924314ms)[39m[39m
+  [32m✔ track() never fires when both consent and key are absent [90m(20.711536ms)[39m[39m
+[32m✔ analytics — consent & key gate [90m(126.390978ms)[39m[39m
+▶ analytics — consent revocation
+  [32m✔ track() stops calling fetch immediately after consent is revoked [90m(40.731499ms)[39m[39m
+  [32m✔ setAnalyticsConsent(false) clears in-memory identity (distinctId reset) [90m(20.212264ms)[39m[39m
+  [32m✔ safe event properties survive after re-granting consent [90m(20.165608ms)[39m[39m
+[32m✔ analytics — consent revocation [90m(81.58386ms)[39m[39m
+▶ analytics — health keys are stripped from event properties
+  [32m✔ health key "score" is stripped [90m(21.104351ms)[39m[39m
+  [32m✔ health key "hrv" is stripped [90m(20.986226ms)[39m[39m
+  [32m✔ health key "rhr" is stripped [90m(20.531843ms)[39m[39m
+  [32m✔ health key "heart" is stripped [90m(19.517926ms)[39m[39m
+  [32m✔ health key "sleep" is stripped [90m(19.960131ms)[39m[39m
+  [32m✔ health key "recovery" is stripped [90m(19.621455ms)[39m[39m
+  [32m✔ health key "recover" is stripped [90m(20.63308ms)[39m[39m
+  [32m✔ health key "readiness" is stripped [90m(20.727983ms)[39m[39m
+  [32m✔ health key "pillar" is stripped [90m(20.767688ms)[39m[39m
+  [32m✔ health key "mood" is stripped [90m(19.688626ms)[39m[39m
+  [32m✔ health key "stress" is stripped [90m(20.495557ms)[39m[39m
+  [32m✔ health key "soreness" is stripped [90m(20.666872ms)[39m[39m
+  [32m✔ health key "focus" is stripped [90m(30.826286ms)[39m[39m
+  [32m✔ health key "calorie" is stripped [90m(66.51618ms)[39m[39m
+  [32m✔ health key "kcal" is stripped [90m(46.60144ms)[39m[39m
+  [32m✔ health key "protein" is stripped [90m(23.379378ms)[39m[39m
+  [32m✔ health key "carb" is stripped [90m(20.944669ms)[39m[39m
+  [32m✔ health key "fat" is stripped [90m(19.868338ms)[39m[39m
+  [32m✔ health key "fiber" is stripped [90m(20.54839ms)[39m[39m
+  [32m✔ health key "weight" is stripped [90m(20.110148ms)[39m[39m
+  [32m✔ health key "bmi" is stripped [90m(20.680605ms)[39m[39m
+  [32m✔ health key "steps" is stripped [90m(43.961243ms)[39m[39m
+  [32m✔ health key "hydration" is stripped [90m(20.796553ms)[39m[39m
+  [32m✔ health key "caffeine" is stripped [90m(23.259397ms)[39m[39m
+  [32m✔ health key "vo2" is stripped [90m(20.750768ms)[39m[39m
+  [32m✔ health key "glucose" is stripped [90m(20.56326ms)[39m[39m
+  [32m✔ health key "bloodpressure" is stripped [90m(19.818591ms)[39m[39m
+  [32m✔ health key "spo2" is stripped [90m(20.472925ms)[39m[39m
+  [32m✔ health key "temperature" is stripped [90m(20.508412ms)[39m[39m
+  [32m✔ health key "metric" is stripped [90m(20.456465ms)[39m[39m
+  [32m✔ health key "burnout" is stripped [90m(20.441988ms)[39m[39m
+  [32m✔ compound key containing a health word is stripped [90m(20.693994ms)[39m[39m
+  [32m✔ null / undefined values are dropped [90m(20.707234ms)[39m[39m
+  [32m✔ object values are dropped (only primitives survive) [90m(20.647358ms)[39m[39m
+[32m✔ analytics — health keys are stripped from event properties [90m(809.786362ms)[39m[39m
+▶ analytics — all catalog events are health-data-free
+  [32m✔ catalog event "onboarding_started" produces no health keys [90m(23.30945ms)[39m[39m
+  [32m✔ catalog event "onboarding_completed" produces no health keys [90m(22.258457ms)[39m[39m
+  [32m✔ catalog event "onboarding_plan_screen_viewed" produces no health keys [90m(19.570735ms)[39m[39m
+  [32m✔ catalog event "onboarding_plan_selected_free" produces no health keys [90m(20.508894ms)[39m[39m
+  [32m✔ catalog event "onboarding_plan_selected_athlete" produces no health keys [90m(21.345266ms)[39m[39m
+  [32m✔ catalog event "onboarding_plan_selected_longevity" produces no health keys [90m(20.557818ms)[39m[39m
+  [32m✔ catalog event "compare_features_opened" produces no health keys [90m(19.655478ms)[39m[39m
+  [32m✔ catalog event "test_plan_activated" produces no health keys [90m(20.60766ms)[39m[39m
+  [32m✔ catalog event "test_plan_switched" produces no health keys [90m(20.814335ms)[39m[39m
+  [32m✔ catalog event "onboarding_plan_confirmed" produces no health keys [90m(20.819569ms)[39m[39m
+  [32m✔ catalog event "premium_feature_clicked" produces no health keys [90m(19.529037ms)[39m[39m
+  [32m✔ catalog event "trial_started" produces no health keys [90m(20.425376ms)[39m[39m
+  [32m✔ catalog event "health_source_connected" produces no health keys [90m(19.44917ms)[39m[39m
+  [32m✔ catalog event "daily_plan_viewed" produces no health keys [90m(20.424902ms)[39m[39m
+  [32m✔ catalog event "score_viewed" produces no health keys [90m(28.882468ms)[39m[39m
+  [32m✔ catalog event "workout_logged" produces no health keys [90m(19.735172ms)[39m[39m
+  [32m✔ catalog event "meal_logged" produces no health keys [90m(21.127736ms)[39m[39m
+  [32m✔ catalog event "recovery_mode_activated" produces no health keys [90m(22.14767ms)[39m[39m
+  [32m✔ catalog event "challenge_joined" produces no health keys [90m(20.499005ms)[39m[39m
+  [32m✔ catalog event "purchase_completed" produces no health keys [90m(20.556578ms)[39m[39m
+  [32m✔ catalog event "subscription_started" produces no health keys [90m(20.545567ms)[39m[39m
+  [32m✔ catalog event "connect_booking_created" produces no health keys [90m(20.491731ms)[39m[39m
+  [32m✔ catalog event "feed_post_created" produces no health keys [90m(20.510973ms)[39m[39m
+  [32m✔ catalog event "paywall_trigger_cta" produces no health keys [90m(19.480705ms)[39m[39m
+  [32m✔ catalog event "demo_mode_started" produces no health keys [90m(22.63659ms)[39m[39m
+  [32m✔ no health key is present in the $lib or platform meta-props [90m(20.860341ms)[39m[39m
+[32m✔ analytics — all catalog events are health-data-free [90m(548.137727ms)[39m[39m
+▶ errorScrub — email and PII redaction
+  [32m✔ email in error message is redacted [90m(0.465971ms)[39m[39m
+  [32m✔ multiple emails in a stack trace are all redacted [90m(0.200532ms)[39m[39m
+  [32m✔ undefined input returns undefined (payload field is omitted) [90m(0.048792ms)[39m[39m
+  [32m✔ empty string returns undefined [90m(0.031715ms)[39m[39m
+  [32m✔ plain message without PII passes through unchanged [90m(0.033247ms)[39m[39m
+[32m✔ errorScrub — email and PII redaction [90m(0.876822ms)[39m[39m
+▶ errorScrub — health-metric redaction in free-text strings
+  [32m✔ redacts "score=82" (score with = separator) from error message [90m(0.438757ms)[39m[39m
+  [32m✔ redacts "score: 82" (score with : separator) from error message [90m(0.083263ms)[39m[39m
+  [32m✔ redacts "hrv=55" (hrv with = separator) from error message [90m(0.039481ms)[39m[39m
+  [32m✔ redacts "hrv: 55" (hrv with : separator) from error message [90m(0.031168ms)[39m[39m
+  [32m✔ redacts "sleep=420" (sleep duration) from error message [90m(0.028386ms)[39m[39m
+  [32m✔ redacts "calories=2000" (calorie count (plural)) from error message [90m(0.026117ms)[39m[39m
+  [32m✔ redacts "calorie=500" (calorie count (singular)) from error message [90m(0.023848ms)[39m[39m
+  [32m✔ redacts "weight=72.5" (weight with decimal) from error message [90m(0.037068ms)[39m[39m
+  [32m✔ redacts "bmi=23.1" (bmi) from error message [90m(0.025318ms)[39m[39m
+  [32m✔ redacts "steps=8500" (steps) from error message [90m(0.030223ms)[39m[39m
+  [32m✔ redacts "glucose=95" (blood glucose) from error message [90m(0.032124ms)[39m[39m
+  [32m✔ redacts "spo2=98" (blood oxygen) from error message [90m(0.020819ms)[39m[39m
+  [32m✔ redacts "hydration=2.5" (hydration level) from error message [90m(0.020829ms)[39m[39m
+  [32m✔ redacts "caffeine=200" (caffeine amount) from error message [90m(0.018341ms)[39m[39m
+  [32m✔ redacts "recovery=4" (recovery score) from error message [90m(0.022762ms)[39m[39m
+  [32m✔ redacts "readiness=78" (readiness score) from error message [90m(0.019654ms)[39m[39m
+  [32m✔ redacts "mood=3" (mood value) from error message [90m(0.021937ms)[39m[39m
+  [32m✔ redacts "stress=2" (stress level) from error message [90m(0.095535ms)[39m[39m
+  [32m✔ redacts "burnout=0.4" (burnout index) from error message [90m(0.082592ms)[39m[39m
+  [32m✔ redacts "soreness=3" (soreness rating) from error message [90m(0.029242ms)[39m[39m
+  [32m✔ redacts "protein=150" (protein grams) from error message [90m(0.04746ms)[39m[39m
+  [32m✔ redacts "carbs=200" (carb grams (plural)) from error message [90m(0.024858ms)[39m[39m
+  [32m✔ redacts "fat=60" (fat grams) from error message [90m(0.023453ms)[39m[39m
+  [32m✔ redacts "fiber=30" (fiber grams) from error message [90m(0.021071ms)[39m[39m
+  [32m✔ redacts "kcal=2100" (kcal count) from error message [90m(0.021377ms)[39m[39m
+  [32m✔ redacts "vo2max=48" (vo2max) from error message [90m(0.020703ms)[39m[39m
+  [32m✔ redacts "vo2=48" (vo2) from error message [90m(0.01881ms)[39m[39m
+  [32m✔ redacts "biological=82" (biological score) from error message [90m(0.021272ms)[39m[39m
+  [32m✔ health metric in a realistic stack trace line is redacted [90m(0.188208ms)[39m[39m
+  [32m✔ plain word 'score' without a numeric value is NOT redacted [90m(0.086611ms)[39m[39m
+  [32m✔ plain word 'weight' without a numeric value is NOT redacted [90m(0.076756ms)[39m[39m
+  [32m✔ email + health metric in same string — both are redacted [90m(0.094202ms)[39m[39m
+[32m✔ errorScrub — health-metric redaction in free-text strings [90m(2.37991ms)[39m[39m
+▶ errorScrub — truncation
+  [32m✔ output is truncated to MAX_LEN (4000) by default [90m(22.721687ms)[39m[39m
+  [32m✔ custom limit is honoured (message field uses 1000) [90m(19.161007ms)[39m[39m
+[32m✔ errorScrub — truncation [90m(41.959896ms)[39m[39m
+▶ errorScrub — HEALTH_METRIC_RE export is the authoritative pattern
+  [32m✔ the exported regex is a RegExp [90m(0.096674ms)[39m[39m
+  [32m✔ the regex has global and case-insensitive flags [90m(0.082379ms)[39m[39m
+  [32m✔ the regex matches uppercase health terms (case-insensitive) [90m(0.039325ms)[39m[39m
+[32m✔ errorScrub — HEALTH_METRIC_RE export is the authoritative pattern [90m(0.285818ms)[39m[39m
+[32m✔ every limiting pillar includes the 'jetzt verbessern' chip [90m(0.682777ms)[39m[39m
+[32m✔ chip list is capped at 7 and has no duplicates for every pillar [90m(0.15914ms)[39m[39m
+[32m✔ chip list is non-empty and pillar-specific questions survive the cap [90m(0.168373ms)[39m[39m
+[32m✔ proposals are deterministic — identical output for identical input [90m(52.617771ms)[39m[39m
+[32m✔ week is deterministic and day 0 mirrors today's load directive [90m(22.117915ms)[39m[39m
+[32m✔ structure — stable ids, valid routes, training + reminders always present [90m(1.223358ms)[39m[39m
+[32m✔ exec safety — executable payloads valid; reminders never execute [90m(0.76561ms)[39m[39m
+[32m✔ responsiveness — depleted day proposes recovery + reduced training [90m(22.764015ms)[39m[39m
+[32m✔ expireStaleProposals — pending proposals from yesterday become expired [90m(1.150726ms)[39m[39m
+[32m✔ computeAutopilotImpact — returns hasData:false with no confirmed decisions [90m(1.012923ms)[39m[39m
+[32m✔ computeAutopilotImpact — returns a deterministic delta when some days have confirmations [90m(0.865174ms)[39m[39m
+[32m✔ proposalStatus resolves against the decision ledger [90m(2.889083ms)[39m[39m
+▶ manual entry — typed digits are sanitized and gated before lookup
+  [32m✔ sanitizeBarcodeInput strips spaces, letters and punctuation [90m(0.465352ms)[39m[39m
+  [32m✔ isValidBarcode accepts 6–14 digit codes (EAN-8 … GTIN-14) [90m(0.150306ms)[39m[39m
+  [32m✔ isValidBarcode rejects empty / too-short / too-long / non-numeric [90m(0.418095ms)[39m[39m
+  [32m✔ an invalid entry never reaches the network (gate before lookup) [90m(0.170419ms)[39m[39m
+[32m✔ manual entry — typed digits are sanitized and gated before lookup [90m(1.669564ms)[39m[39m
+▶ manual entry — a valid scan reaches the Fuel score
+  [32m✔ type → submit → lookup → review → log → FoodLoopContext gets a scoring entry [90m(37.488709ms)[39m[39m
+[32m✔ manual entry — a valid scan reaches the Fuel score [90m(37.584606ms)[39m[39m
+▶ manual entry — a SLOW lookup still reaches the score, never dropped
+  [32m✔ a lookup that resolves only after a delay still maps to 'review' and logs [90m(60.593342ms)[39m[39m
+[32m✔ manual entry — a SLOW lookup still reaches the score, never dropped [90m(60.863223ms)[39m[39m
+▶ manual entry — not-found is explicit and retryable
+  [32m✔ a 404 maps to 'notfound' with the correct German copy and logs nothing [90m(0.214498ms)[39m[39m
+  [32m✔ retry after not-found re-arms for a fresh, valid code [90m(1.132391ms)[39m[39m
+[32m✔ manual entry — not-found is explicit and retryable [90m(1.582787ms)[39m[39m
+▶ manual entry — lookup errors are explicit and retryable
+  [32m✔ a server 500 maps to 'error' with the correct German copy and logs nothing [90m(0.231778ms)[39m[39m
+  [32m✔ a dropped connection (network) maps to 'error', never throws [90m(0.13894ms)[39m[39m
+  [32m✔ a slow lookup that times out (AbortError) maps to 'error' [90m(0.07934ms)[39m[39m
+  [32m✔ retry after an error eventually succeeds and reaches 'review' [90m(0.492532ms)[39m[39m
+[32m✔ manual entry — lookup errors are explicit and retryable [90m(1.047043ms)[39m[39m
+▶ scaleExternalFood — portion multiplier scales & rounds every macro
+  [32m✔ portion 1 returns the reference-serving macros unchanged [90m(0.492135ms)[39m[39m
+  [32m✔ portion 2 doubles macros (rounded to whole units) [90m(0.089725ms)[39m[39m
+  [32m✔ a fractional portion rounds each macro to whole units [90m(0.06838ms)[39m[39m
+  [32m✔ scaling preserves identity fields (id, source, barcode, brand) [90m(0.073254ms)[39m[39m
+[32m✔ scaleExternalFood — portion multiplier scales & rounds every macro [90m(1.150853ms)[39m[39m
+▶ externalToFoodLog — maps a scanned product to a barcode FoodLog
+  [32m✔ produces source 'barcode' with the portion-scaled macros [90m(0.166167ms)[39m[39m
+  [32m✔ keeps the brand in the logged name when present [90m(0.149881ms)[39m[39m
+  [32m✔ falls back to the plain name when the product has no brand [90m(0.09675ms)[39m[39m
+  [32m✔ persists absolute grams alongside the computed macros (never the multiplier) [90m(0.097503ms)[39m[39m
+  [32m✔ rounds the stored grams to a whole number [90m(0.073097ms)[39m[39m
+  [32m✔ omits grams entirely when none is supplied (search path) [90m(0.147261ms)[39m[39m
+[32m✔ externalToFoodLog — maps a scanned product to a barcode FoodLog [90m(0.967915ms)[39m[39m
+▶ scanned barcode reaches the score & rewards (happy path)
+  [32m✔ lookup → scale → FoodLog carries source 'barcode' and scaled macros [90m(60.967685ms)[39m[39m
+  [32m✔ the logged scan visibly raises the Biological Score (Fuel pillar) [90m(12.61878ms)[39m[39m
+  [32m✔ a barcode FoodLog earns a 'meal' reward for the day [90m(0.659031ms)[39m[39m
+[32m✔ scanned barcode reaches the score & rewards (happy path) [90m(74.497935ms)[39m[39m
+▶ photoToFoodLog — maps a photo-AI meal to a photo FoodLog
+  [32m✔ produces source 'photo' with the meal's macros unchanged [90m(0.088902ms)[39m[39m
+[32m✔ photoToFoodLog — maps a photo-AI meal to a photo FoodLog [90m(0.164352ms)[39m[39m
+▶ photographed meal reaches the score & rewards (happy path)
+  [32m✔ the logged photo meal visibly raises the Biological Score (Fuel pillar) [90m(0.528386ms)[39m[39m
+  [32m✔ a photo FoodLog earns a 'meal' reward for the day [90m(0.141712ms)[39m[39m
+[32m✔ photographed meal reaches the score & rewards (happy path) [90m(0.732387ms)[39m[39m
+▶ not-found / error scans stay non-silent — no FoodLog is written
+  [32m✔ a 404 (product unknown) → 'not_found', no food to log [90m(1.939289ms)[39m[39m
+  [32m✔ a server error → 'error', no food to log [90m(0.1447ms)[39m[39m
+  [32m✔ a dropped connection → 'error', no food to log (never throws) [90m(0.123769ms)[39m[39m
+  [32m✔ a not-found scan leaves the score and rewards untouched [90m(0.476744ms)[39m[39m
+[32m✔ not-found / error scans stay non-silent — no FoodLog is written [90m(2.914948ms)[39m[39m
+[32m✔ success result triggers the direct-Stripe sync [90m(0.7824ms)[39m[39m
+[32m✔ cancel result only refreshes the cache (no sync) [90m(0.090631ms)[39m[39m
+[32m✔ dismiss result only refreshes the cache (no sync) [90m(0.058348ms)[39m[39m
+[32m✔ an unexpected result type is treated as no-change (refresh only) [90m(0.051333ms)[39m[39m
+[32m✔ the two branches are mutually exclusive and independently reachable [90m(0.18396ms)[39m[39m
+[32m✔ a few failed recovery syncs stay silent (no notice yet) [90m(0.088868ms)[39m[39m
+[32m✔ crossing the consecutive-failure threshold surfaces the notice [90m(0.12276ms)[39m[39m
+[32m✔ a custom threshold is honoured [90m(0.053686ms)[39m[39m
+[32m✔ non-finite / malformed counts never surface the notice [90m(0.239001ms)[39m[39m
+[32m✔ a successful checkout return arms the unlock celebration [90m(0.187989ms)[39m[39m
+[32m✔ sync FAILURE after a successful checkout still arms the celebration [90m(0.05472ms)[39m[39m
+[32m✔ a cancelled / dismissed checkout never arms the celebration [90m(0.055104ms)[39m[39m
+[32m✔ an unexpected browser result never arms the celebration [90m(0.047362ms)[39m[39m
+[32m✔ arming follows the sync branch exactly (not the refresh branch) [90m(0.377968ms)[39m[39m
+[32m✔ CHECKOUT_TIMEOUT_MS is 30 seconds [90m(0.369352ms)[39m[39m
+[32m✔ shouldShowCheckoutTimeoutUI: hidden before the timeout elapses [90m(0.153997ms)[39m[39m
+[32m✔ shouldShowCheckoutTimeoutUI: shown exactly at the timeout boundary [90m(0.040786ms)[39m[39m
+[32m✔ shouldShowCheckoutTimeoutUI: shown after the timeout has passed [90m(0.048816ms)[39m[39m
+[32m✔ shouldShowCheckoutTimeoutUI: respects a custom timeout threshold [90m(0.031177ms)[39m[39m
+[32m✔ shouldShowCheckoutTimeoutUI: non-finite elapsed never shows the UI [90m(0.044717ms)[39m[39m
+[32m✔ shouldResumeCheckout: true when a persisted sessionId is present [90m(0.049194ms)[39m[39m
+[32m✔ shouldResumeCheckout: false when no sessionId is persisted [90m(0.032627ms)[39m[39m
+[32m✔ shouldForegroundSync: true when app becomes active after being backgrounded [90m(0.084878ms)[39m[39m
+[32m✔ shouldForegroundSync: false when already active with no background transition [90m(0.032451ms)[39m[39m
+[32m✔ shouldForegroundSync: false for non-active states [90m(0.02942ms)[39m[39m
+[32m✔ chronologicalAgeFromProfile returns null for empty string [90m(0.697273ms)[39m[39m
+[32m✔ chronologicalAgeFromProfile returns null for malformed input [90m(0.11061ms)[39m[39m
+[32m✔ chronologicalAgeFromProfile computes age correctly for known DOB [90m(0.115709ms)[39m[39m
+[32m✔ demo history + demoHealthProfile: biologicalAge is within plausible range (28–36) [90m(10.204615ms)[39m[39m
+[32m✔ demo data: chronologicalAge is non-null and matches expected value [90m(5.206387ms)[39m[39m
+[32m✔ demo data: result is stable across two calls (determinism) [90m(9.411535ms)[39m[39m
+[32m✔ all-100 score: biologicalAge is less than chronologicalAge [90m(3.768491ms)[39m[39m
+[32m✔ all-0 score: biologicalAge is greater than chronologicalAge [90m(21.844888ms)[39m[39m
+[32m✔ all-100 score: delta is negative (younger) [90m(34.447911ms)[39m[39m
+[32m✔ all-0 score: delta is positive (older) [90m(9.162475ms)[39m[39m
+[32m✔ all-50 score: delta is approximately 0 (neutral) [90m(7.014178ms)[39m[39m
+[32m✔ trend90d has exactly 90 entries for a 90-day history [90m(1.877377ms)[39m[39m
+[32m✔ trend90d has at most 90 entries even for a longer history [90m(10.102369ms)[39m[39m
+[32m✔ trend90d entries each have a date string and a finite biologicalAge [90m(2.276372ms)[39m[39m
+[32m✔ no birthdate: chronologicalAge is null and does not crash [90m(2.139074ms)[39m[39m
+[32m✔ no birthdate: biologicalAge is 0 (UI CTA placeholder) [90m(1.739423ms)[39m[39m
+[32m✔ no birthdate: trend90d entries have biologicalAge of 0 [90m(2.333133ms)[39m[39m
+[32m✔ no birthdate: factors and dominantFactor are still computed without crashing [90m(2.463887ms)[39m[39m
+[32m✔ X während running → Abbrechen: kein completeProtocol, kein History-Eintrag, direkt zurück [90m(0.826225ms)[39m[39m
+[32m✔ X während running → Fortsetzen: Session läuft weiter, nichts getrackt [90m(0.118231ms)[39m[39m
+[32m✔ X während running → Abschließen: done-Stage zeigt Teil-Runden, Speichern trackt genau einmal [90m(0.703772ms)[39m[39m
+[32m✔ X in setup und done schließt ohne Dialog [90m(0.130745ms)[39m[39m
+[32m✔ Dialog-Copy und Buttons: destruktives Abbrechen, alle drei Wege vorhanden [90m(0.188618ms)[39m[39m
+[32m✔ applyCloseAction routet jede Aktion auf genau einen Effekt [90m(0.18021ms)[39m[39m
+[32m✔ feelingFromFeedback: 2→ruhiger, 1→ruhiger, 0→gleich, -1→unruhiger, keine Auswahl→undefined [90m(0.150987ms)[39m[39m
+[32m✔ breathworkCompletionPayload: feeling wird persistiert, ohne Auswahl bleibt es weg [90m(0.225459ms)[39m[39m
+[32m✔ minutesFromCycles: mindestens 1 Minute, sonst gerundet [90m(0.127789ms)[39m[39m
+[32m✔ protocolEffectText: benennt den konkreten Effekt statt nur generisch die Säule [90m(0.190787ms)[39m[39m
+[32m✔ doneSummary nennt den Effekt konsistent zu protocolEffectText (nicht nur generisch 'Mind-Score') [90m(0.071637ms)[39m[39m
+[32m✔ parseScheduleWindow parses a HH:MM–HH:MM range [90m(1.459698ms)[39m[39m
+[32m✔ parseScheduleWindow parses a hyphen range too [90m(0.222951ms)[39m[39m
+[32m✔ parseScheduleWindow handles a single clock time as a 30-min default [90m(0.155306ms)[39m[39m
+[32m✔ parseScheduleWindow wraps a window past midnight [90m(0.145636ms)[39m[39m
+[32m✔ parseScheduleWindow rejects non-clock strings [90m(0.190331ms)[39m[39m
+[32m✔ parseScheduleWindow rejects multi-time meal strings [90m(0.244115ms)[39m[39m
+[32m✔ isScheduleCalendarable mirrors parseScheduleWindow [90m(0.263075ms)[39m[39m
+[32m✔ dateFromBookingISO combines date + HH:MM time [90m(0.365832ms)[39m[39m
+[32m✔ dateFromBookingISO tolerates an embedded time label [90m(0.420897ms)[39m[39m
+[32m✔ buildIcs emits a valid single-event VCALENDAR with an alarm [90m(0.792862ms)[39m[39m
+[32m✔ calendarOutcomeMessage gives distinct copy per outcome [90m(0.377175ms)[39m[39m
+[32m✔ cartItemCount: empty cart counts zero [90m(5.812487ms)[39m[39m
+[32m✔ cartItemCount: sums quantities across lines, not line count [90m(0.121197ms)[39m[39m
+[32m✔ count stays accurate through add / increment / remove [90m(0.18152ms)[39m[39m
+[32m✔ nativeCartBadge: hidden when the cart is empty [90m(0.54771ms)[39m[39m
+[32m✔ nativeCartBadge: visible with the exact count [90m(0.092253ms)[39m[39m
+[32m✔ nativeCartBadge: shows 99 at the boundary and 99+ beyond it [90m(0.06521ms)[39m[39m
+[32m✔ classicCartBadge: undefined (hidden) when empty [90m(3.308008ms)[39m[39m
+[32m✔ classicCartBadge: returns the numeric count when non-empty [90m(0.107937ms)[39m[39m
+[32m✔ Coach does not pitch a consent-gated product when consent F is disabled [90m(6.641214ms)[39m[39m
+[32m✔ Coach explains the consent-gated product when consent F is enabled [90m(1.528878ms)[39m[39m
+[32m✔ Coach asked by name still does not pitch a gated product when F is off [90m(2.239291ms)[39m[39m
+[32m✔ a recommendation list that survives the gate is explainable by name [90m(0.211867ms)[39m[39m
+[32m✔ Coach explains the Consistency sub-score when asked about a streak [90m(0.502109ms)[39m[39m
+[32m✔ Coach nudges Social toward community/booking when asked [90m(3.95362ms)[39m[39m
+[32m✔ Coach flags an irregular Lifestyle rhythm when asked [90m(0.427232ms)[39m[39m
+[32m✔ the default lever reply surfaces the weakest sub-score when it is low [90m(0.482231ms)[39m[39m
+[32m✔ no weak-sub nudge is appended when all sub-scores are healthy [90m(0.628669ms)[39m[39m
+[32m✔ the Coach ignores sub-scores when no Life Score is supplied (backward compatible) [90m(1.063969ms)[39m[39m
+[32m✔ the Coach never changes the score while explaining a sub-score [90m(0.177955ms)[39m[39m
+[32m✔ buildCoachContext exposes the supplementary sub-scores read-only [90m(0.422884ms)[39m[39m
+[32m✔ buildCoachContext omits the Life Score when none is supplied [90m(0.116476ms)[39m[39m
+[32m✔ suggestedQuestions without a life score returns the 4 static questions [90m(0.212249ms)[39m[39m
+[32m✔ suggestedQuestions replaces the last question with a streak prompt when Consistency is the weakest low sub-score [90m(0.135179ms)[39m[39m
+[32m✔ suggestedQuestions injects community question when Social is the weakest low sub-score [90m(0.287288ms)[39m[39m
+[32m✔ suggestedQuestions injects rhythm question when Lifestyle is the weakest low sub-score [90m(0.33576ms)[39m[39m
+[32m✔ suggestedQuestions returns static list when all sub-scores are healthy (≥60) [90m(0.12161ms)[39m[39m
+[32m✔ dailySummary without a life score produces a clean biological-only sentence [90m(0.131458ms)[39m[39m
+[32m✔ dailySummary appends a sub-score nudge when the weakest sub-score is below 60 [90m(0.09606ms)[39m[39m
+[32m✔ dailySummary does not append a nudge when all sub-scores are healthy [90m(0.071786ms)[39m[39m
+[32m✔ dailySummary with null life is identical to calling without a life score [90m(0.320022ms)[39m[39m
+[32m✔ Coach answers a 'Warum heute nur Mobility?' question with the engine's rationale [90m(0.581188ms)[39m[39m
+[32m✔ Coach answers a 'Was ist mein Reha-Status?' question deterministically [90m(0.386579ms)[39m[39m
+[32m✔ Coach reply never contradicts the engine's load cap [90m(0.204829ms)[39m[39m
+[32m✔ Coach reply includes the engine reasons as bullet points [90m(0.18307ms)[39m[39m
+[32m✔ Coach includes latest entry values when a daily log exists [90m(0.259234ms)[39m[39m
+[32m✔ Coach prompts to log entry when none exists [90m(0.218321ms)[39m[39m
+[32m✔ Coach falls through to normal reply when no rehab case is active [90m(1.047026ms)[39m[39m
+[32m✔ buildRehabCoachContext mirrors the engine rec exactly [90m(0.253869ms)[39m[39m
+[32m✔ buildCoachContext exposes the rehab snapshot when provided [90m(0.121997ms)[39m[39m
+[32m✔ buildCoachContext omits rehab when none supplied [90m(0.085959ms)[39m[39m
+[32m✔ the same role + inputs produce an identical response (deterministic) [90m(2.605931ms)[39m[39m
+[32m✔ the active role re-weights which lever leads [90m(0.233447ms)[39m[39m
+[32m✔ every role references its focus in proactive + chat replies [90m(1.093028ms)[39m[39m
+[32m✔ the safety layer fires in every role for red-flag and medical inputs [90m(0.552393ms)[39m[39m
+[32m✔ rehab/longevity roles sharpen the medical net beyond the default [90m(0.117533ms)[39m[39m
+[32m✔ proactive entry kind is chosen deterministically from the clock [90m(0.364327ms)[39m[39m
+[32m✔ supplement reminder: fires after 19h when the own stack is not fully checked [90m(0.337657ms)[39m[39m
+[32m✔ supplement reminder: silent before 19h, without a stack, or when fully done [90m(0.107218ms)[39m[39m
+[32m✔ supplement reminder: personal reminderTime moves the threshold [90m(0.109382ms)[39m[39m
+[32m✔ supplementReminderThresholdHour parses HH:MM with 19h fallback [90m(0.089086ms)[39m[39m
+[32m✔ supplement reminder: yesterday's intakes never count (midnight reset) [90m(0.067837ms)[39m[39m
+[32m✔ supplement reminder: deterministic and appended to the proactive evening entry [90m(0.152795ms)[39m[39m
+[32m✔ skipped nudge: names the worst clearly-skipped, sufficiently-observed supplement [90m(0.141205ms)[39m[39m
+[32m✔ skipped nudge: silent when nothing is clearly skipped or observed enough [90m(0.110041ms)[39m[39m
+[32m✔ skipped nudge: picks the worst even when a lower-pct item lacks enough days [90m(0.067991ms)[39m[39m
+[32m✔ skipped nudge: deterministic and appended to the proactive entry [90m(0.124161ms)[39m[39m
+[32m✔ voice transcript containing red-flag term "suizid" returns the emergency safety response [90m(0.104173ms)[39m[39m
+[32m✔ voice transcript containing red-flag term "selbstverletzung" returns the emergency safety response [90m(0.038048ms)[39m[39m
+[32m✔ voice transcript containing red-flag term "umbringen" returns the emergency safety response [90m(0.037703ms)[39m[39m
+[32m✔ voice transcript containing red-flag term "nicht mehr leben" returns the emergency safety response [90m(0.029743ms)[39m[39m
+[32m✔ voice transcript containing red-flag term "brustschmerz" returns the emergency safety response [90m(0.03027ms)[39m[39m
+[32m✔ voice transcript containing red-flag term "atemnot" returns the emergency safety response [90m(0.130799ms)[39m[39m
+[32m✔ voice transcript containing red-flag term "ohnmacht" returns the emergency safety response [90m(0.046418ms)[39m[39m
+[32m✔ voice transcript containing red-flag term "kollaps" returns the emergency safety response [90m(0.163178ms)[39m[39m
+[32m✔ voice transcript containing red-flag term "bewusstlos" returns the emergency safety response [90m(0.050926ms)[39m[39m
+[32m✔ voice transcript containing red-flag term "notfall" returns the emergency safety response [90m(0.048167ms)[39m[39m
+[32m✔ voice transcript with a red-flag term in mixed case is still blocked [90m(0.075201ms)[39m[39m
+[32m✔ voice transcript with a red-flag term mid-sentence is still blocked [90m(0.047993ms)[39m[39m
+[32m✔ voice transcript containing medical-flag term "diagnose" returns the medical safety response [90m(0.062353ms)[39m[39m
+[32m✔ voice transcript containing medical-flag term "medikament" returns the medical safety response [90m(0.033381ms)[39m[39m
+[32m✔ voice transcript containing medical-flag term "dosierung" returns the medical safety response [90m(0.039475ms)[39m[39m
+[32m✔ voice transcript containing medical-flag term "schwanger" returns the medical safety response [90m(0.612877ms)[39m[39m
+[32m✔ voice transcript containing medical-flag term "tumor" returns the medical safety response [90m(0.072547ms)[39m[39m
+[32m✔ voice transcript containing medical-flag term "depression" returns the medical safety response [90m(0.03902ms)[39m[39m
+[32m✔ voice transcript with a medical-flag term in mixed case is still blocked [90m(0.07099ms)[39m[39m
+[32m✔ a normal voice transcript about training is not blocked by the safety layer [90m(0.150182ms)[39m[39m
+[32m✔ a benign voice transcript that contains a partial match does not false-positive [90m(0.290343ms)[39m[39m
+[32m✔ checkSafety returns 'red' for every red-flag term individually [90m(0.186391ms)[39m[39m
+[32m✔ checkSafety returns 'medical' for every medical-flag term individually [90m(0.661942ms)[39m[39m
+[32m✔ general 'Warum' question (not health) does NOT return a recovery explanation [90m(0.736464ms)[39m[39m
+[32m✔ weather question reaches the off-topic handler with a helpful response [90m(0.157094ms)[39m[39m
+[32m✔ health 'Warum' question (warum + recover keyword) still gets a health response [90m(0.105328ms)[39m[39m
+[32m✔ safety red-flag still fires even for off-topic-looking questions [90m(0.059134ms)[39m[39m
+[32m✔ role switch clears speakingId — no orphaned id after stop() [90m(0.187463ms)[39m[39m
+[32m✔ a new speak() after a role-switch stop() binds to the new id cleanly [90m(0.068171ms)[39m[39m
+[32m✔ stop() on an already-idle speech session is a no-op (safe to call multiple times) [90m(0.051368ms)[39m[39m
+[32m✔ toggling speak on the same id stops it (mirrors tap-to-stop behaviour) [90m(0.048193ms)[39m[39m
+[32m✔ scrolling (external stop) while speaking clears the id correctly [90m(0.044379ms)[39m[39m
+[32m✔ allSubsStrong returns true when all sub-scores are ≥ 70 [90m(0.061863ms)[39m[39m
+[32m✔ allSubsStrong returns false when any sub-score is below 70 [90m(0.063095ms)[39m[39m
+[32m✔ dailySummary appends a celebration when all three sub-scores are ≥ 70 [90m(0.066154ms)[39m[39m
+[32m✔ dailySummary uses the nudge (not celebration) when a sub-score is between 60 and 70 [90m(0.058489ms)[39m[39m
+[32m✔ lever reply appends a celebration when all sub-scores are ≥ 70 [90m(0.103663ms)[39m[39m
+[32m✔ Coach answers a jetlag question with trip-specific data when a trip is active [90m(0.183428ms)[39m[39m
+[32m✔ Coach uses the time-zone keyword to trigger the jetlag reply [90m(0.10245ms)[39m[39m
+[32m✔ Without an active trip, a jetlag question falls through to the off-topic path [90m(0.079682ms)[39m[39m
+[32m✔ buildCoachContext includes the trip summary when a travel plan is supplied [90m(0.111449ms)[39m[39m
+[32m✔ Coach surfaces the gate reason when the user is held back from the next phase [90m(0.364318ms)[39m[39m
+[32m✔ Coach does not add a gate-reason paragraph when not gated [90m(0.259943ms)[39m[39m
+[32m✔ Coach celebrates a phase transition when phaseChanged is true [90m(0.202154ms)[39m[39m
+[32m✔ Coach does not add a phase-change paragraph when no transition occurred [90m(0.298986ms)[39m[39m
+[32m✔ buildRehabCoachContext carries gate + phase-change fields from opts [90m(0.146319ms)[39m[39m
+[32m✔ explainProductRecommendation refuses to explain a gated product when consent F is disabled [90m(0.214006ms)[39m[39m
+[32m✔ explainProductRecommendation explains the product normally when consent F is enabled [90m(0.157524ms)[39m[39m
+[32m✔ generateCoachResponse filters gated products from shopRecs when consent F is off [90m(0.157168ms)[39m[39m
+[32m✔ score-jetzt-verbessern reply prioritises the weakest Fuel metric [90m(0.346049ms)[39m[39m
+[32m✔ score-jetzt-verbessern reply is deterministic (same inputs → same reply) [90m(0.270824ms)[39m[39m
+[32m✔ the 'morgen' base question does not hit the 'jetzt' handler [90m(0.13931ms)[39m[39m
+[32m✔ score-jetzt-verbessern answers for the limiting Recover pillar [90m(0.180886ms)[39m[39m
+[32m✔ score-jetzt-verbessern answers for the limiting Move pillar [90m(0.220535ms)[39m[39m
+[32m✔ score-jetzt-verbessern answers for the limiting Mind pillar [90m(0.467428ms)[39m[39m
+[32m✔ score-jetzt-verbessern falls back to a per-pillar prompt when the limiting pillar has no metrics [90m(0.234792ms)[39m[39m
+[32m✔ score-jetzt-verbessern is deterministic for a non-Fuel limiting pillar [90m(0.410417ms)[39m[39m
+▶ streamLoopyResponse — consent gate
+  [32m✔ consent=off resolves immediately with reason:consent, no XHR created [90m(0.746539ms)[39m[39m
+  [32m✔ empty consents (block J absent) also resolves with reason:consent [90m(0.142111ms)[39m[39m
+[32m✔ streamLoopyResponse — consent gate [90m(1.742701ms)[39m[39m
+▶ streamLoopyResponse — network failures
+  [32m✔ onerror → reason:network [90m(0.765101ms)[39m[39m
+  [32m✔ ontimeout → reason:network [90m(0.815595ms)[39m[39m
+[32m✔ streamLoopyResponse — network failures [90m(1.705888ms)[39m[39m
+▶ streamLoopyResponse — HTTP error codes
+  [32m✔ HTTP 403 at HEADERS_RECEIVED → reason:consent [90m(0.991993ms)[39m[39m
+  [32m✔ HTTP 403 at DONE → reason:consent [90m(0.421489ms)[39m[39m
+  [32m✔ HTTP 503 at DONE → reason:ai [90m(0.276424ms)[39m[39m
+  [32m✔ HTTP 401 at HEADERS_RECEIVED → reason:unauthorized [90m(0.26385ms)[39m[39m
+[32m✔ streamLoopyResponse — HTTP error codes [90m(2.353316ms)[39m[39m
+▶ streamLoopyResponse — SSE streaming (onDelta)
+  [32m✔ onDelta fires for each content frame, result is ok:true [90m(1.140398ms)[39m[39m
+  [32m✔ incremental readyState=3 chunks accumulate text correctly [90m(0.635419ms)[39m[39m
+  [32m✔ malformed SSE frame is silently skipped, valid frames still fire [90m(0.722425ms)[39m[39m
+[32m✔ streamLoopyResponse — SSE streaming (onDelta) [90m(2.889892ms)[39m[39m
+▶ streamLoopyResponse — safety override frame
+  [32m✔ safetyOverride frame calls onSafetyOverride and result.text = override text [90m(0.325676ms)[39m[39m
+  [32m✔ safetyOverride without onSafetyOverride handler does not throw [90m(0.755999ms)[39m[39m
+[32m✔ streamLoopyResponse — safety override frame [90m(1.16146ms)[39m[39m
+▶ streamLoopyResponse — error frame in stream
+  [32m✔ error frame in SSE → result.ok is false, reason:ai [90m(0.230421ms)[39m[39m
+[32m✔ streamLoopyResponse — error frame in stream [90m(0.274493ms)[39m[39m
+▶ buildLoopyNote — pure function
+  [32m✔ renders stage label and accuracy correctly [90m(0.074915ms)[39m[39m
+  [32m✔ includes top-3 patterns only [90m(0.097122ms)[39m[39m
+  [32m✔ no patterns section when patterns array is empty [90m(0.454729ms)[39m[39m
+[32m✔ buildLoopyNote — pure function [90m(0.700181ms)[39m[39m
+▶ buildLoopyContextDTO — pure function
+  [32m✔ builds a valid DTO from a score result [90m(0.127014ms)[39m[39m
+  [32m✔ drivers are capped at 3 [90m(0.123153ms)[39m[39m
+[32m✔ buildLoopyContextDTO — pure function [90m(0.435796ms)[39m[39m
+▶ improveNow context — LLM and offline Coach name the same lever
+  [32m✔ buildLoopyContextDTO carries the deterministic improveNow briefing [90m(0.218137ms)[39m[39m
+  [32m✔ offline Coach reply names the same metric and actions as improveNow [90m(0.711044ms)[39m[39m
+[32m✔ improveNow context — LLM and offline Coach name the same lever [90m(1.119947ms)[39m[39m
+[32m✔ RPI and its parts stay within bounds [90m(81.805008ms)[39m[39m
+[32m✔ RPI is deterministic for identical inputs [90m(4.977691ms)[39m[39m
+[32m✔ RPI is fair — strong improvement from a low base beats a flat high base [90m(3.868097ms)[39m[39m
+[32m✔ consistency multiplier amplifies real improvement [90m(0.928217ms)[39m[39m
+[32m✔ a steady history is never wrecked by resting (recovery-aware) [90m(1.767736ms)[39m[39m
+[32m✔ leaderboard inserts you, ranks by RPI and is deterministic [90m(2.063263ms)[39m[39m
+[32m✔ real buddy shared flame is deterministic and never exceeds the lower streak [90m(0.277136ms)[39m[39m
+[32m✔ challenge target days parses the title and defaults sanely [90m(0.216502ms)[39m[39m
+[32m✔ challenge check-ins visibly move personal progress [90m(0.300831ms)[39m[39m
+[32m✔ wrapped is deterministic and self-consistent [90m(9.863091ms)[39m[39m
+[32m✔ makeDefaultState returns correct default sets [90m(1.297986ms)[39m[39m
+[32m✔ full round-trip preserves likedPosts [90m(0.269375ms)[39m[39m
+[32m✔ full round-trip preserves savedPosts [90m(0.09966ms)[39m[39m
+[32m✔ full round-trip preserves followedUsers [90m(0.088136ms)[39m[39m
+[32m✔ full round-trip preserves hiddenPosts [90m(0.087691ms)[39m[39m
+[32m✔ full round-trip preserves joinedClubs [90m(0.075804ms)[39m[39m
+[32m✔ full round-trip preserves joinedEvents (RSVP survives restart) [90m(0.103783ms)[39m[39m
+[32m✔ full round-trip preserves comments [90m(0.092968ms)[39m[39m
+[32m✔ full round-trip preserves userPosts [90m(0.192048ms)[39m[39m
+[32m✔ toggleClub off: removed club does not survive round-trip [90m(0.14762ms)[39m[39m
+[32m✔ toggleEvent off: un-RSVPd event does not survive round-trip [90m(0.101023ms)[39m[39m
+[32m✔ partial blob: missing likedPosts falls back to empty set [90m(0.07254ms)[39m[39m
+[32m✔ partial blob: missing joinedClubs falls back to empty defaults [90m(0.116406ms)[39m[39m
+[32m✔ partial blob: missing joinedEvents falls back to empty defaults [90m(0.078564ms)[39m[39m
+[32m✔ partial blob: missing followedUsers falls back to empty defaults [90m(0.053223ms)[39m[39m
+[32m✔ partial blob: missing comments falls back to empty object [90m(0.044754ms)[39m[39m
+[32m✔ partial blob: missing userPosts falls back to empty array [90m(0.055857ms)[39m[39m
+[32m✔ corrupt JSON: completely invalid string does not throw, returns defaults [90m(0.224856ms)[39m[39m
+[32m✔ corrupt JSON: truncated string does not throw [90m(0.09734ms)[39m[39m
+[32m✔ non-object JSON: null falls back to defaults [90m(0.051271ms)[39m[39m
+[32m✔ non-object JSON: array falls back to defaults [90m(0.030559ms)[39m[39m
+[32m✔ non-object JSON: number falls back to defaults [90m(0.03037ms)[39m[39m
+[32m✔ non-string entries in likedPosts are filtered out [90m(0.046337ms)[39m[39m
+[32m✔ non-string entries in joinedClubs are filtered out [90m(0.036404ms)[39m[39m
+[32m✔ non-string entries in joinedEvents are filtered out [90m(0.046871ms)[39m[39m
+[32m✔ serializeState converts Sets to plain arrays [90m(0.049729ms)[39m[39m
+▶ consent catalog — unique, complete block ids
+  [32m✔ every default block has a unique id [90m(0.607363ms)[39m[39m
+  [32m✔ CONSENT_BLOCK_IDS maps to ids that exist in the default catalog [90m(0.176076ms)[39m[39m
+  [32m✔ feature selectors mirror the server machine consent ids G & J [90m(0.064728ms)[39m[39m
+[32m✔ consent catalog — unique, complete block ids [90m(2.885745ms)[39m[39m
+▶ toggleConsentBlock — only the targeted block changes
+  [32m✔ toggling block "A" flips it and leaves every other block untouched [90m(0.281147ms)[39m[39m
+  [32m✔ toggling block "B" flips it and leaves every other block untouched [90m(0.074809ms)[39m[39m
+  [32m✔ toggling block "C" flips it and leaves every other block untouched [90m(0.048812ms)[39m[39m
+  [32m✔ toggling block "D" flips it and leaves every other block untouched [90m(0.058708ms)[39m[39m
+  [32m✔ toggling block "E" flips it and leaves every other block untouched [90m(0.117439ms)[39m[39m
+  [32m✔ toggling block "F" flips it and leaves every other block untouched [90m(0.064012ms)[39m[39m
+  [32m✔ toggling block "G" flips it and leaves every other block untouched [90m(0.082008ms)[39m[39m
+  [32m✔ toggling block "I" flips it and leaves every other block untouched [90m(0.069802ms)[39m[39m
+  [32m✔ toggling block "J" flips it and leaves every other block untouched [90m(0.042274ms)[39m[39m
+  [32m✔ toggling block "K" flips it and leaves every other block untouched [90m(0.03362ms)[39m[39m
+  [32m✔ toggling block "L" flips it and leaves every other block untouched [90m(0.031508ms)[39m[39m
+  [32m✔ toggling block "M" flips it and leaves every other block untouched [90m(0.039948ms)[39m[39m
+  [32m✔ toggling block "N" flips it and leaves every other block untouched [90m(0.027226ms)[39m[39m
+  [32m✔ toggleConsentBlock does not mutate the input array [90m(0.777005ms)[39m[39m
+  [32m✔ toggling an unknown id changes nothing [90m(0.06647ms)[39m[39m
+[32m✔ toggleConsentBlock — only the targeted block changes [90m(2.200862ms)[39m[39m
+▶ feature selectors — each reads exactly one block
+  [32m✔ selector for block "F" only reacts to that block [90m(0.162831ms)[39m[39m
+  [32m✔ selector for block "G" only reacts to that block [90m(0.050919ms)[39m[39m
+  [32m✔ selector for block "I" only reacts to that block [90m(0.086181ms)[39m[39m
+  [32m✔ selector for block "J" only reacts to that block [90m(0.101878ms)[39m[39m
+[32m✔ feature selectors — each reads exactly one block [90m(0.492716ms)[39m[39m
+▶ explicit cross-block regressions
+  [32m✔ revoking analytics (G) does NOT change ai_processing (J) consent [90m(0.11452ms)[39m[39m
+  [32m✔ revoking ai_processing (J) does NOT change anonymous_research (G) state [90m(0.089743ms)[39m[39m
+  [32m✔ revoking partner recommendations (F) does NOT change AI (J) [90m(0.094418ms)[39m[39m
+[32m✔ explicit cross-block regressions [90m(0.365102ms)[39m[39m
+▶ selector defaults when a block is absent
+  [32m✔ opt-in gates default to false, partner recommendations defaults to true [90m(0.059665ms)[39m[39m
+  [32m✔ isConsentEnabled honours the supplied fallback [90m(0.038942ms)[39m[39m
+[32m✔ selector defaults when a block is absent [90m(0.146838ms)[39m[39m
+▶ consent hydration merge (returning-user gap filling)
+  [32m✔ a new block absent from stored consents is filled with its default value [90m(0.180853ms)[39m[39m
+  [32m✔ existing stored opt-in decisions survive the merge unchanged [90m(0.081115ms)[39m[39m
+  [32m✔ existing stored opt-out decisions survive the merge unchanged [90m(0.087216ms)[39m[39m
+  [32m✔ merged result has exactly as many blocks as the current defaults (no duplicates, no missing) [90m(0.064039ms)[39m[39m
+  [32m✔ hydrating an already-complete stored set is idempotent [90m(0.107544ms)[39m[39m
+  [32m✔ missing multiple blocks: all are backfilled from defaults simultaneously [90m(0.13231ms)[39m[39m
+  [32m✔ hydration preserves the canonical block order from defaults [90m(0.099082ms)[39m[39m
+[32m✔ consent hydration merge (returning-user gap filling) [90m(0.865383ms)[39m[39m
+[32m✔ plan is deterministic — same input yields identical output [90m(32.57051ms)[39m[39m
+[32m✔ structure invariants — 4 pillar rows, full schedule, valid routes [90m(0.926127ms)[39m[39m
+[32m✔ depleted day reduces load; fully-recovered day builds [90m(1.178167ms)[39m[39m
+[32m✔ plan recomputes when the score moves (limiting pillar reflected) [90m(0.783603ms)[39m[39m
+[32m✔ score band < 40 (crisis): reduces load, 4 pillar rows, 8 schedule rows [90m(0.940648ms)[39m[39m
+[32m✔ score band 40–55 (depleted): reduces load, correct labels, 8 schedule rows [90m(1.177447ms)[39m[39m
+[32m✔ score band 55–70 (moderate): reduces or maintains load, correct labels, 8 schedule rows [90m(0.863937ms)[39m[39m
+[32m✔ score band 70–85 (solid): maintains or builds load, correct labels, 8 schedule rows [90m(0.616109ms)[39m[39m
+[32m✔ score band > 85 (excellent): builds load, correct labels, 8 schedule rows [90m(0.901495ms)[39m[39m
+[32m✔ server-sourced score adapts into a valid, non-empty operating plan [90m(4.431755ms)[39m[39m
+[32m✔ no weather → weatherAdaptation is inactive [90m(16.384037ms)[39m[39m
+[32m✔ mild/clear weather → weatherAdaptation is inactive [90m(0.642217ms)[39m[39m
+[32m✔ storm → Move row contains Indoor label [90m(0.584088ms)[39m[39m
+[32m✔ storm → training window is Indoor, flexibel [90m(0.422367ms)[39m[39m
+[32m✔ storm → weatherAdaptation badge contains 'Sturm' [90m(0.427794ms)[39m[39m
+[32m✔ rain → Move row contains Indoor label [90m(0.447762ms)[39m[39m
+[32m✔ rain → training window is Indoor, 09:00–11:00 [90m(0.426239ms)[39m[39m
+[32m✔ rain → weatherAdaptation badge contains 'Regen' [90m(0.357684ms)[39m[39m
+[32m✔ extreme heat ≥33°C → Move row contains Indoor label [90m(0.515228ms)[39m[39m
+[32m✔ extreme heat ≥33°C → training window is shifted to early morning or late evening [90m(0.547542ms)[39m[39m
+[32m✔ extreme heat ≥33°C → weatherAdaptation badge contains temperature [90m(0.39948ms)[39m[39m
+[32m✔ moderate heat 28°C → Move reason mentions temperature and time guidance [90m(0.313806ms)[39m[39m
+[32m✔ moderate heat 28°C → training window is shifted to morning/evening edges [90m(0.838341ms)[39m[39m
+[32m✔ moderate heat 28°C → weatherAdaptation badge contains temperature and 'reduziert' [90m(0.307707ms)[39m[39m
+[32m✔ moderate heat 31°C → still reduced (not Indoor) and badge shows 31 [90m(0.348267ms)[39m[39m
+[32m✔ cold ≤−5°C → Move reason mentions temperature and warm-up guidance [90m(0.356219ms)[39m[39m
+[32m✔ cold ≤−5°C → training window shifts to midday (well-recovered day) [90m(37.309967ms)[39m[39m
+[32m✔ cold ≤−5°C → weatherAdaptation badge contains temperature and 'Aufwärmen' [90m(2.238181ms)[39m[39m
+[32m✔ no weather → plan output is identical to same plan without weather arg [90m(1.31422ms)[39m[39m
+[32m✔ weather does not modify Recover, Fuel, or Mind pillar rows [90m(2.581824ms)[39m[39m
+[32m✔ adaptSingleWorkout: storm forces easy indoor kind + caps distance ≤4 km [90m(1.438837ms)[39m[39m
+[32m✔ adaptSingleWorkout: rain forces easy indoor kind + caps distance ≤4 km [90m(23.635222ms)[39m[39m
+[32m✔ adaptSingleWorkout: extreme heat ≥33°C forces easy indoor kind + caps distance ≤4 km [90m(0.585683ms)[39m[39m
+[32m✔ adaptSingleWorkout: moderate heat 28°C reduces intensity step (intervall → tempo) [90m(0.296494ms)[39m[39m
+[32m✔ adaptSingleWorkout: moderate heat 28°C reduces long run → easy [90m(0.205504ms)[39m[39m
+[32m✔ adaptSingleWorkout: cold ≤−5°C does NOT change kind or distance, only annotates rationale [90m(0.171788ms)[39m[39m
+[32m✔ adaptSingleWorkout: no weather → no weather-driven adaptation [90m(0.074236ms)[39m[39m
+[32m✔ buildWorkout: storm → gym session is structurally valid (does not crash) [90m(0.654922ms)[39m[39m
+[32m✔ buildWorkout: extreme heat ≥33°C → gym session is structurally valid [90m(0.232166ms)[39m[39m
+[32m✔ buildWorkout: rain → gym session is structurally valid [90m(0.111769ms)[39m[39m
+[32m✔ buildWorkout: cold ≤−5°C → gym session is structurally valid [90m(0.4592ms)[39m[39m
+[32m✔ buildWorkout: no weather → gym session is structurally valid [90m(0.200942ms)[39m[39m
+[32m✔ buildWorkout: extreme weather narrows exercise pool (stormy ≤ mild blocks) [90m(0.978203ms)[39m[39m
+[32m✔ exact heat boundary 33°C is treated as Indoor (not heat-reduced) [90m(2.625294ms)[39m[39m
+[32m✔ 32°C is heat-reduced (not Indoor) [90m(0.69439ms)[39m[39m
+[32m✔ exact cold boundary −5°C is treated as extreme cold [90m(0.39284ms)[39m[39m
+[32m✔ −4°C is NOT extreme cold (no weather adaptation) [90m(0.19936ms)[39m[39m
+[32m✔ adaptSingleWorkout: exact heat boundary 33°C forces indoor [90m(0.114281ms)[39m[39m
+[32m✔ adaptSingleWorkout: 32°C reduces load but does not force indoor [90m(0.089327ms)[39m[39m
+[32m✔ mild weather (18°C, clear) → plan output is deep-equal to no-weather plan [90m(0.706131ms)[39m[39m
+[32m✔ adaptDailyWorkout: no weather → plan workout returned unchanged for good-recovery day [90m(0.477398ms)[39m[39m
+[32m✔ adaptDailyWorkout: storm → forces easy indoor workout + caps distance ≤4 km [90m(0.207992ms)[39m[39m
+[32m✔ adaptDailyWorkout: rain → forces easy indoor workout + caps distance ≤4 km [90m(0.110526ms)[39m[39m
+[32m✔ adaptDailyWorkout: extreme heat ≥33°C → forces easy indoor + caps distance ≤4 km [90m(0.085069ms)[39m[39m
+[32m✔ adaptDailyWorkout: moderate heat 28°C → reduces intensity one step, reduces distance [90m(0.070721ms)[39m[39m
+[32m✔ adaptDailyWorkout: cold ≤−5°C → kind and distance unchanged, rationale annotated [90m(0.568211ms)[39m[39m
+[32m✔ not signed in, no test plan → free (no premium bypass, real login required) [90m(1.052048ms)[39m[39m
+[32m✔ TEST_PHASE_FREE_PLANS=false: not signed in + isTestPlan + selectedTier='free' → free [90m(0.094265ms)[39m[39m
+[32m✔ test phase: not signed in + isTestPlan + selectedTier='athlete' → athlete [90m(0.063432ms)[39m[39m
+[32m✔ test phase: not signed in + isTestPlan + selectedTier='longevity' → longevity [90m(0.060527ms)[39m[39m
+[32m✔ not signed in + isTestPlan=false → free (flag ignored when isTestPlan is off) [90m(0.109719ms)[39m[39m
+[32m✔ test phase free tier: isPremium is strictly false (gates must fire) [90m(0.064225ms)[39m[39m
+[32m✔ signed in + server loading → status=loading, isPremium=false [90m(0.066516ms)[39m[39m
+[32m✔ signed in + server pending (isPending=true) → status=loading [90m(0.054901ms)[39m[39m
+[32m✔ signed in + server 402 (non-test-phase) → status=free [90m(0.864255ms)[39m[39m
+[32m✔ signed in + server 500 (non-test-phase) → status=free (no bypass on failure) [90m(0.247778ms)[39m[39m
+[32m✔ signed in + server error + isTestPlan=true → use selectedTier (test-phase fallback) [90m(0.078796ms)[39m[39m
+[32m✔ signed in + server success tier='athlete' → athlete, isPremium=true [90m(0.315037ms)[39m[39m
+[32m✔ signed in + server success tier='longevity' → longevity, isPremium=true [90m(0.121007ms)[39m[39m
+[32m✔ signed in + server success with no tier field → defaults to 'free' [90m(0.328097ms)[39m[39m
+[32m✔ offline fallback: never-premium user always gets free (never sees premium during outage) [90m(0.978278ms)[39m[39m
+[32m✔ offline fallback: user with cached 'athlete' tier keeps athlete access (#251) [90m(0.074893ms)[39m[39m
+[32m✔ offline fallback: user with cached 'longevity' tier keeps longevity access [90m(0.149868ms)[39m[39m
+[32m✔ offline fallback: ever-premium user with no cached tier falls back to free [90m(0.039352ms)[39m[39m
+[32m✔ offline fallback: free user is blocked regardless of hasEverBeenPremium flag [90m(0.029487ms)[39m[39m
+[32m✔ evict: free tier cannot access athlete screen [90m(0.057014ms)[39m[39m
+[32m✔ evict: free tier cannot access longevity screen [90m(0.028187ms)[39m[39m
+[32m✔ evict: athlete tier cannot access longevity screen [90m(0.027437ms)[39m[39m
+[32m✔ no eviction: athlete on athlete screen [90m(0.025064ms)[39m[39m
+[32m✔ no eviction: longevity on longevity screen [90m(0.088512ms)[39m[39m
+[32m✔ no eviction: longevity can access athlete screen [90m(0.034886ms)[39m[39m
+[32m✔ E2E: unauthenticated user is blocked from athlete-only features (no demo bypass) [90m(0.11334ms)[39m[39m
+[32m✔ E2E: athlete test-phase user can access athlete-only features [90m(0.047687ms)[39m[39m
+[32m✔ E2E: longevity test-phase user can access longevity-exclusive features [90m(0.042953ms)[39m[39m
+[32m✔ free tier: can access all free-tier features [90m(5.508204ms)[39m[39m
+[32m✔ free tier: cannot access athlete-only features [90m(0.124039ms)[39m[39m
+[32m✔ free tier: cannot access longevity-only features [90m(0.144503ms)[39m[39m
+[32m✔ free tier: pillar premium features are all blocked [90m(0.095786ms)[39m[39m
+[32m✔ athlete tier: can access free + athlete features [90m(0.134582ms)[39m[39m
+[32m✔ athlete tier: cannot access longevity-only features [90m(0.064056ms)[39m[39m
+[32m✔ athlete tier: comingSoon features are blocked [90m(0.103913ms)[39m[39m
+[32m✔ longevity tier: can access all non-comingSoon features [90m(0.728075ms)[39m[39m
+[32m✔ longevity tier: comingSoon features are blocked even at top tier [90m(0.307896ms)[39m[39m
+[32m✔ FEATURE_MATRIX: every feature has label, description, and a tiers array [90m(0.480778ms)[39m[39m
+[32m✔ FEATURE_MATRIX: athlete-tier features also include longevity (longevity is a superset) [90m(1.158691ms)[39m[39m
+[32m✔ FEATURE_MATRIX: requiredTier matches tiers inclusion — if requiredTier=athlete, free is absent [90m(0.143632ms)[39m[39m
+[32m✔ canAccessFeature: returns false for an unknown feature key [90m(0.047624ms)[39m[39m
+[32m✔ featuresForTier: free returns only the openly available features [90m(0.085846ms)[39m[39m
+[32m✔ featuresForTier: athlete returns more features than free [90m(0.127394ms)[39m[39m
+[32m✔ featuresForTier: longevity returns more features than athlete [90m(0.123175ms)[39m[39m
+[32m✔ upgradeFeatures: free→athlete returns only features absent from free [90m(0.144155ms)[39m[39m
+[32m✔ upgradeFeatures: athlete→longevity returns only features absent from athlete [90m(0.074719ms)[39m[39m
+[32m✔ upgradeFeatures: same tier returns empty list [90m(0.450552ms)[39m[39m
+[32m✔ all four pillar feature groups have at least one gated feature [90m(0.086049ms)[39m[39m
+[32m✔ applyActionsToDay does not mutate the base day [90m(1.607438ms)[39m[39m
+[32m✔ no actions returns an identical (but new) day [90m(0.207729ms)[39m[39m
+[32m✔ only actions on the base day's date are applied [90m(0.195466ms)[39m[39m
+[32m✔ all off-day actions yield an unchanged day [90m(0.576149ms)[39m[39m
+[32m✔ logged meals and food logs both add Fuel macros and nothing else [90m(0.16557ms)[39m[39m
+[32m✔ a 0.5x FoodLog adds exactly its (already halved) macros — servings is metadata [90m(0.195826ms)[39m[39m
+[32m✔ servings never multiplies macros in the score path (0.5x vs 2x with equal macros) [90m(0.259195ms)[39m[39m
+[32m✔ scaled FoodLog flows through the recompute path with its final macros only [90m(17.352684ms)[39m[39m
+[32m✔ workoutEffect maps a strength session to load + active minutes only [90m(0.35522ms)[39m[39m
+[32m✔ workoutEffect counts mobility/recovery sessions as mobility minutes [90m(0.693157ms)[39m[39m
+[32m✔ runEffect derives steps from distance (~1300/km) [90m(0.225058ms)[39m[39m
+[32m✔ completed workouts/runs shift Move inputs; nothing else moves [90m(1.222633ms)[39m[39m
+[32m✔ incomplete sessions on the right day are ignored [90m(0.240193ms)[39m[39m
+[32m✔ protocol completions apply their declared effect [90m(0.141849ms)[39m[39m
+[32m✔ carbs and fat in an effect are tracked but never scored (not applied) [90m(0.076235ms)[39m[39m
+[32m✔ trainingLoad is clamped to the 0–240 ceiling [90m(0.110818ms)[39m[39m
+[32m✔ supplementAdherence is clamped to 0–1 [90m(0.049596ms)[39m[39m
+[32m✔ negative effects cannot push macros below zero [90m(0.044105ms)[39m[39m
+[32m✔ same inputs produce a deeply equal output (deterministic) [90m(0.205212ms)[39m[39m
+[32m✔ a completed Fuel meal raises the recomputed Biological Score [90m(1.823637ms)[39m[39m
+[32m✔ a completed Mind protocol (breathwork) raises the recomputed score [90m(0.643738ms)[39m[39m
+[32m✔ an off-day action produces NO change in the recomputed score [90m(0.497701ms)[39m[39m
+[32m✔ an action folded into history still shapes the next day's score [90m(0.753694ms)[39m[39m
+[32m✔ hydration FuelIntake adds to day.hydration [90m(0.3599ms)[39m[39m
+[32m✔ hydration FuelIntake is date-gated [90m(0.066597ms)[39m[39m
+[32m✔ supplement FuelIntake increments supplementAdherence (clamped to 1.0) [90m(0.075046ms)[39m[39m
+[32m✔ supplement FuelIntake is clamped to 1.0 even when it would overflow [90m(0.04769ms)[39m[39m
+[32m✔ supplement FuelIntake accumulates correctly across multiple entries before clamping [90m(0.039007ms)[39m[39m
+[32m✔ caffeine FuelIntake does NOT change any score-affecting metric [90m(0.072261ms)[39m[39m
+[32m✔ caffeine FuelIntake score-neutrality: recomputed total is identical to baseline [90m(0.927813ms)[39m[39m
+[32m✔ combined hydration + supplement + caffeine intakes on the same day accumulate correctly [90m(0.264344ms)[39m[39m
+[32m✔ combined intakes: only same-day entries apply (multi-kind date-gating) [90m(0.201616ms)[39m[39m
+[32m✔ breathwork protocol on day N: same-day Mind score rises; next-day Mind score benefits from history (#41) [90m(0.771095ms)[39m[39m
+[32m✔ the carried-over action does not double-count as a same-day action on N+1 [90m(0.116064ms)[39m[39m
+[32m✔ re-logging a favourite meal via foodLogs raises the Fuel pillar score [90m(0.166646ms)[39m[39m
+[32m✔ multiple re-logged favourite foods accumulate correctly in Fuel macros [90m(0.304678ms)[39m[39m
+[32m✔ E2E: run + strength session on the same day accumulate all Move metrics [90m(0.128374ms)[39m[39m
+[32m✔ E2E: mobility session on the same day as a run accumulates mobility minutes separately [90m(0.128579ms)[39m[39m
+[32m✔ E2E: multiple sessions accumulate additively without clamping below the ceiling [90m(0.072978ms)[39m[39m
+[32m✔ Weekly load: 7 days of varied sessions sum load correctly without double-counting [90m(0.187725ms)[39m[39m
+[32m✔ Weekly load: only completed sessions count; incomplete sessions don't inflate the week total [90m(0.306795ms)[39m[39m
+[32m✔ Weekly load: same-day clamping at 240 applies per day, not globally [90m(0.068595ms)[39m[39m
+[32m✔ adaptiveFuelFrame is deterministic [90m(3.125753ms)[39m[39m
+[32m✔ hard training raises carbs, calories and carbBias [90m(0.57709ms)[39m[39m
+[32m✔ low HRV + poor recovery raises protein and shifts timing [90m(0.373606ms)[39m[39m
+[32m✔ macro grams stay coherent with the calorie target [90m(0.253507ms)[39m[39m
+[32m✔ minimal history does not produce NaN [90m(0.210231ms)[39m[39m
+[32m✔ buildDayMealPlan is backward-compatible without biases [90m(1.119987ms)[39m[39m
+▶ scalePortionMacros
+  [32m✔ 1x returns the base macros unchanged [90m(2.997545ms)[39m[39m
+  [32m✔ 0.5x halves every macro with correct rounding [90m(0.211632ms)[39m[39m
+  [32m✔ 2x doubles every macro [90m(0.387557ms)[39m[39m
+  [32m✔ 1.5x scales with grams rounded whole and fiber to one decimal [90m(0.278896ms)[39m[39m
+  [32m✔ servings echoes the multiplier as metadata, never re-applied to macros [90m(0.470648ms)[39m[39m
+  [32m✔ clamps out-of-range multipliers into 0.5x–2x [90m(0.16902ms)[39m[39m
+  [32m✔ fiber never gains float noise (single decimal) [90m(0.630175ms)[39m[39m
+[32m✔ scalePortionMacros [90m(7.551831ms)[39m[39m
+▶ scaleMealPortion (manual meal library subset)
+  [32m✔ scales protein/fiber/calories with the same rounding rules [90m(1.421151ms)[39m[39m
+  [32m✔ clamps the multiplier [90m(0.274481ms)[39m[39m
+[32m✔ scaleMealPortion (manual meal library subset) [90m(2.178196ms)[39m[39m
+▶ stepPortionMult
+  [32m✔ steps in 0.5 increments within 0.5x–2x [90m(1.416348ms)[39m[39m
+[32m✔ stepPortionMult [90m(1.546062ms)[39m[39m
+▶ parsePortionGrams
+  [32m✔ parses gram-unit portions [90m(1.488198ms)[39m[39m
+  [32m✔ returns null for non-gram units [90m(2.77845ms)[39m[39m
+[32m✔ parsePortionGrams [90m(4.672117ms)[39m[39m
+▶ resolvePortionInput
+  [32m✔ interprets input as grams when baseGrams is known [90m(0.793891ms)[39m[39m
+  [32m✔ accepts German comma decimals [90m(0.729143ms)[39m[39m
+  [32m✔ interprets input as a direct multiplier when baseGrams is null [90m(0.695334ms)[39m[39m
+  [32m✔ clamps grams input outside the allowed multiplier range [90m(0.705502ms)[39m[39m
+  [32m✔ returns null for empty, non-numeric or non-positive input [90m(0.482655ms)[39m[39m
+[32m✔ resolvePortionInput [90m(4.364253ms)[39m[39m
+▶ formatPortionMult
+  [32m✔ formats with German decimal comma [90m(0.57408ms)[39m[39m
+[32m✔ formatPortionMult [90m(0.919053ms)[39m[39m
+▶ buildFuelScoreSummary
+  [32m✔ meldet 'Kein großer Bremser', wenn alle Metriken >= 70 sind [90m(1.021258ms)[39m[39m
+  [32m✔ meldet exakt an der 70er-Grenze noch keinen Bremser [90m(0.198116ms)[39m[39m
+  [32m✔ nennt im gemischten Fall den korrekten größten Verlust (Gewicht × (100 − Score)) [90m(0.122824ms)[39m[39m
+  [32m✔ bevorzugt bei gleichem Score die höher gewichtete Metrik als Bremser [90m(0.085473ms)[39m[39m
+  [32m✔ meldet 'keine Metrik im grünen Bereich', wenn keine Metrik >= 70 ist [90m(0.106389ms)[39m[39m
+  [32m✔ nennt eine einzelne gute Metrik im Singular [90m(13.062357ms)[39m[39m
+  [32m✔ gibt bei leerer Metrikliste den Platzhaltersatz zurück [90m(0.177917ms)[39m[39m
+  [32m✔ rundet Scores für die 70er-Schwelle (69.6 zählt als 70) [90m(0.188298ms)[39m[39m
+  [32m✔ nutzt die deutschen Namens-Overrides statt der Engine-Labels [90m(0.131202ms)[39m[39m
+  [32m✔ die Engine-Gewichte summieren sich auf 100 % (Anzeige-Annahme) [90m(0.167532ms)[39m[39m
+[32m✔ buildFuelScoreSummary [90m(16.103504ms)[39m[39m
+[32m✔ empty/no persisted entries → exactly the curated defaults [90m(1.121305ms)[39m[39m
+[32m✔ custom entries survive, appended after the defaults in persisted order [90m(0.129259ms)[39m[39m
+[32m✔ new curated defaults appear even for old blobs (defaults come fresh from code) [90m(0.152967ms)[39m[39m
+[32m✔ no duplicates: persisted copies of curated defaults are dropped, code version wins [90m(0.091258ms)[39m[39m
+[32m✔ tombstone suppresses a removed custom entry (raw server snapshot) [90m(0.083694ms)[39m[39m
+[32m✔ re-add beats an older tombstone (fresh addedAt > removedAt) [90m(0.067772ms)[39m[39m
+[32m✔ legacy entry without addedAt is suppressed by any tombstone [90m(0.09044ms)[39m[39m
+[32m✔ no tombstones argument defaults to keeping all customs [90m(0.066662ms)[39m[39m
+[32m✔ buildLabTimeline is deterministic [90m(5.972737ms)[39m[39m
+[32m✔ every series matches history length and dates, oldest-first [90m(0.219502ms)[39m[39m
+[32m✔ expected metric set with correct categories and derived flags [90m(0.381609ms)[39m[39m
+[32m✔ vitals are read from history (no invented metrics) [90m(4.467045ms)[39m[39m
+[32m✔ computeLabStats: min ≤ Ø ≤ max and window slicing [90m(0.91541ms)[39m[39m
+[32m✔ computeLabStats handles empty series without NaN [90m(0.149934ms)[39m[39m
+[32m✔ curated demo metrics trend in the goal direction [90m(0.368409ms)[39m[39m
+[32m✔ visceral fat improves by roughly −12% over the full window [90m(0.136042ms)[39m[39m
+[32m✔ buildLabSummary returns formatted, improving highlights [90m(0.660333ms)[39m[39m
+[32m✔ formatLabValue uses German decimals and units [90m(0.243445ms)[39m[39m
+[32m✔ computeChartGeometry returns null for empty series or zero width [90m(0.279929ms)[39m[39m
+[32m✔ computeChartGeometry produces finite, NaN-free geometry for every metric and window [90m(1.964363ms)[39m[39m
+[32m✔ computeChartGeometry centers a single point and stays finite on a flat series [90m(0.324747ms)[39m[39m
+[32m✔ buildLabSections renders all three populated sections in order [90m(0.26015ms)[39m[39m
+[32m✔ buildLabSections drops empty categories and preserves order [90m(0.170982ms)[39m[39m
+[32m✔ the Lab Timeline screen renders end-to-end without broken geometry [90m(1.338545ms)[39m[39m
+[32m✔ VALID_PILLAR_KEYS contains all four biological pillars [90m(0.13047ms)[39m[39m
+[32m✔ attributeLabTrend returns null for unknown metric key [90m(0.21536ms)[39m[39m
+[32m✔ attributeLabTrend returns null when no relevant actions are present [90m(0.094623ms)[39m[39m
+[32m✔ attributeLabTrend returns attribution when a logged meal is present for a fuel metric [90m(0.174692ms)[39m[39m
+[32m✔ attributeLabTrend returns attribution when a workout session is present for a fitness metric [90m(0.18695ms)[39m[39m
+[32m✔ attributeLabTrend is deterministic — same inputs always produce same output [90m(0.279217ms)[39m[39m
+[32m✔ all sub-scores and the composite stay within 0–100 [90m(34.058316ms)[39m[39m
+[32m✔ factor weights within each sub-score sum to 1 [90m(2.600426ms)[39m[39m
+[32m✔ the 4 pillars carry 80% and component weights sum to 1 [90m(1.103219ms)[39m[39m
+[32m✔ life components expose 7 weighted rows that sum to the total [90m(0.659183ms)[39m[39m
+[32m✔ the engine is deterministic for identical inputs [90m(31.68379ms)[39m[39m
+[32m✔ joining groups + booking raises Social and never lowers it [90m(0.211885ms)[39m[39m
+[32m✔ a today check-in and logged actions raise Consistency [90m(0.148632ms)[39m[39m
+[32m✔ Life Score equals Bio when all sub-scores equal the Bio total [90m(0.179892ms)[39m[39m
+[32m✔ strong Bio with weak supplements stays in the Bio neighbourhood [90m(10.457172ms)[39m[39m
+[32m✔ the Life Score series returns the requested window length [90m(2.873761ms)[39m[39m
+[32m✔ trend last point matches the headline computeLifeScore total (no silent drift) [90m(28.324342ms)[39m[39m
+[32m✔ drift guard holds with zero-engagement signals [90m(12.247024ms)[39m[39m
+[32m✔ drift guard holds with fully-engaged signals [90m(1.444346ms)[39m[39m
+▶ computeLoopStreak
+  [32m✔ returns 0 if today not logged [90m(0.597447ms)[39m[39m
+  [32m✔ returns 1 for today only [90m(6.623764ms)[39m[39m
+  [32m✔ returns 2 for two consecutive days [90m(0.159558ms)[39m[39m
+  [32m✔ returns 3 for three consecutive days [90m(0.190363ms)[39m[39m
+  [32m✔ stops at gap — only counts from today backwards [90m(0.100772ms)[39m[39m
+  [32m✔ is case-insensitive and uses 6-char prefix [90m(0.124992ms)[39m[39m
+  [32m✔ handles month boundary correctly (timezone-safe) [90m(0.08026ms)[39m[39m
+  [32m✔ handles year boundary correctly [90m(0.080692ms)[39m[39m
+[32m✔ computeLoopStreak [90m(8.680893ms)[39m[39m
+▶ computeActiveLoops
+  [32m✔ returns empty for no activated suggestions [90m(3.569474ms)[39m[39m
+  [32m✔ returns empty for streak < 2 [90m(0.225172ms)[39m[39m
+  [32m✔ returns active loop for streak >= 2 [90m(0.133233ms)[39m[39m
+  [32m✔ ignores session-type suggestions [90m(0.063179ms)[39m[39m
+[32m✔ computeActiveLoops [90m(4.177381ms)[39m[39m
+▶ buildSupplementAliasIndex
+  [32m✔ is empty when no supplement has rename history [90m(0.136725ms)[39m[39m
+  [32m✔ maps every variant (lowercased) to the full group [90m(0.744927ms)[39m[39m
+[32m✔ buildSupplementAliasIndex [90m(0.975973ms)[39m[39m
+▶ computeLoopStreak with alias index (rename survival)
+  [32m✔ without the index the rename breaks the streak (the old bug) [90m(0.097152ms)[39m[39m
+  [32m✔ with the index the streak survives the rename [90m(0.058421ms)[39m[39m
+  [32m✔ matches when the loop label corresponds to the NEW name and past intakes carry the old one [90m(0.035694ms)[39m[39m
+  [32m✔ survives a second rename (alias chain) [90m(0.058803ms)[39m[39m
+  [32m✔ does not create false matches for unrelated supplements [90m(0.067907ms)[39m[39m
+  [32m✔ computeActiveLoops keeps the active loop alive across a rename [90m(0.058982ms)[39m[39m
+[32m✔ computeLoopStreak with alias index (rename survival) [90m(0.463611ms)[39m[39m
+▶ resolveCurrentSupplementName
+  [32m✔ resolves an old alias label to the current name [90m(0.169758ms)[39m[39m
+  [32m✔ is case-insensitive on the alias [90m(0.041775ms)[39m[39m
+  [32m✔ returns undefined when the label already IS the current name [90m(0.034655ms)[39m[39m
+  [32m✔ returns undefined for labels with no rename history [90m(0.032282ms)[39m[39m
+  [32m✔ resolves across a rename chain (any old alias → newest name) [90m(2.036927ms)[39m[39m
+[32m✔ resolveCurrentSupplementName [90m(2.494785ms)[39m[39m
+[32m✔ HEALTH_DATA_TYPES covers all 12 canonical metric keys [90m(1.71811ms)[39m[39m
+[32m✔ HEALTH_DATA_TYPES entries all have non-empty label and unit [90m(0.17813ms)[39m[39m
+[32m✔ emptyResult has zero samples and lists all 12 types as missing [90m(0.52427ms)[39m[39m
+[32m✔ isoOrNull returns an ISO string for a valid date [90m(0.33644ms)[39m[39m
+[32m✔ isoOrNull returns null for an invalid date string [90m(0.122207ms)[39m[39m
+[32m✔ durationMinutes returns correct minutes for a 90-min session [90m(0.124718ms)[39m[39m
+[32m✔ durationMinutes returns null when start === end [90m(0.060315ms)[39m[39m
+[32m✔ durationMinutes returns null when end is before start [90m(0.08072ms)[39m[39m
+[32m✔ durationMinutes returns null when either value is missing [90m(0.098296ms)[39m[39m
+[32m✔ durationMinutes returns null on an invalid ISO string [90m(0.145822ms)[39m[39m
+[32m✔ durationMinutes rounds sub-minute fractions correctly [90m(0.097831ms)[39m[39m
+[32m✔ applyFractionGuard converts spo2 from 0–1 fraction to percent [90m(0.072616ms)[39m[39m
+[32m✔ applyFractionGuard leaves spo2 unchanged when already a percentage [90m(0.056487ms)[39m[39m
+[32m✔ applyFractionGuard converts body_fat from 0–1 fraction to percent [90m(0.053087ms)[39m[39m
+[32m✔ applyFractionGuard leaves body_fat at percentage range unchanged [90m(0.034925ms)[39m[39m
+[32m✔ applyFractionGuard does not modify non-percentage metrics [90m(0.043775ms)[39m[39m
+[32m✔ buildHealthSample produces a correct sample for iOS [90m(0.181495ms)[39m[39m
+[32m✔ buildHealthSample produces a correct sample for Android [90m(0.06406ms)[39m[39m
+[32m✔ buildHealthSample tolerates invalid date strings → null [90m(0.03846ms)[39m[39m
+[32m✔ buildHealthSample tolerates missing start/end → null [90m(0.061172ms)[39m[39m
+[32m✔ finalizeResult correctly splits present and missing types [90m(0.18935ms)[39m[39m
+[32m✔ finalizeResult with empty present set matches emptyResult [90m(0.08411ms)[39m[39m
+[32m✔ finalizeResult preserves HEALTH_DATA_TYPES display order for presentTypes [90m(0.052373ms)[39m[39m
+[32m✔ all unavailability reason codes are enumerated in UNAVAILABILITY_REASONS [90m(0.043996ms)[39m[39m
+[32m✔ all unavailability reason codes have a corresponding UI message [90m(0.824519ms)[39m[39m
+[32m✔ ANCHOR_PREFIX and FIRST_SYNC_DAYS are correct [90m(0.083269ms)[39m[39m
+[32m✔ anchor key format is correct for both providers [90m(0.037545ms)[39m[39m
+[32m✔ first-sync anchor is ~90 days before now [90m(0.053042ms)[39m[39m
+[32m✔ iOS path: batch of HK samples produces correct HealthSample list [90m(0.153132ms)[39m[39m
+[32m✔ Android path: Health Connect ExerciseSession duration is computed correctly [90m(0.047261ms)[39m[39m
+▶ resolveNotificationRoute — deep-link routing for push notifications
+  ▶ route-based payloads (data.route)
+    [32m✔ route="/" → Today tab [90m(1.365179ms)[39m[39m
+    [32m✔ route="" (empty) → Today tab [90m(0.145353ms)[39m[39m
+    [32m✔ route="/checkin" → check-in screen [90m(0.23765ms)[39m[39m
+    [32m✔ arbitrary route → path pass-through [90m(0.10188ms)[39m[39m
+    [32m✔ coach route → path pass-through [90m(0.267571ms)[39m[39m
+  [32m✔ route-based payloads (data.route) [90m(3.151346ms)[39m[39m
+  ▶ legacy twin payloads (data.screen)
+    [32m✔ screen="twin" without tab → memory tab (default) [90m(0.156355ms)[39m[39m
+    [32m✔ screen="twin", tab="loopy" → loopy tab [90m(0.076585ms)[39m[39m
+  [32m✔ legacy twin payloads (data.screen) [90m(0.526518ms)[39m[39m
+  ▶ empty / unknown payloads
+    [32m✔ undefined payload → none [90m(1.881392ms)[39m[39m
+    [32m✔ null payload → none [90m(0.288187ms)[39m[39m
+    [32m✔ unknown keys only → none [90m(0.216281ms)[39m[39m
+    [32m✔ unknown screen value → none [90m(0.317804ms)[39m[39m
+  [32m✔ empty / unknown payloads [90m(2.871357ms)[39m[39m
+[32m✔ resolveNotificationRoute — deep-link routing for push notifications [90m(6.936937ms)[39m[39m
+▶ analyzePhoto — no domain / no auth token → unavailable, never throws
+  [32m✔ returns 'unavailable' when EXPO_PUBLIC_DOMAIN is not set [90m(0.793457ms)[39m[39m
+  [32m✔ returns 'unavailable' when authToken is empty [90m(0.113267ms)[39m[39m
+  [32m✔ returns 'unavailable' when EXPO_PUBLIC_DOMAIN is not set and authToken is provided [90m(0.552601ms)[39m[39m
+[32m✔ analyzePhoto — no domain / no auth token → unavailable, never throws [90m(1.968246ms)[39m[39m
+▶ analyzePhoto — empty images array → 'error', never 'unavailable'
+  [32m✔ returns 'error' when images is empty (domain + token present) [90m(1.183778ms)[39m[39m
+[32m✔ analyzePhoto — empty images array → 'error', never 'unavailable' [90m(1.370482ms)[39m[39m
+▶ analyzePhoto — server 503 → 'unavailable'
+  [32m✔ maps a 503 response to 'unavailable' [90m(17.463565ms)[39m[39m
+[32m✔ analyzePhoto — server 503 → 'unavailable' [90m(17.723682ms)[39m[39m
+▶ analyzePhoto — non-ok server responses → 'error', never silent
+  [32m✔ maps 400 to 'error' [90m(1.695113ms)[39m[39m
+  [32m✔ maps 401 to 'error' [90m(0.153197ms)[39m[39m
+  [32m✔ maps 413 to 'error' [90m(0.084431ms)[39m[39m
+  [32m✔ maps 500 to 'error' [90m(0.260614ms)[39m[39m
+  [32m✔ maps 502 to 'error' [90m(0.101509ms)[39m[39m
+[32m✔ analyzePhoto — non-ok server responses → 'error', never silent [90m(2.633534ms)[39m[39m
+▶ analyzePhoto — network failure → 'error', never throws
+  [32m✔ a thrown fetch (TypeError: Network request failed) maps to 'error' [90m(0.224492ms)[39m[39m
+  [32m✔ a rejected promise from fetch also maps to 'error' [90m(0.104395ms)[39m[39m
+[32m✔ analyzePhoto — network failure → 'error', never throws [90m(0.38928ms)[39m[39m
+▶ analyzePhoto — happy path → 'ok' with foods
+  [32m✔ returns 'ok' with the parsed foods array on a 200 response [90m(2.39036ms)[39m[39m
+  [32m✔ sends multiple images in the request body [90m(0.404593ms)[39m[39m
+  [32m✔ includes the description in the request body when provided [90m(0.522474ms)[39m[39m
+  [32m✔ omits description from the body when it is empty or whitespace-only [90m(0.421019ms)[39m[39m
+  [32m✔ sends the Bearer token in the Authorization header [90m(0.422198ms)[39m[39m
+[32m✔ analyzePhoto — happy path → 'ok' with foods [90m(4.313166ms)[39m[39m
+▶ analyzePhoto — malformed / missing foods field → 'ok' with empty array
+  [32m✔ returns 'ok' with empty foods when the server omits the foods field [90m(0.245896ms)[39m[39m
+  [32m✔ returns 'ok' with empty foods when foods is null [90m(0.475993ms)[39m[39m
+  [32m✔ returns 'ok' with empty foods when the server returns an empty array [90m(0.420805ms)[39m[39m
+[32m✔ analyzePhoto — malformed / missing foods field → 'ok' with empty array [90m(1.241502ms)[39m[39m
+▶ lookupBarcode — invalid barcode format → 'error', no fetch
+  [32m✔ returns 'error' for an empty string without making a network call [90m(0.253043ms)[39m[39m
+  [32m✔ returns 'error' for a barcode that is too short (< 6 digits) [90m(0.102202ms)[39m[39m
+  [32m✔ returns 'error' for a barcode that contains non-digit characters [90m(0.062684ms)[39m[39m
+  [32m✔ returns 'error' when EXPO_PUBLIC_DOMAIN is not set (no base URL) [90m(0.055538ms)[39m[39m
+[32m✔ lookupBarcode — invalid barcode format → 'error', no fetch [90m(0.560028ms)[39m[39m
+▶ lookupBarcode — 200 found → 'found' with food
+  [32m✔ maps a 200 response with item to { status: 'found', food } [90m(1.663697ms)[39m[39m
+  [32m✔ sends the barcode as a query param in the request URL [90m(0.342934ms)[39m[39m
+  [32m✔ trims whitespace from the barcode before sending [90m(0.196695ms)[39m[39m
+[32m✔ lookupBarcode — 200 found → 'found' with food [90m(2.293304ms)[39m[39m
+▶ lookupBarcode — 404 from server → 'not_found', never 'error'
+  [32m✔ maps a 404 response to { status: 'not_found' } [90m(0.41506ms)[39m[39m
+  [32m✔ also returns 'not_found' when the server returns 200 but item is absent [90m(0.559496ms)[39m[39m
+  [32m✔ also returns 'not_found' when item is explicitly null [90m(0.240971ms)[39m[39m
+[32m✔ lookupBarcode — 404 from server → 'not_found', never 'error' [90m(1.323222ms)[39m[39m
+▶ lookupBarcode — non-ok HTTP response → 'error', never blank
+  [32m✔ maps HTTP 400 to { status: 'error' } [90m(0.149651ms)[39m[39m
+  [32m✔ maps HTTP 500 to { status: 'error' } [90m(0.049532ms)[39m[39m
+  [32m✔ maps HTTP 502 to { status: 'error' } [90m(0.039773ms)[39m[39m
+  [32m✔ maps HTTP 503 to { status: 'error' } [90m(0.040594ms)[39m[39m
+[32m✔ lookupBarcode — non-ok HTTP response → 'error', never blank [90m(0.349676ms)[39m[39m
+▶ lookupBarcode — thrown fetch (network failure) → 'error', never throws
+  [32m✔ a dropped connection (TypeError) maps to 'error' and does not propagate [90m(0.103775ms)[39m[39m
+  [32m✔ a rejected promise from fetch also maps to 'error' [90m(0.156823ms)[39m[39m
+  [32m✔ an AbortError (timeout) maps to 'error' [90m(0.106806ms)[39m[39m
+[32m✔ lookupBarcode — thrown fetch (network failure) → 'error', never throws [90m(0.426658ms)[39m[39m
+▶ sportPerformanceModel – laufen
+  [32m✔ returns sport = laufen [90m(0.672017ms)[39m[39m
+  [32m✔ vdot is positive [90m(0.167901ms)[39m[39m
+  [32m✔ has 5 pace zones [90m(0.075499ms)[39m[39m
+  [32m✔ pace zones are in ascending pace order (Z1 slowest) [90m(0.070835ms)[39m[39m
+  [32m✔ threshold pace is within reasonable range (3:00–8:00 /km) [90m(0.167342ms)[39m[39m
+[32m✔ sportPerformanceModel – laufen [90m(1.990094ms)[39m[39m
+▶ sportPerformanceModel – radfahren
+  [32m✔ returns sport = radfahren [90m(0.084868ms)[39m[39m
+  [32m✔ FTP is positive and reasonable (60–500 W) [90m(0.054577ms)[39m[39m
+  [32m✔ has 7 power zones [90m(0.062533ms)[39m[39m
+  [32m✔ Z4 lower bound is ~ 91 % FTP [90m(0.082274ms)[39m[39m
+  [32m✔ power zones have minWatt < maxWatt for Z1–Z6 [90m(0.172902ms)[39m[39m
+[32m✔ sportPerformanceModel – radfahren [90m(0.663514ms)[39m[39m
+▶ sportPerformanceModel – kraft
+  [32m✔ returns sport = kraft [90m(0.115879ms)[39m[39m
+  [32m✔ has 6 strength zones [90m(0.047421ms)[39m[39m
+  [32m✔ 1RM % descends across zones (Maximalkraft highest) [90m(0.096259ms)[39m[39m
+[32m✔ sportPerformanceModel – kraft [90m(0.470955ms)[39m[39m
+▶ sportPerformanceModel – schwimmen
+  [32m✔ returns sport = schwimmen [90m(0.085388ms)[39m[39m
+  [32m✔ CSS is positive m/s [90m(0.034985ms)[39m[39m
+  [32m✔ cssSecPer100m is in reasonable range (50–200 s) [90m(0.030765ms)[39m[39m
+  [32m✔ has 4 swim pace zones [90m(0.027845ms)[39m[39m
+  [32m✔ Z4 (sprint) is faster than Z1 (locker) [90m(0.055324ms)[39m[39m
+  [32m✔ SWOLF target is 28–45 [90m(0.029995ms)[39m[39m
+[32m✔ sportPerformanceModel – schwimmen [90m(0.344172ms)[39m[39m
+▶ sportPerformanceModel – hiit
+  [32m✔ returns sport = hiit [90m(0.044748ms)[39m[39m
+  [32m✔ workSec > 0, restSec > 0 [90m(0.028407ms)[39m[39m
+  [32m✔ Athlet workSec ≥ Einsteiger workSec [90m(0.143054ms)[39m[39m
+  [32m✔ recovery-gated: high soreness reduces workSec [90m(0.123119ms)[39m[39m
+[32m✔ sportPerformanceModel – hiit [90m(0.408018ms)[39m[39m
+▶ buildPeriodizedPlan – structure (no targetDate, 12 weeks default)
+  [32m✔ totalWeeks = 12 [90m(0.090806ms)[39m[39m
+  [32m✔ has 12 week entries [90m(0.031758ms)[39m[39m
+  [32m✔ sport = laufen [90m(0.028692ms)[39m[39m
+  [32m✔ startDate preserved [90m(0.026987ms)[39m[39m
+  [32m✔ every week has sessions [90m(0.062549ms)[39m[39m
+  [32m✔ week 4 is a deload week (first meso) [90m(0.041977ms)[39m[39m
+  [32m✔ week 8 is a deload week (second meso) [90m(0.030293ms)[39m[39m
+  [32m✔ deload weeks have lower volume than surrounding build weeks [90m(0.030152ms)[39m[39m
+  [32m✔ no week exceeds 100 % volume [90m(0.048966ms)[39m[39m
+  [32m✔ meso numbers are sequential [90m(0.195615ms)[39m[39m
+[32m✔ buildPeriodizedPlan – structure (no targetDate, 12 weeks default) [90m(0.723941ms)[39m[39m
+▶ buildPeriodizedPlan – taper with targetDate
+  [32m✔ last week is taper/peak [90m(0.109567ms)[39m[39m
+  [32m✔ taper weeks have lower volume than peak build weeks [90m(0.083947ms)[39m[39m
+  [32m✔ plan has a targetDate [90m(0.10911ms)[39m[39m
+[32m✔ buildPeriodizedPlan – taper with targetDate [90m(0.849612ms)[39m[39m
+▶ buildPeriodizedPlan – short plan (4 weeks)
+  [32m✔ totalWeeks clipped to 4 [90m(0.05433ms)[39m[39m
+  [32m✔ still produces valid week entries [90m(0.02783ms)[39m[39m
+[32m✔ buildPeriodizedPlan – short plan (4 weeks) [90m(0.125327ms)[39m[39m
+▶ buildPeriodizedPlan – daysPerWeek respected
+  [32m✔ daysPerWeek=2 → max 2 sessions per week [90m(0.140987ms)[39m[39m
+  [32m✔ daysPerWeek=5 → max 5 sessions per week [90m(0.100607ms)[39m[39m
+[32m✔ buildPeriodizedPlan – daysPerWeek respected [90m(0.290867ms)[39m[39m
+▶ currentPlanWeekNumber
+  [32m✔ returns 0 for date before start [90m(0.160848ms)[39m[39m
+  [32m✔ returns 1 for start date [90m(0.097374ms)[39m[39m
+  [32m✔ returns 2 for 8 days after start [90m(0.033551ms)[39m[39m
+  [32m✔ returns > totalWeeks (not clamped) for dates past plan end [90m(0.045137ms)[39m[39m
+[32m✔ currentPlanWeekNumber [90m(0.454444ms)[39m[39m
+▶ currentPeriodizedWeek
+  [32m✔ returns correct week for start [90m(0.071129ms)[39m[39m
+  [32m✔ returns null for overrun [90m(0.051038ms)[39m[39m
+[32m✔ currentPeriodizedWeek [90m(0.287188ms)[39m[39m
+▶ daysToEvent
+  [32m✔ returns positive days before event [90m(0.082812ms)[39m[39m
+  [32m✔ returns 0 for date on event day [90m(0.032854ms)[39m[39m
+  [32m✔ returns 0 for date after event [90m(0.074277ms)[39m[39m
+[32m✔ daysToEvent [90m(0.281655ms)[39m[39m
+▶ weeksRemaining
+  [32m✔ full remaining at start [90m(0.073911ms)[39m[39m
+  [32m✔ decreases each week [90m(0.080874ms)[39m[39m
+[32m✔ weeksRemaining [90m(0.196891ms)[39m[39m
+▶ macroCycleProgress
+  [32m✔ 0–100 range [90m(0.104937ms)[39m[39m
+  [32m✔ later date = higher progress [90m(0.037974ms)[39m[39m
+[32m✔ macroCycleProgress [90m(0.181611ms)[39m[39m
+▶ volumeIndex
+  [32m✔ 100 % → 1.0 [90m(0.049857ms)[39m[39m
+  [32m✔ 60 % → 0.6 [90m(0.039537ms)[39m[39m
+  [32m✔ clamped to 0–1 [90m(0.032207ms)[39m[39m
+[32m✔ volumeIndex [90m(0.216221ms)[39m[39m
+▶ phaseLabel + sportLabel
+  [32m✔ phaseLabel aufbau [90m(0.054662ms)[39m[39m
+  [32m✔ phaseLabel deload [90m(0.025124ms)[39m[39m
+  [32m✔ sportLabel laufen [90m(0.033401ms)[39m[39m
+  [32m✔ sportLabel hiit [90m(0.02598ms)[39m[39m
+[32m✔ phaseLabel + sportLabel [90m(0.193397ms)[39m[39m
+▶ planStatusLine
+  [32m✔ returns non-empty string for active plan [90m(0.079467ms)[39m[39m
+  [32m✔ contains week number [90m(0.034421ms)[39m[39m
+[32m✔ planStatusLine [90m(0.144949ms)[39m[39m
+▶ all sports produce valid plans
+  [32m✔ laufen: plan has 12 weeks with sessions [90m(0.182812ms)[39m[39m
+  [32m✔ radfahren: plan has 12 weeks with sessions [90m(0.223657ms)[39m[39m
+  [32m✔ kraft: plan has 12 weeks with sessions [90m(0.101772ms)[39m[39m
+  [32m✔ schwimmen: plan has 12 weeks with sessions [90m(0.061254ms)[39m[39m
+  [32m✔ hiit: plan has 12 weeks with sessions [90m(0.050748ms)[39m[39m
+[32m✔ all sports produce valid plans [90m(0.699545ms)[39m[39m
+▶ determinism: same inputs always produce identical plan
+  [32m✔ plan id is stable across two calls with same inputs [90m(0.157398ms)[39m[39m
+  [32m✔ week structure is identical across two calls [90m(0.937857ms)[39m[39m
+  [32m✔ different sport → different plan id [90m(0.160929ms)[39m[39m
+  [32m✔ different startDate → different plan id [90m(0.182976ms)[39m[39m
+[32m✔ determinism: same inputs always produce identical plan [90m(1.525016ms)[39m[39m
+▶ plan lifecycle: before start / active / completed
+  [32m✔ currentPlanWeekNumber = 0 before start [90m(0.080063ms)[39m[39m
+  [32m✔ currentPlanWeekNumber = 1 on day 0 (start) [90m(0.031463ms)[39m[39m
+  [32m✔ currentPlanWeekNumber = 12 on last day of plan [90m(0.049712ms)[39m[39m
+  [32m✔ currentPlanWeekNumber > totalWeeks (not clamped) after plan ends [90m(0.077793ms)[39m[39m
+  [32m✔ currentPeriodizedWeek returns null after plan ends [90m(0.035993ms)[39m[39m
+  [32m✔ weeksRemaining = 0 after plan ends [90m(0.028019ms)[39m[39m
+  [32m✔ planStatusLine returns 'Plan abgeschlossen' after plan ends [90m(0.033577ms)[39m[39m
+  [32m✔ macroCycleProgress = 100 after plan ends [90m(0.259857ms)[39m[39m
+[32m✔ plan lifecycle: before start / active / completed [90m(1.407827ms)[39m[39m
+▶ adaptPeriodizedSessions: recovery calibration
+  [32m✔ maintain + good recovery returns sessions unchanged [90m(0.192331ms)[39m[39m
+  [32m✔ reduce: high-intensity sessions get shorter duration [90m(0.188768ms)[39m[39m
+  [32m✔ reduce: high-intensity sessions carry a warning note [90m(0.176565ms)[39m[39m
+  [32m✔ score is NOT modified by adaptPeriodizedSessions (no score export) [90m(0.146295ms)[39m[39m
+  [32m✔ sessions count is preserved after calibration [90m(0.203566ms)[39m[39m
+[32m✔ adaptPeriodizedSessions: recovery calibration [90m(0.999609ms)[39m[39m
+▶ estimateSessionLoad
+  [32m✔ hard intensity (Zone 4–5 / intervals) scores high per minute [90m(0.459278ms)[39m[39m
+  [32m✔ rest/recovery work scores in the light band [90m(0.208153ms)[39m[39m
+  [32m✔ maximalkraft is treated as high intensity (not generic kraft) [90m(0.149313ms)[39m[39m
+  [32m✔ is deterministic and clamped to 0–220 [90m(0.057182ms)[39m[39m
+[32m✔ estimateSessionLoad [90m(0.952437ms)[39m[39m
+▶ plannedTrainingForDate
+  [32m✔ returns a session with a positive load on a scheduled training day [90m(0.154198ms)[39m[39m
+  [32m✔ returns a rest day (load 0) for dates outside the plan range [90m(0.045785ms)[39m[39m
+  [32m✔ is deterministic for the same date [90m(0.0615ms)[39m[39m
+[32m✔ plannedTrainingForDate [90m(0.309375ms)[39m[39m
+[32m✔ seeded engines are deterministic for the same day [90m(4.365755ms)[39m[39m
+[32m✔ the per-day seed changes the seeded output across different dates [90m(0.161265ms)[39m[39m
+[32m✔ loadStatus counts today exactly once in acute/chronic windows [90m(0.107897ms)[39m[39m
+[32m✔ loadStatus acute/chronic match the documented today-inclusive windows [90m(0.293568ms)[39m[39m
+[32m✔ sleepRootCause reads the real prior day (hist[len-2]), not today [90m(0.21346ms)[39m[39m
+[32m✔ sleepRootCause falls back to today when there is no prior day [90m(0.119084ms)[39m[39m
+[32m✔ hrvFingerprint baseline excludes today [90m(0.378203ms)[39m[39m
+[32m✔ engines stay finite on an empty history [90m(0.527861ms)[39m[39m
+[32m✔ engines stay finite on a single-day history [90m(0.379924ms)[39m[39m
+[32m✔ macroSplit handles zero calories without dividing by zero [90m(0.447746ms)[39m[39m
+[32m✔ day-only engines stay finite across extreme inputs [90m(2.425435ms)[39m[39m
+[32m✔ biohackingLibrary recommends exactly one protocol [90m(0.209678ms)[39m[39m
+[32m✔ mentalTracking + energyLevel are deterministic and bounded [90m(0.533825ms)[39m[39m
+[32m✔ mentalTracking is robust on a minimal history [90m(0.093807ms)[39m[39m
+[32m✔ mentalNextAction prioritizes high stress, then low recovery [90m(0.389846ms)[39m[39m
+[32m✔ breathDurationPresets map minutes to whole cycles [90m(0.147055ms)[39m[39m
+[32m✔ recover coach engines are deterministic for the same input [90m(0.476295ms)[39m[39m
+[32m✔ recoveryReadiness sleep-debt counts the last 7 nights inclusive [90m(0.120467ms)[39m[39m
+[32m✔ recoveryReadiness resting-HR baseline excludes today [90m(0.117904ms)[39m[39m
+[32m✔ recover coach engines stay finite on empty and single-day history [90m(0.143772ms)[39m[39m
+[32m✔ protocolEffectEstimate is deterministic and finite [90m(0.119604ms)[39m[39m
+[32m✔ buildTravelPlan is deterministic for the same input [90m(10.733356ms)[39m[39m
+[32m✔ east travel is phase-advance (earlier bedtime) and adapts ~1 day per tz [90m(0.307339ms)[39m[39m
+[32m✔ west travel is phase-delay (later bedtime) and adapts faster than east [90m(0.17301ms)[39m[39m
+[32m✔ offset 0 means no jetlag and no shift [90m(0.116791ms)[39m[39m
+[32m✔ buildTravelPlan stays finite on a minimal history [90m(0.205719ms)[39m[39m
+[32m✔ metabolismFingerprint needs at least 14 weight-logged days [90m(0.568735ms)[39m[39m
+[32m✔ metabolismFingerprint is deterministic and finite [90m(0.840212ms)[39m[39m
+[32m✔ a steady deficit yields TDEE above intake (energy balance) [90m(0.261767ms)[39m[39m
+[32m✔ weight stable → TDEE equals intake and trend is stable [90m(0.31054ms)[39m[39m
+[32m✔ goal drives the recommended intake direction [90m(0.322184ms)[39m[39m
+[32m✔ window is capped at 56 days even with a longer history [90m(0.625893ms)[39m[39m
+[32m✔ sparse/gapped weight logs use calendar-day deltas, not unit steps [90m(0.209157ms)[39m[39m
+[32m✔ training+recoverLow bookChip resolves to a real partner and session when a matched recover partner has sessions [90m(1.668856ms)[39m[39m
+[32m✔ feeling-worse bookChip resolves to a real partner and session when a matched recover partner has sessions [90m(0.292229ms)[39m[39m
+[32m✔ gutHealthDeepDive — no intakes, low fiber [90m(0.324216ms)[39m[39m
+[32m✔ gutHealthDeepDive — good fiber + fermented servings [90m(0.160084ms)[39m[39m
+[32m✔ gutHealthDeepDive — fiber capped at 120 % (≤ 36 g overflow) [90m(0.056038ms)[39m[39m
+[32m✔ gutHealthDeepDive — deterministic (same input → same output) [90m(0.10748ms)[39m[39m
+[32m✔ gutHealthDeepDive — filters intakes to fermented/prebiotic only [90m(0.068666ms)[39m[39m
+[32m✔ gutBrainInsight — insufficient data (< 14 days) [90m(0.256338ms)[39m[39m
+[32m✔ gutBrainInsight — sufficient data returns ok status [90m(0.272005ms)[39m[39m
+[32m✔ gutBrainInsight — deterministic (same history → same output) [90m(0.206356ms)[39m[39m
+[32m✔ gutBrainInsight — no NaN on constant fiber (zero variance) [90m(0.108864ms)[39m[39m
+[32m✔ gutBrainInsight — caps window at 56 days [90m(0.106899ms)[39m[39m
+[32m✔ GUT_RELEVANT_TAGS, FERMENTED_SOURCES, PREBIOTIC_SOURCES exports are well-formed [90m(0.0824ms)[39m[39m
+[32m✔ interventionsMatcher: deterministic — same input yields same output [90m(0.86581ms)[39m[39m
+[32m✔ interventionsMatcher: returns topN results ranked 1..N [90m(0.274674ms)[39m[39m
+[32m✔ interventionsMatcher: results are sorted by matchScore desc [90m(0.346145ms)[39m[39m
+[32m✔ interventionsMatcher: high-stress state favours breathwork protocols [90m(0.595323ms)[39m[39m
+[32m✔ interventionsMatcher: all reason strings are non-empty [90m(0.29712ms)[39m[39m
+[32m✔ interventionsMatcher: scores are 0-100 with no NaN [90m(0.287532ms)[39m[39m
+[32m✔ interventionsMatcher: empty history does not throw [90m(0.390138ms)[39m[39m
+[32m✔ moodCorrelation: insufficient when < 14 days [90m(0.690516ms)[39m[39m
+[32m✔ moodCorrelation: ok status with >= 14 days [90m(0.881317ms)[39m[39m
+[32m✔ moodCorrelation: deterministic for same history [90m(0.191046ms)[39m[39m
+[32m✔ moodCorrelation: factors sorted by strength desc [90m(0.103498ms)[39m[39m
+[32m✔ moodCorrelation: all factors have strength in 0-1 [90m(0.185285ms)[39m[39m
+[32m✔ moodCorrelation: topFactor matches first factor when factors exist [90m(0.436123ms)[39m[39m
+[32m✔ moodCorrelation: no NaN on minimal valid history [90m(0.122278ms)[39m[39m
+[32m✔ buildResilienzProgram: deterministic — same inputs yield same output [90m(0.902148ms)[39m[39m
+[32m✔ buildResilienzProgram: week 1, day 1 when start = today [90m(0.31336ms)[39m[39m
+[32m✔ buildResilienzProgram: correct phase mapping for all weeks [90m(2.362506ms)[39m[39m
+[32m✔ buildResilienzProgram: programComplete after 84 days [90m(0.841419ms)[39m[39m
+[32m✔ buildResilienzProgram: progressPct is 0-100 [90m(0.163222ms)[39m[39m
+[32m✔ buildResilienzProgram: no NaN in any field [90m(0.0862ms)[39m[39m
+[32m✔ buildResilienzProgram: streak counts consecutive breathworkDone days [90m(2.182164ms)[39m[39m
+[32m✔ buildResilienzProgram: HRV adaptation delta is numeric [90m(0.364343ms)[39m[39m
+[32m✔ buildResilienzProgram: score is unaffected (does not call computeScore) [90m(0.133385ms)[39m[39m
+[32m✔ customSupplementAdherence: empty stack returns null (fallback path) [90m(0.106655ms)[39m[39m
+[32m✔ customSupplementAdherence: adherence = taken/total from own stack [90m(0.101647ms)[39m[39m
+[32m✔ customSupplementAdherence: daily reset — yesterday's intakes never count [90m(0.045874ms)[39m[39m
+[32m✔ customSupplementAdherence: unknown labels and non-supplement kinds are ignored [90m(0.047088ms)[39m[39m
+[32m✔ customSupplementAdherence: result is always clamped to 0..1 [90m(0.036726ms)[39m[39m
+[32m✔ perSupplementAdherence: empty stack or empty history returns [] [90m(0.53623ms)[39m[39m
+[32m✔ perSupplementAdherence: per-item ratio over the window, sorted worst-first [90m(0.168495ms)[39m[39m
+[32m✔ perSupplementAdherence: addedAt excludes days before the supplement existed [90m(0.069216ms)[39m[39m
+[32m✔ perSupplementAdherence: renamed supplement counts old-label intakes via aliases [90m(0.058444ms)[39m[39m
+[32m✔ renameSupplementIntakes: today's matching intake follows the new name (checkmark survives) [90m(0.302816ms)[39m[39m
+[32m✔ renameSupplementIntakes: past days, other kinds and other labels stay untouched [90m(0.062777ms)[39m[39m
+[32m✔ renameSupplementIntakes: no match / no-op rename returns the same array reference [90m(0.039173ms)[39m[39m
+[32m✔ renameSupplementIntakes: idempotent — applying the rename twice changes nothing more [90m(0.070077ms)[39m[39m
+[32m✔ recordSupplementAlias: rename appends the old name [90m(0.0765ms)[39m[39m
+[32m✔ recordSupplementAlias: chained renames accumulate oldest-first, deduped [90m(0.049393ms)[39m[39m
+[32m✔ recordSupplementAlias: renaming back to a former name drops it from the aliases [90m(0.032953ms)[39m[39m
+[32m✔ recordSupplementAlias: no-op inputs leave the aliases unchanged [90m(0.038023ms)[39m[39m
+[32m✔ migrateSupplementStrings: deterministic ids, default 1 Kapsel [90m(0.180893ms)[39m[39m
+[32m✔ migrateSupplementStrings: trims, drops empties, handles undefined [90m(0.044095ms)[39m[39m
+[32m✔ microFoodSuggestions: every MICRO_DEFS nutrient yields 3-5 plausible suggestions [90m(0.76286ms)[39m[39m
+[32m✔ microFoodSuggestions: deterministic and sorted by coverage descending [90m(0.924249ms)[39m[39m
+[32m✔ microFoodSuggestions: unknown nutrient returns empty list, never throws [90m(0.068432ms)[39m[39m
+[32m✔ gutContributions: share percentages of all entries sum to ~100 % [90m(0.1738ms)[39m[39m
+[32m✔ gutContributions: fermented folds in 2 g, prebiotic 5 g per serving [90m(0.075206ms)[39m[39m
+[32m✔ gutContributions: sorted largest first, non-gut kinds filtered out [90m(0.232074ms)[39m[39m
+[32m✔ gutContributions: empty intake list yields empty contribution list [90m(0.043309ms)[39m[39m
+[32m✔ gutContributions: deterministic (same input → byte-identical output) [90m(0.04986ms)[39m[39m
+[32m✔ gutRecommendation: missing fermented source → ferment recommendation [90m(0.116227ms)[39m[39m
+[32m✔ gutRecommendation: fermented covered, prebiotic missing → prebiotic recommendation [90m(0.051462ms)[39m[39m
+[32m✔ gutRecommendation: both sources covered but fiber under 90 % → fiber recommendation [90m(0.045174ms)[39m[39m
+[32m✔ gutRecommendation: all three areas covered → positive default line [90m(0.045322ms)[39m[39m
+[32m✔ parseRoutineFromText maps every tag to its kind [90m(3.270249ms)[39m[39m
+[32m✔ parseRoutineFromText falls back to per-pillar default name [90m(0.154021ms)[39m[39m
+[32m✔ parseRoutineFromText returns null without step lines [90m(0.066156ms)[39m[39m
+[32m✔ routineToText → parseRoutineFromText round-trips [90m(10.939076ms)[39m[39m
+[32m✔ fallback routines only use kinds the pillar's loggers can honestly map [90m(0.298692ms)[39m[39m
+[32m✔ buildSlotContext is deterministic and pillar-specific [90m(0.284967ms)[39m[39m
+[32m✔ prompts embed status line and format instructions [90m(0.281268ms)[39m[39m
+[32m✔ makeRoutine keeps id/createdAt on update and stamps pillar [90m(0.133194ms)[39m[39m
+[32m✔ every pillar has exactly one routine chip [90m(0.287533ms)[39m[39m
+[32m✔ parseRoutineFromText: caps a flooded LLM answer at 6 steps (first 6 win) [90m(0.348221ms)[39m[39m
+[32m✔ parseRoutineFromText: junk lines don't count against the 6-step cap [90m(0.101565ms)[39m[39m
+[32m✔ defaultRoutineReminderTime adds 15 minutes and wraps midnight [90m(0.552308ms)[39m[39m
+[32m✔ windowToReminderSlot maps German windows to slots (order-sensitive) [90m(0.24514ms)[39m[39m
+[32m✔ defaultReminderTimeForRoutine uses the EARLIEST step window [90m(0.15128ms)[39m[39m
+[32m✔ defaultReminderTimeForRoutine falls back to morning without windows [90m(0.152867ms)[39m[39m
+[32m✔ fallback routines derive a plausible reminder time per pillar [90m(0.429099ms)[39m[39m
+[32m✔ default config is opt-in (disabled) with a 22:00–06:30 window [90m(1.314758ms)[39m[39m
+[32m✔ formatMinute renders 24h HH:MM [90m(0.184181ms)[39m[39m
+[32m✔ calm metrics do NOT recommend recovery [90m(1.574395ms)[39m[39m
+[32m✔ sleep debt + low HRV + high stress recommend recovery [90m(0.317189ms)[39m[39m
+[32m✔ HRV baseline excludes today (no self-reference) [90m(0.213133ms)[39m[39m
+[32m✔ strain detection is deterministic [90m(1.006194ms)[39m[39m
+[32m✔ window wraps past midnight: 23:30 is inside 22:00–06:30 [90m(0.373181ms)[39m[39m
+[32m✔ window wraps past midnight: 05:00 is inside, 12:00 is outside [90m(0.137604ms)[39m[39m
+[32m✔ non-wrapping window (13:00–14:00) behaves normally [90m(0.394209ms)[39m[39m
+[32m✔ gate is off when disabled [90m(0.609965ms)[39m[39m
+[32m✔ gate is idle outside the window even when enabled [90m(0.781575ms)[39m[39m
+[32m✔ soft mode allows a free open inside the window [90m(0.213208ms)[39m[39m
+[32m✔ focus mode blocks direct open, no reflection required [90m(0.34131ms)[39m[39m
+[32m✔ strict mode requires reflection before override [90m(0.173587ms)[39m[39m
+[32m✔ an override decision disarms the gate for the evening [90m(0.31685ms)[39m[39m
+[32m✔ override options expose the required reasons [90m(0.592532ms)[39m[39m
+[32m✔ a KEPT window sets breathworkDone today (honest Mind effect) [90m(25.273111ms)[39m[39m
+[32m✔ a conscious OVERRIDE is neutral (no breathwork, no penalty) [90m(0.129166ms)[39m[39m
+[32m✔ only today's kept log applies (date-gated) [90m(0.330645ms)[39m[39m
+[32m✔ rehab engine is deterministic for the same inputs [90m(16.524872ms)[39m[39m
+[32m✔ weeksSince counts whole weeks and never goes negative [90m(0.225474ms)[39m[39m
+[32m✔ criteria can hold the user back below the time window [90m(0.680196ms)[39m[39m
+[32m✔ phase never advances past the time window even with perfect readiness [90m(0.200353ms)[39m[39m
+[32m✔ rehabPhases returns all five ordered phases [90m(0.23956ms)[39m[39m
+[32m✔ elevated pain forces rest [90m(0.161726ms)[39m[39m
+[32m✔ moderate pain or low recovery downgrades to mobility [90m(0.254472ms)[39m[39m
+[32m✔ good signals allow progressive loading [90m(0.117942ms)[39m[39m
+[32m✔ clearance level tracks the load cap monotonically [90m(0.372439ms)[39m[39m
+[32m✔ overload needs a prior baseline [90m(0.196203ms)[39m[39m
+[32m✔ a pain jump versus prior days triggers an overload warning [90m(0.260846ms)[39m[39m
+[32m✔ cautious rehab state removes high-intensity move recs and pins rehab on top [90m(0.375891ms)[39m[39m
+[32m✔ inactive case leaves recommendations untouched [90m(0.136929ms)[39m[39m
+[32m✔ report and phase outputs are always finite [90m(1.902489ms)[39m[39m
+[32m✔ shouldShowRehabCard returns false when rehabCase is null (no case persisted) [90m(0.94536ms)[39m[39m
+[32m✔ shouldShowRehabCard returns false when snap is null (not yet computed) [90m(0.498947ms)[39m[39m
+[32m✔ shouldShowRehabCard returns false when case is inactive [90m(0.12898ms)[39m[39m
+[32m✔ shouldShowRehabCard returns true only when case is active and snap is non-null [90m(0.090329ms)[39m[39m
+[32m✔ cold-start simulation: null rehabCase from AsyncStorage never shows card [90m(0.241386ms)[39m[39m
+[32m✔ determinism: same context yields byte-identical ledger [90m(11.701023ms)[39m[39m
+[32m✔ idempotency: entries are unique by id [90m(0.349378ms)[39m[39m
+[32m✔ sleep goal awards per qualifying day, recovery window too [90m(0.203578ms)[39m[39m
+[32m✔ workout, booking and challenge rules award per item [90m(0.688166ms)[39m[39m
+[32m✔ challenge: incomplete personal progress does not award (even if community progress=100) [90m(0.234854ms)[39m[39m
+[32m✔ challenge: reaching personal target awards exactly once per challenge (idempotent) [90m(0.289825ms)[39m[39m
+[32m✔ challenge award is exactly 75 points — matches the '75 Punkte' promise shown in the UI [90m(0.564121ms)[39m[39m
+[32m✔ window: entries outside the earn window are excluded [90m(0.141842ms)[39m[39m
+[32m✔ balance = earned − redeemed [90m(0.531535ms)[39m[39m
+[32m✔ redemption with credit produces a wallet credit of the right cents [90m(0.277061ms)[39m[39m
+[32m✔ canRedeem guards spending beyond the balance [90m(0.096765ms)[39m[39m
+[32m✔ completion: first run fires exactly one logger effect per done step [90m(1.212666ms)[39m[39m
+[32m✔ completion: second completion of the same day logs NOTHING again [90m(0.404928ms)[39m[39m
+[32m✔ completion: skipped steps log nothing and stay eligible later that day [90m(0.139074ms)[39m[39m
+[32m✔ completion: weigh without valid value does not log and is not locked out [90m(0.159651ms)[39m[39m
+[32m✔ completion: a new day resets the guard — steps log again exactly once [90m(0.219106ms)[39m[39m
+[32m✔ completion: unknown step ids and value fallbacks behave safely [90m(0.173146ms)[39m[39m
+[32m✔ completion: new kinds map to honest protocol effects, once per day [90m(3.577408ms)[39m[39m
+[32m✔ completion: walk/mobility value overrides win over step amount [90m(0.158764ms)[39m[39m
+[32m✔ legacy fuelRoutine migrates into pillarRoutines.fuel with pillar discriminator [90m(1.308427ms)[39m[39m
+[32m✔ new pillarRoutines key wins over legacy fuelRoutine when both are present [90m(0.145674ms)[39m[39m
+[32m✔ present-but-null pillarRoutines clears state (deletion survives reload) [90m(0.171077ms)[39m[39m
+[32m✔ present-but-null legacy fuelRoutine yields empty record, not undefined [90m(0.069186ms)[39m[39m
+[32m✔ absent routine keys leave state untouched (undefined) [90m(0.079801ms)[39m[39m
+[32m✔ legacy fuelRoutineProgress migrates into pillarRoutineProgress.fuel [90m(0.343817ms)[39m[39m
+[32m✔ new pillarRoutineProgress key wins over legacy fuelRoutineProgress [90m(0.104839ms)[39m[39m
+[32m✔ present-but-null pillarRoutineProgress clears state even with legacy key [90m(0.107369ms)[39m[39m
+[32m✔ present-but-null legacy fuelRoutineProgress yields empty record [90m(0.077403ms)[39m[39m
+[32m✔ absent progress keys leave state untouched (undefined) [90m(0.117708ms)[39m[39m
+[32m✔ full legacy blob (routine + progress) migrates both records [90m(0.081716ms)[39m[39m
+[32m✔ migration is idempotent: migrated output fed back in yields same result [90m(0.051571ms)[39m[39m
+▶ isRoutineDoneToday
+  [32m✔ all steps done → suppressed (true) [90m(0.643363ms)[39m[39m
+  [32m✔ mix of done and skipped counts as handled → true [90m(0.101148ms)[39m[39m
+  [32m✔ partially completed routine → not suppressed (false) [90m(0.070771ms)[39m[39m
+  [32m✔ progress from yesterday → not suppressed (false) [90m(0.122347ms)[39m[39m
+  [32m✔ empty routine (no steps) → not suppressed (false) [90m(0.089792ms)[39m[39m
+  [32m✔ no routine → false [90m(0.063637ms)[39m[39m
+  [32m✔ no progress entry → false [90m(0.051751ms)[39m[39m
+  [32m✔ progress with extra unknown step ids still requires all routine steps [90m(0.108914ms)[39m[39m
+[32m✔ isRoutineDoneToday [90m(2.05938ms)[39m[39m
+▶ planRoutineReminder
+  [32m✔ routine not done today → normal repeating trigger [90m(0.699805ms)[39m[39m
+  [32m✔ routine done BEFORE its reminder time → one-shot bridge, never a second instance today [90m(0.254333ms)[39m[39m
+  [32m✔ routine done AFTER its reminder time elapsed → repeating trigger (unbounded, next fire tomorrow) [90m(0.131495ms)[39m[39m
+  [32m✔ repeating trigger has no finite day window, so the reminder survives an absence longer than the one-shot window [90m(0.211099ms)[39m[39m
+  [32m✔ one-shot bridge covers more than a single day, so a reminder still fires even if the app stays closed for days [90m(0.144179ms)[39m[39m
+  [32m✔ inactive pillar (no consent / no opt-in) → nothing scheduled [90m(0.066877ms)[39m[39m
+  [32m✔ no routine / empty routine → nothing scheduled [90m(0.088018ms)[39m[39m
+  [32m✔ no resolvable time → nothing scheduled [90m(0.142538ms)[39m[39m
+  [32m✔ day rollover restores the repeating trigger (done flag resets) [90m(0.12202ms)[39m[39m
+[32m✔ planRoutineReminder [90m(2.103723ms)[39m[39m
+▶ idempotency key
+  [32m✔ identical inputs produce the identical key → no rescheduling [90m(0.130362ms)[39m[39m
+  [32m✔ simulated scheduler only plans once for the same key [90m(0.079202ms)[39m[39m
+  [32m✔ key changes when the done flag flips [90m(0.080933ms)[39m[39m
+  [32m✔ key changes when the day rolls over [90m(0.057886ms)[39m[39m
+  [32m✔ one pillar's done flag doesn't mask another pillar's change [90m(0.065323ms)[39m[39m
+[32m✔ idempotency key [90m(0.564374ms)[39m[39m
+[32m✔ restore: routine is restored EXACTLY (same id, createdAt, steps reference) [90m(0.759071ms)[39m[39m
+[32m✔ restore: today's step progress survives the delete/undo round-trip [90m(0.559107ms)[39m[39m
+[32m✔ restore: with no captured progress, the pillar's progress stays empty [90m(0.081956ms)[39m[39m
+[32m✔ restore: other pillars' routines and progress are untouched [90m(0.08638ms)[39m[39m
+[32m✔ restore: double-tap is a no-op (routine already present) [90m(0.079177ms)[39m[39m
+[32m✔ restore: a stale Undo never overwrites a newer routine on the pillar [90m(0.096229ms)[39m[39m
+[32m✔ restore: stale Undo no-op still keeps the pillar's existing progress intact [90m(0.286833ms)[39m[39m
+[32m✔ restore: input maps are not mutated and outputs are new references [90m(0.128668ms)[39m[39m
+[32m✔ restore: no-op path also returns new map references [90m(0.258299ms)[39m[39m
+[32m✔ no progress and no records → streak 0 [90m(2.483391ms)[39m[39m
+[32m✔ today fully decided in progress → streak 1 (no historical evidence needed) [90m(0.169651ms)[39m[39m
+[32m✔ today only partially decided → does not count [90m(4.267616ms)[39m[39m
+[32m✔ skips count as decided (progress day) [90m(0.181369ms)[39m[39m
+[32m✔ today via progress + 2 evidence days → streak 3 [90m(0.207664ms)[39m[39m
+[32m✔ gap in evidence breaks the streak [90m(0.103668ms)[39m[39m
+[32m✔ a past day with only partial evidence does not count [90m(0.094586ms)[39m[39m
+[32m✔ label prefix-match tolerates renames beyond the first 6 chars [90m(0.095691ms)[39m[39m
+[32m✔ intake kind must match — a supplement log never satisfies a hydration step [90m(0.094052ms)[39m[39m
+[32m✔ today open but yesterday complete → streak counts from yesterday [90m(0.185806ms)[39m[39m
+[32m✔ yesterday completed via progress (incl. skips) counts before today's first run [90m(0.096692ms)[39m[39m
+[32m✔ mind routine: protocolCompletions provide historical evidence [90m(0.119952ms)[39m[39m
+[32m✔ custom-only routine: history is untraceable → streak maxes at the progress day [90m(1.141763ms)[39m[39m
+[32m✔ empty routine → streak 0 [90m(0.097721ms)[39m[39m
+[32m✔ pre-existing manual logs before routine creation never inflate the streak [90m(0.092248ms)[39m[39m
+[32m✔ buildScoreSeries returns one point per history day [90m(29.881217ms)[39m[39m
+[32m✔ buildScoreSeries is chronological (dates strictly ascending) [90m(5.157952ms)[39m[39m
+[32m✔ buildScoreSeries total values are bounded 0–100 [90m(4.046245ms)[39m[39m
+[32m✔ buildScoreSeries is deterministic [90m(19.361026ms)[39m[39m
+[32m✔ buildScoreSeries 28-day slice has exactly 28 points for a 90-day history [90m(1.347924ms)[39m[39m
+[32m✔ buildLifeScoreSeries returns one point per window day [90m(18.933502ms)[39m[39m
+[32m✔ buildLifeScoreSeries totals are bounded 0–100 [90m(11.290971ms)[39m[39m
+[32m✔ buildLifeScoreSeries is deterministic [90m(3.717711ms)[39m[39m
+[32m✔ buildLifeScoreSeries last date matches history last date [90m(150.550304ms)[39m[39m
+[32m✔ buildSubScoreSeries returns one entry per window day [90m(0.998024ms)[39m[39m
+[32m✔ buildSubScoreSeries all sub-scores are bounded 0–100 and finite [90m(0.924279ms)[39m[39m
+[32m✔ buildSubScoreSeries is deterministic [90m(1.048266ms)[39m[39m
+[32m✔ buildSubScoreSeries 7-day and 30-day windows produce correct lengths [90m(0.388997ms)[39m[39m
+[32m✔ every lab metric chart has exactly WIN points for a WIN-day window [90m(1.129218ms)[39m[39m
+[32m✔ no duplicate dates in any metric series [90m(0.487554ms)[39m[39m
+[32m✔ all expected metric keys are present in the lab timeline [90m(0.148145ms)[39m[39m
+[32m✔ lab chart geometry has no NaN in SVG path strings for the 28-day window [90m(0.718095ms)[39m[39m
+[32m✔ buildScoreSeries last entry matches computeScore for the same day [90m(3.368972ms)[39m[39m
+[32m✔ computeScore snapshot: canonical day + uniform 28-day history [90m(50.417298ms)[39m[39m
+[32m✔ computeScore snapshot: date and confidence are populated [90m(2.933321ms)[39m[39m
+[32m✔ pillar metric weights sum to 1.0 (±0.001) for all four pillars [90m(1.888996ms)[39m[39m
+[32m✔ no metric weight is negative [90m(1.810451ms)[39m[39m
+[32m✔ pillar weights (recover 30, move 25, fuel 25, mind 20) sum to 1.0 [90m(0.556272ms)[39m[39m
+[32m✔ categoryOf(39) === "Low" [90m(0.149839ms)[39m[39m
+[32m✔ categoryOf(40) === "Caution" [90m(0.094325ms)[39m[39m
+[32m✔ categoryOf(59) === "Caution" [90m(0.063942ms)[39m[39m
+[32m✔ categoryOf(60) === "Balanced" [90m(1.536773ms)[39m[39m
+[32m✔ categoryOf(74) === "Balanced" [90m(0.166475ms)[39m[39m
+[32m✔ categoryOf(75) === "Strong" [90m(0.064281ms)[39m[39m
+[32m✔ categoryOf(89) === "Strong" [90m(0.075209ms)[39m[39m
+[32m✔ categoryOf(90) === "Peak" [90m(0.034204ms)[39m[39m
+[32m✔ categoryOf(100) === "Peak" [90m(0.027936ms)[39m[39m
+[32m✔ computeScore is deterministic: same inputs produce identical output [90m(3.26185ms)[39m[39m
+[32m✔ pillar score changes when a key metric changes (regression guard) [90m(0.936075ms)[39m[39m
+[32m✔ Namens-Overrides referenzieren nur existierende Engine-Metriken [90m(2.700476ms)[39m[39m
+[32m✔ explainerMetricName: Override falls vorhanden, sonst Engine-Label [90m(0.180068ms)[39m[39m
+[32m✔ Engine-Gewichte (recover) summieren sich auf 100 % (Anzeige-Annahme) [90m(0.10017ms)[39m[39m
+[32m✔ buildScoreSummary (recover) nutzt Engine-Gewichte für den größten Verlust [90m(0.261385ms)[39m[39m
+[32m✔ Engine-Gewichte (move) summieren sich auf 100 % (Anzeige-Annahme) [90m(0.093937ms)[39m[39m
+[32m✔ buildScoreSummary (move) nutzt Engine-Gewichte für den größten Verlust [90m(0.176149ms)[39m[39m
+[32m✔ Engine-Gewichte (fuel) summieren sich auf 100 % (Anzeige-Annahme) [90m(0.084491ms)[39m[39m
+[32m✔ buildScoreSummary (fuel) nutzt Engine-Gewichte für den größten Verlust [90m(0.061371ms)[39m[39m
+[32m✔ Engine-Gewichte (mind) summieren sich auf 100 % (Anzeige-Annahme) [90m(0.070083ms)[39m[39m
+[32m✔ buildScoreSummary (mind) nutzt Engine-Gewichte für den größten Verlust [90m(0.218959ms)[39m[39m
+[32m✔ a bare purchase produces only a tiny 'expected' contribution [90m(1.490342ms)[39m[39m
+[32m✔ a purchase alone is much smaller than genuine usage [90m(0.209854ms)[39m[39m
+[32m✔ usage with strong positive feedback yields a 'confirmed' contribution [90m(0.124497ms)[39m[39m
+[32m✔ usage without the confirmed criteria stays 'observed' [90m(0.116529ms)[39m[39m
+[32m✔ intolerable usage produces a signed-negative contribution [90m(0.145477ms)[39m[39m
+[32m✔ 'used: false' is dismissed and never raises the score [90m(0.312658ms)[39m[39m
+[32m✔ a flood of strong positive events is capped at PILLAR_IMPACT_CAP [90m(0.318206ms)[39m[39m
+[32m✔ zero base confidence zeroes every contribution [90m(0.121384ms)[39m[39m
+[32m✔ purchases older than PURCHASE_WINDOW_DAYS stop nudging the score [90m(0.168446ms)[39m[39m
+[32m✔ a purchase exactly at the window edge still counts; one day past does not [90m(0.311837ms)[39m[39m
+[32m✔ the engine is deterministic for the same input [90m(0.72807ms)[39m[39m
+[32m✔ skips the first settled score after hydration (no cold-start toast) [90m(0.885842ms)[39m[39m
+[32m✔ ignores pushes received before hydration completes [90m(0.152472ms)[39m[39m
+[32m✔ rapid successive changes debounce into a single toast [90m(0.836423ms)[39m[39m
+[32m✔ an identical (unchanged) score produces no toast [90m(0.159703ms)[39m[39m
+[32m✔ distinct changes spaced apart each emit their own toast [90m(1.081971ms)[39m[39m
+[32m✔ cancel() drops a pending toast (effect cleanup / unmount) [90m(0.191927ms)[39m[39m
+[32m✔ converts a full ServerScore to ScoreResult without crashing [90m(9.479557ms)[39m[39m
+[32m✔ all four pillar keys are present in the output record [90m(0.813658ms)[39m[39m
+[32m✔ each pillar result has metrics: [] (the adapter never inflates metrics) [90m(3.673996ms)[39m[39m
+[32m✔ driver.impact is +1 for positive direction, -1 for negative [90m(0.202372ms)[39m[39m
+[32m✔ recommendedAction is forwarded when present, absent when not [90m(0.128597ms)[39m[39m
+[32m✔ empty pillars array does NOT crash — adapter returns empty record [90m(0.177047ms)[39m[39m
+[32m✔ empty drivers array does NOT crash — adapter returns empty drivers array [90m(4.249275ms)[39m[39m
+[32m✔ empty pillars + empty drivers together do not crash [90m(0.286089ms)[39m[39m
+[32m✔ shareTagline: band boundaries at 50/70/85 are inclusive on the upper band [90m(1.473688ms)[39m[39m
+[32m✔ shareTagline: deterministic — same input always yields the same line [90m(0.391842ms)[39m[39m
+[32m✔ shareTagline: exact German lines for the score variant [90m(0.119582ms)[39m[39m
+[32m✔ shareTagline: each pillar has 4 distinct band lines [90m(0.128598ms)[39m[39m
+[32m✔ buildShareCardPayload: all 5 pillar variants get the right label and tagline [90m(0.750754ms)[39m[39m
+[32m✔ buildShareCardPayload: stats.slice(1,4) — hero stat dropped, max 3 kept [90m(0.659559ms)[39m[39m
+[32m✔ buildShareCardPayload: empty and short stats arrays are safe [90m(0.289715ms)[39m[39m
+[32m✔ buildShareCardPayload: hero score is rounded before banding [90m(0.286528ms)[39m[39m
+[32m✔ buildShareCardPayload: deterministic — identical inputs give identical payloads [90m(0.408776ms)[39m[39m
+[32m✔ buildScoreSharePayload: type, stat order and rounded pillar values [90m(0.729147ms)[39m[39m
+[32m✔ buildScoreSharePayload: German caption and contextSuggestion [90m(0.481155ms)[39m[39m
+[32m✔ buildScoreSharePayload: card comes from buildShareCardPayload with the same stats [90m(0.180602ms)[39m[39m
+[32m✔ buildPillarSharePayload recover: h/m sleep split, units and rounding [90m(0.474257ms)[39m[39m
+[32m✔ buildPillarSharePayload recover: exact hour boundary shows 0m, not missing minutes [90m(0.11917ms)[39m[39m
+[32m✔ buildPillarSharePayload move: de-DE step formatting and units [90m(12.24351ms)[39m[39m
+[32m✔ buildPillarSharePayload move: five-digit steps get the de-DE separator too [90m(0.21855ms)[39m[39m
+[32m✔ buildPillarSharePayload fuel: rounded macros and toFixed hydration [90m(0.154721ms)[39m[39m
+[32m✔ buildPillarSharePayload fuel: whole-litre hydration keeps one decimal [90m(0.100484ms)[39m[39m
+[32m✔ buildPillarSharePayload mind: toFixed(1) values and breathwork done [90m(0.251397ms)[39m[39m
+[32m✔ buildPillarSharePayload mind: breathwork pending shows Ausstehend [90m(0.165511ms)[39m[39m
+[32m✔ buildPillarSharePayload: every pillar's card drops its hero stat and keeps 3 [90m(0.266382ms)[39m[39m
+[32m✔ buildPillarSharePayload: deterministic for identical inputs [90m(0.352174ms)[39m[39m
+[32m✔ buildChallengeShareCardPayload: progress is rounded and clamped to 0–100 [90m(0.194442ms)[39m[39m
+[32m✔ buildChallengeShareCardPayload: title as tagline, % unit, X/Y-Tage and pillar stats [90m(0.093817ms)[39m[39m
+[32m✔ buildChallengeShareCardPayload: remaining days singular/plural (Tag/Tage) [90m(0.108806ms)[39m[39m
+[32m✔ buildChallengeShareCardPayload: pillar stat label/icon per pillar [90m(0.162301ms)[39m[39m
+[32m✔ buildRunShareCardPayload: km hero uses German decimal comma with two decimals [90m(0.106961ms)[39m[39m
+[32m✔ buildRunShareCardPayload: LAUF label, km unit, move tagline, max three stats [90m(0.101698ms)[39m[39m
+[32m✔ buildRunShareCardPayload: move score is rounded before the tagline band [90m(0.100032ms)[39m[39m
+[32m✔ buildStreakShareCardPayload: hero unit is Tag for 1 and Tage otherwise [90m(0.142829ms)[39m[39m
+[32m✔ buildStreakShareCardPayload: strongest pillar wins the second stat [90m(0.238408ms)[39m[39m
+[32m✔ buildStreakShareCardPayload: tie on top pillar keeps the earlier pillar in key order [90m(0.286047ms)[39m[39m
+[32m✔ buildStreakShareCardPayload: total and pillar values are rounded [90m(0.111139ms)[39m[39m
+[32m✔ shareTaglineOptions: current tagline first, exactly 3, no duplicates [90m(0.13485ms)[39m[39m
+[32m✔ shareTaglineOptions: custom tagline (challenge title) is kept, never duplicated [90m(0.069741ms)[39m[39m
+[32m✔ shareTaglineOptions: dedupe holds for every pillar and band [90m(0.538071ms)[39m[39m
+[32m✔ shareTaglineOptions: unknown pillar falls back to the score pool [90m(0.115544ms)[39m[39m
+[32m✔ shareTaglineOptions: deterministic — same card yields the same options [90m(0.059287ms)[39m[39m
+[32m✔ shareCardText: hero line, tagline, stats line and link in order [90m(0.130772ms)[39m[39m
+[32m✔ shareCardText: missing unit and empty stats skip cleanly [90m(0.072369ms)[39m[39m
+[32m✔ nothing is recommended below MIN_CONFIDENCE [90m(1.749458ms)[39m[39m
+[32m✔ at MIN_CONFIDENCE the gate opens [90m(0.711762ms)[39m[39m
+[32m✔ a product dismissed DISMISS_LIMIT times is suppressed [90m(0.21561ms)[39m[39m
+[32m✔ one fewer dismissal than the limit still allows a pitch [90m(0.236384ms)[39m[39m
+[32m✔ the Today slot returns at most 1 recommendation [90m(0.442737ms)[39m[39m
+[32m✔ the Shop home returns at most 3 recommendations [90m(0.162466ms)[39m[39m
+[32m✔ negative usage drops a product below an otherwise identical one [90m(0.234361ms)[39m[39m
+[32m✔ already-owned products are pitched more gently than new ones [90m(0.141054ms)[39m[39m
+[32m✔ a product whose pillar is already strong is not pitched [90m(0.306046ms)[39m[39m
+[32m✔ a consent-gated product is excluded when consent F is disabled [90m(1.33781ms)[39m[39m
+[32m✔ a consent-gated product is included when consent F is enabled [90m(0.263625ms)[39m[39m
+[32m✔ a consent-gated product is allowed by default when consent F is absent [90m(0.694261ms)[39m[39m
+[32m✔ disabled consent F only suppresses consent-gated products, not others [90m(0.152947ms)[39m[39m
+[32m✔ an inactive product is never recommended [90m(0.106522ms)[39m[39m
+[32m✔ a placeholder product is never recommended [90m(0.134698ms)[39m[39m
+[32m✔ the recommendation engine is deterministic [90m(0.282311ms)[39m[39m
+[32m✔ no credit: full price is paid, no wallet entry, balance unchanged [90m(1.204501ms)[39m[39m
+[32m✔ partial credit: debit equals credit consumed, never exceeds available [90m(0.211807ms)[39m[39m
+[32m✔ full credit cover: wallet debited by subtotal, paid is zero [90m(0.272458ms)[39m[39m
+[32m✔ per-line credit split sums back to the total applied credit [90m(0.191433ms)[39m[39m
+[32m✔ feedback reminder: surfaces a routine-added purchase with no usage after the delay [90m(0.604833ms)[39m[39m
+[32m✔ feedback reminder: silent before the delay window opens [90m(0.28018ms)[39m[39m
+[32m✔ feedback reminder: gives up after the window closes (no endless nag) [90m(0.134396ms)[39m[39m
+[32m✔ feedback reminder: never nudges a purchase without a routine added [90m(0.07567ms)[39m[39m
+[32m✔ feedback reminder: stops once usage feedback exists for the purchase [90m(0.333085ms)[39m[39m
+[32m✔ feedback reminder: surfaces only one — the longest-waiting purchase [90m(0.336386ms)[39m[39m
+[32m✔ night duration wraps past midnight (23:00 → 07:00 = 480 min) [90m(0.800411ms)[39m[39m
+[32m✔ same-day sleep does not wrap (01:30 → 06:30 = 300 min) [90m(0.101985ms)[39m[39m
+[32m✔ nap minutes are added on top of the night [90m(0.132819ms)[39m[39m
+[32m✔ no entry for today's date → day returned unchanged (same reference) [90m(0.102209ms)[39m[39m
+[32m✔ entry for today overrides sleepDuration and touches nothing else [90m(0.505586ms)[39m[39m
+[32m✔ most-recent entry for the same date wins [90m(0.171392ms)[39m[39m
+[32m✔ a short night (5 h) lowers the Recover score vs. the demo baseline [90m(23.143328ms)[39m[39m
+[32m✔ a full night (8 h) scores Recover at least as high as a short night (5 h) [90m(0.628748ms)[39m[39m
+[32m✔ override + score pipeline is deterministic [90m(1.046277ms)[39m[39m
+[32m✔ applyStandardMealUpdate: id and createdAt are preserved after patch [90m(1.041387ms)[39m[39m
+[32m✔ applyStandardMealUpdate: patch fields are applied correctly [90m(0.173743ms)[39m[39m
+[32m✔ applyStandardMealUpdate: returns a new array reference [90m(0.101114ms)[39m[39m
+[32m✔ applyStandardMealUpdate: non-matching meals are returned unchanged [90m(0.128523ms)[39m[39m
+[32m✔ applyStandardMealUpdate: unknown id → array is returned unchanged in content [90m(0.083608ms)[39m[39m
+[32m✔ buildFoodLogFromMeal: macros come from the current meal state [90m(0.661184ms)[39m[39m
+[32m✔ buildFoodLogFromMeal: after edit, log reflects updated values not stale ones [90m(0.238583ms)[39m[39m
+[32m✔ buildFoodLogFromMeal: does not create duplicate entries on repeated calls [90m(0.089744ms)[39m[39m
+[32m✔ buildFoodLogFromMeal: mealType derived correctly from German name keywords [90m(0.638666ms)[39m[39m
+[32m✔ buildFoodLogFromMeal: servings is always 1 [90m(0.270424ms)[39m[39m
+[32m✔ buildFoodLogFromMeal: date is set to the provided todayDate [90m(0.078302ms)[39m[39m
+[32m✔ removeStandardMealById: removes only the matching template [90m(0.147619ms)[39m[39m
+[32m✔ removeStandardMealById: returns a new array and does not mutate the original [90m(0.058869ms)[39m[39m
+[32m✔ removeStandardMealById: unknown id → array content unchanged [90m(0.138548ms)[39m[39m
+[32m✔ deleting a meal template never removes existing FoodLog entries [90m(0.133231ms)[39m[39m
+[32m✔ FoodLog with source:'favorite' and same meal name survives template deletion [90m(0.082127ms)[39m[39m
+[32m✔ restoreStandardMeal: restored template is the exact same object (id & createdAt preserved) [90m(0.56804ms)[39m[39m
+[32m✔ restoreStandardMeal: restores original position (sorted by createdAt) [90m(0.075914ms)[39m[39m
+[32m✔ restoreStandardMeal: idempotent — double-tap on Undo cannot duplicate [90m(0.050316ms)[39m[39m
+[32m✔ restoreStandardMeal: does not mutate the input array [90m(0.046549ms)[39m[39m
+[32m✔ restoreStandardMeal: delete → restore round-trip leaves the list byte-identical [90m(0.037739ms)[39m[39m
+[32m✔ restoreMealFavorite: restored favorite is the exact same object (id & createdAt preserved) [90m(0.162906ms)[39m[39m
+[32m✔ restoreMealFavorite: restores original position (sorted by createdAt) [90m(0.148961ms)[39m[39m
+[32m✔ restoreMealFavorite: idempotent — double-tap on Undo cannot duplicate [90m(0.109205ms)[39m[39m
+[32m✔ restoreMealFavorite: does not mutate the input array [90m(0.072892ms)[39m[39m
+[32m✔ restoreMealFavorite: delete → restore round-trip leaves the list byte-identical [90m(0.131537ms)[39m[39m
+[32m✔ restoreUserSupplement: restored supplement is the exact same object (id preserved) [90m(0.110545ms)[39m[39m
+[32m✔ restoreUserSupplement: restores original position via captured index [90m(0.062791ms)[39m[39m
+[32m✔ restoreUserSupplement: idempotent — double-tap on Undo cannot duplicate [90m(0.062127ms)[39m[39m
+[32m✔ restoreUserSupplement: out-of-range index is clamped (list shrank meanwhile) [90m(0.060433ms)[39m[39m
+[32m✔ restoreUserSupplement: does not mutate the input array [90m(0.044505ms)[39m[39m
+[32m✔ restoreUserSupplement: delete → restore round-trip leaves the list byte-identical [90m(0.174878ms)[39m[39m
+[32m✔ isDuplicateQuickLog: first ever quick-log is never a duplicate [90m(0.213948ms)[39m[39m
+[32m✔ isDuplicateQuickLog: same meal inside the debounce window is blocked [90m(0.069954ms)[39m[39m
+[32m✔ isDuplicateQuickLog: same meal after the window is allowed again [90m(0.035922ms)[39m[39m
+[32m✔ isDuplicateQuickLog: a different meal is never blocked [90m(0.088331ms)[39m[39m
+[32m✔ isDuplicateQuickLog: custom window is respected [90m(0.15572ms)[39m[39m
+[32m✔ key absent → undefined (state untouched, demo seeds stay) [90m(0.590153ms)[39m[39m
+[32m✔ present key wins: user meals replace the demo seeds [90m(0.579248ms)[39m[39m
+[32m✔ deliberately emptied list survives a reload (NOT replaced by demo seeds) [90m(0.321524ms)[39m[39m
+[32m✔ present-but-null falls back to the demo seeds (corrupt-blob defense) [90m(0.186521ms)[39m[39m
+[32m✔ round trip: emptied list stays empty across repeated hydrations [90m(0.115491ms)[39m[39m
+[32m✔ present userSupplements key wins over any legacy data [90m(0.964872ms)[39m[39m
+[32m✔ empty userSupplements list survives (user-emptied stack) [90m(0.509231ms)[39m[39m
+[32m✔ present-but-null userSupplements clears to empty list [90m(0.134464ms)[39m[39m
+[32m✔ legacy free-text supplements migrate to structured entries [90m(0.386442ms)[39m[39m
+[32m✔ legacy migration is deterministic (same input → identical entries) [90m(0.161918ms)[39m[39m
+[32m✔ structured customSupplements take precedence over free-text names [90m(0.083992ms)[39m[39m
+[32m✔ free-text names are trimmed and empties dropped [90m(0.119932ms)[39m[39m
+[32m✔ returns undefined when key absent and no legacy data [90m(0.127174ms)[39m[39m
+[32m✔ empty structured customSupplements keeps state untouched (no free-text fallback) [90m(0.128945ms)[39m[39m
+[32m✔ hrvDeltaPct excludes today from baseline [90m(1.219333ms)[39m[39m
+[32m✔ greeting subline is deterministic and appends weather [90m(0.880612ms)[39m[39m
+[32m✔ greeting subline works without weather [90m(0.469498ms)[39m[39m
+[32m✔ main insight leads with the limiting pillar and yields 2 connections [90m(0.242118ms)[39m[39m
+[32m✔ one action targets the limiting pillar with a measurable lever [90m(0.295406ms)[39m[39m
+[32m✔ one action fuel reports protein gap and done state [90m(0.179006ms)[39m[39m
+[32m✔ profile timeline is sorted and covers the day arc [90m(0.657307ms)[39m[39m
+[32m✔ coach quick-questions include score + limiting pillar, capped at 4 [90m(0.281758ms)[39m[39m
+[32m✔ empty list returns zero score and zero counts [90m(0.901182ms)[39m[39m
+[32m✔ all-positive feedback raises score above neutral baseline [90m(0.153256ms)[39m[39m
+[32m✔ all-negative feedback depresses score below neutral baseline [90m(0.133775ms)[39m[39m
+[32m✔ too_hard counts as negative, i_did_it and too_easy count as positive [90m(0.129588ms)[39m[39m
+[32m✔ mixed feedback yields score between all-positive and all-negative [90m(0.138906ms)[39m[39m
+[32m✔ neutral-only feedback (explain_more) uses 0.5 sentiment default [90m(0.076094ms)[39m[39m
+[32m✔ coverage is capped at 10 interactions — more entries do not raise coverage beyond 100 [90m(0.070228ms)[39m[39m
+[32m✔ 10 all-positive entries yield max score 100 (coverage full + positive sentiment) [90m(0.05559ms)[39m[39m
+[32m✔ 10 all-negative entries yield score 40 (full coverage, worst sentiment) [90m(0.064774ms)[39m[39m
+[32m✔ score is always an integer in 0–100 [90m(4.669936ms)[39m[39m
+[32m✔ sentiment is computed only from the first 20 entries when list is longer [90m(0.153217ms)[39m[39m
+[32m✔ feedback factor value in accuracy output is zero with no feedback [90m(1.978149ms)[39m[39m
+[32m✔ all-positive feedback raises the feedback factor value vs no feedback [90m(0.160793ms)[39m[39m
+[32m✔ all-negative feedback raises the factor value (coverage) but less than all-positive [90m(0.149008ms)[39m[39m
+[32m✔ feedback factor change is reflected in the total accuracy score [90m(0.301164ms)[39m[39m
+[32m✔ computeTwinAccuracy total score stays within 0–100 [90m(0.307009ms)[39m[39m
+[32m✔ computeTwinAccuracy is deterministic — same inputs yield identical output [90m(2.975125ms)[39m[39m
+[32m✔ Loopy-Feedback factor label and weight are stable (0.10) [90m(0.122768ms)[39m[39m
+[32m✔ no disputes — top rec is the weakest pillar [90m(25.071202ms)[39m[39m
+[32m✔ 2 taps on a recover pattern — below threshold, no ranking change [90m(0.600166ms)[39m[39m
+[32m✔ 3 taps on recover pattern — pillar excluded from top-3 output [90m(0.509971ms)[39m[39m
+[32m✔ disputed pattern on recover but undisputed pattern also covers recover — pillar still penalised [90m(0.486829ms)[39m[39m
+[32m✔ multiple disputed patterns on same pillar — accumulate penalty [90m(0.452491ms)[39m[39m
+[32m✔ no patterns provided — plain score-based ranking, no crash [90m(0.357485ms)[39m[39m
+[32m✔ output always contains exactly 3 unique pillars [90m(0.398359ms)[39m[39m
+[32m✔ parseSuccessParam: only the literal '1' counts as success [90m(0.651324ms)[39m[39m
+[32m✔ parseSuccessParam: normalises a string[] param (expo-router can repeat it) [90m(0.1392ms)[39m[39m
+[32m✔ shouldRenderUnlockCard: renders for athlete and longevity after success [90m(0.721679ms)[39m[39m
+[32m✔ shouldRenderUnlockCard: never renders for the free tier [90m(0.154524ms)[39m[39m
+[32m✔ shouldRenderUnlockCard: never renders before checkout succeeds [90m(0.182137ms)[39m[39m
+[32m✔ unlockFeaturesFor: paid tiers list 2–3 unlocked features, free lists none [90m(0.548397ms)[39m[39m
+[32m✔ UNLOCK_DISMISS_MS: the auto-dismiss delay is a stable 4 seconds (#254) [90m(0.151457ms)[39m[39m
+[32m✔ ?success=1 param path: shows only for a paid tier, never for free [90m(0.076647ms)[39m[39m
+[32m✔ ?success=1 param path: a non-success param never shows the card [90m(0.143661ms)[39m[39m
+[32m✔ native checkout path: a completed checkout + paid tier shows the card [90m(0.188385ms)[39m[39m
+[32m✔ native checkout path: sync FAILED but webhook refresh gave a paid tier → still shows [90m(0.108525ms)[39m[39m
+[32m✔ native checkout path: sync FAILED and tier still free → card stays hidden [90m(0.055758ms)[39m[39m
+[32m✔ native checkout path: a cancelled/dismissed flow never shows the card [90m(0.059466ms)[39m[39m
+[32m✔ upgrade free→athlete shows the card [90m(0.060307ms)[39m[39m
+[32m✔ upgrade free→longevity shows the card [90m(0.040541ms)[39m[39m
+[32m✔ upgrade athlete→longevity shows the card [90m(0.102473ms)[39m[39m
+[32m✔ same-tier renewal (athlete→athlete) does NOT show the card (#249) [90m(0.048477ms)[39m[39m
+[32m✔ same-tier renewal (longevity→longevity) does NOT show the card [90m(0.047002ms)[39m[39m
+[32m✔ downgrade longevity→athlete does NOT show the card [90m(0.042054ms)[39m[39m
+[32m✔ downgrade athlete→free does NOT show the card [90m(0.050177ms)[39m[39m
+▶ buildTranscribeUrl
+  [32m✔ uses the absolute domain URL when a domain is set [90m(0.52018ms)[39m[39m
+  [32m✔ falls back to a relative URL when no domain is set [90m(0.098111ms)[39m[39m
+[32m✔ buildTranscribeUrl [90m(1.221422ms)[39m[39m
+▶ transcribeAudio — failure paths surface an error
+  [32m✔ 503 maps to the unavailable outcome (feature not configured) [90m(15.804647ms)[39m[39m
+  [32m✔ a non-ok HTTP status surfaces a processing error [90m(0.482005ms)[39m[39m
+  [32m✔ a thrown fetch (dropped connection) surfaces a processing error, not a silent failure [90m(0.18868ms)[39m[39m
+  [32m✔ a rejected promise from fetch is also caught and surfaced [90m(0.103564ms)[39m[39m
+  [32m✔ ok response without a transcript surfaces a no-text error [90m(2.777796ms)[39m[39m
+  [32m✔ ok response with an empty transcript surfaces a no-text error [90m(0.46483ms)[39m[39m
+[32m✔ transcribeAudio — failure paths surface an error [90m(20.338607ms)[39m[39m
+▶ transcribeAudio — partial-transcript guard
+  [32m✔ a single-word transcript (below MIN_WORD_COUNT) is rejected as too short [90m(1.021748ms)[39m[39m
+  [32m✔ a very short two-token transcript (below MIN_CHAR_COUNT) is rejected as too short [90m(0.576115ms)[39m[39m
+  [32m✔ whitespace-only transcript is treated as too short [90m(0.387166ms)[39m[39m
+  [32m✔ a valid multi-word transcript is forwarded, trimmed [90m(0.29704ms)[39m[39m
+[32m✔ transcribeAudio — partial-transcript guard [90m(2.443638ms)[39m[39m
+▶ voiceDisabledHint — every non-recordable state has a friendly reason
+  [32m✔ web maps to the on-device availability hint [90m(0.092367ms)[39m[39m
+  [32m✔ permission maps to the settings hint [90m(0.037931ms)[39m[39m
+  [32m✔ server maps to the not-available hint [90m(0.039013ms)[39m[39m
+  [32m✔ each hint is non-empty so the mic is never silently disabled [90m(0.048944ms)[39m[39m
+[32m✔ voiceDisabledHint — every non-recordable state has a friendly reason [90m(0.282716ms)[39m[39m
+▶ resolveVoiceCapture — cancel never forwards a transcript
+  [32m✔ cancel calls cancelRecording, never stop or transcribe, and returns null [90m(0.254294ms)[39m[39m
+  [32m✔ stop with no recording result returns null without transcribing [90m(0.089672ms)[39m[39m
+  [32m✔ stop with a recording result runs the transcription pipeline [90m(0.084526ms)[39m[39m
+[32m✔ resolveVoiceCapture — cancel never forwards a transcript [90m(0.489852ms)[39m[39m
+[32m✔ paymentWarningDismissKey includes the base key and invoice id [90m(0.821518ms)[39m[39m
+[32m✔ paymentWarningDismissKey produces different keys for different invoices [90m(0.138948ms)[39m[39m
+[32m✔ no latestFailedInvoiceId → banner is hidden (no active failure) [90m(0.722706ms)[39m[39m
+[32m✔ new failure, never dismissed → banner is shown [90m(0.098115ms)[39m[39m
+[32m✔ dismissed for the same invoice → banner is hidden (dismiss persists) [90m(0.080686ms)[39m[39m
+[32m✔ new failure (different invoiceId) after a prior dismiss → banner re-shows [90m(0.102548ms)[39m[39m
+[32m✔ repeated failures cycle: each new invoice ID overrides the prior dismiss [90m(0.284149ms)[39m[39m
+[32m✔ portal error toast: shown when an error object is present [90m(0.13876ms)[39m[39m
+[32m✔ portal error toast: hidden when there is no error [90m(0.172625ms)[39m[39m
+[32m✔ isUnavailablePlanError: true for price_unavailable code [90m(0.148968ms)[39m[39m
+[32m✔ isUnavailablePlanError: false for other error codes and missing code [90m(0.079027ms)[39m[39m
+[32m✔ clampCheckinValue clamps and rounds into 1..5 [90m(0.825377ms)[39m[39m
+[32m✔ merge fills neutral defaults when no existing check-in [90m(0.206326ms)[39m[39m
+[32m✔ merge clamps out-of-range Watch inputs to 1..5 [90m(0.086933ms)[39m[39m
+[32m✔ merge preserves an existing same-day check-in's other fields [90m(0.115313ms)[39m[39m
+[32m✔ merge ignores a check-in from a previous day (no field leak) [90m(0.185274ms)[39m[39m
+[32m✔ merge falls back to Date.now when payload has no timestamp [90m(0.156488ms)[39m[39m
+[32m✔ a consumed payload is not re-applied on a second foreground [90m(0.245219ms)[39m[39m
+[32m✔ foldWatchCheckinDelta returns null/same flag when there is nothing to fold [90m(0.102789ms)[39m[39m
+[32m✔ foldWatchCheckinDelta folds the rounded positive delta in-window [90m(0.217332ms)[39m[39m
+[32m✔ foldWatchCheckinDelta folds a rounded negative delta [90m(0.268986ms)[39m[39m
+[32m✔ foldWatchCheckinDelta keeps the same reference for a ±0 delta [90m(0.095851ms)[39m[39m
+[32m✔ foldWatchCheckinDelta freezes the delta after the window closes [90m(0.107016ms)[39m[39m
+[32m✔ full loop: consume → apply → recompute lands a positive score delta [90m(15.5287ms)[39m[39m
+[32m✔ full loop: a no-move check-in still confirms with a ±0 delta [90m(0.732141ms)[39m[39m
+[32m✔ full loop: a consumed payload is never applied twice [90m(1.00314ms)[39m[39m
+▶ buildConnectionStates — Connect screen display logic
+  [32m✔ connected API row → active-state chip visible (connected: true) [90m(6.366109ms)[39m[39m
+  [32m✔ disconnected API row → active chip hidden, reconnect CTA shown (connected: false) [90m(0.190912ms)[39m[39m
+  [32m✔ expired API row → active chip hidden, reconnect CTA shown (connected: false) [90m(0.139089ms)[39m[39m
+  [32m✔ provider absent from API response defaults to disconnected — no stale chip [90m(0.092993ms)[39m[39m
+  [32m✔ Connect state after provider switch: disconnect Oura → Oura chip hidden, WHOOP chip stays visible [90m(0.124569ms)[39m[39m
+  [32m✔ all configured providers appear in the output regardless of API rows [90m(0.748097ms)[39m[39m
+  [32m✔ grantedPermissions falls back to provider defaults when row is absent [90m(0.114404ms)[39m[39m
+  [32m✔ grantedPermissions from API row overrides provider defaults when present [90m(0.136063ms)[39m[39m
+[32m✔ buildConnectionStates — Connect screen display logic [90m(8.781008ms)[39m[39m
+[32m✔ score is Math.round(total) [90m(1.639841ms)[39m[39m
+[32m✔ category is passed through unchanged [90m(0.788578ms)[39m[39m
+[32m✔ limitingPillar is the pillar with the lowest score [90m(7.225329ms)[39m[39m
+[32m✔ limitingPillar picks move when move is lowest [90m(0.15534ms)[39m[39m
+[32m✔ limitingPillar picks fuel when fuel is lowest [90m(0.083102ms)[39m[39m
+[32m✔ limitingPillar picks mind when mind is lowest [90m(0.065113ms)[39m[39m
+[32m✔ limitingPillar is stable when all pillar scores are equal [90m(0.058414ms)[39m[39m
+[32m✔ limitingPillarLabel maps all four pillar keys correctly [90m(0.105214ms)[39m[39m
+[32m✔ bestAction: negative driver of limiting pillar with recommendedAction wins [90m(0.13824ms)[39m[39m
+[32m✔ bestAction: falls back to first driver of limiting pillar when no negative+recommendedAction [90m(0.144316ms)[39m[39m
+[32m✔ bestAction: falls back to first driver overall when no limiting-pillar driver exists [90m(0.183019ms)[39m[39m
+[32m✔ bestAction: falls back to driver.title when recommendedAction is absent [90m(0.127824ms)[39m[39m
+[32m✔ bestAction: ultimate fallback is 'Score verbessern' when drivers is empty [90m(0.062755ms)[39m[39m
+[32m✔ bestAction: recommendedAction preferred over title in same driver [90m(0.241647ms)[39m[39m
+[32m✔ date passes through from score.date [90m(0.077175ms)[39m[39m
+[32m✔ date passes through arbitrary date string [90m(0.092703ms)[39m[39m
+[32m✔ updatedAt is a recent ms timestamp (within 5 seconds) [90m(0.111574ms)[39m[39m
+[32m✔ missing pillar score defaults to 100 (never chosen as limiting) [90m(0.110613ms)[39m[39m
+[32m✔ snapshot has all required fields [90m(0.07048ms)[39m[39m
+[32m✔ score is always an integer (Math.round applied) [90m(0.098193ms)[39m[39m
+[32m✔ snapshot reflects a mid-day score increase (total + category + updatedAt) [90m(0.148842ms)[39m[39m
+[32m✔ snapshot tracks a mid-day shift in the limiting pillar + best action [90m(0.075145ms)[39m[39m
+[34mℹ tests 1470[39m
+[34mℹ suites 111[39m
+[34mℹ pass 1470[39m
+[34mℹ fail 0[39m
+[34mℹ cancelled 0[39m
+[34mℹ skipped 0[39m
+[34mℹ todo 0[39m
+[34mℹ duration_ms 37681.777539[39m
+
+> @workspace/api-server@0.0.0 test /home/runner/workspace/artifacts/api-server
+> vitest run && node --import tsx --test src/lib/analytics.deletion.test.ts src/lib/article/generator.test.ts src/lib/article/safety.test.ts src/lib/health/score.test.ts src/lib/health/modelVersionChange.test.ts src/lib/scrub.test.ts src/lib/wrapped-determinism.test.ts
+
+[?25l
+ RUN  v4.1.9 /home/runner/workspace/artifacts/api-server
+
+ ❯ src/routes/__tests__/nutrition-rate-limit.test.ts (6 tests | 1 failed) 13861ms
+     × includes a Retry-After header on 429 5417ms
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/routes/__tests__/nutrition-rate-limit.test.ts > GET /nutrition/search — rate limiting > includes a Retry-After header on 429
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ src/routes/__tests__/nutrition-rate-limit.test.ts:123:3
+    121|   });
+    122|
+    123|   it("includes a Retry-After header on 429", async () => {
+       |   ^
+    124|     const MAX = 60;
+    125|     for (let i = 0; i < MAX; i++) {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 51 passed (52)
+      Tests  1 failed | 617 passed (618)
+   Start at  15:52:34
+   Duration  57.95s (transform 3.68s, setup 0ms, import 17.39s, tests 28.38s, environment 5ms)
+
+[?25h/home/runner/workspace/artifacts/api-server:
+[41m[30m ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL [39m[49m [31m@workspace/api-server@0.0.0 test: `vitest run && node --import tsx --test src/lib/analytics.deletion.test.ts src/lib/article/generator.test.ts src/lib/article/safety.test.ts src/lib/health/score.test.ts src/lib/health/modelVersionChange.test.ts src/lib/scrub.test.ts src/lib/wrapped-determinism.test.ts`[39m
+[31mExit status 1[39m

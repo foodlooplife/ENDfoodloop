@@ -1,0 +1,27 @@
+
+> workspace@0.0.0 typecheck:validate /home/runner/workspace
+> pnpm run typecheck:libs && pnpm -r --filter "./artifacts/**" --filter "!@workspace/mockup-sandbox" --filter "./scripts" --if-present run typecheck
+
+
+> workspace@0.0.0 typecheck:libs /home/runner/workspace
+> tsc --build
+
+Scope: 5 of 15 workspace projects
+artifacts/admin-dashboard [96mtypecheck[39m$ tsc -p tsconfig.json --noEmit
+[95m└─[39m [95mRunning...[39m
+artifacts/api-server [96mtypecheck[39m$ rm -f .tsbuildinfo && tsc -p tsconfig.json --…
+[95m└─[39m [95mRunning...[39m
+[3A[95m└─[39m [95mDone in 20.6s[39m
+[2Bartifacts/health-coach [96mpretypecheck[39m$ tsc --build --force ../../lib/api-client…
+[95m└─[39m [95mRunning...[39m
+[1A[95m└─[39m [95mDone in 7.7s[39m
+artifacts/health-coach [96mtypecheck[39m$ tsc -p tsconfig.json --noEmit
+[95m└─[39m [95mRunning...[39m
+[5A[95m└─[39m [95mDone in 37.5s[39m
+[4Bartifacts/partner-dashboards [96mtypecheck[39m$ tsc -p tsconfig.json --noEmit
+[95m└─[39m [95mRunning...[39m
+[3A[95m└─[39m [95mDone in 12s[39m
+[2Bscripts [96mtypecheck[39m$ tsc -p tsconfig.json --noEmit
+[95m└─[39m [95mRunning...[39m
+[3A[95m└─[39m [95mDone in 9.5s[39m
+[2B[1A[95m└─[39m [95mDone in 8s[39m

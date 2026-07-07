@@ -1,0 +1,51 @@
+Fix account isolation: users landing in wrong/no account after login
+
+Root cause 1 (client): all FoodLoop app state (FoodLoopContext, buddy,
+widgets, rehab, twin memory, billing/tier cache, connect store, etc.) lived
+in AsyncStorage keyed only by key name, never by user. On sign-out/sign-in
+on the same device, hydrate-on-mount effects loaded the PREVIOUS user's
+data before any identity check ran, and AppStateSyncManager could even
+push that stale blob to the new account's server row.
+
+Fix: new artifacts/health-coach/lib/accountStorageReset.ts tracks an
+"owner" sentinel key; on identity mismatch (including guest -> signed-in
+or vice versa) it wipes every other AsyncStorage key via
+getAllKeys()/multiRemove. New
+artifacts/health-coach/components/auth/AccountIdentityGate.tsx gates
+FoodLoopProvider/ConnectStoreProvider mounting on this check, wired into
+app/_layout.tsx inside ClerkLoaded, above the providers, so no
+hydrate-on-mount effect can ever read cross-account data, and providers
+fully remount (resetting in-memory state too) on identity change.
+
+Root cause 2 (server): artifacts/api-server/src/lib/auth.ts JIT
+provisioning used onConflictDoUpdate({ target: email, set: { clerkUserId
+} }), which silently reassigned an EXISTING, already-linked user row's
+clerkUserId to any new Clerk identity signing in with a matching email --
+a real account-takeover bug (both clerkUserId and email are unique
+columns, but onConflictDoUpdate bypassed that distinction).
+
+Fix: requireAuth now does a pre-check SELECT by email before
+insert/onConflict. If the existing row's clerkUserId is already set to a
+DIFFERENT identity, it rejects with 409 { error: "email_already_linked" }
+(logged) instead of relinking. Only allows auto-linking when the existing
+row's clerkUserId is null (pre-provisioned/never-linked) or already
+matches. Added a new regression test in auth-middleware.test.ts covering
+the 409 rejection path; the existing "links a returning user by email"
+test (clerkUserId null case) still passes unchanged.
+
+Verification:
+- pnpm --filter @workspace/health-coach run typecheck -- clean
+- pnpm run typecheck:validate (full workspace) -- clean
+- pnpm --filter @workspace/api-server run test -- 159/159 passing,
+  including the new 409 conflict-guard test and all 21 auth-middleware
+  tests
+- Restarted health-coach expo, api-server, admin-dashboard, and
+  partner-dashboards workflows -- all running cleanly
+
+Also added .agents/memory/account-identity-isolation.md documenting the
+general failure pattern (client cache must hard-gate on identity before
+provider mount; server JIT email-linking must never relink an
+already-claimed row) for future debugging.
+
+No project task was tracked for this (direct Build-mode hotfix per user
+request in German: login/registration/onboarding reliability).

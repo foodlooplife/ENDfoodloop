@@ -1,0 +1,31 @@
+[32m✔ recommendation quality harness: no anomalies across representative daily-summary scenarios [90m(91.06234ms)[39m[39m
+[32m✔ calorie_consistency guardrail actually suppresses the rec when stressed/under-recovered [90m(3.647228ms)[39m[39m
+[32m✔ no more than 3 non-medical recommendations for any scenario (no-spam rule) [90m(1.313227ms)[39m[39m
+[32m✔ base pillar weights are 30/25/25/20 when all pillars have full confidence [90m(36.80703ms)[39m[39m
+[32m✔ a low-confidence pillar (missing data) is downweighted and redistributed [90m(0.469506ms)[39m[39m
+[32m✔ recover < 35 blocks intense Move and caps the total at 70 when it would otherwise be higher [90m(5.79898ms)[39m[39m
+[32m✔ recover < 45 combined with ACWR > 1.3 applies the recover/move penalty and caps Move to zone1_2 [90m(0.40926ms)[39m[39m
+[32m✔ no safety caps or penalties fire for a healthy canonical day [90m(0.318641ms)[39m[39m
+[32m✔ a 7-day sleep debt above 300 minutes raises the recoverPriorityBoost flag [90m(0.216071ms)[39m[39m
+[32m✔ every score carries topDriver, topBlocker and a non-empty bestNextAction [90m(6.905954ms)[39m[39m
+[32m✔ Rule 1: poor sleep + depressed HRV + elevated resting HR triggers the sleep/HRV/RHR move-cap signal [90m(1.206862ms)[39m[39m
+[32m✔ Rule 2: meaningful calorie deficit + high training load + low mood triggers the fuel-penalty signal [90m(4.209486ms)[39m[39m
+[32m✔ Rule 3: low movement + high stress triggers the micro-workout signal [90m(0.487881ms)[39m[39m
+[32m✔ no cross-pillar signal fires for a healthy canonical day [90m(0.673408ms)[39m[39m
+[32m✔ utility.score matches impact*urgency*feasibility*safety*confidence*preferenceFit - friction (clamped >= 0) [90m(0.509974ms)[39m[39m
+[32m✔ recommendations are sorted by descending utility priority [90m(0.459113ms)[39m[39m
+[32m✔ guardrail suppresses an aggressive calorie-deficit fuel recommendation while stressed/under-recovered [90m(0.478374ms)[39m[39m
+[32m✔ a red-flag pattern (very low recover + strongly elevated resting HR) overrides self-optimization with a medical referral [90m(0.476661ms)[39m[39m
+[32m✔ no red flag fires for a healthy canonical day [90m(2.930865ms)[39m[39m
+[32m✔ every non-medical recommendation carries the full Kap. 11.2 action-card field set [90m(0.248628ms)[39m[39m
+[32m✔ a supplement-kind recommendation always carries the labeling disclaimer [90m(0.359114ms)[39m[39m
+[32m✔ no-spam limits: at most 3 non-medical recommendations are ever returned [90m(0.372394ms)[39m[39m
+[32m✔ computeScore + buildRecommendations are fully deterministic for identical input [90m(0.797751ms)[39m[39m
+[34mℹ tests 23[39m
+[34mℹ suites 0[39m
+[34mℹ pass 23[39m
+[34mℹ fail 0[39m
+[34mℹ cancelled 0[39m
+[34mℹ skipped 0[39m
+[34mℹ todo 0[39m
+[34mℹ duration_ms 4089.016493[39m

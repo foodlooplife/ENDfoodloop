@@ -1,0 +1,117 @@
+
+> @workspace/api-server@0.0.0 dev /home/runner/workspace/artifacts/api-server
+> export NODE_ENV=development && pnpm run build && pnpm run start
+
+
+> @workspace/api-server@0.0.0 build /home/runner/workspace/artifacts/api-server
+> node ./build.mjs
+
+
+  [37mdist/[0m[1mindex.mjs[0m                       [33m5.0mb ⚠️[0m
+  [37mdist/[0m[1mpino-worker.mjs[0m               [36m153.5kb[0m
+  [37mdist/[0m[1mpino-file.mjs[0m                 [36m142.1kb[0m
+  [37mdist/[0m[1mpino-pretty.mjs[0m               [36m114.7kb[0m
+  [37mdist/[0m[1mthread-stream-worker.mjs[0m        [36m7.4kb[0m
+  [37mdist/[0m[1mindex.mjs.map[0m                   [36m9.6mb[0m
+  [37mdist/[0m[1mpino-worker.mjs.map[0m           [36m256.9kb[0m
+  [37mdist/[0m[1mpino-file.mjs.map[0m             [36m229.0kb[0m
+  [37mdist/[0m[1mpino-pretty.mjs.map[0m           [36m204.0kb[0m
+  [37mdist/[0m[1mthread-stream-worker.mjs.map[0m   [36m12.0kb[0m
+
+⚡ [32mDone in 1875ms[0m
+
+> @workspace/api-server@0.0.0 start /home/runner/workspace/artifacts/api-server
+> node --enable-source-maps ./dist/index.mjs
+
+[16:06:16.354] [32mINFO[39m (5468): [36mSchema migration check complete[39m
+    [35mtotal[39m: 23
+    [35mpending[39m: 0
+[16:06:16.415] [32mINFO[39m (5468): [36mStripe schema ready[39m
+{ autoExpandLists: [90mundefined[39m, stripeApiVersion: [90mundefined[39m } StripeSync initialized
+{
+  error: StripeInvalidRequestError: No such webhook endpoint: 'we_1TqCNCI7zWgicB17g6sOgDGY'
+      at generateV1Error (/home/runner/workspace/node_modules/[4m.pnpm[24m/stripe@22.3.0_@types+node@25.9.4/node_modules/[4mstripe[24m/src/Error.ts:23:12)
+      at <anonymous> (/home/runner/workspace/node_modules/[4m.pnpm[24m/stripe@22.3.0_@types+node@25.9.4/node_modules/[4mstripe[24m/src/RequestSender.ts:205:23)
+  [90m    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)[39m
+  Originating from:
+      at WebhookEndpointResource._makeRequest (/home/runner/workspace/node_modules/[4m.pnpm[24m/stripe@22.3.0_@types+node@25.9.4/node_modules/[4mstripe[24m/src/StripeResource.ts:98:27)
+      at WebhookEndpointResource.retrieve (/home/runner/workspace/node_modules/[4m.pnpm[24m/stripe@22.3.0_@types+node@25.9.4/node_modules/[4mstripe[24m/src/resources/WebhookEndpoints.ts:36:17)
+      at Proxy.<anonymous> (file:///home/runner/workspace/node_modules/[4m.pnpm[24m/stripe-replit-sync@1.0.0_stripe@22.3.0_@types+node@25.9.4_/node_modules/[4mstripe-replit-sync[24m/dist/index.js:501:35)
+      at file:///home/runner/workspace/node_modules/[4m.pnpm[24m/stripe-replit-sync@1.0.0_stripe@22.3.0_@types+node@25.9.4_/node_modules/[4mstripe-replit-sync[24m/dist/index.js:2151:68
+  [90m    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)[39m
+      at async PostgresClient.withAdvisoryLock (file:///home/runner/workspace/node_modules/[4m.pnpm[24m/stripe-replit-sync@1.0.0_stripe@22.3.0_@types+node@25.9.4_/node_modules/[4mstripe-replit-sync[24m/dist/index.js:342:14)
+      at async initStripe [90m(/home/runner/workspace/artifacts/api-server/[39msrc/index.ts:40:23[90m)[39m
+      at async <anonymous> [90m(/home/runner/workspace/artifacts/api-server/[39msrc/index.ts:85:1[90m)[39m {
+    type: [32m'StripeInvalidRequestError'[39m,
+    raw: {
+      code: [32m'resource_missing'[39m,
+      doc_url: [32m'https://stripe.com/docs/error-codes/resource-missing'[39m,
+      message: [32m"No such webhook endpoint: 'we_1TqCNCI7zWgicB17g6sOgDGY'"[39m,
+      param: [32m'webhook_endpoint'[39m,
+      request_log_url: [32m'https://dashboard.stripe.com/acct_1Tn9uxI7zWgicB17/test/workbench/logs?object=req_yfFDirCWnjh1mN'[39m,
+      type: [32m'invalid_request_error'[39m,
+      headers: [36m[Object][39m,
+      statusCode: [33m404[39m,
+      requestId: [32m'req_yfFDirCWnjh1mN'[39m
+    },
+    rawType: [32m'invalid_request_error'[39m,
+    code: [32m'resource_missing'[39m,
+    doc_url: [32m'https://stripe.com/docs/error-codes/resource-missing'[39m,
+    param: [32m'webhook_endpoint'[39m,
+    detail: [90mundefined[39m,
+    headers: {
+      server: [32m'nginx'[39m,
+      date: [32m'Mon, 06 Jul 2026 16:06:16 GMT'[39m,
+      [32m'content-type'[39m: [32m'application/json'[39m,
+      [32m'content-length'[39m: [32m'390'[39m,
+      connection: [32m'keep-alive'[39m,
+      [32m'access-control-allow-credentials'[39m: [32m'true'[39m,
+      [32m'access-control-allow-methods'[39m: [32m'GET, HEAD, PUT, PATCH, POST, DELETE'[39m,
+      [32m'access-control-allow-origin'[39m: [32m'*'[39m,
+      [32m'access-control-expose-headers'[39m: [32m'Request-Id, Stripe-Manage-Version, Stripe-Should-Retry, X-Stripe-External-Auth-Required, X-Stripe-Privileged-Session-Required'[39m,
+      [32m'access-control-max-age'[39m: [32m'300'[39m,
+      [32m'cache-control'[39m: [32m'no-cache, no-store'[39m,
+      [32m'content-security-policy'[39m: [32m"base-uri 'none'; default-src 'none'; form-action 'none'; frame-ancestors 'none'; img-src 'self'; script-src 'self' 'report-sample'; style-src 'self'; worker-src 'none'; upgrade-insecure-requests; report-uri https://q.stripe.com/csp-violation?q=J7oIoDnf8m59pkX3htyIXgvkp8kCG41b4XX6OyDc3MvCKDQyP_toSRtsMZ2dnf3NGygOWX9S2on0Xz1q; report-to csp"[39m,
+      [32m'report-to'[39m: [32m'{"group":"csp","max_age":8640,"endpoints":[{"url":"https://q.stripe.com/csp-report-v2?q=J7oIoDnf8m59pkX3htyIXgvkp8kCG41b4XX6OyDc3MvCKDQyP_toSRtsMZ2dnf3NGygOWX9S2on0Xz1q&t=1"}],"include_subdomains":true}'[39m,
+      [32m'reporting-endpoints'[39m: [32m'csp="https://q.stripe.com/csp-report-v2?q=J7oIoDnf8m59pkX3htyIXgvkp8kCG41b4XX6OyDc3MvCKDQyP_toSRtsMZ2dnf3NGygOWX9S2on0Xz1q&t=1"'[39m,
+      [32m'request-id'[39m: [32m'req_yfFDirCWnjh1mN'[39m,
+      [32m'stripe-version'[39m: [32m'2026-06-24.dahlia'[39m,
+      vary: [32m'Origin'[39m,
+      [32m'x-stripe-priority-routing-enabled'[39m: [32m'true'[39m,
+      [32m'x-stripe-routing-context-priority-tier'[39m: [32m'api-testmode'[39m,
+      [32m'x-wc'[39m: [32m'3c3'[39m,
+      [32m'strict-transport-security'[39m: [32m'max-age=63072000; includeSubDomains; preload'[39m
+    },
+    requestId: [32m'req_yfFDirCWnjh1mN'[39m,
+    statusCode: [33m404[39m,
+    userMessage: [90mundefined[39m,
+    charge: [90mundefined[39m,
+    decline_code: [90mundefined[39m,
+    payment_intent: [90mundefined[39m,
+    payment_method: [90mundefined[39m,
+    payment_method_type: [90mundefined[39m,
+    setup_intent: [90mundefined[39m,
+    source: [90mundefined[39m
+  },
+  webhookId: [32m'we_1TqCNCI7zWgicB17g6sOgDGY'[39m
+} Webhook not found in Stripe (404), removing from database
+{
+  webhookId: [32m'we_1TqEuFI7zWgicB17I0qLGBRj'[39m,
+  url: [32m'https://bd1f07ff-f421-4aa3-a40e-18f084d548ba-00-qtxcjzm2ifm5-sy1ndct9.riker.replit.dev/api/stripe/webhook'[39m
+} Found orphaned managed webhook in Stripe, deleting
+Syncing products
+Syncing prices
+Syncing subscriptions
+[16:06:17.403] [32mINFO[39m (5468): [36mStripe managed webhook configured[39m
+    [35murl[39m: "https://bd1f07ff-f421-4aa3-a40e-18f084d548ba-00-qtxcjzm2ifm5.riker.replit.dev/api/stripe/webhook"
+[16:06:17.408] [31mERROR[39m (5468): [36mError listening on port[39m
+    err: {
+      "code": "EADDRINUSE",
+      "errno": -98,
+      "syscall": "listen",
+      "address": "[redacted]",
+      "port": 8080
+    }
+[41m[30m ELIFECYCLE [39m[49m [31mCommand failed with exit code 1.[39m
+[41m[30m ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL [39m[49m [31m@workspace/api-server@0.0.0 dev: `export NODE_ENV=development && pnpm run build && pnpm run start`[39m
+[31mExit status 1[39m

@@ -1,0 +1,39 @@
+{
+  "name": "@replit/revenuecat-sdk",
+  "version": "4.2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./client": {
+      "types": "./dist/client/index.d.ts",
+      "import": "./dist/client/index.js",
+      "require": "./dist/client/index.cjs"
+    }
+  },
+  "files": [
+    "dist",
+    "docs"
+  ],
+  "scripts": {
+    "build": "bun merge-openapi && bun openapi-ts && bun run tsup && bun docs",
+    "merge-openapi": "bun scripts/merge-openapi.ts",
+    "openapi-ts": "openapi-ts",
+    "docs": "bun scripts/generate-docs.ts",
+    "tsup": "tsup",
+    "prepublishOnly": "bun run build"
+  },
+  "devDependencies": {
+    "@hey-api/openapi-ts": "0.90.9",
+    "@types/bun": "latest",
+    "@types/js-yaml": "^4.0.9",
+    "js-yaml": "^4.1.1",
+    "tsup": "^8.5.1"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  }
+}

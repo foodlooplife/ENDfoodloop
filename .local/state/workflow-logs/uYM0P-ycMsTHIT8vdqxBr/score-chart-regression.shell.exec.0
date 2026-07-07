@@ -1,0 +1,26 @@
+[32m✔ buildScoreSeries returns one point per history day [90m(126.304331ms)[39m[39m
+[32m✔ buildScoreSeries is chronological (dates strictly ascending) [90m(6.920532ms)[39m[39m
+[32m✔ buildScoreSeries total values are bounded 0–100 [90m(2.72437ms)[39m[39m
+[32m✔ buildScoreSeries is deterministic [90m(12.140555ms)[39m[39m
+[32m✔ buildScoreSeries 28-day slice has exactly 28 points for a 90-day history [90m(1.885697ms)[39m[39m
+[32m✔ buildLifeScoreSeries returns one point per window day [90m(16.578835ms)[39m[39m
+[32m✔ buildLifeScoreSeries totals are bounded 0–100 [90m(21.704409ms)[39m[39m
+[32m✔ buildLifeScoreSeries is deterministic [90m(8.58115ms)[39m[39m
+[32m✔ buildLifeScoreSeries last date matches history last date [90m(2.869806ms)[39m[39m
+[32m✔ buildSubScoreSeries returns one entry per window day [90m(1.103875ms)[39m[39m
+[32m✔ buildSubScoreSeries all sub-scores are bounded 0–100 and finite [90m(0.991656ms)[39m[39m
+[32m✔ buildSubScoreSeries is deterministic [90m(2.58632ms)[39m[39m
+[32m✔ buildSubScoreSeries 7-day and 30-day windows produce correct lengths [90m(0.30314ms)[39m[39m
+[32m✔ every lab metric chart has exactly WIN points for a WIN-day window [90m(0.926752ms)[39m[39m
+[32m✔ no duplicate dates in any metric series [90m(0.524535ms)[39m[39m
+[32m✔ all expected metric keys are present in the lab timeline [90m(0.108031ms)[39m[39m
+[32m✔ lab chart geometry has no NaN in SVG path strings for the 28-day window [90m(0.824583ms)[39m[39m
+[32m✔ buildScoreSeries last entry matches computeScore for the same day [90m(3.802891ms)[39m[39m
+[34mℹ tests 18[39m
+[34mℹ suites 0[39m
+[34mℹ pass 18[39m
+[34mℹ fail 0[39m
+[34mℹ cancelled 0[39m
+[34mℹ skipped 0[39m
+[34mℹ todo 0[39m
+[34mℹ duration_ms 3801.283002[39m

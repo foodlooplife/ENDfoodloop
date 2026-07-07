@@ -1,0 +1,1 @@
+{"version":3,"file":"adminKpiSafetySection.d.ts","sourceRoot":"","sources":["../../../src/generated/types/adminKpiSafetySection.ts"],"names":[],"mappings":"AAAA;;;;;;GAMG;AAEH,MAAM,WAAW,qBAAqB;IACpC,uFAAuF;IACvF,wBAAwB,EAAE,MAAM,GAAG,IAAI,CAAC;IACxC,WAAW,EAAE,MAAM,CAAC;IACpB,oBAAoB,EAAE,MAAM,CAAC;IAC7B,oFAAoF;IACpF,4BAA4B,EAAE,MAAM,GAAG,IAAI,CAAC;IAC5C,aAAa,EAAE,MAAM,CAAC;CACvB"}
